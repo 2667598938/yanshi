@@ -5,8 +5,13 @@ x-logging: &logging
     max-size: "10m"
     max-file: "3"
 services:
+  # SQLite 单 worker：container_name 使 --scale api=2 直接失败，
+  # 应用层另有数据卷文件锁兜底。不要删除。
   api:
     image: ${API_IMAGE:?Set the tested API image digest}
+    container_name: yanshi-api
+    deploy:
+      replicas: 1
     restart: unless-stopped
     init: true
     env_file:

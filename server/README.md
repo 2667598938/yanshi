@@ -7,7 +7,7 @@
 ## 技术栈
 
 FastAPI + SQLAlchemy 2 + Alembic + Pydantic v2 + PyJWT + bcrypt + httpx + Pillow + boto3。
-当前使用SQLite单机单worker；MySQL尚需补驱动与专项验收。限流、验证码、登录锁定和一次性票据由PersistentTransientStore在数据库中持久化并事务消费。
+当前阿里云部署使用 SQLite 单机单 worker（见 [deploy/aliyun/README.md](../deploy/aliyun/README.md)）；PostgreSQL 仅有迁移 CI 覆盖、不是现行部署路线，MySQL 无驱动支持，不要按 MySQL 部署。限流、验证码、登录锁定和一次性票据由PersistentTransientStore在数据库中持久化并事务消费。
 
 ## 功能模块
 
@@ -20,7 +20,7 @@ FastAPI + SQLAlchemy 2 + Alembic + Pydantic v2 + PyJWT + bcrypt + httpx + Pillow
 | 资料库 | VIP 发布、非 VIP 链接脱敏、点赞、收藏（支持离线同步） |
 | 社区 | 动态、二级评论、管理员删除并通知、励志区投稿 / 审核、梦校墙数据 |
 | 站内消息 | 列表 / 未读数 / 已读；审批与审核结果站内信 + 邮件双通道 |
-| AI | VIP 自填 Key（AES-256-GCM 加密）为唯一主路径；旧平台 Key 配置仅兼容读取，不参与聊天；OpenAI 兼容适配、模型列表拉取、SSE 流式对话、用量记录 |
+| AI | 平台模型网关（管理员配置供应商连接）+ 免费额度/AI 钱包结算；旧个人自填 Key 入口已关闭；SSE 流式对话、用量记录 |
 | 后台 | 概览、成员与封禁、邀请码、功能申请审核、公告、内容审核、审计日志、站点配置、数据导出 |
 
 ## 目录结构
@@ -90,4 +90,4 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 ## 上线
 
-当前Azure环境采用[Compose部署手册](../deploy/azure/README.md)：保留已有Nginx/Certbot、私有镜像digest、单worker、持久卷及备份恢复。systemd备选见`deploy/部署步骤.md`。
+当前部署目标为阿里云 ECS，采用[阿里云部署手册](../deploy/aliyun/README.md)：宿主 Nginx/Certbot、镜像 digest、SQLite 单 worker、持久卷及备份恢复；尚未执行发布前不要自行上线。systemd 备选见 `deploy/部署步骤.md`；`deploy/azure/` 为历史资产，不是现行环境，不要与阿里云方案混用。

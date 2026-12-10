@@ -105,7 +105,7 @@ function merge(rows) {
   if (!Array.isArray(rows)) return
   schools.value = rows.map((row) => {
     const local = SCHOOL_MAP[row.key] || {
-      color: '#526484',
+      color: '#596b82',
       logo: '',
       view: '',
       motto: '',
@@ -161,13 +161,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="ub-r2">
-    <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">梦校墙</div>
+  <div class="ub-page ub-arrive dream-wall-page">
+    <div class="ub-page-head">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <div class="ub-title">梦校墙</div>
     </div>
 
-    <div class="page">
+    <div class="page-main">
       <div class="wall-hero">
         <div class="wh-title">把想去的地方，贴在每天看得见的地方</div>
         <div class="wh-sub">
@@ -187,7 +187,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="wall-tools">
-        <button class="btn btn-primary" @click="router.push('/schools/manage')">
+        <button class="ub-btn ub-btn--primary" @click="router.push('/schools/manage')">
           管理我的梦校
         </button>
         <div v-if="dreamKey" class="dream-upload">
@@ -201,7 +201,7 @@ onBeforeUnmount(() => {
             :disabled="uploading"
             @change="uploadDreamImages"
           />
-          <button class="btn btn-outline" :disabled="uploading" @click="dreamUploadInput?.click()">
+          <button class="ub-btn ub-btn--secondary" :disabled="uploading" @click="dreamUploadInput?.click()">
             <Upload :size="16" />{{ uploading ? '上传中…' : '上传我的梦校图' }}
           </button>
           <span class="upload-hint"
@@ -212,27 +212,27 @@ onBeforeUnmount(() => {
           还没有选定梦校：先选定梦校，再上传它的校园图，轮播会围着它转。
         </p>
       </div>
-      <div v-if="!catalog.hasSnapshot" class="card wall-empty" aria-live="polite">
+      <div v-if="!catalog.hasSnapshot" class="ub-card wall-empty" aria-live="polite">
         <span class="wall-empty-ic"><MapPin :size="26" aria-hidden="true" /></span>
-        <div class="empty-title">
+        <div class="ub-empty__title">
           {{ catalog.loading ? '正在读取梦校墙' : '暂时无法读取梦校墙' }}
         </div>
         <button
           v-if="!catalog.loading"
           type="button"
-          class="btn btn-outline"
+          class="ub-btn ub-btn--secondary"
           @click="catalog.load(true)"
         >
           重试读取院校
         </button>
       </div>
-      <div v-else-if="!schools.length" class="card wall-empty">
+      <div v-else-if="!schools.length" class="ub-card wall-empty">
         <span class="wall-empty-ic"><MapPin :size="26" /></span>
-        <div class="empty-title">还没有梦校</div>
-        <div class="empty-sub">
+        <div class="ub-empty__title">还没有梦校</div>
+        <div class="ub-empty__sub">
           先添加一所想去的学校，倒计时、校园图和每天的第一眼都会围着它转。
         </div>
-        <button class="btn btn-primary btn-sm" @click="router.push('/schools/manage')">
+        <button class="ub-btn ub-btn--primary ub-btn--sm" @click="router.push('/schools/manage')">
           添加第一所梦校
         </button>
       </div>
@@ -280,24 +280,24 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.back {
+.ub-icon-btn {
   border: none;
-  background: #fff;
+  background: var(--ub-surface);
   width: 36px;
   height: 36px;
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--sub);
+  color: var(--ub-sub);
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .wall-hero {
   border-radius: 20px;
   padding: 22px 24px 16px;
-  background: linear-gradient(140deg, #0f1f3a, #31547f);
-  color: #eef4ff;
+  background: linear-gradient(140deg, var(--ub-ink), var(--ub-link));
+  color: var(--ub-surface);
   margin-bottom: 14px;
   overflow: hidden;
 }
@@ -308,13 +308,13 @@ onBeforeUnmount(() => {
 }
 .wh-sub {
   font-size: 12px;
-  color: rgba(238, 244, 255, 0.62);
+  color: var(--ub-surface);
   margin-top: 7px;
 }
 .wh-countdown {
   margin-top: 10px;
   font-size: 14px;
-  color: #ffe9c4;
+  color: var(--ub-warning);
 }
 .wh-countdown strong {
   font-size: 24px;
@@ -322,7 +322,7 @@ onBeforeUnmount(() => {
 .wh-meta {
   margin-top: 5px;
   font-size: 12px;
-  color: rgba(238, 244, 255, 0.56);
+  color: var(--ub-surface);
 }
 .hero-bullets {
   margin-top: 8px;
@@ -338,7 +338,7 @@ onBeforeUnmount(() => {
 }
 .no-dream-hint {
   font-size: 13px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin: 0;
 }
 .wall-tools {
@@ -348,7 +348,7 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
-.wall-tools > .btn {
+.wall-tools > .ub-btn {
   flex-shrink: 0;
 }
 .dream-upload {
@@ -357,14 +357,14 @@ onBeforeUnmount(() => {
   gap: 10px;
   flex-wrap: wrap;
 }
-.dream-upload .btn {
+.dream-upload .ub-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 .upload-hint {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   line-height: 1.6;
 }
 .wall-empty {
@@ -378,26 +378,26 @@ onBeforeUnmount(() => {
   margin: 0 auto 12px;
   display: grid;
   place-items: center;
-  color: var(--primary);
-  background: #eef0fe;
+  color: var(--ub-blue);
+  background: var(--ub-surface-soft);
 }
-.empty-title {
+.ub-empty__title {
   font-size: 16px;
   font-weight: 800;
 }
-.empty-sub {
+.ub-empty__sub {
   margin: 7px 0 14px;
   font-size: 14px;
   line-height: 1.7;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .dream-badge {
   position: absolute;
   top: 8px;
   right: 8px;
   z-index: 1;
-  background: var(--accent, #f0a830);
-  color: #3a2700;
+  background: var(--ub-warning);
+  color: var(--ub-warning);
   font-size: 11px;
   font-weight: 700;
   border-radius: 999px;
@@ -408,11 +408,11 @@ onBeforeUnmount(() => {
   top: 8px;
   left: 8px;
   z-index: 1;
-  background: rgba(30, 27, 75, 0.72);
-  color: rgba(255, 255, 255, 0.9);
+  background: rgba(15, 23, 42, 0.72);
+  color: var(--ub-surface);
   font-size: 11px;
   font-weight: 700;
-  border: 1px dashed rgba(255, 255, 255, 0.6);
+  border: 1px dashed var(--ub-surface);
   border-radius: 999px;
   padding: 3px 8px;
 }
@@ -432,8 +432,8 @@ onBeforeUnmount(() => {
   padding: 0;
   border-radius: 14px;
   overflow: hidden;
-  background: #fff;
-  box-shadow: var(--shadow-soft);
+  background: var(--ub-surface);
+  box-shadow: var(--ub-shadow-card);
   cursor: pointer;
   text-align: left;
 }
@@ -448,7 +448,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   padding: 9px 10px;
-  background: #fff;
+  background: var(--ub-surface);
 }
 .sc-logo {
   width: 28px;
@@ -464,7 +464,7 @@ onBeforeUnmount(() => {
 .sc-name {
   font-size: 14px;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--ub-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -474,16 +474,16 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 2px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 1px;
 }
 .sc-arrow {
-  color: #c9d2df;
+  color: var(--ub-border);
   flex-shrink: 0;
 }
 @media (min-width: 960px) {
-  .nav,
-  .page {
+  .ub-page-head,
+  .dream-wall-page {
     max-width: 1180px;
     margin: 0 auto;
     padding-left: 0;
@@ -507,9 +507,97 @@ onBeforeUnmount(() => {
     height: auto;
   }
 }
-</style>
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
+}
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 
-<style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .school-grid{gap:14px;}.ub-r2 .school-card{border-radius:17px;overflow:hidden;border:1px solid var(--line);transition:border-color .2s,box-shadow .2s;}.ub-r2 .school-card.is-dream{border:2px solid var(--primary);}.ub-r2 .sc-view{transition:transform .45s cubic-bezier(.2,.8,.2,1);}.ub-r2 :is(.sc-name,.wh-title){overflow-wrap:anywhere;}.ub-r2 .wall-tools{flex-wrap:wrap;gap:8px;}.ub-r2 .wh-countdown{font-variant-numeric:tabular-nums;letter-spacing:-.04em;}@media(hover:hover) and (pointer:fine){.ub-r2 .school-card:hover .sc-view{transform:scale(1.035);}.ub-r2 .school-card:hover{box-shadow:0 8px 22px #243a5e14;}}@media(max-width:520px){.ub-r2 .school-grid{gap:8px;}}
+.wall-hero {
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-2xl);
+  box-shadow: var(--ub-shadow-card);
+  color: var(--ub-ink);
+}
+.wh-title {
+  color: var(--ub-ink);
+  font-size: var(--ub-text-lg);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+}
+.wh-sub,
+.wh-meta {
+  color: var(--ub-sub);
+}
+.wh-countdown {
+  color: var(--ub-link);
+}
+.school-card:focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+.hero-bullets :deep(button) {
+  min-height: var(--ub-touch-min);
+}
 </style>

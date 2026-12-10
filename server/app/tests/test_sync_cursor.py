@@ -34,3 +34,23 @@ def test_cursor_ahead_of_restored_server_returns_full_snapshot(client):
     result = client.get("/api/v1/sync/records?since=999999", headers=h).json()["data"]
     assert result["records"][0]["id"] == "restored"
     assert client.get("/api/v1/sync/records?since=-1", headers=h).status_code == 400
+
+
+def test_idempotent_replay_closes_write_transaction(client):
+    """幂等命中直接返回时必须关闭 BEGIN IMMEDIATE 写事务，不留写锁。"""
+    from sqlalchemy import select
+
+    from app.models import User
+    from app.services.sync import execute_commands
+
+    headers(client)
+    command = {
+        "operationId": uuid.uuid4().hex,
+        "changes": [{"id": "lock-task", "expectedRevision": 0, "record": task("lock-task")}],
+    }
+    with client.app.state.session_factory() as db:
+        uid = db.scalar(select(User.id).where(User.email == "admin@test.com"))
+        first = execute_commands(db, uid, command)
+        replay = execute_commands(db, uid, command)
+        assert replay == first
+        assert not db.in_transaction()

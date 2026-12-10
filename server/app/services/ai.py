@@ -776,7 +776,9 @@ def _append_catalog_rows(models: ModelCatalog, rows: list, is_anthropic: bool) -
         )
 
 
-async def fetch_models(base_url: str, api_key: str, provider: str | None = None) -> list:
+async def fetch_models(
+    base_url: str, api_key: str, provider: str | None = None, settings=None
+) -> list:
     """用用户 Key 实时拉取模型列表；失败由调用方降级为手填。
 
     Claude 走 Anthropic 原生 GET /v1/models（x-api-key + anthropic-version），
@@ -789,6 +791,18 @@ async def fetch_models(base_url: str, api_key: str, provider: str | None = None)
         _anthropic_headers(api_key) if is_anthropic else {"Authorization": "Bearer " + api_key}
     )
     models = ModelCatalog()
+    extensions = {}
+    if settings is not None:
+        # 出口钉 IP：解析校验一次后用已校验地址连接，防 DNS rebinding TOCTOU。
+        from .outbound import pinned_target
+
+        try:
+            url, host_header, sni = pinned_target(settings, url)
+        except ApiError:
+            return failed_catalog("AI_UPSTREAM_ERROR")
+        headers = {**headers, "Host": host_header}
+        if sni:
+            extensions = {"sni_hostname": sni}
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(8, connect=5), trust_env=False
@@ -800,7 +814,7 @@ async def fetch_models(base_url: str, api_key: str, provider: str | None = None)
                     params = {"limit": 100}
                     if after:
                         params["after_id"] = after
-                resp = await client.get(url, headers=headers, params=params)
+                resp = await client.get(url, headers=headers, params=params, extensions=extensions)
                 if resp.status_code != 200:
                     if models:
                         break

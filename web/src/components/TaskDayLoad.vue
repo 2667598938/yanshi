@@ -101,7 +101,7 @@ async function saveBudget(value) {
       </label>
       <button v-if="budget" type="button" :disabled="saving" @click="saveBudget(0)">清除</button>
       <button type="button" :disabled="saving" @click="closeBudget">取消</button>
-      <button class="btn btn-primary" type="submit" :disabled="saving">保存预算</button>
+      <button class="ub-btn ub-btn--primary" type="submit" :disabled="saving">保存预算</button>
       <p v-if="error" class="overload" role="alert">{{ error }}</p>
     </form>
     <p v-if="message" class="budget-status" role="status">{{ message }}</p>
@@ -193,7 +193,7 @@ async function saveBudget(value) {
   color: var(--ink);
   background: var(--bg);
 }
-.day-load button:not(.btn) {
+.day-load button:not(.ub-btn) {
   min-height: 44px;
   padding: 0 8px;
   border: 1px solid var(--line);

@@ -164,6 +164,18 @@ def shared_changes(db, viewer, owner_id, since):
     Non-shared changes advance the cursor but never expose record identifiers.
     """
     require_read(db, viewer, owner_id)
+    from .sync import pruned_through
+
+    if since < pruned_through(db, owner_id):
+        # 游标落入已被清理的变更区间：增量不完整，明确要求重新拉快照，
+        # 不静默漏掉共享变更。
+        latest = (
+            db.scalar(
+                select(func.max(LearningChange.id)).where(LearningChange.user_id == owner_id)
+            )
+            or 0
+        )
+        return {"items": [], "cursor": latest, "has_more": False, "full_resync": True}
     changes = db.scalars(
         select(LearningChange)
         .where(LearningChange.user_id == owner_id, LearningChange.id > since)

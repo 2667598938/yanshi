@@ -1,4 +1,4 @@
-import { db, activeAccountId } from '../db'
+import { activeAccountId, localAccountScope } from '../db'
 import { writeRecord } from '../sync/engine'
 import { validateLearningSettings } from '../stores/learningSettings'
 
@@ -62,7 +62,11 @@ function restoreImage(value) {
   return new Blob([bytes], { type: match[1] })
 }
 
-export async function restoreBackup(backup, { overwrite = false } = {}) {
+export async function restoreBackup(
+  backup,
+  { overwrite = false, scope = localAccountScope() } = {},
+) {
+  scope.assertCurrent()
   inspectBackup(backup)
   // 在进入事务前完成所有图片解码；任何损坏图片都会阻止整次恢复。
   const prepared = {}
@@ -80,21 +84,21 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
     })
   }
   const result = { imported: 0, skipped: 0 }
-  await db.transaction(
+  await scope.db.transaction(
     'rw',
-    ...TABLES.map((table) => db[table]),
-    db.kv,
-    db.outbox,
-    db.syncMeta,
+    ...TABLES.map((table) => scope.db[table]),
+    scope.db.kv,
+    scope.db.outbox,
+    scope.db.syncMeta,
     async () => {
       for (const table of TABLES) {
         for (const row of prepared[table]) {
-          const current = await db[table].get(row.id)
+          const current = await scope.db[table].get(row.id)
           if (current && !overwrite) {
             result.skipped += 1
             continue
           }
-          await writeRecord(table, { ...row, _rev: current?._rev || 0 })
+          await writeRecord(table, { ...row, _rev: current?._rev || 0 }, { scope })
           result.imported += 1
         }
       }
@@ -108,16 +112,20 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
             Object.entries(value).filter(([key]) => key !== 'privacy_mode'),
           )
         }
-        const current = await db.kv.get(key)
+        const current = await scope.db.kv.get(key)
         if (current && !overwrite) continue
-        await writeRecord('kv', {
-          key,
-          id: key,
-          syncType: type,
-          value,
-          _rev: current?._rev || 0,
-          updatedAt: Date.now(),
-        })
+        await writeRecord(
+          'kv',
+          {
+            key,
+            id: key,
+            syncType: type,
+            value,
+            _rev: current?._rev || 0,
+            updatedAt: Date.now(),
+          },
+          { scope },
+        )
       }
     },
   )

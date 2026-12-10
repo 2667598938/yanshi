@@ -1,0 +1,296 @@
+/* ============================================================
+   Unbound 壳层与共享组件统一（全站设计补齐最后一批）
+   依据 docs/unbound/design-system.md + unbound-design.css 令牌。
+   范围：桌面侧栏 / 工作区页签（组件内）/ 手机底栏 / 后台顶栏
+   （组件内）/ Toast / 全局弹层底座 / 深色下共享按钮对比。
+   约束：只引用 var(--ub-*)，深浅色随令牌切换（系统偏好 +
+   [data-theme]）；不改已批准五页本体——AI 页 html.ai-neural-dark
+   规则特异性更高，仍覆盖本层；登录/首页/空间/专注自有底色
+   与组件样式不受影响（本层不写 .btn/.card 等旧全局类定义，
+   旧类仅保留给批准页，迁移页已换 .ub-*）。
+   ============================================================ */
+
+/* ---------- 深色画布：壳层之外页面底色同步变暗 ---------- */
+/* 浅色维持外观配置注入的 --bg（规范 §2.3 不覆盖），深色切令牌。 */
+@media (prefers-color-scheme: dark) {
+  html:not(.ai-neural-dark) body {
+    background-color: var(--ub-canvas);
+    background-image: none;
+    color: var(--ub-ink);
+  }
+}
+html[data-theme='dark']:not(.ai-neural-dark) body {
+  background-color: var(--ub-canvas);
+  background-image: none;
+  color: var(--ub-ink);
+}
+
+.app-shell {
+  box-shadow: none;
+}
+.skip-link {
+  background: var(--ub-surface);
+  color: var(--ub-link);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+  box-shadow: var(--ub-shadow-raised);
+}
+
+/* ---------- 桌面侧栏 ---------- */
+@media (min-width: 960px) {
+  html .app-shell .desktop-nav {
+    background: var(--ub-surface);
+    border-right: 1px solid var(--ub-hairline);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    color: var(--ub-ink);
+  }
+  .desktop-brand {
+    color: var(--ub-ink);
+    font-weight: var(--ub-weight-heading);
+    letter-spacing: var(--ub-tracking-tight);
+  }
+  .desktop-brand small {
+    color: var(--ub-faint);
+  }
+  .brand-mark {
+    border-radius: var(--ub-radius-xs);
+    background: linear-gradient(115deg, var(--ub-blue-deep), var(--ub-blue-bright));
+    box-shadow: var(--ub-shadow-primary);
+  }
+  .desktop-nav-label {
+    border-bottom-color: var(--ub-hairline);
+    color: var(--ub-faint);
+  }
+  .desktop-link {
+    color: var(--ub-sub);
+    border-radius: var(--ub-radius-md);
+    transition:
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+  .desktop-link:hover {
+    color: var(--ub-link);
+    background: var(--ub-blue-soft);
+  }
+  html .app-shell .desktop-link.active {
+    color: var(--ub-link);
+    background: var(--ub-blue-soft);
+    font-weight: var(--ub-weight-heading);
+  }
+  .desktop-count {
+    background: #b53333; /* 语义危险色常量：深色 --ub-danger 为浅粉底字色，白字需深底 */
+    color: #fff;
+    border-radius: var(--ub-radius-pill);
+    font-variant-numeric: tabular-nums;
+  }
+  .desktop-nav-foot {
+    border-top-color: var(--ub-hairline);
+  }
+  .desktop-progress-card,
+  .desktop-track-card {
+    background: var(--ub-surface);
+    border: 1px solid var(--ub-border);
+    border-radius: var(--ub-radius-lg);
+    box-shadow: var(--ub-shadow-card);
+  }
+  .desktop-progress-top {
+    color: var(--ub-sub);
+  }
+  .desktop-progress-top strong {
+    color: var(--ub-link);
+    font-variant-numeric: tabular-nums;
+  }
+  .desktop-progress-track {
+    background: var(--ub-surface-soft);
+  }
+  .desktop-progress-track span {
+    background: linear-gradient(90deg, var(--ub-blue-deep), var(--ub-blue-bright));
+    transition: width var(--ub-duration-progress) var(--ub-ease-out);
+  }
+  .desktop-quick-focus {
+    min-height: var(--ub-touch-min);
+    display: grid;
+    place-items: center;
+    border-radius: var(--ub-radius-md);
+    background: var(--ub-blue-soft);
+    color: var(--ub-link);
+    transition: background-color 160ms ease;
+  }
+  .desktop-quick-focus:hover {
+    background: var(--ub-surface-soft);
+  }
+  .desktop-track-card span {
+    color: var(--ub-faint);
+  }
+  .desktop-track-card strong {
+    color: var(--ub-ink);
+  }
+  .workspace-placeholder {
+    color: var(--ub-sub);
+    background: var(--ub-surface);
+    border: 1px dashed var(--ub-border);
+    border-radius: var(--ub-radius-xl);
+  }
+  .workspace-placeholder h3 {
+    color: var(--ub-ink);
+  }
+}
+
+/* ---------- 手机底栏 TabBar ---------- */
+/* 滑动指示块与中央专注钮在 TabBar.vue 内令牌化；此处统一底座与选中态。 */
+html .app-shell .tabbar {
+  background: var(--ub-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-top: 1px solid var(--ub-hairline);
+  box-shadow: 0 -8px 24px rgba(24, 57, 84, 0.05);
+}
+.tab-item {
+  color: var(--ub-faint);
+  transition: color 160ms ease;
+}
+.tab-item.is-active,
+.tab-item.router-link-active {
+  color: var(--ub-link);
+}
+.tab-fab {
+  background: linear-gradient(115deg, var(--ub-blue-deep), var(--ub-blue-bright));
+  box-shadow: var(--ub-shadow-primary-lg);
+  border-color: var(--ub-surface);
+}
+.tab-fab .run-dot {
+  background: var(--ub-success);
+  border-color: var(--ub-surface);
+}
+@media (prefers-color-scheme: dark) {
+  html .app-shell .tabbar {
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  background: var(--ub-ink);
+  color: var(--ub-canvas);
+  border-radius: var(--ub-radius-pill);
+  box-shadow: var(--ub-shadow-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 10px 18px;
+  font-size: var(--ub-text-sm);
+  font-weight: var(--ub-weight-medium);
+  animation: ub-toast-in 220ms var(--ub-ease-control) both;
+}
+@keyframes ub-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 全局弹层底座（.mask/.sheet/.modal 的共享部分） ---------- */
+/* 各页 scoped 已定义 sheet 本体；此处统一遮罩、粘性底栏与入场，
+   避免深色下底栏仍为白条。AI 页 .neural 规则特异性更高，不受影响。 */
+body .mask {
+  background: rgba(16, 24, 40, 0.45);
+}
+body .sheet .sheet-foot,
+body .sheet .sheet-actions,
+body .sheet .actions,
+body .modal .modal-foot {
+  background: var(--ub-surface);
+  box-shadow: 0 -10px 14px -12px rgba(16, 24, 40, 0.28);
+}
+body .sheet.sheet > .btn:nth-last-of-type(1),
+body .sheet.sheet > .btn:nth-last-of-type(2) {
+  box-shadow: 0 -10px 14px -12px rgba(16, 24, 40, 0.28);
+}
+
+/* ---------- 深色下共享按钮/胶囊/角标对比 ---------- */
+/* --ub-blue/--ub-danger 深色为提亮文字色，作底色时白字对比不足；
+   蓝底改 blue-deep（后台组先例），危险底固定语义深红。 */
+@media (prefers-color-scheme: dark) {
+  .ub-btn--primary,
+  .ub-pill.is-active,
+  .ub-pill[aria-pressed='true'] {
+    background: var(--ub-blue-deep);
+  }
+  .ub-btn--danger,
+  .ub-badge {
+    background: #b53333;
+  }
+}
+[data-theme='dark'] .ub-btn--primary,
+[data-theme='dark'] .ub-pill.is-active,
+[data-theme='dark'] .ub-pill[aria-pressed='true'] {
+  background: var(--ub-blue-deep);
+}
+[data-theme='dark'] .ub-btn--danger,
+[data-theme='dark'] .ub-badge {
+  background: #b53333;
+}
+
+/* ---------- 键盘焦点：壳层导航统一令牌焦点环 ---------- */
+.desktop-link:focus-visible,
+.desktop-brand:focus-visible,
+.desktop-quick-focus:focus-visible,
+.tab-item:focus-visible,
+.admin-navigation a:focus-visible,
+.workspace-tab:focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+
+/* ---------- 减少动态效果 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+  .desktop-link,
+  .desktop-quick-focus,
+  .desktop-progress-track span,
+  .tab-item {
+    transition: none;
+  }
+}
+
+/* ---------- 最终验证小修：旧玻璃残留与深色对比 ---------- */
+/* 房间分区卡：responsive.css 旧玻璃拟态（白 56% + blur）在深色下
+   成浅灰大卡、白字低对比；统一为令牌卡面（深浅色随令牌）。 */
+.app-main[data-view='rooms'] .room-sections section {
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: var(--ub-shadow-card);
+}
+/* 首页深色：btn-glass/btn-outline 旧 --glass 白底、倒计时紫字、
+   今日指标弱字在深卡上对比不足；仅深色覆盖，浅色批准外观不变。 */
+@media (prefers-color-scheme: dark) {
+  html:not(.ai-neural-dark) .btn-glass,
+  html:not(.ai-neural-dark) body .btn-outline,
+  html:not(.ai-neural-dark) body .btn-ghost {
+    background: var(--ub-surface);
+    border-color: var(--ub-border);
+    color: var(--ub-link);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html:not(.ai-neural-dark) .exam-strip {
+    color: var(--ub-ink);
+    border-color: var(--ub-border);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html:not(.ai-neural-dark) .today-overview span {
+    color: var(--ub-sub);
+  }
+  html:not(.ai-neural-dark) .today-card {
+    border-color: var(--ub-border);
+  }
+}

@@ -172,4 +172,47 @@ describe('后台客服运营增强', () => {
     await flushPromises()
     expect(adminSupportApi.followUp).toHaveBeenCalledWith('T-1', 'done', '已电话回访')
   })
+  it('回复草稿与内部备注按工单隔离，返回后各自恢复', async () => {
+    const second = {
+      ...ticket,
+      ticket_no: 'T-2',
+      subject: '登录失败',
+      status: 'open',
+      rating: null,
+    }
+    const first = { ...ticket, status: 'open', rating: null }
+    adminSupportApi.list.mockResolvedValue([first, second])
+    adminSupportApi.get.mockImplementation(async (no) => (no === 'T-1' ? first : second))
+    adminSupportApi.reply.mockImplementation(async (no) => (no === 'T-1' ? first : second))
+    wrapper = mount(AdminSupportView)
+    await flushPromises()
+    await wrapper.findAll('.ticket-row')[0].trigger('click')
+    await flushPromises()
+    await wrapper.find('.reply textarea').setValue('给一号工单的内部草稿')
+    await wrapper.find('.reply .check input').setValue(true)
+    await wrapper
+      .findAll('button')
+      .find((row) => row.text().includes('返回工单列表'))
+      .trigger('click')
+    await wrapper.findAll('.ticket-row')[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.reply textarea').element.value).toBe('')
+    expect(wrapper.find('.reply .check input').element.checked).toBe(false)
+    await wrapper.find('.reply textarea').setValue('给二号工单的回复')
+    await wrapper
+      .findAll('button')
+      .find((row) => row.text().includes('返回工单列表'))
+      .trigger('click')
+    await wrapper.findAll('.ticket-row')[0].trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.reply textarea').element.value).toBe('给一号工单的内部草稿')
+    expect(wrapper.find('.reply .check input').element.checked).toBe(true)
+    await wrapper
+      .findAll('button')
+      .find((row) => row.text().includes('保存备注'))
+      .trigger('click')
+    await flushPromises()
+    expect(adminSupportApi.reply).toHaveBeenCalledWith('T-1', '给一号工单的内部草稿', true, [])
+    expect(wrapper.find('.reply textarea').element.value).toBe('')
+  })
 })

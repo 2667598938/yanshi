@@ -100,7 +100,6 @@
 @media(prefers-reduced-motion:reduce){.auth-window,.field,.primary-btn:disabled,.method-directory[open] ul{animation:none!important}.password-visibility{transition:none}}
 
 /* Adapt to the current auth wrapper; preserve remember-device and legal controls. */
-.auth-page.pixel-auth { background:var(--auth-canvas); backdrop-filter:none; -webkit-backdrop-filter:none; }
 .auth-window { max-width:1060px; backdrop-filter:none; -webkit-backdrop-filter:none; }
 .auth-intro { background:transparent; color:var(--ink); }
 .auth-form-area { min-width:0; }

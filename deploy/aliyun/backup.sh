@@ -7,6 +7,7 @@ umask 077
   echo 'Missing release.env or compose.yaml.' >&2
   exit 1
 }
+install -d -o 10001 -g 10001 -m 0700 /var/backups/yanshi
 exec 9>/var/lock/yanshi-deploy.lock
 flock -w 120 9
 docker compose --env-file /etc/yanshi/release.env -p yanshi -f /opt/yanshi/compose.yaml \

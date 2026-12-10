@@ -32,9 +32,14 @@ def admin_create(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = notices.create(db, body, admin.id)
-    audit(db, request, "admin.notice.create", admin.id, detail=str(row["id"]))
-    return ok(row)
+    return ok(
+        notices.create(
+            db, body, admin.id,
+            before_commit=lambda row: audit(
+                db, request, "admin.notice.create", admin.id, detail=str(row["id"])
+            ),
+        )
+    )
 
 
 @router.patch("/admin/notices/{notice_id}")
@@ -50,9 +55,14 @@ def admin_patch(
         raise ApiError(404, 40401, "公告不存在")
     if row.status == "published":
         raise ApiError(409, 40901, "已发布公告请先撤回再编辑")
-    data = notices.patch(db, row, body)
-    audit(db, request, "admin.notice.update", admin.id, detail=str(notice_id))
-    return ok(data)
+    return ok(
+        notices.patch(
+            db, row, body,
+            before_commit=lambda _data: audit(
+                db, request, "admin.notice.update", admin.id, detail=str(notice_id)
+            ),
+        )
+    )
 
 
 @router.post("/admin/notices/{notice_id}/publish")
@@ -65,8 +75,13 @@ def admin_publish(
     row = db.get(Notice, notice_id)
     if not row:
         raise ApiError(404, 40401, "公告不存在")
-    data, sent = notices.publish(db, row)
-    audit(db, request, "admin.notice.publish", admin.id, detail=f"{notice_id}:notified={sent}")
+    data, sent = notices.publish(
+        db, row,
+        before_commit=lambda result: audit(
+            db, request, "admin.notice.publish", admin.id,
+            detail=f"{notice_id}:notified={result[1]}",
+        ),
+    )
     return ok({**data, "notified_users": sent})
 
 
@@ -80,9 +95,14 @@ def admin_revoke(
     row = db.get(Notice, notice_id)
     if not row:
         raise ApiError(404, 40401, "公告不存在")
-    data = notices.revoke(db, row)
-    audit(db, request, "admin.notice.revoke", admin.id, detail=str(notice_id))
-    return ok(data)
+    return ok(
+        notices.revoke(
+            db, row,
+            before_commit=lambda _data: audit(
+                db, request, "admin.notice.revoke", admin.id, detail=str(notice_id)
+            ),
+        )
+    )
 
 
 @router.get("/admin/notices/{notice_id}/stats")

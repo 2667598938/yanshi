@@ -63,11 +63,14 @@ def test_task_done_transition_awards_once(client):
     # 已完成任务再次同步（改标题）不重复发。
     push_rev(client, me, [(dict(_task("task-star", 1), title="背单词（改）"), 2)])
     assert _balance(client, me) == 5
-    # 取消完成再完成：算一次新的完成行为，再发 5。
+    # 取消完成再完成：同一任务只发一次，反复切换不能刷星光。
     push_rev(client, me, [(dict(_task("task-star", 0), title="背单词"), 3)])
     assert _balance(client, me) == 5
     push_rev(client, me, [(dict(_task("task-star", 1), title="背单词"), 4)])
-    assert _balance(client, me) == 10
+    assert _balance(client, me) == 5
+    push_rev(client, me, [(dict(_task("task-star", 0), title="背单词"), 5)])
+    push_rev(client, me, [(dict(_task("task-star", 1), title="背单词"), 6)])
+    assert _balance(client, me) == 5
 
 
 def test_no_mint_endpoint(client):
@@ -75,3 +78,52 @@ def test_no_mint_endpoint(client):
     me = headers(client)
     assert _balance(client, me) == 0
     assert client.post(f"{BASE}/stars", headers=me).status_code == 405
+
+
+def test_paper_score_delete_recreate_does_not_refarm(client):
+    me = headers(client)
+    body = {"year": 2025, "subject": "数学", "score": 132, "attempt": 1}
+    created = client.post(f"{BASE}/paper-scores", headers=me, json=body)
+    assert created.json()["data"]["stars_awarded"] == 5
+    assert _balance(client, me) == 5
+    assert client.delete(
+        f"{BASE}/paper-scores/{created.json()['data']['id']}", headers=me
+    ).status_code == 200
+    recreated = client.post(f"{BASE}/paper-scores", headers=me, json=body)
+    assert recreated.status_code == 200
+    assert recreated.json()["data"]["stars_awarded"] == 0
+    assert _balance(client, me) == 5
+
+
+def test_focus_review_awards_once_per_real_session(client):
+    me = headers(client)
+    # 伪造会话 id 的复盘不发星光，重复提交也不发。
+    for _ in range(3):
+        resp = client.post(
+            f"{BASE}/focus-reviews",
+            headers=me,
+            json={"session_id": "sess-fake", "rating": 5, "note": "刷"},
+        )
+        assert resp.json()["data"]["stars_awarded"] == 0
+    assert _balance(client, me) == 0
+    # 会话后到同步时补发一次（复盘先于会话到达的正常竞态）。
+    push(client, me, [session_record("sess-fake", 600)])
+    assert _balance(client, me) == 2
+    # 真实会话复盘发 2，重复提交不重复发。
+    from datetime import datetime, timedelta, timezone
+
+    earlier = datetime.now(timezone(timedelta(hours=8))) - timedelta(hours=2)
+    push(client, me, [session_record("sess-real", 600, ended_at=earlier)])
+    first = client.post(
+        f"{BASE}/focus-reviews",
+        headers=me,
+        json={"session_id": "sess-real", "rating": 4, "note": "卡住"},
+    )
+    assert first.json()["data"]["stars_awarded"] == 2
+    again = client.post(
+        f"{BASE}/focus-reviews",
+        headers=me,
+        json={"session_id": "sess-real", "rating": 4, "note": "卡住"},
+    )
+    assert again.json()["data"]["stars_awarded"] == 0
+    assert _balance(client, me) == 4

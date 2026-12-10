@@ -55,7 +55,7 @@ from app.config import Settings
 
 s = Settings(_env_file=None)
 assert s.environment == "production", "Production settings required"
-assert s.public_origin.startswith("https://"), "HTTPS PUBLIC_ORIGIN required"
+assert s.public_origin == "https://duzhi.xin", "PUBLIC_ORIGIN must be https://duzhi.xin"
 assert s.cors_list == [s.public_origin], "CORS must match PUBLIC_ORIGIN"
 assert len(s.jwt_secret) >= 48, "JWT secret too short"
 assert len(s.ai_key_enc_secret) >= 48, "AI key encryption secret too short"
@@ -66,6 +66,9 @@ assert {d.strip().lower() for d in s.auth_email_domains.split(",") if d.strip()}
 assert s.registration_open, "QQ email registration must be enabled"
 assert not s.mail_console, "Production must not print email codes"
 assert s.smtp_host and s.smtp_user and s.smtp_password, "SMTP required before registration"
+assert s.smtp_port == 465, "SMTP must use port 465 (code uses SMTP_SSL, not STARTTLS)"
+assert "av_room" in [x.strip() for x in s.features.split(",")], "FEATURES must include av_room (check retained env)"
+assert s.support_auto_dispatch, "SUPPORT_AUTO_DISPATCH must be true (check retained env)"
 assert not s.commerce_online_enabled, "Real payments must stay off until separate payment approval"
 assert s.commerce_payment_mode == "manual", "Payment mode must stay manual at launch"
 if s.room_sfu_enabled:
@@ -96,20 +99,11 @@ if [[ $database_exists == yes ]]; then
   echo 'Pre-migration backup completed.'
 fi
 compose run --rm --no-deps api python -m alembic upgrade head
-# A migration may have succeeded before an interrupted first seed. Check the rows
-# after upgrading so a retry can initialize the empty database.
-needs_seed=$(compose run --rm --no-deps api python -c '
-from sqlalchemy import select
-from app.config import Settings
-from app.database import make_database
-from app.models import User
-_, sessions = make_database(Settings().database_url)
-with sessions() as db:
-    print("yes" if db.scalar(select(User.id).limit(1)) is None else "no")
-')
-if [[ $needs_seed == yes ]]; then
-  compose run --rm --no-deps api python -m app.seed --quiet
-fi
+# 每次发布都跑幂等 seed：只补缺失的系统配置键、会员 SKU、内置院校，
+# 不覆盖 DB 内运营配置/已改价格/上下架状态；管理员仅在该邮箱账号
+# 不存在时创建，不会重置现有管理员密码。这样存量升级也能补齐新版本
+# 新增的 SKU/配置键，中断后重跑同样安全。
+compose run --rm --no-deps api python -m app.seed --quiet
 compose up -d --force-recreate --wait --wait-timeout 180 api web
 curl --noproxy 127.0.0.1 --max-time 10 --fail --silent --show-error http://127.0.0.1:18080/health/ready
 

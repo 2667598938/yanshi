@@ -1,20 +1,27 @@
 """折扣券报价、锁定、释放与核销。
 
-优惠券在创建订单时锁定，支付/人工确认履约后核销；订单取消或超时释放。
+优惠券在创建订单时锁定，支付/人工确认履约后核销；在线订单锁超时释放，
+人工订单没有过期时间，券一直占用到履约核销或订单取消/驳回/关闭释放，
+避免锁过期后同一张券在第二单再用、第一单仍按折扣履约（一券两用）。
 所有状态迁移都以数据库条件更新完成，避免并发重复使用同一张券。
 """
 
 from datetime import timedelta
 
-from sqlalchemy import update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from ..errors import ApiError
 from ..models.marketing import MarketingCoupon
+from ..models.operations import CommerceManualOrder
 from ..time import utcnow
 
 ONLINE_LOCK_MINUTES = 30
-MANUAL_LOCK_MINUTES = 60 * 24 * 7
+# 人工订单锁券不设期限（locked_until=None）：占用到履约/取消为止。
+MANUAL_LOCK_MINUTES = None
+# 人工订单进入这些终态后锁券才可释放；其余状态（含已履约的异常残留锁）
+# 都不得因锁过期被自动释放，防止存量 7 天锁到期后一券两用。
+_MANUAL_RELEASED_STATUSES = ("cancelled", "rejected", "closed")
 
 
 def _coupon_value(row):
@@ -33,14 +40,26 @@ def _coupon_value(row):
 
 
 def release_expired(db: Session, now=None):
-    """把超过锁定时限的券原子释放为 active，返回释放数量。"""
+    """把超过锁定时限的券原子释放为 active，返回释放数量。
+
+    锁在未终结人工订单上的券不释放：人工订单本身不过期，释放后券会被
+    第二单占用，而第一单仍按折扣价履约。存量带 7 天期限的人工锁同样受
+    此保护，直到订单履约核销或取消/驳回/关闭时显式释放。
+    """
     at = now or utcnow()
+    held_by_manual_order = select(CommerceManualOrder.order_no).where(
+        CommerceManualOrder.status.notin_(_MANUAL_RELEASED_STATUSES)
+    )
     result = db.execute(
         update(MarketingCoupon)
         .where(
             MarketingCoupon.status == "locked",
             MarketingCoupon.locked_until.is_not(None),
             MarketingCoupon.locked_until <= at,
+            or_(
+                MarketingCoupon.locked_ref.is_(None),
+                MarketingCoupon.locked_ref.notin_(held_by_manual_order),
+            ),
         )
         .values(status="active", locked_at=None, locked_until=None, locked_ref=None)
         .execution_options(synchronize_session=False)
@@ -82,11 +101,15 @@ def quote(db: Session, user, code, amount_cents):
     return row, discount
 
 
-def lock(db: Session, coupon: MarketingCoupon, order_no: str, minutes: int):
-    """把 active 券原子地锁到订单；并发失败返回 409。"""
+def lock(db: Session, coupon: MarketingCoupon, order_no: str, minutes: int | None):
+    """把 active 券原子地锁到订单；并发失败返回 409。
+
+    minutes=None 表示无期限占用（人工订单），只能由履约核销或订单
+    取消/驳回/关闭显式释放，不会被 release_expired 自动释放。
+    """
     release_expired(db)
     now = utcnow()
-    until = now + timedelta(minutes=minutes)
+    until = now + timedelta(minutes=minutes) if minutes is not None else None
     result = db.execute(
         update(MarketingCoupon)
         .where(
@@ -120,9 +143,13 @@ def release(db: Session, order_no: str):
 
 
 def consume(db: Session, order_no: str):
-    """履约时把锁定券核销；没有锁定券时静默。"""
+    """履约时把锁定券核销，返回核销行数；没有锁定券时为 0。
+
+    调用方若订单带券（coupon_id 非空）必须检查返回值：为 0 说明券已
+    被释放/占用/核销到别处，继续按折扣履约即一券两用，应拒绝履约。
+    """
     now = utcnow()
-    db.execute(
+    result = db.execute(
         update(MarketingCoupon)
         .where(
             MarketingCoupon.status == "locked",
@@ -137,3 +164,4 @@ def consume(db: Session, order_no: str):
         )
         .execution_options(synchronize_session=False)
     )
+    return int(result.rowcount or 0)

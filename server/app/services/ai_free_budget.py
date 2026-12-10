@@ -132,7 +132,14 @@ def reserve(db, run, connection_id, at):
 def can_dispatch(db, run, at):
     lock_configuration(db)
     entry = db.get(AIFreeReservation, run.id)
-    if entry is None or entry.day != at.date().isoformat():
+    # 只有仍处于 reserved 的预留可放行；released/awaiting_statement 均已结束或取消。
+    if (
+        entry is None
+        or entry.state != "reserved"
+        or entry.user_id != run.user_id
+        or entry.model_id != run.model_id
+        or entry.day != at.date().isoformat()
+    ):
         return False
     try:
         _policies(db, run.user_id, entry.connection_id, run.model_id)

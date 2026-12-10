@@ -161,7 +161,7 @@ def categories(db, *, admin=False):
     return [category_payload(row, counts.get(row.id, 0)) for row in rows]
 
 
-def create_category(db, body):
+def create_category(db, body, before_commit=None):
     slug = _slug(body.slug)
     if db.scalar(select(HelpCategory.id).where(HelpCategory.slug == slug)):
         raise ApiError(409, 40901, "分类标识已存在")
@@ -174,12 +174,15 @@ def create_category(db, body):
         enabled=int(body.enabled),
     )
     db.add(row)
+    db.flush()
+    data = category_payload(row)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return category_payload(row)
+    return data
 
 
-def patch_category(db, row, body):
+def patch_category(db, row, body, before_commit=None):
     values = body.model_dump(exclude_none=True)
     if "slug" in values:
         values["slug"] = _slug(values["slug"])
@@ -193,9 +196,12 @@ def patch_category(db, row, body):
     for key, value in values.items():
         setattr(row, key, int(value) if key == "enabled" else value)
     row.updated_at = utcnow()
+    db.flush()
+    data = category_payload(row)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return category_payload(row)
+    return data
 
 
 def articles(db, *, category=None, q="", featured=None, admin=False):
@@ -258,7 +264,7 @@ def article(db, slug, *, user=None, count_view=True):
     return data
 
 
-def create_article(db, body, actor_id=None):
+def create_article(db, body, actor_id=None, before_commit=None):
     slug = _slug(body.slug)
     if not db.get(HelpCategory, body.category_id):
         raise ApiError(400, 40002, "分类不存在")
@@ -282,14 +288,17 @@ def create_article(db, body, actor_id=None):
         version=1,
     )
     db.add(row)
-    db.commit()
-    db.refresh(row)
+    db.flush()
     _snapshot(db, row, actor_id)
+    db.flush()
+    data = article_payload(row, detail=True)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    return article_payload(row, detail=True)
+    return data
 
 
-def patch_article(db, row, body, actor_id=None):
+def patch_article(db, row, body, actor_id=None, before_commit=None):
     values = body.model_dump(exclude_none=True)
     if "slug" in values:
         values["slug"] = _slug(values["slug"])
@@ -318,26 +327,35 @@ def patch_article(db, row, body, actor_id=None):
     row.version += 1
     row.updated_at = utcnow()
     _snapshot(db, row, actor_id)
+    db.flush()
+    data = article_payload(row, detail=True)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return article_payload(row, detail=True)
+    return data
 
 
-def publish_article(db, row):
+def publish_article(db, row, before_commit=None):
     row.status = "published"
     row.published_at = utcnow()
     row.updated_at = utcnow()
+    db.flush()
+    data = article_payload(row, detail=True)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return article_payload(row, detail=True)
+    return data
 
 
-def unpublish_article(db, row):
+def unpublish_article(db, row, before_commit=None):
     row.status = "draft"
     row.updated_at = utcnow()
+    db.flush()
+    data = article_payload(row, detail=True)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return article_payload(row, detail=True)
+    return data
 
 
 def list_revisions(db, row):
@@ -349,7 +367,7 @@ def list_revisions(db, row):
     return [_revision_payload(item) for item in rows]
 
 
-def restore_revision(db, row, revision_id, actor_id=None):
+def restore_revision(db, row, revision_id, actor_id=None, before_commit=None):
     revision = db.scalar(
         select(HelpArticleRevision).where(
             HelpArticleRevision.id == revision_id,
@@ -383,9 +401,12 @@ def restore_revision(db, row, revision_id, actor_id=None):
     row.version += 1
     row.updated_at = utcnow()
     _snapshot(db, row, actor_id)
+    db.flush()
+    data = article_payload(row, detail=True)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return article_payload(row, detail=True)
+    return data
 
 
 def feedback(db, row, user, helpful, comment):
@@ -528,7 +549,7 @@ def feedback_history(db, feedback_id):
     return _feedback_history(db, feedback_id)
 
 
-def handle_feedback(db, row, admin, status, note="", action="handle"):
+def handle_feedback(db, row, admin, status, note="", action="handle", before_commit=None):
     if status not in {"handled", "ignored"}:
         raise ApiError(400, 40001, "反馈处置状态只能是 handled 或 ignored")
     row.status = status
@@ -544,12 +565,15 @@ def handle_feedback(db, row, admin, status, note="", action="handle"):
             actor_id=admin.id,
         )
     )
+    db.flush()
+    data = _feedback_payload(db, row)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return _feedback_payload(db, row)
+    return data
 
 
-def bulk_handle_feedback(db, ids, admin, status, note=""):
+def bulk_handle_feedback(db, ids, admin, status, note="", before_commit=None):
     if status not in {"handled", "ignored"}:
         raise ApiError(400, 40001, "反馈处置状态只能是 handled 或 ignored")
     unique = list(dict.fromkeys(ids))
@@ -571,8 +595,11 @@ def bulk_handle_feedback(db, ids, admin, status, note=""):
                 actor_id=admin.id,
             )
         )
+    data = {"updated": len(rows), "ids": unique}
+    if before_commit:
+        before_commit(data)
     db.commit()
-    return {"updated": len(rows), "ids": unique}
+    return data
 
 
 def export_feedback_csv(db, status=None, helpful=None, q=""):

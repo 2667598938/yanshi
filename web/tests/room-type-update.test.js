@@ -8,7 +8,10 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '7' }, name: 'room-detail' }),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }),
 }))
-vi.mock('../src/api', () => ({ roomApi: { get: vi.fn(), applies: vi.fn(), update: vi.fn() } }))
+vi.mock('../src/api', () => ({
+  roomApi: { get: vi.fn(), applies: vi.fn(), update: vi.fn() },
+  publicApi: { config: vi.fn(async () => ({ features: ['text_room', 'av_room'] })) },
+}))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
 vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
 vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
@@ -36,11 +39,11 @@ async function open() {
   await flushPromises()
 }
 function field(label) {
-  return wrapper.findAll('.sheet label').find((row) => row.find('span').text() === label)
+  return wrapper.findAll('.b-sheet label').find((row) => row.find('span').text() === label)
 }
 async function save() {
   await wrapper
-    .findAll('.sheet button')
+    .findAll('.b-sheet button')
     .find((button) => button.text() === '保存')
     .trigger('click')
   await flushPromises()
@@ -83,7 +86,7 @@ it('房主将原有文字房切成音视频，提交六人限制并出现媒体�
     media_mode: 'mesh',
   })
   expect(wrapper.find('[data-test="media"]').exists()).toBe(true)
-  expect(wrapper.find('.sheet').exists()).toBe(false)
+  expect(wrapper.find('.b-sheet').exists()).toBe(false)
 })
 it('切回文字房可选容量，保存后销毁当前音视频组件', async () => {
   current = { ...current, room_type: 'av_room', capacity: 6, media_mode: 'mesh' }
@@ -99,7 +102,7 @@ it('切回文字房可选容量，保存后销毁当前音视频组件', async (
 it('普通成员的设置中不提供类型修改', async () => {
   current.my_role = 'member'
   await open()
-  expect(wrapper.find('.sheet select').exists()).toBe(false)
+  expect(wrapper.find('.b-sheet select').exists()).toBe(false)
   expect(wrapper.text()).toContain('退出房间并停止同步')
   expect(roomApi.update).not.toHaveBeenCalled()
 })
@@ -108,11 +111,11 @@ it('超员保存失败时保留设置供调整，不显示成功后的音视频�
   await open()
   await field('房间类型').get('select').setValue('av_room')
   await save()
-  expect(wrapper.find('.sheet').exists()).toBe(true)
+  expect(wrapper.find('.b-sheet').exists()).toBe(true)
   expect(wrapper.find('[data-test="media"]').exists()).toBe(false)
   expect(
     wrapper
-      .findAll('.sheet button')
+      .findAll('.b-sheet button')
       .find((button) => button.text() === '保存')
       .attributes('disabled'),
   ).toBeUndefined()

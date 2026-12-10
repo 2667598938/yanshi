@@ -224,7 +224,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <section class="card room-media" aria-label="音视频共学">
+  <section class="ub-card room-media" aria-label="音视频共学">
     <header>
       <h2>和同桌一起学</h2>
       <span>{{ active ? videos.length + 1 : 0 }} / 6 在线</span>
@@ -247,27 +247,27 @@ onBeforeUnmount(() => {
         <figcaption>{{ user.nickname }}</figcaption>
       </figure>
     </div>
-    <button v-if="needsAudio" class="btn btn-outline btn-block" @click="playAudio">
+    <button v-if="needsAudio" class="ub-btn ub-btn--secondary ub-btn--block" @click="playAudio">
       点击播放研友声音
     </button>
     <div class="media-actions">
       <template v-if="!active"
-        ><button class="btn btn-primary" :disabled="connecting" @click="start(true)">
+        ><button class="ub-btn ub-btn--primary" :disabled="connecting" @click="start(true)">
           {{ connecting ? '正在连接…' : '开启摄像头共学' }}</button
-        ><button class="btn btn-outline" :disabled="connecting" @click="start(false)">
+        ><button class="ub-btn ub-btn--secondary" :disabled="connecting" @click="start(false)">
           仅开麦
         </button></template
       >
       <template v-else
-        ><button class="btn btn-outline" @click="toggleAudio">
+        ><button class="ub-btn ub-btn--secondary" @click="toggleAudio">
           {{ muted ? '取消静音' : '静音' }}</button
         ><button
           v-if="stream?.getVideoTracks().length"
-          class="btn btn-outline"
+          class="ub-btn ub-btn--secondary"
           @click="toggleVideo"
         >
           {{ cameraOff ? '打开画面' : '关闭画面' }}</button
-        ><button class="btn btn-danger" @click="stop">关闭音视频</button></template
+        ><button class="ub-btn ub-btn--danger-ghost" @click="stop">关闭音视频</button></template
       >
     </div>
   </section>
@@ -284,16 +284,19 @@ header {
   gap: 12px;
 }
 h2 {
-  font-size: 16px;
+  font-size: var(--ub-text-md);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
   margin: 0;
 }
 header span,
 p {
-  font-size: 12px;
-  color: var(--sub);
+  font-size: var(--ub-text-caption);
+  color: var(--ub-faint);
 }
 .media-error {
-  color: #b42318;
+  color: var(--ub-danger);
 }
 .media-grid {
   display: grid;
@@ -304,10 +307,11 @@ p {
 figure {
   position: relative;
   aspect-ratio: 4/3;
-  border-radius: 16px;
+  border-radius: var(--ub-radius-lg);
   overflow: hidden;
   margin: 0;
-  background: #1d2038;
+  /* 视频舞台对象色：关闭态深底两色一致，呈现不变 */
+  background: #141a26;
 }
 video {
   width: 100%;
@@ -323,8 +327,8 @@ figcaption {
   left: 0;
   right: 0;
   padding: 6px 8px;
-  font-size: 12px;
-  color: white;
+  font-size: var(--ub-text-caption);
+  color: #fff;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
 }
 .camera-placeholder {
@@ -332,8 +336,8 @@ figcaption {
   inset: 0;
   display: grid;
   place-items: center;
-  color: #d9def5;
-  font-size: 12px;
+  color: #c3d0e4;
+  font-size: var(--ub-text-caption);
 }
 .media-actions {
   display: flex;
@@ -341,11 +345,9 @@ figcaption {
   gap: 8px;
   margin-top: 12px;
 }
-.media-actions .btn {
+.media-actions .ub-btn {
   flex: 1;
-  gap: 6px;
   white-space: nowrap;
-  font-size: 12px;
 }
 @media (min-width: 900px) {
   .media-grid {

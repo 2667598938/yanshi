@@ -1,0 +1,949 @@
+/* ============================================================
+   Unbound 设计规范层（design-system.md 的代码落点）
+   来源：已批准并整合的登录 V4、学习空间 R1、首页 V3/R3、
+   专注 R3、AI 2D 流体。数值以批准页实际取值为准收敛。
+
+   约束（保证已批准页面零视觉回归）：
+   - 只新增 --ub-* 变量与 .ub-* opt-in 类，不写元素选择器、
+     不覆盖 --primary/--ink 等既有变量（外观配置会注入它们）。
+   - 后续页面改造时显式加 .ub-* 类，或在页面 scoped 样式里
+     引用 var(--ub-*)，不要再新写一套近似色值。
+   ============================================================ */
+
+/* ---------- 1. 令牌：浅色（默认） ---------- */
+:root {
+  /* 画布与表面：安静中性底 + 纯白卡面（登录 #fafbfc / 空间 #f8fafc / 发布层 #f5f7fb） */
+  --ub-canvas: #f8fafc;
+  --ub-surface: #fff;
+  --ub-surface-soft: #edf4fd; /* 首页 --uh-soft：进度轨、选中底 */
+  --ub-field: #fff; /* 输入框底（登录 R3） */
+  --ub-field-soft: #f1f4f8; /* 分段控件轨（登录 tabs） */
+
+  /* 文字三级（首页/空间/登录 ink·sub·faint 收敛值） */
+  --ub-ink: #17263c;
+  --ub-sub: #596b82;
+  --ub-faint: #647287;
+
+  /* 线条：卡片边框 / 更淡的分隔线（发布层 --line） */
+  --ub-border: #dce5ef;
+  --ub-hairline: #e5ebf3;
+  --ub-border-strong: #8fb4e8; /* 卡片 hover/focus-within（空间页） */
+
+  /* 品牌蓝：首页/空间 #2866ce 与品牌配置 #2866d2 视为同一色，取前者为规范值 */
+  --ub-blue: #2866ce;
+  --ub-blue-deep: #225cca; /* 主按钮渐变起点（首页开始专注） */
+  --ub-blue-bright: #367cea; /* 主按钮渐变终点 */
+  --ub-blue-soft: #eaf2ff; /* 选中/hover 浅底（登录 selection） */
+  --ub-link: #1754b9;
+  --ub-focus: #2c6fe7;
+  --ub-focus-ring: 0 0 0 4px rgba(40, 102, 210, 0.075); /* 登录输入框 #2866d213 */
+
+  /* 语义色：只用于状态，不做装饰；浅底 + 深字成对使用 */
+  --ub-success: #177245;
+  --ub-success-soft: #e6f4ec;
+  --ub-warning: #9a6206;
+  --ub-warning-soft: #fdf3e0;
+  --ub-danger: #b53333; /* tokens.css .btn-danger */
+  --ub-danger-soft: #fbecec;
+  --ub-info: var(--ub-link);
+  --ub-info-soft: var(--ub-blue-soft);
+
+  /* 专注页暖色例外族（专注 R3 批准值）：仅专注空间内使用，不扩散到其他页面 */
+  --ub-focus-ink: #4e2531;
+  --ub-focus-muted: #70434a;
+  --ub-focus-surface: #fff7f2;
+  --ub-focus-line: #e5c8c5;
+  --ub-focus-action: #ae303c;
+  --ub-focus-selected: #ffded2;
+
+  /* 字体：沿用 typography.css 的 Inter + MiSans VF 栈，此处只定层级 */
+  --ub-font-sans:
+    Inter, 'MiSans VF', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+    'Segoe UI', 'HarmonyOS Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    sans-serif;
+  --ub-text-caption: 12px;
+  --ub-text-sm: 13px;
+  --ub-text-body: 15px;
+  --ub-text-md: 16px;
+  --ub-text-lg: 18px;
+  --ub-text-xl: 22px;
+  --ub-text-2xl: 26px;
+  --ub-text-3xl: 32px;
+  --ub-text-display: clamp(27px, 4vw, 40px); /* 页面主标题（空间页） */
+  --ub-weight-regular: 400;
+  --ub-weight-medium: 500;
+  --ub-weight-semibold: 600;
+  --ub-weight-heading: 650; /* 批准页标题字重（可变字体） */
+  --ub-leading-tight: 1.25;
+  --ub-leading-snug: 1.45;
+  --ub-leading-normal: 1.65;
+  --ub-tracking-display: -0.04em;
+  --ub-tracking-tight: -0.02em;
+
+  /* 间距：4pt 网格 */
+  --ub-space-1: 4px;
+  --ub-space-2: 8px;
+  --ub-space-3: 12px;
+  --ub-space-4: 16px;
+  --ub-space-5: 20px;
+  --ub-space-6: 24px;
+  --ub-space-8: 32px;
+  --ub-space-10: 40px;
+  --ub-space-12: 48px;
+  --ub-space-16: 64px;
+  --ub-page-pad: clamp(16px, 2.6vw, 36px); /* 首页页边距 */
+  --ub-page-max: 1400px; /* 首页内容上限；窄内容页用 1160px（空间页） */
+
+  /* 圆角：控件 12 / 卡片 18–20 / 大卡 24 / 弹层 20–26 / 胶囊全圆 */
+  --ub-radius-xs: 8px;
+  --ub-radius-sm: 10px;
+  --ub-radius-md: 12px;
+  --ub-radius-lg: 16px;
+  --ub-radius-xl: 20px;
+  --ub-radius-2xl: 24px;
+  --ub-radius-pill: 999px;
+
+  /* 阴影：极淡蓝灰投影，靠边框分层而非重阴影 */
+  --ub-shadow-card: 0 8px 28px rgba(24, 57, 84, 0.027); /* 首页 #18395407 */
+  --ub-shadow-raised: 0 16px 56px rgba(23, 34, 55, 0.035); /* 登录表单 #17223709 */
+  --ub-shadow-hover: 0 12px 32px rgba(40, 92, 164, 0.078); /* 空间卡 hover #285ca414 */
+  --ub-shadow-primary: 0 4px 12px rgba(40, 102, 210, 0.15); /* 登录主按钮 #2866d226 */
+  --ub-shadow-primary-lg: 0 8px 22px rgba(40, 102, 206, 0.15); /* 首页开始专注 #2866ce27 */
+
+  /* 动效：批准页统一 ease-out 入场 + 控件短过渡 */
+  --ub-ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* 入场/展开/进度 */
+  --ub-ease-control: cubic-bezier(0.2, 0.8, 0.25, 1); /* 分段滑动/弹层 */
+  --ub-ease-press: cubic-bezier(0.2, 0.8, 0.25, 1.2); /* 按压回弹，仅 transform */
+  --ub-duration-press: 180ms;
+  --ub-duration-hover: 240ms;
+  --ub-duration-control: 260ms;
+  --ub-duration-enter: 420ms; /* 卡片/区块入场（首页 .42s） */
+  --ub-duration-page: 580ms; /* 整页入场（登录 .58s） */
+  --ub-duration-progress: 650ms;
+
+  /* 触控：所有可点元素最小高度（批准页普遍 44–50px） */
+  --ub-touch-min: 44px;
+  --ub-control-h: 48px; /* 输入框（登录） */
+  --ub-btn-h: 46px; /* 主按钮（空间 46 / 登录 50 取中） */
+}
+
+/* ---------- 2. 令牌：深色 ---------- */
+/* 批准页以 prefers-color-scheme 为准；[data-theme] 为显式主题预留，
+   显式值写在媒体查询之后，同等权重下后写胜出。 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ub-canvas: #10141b; /* 登录深色画布 */
+    --ub-surface: #172338; /* 首页深色卡面 */
+    --ub-surface-soft: #253951;
+    --ub-field: #131923;
+    --ub-field-soft: #111721;
+    --ub-ink: #edf4ff;
+    --ub-sub: #aebed4;
+    --ub-faint: #a5b4c8;
+    --ub-border: #33445b;
+    --ub-hairline: #2a3648;
+    --ub-border-strong: #4d6f9e;
+    --ub-blue: #8bb7ff; /* 深色下蓝提亮作文字/图标色 */
+    --ub-blue-deep: #3478d9; /* 深色下蓝底按钮（空间页） */
+    --ub-blue-bright: #4d8fe8;
+    --ub-blue-soft: #203b5d;
+    --ub-link: #a4c9ff;
+    --ub-focus: #87b9ff;
+    --ub-focus-ring: 0 0 0 4px rgba(135, 185, 255, 0.16);
+    --ub-success: #7fd6a8;
+    --ub-success-soft: #173527;
+    --ub-warning: #f2c879;
+    --ub-warning-soft: #3a2d12;
+    --ub-danger: #ff9d9d;
+    --ub-danger-soft: #3d1d1d;
+    --ub-focus-ink: #fff0e7;
+    --ub-focus-muted: #e5bdb0;
+    --ub-focus-surface: #342029;
+    --ub-focus-line: #69434a;
+    --ub-focus-action: #ffaca2;
+    --ub-focus-selected: #4a2b34;
+    --ub-shadow-card: 0 8px 28px rgba(0, 0, 0, 0.22);
+    --ub-shadow-raised: 0 16px 56px rgba(0, 0, 0, 0.3);
+    --ub-shadow-hover: 0 12px 32px rgba(0, 0, 0, 0.32);
+    --ub-shadow-primary: 0 4px 12px rgba(0, 0, 0, 0.35);
+    --ub-shadow-primary-lg: 0 8px 22px rgba(0, 0, 0, 0.4);
+  }
+}
+
+[data-theme='dark'] {
+  --ub-canvas: #10141b;
+  --ub-surface: #172338;
+  --ub-surface-soft: #253951;
+  --ub-field: #131923;
+  --ub-field-soft: #111721;
+  --ub-ink: #edf4ff;
+  --ub-sub: #aebed4;
+  --ub-faint: #a5b4c8;
+  --ub-border: #33445b;
+  --ub-hairline: #2a3648;
+  --ub-border-strong: #4d6f9e;
+  --ub-blue: #8bb7ff;
+  --ub-blue-deep: #3478d9;
+  --ub-blue-bright: #4d8fe8;
+  --ub-blue-soft: #203b5d;
+  --ub-link: #a4c9ff;
+  --ub-focus: #87b9ff;
+  --ub-focus-ring: 0 0 0 4px rgba(135, 185, 255, 0.16);
+  --ub-success: #7fd6a8;
+  --ub-success-soft: #173527;
+  --ub-warning: #f2c879;
+  --ub-warning-soft: #3a2d12;
+  --ub-danger: #ff9d9d;
+  --ub-danger-soft: #3d1d1d;
+  --ub-focus-ink: #fff0e7;
+  --ub-focus-muted: #e5bdb0;
+  --ub-focus-surface: #342029;
+  --ub-focus-line: #69434a;
+  --ub-focus-action: #ffaca2;
+  --ub-focus-selected: #4a2b34;
+  --ub-shadow-card: 0 8px 28px rgba(0, 0, 0, 0.22);
+  --ub-shadow-raised: 0 16px 56px rgba(0, 0, 0, 0.3);
+  --ub-shadow-hover: 0 12px 32px rgba(0, 0, 0, 0.32);
+  --ub-shadow-primary: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --ub-shadow-primary-lg: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+
+[data-theme='light'] {
+  --ub-canvas: #f8fafc;
+  --ub-surface: #fff;
+  --ub-surface-soft: #edf4fd;
+  --ub-field: #fff;
+  --ub-field-soft: #f1f4f8;
+  --ub-ink: #17263c;
+  --ub-sub: #596b82;
+  --ub-faint: #647287;
+  --ub-border: #dce5ef;
+  --ub-hairline: #e5ebf3;
+  --ub-border-strong: #8fb4e8;
+  --ub-blue: #2866ce;
+  --ub-blue-deep: #225cca;
+  --ub-blue-bright: #367cea;
+  --ub-blue-soft: #eaf2ff;
+  --ub-link: #1754b9;
+  --ub-focus: #2c6fe7;
+  --ub-focus-ring: 0 0 0 4px rgba(40, 102, 210, 0.075);
+  --ub-success: #177245;
+  --ub-success-soft: #e6f4ec;
+  --ub-warning: #9a6206;
+  --ub-warning-soft: #fdf3e0;
+  --ub-danger: #b53333;
+  --ub-danger-soft: #fbecec;
+  --ub-focus-ink: #4e2531;
+  --ub-focus-muted: #70434a;
+  --ub-focus-surface: #fff7f2;
+  --ub-focus-line: #e5c8c5;
+  --ub-focus-action: #ae303c;
+  --ub-focus-selected: #ffded2;
+  --ub-shadow-card: 0 8px 28px rgba(24, 57, 84, 0.027);
+  --ub-shadow-raised: 0 16px 56px rgba(23, 34, 55, 0.035);
+  --ub-shadow-hover: 0 12px 32px rgba(40, 92, 164, 0.078);
+  --ub-shadow-primary: 0 4px 12px rgba(40, 102, 210, 0.15);
+  --ub-shadow-primary-lg: 0 8px 22px rgba(40, 102, 206, 0.15);
+}
+
+/* ---------- 3. 页面骨架 ---------- */
+.ub-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--ub-page-max);
+  margin-inline: auto;
+  padding: var(--ub-page-pad);
+  background: var(--ub-canvas);
+  color: var(--ub-ink);
+  font-family: var(--ub-font-sans);
+  font-size: var(--ub-text-body);
+  line-height: var(--ub-leading-normal);
+}
+.ub-page--narrow {
+  max-width: 1160px;
+}
+.ub-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ub-space-3);
+  margin-bottom: var(--ub-space-5);
+}
+.ub-eyebrow {
+  font-size: 11px;
+  font-weight: var(--ub-weight-semibold);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ub-sub);
+}
+.ub-title {
+  margin: 0;
+  font-size: var(--ub-text-display);
+  font-weight: var(--ub-weight-heading);
+  line-height: var(--ub-leading-tight);
+  letter-spacing: var(--ub-tracking-display);
+  color: var(--ub-ink);
+}
+.ub-subtitle {
+  margin: var(--ub-space-2) 0 0;
+  font-size: var(--ub-text-body);
+  color: var(--ub-sub);
+}
+.ub-section {
+  margin-top: var(--ub-space-8);
+}
+.ub-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ub-space-2);
+  margin-bottom: var(--ub-space-3);
+}
+.ub-section-title {
+  margin: 0;
+  font-size: var(--ub-text-md);
+  font-weight: var(--ub-weight-heading);
+  line-height: var(--ub-leading-snug);
+  color: var(--ub-ink);
+}
+.ub-text-sub {
+  color: var(--ub-sub);
+}
+.ub-text-faint {
+  color: var(--ub-faint);
+}
+.ub-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* ---------- 4. 卡片 ---------- */
+.ub-card {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--ub-space-5);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  box-shadow: var(--ub-shadow-card);
+}
+.ub-card--lg {
+  padding: var(--ub-space-6);
+  border-radius: var(--ub-radius-2xl);
+}
+.ub-card--flat {
+  box-shadow: none;
+}
+.ub-card--raised {
+  box-shadow: var(--ub-shadow-raised);
+}
+.ub-card--interactive {
+  transition:
+    transform var(--ub-duration-hover) var(--ub-ease-out),
+    border-color var(--ub-duration-hover) ease,
+    box-shadow var(--ub-duration-hover) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ub-card--interactive:hover,
+  .ub-card--interactive:focus-within {
+    transform: translateY(-3px);
+    border-color: var(--ub-border-strong);
+    box-shadow: var(--ub-shadow-hover);
+  }
+}
+
+/* ---------- 5. 按钮 ---------- */
+.ub-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ub-space-2);
+  min-height: var(--ub-btn-h);
+  padding: 0 var(--ub-space-5);
+  border: 1px solid transparent;
+  border-radius: var(--ub-radius-md);
+  font: inherit;
+  font-size: var(--ub-text-body);
+  font-weight: var(--ub-weight-semibold);
+  line-height: var(--ub-leading-snug);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--ub-duration-press) var(--ub-ease-press),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow var(--ub-duration-hover) ease,
+    filter 180ms ease;
+}
+.ub-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.ub-btn:disabled,
+.ub-btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ub-btn--primary {
+  background: var(--ub-blue);
+  color: #fff;
+  box-shadow: var(--ub-shadow-primary);
+}
+.ub-btn--primary-grad {
+  background: linear-gradient(115deg, var(--ub-blue-deep), var(--ub-blue-bright));
+  color: #fff;
+  box-shadow: var(--ub-shadow-primary-lg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ub-btn--primary:hover:not(:disabled),
+  .ub-btn--primary-grad:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+  }
+}
+.ub-btn--secondary {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border-color: var(--ub-border);
+}
+.ub-btn--ghost {
+  background: transparent;
+  color: var(--ub-sub);
+}
+.ub-btn--danger {
+  background: var(--ub-danger);
+  color: #fff;
+}
+.ub-btn--danger-ghost {
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ub-btn--secondary:hover:not(:disabled),
+  .ub-btn--ghost:hover:not(:disabled) {
+    background: var(--ub-blue-soft);
+    border-color: var(--ub-border-strong);
+    color: var(--ub-link);
+  }
+}
+.ub-btn--sm {
+  min-height: var(--ub-touch-min);
+  padding-inline: var(--ub-space-4);
+  font-size: var(--ub-text-sm);
+}
+.ub-btn--lg {
+  min-height: 56px;
+  padding-inline: var(--ub-space-6);
+  border-radius: 14px;
+  font-size: var(--ub-text-lg);
+  font-weight: var(--ub-weight-heading);
+}
+.ub-btn--block {
+  width: 100%;
+}
+.ub-icon-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  padding: 0;
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
+  cursor: pointer;
+  transition:
+    transform var(--ub-duration-press) var(--ub-ease-press),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+.ub-icon-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.ub-icon-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 键盘焦点：全站统一（发布层 2px + offset 3px） */
+.ub-btn:focus-visible,
+.ub-icon-btn:focus-visible,
+.ub-pill:focus-visible,
+.ub-segmented > button:focus-visible,
+.ub-list-row:focus-visible,
+a.ub-card:focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+
+/* ---------- 6. 表单 ---------- */
+.ub-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.ub-label {
+  font-size: var(--ub-text-sm);
+  font-weight: var(--ub-weight-semibold);
+  line-height: var(--ub-leading-snug);
+  color: var(--ub-ink);
+}
+.ub-field:focus-within .ub-label {
+  color: var(--ub-link);
+}
+.ub-input,
+.ub-select,
+.ub-textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ub-control-h);
+  padding: 0 var(--ub-space-4);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+  background: var(--ub-field);
+  color: var(--ub-ink);
+  font: inherit;
+  font-size: var(--ub-text-md); /* 16px 防 iOS 聚焦放大 */
+  line-height: var(--ub-leading-snug);
+  outline: none;
+  transition:
+    border-color 170ms ease,
+    box-shadow 170ms ease,
+    background-color 170ms ease;
+}
+.ub-textarea {
+  min-height: 96px;
+  padding-block: var(--ub-space-3);
+  line-height: var(--ub-leading-normal);
+  resize: vertical;
+}
+.ub-input::placeholder,
+.ub-textarea::placeholder {
+  color: var(--ub-faint);
+}
+.ub-input:focus,
+.ub-select:focus,
+.ub-textarea:focus {
+  border-color: var(--ub-focus);
+  box-shadow: var(--ub-focus-ring);
+}
+.ub-input:disabled,
+.ub-select:disabled,
+.ub-textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ub-input[aria-invalid='true'],
+.ub-textarea[aria-invalid='true'] {
+  border-color: var(--ub-danger);
+}
+.ub-field-hint {
+  font-size: var(--ub-text-caption);
+  color: var(--ub-faint);
+  line-height: var(--ub-leading-snug);
+}
+.ub-field-error {
+  font-size: var(--ub-text-sm);
+  color: var(--ub-danger);
+  line-height: var(--ub-leading-snug);
+}
+
+/* 分段控件：登录 tabs/mode-switch 的滑块式双选/多选 */
+.ub-segmented {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--ub-field-soft);
+}
+.ub-segmented > button {
+  min-height: var(--ub-touch-min);
+  padding: 0 var(--ub-space-3);
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ub-sub);
+  font: inherit;
+  font-size: var(--ub-text-sm);
+  font-weight: var(--ub-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--ub-duration-control) var(--ub-ease-control),
+    color var(--ub-duration-control) var(--ub-ease-control),
+    box-shadow var(--ub-duration-control) var(--ub-ease-control);
+}
+.ub-segmented > button.is-active,
+.ub-segmented > button[aria-selected='true'],
+.ub-segmented > button[aria-pressed='true'] {
+  background: var(--ub-surface);
+  color: var(--ub-link);
+  font-weight: var(--ub-weight-heading);
+  box-shadow: 0 2px 7px rgba(36, 57, 82, 0.07);
+}
+
+/* ---------- 7. 标签与筛选胶囊 ---------- */
+.ub-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ub-space-1);
+  padding: 2px 10px;
+  border-radius: var(--ub-radius-pill);
+  background: var(--ub-surface-soft);
+  color: var(--ub-sub);
+  font-size: var(--ub-text-caption);
+  font-weight: var(--ub-weight-semibold);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.ub-tag--blue {
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
+}
+.ub-tag--success {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
+}
+.ub-tag--warning {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
+}
+.ub-tag--danger {
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
+}
+.ub-pill {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ub-space-2);
+  min-height: var(--ub-touch-min);
+  padding: 0 var(--ub-space-4);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-pill);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
+  font: inherit;
+  font-size: var(--ub-text-sm);
+  font-weight: var(--ub-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--ub-duration-hover) ease,
+    border-color var(--ub-duration-hover) ease,
+    color var(--ub-duration-hover) ease,
+    transform var(--ub-duration-press) var(--ub-ease-press);
+}
+.ub-pill:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.ub-pill.is-active,
+.ub-pill[aria-pressed='true'] {
+  background: var(--ub-blue);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: var(--ub-shadow-primary);
+}
+.ub-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--ub-radius-pill);
+  background: var(--ub-danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: var(--ub-weight-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 8. 列表 ---------- */
+.ub-list {
+  display: grid;
+  gap: var(--ub-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ub-list--divided {
+  gap: 0;
+}
+.ub-list-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--ub-space-3);
+  min-width: 0;
+  min-height: 56px;
+  padding: var(--ub-space-3) var(--ub-space-4);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-lg);
+  text-decoration: none;
+}
+.ub-list--divided .ub-list-row {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--ub-hairline);
+  padding-inline: var(--ub-space-1);
+}
+.ub-list--divided .ub-list-row:last-child {
+  border-bottom: 0;
+}
+a.ub-list-row,
+button.ub-list-row {
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform var(--ub-duration-press) var(--ub-ease-press);
+}
+@media (hover: hover) and (pointer: fine) {
+  a.ub-list-row:hover,
+  button.ub-list-row:hover {
+    border-color: var(--ub-border-strong);
+    background: var(--ub-blue-soft);
+  }
+}
+.ub-list-row__main {
+  flex: 1;
+  min-width: 0;
+}
+.ub-list-row__title {
+  display: block;
+  font-size: var(--ub-text-body);
+  font-weight: var(--ub-weight-semibold);
+  line-height: var(--ub-leading-snug);
+  overflow-wrap: anywhere;
+}
+.ub-list-row__meta {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--ub-text-caption);
+  color: var(--ub-faint);
+  line-height: var(--ub-leading-snug);
+  overflow-wrap: anywhere;
+}
+.ub-list-row__trailing {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ub-space-2);
+  color: var(--ub-sub);
+  font-size: var(--ub-text-sm);
+}
+.ub-divider {
+  border: 0;
+  border-top: 1px solid var(--ub-hairline);
+  margin: var(--ub-space-4) 0;
+}
+
+/* ---------- 9. 状态：空 / 加载 / 提示 / 进度 ---------- */
+.ub-empty {
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: var(--ub-space-2);
+  padding: var(--ub-space-10) var(--ub-space-4);
+  text-align: center;
+  color: var(--ub-sub);
+}
+.ub-empty__title {
+  margin: 0;
+  font-size: var(--ub-text-md);
+  font-weight: var(--ub-weight-heading);
+  color: var(--ub-ink);
+}
+.ub-empty__sub {
+  margin: 0;
+  max-width: 680px;
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-normal);
+}
+.ub-empty__action {
+  margin-top: var(--ub-space-3);
+}
+
+.ub-skeleton {
+  display: grid;
+  gap: var(--ub-space-3);
+}
+.ub-skeleton__line,
+.ub-skeleton__card {
+  border-radius: var(--ub-radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--ub-surface-soft) 25%,
+    var(--ub-blue-soft) 38%,
+    var(--ub-surface-soft) 52%
+  );
+  background-size: 200% 100%;
+  animation: ub-shimmer 1.45s linear infinite;
+}
+.ub-skeleton__line {
+  height: 14px;
+}
+.ub-skeleton__card {
+  height: 96px;
+  border-radius: var(--ub-radius-xl);
+}
+@keyframes ub-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.ub-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ub-space-2);
+  color: var(--ub-sub);
+  font-size: var(--ub-text-sm);
+}
+.ub-spinner {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid var(--ub-border);
+  border-top-color: var(--ub-blue);
+  animation: ub-spin 0.8s linear infinite;
+}
+@keyframes ub-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ub-alert {
+  box-sizing: border-box;
+  display: flex;
+  gap: var(--ub-space-3);
+  padding: var(--ub-space-3) var(--ub-space-4);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-lg);
+  background: var(--ub-info-soft);
+  color: var(--ub-ink);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-normal);
+  animation: ub-message-in 220ms ease-out both;
+}
+.ub-alert--success {
+  background: var(--ub-success-soft);
+}
+.ub-alert--warning {
+  background: var(--ub-warning-soft);
+}
+.ub-alert--danger {
+  background: var(--ub-danger-soft);
+}
+@keyframes ub-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ub-progress {
+  height: 8px;
+  border-radius: var(--ub-radius-pill);
+  background: var(--ub-surface-soft);
+  overflow: hidden;
+}
+.ub-progress__bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ub-blue), #6ca6f5);
+  transition: width var(--ub-duration-progress) var(--ub-ease-out);
+}
+
+/* ---------- 10. 入场动效工具类 ---------- */
+/* 用法：<div class="ub-arrive" style="--ub-stagger-index:1">，序号每级延迟 60ms，
+   与空间页双卡 120ms、登录方式格 18ms 的克制错峰一致；超过 6 级不再叠加。 */
+.ub-arrive {
+  animation: ub-arrive var(--ub-duration-enter) var(--ub-ease-out) both;
+  animation-delay: calc(min(var(--ub-stagger-index, 0), 6) * 60ms);
+}
+.ub-arrive--page {
+  animation-duration: var(--ub-duration-page);
+}
+@keyframes ub-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 11. 窄屏 ---------- */
+@media (max-width: 720px) {
+  .ub-page {
+    padding: var(--ub-space-5) var(--ub-space-4);
+  }
+  .ub-card {
+    padding: var(--ub-space-4);
+    border-radius: var(--ub-radius-lg);
+  }
+  .ub-card--lg {
+    padding: var(--ub-space-5);
+    border-radius: var(--ub-radius-xl);
+  }
+  .ub-empty {
+    padding: var(--ub-space-8) var(--ub-space-4);
+  }
+}
+
+/* ---------- 12. 减少动态效果 ---------- */
+/* 全局 motion.css 已有兜底；此处再明确本层：入场/流光/旋转全部静止，
+   状态变化即时呈现，不依赖动画传达信息。Canvas 类视觉对象另行
+   用 useVisualMotion 门控并渲染静态帧（见 AI 流体/登录场景）。 */
+@media (prefers-reduced-motion: reduce) {
+  .ub-arrive,
+  .ub-alert,
+  .ub-skeleton__line,
+  .ub-skeleton__card,
+  .ub-spinner {
+    animation: none !important;
+  }
+  .ub-btn,
+  .ub-icon-btn,
+  .ub-pill,
+  .ub-card--interactive,
+  .ub-segmented > button,
+  .ub-input,
+  .ub-select,
+  .ub-textarea,
+  .ub-progress__bar,
+  a.ub-list-row,
+  button.ub-list-row {
+    transition: none !important;
+  }
+  .ub-card--interactive:hover,
+  .ub-btn:hover:not(:disabled) {
+    transform: none;
+  }
+}

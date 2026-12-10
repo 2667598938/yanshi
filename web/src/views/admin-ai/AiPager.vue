@@ -7,7 +7,7 @@ const emit = defineEmits(['move'])
   <nav class="ai-pager" aria-label="表格分页">
     <button
       type="button"
-      class="btn btn-outline btn-sm"
+      class="ub-btn ub-btn--secondary ub-btn--sm"
       :disabled="busy || !previous"
       @click="emit('move', -1)"
     >
@@ -18,7 +18,7 @@ const emit = defineEmits(['move'])
     >
     <button
       type="button"
-      class="btn btn-outline btn-sm"
+      class="ub-btn ub-btn--secondary ub-btn--sm"
       :disabled="busy || !next"
       @click="emit('move', 1)"
     >

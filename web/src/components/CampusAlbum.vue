@@ -17,6 +17,8 @@ const props = defineProps({
   school: { type: Object, required: true },
   image: { type: String, default: '' },
   index: { type: Number, required: true },
+  // R3 相册入口：'grid' 先看缩略图网格再进详情；默认保持梦校墙的详情直达。
+  initialView: { type: String, default: 'detail' },
 })
 const emit = defineEmits(['close', 'select', 'interaction', 'fullscreen'])
 const dialog = ref(null)
@@ -39,11 +41,31 @@ const imageEvents = computed(() => {
 const dragging = ref(false)
 let gesture
 let morph
+// R3：缩略图网格 <-> 详情两级视图，关闭后焦点回落到打开相册的按钮。
+const view = ref(props.initialView === 'grid' ? 'grid' : 'detail')
+const albumImages = computed(() => (props.school.album || []).filter(Boolean))
+let opener = null
 
 onMounted(() => {
+  opener = document.activeElement
   dialog.value?.showModal()
   closeButton.value?.focus()
 })
+
+function handleClose() {
+  emit('close')
+  if (opener?.isConnected) opener.focus({ preventScroll: true })
+}
+
+function openDetail(i) {
+  pick(i)
+  view.value = 'detail'
+}
+
+function backToGrid() {
+  resetZoom()
+  view.value = 'grid'
+}
 
 onBeforeUnmount(() => morph?.cancel())
 
@@ -164,7 +186,7 @@ function cancel(event) {
       class="campus-album"
       :class="{ 'is-full': full }"
       aria-labelledby="campus-album-title"
-      @close="emit('close')"
+      @close="handleClose"
       @cancel="cancel"
       @keydown="handleKeys"
       @click.self="!full && dialog?.close()"
@@ -190,7 +212,23 @@ function cancel(event) {
             <X :size="21" aria-hidden="true" />
           </button>
         </header>
+        <div v-if="view === 'grid'" class="campus-grid" role="group" aria-label="全部照片">
+          <button
+            v-for="(img, i) in albumImages"
+            :key="img"
+            type="button"
+            class="campus-thumb"
+            :style="{ '--i': i }"
+            :aria-label="`查看第 ${i + 1} 张照片`"
+            @click="openDetail(i)"
+          >
+            <BlobImage :src="img" alt="" />
+            <span>场景 {{ i + 1 }}</span>
+          </button>
+          <p v-if="!albumImages.length" class="campus-feedback-static">相册暂无照片</p>
+        </div>
         <div
+          v-else
           ref="stage"
           class="campus-stage"
           :class="{ zoomed: zoom > 1, dragging }"
@@ -222,7 +260,7 @@ function cancel(event) {
           照片暂时无法读取
           <button type="button" @click="retry">重试</button>
         </div>
-        <footer v-if="image">
+        <footer v-if="image && view === 'detail'">
           <div v-if="count > 1" class="campus-pages">
             <button type="button" aria-label="上一张照片" @click="pick(index - 1)">
               <ChevronLeft :size="20" aria-hidden="true" />
@@ -232,7 +270,15 @@ function cancel(event) {
               <ChevronRight :size="20" aria-hidden="true" />
             </button>
           </div>
-          <div v-if="full && status === 'loaded'" class="campus-zoom">
+          <button
+            v-if="albumImages.length > 1 && !full"
+            type="button"
+            class="campus-all"
+            @click="backToGrid"
+          >
+            全部照片
+          </button>
+          <div class="campus-zoom">
             <button
               type="button"
               aria-label="缩小照片"
@@ -253,7 +299,7 @@ function cancel(event) {
           </div>
         </footer>
         <div
-          v-if="image && count > 2 && !full"
+          v-if="image && count > 2 && !full && view === 'detail'"
           class="campus-index"
           role="group"
           aria-label="选择照片"
@@ -269,7 +315,7 @@ function cancel(event) {
             {{ page }}
           </button>
         </div>
-        <template v-if="!full">
+        <template v-if="!full && view === 'detail'">
           <p v-if="school.description" class="campus-description">{{ school.description }}</p>
           <p v-if="school.motto" class="campus-motto">
             <Quote :size="15" aria-hidden="true" />{{ school.motto }}
@@ -474,7 +520,123 @@ function cancel(event) {
     color-scheme: dark;
   }
 }
+/* R3：弹窗入场、缩略图错峰、详情缩放过渡、移动端底部抽屉 */
+.campus-album[open] {
+  animation: campus-sheet-in 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.campus-album::backdrop {
+  animation: campus-veil-in 0.24s ease both;
+}
+@keyframes campus-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes campus-veil-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.campus-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+.campus-thumb {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  aspect-ratio: 4 / 3;
+  animation: campus-tile-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 42ms);
+}
+.campus-thumb :deep(img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.campus-thumb:hover :deep(img),
+.campus-thumb:focus-visible :deep(img) {
+  transform: scale(1.05);
+}
+.campus-thumb span {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(10, 18, 38, 0.62);
+  color: #fff;
+  font-size: 11px;
+}
+@keyframes campus-tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.campus-feedback-static {
+  color: var(--sub);
+  margin: 8px 4px;
+}
+.campus-all {
+  padding-inline: 14px;
+  font: inherit;
+  font-size: 13px;
+}
+@media (max-width: 780px) {
+  .campus-album:not(.is-full) {
+    width: 100%;
+    max-height: 88dvh;
+    margin: auto 0 0;
+    border-radius: 22px 22px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .campus-album[open]:not(.is-full) {
+    animation-name: campus-mobile-sheet;
+  }
+  .campus-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .campus-thumb span {
+    font-size: 11px;
+  }
+}
+@keyframes campus-mobile-sheet {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .campus-album[open],
+  .campus-album::backdrop,
+  .campus-thumb {
+    animation: none;
+  }
+  .campus-thumb :deep(img) {
+    transition: none;
+  }
   .campus-photo,
   .campus-crossfade-enter-active,
   .campus-crossfade-leave-active {

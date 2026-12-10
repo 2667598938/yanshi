@@ -20,6 +20,24 @@ from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 
+def _http_post(client, url, **kwargs):
+    """支付请求禁止读取环境代理（trust_env=False），防代理劫持商户请求。
+
+    client 为测试注入的替身时直接使用；生产路径自建关 trust_env 的 Client。
+    """
+    if client is not None:
+        return client.post(url, **kwargs)
+    with httpx.Client(trust_env=False) as owned:
+        return owned.post(url, **kwargs)
+
+
+def _http_get(client, url, **kwargs):
+    if client is not None:
+        return client.get(url, **kwargs)
+    with httpx.Client(trust_env=False) as owned:
+        return owned.get(url, **kwargs)
+
+
 class PaymentError(Exception):
     """支付渠道不可用、签名失败或回包异常；对外统一转成 503/400。"""
 
@@ -145,7 +163,7 @@ class WechatPayAdapter:
             "Content-Type": "application/json",
         }
         try:
-            response = (client or httpx).post(
+            response = _http_post(client, 
                 self.api_base + path, content=body, headers=headers, timeout=10
             )
             if response.status_code >= 400:
@@ -255,7 +273,7 @@ class WechatPayAdapter:
             "Content-Type": "application/json",
         }
         try:
-            response = (client or httpx).post(
+            response = _http_post(client, 
                 self.api_base + path, content=body, headers=headers, timeout=10
             )
             if response.status_code >= 400:
@@ -282,7 +300,7 @@ class WechatPayAdapter:
             raise PaymentError("微信支付商户凭证未配置")
         path = f"/v3/refund/domestic/refunds/{refund_no}"
         try:
-            response = (client or httpx).get(
+            response = _http_get(client, 
                 self.api_base + path,
                 headers={"Authorization": self._auth_header("GET", path, "")},
                 timeout=10,
@@ -313,7 +331,7 @@ class WechatPayAdapter:
             f"/v3/pay/transactions/out-trade-no/{order_no}?mchid={self.settings.wechat_pay_mch_id}"
         )
         try:
-            response = (client or httpx).get(
+            response = _http_get(client, 
                 self.api_base + path,
                 headers={"Authorization": self._auth_header("GET", path, "")},
                 timeout=10,
@@ -484,7 +502,7 @@ class AlipayAdapter:
         }
         params["sign"] = self._sign(params)
         try:
-            response = (client or httpx).post(self.gateway, data=params, timeout=10)
+            response = _http_post(client, self.gateway, data=params, timeout=10)
             if response.status_code >= 400:
                 raise PaymentError(f"支付宝退款申请失败：HTTP {response.status_code}")
             text = response.text
@@ -525,7 +543,7 @@ class AlipayAdapter:
         }
         params["sign"] = self._sign(params)
         try:
-            response = (client or httpx).post(self.gateway, data=params, timeout=10)
+            response = _http_post(client, self.gateway, data=params, timeout=10)
             if response.status_code >= 400:
                 raise PaymentError(f"支付宝退款查询失败：HTTP {response.status_code}")
             text = response.text
@@ -561,7 +579,7 @@ class AlipayAdapter:
         }
         params["sign"] = self._sign(params)
         try:
-            response = (client or httpx).post(self.gateway, data=params, timeout=10)
+            response = _http_post(client, self.gateway, data=params, timeout=10)
             if response.status_code >= 400:
                 raise PaymentError(f"支付宝查单失败：HTTP {response.status_code}")
             text = response.text

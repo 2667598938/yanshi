@@ -178,7 +178,7 @@ def list_segments(db, *, include_disabled=False):
     ]
 
 
-def create_segment(db, body, actor_id):
+def create_segment(db, body, actor_id, before_commit=None):
     code = _code(body.code)
     if db.scalar(select(UserSegment.id).where(UserSegment.code == code)):
         raise ApiError(409, 40901, "分群标识已存在")
@@ -192,14 +192,17 @@ def create_segment(db, body, actor_id):
         updated_by=actor_id,
     )
     db.add(row)
-    db.commit()
-    db.refresh(row)
-    return segment_payload(
+    db.flush()
+    data = segment_payload(
         row, len(members_for_rules(db, rules) if row.enabled else 0) if row.enabled else 0
     )
+    if before_commit:
+        before_commit(data)
+    db.commit()
+    return data
 
 
-def patch_segment(db, row, body, actor_id):
+def patch_segment(db, row, body, actor_id, before_commit=None):
     values = body.model_dump(exclude_none=True)
     if "code" in values:
         values["code"] = _code(values["code"])
@@ -217,19 +220,26 @@ def patch_segment(db, row, body, actor_id):
     row.version += 1
     row.updated_by = actor_id
     row.updated_at = utcnow()
-    db.commit()
-    db.refresh(row)
+    db.flush()
     count = len(members_for_rules(db, row.rules or {})) if row.enabled else 0
-    return segment_payload(row, count)
+    data = segment_payload(row, count)
+    if before_commit:
+        before_commit(data)
+    db.commit()
+    return data
 
 
-def disable_segment(db, row, actor_id):
+def disable_segment(db, row, actor_id, before_commit=None):
     row.enabled = 0
     row.version += 1
     row.updated_by = actor_id
     row.updated_at = utcnow()
+    db.flush()
+    data = segment_payload(row, 0)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    return segment_payload(row, 0)
+    return data
 
 
 def resolve_codes(db, codes):

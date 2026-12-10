@@ -84,7 +84,7 @@ it('凭不存在的房间码加入：确认后调 API，后端 404 文案透传�
   const joinBtn = wrapper.findAll('button').find((b) => b.text().includes('凭房间码进入'))
   await joinBtn.trigger('click')
   await flushPromises()
-  await wrapper.find('.code-input').setValue('999999')
+  await wrapper.find('.b-code-input').setValue('999999')
   const submit = wrapper.findAll('button').find((b) => b.text().trim() === '加入')
   await submit.trigger('click')
   await flushPromises()

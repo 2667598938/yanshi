@@ -357,16 +357,44 @@ def _policy_for_model(model, input_max, free=False):
     if published is None:
         # Existing isolated fixture traffic can continue without a configured model price.
         return {**POLICY, "input_max": input_max}
+    # 已发布价目来自 JSON 列，发布入口之外的写入（迁移/手工改库）可能带负价或缺键；
+    # 在报价/预留前严格校验，负价不得产生负预留或倒贴额度。
+    if not isinstance(published, dict):
+        raise ApiError(409, 40924, "模型价目配置无效")
+    price_keys = (
+        ("input_units_per_million", "output_units_per_million")
+        if "input_units_per_million" in published or "output_units_per_million" in published
+        else ("input_units", "output_units")
+    )
+    for key in (*price_keys, "max_output"):
+        value = published.get(key)
+        if type(value) is not int or value < 0 or (key == "max_output" and value == 0):
+            raise ApiError(409, 40924, "模型价目配置无效")
+    if not isinstance(published.get("version"), str) or not published["version"]:
+        raise ApiError(409, 40924, "模型价目配置无效")
     return {**published, "input_max": input_max}
 
 
 def _credit_cost(policy, inputs, outputs):
-    if "input_units_per_million" in policy:
+    if type(inputs) is not int or type(outputs) is not int or inputs < 0 or outputs < 0:
+        raise ApiError(409, 40924, "模型用量或价目配置无效")
+    if "input_units_per_million" in policy or "output_units_per_million" in policy:
+        if "input_units_per_million" not in policy or "output_units_per_million" not in policy:
+            raise ApiError(409, 40924, "模型价目配置无效")
         numerator = (
             inputs * policy["input_units_per_million"]
             + outputs * policy["output_units_per_million"]
         )
+        if policy["input_units_per_million"] < 0 or policy["output_units_per_million"] < 0:
+            raise ApiError(409, 40924, "模型价目配置无效")
         return (numerator + 999_999) // 1_000_000
+    if (
+        type(policy.get("input_units")) is not int
+        or type(policy.get("output_units")) is not int
+        or policy["input_units"] < 0
+        or policy["output_units"] < 0
+    ):
+        raise ApiError(409, 40924, "模型价目配置无效")
     return inputs * policy["input_units"] + outputs * policy["output_units"]
 
 
@@ -489,7 +517,14 @@ def claim_dispatch(db, user_id, run_id):
     lock_wallet(db, user_id)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
     at = utcnow()
-    if run.state != "reserved" or run.dispatched_at is not None or run.expires_at <= at:
+    # 不存在或不属于当前用户的 run 一律不放行（与不存在同形，避免枚举）。
+    if (
+        run is None
+        or run.user_id != user_id
+        or run.state != "reserved"
+        or run.dispatched_at is not None
+        or run.expires_at <= at
+    ):
         db.commit()
         return None
     if run.policy.get("free_ai") and not ai_free_budget.can_dispatch(db, run, at):

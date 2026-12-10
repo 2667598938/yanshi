@@ -119,23 +119,24 @@ async function setArchived(s, archived) {
 </script>
 
 <template>
-  <div class="nav">
-    <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
+  <div class="ub-page ub-page--narrow ub-arrive subjects-page">
+  <div class="ub-page-head">
+    <button class="ub-icon-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
-      <div class="nav-title">专业方向与科目</div>
-      <div class="nav-sub">自定义学习科目，归档后历史统计仍保留</div>
+      <div class="ub-title">专业方向与科目</div>
+      <div class="ub-subtitle">自定义学习科目，归档后历史统计仍保留</div>
     </div>
   </div>
 
-  <div class="page">
-    <section class="card track-card" aria-labelledby="recommended-subjects">
+  <div class="page-main">
+    <section class="ub-card track-card" aria-labelledby="recommended-subjects">
       <MajorTrackSelect />
       <h2 id="recommended-subjects">推荐科目</h2>
       <div class="recommendations">
         <button
           v-for="item in recommended"
           :key="item.id"
-          class="btn btn-outline"
+          class="ub-btn ub-btn--secondary"
           :disabled="!!addingRecommendation || !!(item.existing && !item.existing.archived)"
           @click="addRecommendation(item)"
         >
@@ -146,7 +147,7 @@ async function setArchived(s, archived) {
         </button>
       </div>
     </section>
-    <div class="card">
+    <div class="ub-card">
       <div v-for="s in subjects.active" :key="s.id" class="subj-row">
         <span class="subj-ic" :style="{ background: s.color }">
           <SubjectIcon :name="s.icon" :size="17" />
@@ -162,10 +163,10 @@ async function setArchived(s, archived) {
           <Archive :size="16" />
         </button>
       </div>
-      <div v-if="!subjects.active.length" class="empty">还没有科目，点下方添加</div>
+      <div v-if="!subjects.active.length" class="ub-empty">还没有科目，点下方添加</div>
     </div>
 
-    <div v-if="archived.length" class="card">
+    <div v-if="archived.length" class="ub-card">
       <div class="arch-head">已归档（{{ archived.length }}）</div>
       <div v-for="s in archived" :key="s.id" class="subj-row is-off">
         <span class="subj-ic" :style="{ background: s.color }">
@@ -181,7 +182,7 @@ async function setArchived(s, archived) {
       </div>
     </div>
 
-    <button class="btn btn-primary btn-block mt12" @click="openAdd">
+    <button class="ub-btn ub-btn--primary ub-btn--block mt12" @click="openAdd">
       <Plus :size="18" />新增科目
     </button>
     <div class="tip">
@@ -193,10 +194,10 @@ async function setArchived(s, archived) {
   <div v-if="sheet" class="mask" @click.self="sheet = false">
     <div class="sheet">
       <div class="sheet-title">{{ editingId ? '编辑科目' : '新增科目' }}</div>
-      <div class="f-label">名称</div>
-      <input v-model="formName" class="input" placeholder="如：数一、复试点、竞赛" maxlength="12" />
+      <div class="ub-label">名称</div>
+      <input v-model="formName" class="ub-input" placeholder="如：数一、复试点、竞赛" maxlength="12" />
 
-      <div class="f-label">颜色</div>
+      <div class="ub-label">颜色</div>
       <div class="pick-grid">
         <button
           v-for="c in SUBJECT_COLORS"
@@ -208,7 +209,7 @@ async function setArchived(s, archived) {
         ></button>
       </div>
 
-      <div class="f-label">图标</div>
+      <div class="ub-label">图标</div>
       <div class="pick-grid icon-grid">
         <button
           v-for="ic in SUBJECT_ICONS"
@@ -222,9 +223,10 @@ async function setArchived(s, archived) {
         </button>
       </div>
 
-      <button class="btn btn-primary btn-block mt16" @click="save"><Check :size="18" />保存</button>
-      <button class="btn btn-ghost btn-block mt8" @click="sheet = false">取消</button>
+      <button class="ub-btn ub-btn--primary ub-btn--block mt16" @click="save"><Check :size="18" />保存</button>
+      <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="sheet = false">取消</button>
     </div>
+  </div>
   </div>
 </template>
 
@@ -246,13 +248,13 @@ async function setArchived(s, archived) {
   font-size: 12px;
   font-weight: 500;
 }
-.back-btn {
+.ub-icon-btn {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--ink);
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -266,13 +268,13 @@ async function setArchived(s, archived) {
   padding: 9px 0;
 }
 .subj-row + .subj-row {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-border);
 }
 .subj-ic {
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  color: #fff;
+  color: var(--ub-surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -291,37 +293,37 @@ async function setArchived(s, archived) {
 }
 .subj-tag {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .row-ic {
   width: 34px;
   height: 34px;
   border: none;
-  background: #f4f7fb;
+  background: var(--ub-surface);
   border-radius: 10px;
-  color: var(--sub);
+  color: var(--ub-sub);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
 .is-off .subj-name {
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .arch-head {
   font-size: 14px;
   font-weight: 700;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-bottom: 4px;
 }
 .tip {
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
   line-height: 1.6;
   margin-top: 12px;
   padding: 0 4px;
 }
-.f-label {
+.ub-label {
   font-size: 14px;
   font-weight: 700;
   margin: 14px 0 8px;
@@ -343,8 +345,8 @@ async function setArchived(s, archived) {
   position: absolute;
   inset: 0;
   border-radius: 8px;
-  border: 2px solid #fff;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25);
+  border: 2px solid var(--ub-surface);
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.25);
 }
 .icon-grid {
   grid-template-columns: repeat(6, 1fr);
@@ -352,16 +354,16 @@ async function setArchived(s, archived) {
 .icon-cell {
   height: 40px;
   border-radius: 10px;
-  border: 1.5px solid var(--line);
-  background: #fff;
-  color: var(--sub);
+  border: 1.5px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
 .icon-cell.on {
-  color: #fff;
+  color: var(--ub-surface);
 }
 .mask {
   position: fixed;
@@ -375,7 +377,7 @@ async function setArchived(s, archived) {
 .sheet {
   width: 100%;
   max-width: 520px;
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 22px 22px 0 0;
   padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
   max-height: 82vh;
@@ -386,5 +388,80 @@ async function setArchived(s, archived) {
   font-weight: 800;
   text-align: center;
   margin-bottom: 6px;
+}
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
+}
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.row-ic,
+.color-dot,
+.icon-cell {
+  min-width: var(--ub-touch-min);
+  min-height: var(--ub-touch-min);
+}
+.track-card :deep(select) {
+  min-height: var(--ub-touch-min);
 }
 </style>

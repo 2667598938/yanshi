@@ -39,30 +39,30 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="ub-r2">
-    <div class="nav">
-      <button class="back" @click="router.push('/vip')"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">人工订单</div>
-      <button class="back" @click="router.push('/vip')"><ReceiptText :size="18" /></button>
+  <div class="ub-page ub-page--narrow c-shell">
+    <div class="ub-page-head c-nav">
+      <button class="ub-icon-btn" @click="router.push('/vip')"><ArrowLeft :size="20" /></button>
+      <div class="c-nav-title">人工订单</div>
+      <button class="ub-icon-btn" @click="router.push('/vip')"><ReceiptText :size="18" /></button>
     </div>
 
-    <div class="page">
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!orders.length" class="empty">
+    <div class="c-body ub-arrive">
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="!orders.length" class="ub-empty">
         <ClipboardList :size="32" />
         <p>还没有人工订单</p>
-        <button class="primary" @click="router.push('/vip')">去会员中心</button>
+        <button class="ub-btn ub-btn--primary-grad" @click="router.push('/vip')">去会员中心</button>
       </div>
       <div v-else class="order-list">
         <button
           v-for="item in orders"
           :key="item.order_no"
-          class="card order-item"
+          class="ub-card order-item"
           @click="router.push(`/manual-orders/${item.order_no}`)"
         >
           <div class="oi-head">
             <span class="mono">{{ item.order_no }}</span>
-            <em :class="item.status">{{ STATUS[item.status] || item.status }}</em>
+            <em class="ub-tag" :class="item.status">{{ STATUS[item.status] || item.status }}</em>
           </div>
           <div class="oi-title">{{ item.product.title }}</div>
           <div class="oi-foot">
@@ -77,43 +77,21 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.page {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 0 16px 30px;
-}
-.nav {
+.c-nav {
   position: sticky;
   top: 0;
   z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  background: var(--bg, #fff);
-  border-bottom: 1px solid var(--line, #eee);
+  background: var(--ub-canvas);
+  border-bottom: 1px solid var(--ub-hairline);
+  padding-block: 10px;
 }
-.back {
-  border: none;
-  background: transparent;
-  color: var(--text, #111);
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-.nav-title {
+
+.c-nav-title {
   font-weight: 600;
 }
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted, #777);
-  padding: 70px 0;
-  text-align: center;
+.ub-empty p {
+  margin: 0;
+  color: var(--ub-sub);
 }
 .order-list {
   display: flex;
@@ -124,11 +102,10 @@ onMounted(async () => {
 .order-item {
   width: 100%;
   text-align: left;
-  border: 1px solid var(--line, #eee);
-  border-radius: 14px;
-  padding: 14px;
-  background: var(--card, #fff);
   cursor: pointer;
+  font: inherit;
+  padding: 18px;
+  border-radius: 16px;
 }
 .oi-head {
   display: flex;
@@ -139,24 +116,17 @@ onMounted(async () => {
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  color: var(--muted, #666);
+  color: var(--ub-sub);
 }
-.oi-head em {
-  font-style: normal;
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #f3f4f6;
-  color: #4b5563;
-}
+
 .oi-head em.fulfilled {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
 .oi-head em.awaiting_review,
 .oi-head em.confirmed {
-  background: #fffbeb;
-  color: #b45309;
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
 .oi-title {
   margin: 8px 0;
@@ -168,23 +138,80 @@ onMounted(async () => {
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  color: var(--muted, #666);
+  color: var(--ub-sub);
 }
 .oi-foot span:first-child {
-  color: var(--text, #111);
+  color: var(--ub-ink);
   font-weight: 600;
 }
-.primary {
-  border: none;
-  border-radius: 10px;
-  padding: 9px 16px;
-  background: var(--accent, #7c3aed);
-  color: #fff;
-  cursor: pointer;
-}
-</style>
 
-<style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .order-item{border:1px solid var(--line);border-radius:15px;transition:border-color .2s;}.ub-r2 :is(.oi-head,.oi-foot){flex-wrap:wrap;gap:8px;}.ub-r2 :is(.oi-title,.mono){overflow-wrap:anywhere;}.ub-r2 .mono{font-variant-numeric:tabular-nums;}.ub-r2 .primary{min-height:44px;}@media(hover:hover){.ub-r2 .order-item:hover{border-color:var(--primary);}}
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.c-shell .c-nav,
+.c-shell .c-body {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.order-list {
+  padding-top: 0;
+  gap: 12px;
+}
+.mono {
+  color: var(--ub-sub);
+  font-variant-numeric: tabular-nums;
+}
+.oi-head em.fulfilled {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
+}
+.oi-head em.awaiting_review,
+.oi-head em.confirmed {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
+}
+.oi-title {
+  color: var(--ub-ink);
+  font-size: 15px;
+  font-weight: 650;
+}
+.oi-foot {
+  color: var(--ub-faint);
+  font-variant-numeric: tabular-nums;
+}
+.oi-foot span:first-child {
+  color: var(--ub-ink);
+  font-weight: 650;
+}
+
+.c-nav {
+  justify-content: space-between;
+}
 </style>

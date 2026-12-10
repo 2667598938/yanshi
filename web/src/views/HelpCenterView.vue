@@ -76,13 +76,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="ub-r2">
-    <div class="nav">
-      <button class="icon" @click="router.push('/support')"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">帮助中心</div>
+  <div class="ub-page ub-page--narrow c-shell">
+    <div class="ub-page-head c-nav">
+      <button class="ub-icon-btn" @click="router.push('/support')"><ArrowLeft :size="20" /></button>
+      <div class="c-nav-title">帮助中心</div>
       <span class="icon-placeholder" />
     </div>
-    <div class="page">
+    <div class="c-body ub-arrive">
       <div class="hero">
         <BookOpen :size="26" />
         <div>
@@ -97,21 +97,23 @@ onMounted(async () => {
           placeholder="搜索问题，例如：人工订单、Token、退款"
           @keyup.enter="search"
         />
-        <button @click="search">搜索</button>
+        <button class="ub-btn ub-btn--primary-grad ub-btn--sm" @click="search">搜索</button>
       </div>
       <div class="cats">
         <button
           v-for="cat in categories"
           :key="cat.id"
-          :class="['cat', { active: category === cat.slug }]"
+          :class="['ub-pill', { active: category === cat.slug }]"
           @click="selectCategory(cat.slug)"
         >
           {{ cat.name }}<span>{{ cat.article_count }}</span>
         </button>
       </div>
 
-      <div v-if="article" class="article card">
-        <button class="link" @click="article = null">← 返回列表</button>
+      <div v-if="article" class="article ub-card">
+        <button class="link ub-btn ub-btn--ghost ub-btn--sm" @click="article = null">
+          ← 返回列表
+        </button>
         <div class="crumb">{{ article.category.name }}</div>
         <h2>{{ article.title }}</h2>
         <p class="summary">{{ article.summary }}</p>
@@ -131,18 +133,28 @@ onMounted(async () => {
           />
         </div>
         <div class="tags">
-          <span v-for="t in article.tags" :key="t">{{ t }}</span>
+          <span v-for="t in article.tags" :key="t" class="ub-tag">{{ t }}</span>
         </div>
         <div class="feedback">
           <span>{{ article.my_feedback ? '你的反馈已记录' : '这篇内容对你有帮助吗？' }}</span>
-          <button :disabled="feedbackBusy" @click="sendFeedback(true)">
+          <button
+            class="ub-btn ub-btn--secondary ub-btn--sm"
+            :disabled="feedbackBusy"
+            @click="sendFeedback(true)"
+          >
             <ThumbsUp :size="15" /> 有帮助
           </button>
-          <button :disabled="feedbackBusy" @click="sendFeedback(false)">
+          <button
+            class="ub-btn ub-btn--secondary ub-btn--sm"
+            :disabled="feedbackBusy"
+            @click="sendFeedback(false)"
+          >
             <ThumbsDown :size="15" /> 没解决
           </button>
         </div>
-        <button class="ticket" @click="router.push('/support')">仍然没解决？提交客服工单</button>
+        <button class="ub-btn ub-btn--secondary ticket" @click="router.push('/support')">
+          仍然没解决？提交客服工单
+        </button>
       </div>
 
       <template v-else>
@@ -151,19 +163,24 @@ onMounted(async () => {
           <button
             v-for="item in featured"
             :key="item.id"
-            class="featured-card"
+            class="ub-card ub-card--interactive featured-card"
             @click="open(item.slug)"
           >
             <strong>{{ item.title }}</strong>
             <span>{{ item.summary }}</span>
           </button>
         </div>
-        <div v-if="loading" class="empty">读取中…</div>
-        <div v-else-if="!articles.length" class="empty">
+        <div v-if="loading" class="ub-empty">读取中…</div>
+        <div v-else-if="!articles.length" class="ub-empty">
           没有找到相关文章，可以换个关键词或提交工单。
         </div>
         <div v-else class="list">
-          <button v-for="item in articles" :key="item.id" class="row" @click="open(item.slug)">
+          <button
+            v-for="item in articles"
+            :key="item.id"
+            class="ub-card ub-card--interactive row"
+            @click="open(item.slug)"
+          >
             <div>
               <strong>{{ item.title }}</strong>
               <p>{{ item.summary }}</p>
@@ -178,51 +195,34 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.page {
-  max-width: 860px;
-  margin: 0 auto;
-  padding: 12px 18px 80px;
-}
-.nav {
+.c-nav {
   position: sticky;
   top: 0;
   z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: var(--bg, #f7f8f6);
+  background: var(--ub-canvas);
+  border-bottom: 1px solid var(--ub-hairline);
+  padding-block: 10px;
 }
-.nav-title {
-  flex: 1;
-  text-align: center;
-  font-weight: 700;
-}
-.icon,
+
 .icon-placeholder {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: none;
-  color: inherit;
+  width: 44px;
+  height: 44px;
 }
 .hero {
   display: flex;
   gap: 12px;
   align-items: flex-start;
   margin: 18px 0;
-  color: #2f6b4f;
+  color: var(--ub-link);
 }
 .hero h1 {
   margin: 0 0 4px;
   font-size: 22px;
-  color: var(--text, #1f2933);
+  color: var(--ub-ink);
 }
 .hero p {
   margin: 0;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -230,8 +230,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid var(--line, #e6e8e2);
-  background: var(--card, #fff);
+  border: 1px solid var(--ub-hairline);
+  background: var(--ub-surface);
   border-radius: 12px;
   padding: 8px 10px;
 }
@@ -244,47 +244,24 @@ onMounted(async () => {
   color: inherit;
   min-width: 0;
 }
-.search button {
-  border: 0;
-  border-radius: 8px;
-  background: #2f6b4f;
-  color: #fff;
-  padding: 7px 12px;
-  cursor: pointer;
-}
+
 .cats {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   margin: 14px 0 18px;
 }
-.cat {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  border: 1px solid var(--line, #e6e8e2);
-  background: var(--card, #fff);
-  border-radius: 999px;
-  padding: 7px 12px;
-  color: inherit;
-  cursor: pointer;
-  font-size: 13px;
+.ub-pill span {
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
 }
-.cat span {
-  color: var(--muted, #6b7280);
-  font-size: 11px;
+.ub-pill.active {
+  background: var(--ub-blue-deep);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: var(--ub-shadow-primary);
 }
-.cat.active {
-  border-color: #2f6b4f;
-  color: #2f6b4f;
-  background: rgba(47, 107, 79, 0.07);
-}
-.card {
-  background: var(--card, #fff);
-  border: 1px solid var(--line, #e6e8e2);
-  border-radius: 16px;
-  padding: 20px;
-}
+
 .featured h3 {
   margin: 0 0 10px;
   font-size: 14px;
@@ -293,19 +270,18 @@ onMounted(async () => {
   display: block;
   width: 100%;
   text-align: left;
-  border: 1px solid var(--line, #e6e8e2);
-  background: var(--card, #fff);
-  border-radius: 12px;
-  padding: 12px;
-  margin-bottom: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  margin-bottom: 10px;
   cursor: pointer;
+  font: inherit;
 }
 .featured-card strong {
   display: block;
   margin-bottom: 4px;
 }
 .featured-card span {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
 }
 .list {
@@ -315,44 +291,39 @@ onMounted(async () => {
 .row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 12px;
   width: 100%;
   text-align: left;
-  border: 1px solid var(--line, #e6e8e2);
-  background: var(--card, #fff);
-  border-radius: 12px;
-  padding: 14px;
+  padding: 16px;
+  border-radius: 16px;
   cursor: pointer;
-  color: inherit;
+  font: inherit;
 }
 .row strong {
   font-size: 14px;
 }
 .row p {
   margin: 5px 0;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
   line-height: 1.5;
 }
 .row .meta {
-  color: #9ca3af;
+  color: var(--ub-faint);
   font-size: 11px;
 }
 .arrow {
   align-self: center;
-  color: #2f6b4f;
+  color: var(--ub-link);
 }
 .article .link {
-  border: 0;
-  background: none;
-  color: #2f6b4f;
-  padding: 0;
-  font-size: 12px;
-  cursor: pointer;
+  margin-left: -8px;
+  color: var(--ub-link);
 }
 .crumb {
   margin-top: 14px;
-  color: #2f6b4f;
+  color: var(--ub-link);
   font-size: 12px;
 }
 .article h2 {
@@ -360,7 +331,7 @@ onMounted(async () => {
   font-size: 22px;
 }
 .summary {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -377,10 +348,10 @@ onMounted(async () => {
   overflow: auto;
   padding: 10px;
   border-radius: 10px;
-  background: #f3f5f1;
+  background: var(--ub-field-soft);
 }
 .content.markdown :deep(a) {
-  color: #2f6b4f;
+  color: var(--ub-link);
 }
 .article-images {
   display: flex;
@@ -391,20 +362,14 @@ onMounted(async () => {
 .article-image {
   width: min(100%, 320px);
   border-radius: 12px;
-  border: 1px solid var(--line, #e6e8e2);
+  border: 1px solid var(--ub-hairline);
 }
 .tags {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
 }
-.tags span {
-  background: #f1f4ec;
-  border-radius: 999px;
-  padding: 4px 8px;
-  font-size: 11px;
-  color: #4b5563;
-}
+
 .feedback {
   display: flex;
   gap: 8px;
@@ -412,39 +377,153 @@ onMounted(async () => {
   flex-wrap: wrap;
   margin-top: 22px;
   padding-top: 16px;
-  border-top: 1px solid var(--line, #e6e8e2);
+  border-top: 1px solid var(--ub-hairline);
   font-size: 12px;
 }
-.feedback button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 1px solid var(--line, #e6e8e2);
-  background: none;
-  border-radius: 8px;
-  padding: 6px 9px;
-  cursor: pointer;
-  color: inherit;
-}
+
 .ticket {
   margin-top: 18px;
-  border: 1px solid #2f6b4f;
-  background: rgba(47, 107, 79, 0.08);
-  color: #2f6b4f;
-  border-radius: 10px;
-  padding: 9px 12px;
-  font-weight: 600;
-  cursor: pointer;
 }
-.empty {
-  padding: 32px;
+
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.c-shell .c-nav,
+.c-shell .c-body {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+.c-nav .c-nav-title {
+  flex: 1;
   text-align: center;
-  color: var(--muted, #6b7280);
+}
+.hero {
+  margin: 8px 0 20px;
+  align-items: center;
+  color: var(--ub-link);
+}
+.hero > svg {
+  box-sizing: content-box;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--ub-blue-soft);
+  flex-shrink: 0;
+}
+.hero h1 {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ub-ink);
+}
+.hero p {
+  color: var(--ub-sub);
+  font-size: 15px;
+}
+.search {
+  background: var(--ub-surface);
+  border-color: var(--ub-hairline);
+  border-radius: 16px;
+  padding: 6px 6px 6px 14px;
+  color: var(--ub-faint);
+}
+.search:focus-within {
+  border-color: var(--ub-focus);
+  box-shadow: var(--ub-focus-ring);
+}
+.search input {
+  min-height: 44px;
+  color: var(--ub-ink);
+  font-size: 16px;
+}
+.search input::placeholder {
+  color: var(--ub-faint);
+}
+.featured h3 {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.featured-card strong,
+.row strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.featured-card span,
+.row p {
+  color: var(--ub-sub);
   font-size: 13px;
 }
-</style>
-
-<style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .search{min-width:0;}.ub-r2 .cats{gap:8px;}.ub-r2 .category{min-height:40px;}.ub-r2 .featured-card{border:1px solid var(--line);border-radius:15px;transition:border-color .2s;}.ub-r2 .article .content{line-height:1.85;overflow-wrap:anywhere;}.ub-r2 .article-image{max-width:100%;border-radius:11px;}.ub-r2 .feedback{border:1px solid var(--line);border-radius:13px;padding:14px;}.ub-r2 .row{gap:10px;}.ub-r2 .row .arrow{transition:transform .2s;}@media(hover:hover){.ub-r2 .row:hover .arrow{transform:translateX(3px);}.ub-r2 .featured-card:hover{border-color:var(--primary);}}
+.row .meta {
+  color: var(--ub-faint);
+  font-variant-numeric: tabular-nums;
+}
+.arrow {
+  color: var(--ub-link);
+}
+.article {
+  padding: 24px;
+}
+.crumb {
+  color: var(--ub-link);
+  font-weight: 600;
+}
+.article h2 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ub-ink);
+}
+.summary {
+  color: var(--ub-sub);
+  font-size: 15px;
+}
+.content {
+  color: var(--ub-ink);
+  font-size: 15px;
+  max-width: 680px;
+}
+.content.markdown :deep(pre) {
+  background: var(--ub-field-soft);
+  border-radius: 12px;
+}
+.content.markdown :deep(a) {
+  color: var(--ub-link);
+}
+.article-image {
+  border-color: var(--ub-hairline);
+  border-radius: 12px;
+}
+.feedback {
+  border-top-color: var(--ub-hairline);
+  color: var(--ub-sub);
+  font-size: 13px;
+}
 </style>

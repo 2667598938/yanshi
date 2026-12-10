@@ -24,7 +24,7 @@ const isPrefilled = ref(false)
 const subjectOptions = computed(() => {
   const active = subjects.active
   if (!isPrefilled.value || active.length) return active
-  return [{ id: 'other', name: '其他／未分类', color: '#64748b' }]
+  return [{ id: 'other', name: '其他／未分类', color: '#647287' }]
 })
 const fSubject = ref('')
 const fChapter = ref('')
@@ -181,31 +181,32 @@ async function save() {
 </script>
 
 <template>
+  <div class="ub-page ub-page--narrow ub-arrive mistake-edit-page">
   <!-- 上传提示不替代本人和小组隐私鉴权 -->
-  <div class="nav">
-    <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
+  <div class="ub-page-head">
+    <button class="ub-icon-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
-      <div class="nav-title">{{ editingId ? '编辑错题' : '记一道错题' }}</div>
-      <div class="nav-sub">文字记录 + 错因 + 标签，按艾宾浩斯提醒</div>
+      <div class="ub-title">{{ editingId ? '编辑错题' : '记一道错题' }}</div>
+      <div class="ub-subtitle">文字记录 + 错因 + 标签，按艾宾浩斯提醒</div>
     </div>
   </div>
 
-  <div class="page">
-    <p class="field-hint">
+  <div class="page-main">
+    <p class="ub-field-hint">
       错题以纯文字记录。AI 截图识别需启用支持图片的模型，此前已上传的图片仍可查看。<router-link
         to="/disclaimer"
         >查看免责声明</router-link
       >；隐私模式可停止小组查看。
     </p>
-    <div class="card">
-      <div class="f-label">所属科目</div>
+    <div class="ub-card">
+      <div class="ub-label">所属科目</div>
       <div class="pill-row">
         <button
           v-for="s in subjectOptions"
           :key="s.id"
           type="button"
-          class="pill"
-          :class="{ active: fSubject === s.id }"
+          class="ub-pill"
+          :class="{ 'is-active': fSubject === s.id }"
           :aria-pressed="fSubject === s.id"
           :style="fSubject === s.id ? { background: s.color } : {}"
           @click="fSubject = s.id"
@@ -215,24 +216,24 @@ async function save() {
         </button>
       </div>
 
-      <p v-if="isPrefilled && !fSubject" class="field-hint">请先选择所属科目，再保存错题。</p>
+      <p v-if="isPrefilled && !fSubject" class="ub-field-hint">请先选择所属科目，再保存错题。</p>
 
-      <div class="f-label">章节 / 知识点</div>
+      <div class="ub-label">章节 / 知识点</div>
       <input
         v-model="fChapter"
-        class="input"
+        class="ub-input"
         placeholder="如：极限与连续、进程调度"
         maxlength="30"
       />
 
-      <div class="f-label">错误原因</div>
+      <div class="ub-label">错误原因</div>
       <div class="pill-row">
         <button
           v-for="r in reasonOptions"
           :key="r.value"
-          class="pill"
-          :class="{ active: fReason === r.value }"
-          :style="fReason === r.value ? { background: 'var(--tomato)' } : {}"
+          class="ub-pill"
+          :class="{ 'is-active': fReason === r.value }"
+          :style="fReason === r.value ? { background: 'var(--ub-danger)' } : {}"
           @click="fReason = r.value"
         >
           {{ r.name }}
@@ -240,15 +241,15 @@ async function save() {
       </div>
     </div>
 
-    <div class="card">
-      <div class="f-label">标签</div>
+    <div class="ub-card">
+      <div class="ub-label">标签</div>
       <div class="tag-box">
-        <span v-for="t in tags" :key="t" class="tag on">
+        <span v-for="t in tags" :key="t" class="ub-tag on">
           {{ t }}<button @click="removeTag(t)"><X :size="12" /></button>
         </span>
         <input
           v-model="tagInput"
-          class="tag-input"
+          class="tag-input ub-input"
           placeholder="回车添加"
           @keyup.enter="addTag(tagInput)"
         />
@@ -257,7 +258,7 @@ async function save() {
         <button
           v-for="t in QUICK_TAGS"
           :key="t"
-          class="pill"
+          class="ub-pill"
           :class="{ used: tags.includes(t) }"
           @click="addTag(t)"
         >
@@ -267,8 +268,8 @@ async function save() {
     </div>
 
     <!-- 此前已上传的图片：只查看、可删除，不再提供上传入口 -->
-    <div v-if="images.length" class="card">
-      <div class="f-label">此前上传的题目图（仅查看）</div>
+    <div v-if="images.length" class="ub-card">
+      <div class="ub-label">此前上传的题目图（仅查看）</div>
       <div class="img-grid">
         <div v-for="(b, i) in images" :key="i" class="img-cell">
           <BlobImage
@@ -280,8 +281,8 @@ async function save() {
       </div>
     </div>
 
-    <div v-if="answerImages.length" class="card">
-      <div class="f-label">此前上传的解析图（仅查看）</div>
+    <div v-if="answerImages.length" class="ub-card">
+      <div class="ub-label">此前上传的解析图（仅查看）</div>
       <div class="img-grid">
         <div v-for="(b, i) in answerImages" :key="i" class="img-cell">
           <BlobImage
@@ -293,70 +294,71 @@ async function save() {
       </div>
     </div>
 
-    <div class="card mk-main-card">
+    <div class="ub-card mk-main-card">
       <MistakeImageCapture :replacing="!!fContent.trim()" @apply="applyExtraction" />
-      <div class="f-label">题干摘要 / 笔记</div>
+      <div class="ub-label">题干摘要 / 笔记</div>
       <textarea
         v-model="fContent"
-        class="big-input"
+        class="big-input ub-textarea"
         rows="3"
         placeholder="题目、正确思路、自己卡在哪……"
       ></textarea>
 
       <details class="advanced" :open="!!(fIdea || fAnalysis)">
         <summary>补充思路与解析（可选）</summary>
-        <div class="f-label">主要思路</div>
+        <div class="ub-label">主要思路</div>
         <textarea
           v-model="fIdea"
-          class="big-input"
+          class="big-input ub-textarea"
           rows="2"
           placeholder="这道题的关键切入点、为什么这么做"
         ></textarea>
 
-        <div class="f-label">答案解析</div>
+        <div class="ub-label">答案解析</div>
         <textarea
           v-model="fAnalysis"
-          class="big-input"
+          class="big-input ub-textarea"
           rows="3"
           placeholder="标准答案或自己的解析，便于复习时对照"
         ></textarea>
       </details>
 
-      <div class="f-label">归到哪一天</div>
-      <input v-model="fDate" type="date" class="input" />
+      <div class="ub-label">归到哪一天</div>
+      <input v-model="fDate" type="date" class="ub-input" />
       <div v-if="dateLabel" class="date-hint">归到 {{ dateLabel }}</div>
     </div>
 
     <div class="mk-save-bar">
-      <button class="btn btn-tomato btn-block" :disabled="saving" :aria-busy="saving" @click="save">
+      <button class="ub-btn ub-btn--primary ub-btn--block" :disabled="saving" :aria-busy="saving" @click="save">
         <NotebookPen :size="18" />{{ saving ? '保存中…' : editingId ? '保存修改' : '收录错题' }}
       </button>
     </div>
   </div>
+  </div>
 </template>
 
 <style scoped>
-.back-btn {
+.ub-icon-btn {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--ink);
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
 }
-.f-label {
+.ub-label {
   font-size: 14px;
   font-weight: 700;
   margin: 12px 0 8px;
 }
 .date-hint {
   font-size: 13px;
-  color: var(--primary);
+  color: var(--ub-blue);
   margin-top: 6px;
 }
 .pill-row {
@@ -364,18 +366,18 @@ async function save() {
   flex-wrap: wrap;
   gap: 8px;
 }
-.f-label:first-child {
+.ub-label:first-child {
   margin-top: 0;
 }
 .tag-box {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--ub-border);
   border-radius: 12px;
   padding: 9px;
 }
-.tag {
+.ub-tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -383,13 +385,13 @@ async function save() {
   font-weight: 600;
   padding: 4px 6px 4px 10px;
   border-radius: 999px;
-  background: #f1eefd;
-  color: var(--purple);
+  background: var(--ub-surface-soft);
+  color: var(--ub-blue);
 }
-.tag button {
+.ub-tag button {
   border: none;
   background: none;
-  color: var(--purple);
+  color: var(--ub-blue);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -406,7 +408,7 @@ async function save() {
 .pill-row.quick {
   margin-top: 10px;
 }
-.pill.used {
+.ub-pill.used {
   opacity: 0.45;
 }
 .img-grid {
@@ -419,7 +421,7 @@ async function save() {
   aspect-ratio: 1;
   border-radius: 12px;
   overflow: hidden;
-  background: #f1f5f9;
+  background: var(--ub-surface-soft);
 }
 .img-cell img {
   width: 100%;
@@ -436,7 +438,7 @@ async function save() {
   border-radius: 50%;
   border: none;
   background: rgba(15, 23, 42, 0.55);
-  color: #fff;
+  color: var(--ub-surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -444,10 +446,10 @@ async function save() {
 }
 .img-add {
   aspect-ratio: 1;
-  border: 1.5px dashed var(--faint);
+  border: 1.5px dashed var(--ub-faint);
   border-radius: 12px;
-  background: #f8fafc;
-  color: var(--faint);
+  background: var(--ub-surface);
+  color: var(--ub-faint);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -458,32 +460,32 @@ async function save() {
 }
 .big-input {
   width: 100%;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--ub-border);
   border-radius: 12px;
   padding: 11px 14px;
   font-size: 14px;
   font-family: inherit;
   resize: none;
   outline: none;
-  background: #f8fafc;
+  background: var(--ub-surface);
 }
 .big-input:focus {
-  border-color: var(--primary);
+  border-color: var(--ub-blue);
 }
-.page {
+.page-main {
   max-width: 760px;
   margin: 0 auto;
   padding-bottom: 88px;
 }
 .advanced {
   margin-top: 14px;
-  border-top: 1px dashed var(--line);
+  border-top: 1px dashed var(--ub-border);
   padding-top: 10px;
 }
 .advanced summary {
   font-size: 13px;
   font-weight: 700;
-  color: var(--sub);
+  color: var(--ub-sub);
   cursor: pointer;
 }
 .advanced[open] summary {
@@ -494,14 +496,14 @@ async function save() {
   bottom: 10px;
   z-index: 2;
   padding-top: 8px;
-  background: linear-gradient(180deg, rgba(247, 248, 250, 0), var(--bg, #f7f8fa) 32%);
+  background: linear-gradient(180deg, var(--ub-surface), var(--ub-canvas) 32%);
 }
-.mk-save-bar .btn-tomato {
-  background: var(--primary-grad);
-  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.24);
+.mk-save-bar .ub-btn--primary {
+  background: linear-gradient(115deg, var(--ub-blue-deep), var(--ub-blue-bright));
+  box-shadow: 0 8px 20px var(--ub-blue-soft);
 }
 @media (min-width: 960px) {
-  .nav {
+  .ub-page-head {
     max-width: 760px;
     margin: 0 auto;
     padding-left: 0;
@@ -513,16 +515,10 @@ async function save() {
   }
 }
 @media (max-width: 600px) {
-  .page {
-    max-width: none;
-    padding-bottom: calc(128px + env(safe-area-inset-bottom));
-  }
-  /* 全局 .app-main.no-tab .page（34px）会以更高特异度压过上面这条
-     128px 规则；但本页底部是 fixed 保存栏，且祖先 .workspace-section
-     带 transform，保存栏锚定在内容底部而非视口，34px 不够让开它——
-     新加的日期提示（约 27px）正好被盖住。这里用同等祖先限定把
-     128px 顶回来，只作用于本页。 */
-  .app-main.no-tab .page {
+  /* 本页底部是 fixed 保存栏，且祖先 .workspace-section 带 transform，
+     保存栏锚定在内容底部而非视口；页面根（.ub-page）底部留白需让开它，
+     否则日期提示会被盖住。 */
+  .mistake-edit-page {
     padding-bottom: calc(128px + env(safe-area-inset-bottom));
   }
   .mk-save-bar {
@@ -531,15 +527,83 @@ async function save() {
     right: 0;
     bottom: 0;
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, rgba(247, 248, 250, 0), rgba(247, 248, 250, 0.94) 34%);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: linear-gradient(180deg, var(--ub-surface), var(--ub-surface) 34%);
   }
-  .mk-save-bar .btn {
+  .mk-save-bar .ub-btn {
     max-width: 760px;
     margin: 0 auto;
     min-height: 46px;
-    box-shadow: 0 12px 26px rgba(79, 70, 229, 0.24);
+    box-shadow: 0 12px 26px var(--ub-blue-soft);
   }
+}
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
+}
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.img-del {
+  min-width: var(--ub-touch-min);
+  min-height: var(--ub-touch-min);
 }
 </style>

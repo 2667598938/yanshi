@@ -182,13 +182,9 @@ def can_view(row, user, db=None):
 
 
 def create_attachment(db, settings, user, biz_type, processed, size, width, height):
-    from ..database import begin_development_transaction
+    from ..database import begin_write_transaction
 
-    if (
-        db.get_bind().dialect.name == "sqlite"
-        and not db.connection().connection.driver_connection.in_transaction
-    ):
-        begin_development_transaction(db)
+    begin_write_transaction(db)
     db.scalar(select(User).where(User.id == user.id).with_for_update())
     if used_bytes(db, user.id, lock=True) + size > settings.storage_quota_bytes:
         raise ApiError(403, 40301, "图片存储配额不足（每人 200MB）")

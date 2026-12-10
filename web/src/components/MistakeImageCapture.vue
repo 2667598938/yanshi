@@ -88,14 +88,14 @@ function apply() {
     <p>识别会把截图发送给你配置的模型服务商，返回的题干和错因可先核对再使用。</p>
     <template v-if="file">
       <p class="filename">{{ file.name }}</p>
-      <button type="button" class="btn btn-outline" :disabled="busy" @click="recognize">
+      <button type="button" class="ub-btn ub-btn--secondary" :disabled="busy" @click="recognize">
         {{ busy ? '识别中…' : '开始识别' }}
       </button>
     </template>
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-if="extraction" class="result" role="status">
       <p>{{ extraction.content }}</p>
-      <button class="btn btn-primary" type="button" @click="apply">
+      <button class="ub-btn ub-btn--primary" type="button" @click="apply">
         {{ replacing ? '用识别结果替换题干' : '填入错题草稿' }}
       </button>
     </div>
@@ -106,16 +106,16 @@ function apply() {
 .capture {
   margin-bottom: 14px;
   padding: 12px;
-  border: 1px dashed #a5a8fa;
-  border-radius: 14px;
-  background: rgba(99, 102, 241, 0.07);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-lg);
+  background: var(--ub-blue-soft);
 }
 .capture-label {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 7px;
-  color: var(--primary-deep);
+  color: var(--ub-link);
   font-size: 14px;
   font-weight: 700;
 }
@@ -125,14 +125,14 @@ function apply() {
 }
 .capture p {
   margin: 8px 0;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 .result {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-hairline);
 }
 .result p {
   max-height: 10rem;

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { db, localAccountScope, uid } from '../db'
+import { localAccountScope, uid } from '../db'
 import { todayKey } from '../utils/date'
 import { REVIEW_INTERVALS } from '../data/subjects'
 import { enqueueRecord, enqueueDelete } from '../sync/engine'
@@ -27,7 +27,7 @@ async function migrateRows(rows, scope) {
     scope.assertCurrent()
     await scope.db.mistakes.put(row)
     scope.assertCurrent()
-    await enqueueRecord('mistakes', row)
+    await enqueueRecord('mistakes', row, scope)
   }
   return changed
 }
@@ -88,10 +88,16 @@ export const useMistakesStore = defineStore('mistakes', {
         createdAt: Date.now(),
         updatedAt: Date.now(),
       })
-      await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
-        await db.mistakes.add(item)
-        await enqueueRecord('mistakes', item)
-      })
+      await scope.db.transaction(
+        'rw',
+        scope.db.mistakes,
+        scope.db.outbox,
+        scope.db.syncMeta,
+        async () => {
+          await scope.db.mistakes.add(item)
+          await enqueueRecord('mistakes', item, scope)
+        },
+      )
       scope.assertCurrent()
       this.list.push(item)
       return item
@@ -99,11 +105,17 @@ export const useMistakesStore = defineStore('mistakes', {
     async update(id, patch) {
       const scope = localAccountScope()
       const changes = toPlain({ ...patch, updatedAt: Date.now() })
-      await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
-        await db.mistakes.update(id, changes)
-        const row = await db.mistakes.get(id)
-        if (row) await enqueueRecord('mistakes', row)
-      })
+      await scope.db.transaction(
+        'rw',
+        scope.db.mistakes,
+        scope.db.outbox,
+        scope.db.syncMeta,
+        async () => {
+          await scope.db.mistakes.update(id, changes)
+          const row = await scope.db.mistakes.get(id)
+          if (row) await enqueueRecord('mistakes', row, scope)
+        },
+      )
       scope.assertCurrent()
       const i = this.list.findIndex((x) => x.id === id)
       if (i >= 0) {
@@ -112,7 +124,7 @@ export const useMistakesStore = defineStore('mistakes', {
     },
     async remove(id) {
       const scope = localAccountScope()
-      await enqueueDelete('mistakes', id)
+      await enqueueDelete('mistakes', id, scope)
       scope.assertCurrent()
       this.list = this.list.filter((x) => x.id !== id)
     },
@@ -152,15 +164,21 @@ export const useMistakesStore = defineStore('mistakes', {
       }
       const patch = toPlain({ stage, mastered, nextReviewAt, history })
       let advanced = false
-      await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
-        const current = await db.mistakes.get(id)
-        if (!current || current.mastered || (current.nextReviewAt && current.nextReviewAt > now))
-          return
-        if (current.stage !== m.stage) return
-        await db.mistakes.update(id, patch)
-        await enqueueRecord('mistakes', { ...toPlain(m), ...patch })
-        advanced = true
-      })
+      await scope.db.transaction(
+        'rw',
+        scope.db.mistakes,
+        scope.db.outbox,
+        scope.db.syncMeta,
+        async () => {
+          const current = await scope.db.mistakes.get(id)
+          if (!current || current.mastered || (current.nextReviewAt && current.nextReviewAt > now))
+            return
+          if (current.stage !== m.stage) return
+          await scope.db.mistakes.update(id, patch)
+          await enqueueRecord('mistakes', { ...toPlain(m), ...patch }, scope)
+          advanced = true
+        },
+      )
       scope.assertCurrent()
       if (advanced) Object.assign(m, patch)
       return { advanced }

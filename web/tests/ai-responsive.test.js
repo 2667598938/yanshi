@@ -24,7 +24,7 @@ function renderSceneBar(width) {
   style.textContent = aiCSS
   document.head.append(style)
   host = document.createElement('div')
-  host.className = 'ai-wrap neural state-idle'
+  host.className = 'ai-wrap ai-assistant'
   host.innerHTML =
     '<div class="scene-bar">' +
     '<button class="scene-chip on">考研答疑</button><button class="scene-chip">通用问答</button>' +

@@ -53,8 +53,10 @@ def create_manual_order(
         body.idempotency_key,
         body.note,
         body.coupon_code,
+        before_commit=lambda row: audit(
+            db, request, "commerce.manual.create", user.id, detail=row.order_no
+        ),
     )
-    audit(db, request, "commerce.manual.create", user.id, detail=row.order_no)
     return ok(operations.manual_order_payload(row, db, proof_urls=_proof_urls(db, row.proof_keys)))
 
 
@@ -79,8 +81,12 @@ def mark_contacted(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    row = operations.mark_contacted(db, user, order_no)
-    audit(db, request, "commerce.manual.contacted", user.id, detail=order_no)
+    row = operations.mark_contacted(
+        db, user, order_no,
+        before_commit=lambda _row: audit(
+            db, request, "commerce.manual.contacted", user.id, detail=order_no
+        ),
+    )
     return ok(operations.manual_order_payload(row, db))
 
 
@@ -92,8 +98,12 @@ def submit_proof(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    row = operations.submit_proof(db, user, order_no, body.proof_keys, body.note)
-    audit(db, request, "commerce.manual.proof", user.id, detail=order_no)
+    row = operations.submit_proof(
+        db, user, order_no, body.proof_keys, body.note,
+        before_commit=lambda _row: audit(
+            db, request, "commerce.manual.proof", user.id, detail=order_no
+        ),
+    )
     return ok(operations.manual_order_payload(row, db, proof_urls=_proof_urls(db, row.proof_keys)))
 
 
@@ -104,8 +114,12 @@ def cancel_manual_order(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    row = operations.cancel_manual_order(db, user, order_no)
-    audit(db, request, "commerce.manual.cancel", user.id, detail=order_no)
+    row = operations.cancel_manual_order(
+        db, user, order_no,
+        before_commit=lambda _row: audit(
+            db, request, "commerce.manual.cancel", user.id, detail=order_no
+        ),
+    )
     return ok(operations.manual_order_payload(row, db))
 
 
@@ -122,8 +136,12 @@ def admin_contacts(db=Depends(get_db), admin=Depends(get_admin)):
 def admin_create_contact(
     body: ContactInput, request: Request, db=Depends(get_db), admin=Depends(get_admin)
 ):
-    row = operations.create_contact(db, body, admin.id)
-    audit(db, request, "admin.operation.contact.create", admin.id, detail=str(row.id))
+    row = operations.create_contact(
+        db, body, admin.id,
+        before_commit=lambda row: audit(
+            db, request, "admin.operation.contact.create", admin.id, detail=str(row.id)
+        ),
+    )
     return ok(operations.contact_payload(row))
 
 
@@ -139,8 +157,12 @@ def admin_update_contact(
         pass
 
     # update_contact expects fields; pass the validated patch object directly.
-    row = operations.update_contact(db, contact_id, body)
-    audit(db, request, "admin.operation.contact.update", admin.id, detail=str(contact_id))
+    row = operations.update_contact(
+        db, contact_id, body,
+        before_commit=lambda _row: audit(
+            db, request, "admin.operation.contact.update", admin.id, detail=str(contact_id)
+        ),
+    )
     return ok(operations.contact_payload(row))
 
 
@@ -148,8 +170,12 @@ def admin_update_contact(
 def admin_disable_contact(
     contact_id: int, request: Request, db=Depends(get_db), admin=Depends(get_admin)
 ):
-    row = operations.set_contact_active(db, contact_id, False)
-    audit(db, request, "admin.operation.contact.disable", admin.id, detail=str(contact_id))
+    row = operations.set_contact_active(
+        db, contact_id, False,
+        before_commit=lambda _row: audit(
+            db, request, "admin.operation.contact.disable", admin.id, detail=str(contact_id)
+        ),
+    )
     return ok(operations.contact_payload(row))
 
 
@@ -181,13 +207,11 @@ def admin_manual_transition(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = operations.admin_transition(db, admin, order_no, body.action, body.note)
-    audit(
-        db,
-        request,
-        f"admin.commerce.manual.{body.action}",
-        admin.id,
-        detail=order_no,
+    row = operations.admin_transition(
+        db, admin, order_no, body.action, body.note,
+        before_commit=lambda _row: audit(
+            db, request, f"admin.commerce.manual.{body.action}", admin.id, detail=order_no
+        ),
     )
     return ok(
         operations.manual_order_payload(
@@ -206,6 +230,10 @@ def admin_manual_gift(
     user = db.get(User, body.user_id)
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
-    row = operations.admin_gift(db, admin, user, body.sku, body.note)
-    audit(db, request, "admin.commerce.manual.gift", admin.id, detail=row.order_no)
+    row = operations.admin_gift(
+        db, admin, user, body.sku, body.note,
+        before_commit=lambda row: audit(
+            db, request, "admin.commerce.manual.gift", admin.id, detail=row.order_no
+        ),
+    )
     return ok(operations.manual_order_payload(row, db, include_admin=True))

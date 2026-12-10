@@ -243,7 +243,12 @@ export const routes = [
     props: { guest: true },
     meta: { title: '游客任务', hideTabbar: true },
   },
-  { path: '/ai/settings', name: 'ai-settings', redirect: '/ai' },
+  {
+    path: '/ai/settings',
+    name: 'ai-settings',
+    component: () => import('../views/AiSettingsView.vue'),
+    meta: { title: 'AI 设置与本人密钥', requiresAuth: true, hideTabbar: true, navigation: 'ai' },
+  },
 
   {
     path: '/messages',
@@ -332,6 +337,12 @@ export const routes = [
         name: 'rooms',
         component: () => import('../views/RoomsView.vue'),
         meta: { title: '一起学', workspaceTab: 'rooms' },
+      },
+      {
+        path: '/group-learning',
+        name: 'group-learning',
+        component: () => import('../views/GroupLearningView.vue'),
+        meta: { title: '好友房间 · 学习互助', workspaceTab: 'rooms' },
       },
       {
         path: '/rooms/:id',

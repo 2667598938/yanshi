@@ -128,29 +128,29 @@ function clearForm() {
 </script>
 
 <template>
-  <div class="rw-shell ub-r2">
-    <div class="nav rw-nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+  <div class="ub-page ub-page--narrow c-shell rw-shell">
+    <div class="ub-page-head c-nav rw-nav">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div>
-        <div class="nav-title">星光奖励商店</div>
-        <div class="nav-sub">星光只来自真实学习行为，兑换后从余额扣除</div>
+        <div class="c-nav-title">星光奖励商店</div>
+        <div class="ub-subtitle c-nav-sub">星光只来自真实学习行为，兑换后从余额扣除</div>
       </div>
     </div>
 
-    <div class="page rw-page">
-      <section class="card rw-balance-card">
+    <div class="c-body ub-arrive rw-page">
+      <section class="ub-card rw-balance-card">
         <div class="rw-balance-head">
           <span class="rw-star-ic"><Star :size="20" /></span>
           <div>
             <div class="rw-balance-label">当前可用星光</div>
-            <div class="rw-balance-num tnum">
+            <div class="rw-balance-num ub-num">
               {{ loading ? '…' : (balance ?? '—') }}<small>星光</small>
             </div>
           </div>
         </div>
         <p class="rw-balance-note">余额与流水均来自接口返回的真实累计，不含任何演示数字。</p>
         <div v-if="stars?.rules" class="rw-rules">
-          <span v-for="(amount, source) in stars.rules" :key="source" class="rw-rule">
+          <span v-for="(amount, source) in stars.rules" :key="source" class="ub-tag rw-rule">
             {{ sourceLabel(source) }} +{{ amount }}
           </span>
         </div>
@@ -167,7 +167,7 @@ function clearForm() {
         </div>
       </section>
 
-      <section class="card">
+      <section class="ub-card">
         <div class="rw-sec-head">
           <div>
             <div class="rw-sec-title">官方奖励</div>
@@ -182,7 +182,7 @@ function clearForm() {
               <span>{{ reward.cost }} 星光</span>
             </div>
             <button
-              class="btn btn-primary btn-sm rw-redeem"
+              class="ub-btn ub-btn--primary-grad ub-btn--sm rw-redeem"
               :disabled="redeemingId === reward.id"
               @click="redeem(reward)"
             >
@@ -196,13 +196,13 @@ function clearForm() {
         <div v-else class="rw-empty-note">{{ loading ? '加载中…' : '暂无官方奖励' }}</div>
       </section>
 
-      <section class="card">
+      <section class="ub-card">
         <div class="rw-sec-head">
           <div>
             <div class="rw-sec-title">我的自定义奖励</div>
             <div class="rw-sec-sub">只改、只删自己的奖励，官方奖励不可改。</div>
           </div>
-          <button v-if="!form" class="btn btn-outline btn-sm" @click="startCreate">
+          <button v-if="!form" class="ub-btn ub-btn--secondary ub-btn--sm" @click="startCreate">
             <Plus :size="14" />新建奖励
           </button>
         </div>
@@ -211,20 +211,30 @@ function clearForm() {
             <span>奖励标题</span>
             <input
               v-model="form.title"
-              class="input"
+              class="ub-input"
               maxlength="200"
               placeholder="如：奖励自己一杯奶茶"
             />
           </label>
           <label class="rw-field">
             <span>所需星光</span>
-            <input v-model="form.cost" type="number" min="1" class="input" placeholder="如：80" />
+            <input
+              v-model="form.cost"
+              type="number"
+              min="1"
+              class="ub-input"
+              placeholder="如：80"
+            />
           </label>
           <div class="rw-form-actions">
-            <button type="button" class="btn btn-primary btn-sm" @click="saveCustom">
+            <button
+              type="button"
+              class="ub-btn ub-btn--primary-grad ub-btn--sm"
+              @click="saveCustom"
+            >
               {{ editingId ? '保存修改' : '添加奖励' }}
             </button>
-            <button type="button" class="btn btn-ghost btn-sm" @click="clearForm">
+            <button type="button" class="ub-btn ub-btn--ghost ub-btn--sm" @click="clearForm">
               <X :size="14" />取消
             </button>
           </div>
@@ -237,7 +247,7 @@ function clearForm() {
               <span>{{ reward.cost }} 星光</span>
             </div>
             <button
-              class="btn btn-primary btn-sm rw-redeem"
+              class="ub-btn ub-btn--primary-grad ub-btn--sm rw-redeem"
               :disabled="redeemingId === reward.id"
               @click="redeem(reward)"
             >
@@ -259,7 +269,7 @@ function clearForm() {
         </div>
       </section>
 
-      <section class="card">
+      <section class="ub-card">
         <div class="rw-sec-title">兑换记录</div>
         <div v-if="redemptions.length" class="rw-events">
           <div v-for="rec in redemptions" :key="rec.id" class="rw-event">
@@ -278,19 +288,6 @@ function clearForm() {
 .rw-shell {
   min-width: 0;
 }
-.back {
-  border: none;
-  background: #fff;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  color: var(--sub);
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
-  flex-shrink: 0;
-}
 .rw-page {
   max-width: 960px;
   margin: 0 auto;
@@ -298,9 +295,8 @@ function clearForm() {
   gap: 18px;
 }
 .rw-balance-card {
-  background: linear-gradient(135deg, #4f46e5, #8b5cf6);
-  color: #fff;
-  border: none;
+  padding: 24px;
+  box-shadow: var(--ub-shadow-raised);
 }
 .rw-balance-head {
   display: flex;
@@ -311,7 +307,7 @@ function clearForm() {
   width: 46px;
   height: 46px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--ub-surface);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -346,20 +342,18 @@ function clearForm() {
 }
 .rw-rule {
   font-size: 12px;
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--ub-surface);
   border-radius: 999px;
   padding: 4px 10px;
 }
 .rw-events {
   margin-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  border-top: 1px solid var(--ub-surface);
   padding-top: 10px;
   display: grid;
   gap: 2px;
 }
-.rw-balance-card .rw-sec-title {
-  color: #fff;
-}
+
 .rw-event {
   display: flex;
   align-items: center;
@@ -379,24 +373,22 @@ function clearForm() {
   font-size: 12px;
   opacity: 0.75;
 }
-.card:not(.rw-balance-card) .rw-event {
-  border-bottom: 1px solid var(--line);
+.ub-card:not(.rw-balance-card) .rw-event {
+  border-bottom: 1px solid var(--ub-hairline);
 }
-.card:not(.rw-balance-card) .rw-event:last-child {
+.ub-card:not(.rw-balance-card) .rw-event:last-child {
   border-bottom: none;
 }
-.card:not(.rw-balance-card) .rw-event em {
-  color: var(--faint);
+.ub-card:not(.rw-balance-card) .rw-event em {
+  color: var(--ub-faint);
 }
 .rw-empty-note {
   margin-top: 10px;
   font-size: 12px;
   line-height: 1.7;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
-.rw-balance-card .rw-empty-note {
-  color: rgba(255, 255, 255, 0.8);
-}
+
 .rw-sec-head {
   display: flex;
   align-items: flex-start;
@@ -410,7 +402,7 @@ function clearForm() {
 .rw-sec-sub {
   font-size: 12px;
   line-height: 1.6;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 3px;
 }
 .rw-grid {
@@ -424,7 +416,7 @@ function clearForm() {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-hairline);
   border-radius: 14px;
   padding: 12px;
 }
@@ -432,8 +424,8 @@ function clearForm() {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #eef0fe;
-  color: var(--primary);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -450,7 +442,7 @@ function clearForm() {
 }
 .rw-item-main span {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-variant-numeric: tabular-nums;
 }
 .rw-redeem {
@@ -459,7 +451,7 @@ function clearForm() {
 .rw-short {
   width: 100%;
   font-size: 11px;
-  color: var(--tomato-deep);
+  color: var(--ub-danger);
 }
 .rw-item-ops {
   display: flex;
@@ -469,7 +461,7 @@ function clearForm() {
 .rw-act {
   border: none;
   background: transparent;
-  color: var(--primary);
+  color: var(--ub-blue);
   font-size: 12px;
   padding: 5px 4px;
   display: inline-flex;
@@ -478,7 +470,7 @@ function clearForm() {
   cursor: pointer;
 }
 .rw-act.danger {
-  color: var(--tomato-deep);
+  color: var(--ub-danger);
 }
 .rw-custom-form {
   display: grid;
@@ -487,25 +479,18 @@ function clearForm() {
   align-items: end;
   margin-top: 14px;
   padding: 14px;
-  border: 1px dashed var(--line);
+  border: 1px dashed var(--ub-hairline);
   border-radius: 14px;
 }
 .rw-field > span {
   display: block;
   margin-bottom: 6px;
   font-size: 13px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .rw-form-actions {
   display: flex;
   gap: 8px;
-}
-@media (min-width: 960px) {
-  .rw-nav {
-    padding-top: 28px;
-    max-width: 960px;
-    margin: 0 auto;
-  }
 }
 @media (max-width: 760px) {
   .rw-grid {
@@ -519,9 +504,139 @@ function clearForm() {
     line-height: 34px;
   }
 }
-</style>
 
-<style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .rw-balance-card{border:1px solid var(--line);border-radius:18px;}.ub-r2 .rw-balance-num{font-variant-numeric:tabular-nums;letter-spacing:-.04em;}.ub-r2 .rw-item{border:1px solid var(--line);border-radius:14px;min-width:0;}.ub-r2 .rw-item-main{min-width:0;overflow-wrap:anywhere;}.ub-r2 .rw-redeem{min-height:38px;}.ub-r2 .rw-form-actions{flex-wrap:wrap;gap:8px;}.ub-r2 .rw-event{font-variant-numeric:tabular-nums;}.ub-r2 .rw-redeem:not(:disabled):active{transform:scale(.96);}
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.c-shell .c-nav,
+.c-shell .c-body {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+}
+.rw-star-ic {
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
+  border-radius: 14px;
+}
+.rw-balance-label {
+  color: var(--ub-sub);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 1;
+}
+.rw-balance-num {
+  color: var(--ub-ink);
+  font-size: 36px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.rw-balance-num small {
+  color: var(--ub-sub);
+  opacity: 1;
+}
+.rw-balance-note {
+  color: var(--ub-sub);
+  font-size: 13px;
+  opacity: 1;
+}
+.rw-rule {
+  background: var(--ub-surface-soft);
+  color: var(--ub-sub);
+}
+.rw-events {
+  border-top-color: var(--ub-hairline);
+}
+.rw-event {
+  color: var(--ub-ink);
+}
+.rw-event em {
+  color: var(--ub-faint);
+  opacity: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ub-card:not(.rw-balance-card) .rw-event {
+  border-bottom-color: var(--ub-hairline);
+}
+.rw-empty-note {
+  color: var(--ub-faint);
+  font-size: 13px;
+}
+.rw-sec-title {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.rw-sec-sub {
+  color: var(--ub-faint);
+  font-size: 13px;
+}
+.rw-item {
+  border-color: var(--ub-hairline);
+  background: var(--ub-surface);
+  border-radius: 16px;
+  padding: 14px;
+}
+.rw-item-ic {
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
+}
+.rw-item-main strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.rw-item-main span {
+  color: var(--ub-faint);
+}
+.rw-short {
+  color: var(--ub-danger);
+  font-size: 12px;
+}
+.rw-act {
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--ub-link);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+}
+.rw-act.danger {
+  color: var(--ub-danger);
+}
+.rw-custom-form {
+  border-color: var(--ub-hairline);
+  background: var(--ub-canvas);
+  border-radius: 16px;
+}
+.rw-field > span {
+  color: var(--ub-sub);
+  font-weight: 600;
+}
 </style>

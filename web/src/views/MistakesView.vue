@@ -175,21 +175,22 @@ function editDetail() {
 </script>
 
 <template>
-  <div class="nav">
-    <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
+  <div class="ub-page ub-arrive mistakes-page">
+  <div class="ub-page-head">
+    <button class="ub-icon-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
-      <div class="nav-title">错题本</div>
-      <div class="nav-sub">错题不是失败，是下次上岸的台阶</div>
+      <div class="ub-title">错题本</div>
+      <div class="ub-subtitle">错题不是失败，是下次上岸的台阶</div>
     </div>
   </div>
 
-  <div class="mistake-workspace unbound-r2">
-    <div class="page">
+  <div class="mistake-workspace">
+    <div class="page-main">
       <!-- 待复习提醒 -->
       <div class="due-card" :class="{ hot: dueList.length }">
         <div class="due-ic"><AlarmClock :size="22" /></div>
         <div class="due-txt">
-          <div class="due-num tnum">{{ dueList.length }} 道待复习</div>
+          <div class="due-num ub-num">{{ dueList.length }} 道待复习</div>
           <div class="due-cap">
             {{ dueList.length ? '按艾宾浩斯节奏，今天该看这些' : '今天没有到期的复习，继续保持' }}
           </div>
@@ -198,12 +199,12 @@ function editDetail() {
 
       <!-- 科目筛选 -->
       <div class="filter-row">
-        <button class="fpill" :class="{ on: !filterSub }" @click="filterSub = ''">全部</button>
+        <button class="ub-pill" :class="{ 'is-active': !filterSub }" @click="filterSub = ''">全部</button>
         <button
           v-for="s in subjects.active"
           :key="s.id"
-          class="fpill"
-          :class="{ on: filterSub === s.id }"
+          class="ub-pill"
+          :class="{ 'is-active': filterSub === s.id }"
           :style="filterSub === s.id ? { background: s.color } : {}"
           @click="filterSub = filterSub === s.id ? '' : s.id"
         >
@@ -214,11 +215,11 @@ function editDetail() {
       <!-- 错题列表 -->
       <input
         v-model="search"
-        class="input"
+        class="ub-input"
         placeholder="搜索题目、章节、思路或标签"
         aria-label="搜索错题"
       />
-      <select v-model="reviewStatusFilter" class="select mt8" aria-label="复习状态">
+      <select v-model="reviewStatusFilter" class="ub-select mt8" aria-label="复习状态">
         <option value="all">全部复习状态</option>
         <option value="open">仍需复习</option>
         <option value="completed">复习周期已完成</option>
@@ -226,7 +227,7 @@ function editDetail() {
       <div v-if="!list.length" class="empty-card">
         <Brain :size="30" />
         <div>{{ mistakes.sorted.length ? '没有符合当前筛选的错题' : '还没有错题，专注结束后可一键收录' }}</div>
-        <button v-if="mistakes.sorted.length" type="button" class="btn btn-outline btn-sm ub-clear-filter" @click="filterSub = ''; search = ''; reviewStatusFilter = 'all'">清除筛选</button>
+        <button v-if="mistakes.sorted.length" type="button" class="ub-btn ub-btn--secondary ub-btn--sm clear-filter" @click="filterSub = ''; search = ''; reviewStatusFilter = 'all'">清除筛选</button>
       </div>
 
       <div class="mk-list">
@@ -318,7 +319,7 @@ function editDetail() {
 
         <div v-if="detail.content" class="dk-content">{{ detail.content }}</div>
         <button
-          class="btn btn-outline btn-block mt8"
+          class="ub-btn ub-btn--secondary ub-btn--block mt8"
           :aria-expanded="showAnswer"
           @click="showAnswer = !showAnswer"
         >
@@ -355,7 +356,7 @@ function editDetail() {
         <div v-if="!detail.mastered" class="review-actions">
           <p v-if="!isDue(detail)">未到下一轮复习时间，可随时自由练习，不推进排期节点。</p>
           <button
-            class="btn btn-primary btn-block"
+            class="ub-btn ub-btn--primary ub-btn--block"
             :disabled="reviewBusy || !isDue(detail)"
             @click="remember"
           >
@@ -366,7 +367,7 @@ function editDetail() {
             >
           </button>
           <button
-            class="btn btn-ghost btn-block mt8"
+            class="ub-btn ub-btn--ghost ub-btn--block mt8"
             :disabled="reviewBusy || !isDue(detail)"
             @click="forget"
           >
@@ -374,7 +375,7 @@ function editDetail() {
           </button>
         </div>
 
-        <button class="btn btn-outline btn-block mt8" @click="askAi">让 AI 讲讲这道题</button>
+        <button class="ub-btn ub-btn--secondary ub-btn--block mt8" @click="askAi">让 AI 讲讲这道题</button>
         <div class="row-actions">
           <button class="ra-btn" @click="editDetail"><Pencil :size="15" />编辑</button>
           <button class="ra-btn danger" :disabled="deleteBusy" @click="remove">
@@ -410,9 +411,10 @@ function editDetail() {
           :src="typeof img === 'string' ? img : ''"
         />
       </label>
-      <button class="btn btn-primary" @click="confirmAiImages">携带选中图片去 AI</button>
-      <button class="btn btn-outline" @click="aiImageChoice = null">取消</button>
+      <button class="ub-btn ub-btn--primary" @click="confirmAiImages">携带选中图片去 AI</button>
+      <button class="ub-btn ub-btn--secondary" @click="aiImageChoice = null">取消</button>
     </div>
+  </div>
   </div>
 </template>
 
@@ -436,13 +438,13 @@ function editDetail() {
   font-size: 14px;
   line-height: 1.7;
 }
-.back-btn {
+.ub-icon-btn {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--ink);
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -453,20 +455,20 @@ function editDetail() {
   display: flex;
   align-items: center;
   gap: 13px;
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 18px;
   padding: 16px 18px;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .due-card.hot {
-  background: linear-gradient(135deg, #fff7ed, #ffe9d6);
+  background: linear-gradient(135deg, var(--ub-warning-soft), var(--ub-warning-soft));
 }
 .due-ic {
   width: 44px;
   height: 44px;
   border-radius: 13px;
-  background: rgba(240, 168, 48, 0.18);
-  color: var(--accent-deep);
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -478,7 +480,7 @@ function editDetail() {
 }
 .due-cap {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-top: 2px;
 }
 .filter-row {
@@ -487,13 +489,13 @@ function editDetail() {
   gap: 8px;
   padding: 14px 2px 4px;
 }
-.fpill {
+.ub-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border: 1.5px solid var(--line);
-  background: #fff;
-  color: var(--sub);
+  border: 1.5px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   font-size: 14px;
   font-weight: 600;
   padding: 7px 13px;
@@ -501,15 +503,15 @@ function editDetail() {
   white-space: nowrap;
   cursor: pointer;
 }
-.fpill.on {
-  color: #fff;
+.ub-pill.is-active {
+  color: var(--ub-surface);
   border-color: transparent;
-  background: var(--primary);
+  background: var(--ub-blue);
 }
 .empty-card {
   margin-top: 24px;
   text-align: center;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 14px;
   display: flex;
   flex-direction: column;
@@ -533,10 +535,10 @@ function editDetail() {
 .mk-card {
   display: flex;
   gap: 12px;
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 16px;
   padding: 12px;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
   cursor: pointer;
 }
 .mk-card.mastered {
@@ -548,7 +550,7 @@ function editDetail() {
   border-radius: 12px;
   overflow: hidden;
   flex-shrink: 0;
-  background: #f1f5f9;
+  background: var(--ub-surface-soft);
 }
 .mk-thumb img {
   width: 100%;
@@ -574,14 +576,14 @@ function editDetail() {
 }
 .mk-chap {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .mk-due {
   margin-left: auto;
   font-size: 12px;
   font-weight: 700;
-  color: #fff;
-  background: var(--tomato);
+  color: var(--ub-surface);
+  background: var(--ub-danger);
   padding: 2px 8px;
   border-radius: 999px;
 }
@@ -589,7 +591,7 @@ function editDetail() {
   margin-left: auto;
   font-size: 12px;
   font-weight: 700;
-  color: var(--green);
+  color: var(--ub-success);
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -597,11 +599,11 @@ function editDetail() {
 .mk-next {
   margin-left: auto;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .mk-content {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-top: 5px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -617,15 +619,15 @@ function editDetail() {
 }
 .mk-reason {
   font-size: 12px;
-  color: var(--tomato-deep);
-  background: #fdecec;
+  color: var(--ub-danger);
+  background: var(--ub-danger-soft);
   padding: 2px 8px;
   border-radius: 999px;
 }
 .mk-tag {
   font-size: 12px;
-  color: var(--purple);
-  background: #f1eefd;
+  color: var(--ub-blue);
+  background: var(--ub-surface-soft);
   padding: 2px 8px;
   border-radius: 999px;
 }
@@ -638,9 +640,9 @@ function editDetail() {
   padding: 0 18px;
   border-radius: 999px;
   border: none;
-  background: var(--primary-grad);
-  color: #fff;
-  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.34);
+  background: linear-gradient(115deg, var(--ub-blue-deep), var(--ub-blue-bright));
+  color: var(--ub-surface);
+  box-shadow: 0 12px 24px var(--ub-blue);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -675,7 +677,7 @@ function editDetail() {
 .sheet {
   width: 100%;
   max-width: 520px;
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 22px 22px 0 0;
   padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
   max-height: 88vh;
@@ -694,7 +696,7 @@ function editDetail() {
 .x-btn {
   margin-left: auto;
   border: none;
-  background: #f1f5f9;
+  background: var(--ub-surface-soft);
   width: 32px;
   height: 32px;
   border-radius: 10px;
@@ -713,14 +715,14 @@ function editDetail() {
 }
 .stage-next {
   margin-left: auto;
-  color: var(--tomato-deep);
+  color: var(--ub-danger);
   font-size: 14px;
 }
 .master-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--green);
+  color: var(--ub-success);
   font-weight: 700;
 }
 .stage-track {
@@ -732,10 +734,10 @@ function editDetail() {
   flex: 1;
   height: 6px;
   border-radius: 3px;
-  background: var(--line);
+  background: var(--ub-border);
 }
 .stage-seg.on {
-  background: var(--green);
+  background: var(--ub-success);
 }
 .reason-line {
   display: flex;
@@ -745,39 +747,39 @@ function editDetail() {
   margin-top: 14px;
   font-size: 14px;
   font-weight: 700;
-  color: var(--tomato-deep);
+  color: var(--ub-danger);
 }
 .dk-tag {
   font-size: 12px;
   font-weight: 600;
-  color: var(--purple);
-  background: #f1eefd;
+  color: var(--ub-blue);
+  background: var(--ub-surface-soft);
   padding: 2px 8px;
   border-radius: 999px;
 }
 .dk-content {
   margin-top: 12px;
   font-size: 14px;
-  color: var(--ink);
+  color: var(--ub-ink);
   line-height: 1.65;
-  background: #f8fafc;
+  background: var(--ub-surface);
   border-radius: 12px;
   padding: 12px 14px;
 }
 .dk-block {
   margin-top: 12px;
-  background: #f8fafc;
+  background: var(--ub-surface);
   border-radius: 12px;
   padding: 12px 14px;
 }
 .dk-label {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-bottom: 4px;
 }
 .dk-text {
   font-size: 14px;
-  color: var(--ink);
+  color: var(--ub-ink);
   line-height: 1.65;
   white-space: pre-wrap;
 }
@@ -790,7 +792,7 @@ function editDetail() {
 .dk-img {
   width: 100%;
   border-radius: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
 }
 .review-actions {
   margin-top: 18px;
@@ -802,13 +804,13 @@ function editDetail() {
 }
 .ra-btn {
   flex: 1;
-  border: 1px solid var(--line);
-  background: #fff;
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
   border-radius: 12px;
   padding: 11px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--sub);
+  color: var(--ub-sub);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -816,50 +818,100 @@ function editDetail() {
   cursor: pointer;
 }
 .ra-btn.danger {
-  color: var(--red);
-  border-color: #f3d1d1;
-}
-</style>
+  color: var(--ub-danger);
+  border-color: var(--ub-danger);
+}</style>
 
 <style scoped>
-/* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
-@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media(prefers-reduced-motion:reduce) {
-  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+.clear-filter { margin-top:10px; min-height:40px; }
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
 }
-.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
-.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
-.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
-.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
-.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
-.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
-.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
-.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
-.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
-.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
-.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
-.unbound-r2 .btn-primary { background:var(--ub-blue); }
-.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
-@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
-.unbound-r2 .due-card{border:1px solid var(--ub-stroke);background:var(--ub-panel);box-shadow:0 4px 18px #243a5e08;}
-.unbound-r2 .due-card.hot{background:var(--ub-panel);border-inline-start:4px solid #d99a45;}
-.unbound-r2 .due-num{font-size:22px;letter-spacing:-.025em;}
-.unbound-r2 .filter-row{gap:6px;padding-block:14px;}
-.unbound-r2 .fpill{min-height:38px;}
-.unbound-r2 .mk-list{display:grid;gap:10px;}
-.unbound-r2 .mk-card{border:1px solid var(--ub-stroke);border-radius:15px;background:var(--ub-panel);transition:border-color .2s,box-shadow .2s;}
-.unbound-r2 .mk-card.mastered{border-inline-start:3px solid #269b82;}
-.unbound-r2 .mk-body{min-width:0;}.unbound-r2 .mk-content{overflow-wrap:anywhere;}
-.unbound-r2 .stage-seg.on{background:#269b82;transform-origin:left;animation:ub-r2-grow-x .35s both;}
-.unbound-r2 .dk-block{border-inline-start:3px solid var(--ub-blue);padding:12px;border-radius:9px;animation:ub-r2-rise .22s both;}
-@media(hover:hover) and (pointer:fine){.unbound-r2 .mk-card:hover{border-color:var(--ub-blue);box-shadow:0 5px 15px #245cb910;}}
-@media(max-width:520px){.unbound-r2 .mk-card{padding:12px;}.unbound-r2 .filter-row{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;}}
-</style>
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 
-<style scoped>
-.unbound-r2 .mk-card.mastered { opacity:1; }
-.ub-clear-filter { margin-top:10px; min-height:40px; }
+.mistake-workspace > .page-main {
+  min-width: 0;
+}
+.workspace-placeholder {
+  background: var(--ub-surface);
+  border: 1px dashed var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  color: var(--ub-sub);
+  box-shadow: none;
+}
+.clear-filter {
+  margin-top: var(--ub-space-3);
+}
+.mistakes-page .fab-add.fab-add {
+  background: linear-gradient(115deg, var(--ub-blue-deep), var(--ub-blue-bright));
+  color: #fff;
+  box-shadow: var(--ub-shadow-primary-lg);
+  animation: none;
+}
+@media (min-width: 960px) {
+  .mistake-workspace {
+    padding-inline: 0;
+  }
+}
 </style>

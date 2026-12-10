@@ -314,3 +314,77 @@ def test_admin_can_create_dynamic_membership_plan_with_metadata(client):
     assert product["perks"] == ["AI 不限量", "资料区全解锁"]
     assert product["featured"] is True
     assert product["purchase_limit_per_user"] == 1
+
+
+def test_manual_fulfill_concurrent_double_click_records_ledger_once(client):
+    """并发双击履约：权益只发一次，现金/会员流水各只记一条。"""
+    import threading
+    from datetime import timedelta
+
+    from app.models import User
+    from app.services import operations
+    from app.time import utcnow
+
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    m = member(client, ah, email="manual-double-click@test.com")
+    mh = h(m["access_token"])
+    setup_contact(client, ah)
+    order = client.post(
+        "/api/v1/commerce/manual-orders",
+        headers=mh,
+        json={"sku": "vip_monthly", "idempotency_key": "manual-double-001"},
+    ).json()["data"]
+    confirmed = client.post(
+        f"/api/v1/admin/commerce/manual-orders/{order['order_no']}/transition",
+        headers=ah,
+        json={"action": "confirm", "note": "已核对到账"},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+
+    barrier = threading.Barrier(2)
+    errors = []
+    results = []
+
+    def fulfill():
+        try:
+            with client.app.state.session_factory() as db:
+                admin_row = db.query(User).filter_by(email="admin@test.com").one()
+                barrier.wait(timeout=10)
+                row = operations.admin_transition(db, admin_row, order["order_no"], "fulfill")
+                results.append(row.status)
+        except Exception as exc:  # noqa: BLE001 - 汇总线程异常供断言
+            errors.append(exc)
+
+    threads = [threading.Thread(target=fulfill) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert not errors, errors
+    assert results == ["fulfilled", "fulfilled"]
+
+    # 顺序重复调用同样幂等。
+    again = client.post(
+        f"/api/v1/admin/commerce/manual-orders/{order['order_no']}/transition",
+        headers=ah,
+        json={"action": "fulfill"},
+    )
+    assert again.status_code == 200, again.text
+
+    with client.app.state.session_factory() as db:
+        user = db.query(User).filter_by(email="manual-double-click@test.com").one()
+        # 只发了 30 天（允许执行耗时误差），没有双发 60 天。
+        assert timedelta(days=29) < user.vip_until - utcnow() <= timedelta(days=30)
+        cash = (
+            db.query(CommerceManualLedger)
+            .filter_by(order_id=order["id"], account="cash", direction="credit")
+            .all()
+        )
+        assert len(cash) == 1 and cash[0].amount_cents == 1900
+        membership = (
+            db.query(CommerceManualLedger)
+            .filter_by(order_id=order["id"], account="membership", direction="credit")
+            .all()
+        )
+        assert len(membership) == 1 and membership[0].units == 30

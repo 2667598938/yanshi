@@ -16,6 +16,7 @@ vi.mock('../src/api', () => ({
     confirmSharing: vi.fn(),
     applies: vi.fn(),
   },
+  publicApi: { config: vi.fn(async () => ({ features: ['text_room', 'av_room'] })) },
 }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 }, isAdmin: true }) }))
 vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))

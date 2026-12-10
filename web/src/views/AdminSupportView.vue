@@ -1,4 +1,5 @@
 <script setup>
+import './admin-unbound.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Clock, LifeBuoy, Send, Star } from 'lucide-vue-next'
@@ -24,6 +25,10 @@ const report = ref(null)
 const reportDays = ref(30)
 const reportLoading = ref(false)
 const followNote = ref('')
+// 草稿按工单号隔离：切换/返回工单时保存并恢复各自草稿，
+// 内部备注勾选与附件同样不跨工单残留，避免误发。
+const drafts = new Map()
+let openSeq = 0
 const shift = ref(null)
 const shiftBusy = ref(false)
 
@@ -56,28 +61,57 @@ async function load() {
   }
 }
 
+function saveDraft() {
+  if (!ticket.value) return
+  drafts.set(ticket.value.ticket_no, {
+    reply: reply.value,
+    replyKeys: [...replyKeys.value],
+    internal: internal.value,
+    followNote: followNote.value,
+  })
+}
+function loadDraft(ticketNo) {
+  const draft = drafts.get(ticketNo)
+  reply.value = draft?.reply || ''
+  replyKeys.value = draft ? [...draft.replyKeys] : []
+  internal.value = draft?.internal || false
+  followNote.value = draft?.followNote || ''
+}
+function closeTicket() {
+  saveDraft()
+  openSeq += 1
+  ticket.value = null
+}
 async function open(item) {
+  saveDraft()
+  const seq = ++openSeq
   try {
-    ticket.value = await adminSupportApi.get(item.ticket_no)
+    const data = await adminSupportApi.get(item.ticket_no)
+    if (seq !== openSeq) return
+    ticket.value = data
+    loadDraft(data.ticket_no)
   } catch (e) {
-    toast(e.message)
+    if (seq === openSeq) toast(e.message)
   }
 }
 
 async function send() {
   const body = reply.value.trim()
-  if (!body || busy.value) return
+  if (!body || busy.value || !ticket.value) return
+  const ticketNo = ticket.value.ticket_no
+  const wasInternal = internal.value
+  const keys = [...replyKeys.value]
   busy.value = true
   try {
-    ticket.value = await adminSupportApi.reply(
-      ticket.value.ticket_no,
-      body,
-      internal.value,
-      replyKeys.value,
-    )
-    reply.value = ''
-    replyKeys.value = []
-    toast(internal.value ? '内部备注已保存' : '回复已发送')
+    const data = await adminSupportApi.reply(ticketNo, body, wasInternal, keys)
+    drafts.delete(ticketNo)
+    if (ticket.value?.ticket_no === ticketNo) {
+      ticket.value = data
+      reply.value = ''
+      replyKeys.value = []
+      internal.value = false
+    }
+    toast(wasInternal ? '内部备注已保存' : '回复已发送')
     await load()
   } catch (e) {
     toast(e.message)
@@ -87,8 +121,11 @@ async function send() {
 }
 
 async function update(field, value) {
+  const ticketNo = ticket.value?.ticket_no
+  if (!ticketNo) return
   try {
-    ticket.value = await adminSupportApi.update(ticket.value.ticket_no, { [field]: value })
+    const data = await adminSupportApi.update(ticketNo, { [field]: value })
+    if (ticket.value?.ticket_no === ticketNo) ticket.value = data
     await load()
   } catch (e) {
     toast(e.message)
@@ -108,10 +145,16 @@ async function loadReport() {
 }
 async function finishFollowUp() {
   if (!ticket.value || busy.value) return
+  const ticketNo = ticket.value.ticket_no
   busy.value = true
   try {
-    ticket.value = await adminSupportApi.followUp(ticket.value.ticket_no, 'done', followNote.value)
-    followNote.value = ''
+    const data = await adminSupportApi.followUp(ticketNo, 'done', followNote.value)
+    const draft = drafts.get(ticketNo)
+    if (draft) draft.followNote = ''
+    if (ticket.value?.ticket_no === ticketNo) {
+      ticket.value = data
+      followNote.value = ''
+    }
     toast('已记录回访')
   } catch (e) {
     toast(e.message)
@@ -170,9 +213,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="ub-studio">
+  <div class="ub-studio ub-page ub-admin">
     <div class="nav">
-      <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button class="back ub-icon-btn" @click="router.push('/admin')">
+        <ArrowLeft :size="20" />
+      </button>
       <div class="nav-title">客服工单</div>
       <button
         class="shift-btn"
@@ -188,7 +233,7 @@ onMounted(async () => {
     </div>
 
     <div class="page">
-      <div v-if="reportOpen && report" class="card report-card">
+      <div v-if="reportOpen && report" class="ub-card report-card">
         <div class="section">
           <BarChart3 :size="18" />客服绩效与工作量
           <select v-model.number="reportDays" class="report-days" @change="loadReport">
@@ -205,7 +250,7 @@ onMounted(async () => {
           <span>解决超时 {{ report.sla.resolution_breaches }} 单</span>
           <span>超时工单 {{ report.sla.breached_tickets }} / {{ report.sla.tickets }}</span>
         </div>
-        <div v-if="!report.agents.length" class="empty small">暂无客服账号</div>
+        <div v-if="!report.agents.length" class="ub-empty small">暂无客服账号</div>
         <div v-else class="report-table">
           <div class="report-row report-head">
             <span>客服</span><span>分配/未结束</span><span>解决</span><span>首响</span
@@ -224,11 +269,11 @@ onMounted(async () => {
           </div>
         </div>
       </div>
-      <div v-if="loading" class="empty">读取工单中…</div>
+      <div v-if="loading" class="ub-empty">读取工单中…</div>
 
       <template v-else-if="ticket">
-        <button class="link" @click="ticket = null">← 返回工单列表</button>
-        <div class="card">
+        <button class="link" @click="closeTicket">← 返回工单列表</button>
+        <div class="ub-card">
           <div v-if="ticket.sla" class="sla-row">
             <span :class="['sla-badge', { bad: ticket.sla.first_response_breached }]">
               首响 {{ ticket.sla.first_response_breached ? '已超时' : '正常' }}
@@ -241,14 +286,14 @@ onMounted(async () => {
           <div class="head">
             <div>
               <div class="title">{{ ticket.subject }}</div>
-              <div class="sub">
+              <div class="meta-sub">
                 {{ ticket.ticket_no }} · {{ CATEGORY[ticket.category] }} ·
                 {{ ticket.assignee || '未分配' }} ·
                 {{ ASSIGN_SOURCE[ticket.assignment_source] || '人工分配' }} ·
                 {{ fmtDate(ticket.created_at) }}
               </div>
             </div>
-            <span class="badge">{{ STATUS[ticket.status] || ticket.status }}</span>
+            <span class="ub-badge">{{ STATUS[ticket.status] || ticket.status }}</span>
           </div>
           <p class="desc">{{ ticket.description }}</p>
           <div v-if="ticket.rating" class="rating-summary">
@@ -283,7 +328,11 @@ onMounted(async () => {
               <span>评分 {{ ticket.rating }}，已自动升级为高优先级；记录回访结果后关闭。</span>
             </div>
             <input v-model="followNote" maxlength="500" placeholder="回访说明（选填）" />
-            <button class="primary small" :disabled="busy" @click="finishFollowUp">
+            <button
+              class="primary small ub-btn ub-btn--primary"
+              :disabled="busy"
+              @click="finishFollowUp"
+            >
               标记已回访
             </button>
           </div>
@@ -314,9 +363,9 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div class="card">
+        <div class="ub-card">
           <div class="section"><LifeBuoy :size="18" />处理记录</div>
-          <div v-if="!ticket.messages.length" class="empty small">暂无消息</div>
+          <div v-if="!ticket.messages.length" class="ub-empty small">暂无消息</div>
           <div
             v-for="m in ticket.messages"
             :key="m.id"
@@ -344,7 +393,7 @@ onMounted(async () => {
             <label class="check"
               ><input v-model="internal" type="checkbox" />仅内部备注（用户不可见）</label
             >
-            <button class="primary" :disabled="busy" @click="send">
+            <button class="primary ub-btn ub-btn--primary" :disabled="busy" @click="send">
               <Send :size="16" />{{ internal ? '保存备注' : '发送回复' }}
             </button>
           </div>
@@ -365,9 +414,9 @@ onMounted(async () => {
             <option value="unassigned">未分配</option>
           </select>
         </div>
-        <div class="card">
+        <div class="ub-card">
           <div class="section">工单列表</div>
-          <div v-if="!tickets.length" class="empty small">暂无工单</div>
+          <div v-if="!tickets.length" class="ub-empty small">暂无工单</div>
           <button
             v-for="item in tickets"
             :key="item.ticket_no"
@@ -376,12 +425,12 @@ onMounted(async () => {
           >
             <div>
               <div class="title">{{ item.subject }}</div>
-              <div class="sub">
+              <div class="meta-sub">
                 {{ item.ticket_no }} · {{ CATEGORY[item.category] }} ·
                 {{ item.assignee || '未分配' }} · {{ fmtDate(item.created_at) }}
               </div>
             </div>
-            <span class="badge">{{ STATUS[item.status] || item.status }}</span>
+            <span class="ub-badge">{{ STATUS[item.status] || item.status }}</span>
           </button>
         </div>
       </template>
@@ -398,31 +447,31 @@ onMounted(async () => {
 }
 .back {
   border: none;
-  background: #fff;
+  background: var(--ub-surface);
   width: 36px;
   height: 36px;
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--sub);
+  color: var(--ub-sub);
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .nav-title {
   font-size: 17px;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
 }
 .page {
   padding: 10px 16px 36px;
   display: grid;
   gap: 12px;
 }
-.card {
-  background: #fff;
+.ub-card {
+  background: var(--ub-surface);
   border-radius: 18px;
   padding: 16px;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .head {
   display: flex;
@@ -432,30 +481,30 @@ onMounted(async () => {
 .title {
   font-weight: 750;
 }
-.sub {
+.meta-sub {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .desc {
   margin: 12px 0;
   line-height: 1.75;
   font-size: 14px;
 }
-.badge {
+.ub-badge {
   align-self: flex-start;
   font-size: 11px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: #eef2ff;
-  color: #4338ca;
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
   white-space: nowrap;
 }
 .section {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
   margin-bottom: 10px;
 }
 .controls,
@@ -465,11 +514,11 @@ onMounted(async () => {
 }
 select,
 textarea {
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 12px;
   padding: 10px;
   font: inherit;
-  background: #fff;
+  background: var(--ub-surface);
   box-sizing: border-box;
 }
 .controls select {
@@ -485,9 +534,9 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 9px;
-  background: #fff;
+  background: var(--ub-surface);
   padding: 7px 10px;
   font: inherit;
   font-size: 12px;
@@ -498,7 +547,7 @@ textarea {
 }
 .report-days {
   margin-left: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 8px;
   padding: 5px;
   font: inherit;
@@ -506,7 +555,7 @@ textarea {
 }
 .report-note {
   margin: 0 0 9px;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 12px;
 }
 .report-table {
@@ -518,13 +567,13 @@ textarea {
   gap: 8px;
   min-width: 720px;
   padding: 7px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-border);
   font-size: 12px;
   align-items: center;
 }
 .report-head {
-  color: var(--faint);
-  font-weight: 700;
+  color: var(--ub-faint);
+  font-weight: var(--ub-weight-heading);
   border-top: 0;
 }
 .sla-summary {
@@ -532,11 +581,11 @@ textarea {
   flex-wrap: wrap;
   gap: 6px 12px;
   margin: 0 0 10px;
-  color: #6b7280;
+  color: var(--ub-sub);
   font-size: 12px;
 }
 .sla-summary span {
-  background: #f4f7f2;
+  background: var(--ub-field-soft);
   border-radius: 999px;
   padding: 3px 8px;
 }
@@ -551,33 +600,33 @@ textarea {
 .sla-badge {
   border-radius: 999px;
   padding: 3px 8px;
-  background: #e8f4ea;
-  color: #2f6b4f;
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
 .sla-badge.bad {
-  background: #fdecec;
-  color: #b42318;
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
 }
 .sla-due {
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .shift-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 9px;
   padding: 6px 9px;
   margin-left: auto;
-  background: #fff;
-  color: #4b5563;
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   font-size: 12px;
   cursor: pointer;
 }
 .shift-btn.on {
-  border-color: #9fc3aa;
-  background: #eef6ed;
-  color: #2f6b4f;
+  border-color: var(--ub-success-soft);
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
 .shift-btn:disabled {
   opacity: 0.6;
@@ -594,9 +643,9 @@ textarea {
   gap: 8px;
   margin: 12px 0;
   padding: 10px 12px;
-  border: 1px solid #fcd34d;
+  border: 1px solid var(--ub-warning-soft);
   border-radius: 10px;
-  background: #fffbeb;
+  background: var(--ub-warning-soft);
   font-size: 12px;
 }
 .follow-up div {
@@ -604,13 +653,13 @@ textarea {
   gap: 3px;
 }
 .follow-up strong {
-  color: #92400e;
+  color: var(--ub-warning);
 }
 .follow-up span {
-  color: #b45309;
+  color: var(--ub-warning);
 }
 .follow-up input {
-  border: 1px solid #fcd34d;
+  border: 1px solid var(--ub-warning-soft);
   border-radius: 8px;
   padding: 8px;
   font: inherit;
@@ -620,12 +669,12 @@ textarea {
   margin: 0;
   padding: 8px 10px;
   justify-self: start;
-  background: #b45309;
+  background: var(--ub-warning);
 }
 .follow-up.done {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
-  color: #166534;
+  border-color: var(--ub-success-soft);
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
 .filter select {
   flex: 1;
@@ -637,11 +686,11 @@ textarea {
   resize: vertical;
 }
 .message {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-border);
   padding: 12px 0;
 }
 .message.internal {
-  background: #fffbeb;
+  background: var(--ub-warning-soft);
   margin: 0 -16px;
   padding: 12px 16px;
 }
@@ -649,7 +698,7 @@ textarea {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .message-body {
   margin-top: 6px;
@@ -658,7 +707,7 @@ textarea {
   white-space: pre-wrap;
 }
 .reply {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-border);
   padding-top: 8px;
 }
 .check {
@@ -667,7 +716,7 @@ textarea {
   gap: 6px;
   margin-top: 8px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .primary {
   width: 100%;
@@ -675,9 +724,9 @@ textarea {
   border: none;
   border-radius: 12px;
   padding: 12px;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
   color: #fff;
-  background: #4f46e5;
+  background: var(--ub-blue);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -690,7 +739,7 @@ button:disabled {
 .ticket-row {
   width: 100%;
   border: none;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-border);
   background: transparent;
   display: flex;
   justify-content: space-between;
@@ -702,23 +751,23 @@ button:disabled {
 .ticket-row:first-of-type {
   border-top: none;
 }
-.empty {
+.ub-empty {
   padding: 56px 12px;
   text-align: center;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
-.empty.small {
+.ub-empty.small {
   padding: 14px;
   font-size: 12px;
 }
 .link {
   border: none;
   background: transparent;
-  color: #4f46e5;
+  color: var(--ub-blue);
   text-align: left;
   padding: 0;
   cursor: pointer;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 
 .attachments {
@@ -738,14 +787,14 @@ button:disabled {
   height: 76px;
   object-fit: cover;
   border-radius: 9px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
 }
 .attachment-thumb {
   width: 92px;
   height: 92px;
   object-fit: cover;
   border-radius: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
 }
 
 .rating-summary {
@@ -754,8 +803,8 @@ button:disabled {
   margin: 10px 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
+  background: var(--ub-warning-soft);
+  border: 1px solid var(--ub-warning-soft);
 }
 .rating-stars {
   display: flex;
@@ -764,20 +813,93 @@ button:disabled {
 }
 .rating-stars strong {
   margin-left: 6px;
-  color: #b45309;
+  color: var(--ub-warning);
 }
 .rating-summary p {
   margin: 0;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 13px;
 }
 .rating-summary span {
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 12px;
 }
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .report-table{overflow-x:auto;}.ub-studio .sla-summary{font-variant-numeric:tabular-nums;}.ub-studio .message{border:1px solid var(--line);border-radius:12px;padding:12px;}.ub-studio .message-body,.ub-studio .desc{line-height:1.75;overflow-wrap:anywhere;}.ub-studio .message-head,.ub-studio .controls,.ub-studio .filter{gap:8px;flex-wrap:wrap;}.ub-studio .ticket-row{padding-block:12px;}.ub-studio .reply{border-radius:12px;}.ub-studio .report-note{line-height:1.65;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .ub-card {
+  border: 1px solid var(--ub-border);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--ub-blue);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .ub-btn--primary, .ub-btn--secondary) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .ub-card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .report-table {
+  overflow-x: auto;
+}
+.ub-studio .sla-summary {
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio .message {
+  border: 1px solid var(--ub-border);
+  border-radius: 12px;
+  padding: 12px;
+}
+.ub-studio .message-body,
+.ub-studio .desc {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.ub-studio .message-head,
+.ub-studio .controls,
+.ub-studio .filter {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .ticket-row {
+  padding-block: 12px;
+}
+.ub-studio .reply {
+  border-radius: 12px;
+}
+.ub-studio .report-note {
+  line-height: 1.65;
+}
 </style>

@@ -8,17 +8,20 @@
 - 写事务使用用户行锁；SQLite显式BEGIN IMMEDIATE。进程内RLock仅用于减少本进程竞争，不作为跨进程正确性保证。
 """
 
+import copy
 import hashlib
 import json
+import logging
 import threading
 from datetime import UTC
 
 from pydantic import ValidationError
-from sqlalchemy import BLOB, cast, func, select
+from sqlalchemy import BLOB, cast, delete, func, select
 
-from ..database import begin_development_transaction
+from ..database import begin_write_transaction, run_with_locked_retry
 from ..errors import ApiError
 from ..models import (
+    Config,
     LearningChange,
     LearningOperation,
     LearningRecord,
@@ -54,7 +57,18 @@ PROTECTED_KEYS = {
 MAX_RECORD_BYTES = 2 * 1024 * 1024  # 单条记录 2MB（图片走附件，不应进入 body）
 MAX_TOTAL_RECORDS = 20000  # 每账号 2 万条
 MAX_TOTAL_BYTES = 20 * 1024 * 1024  # 每账号 20MB
-MAX_OPERATIONS = 200000  # 每账号操作日志上限
+MAX_OPERATIONS = 200000  # 每账号操作日志上限（硬上限，正常由清理避免触达）
+# 日志清理：达到触发线时在同一事务内删最旧的一部分，账号同步永不因
+# 日志堆积被永久 413。操作日志保留最新 12 万条幂等记录（客户端重试
+# 窗口以分钟/小时计，远小于该保留量）；变更日志保留最新 10 万条，
+# 被清理的游标区间以水位记录，旧游标拉取时明确要求全量重同步。
+OPERATIONS_WARN_AT = 160000  # 80% 预警
+OPERATIONS_PRUNE_AT = 180000  # 90% 触发清理
+OPERATIONS_KEEP = 120000
+MAX_CHANGES = 200000
+CHANGES_KEEP = 100000
+
+logger = logging.getLogger("yanshi.sync")
 PRESERVE_IF_OMITTED = ("majorTrack", "planningBudgetMin")
 
 SESSION_MAX_SEC = 180 * 60  # 番茄时长上限 180 分钟
@@ -85,6 +99,94 @@ def canonical_signature(command_dict: dict) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _pruned_through_key(user_id: int) -> str:
+    return f"sync:pruned-through:{user_id}"
+
+
+def pruned_through(db, user_id: int) -> int:
+    """已被清理的变更日志水位：id <= 该值的变更可能已不存在。
+
+    游标 since < 水位时增量区间不完整，必须全量重同步；
+    since >= 水位时其后变更完整保留，增量语义不受影响。
+    """
+    row = db.get(Config, _pruned_through_key(user_id))
+    if row is None:
+        return 0
+    try:
+        return int(row.config_value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _set_pruned_through(db, user_id: int, value: int) -> None:
+    key = _pruned_through_key(user_id)
+    row = db.get(Config, key)
+    if row is None:
+        db.add(Config(config_key=key, config_value=str(value), updated_at=utcnow()))
+    elif int(row.config_value or 0) < value:
+        row.config_value = str(value)
+        row.updated_at = utcnow()
+
+
+def prune_sync_logs(db, user_id: int) -> dict:
+    """清理过旧的操作/变更日志（调用方负责事务提交）。
+
+    只删最旧部分并保留最新 OPERATIONS_KEEP / CHANGES_KEEP 条；
+    变更清理同步推进水位，旧游标客户端会收到 fullResync 信号
+    而不是静默漏变更。返回本次删除计数。
+    """
+    deleted = {"operations": 0, "changes": 0}
+    op_count = db.scalar(
+        select(func.count())
+        .select_from(LearningOperation)
+        .where(LearningOperation.user_id == user_id)
+    )
+    if op_count > OPERATIONS_KEEP:
+        excess = op_count - OPERATIONS_KEEP
+        oldest = db.scalars(
+            select(LearningOperation.operation_id)
+            .where(LearningOperation.user_id == user_id)
+            .order_by(LearningOperation.created_at.asc(), LearningOperation.operation_id.asc())
+            .limit(excess)
+        ).all()
+        if oldest:
+            deleted["operations"] = db.execute(
+                delete(LearningOperation).where(
+                    LearningOperation.user_id == user_id,
+                    LearningOperation.operation_id.in_(oldest),
+                )
+            ).rowcount
+    change_count = db.scalar(
+        select(func.count()).select_from(LearningChange).where(LearningChange.user_id == user_id)
+    )
+    if change_count > CHANGES_KEEP:
+        excess = change_count - CHANGES_KEEP
+        oldest_ids = db.scalars(
+            select(LearningChange.id)
+            .where(LearningChange.user_id == user_id)
+            .order_by(LearningChange.id.asc())
+            .limit(excess)
+        ).all()
+        if oldest_ids:
+            watermark = max(oldest_ids)
+            deleted["changes"] = db.execute(
+                delete(LearningChange).where(
+                    LearningChange.user_id == user_id,
+                    LearningChange.id <= watermark,
+                )
+            ).rowcount
+            _set_pruned_through(db, user_id, watermark)
+    if deleted["operations"] or deleted["changes"]:
+        logger.warning(
+            "sync logs pruned user_id=%s operations=%s changes=%s pruned_through=%s",
+            user_id,
+            deleted["operations"],
+            deleted["changes"],
+            pruned_through(db, user_id),
+        )
+    return deleted
+
+
 def list_records(db, user_id: int) -> list[dict]:
     rows = db.scalars(
         select(LearningRecord).where(LearningRecord.user_id == user_id).order_by(LearningRecord.id)
@@ -108,11 +210,14 @@ def pull_records(db, user_id: int, since: int | None = None):
         )
         or 0
     )
-    if since is None or since > latest:
+    # since 落入已被清理的区间时增量不完整：返回全量并明确标记
+    # fullResync，客户端应以本次全量为准重建本地状态。
+    if since is None or since > latest or since < pruned_through(db, user_id):
         return {
             "records": list_records(db, user_id),
             "cursor": latest,
             "hasMore": False,
+            "fullResync": True,
             "serverTime": int(utcnow().replace(tzinfo=UTC).timestamp() * 1000),
         }
     changes = db.scalars(
@@ -148,6 +253,7 @@ def pull_records(db, user_id: int, since: int | None = None):
         ],
         "cursor": cursor,
         "hasMore": cursor < latest,
+        "fullResync": False,
         "serverTime": int(utcnow().replace(tzinfo=UTC).timestamp() * 1000),
     }
 
@@ -218,6 +324,16 @@ def _used_bytes(db, user_id: int) -> int:
 
 
 def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -> dict:
+    # locked 时有限重试：每次深拷贝命令，避免上次尝试的归一化改动污染签名；
+    # operationId 幂等保证重试不会重复写入。before_commit 须可重入
+    # （当前仅往同一事务加审计行，失败尝试已回滚）。
+    return run_with_locked_retry(
+        db,
+        lambda: _execute_commands_once(db, user_id, copy.deepcopy(command_dict), before_commit),
+    )
+
+
+def _execute_commands_once(db, user_id: int, command_dict: dict, before_commit=None) -> dict:
     changes = command_dict["changes"]
     if len({c["id"] for c in changes}) != len(changes):
         raise ApiError(400, 40004, "一次命令中记录 ID 不可重复")
@@ -226,11 +342,7 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
 
     with sync_write_lock:
         try:
-            if (
-                db.get_bind().dialect.name == "sqlite"
-                and not db.connection().connection.driver_connection.in_transaction
-            ):
-                begin_development_transaction(db)
+            begin_write_transaction(db)
             db.scalar(select(User).where(User.id == user_id).with_for_update())
             # 幂等：相同 operationId 已处理过
             previous = db.scalar(
@@ -242,7 +354,11 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
             if previous is not None:
                 if previous.signature != signature:
                     raise ApiError(409, 40903, "同一操作 ID 不能提交不同内容")
-                return json.loads(previous.result)
+                result = json.loads(previous.result)
+                # 幂等命中无写入：必须关闭 BEGIN IMMEDIATE 写事务，
+                # 否则会话存续期间一直持有 SQLite 写锁。
+                db.rollback()
+                return result
 
             changed = []
             for change in changes:
@@ -361,17 +477,17 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                         )
                     )
                 changed.append({"id": record_id, "record": record, "revision": new_revision})
-                # v3 星光：任务 done 0→1 跃迁时发一次星光（ref 带 revision，
-                # 取消完成后再完成可再发；删除/未完成不发）。
+                # v3 星光：任务 done 0→1 跃迁时发一次星光（ref 只用任务 id，
+                # 同一任务取消完成再完成不重复发；删除/未完成不发）。
                 if (
                     record
                     and record.get("type") == "task"
                     and record.get("done") == 1
                     and not old_task_done
                 ):
-                    from .stars import award_stars
+                    from .stars import award_task_stars
 
-                    award_stars(db, user_id, "task", f"{record_id}#{new_revision}")
+                    award_task_stars(db, user_id, record_id)
                 db.add(
                     LearningChange(
                         user_id=user_id,
@@ -403,6 +519,22 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                 .select_from(LearningOperation)
                 .where(LearningOperation.user_id == user_id)
             )
+            if op_count >= OPERATIONS_WARN_AT and op_count % 5000 == 0:
+                logger.warning(
+                    "sync operations near limit user_id=%s count=%s limit=%s",
+                    user_id,
+                    op_count,
+                    MAX_OPERATIONS,
+                )
+            if op_count >= OPERATIONS_PRUNE_AT:
+                # 同事务清理最旧日志，避免账号同步因日志堆积永久 413；
+                # 清理后仍超硬上限才拒绝（理论上仅当保留量配置异常时）。
+                prune_sync_logs(db, user_id)
+                op_count = db.scalar(
+                    select(func.count())
+                    .select_from(LearningOperation)
+                    .where(LearningOperation.user_id == user_id)
+                )
             if op_count >= MAX_OPERATIONS:
                 raise ApiError(413, 41302, "操作记录达到账号限额，请联系管理员")
 

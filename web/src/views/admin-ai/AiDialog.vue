@@ -19,7 +19,7 @@ onMounted(() => dialog.value.showModal())
       <h2 id="ai-dialog-title">{{ title }}</h2>
       <button
         type="button"
-        class="btn btn-outline btn-sm ai-icon-button"
+        class="ub-btn ub-btn--secondary ub-btn--sm ai-icon-button"
         aria-label="关闭"
         :disabled="busy"
         @click="emit('dismiss')"

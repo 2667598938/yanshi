@@ -71,7 +71,7 @@ it('详情打开时合并多次刷新请求，关闭详情后补读，列表就�
   await flushPromises()
   expect(wrapper.get('.detail-title').text()).toBe(first.title)
   expect(messageApi.list).toHaveBeenCalledTimes(1)
-  await wrapper.get('.sheet button').trigger('click')
+  await wrapper.get('.b-sheet button').trigger('click')
   await flushPromises()
   expect(messageApi.list).toHaveBeenCalledTimes(2)
   expect(wrapper.get('.msg-title').text()).toBe(second.title)

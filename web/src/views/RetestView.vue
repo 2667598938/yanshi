@@ -1,11 +1,11 @@
 <template>
-  <div class="page retest-page unbound-r2">
-    <header class="page-head">
-      <h1>二刷 / 重测</h1>
-      <p class="sub">已有一刷记录的套卷在这里进入二刷，对比两次分数，看进步。</p>
+  <div class="ub-page ub-page--narrow ub-arrive retest-page">
+    <header class="ub-page-head page-head-block">
+      <h1 class="ub-title">二刷 / 重测</h1>
+      <p class="ub-subtitle">已有一刷记录的套卷在这里进入二刷，对比两次分数，看进步。</p>
     </header>
 
-    <section class="glass-card">
+    <section class="ub-card">
       <div class="summary-row">
         <div class="summary-item">
           <span class="summary-label">已有一刷</span>
@@ -24,12 +24,12 @@
           }}</strong>
         </div>
       </div>
-      <p class="hint">平均变化只按同时有一刷、二刷分数的套卷算。</p>
+      <p class="hint ub-text-faint">平均变化只按同时有一刷、二刷分数的套卷算。</p>
     </section>
 
-    <section class="glass-card">
-      <p v-if="loading" class="empty">加载中…</p>
-      <p v-else-if="!groups.length" class="empty">
+    <section class="ub-card">
+      <p v-if="loading" class="ub-empty"><span class="ub-spinner" aria-hidden="true"></span>加载中…</p>
+      <p v-else-if="!groups.length" class="ub-empty">
         还没有一刷记录，先去「真题套卷」记一套一刷分数。
       </p>
       <ul v-else class="retest-list">
@@ -49,7 +49,7 @@
               </span>
             </div>
           </div>
-          <div v-if="g.second" class="ub-compare" aria-label="同一套卷两次分数对比">
+          <div v-if="g.second" class="compare-bars" aria-label="同一套卷两次分数对比">
             <div><span>一刷</span><i :style="{ width: Math.max(0, Number(g.first.score)) / Math.max(1, Number(g.first.score), Number(g.second.score)) * 100 + '%' }"></i><strong>{{ fmtScore(g.first.score) }}</strong></div>
             <div><span>二刷</span><i :class="{ decreased: g.delta < 0 }" :style="{ width: Math.max(0, Number(g.second.score)) / Math.max(1, Number(g.first.score), Number(g.second.score)) * 100 + '%' }"></i><strong>{{ fmtScore(g.second.score) }}</strong></div>
             <small>以本套卷两次较高分为图示上限，非满分比例</small>
@@ -63,28 +63,28 @@
                   min="0"
                   max="1000"
                   step="0.5"
-                  class="score-input"
+                  class="score-input ub-input"
                   placeholder="二刷分数"
                   aria-label="二刷分数"
                 />
                 <button
-                  class="btn-primary"
+                  class="ub-btn ub-btn--primary"
                   :disabled="retestScore === null || retestScore === '' || busy"
                   @click="saveRetest(g)"
                 >
                   保存二刷
                 </button>
-                <button class="btn-ghost" @click="editingKey = null">取消</button>
+                <button class="ub-btn ub-btn--ghost" @click="editingKey = null">取消</button>
               </template>
-              <button v-else class="btn-primary" @click="startRetest(g)">进入二刷</button>
+              <button v-else class="ub-btn ub-btn--primary" @click="startRetest(g)">进入二刷</button>
             </template>
-            <button v-else class="btn-danger" :disabled="busy" @click="removeRetest(g)">
+            <button v-else class="ub-btn ub-btn--danger-ghost" :disabled="busy" @click="removeRetest(g)">
               删除二刷重记
             </button>
           </div>
         </li>
       </ul>
-      <p v-if="error" class="error">{{ error }}</p>
+      <p v-if="error" class="ub-alert ub-alert--danger form-error">{{ error }}</p>
     </section>
   </div>
 </template>
@@ -191,29 +191,28 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page {
+.retest-page {
   max-width: 860px;
   margin: 0 auto;
   padding: 20px 16px 80px;
 }
-.page-head h1 {
+.page-head-block h1 {
   font-size: 22px;
   margin: 0 0 4px;
-  color: #1e1b4b;
+  color: var(--ub-ink);
 }
-.page-head .sub {
+.page-head-block .sub {
   margin: 0 0 16px;
-  color: #64748b;
+  color: var(--ub-sub);
   font-size: 14px;
 }
-.glass-card {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(79, 70, 229, 0.16);
+.ub-card {
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-blue-soft);
   border-radius: 16px;
   padding: 18px;
   margin-bottom: 16px;
-  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.08);
+  box-shadow: 0 8px 24px var(--ub-blue-soft);
 }
 .summary-row {
   display: flex;
@@ -227,19 +226,19 @@ onMounted(load)
 }
 .summary-label {
   font-size: 12px;
-  color: #64748b;
+  color: var(--ub-sub);
 }
 .summary-item strong {
   font-size: 18px;
-  color: #1e1b4b;
+  color: var(--ub-ink);
 }
 .hint {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--ub-faint);
   margin: 10px 0 0;
 }
-.empty {
-  color: #94a3b8;
+.ub-empty {
+  color: var(--ub-faint);
   font-size: 14px;
   text-align: center;
   padding: 24px 0;
@@ -258,15 +257,15 @@ onMounted(load)
   gap: 12px;
   justify-content: space-between;
   align-items: center;
-  border: 1px solid #e0e7ff;
+  border: 1px solid var(--ub-blue-soft);
   border-radius: 12px;
   padding: 14px;
-  background: #fff;
+  background: var(--ub-surface);
 }
 .retest-title {
   font-size: 15px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ub-ink);
 }
 .retest-scores {
   display: flex;
@@ -274,25 +273,25 @@ onMounted(load)
   gap: 12px;
   margin-top: 6px;
   font-size: 14px;
-  color: #475569;
+  color: var(--ub-sub);
 }
 .retest-scores strong {
-  color: #1e1b4b;
+  color: var(--ub-ink);
 }
 .todo {
-  color: #94a3b8;
+  color: var(--ub-faint);
 }
 .delta {
   font-weight: 700;
 }
 .delta.up {
-  color: #059669;
+  color: var(--ub-success);
 }
 .delta.down {
-  color: #dc2626;
+  color: var(--ub-danger);
 }
 .delta.flat {
-  color: #64748b;
+  color: var(--ub-sub);
 }
 .retest-actions {
   display: flex;
@@ -301,81 +300,157 @@ onMounted(load)
 }
 .score-input {
   width: 110px;
-  border: 1px solid #c7d2fe;
+  border: 1px solid var(--ub-border);
   border-radius: 10px;
   padding: 8px 10px;
   font-size: 14px;
-  background: #fff;
-  color: #1e293b;
+  background: var(--ub-surface);
+  color: var(--ub-ink);
 }
-.btn-primary {
-  background: linear-gradient(135deg, #4f46e5, #8b5cf6);
-  color: #fff;
+.ub-btn--primary {
+  background: linear-gradient(135deg, var(--ub-blue), var(--ub-blue));
+  color: var(--ub-surface);
   border: none;
   border-radius: 10px;
   padding: 8px 16px;
   font-size: 14px;
   cursor: pointer;
 }
-.btn-primary:disabled {
+.ub-btn--primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.btn-ghost {
-  background: #eef2ff;
-  color: #4f46e5;
-  border: 1px solid #c7d2fe;
+.ub-btn--ghost {
+  background: var(--ub-surface);
+  color: var(--ub-blue);
+  border: 1px solid var(--ub-border);
   border-radius: 8px;
   padding: 7px 12px;
   font-size: 13px;
   cursor: pointer;
 }
-.btn-danger {
-  background: #fff;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+.ub-btn--danger-ghost {
+  background: var(--ub-surface);
+  color: var(--ub-danger);
+  border: 1px solid var(--ub-danger);
   border-radius: 8px;
   padding: 7px 12px;
   font-size: 13px;
   cursor: pointer;
 }
-.error {
-  color: #dc2626;
+.form-error {
+  color: var(--ub-danger);
   font-size: 13px;
   margin: 12px 0 0;
 }
-</style>
-
-<style scoped>
-/* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
-@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media(prefers-reduced-motion:reduce) {
-  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
 }
-.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
-.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
-.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
-.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
-.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
-.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
-.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
-.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
-.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
-.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
-.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
-.unbound-r2 .btn-primary { background:var(--ub-blue); }
-.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
-@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
-.unbound-r2 .retest-item{display:grid;grid-template-columns:minmax(0,1fr) auto;border:1px solid var(--ub-stroke);background:var(--ub-panel);border-radius:15px;padding:16px;gap:14px;}
-.unbound-r2 .retest-main{min-width:0;}.unbound-r2 .retest-title,.unbound-r2 .retest-scores strong{color:var(--ink);}
-.unbound-r2 .retest-actions{flex-wrap:wrap;}
-.ub-compare{grid-column:1/-1;grid-row:2;display:grid;gap:7px;min-width:0;}
-.ub-compare>div{display:grid;grid-template-columns:34px minmax(0,1fr) 48px;gap:8px;align-items:center;font-size:12px;min-width:0;}
-.ub-compare i{display:block;min-height:8px;border-radius:6px;background:#8da8c9;transform-origin:left;animation:ub-r2-grow-x .6s both;transition:width .4s;}
-.ub-compare>div:nth-child(2) i{background:#269b82;}.ub-compare>div:nth-child(2) i.decreased{background:#d0606c;}
-.ub-compare strong{text-align:right;font-variant-numeric:tabular-nums;}.ub-compare small{color:var(--ub-muted);font-size:11px;}
-@media(max-width:620px){.unbound-r2 .retest-item{grid-template-columns:1fr;}.ub-compare{grid-row:auto;}.unbound-r2 .retest-actions{grid-column:1;}.unbound-r2 .score-input{max-width:100%;font-size:16px;}}
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.retest-page {
+  max-width: 860px;
+}
+.page-head-block {
+  display: block;
+}
+.page-head-block .ub-title {
+  font-size: var(--ub-text-display);
+}
+.compare-bars {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.compare-bars > div {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 48px;
+  gap: var(--ub-space-2);
+  align-items: center;
+  font-size: var(--ub-text-caption);
+  min-width: 0;
+}
+.compare-bars i {
+  display: block;
+  min-height: 8px;
+  border-radius: var(--ub-radius-pill);
+  background: var(--ub-faint);
+  transition: width var(--ub-duration-progress) var(--ub-ease-out);
+}
+.compare-bars > div:nth-child(2) i {
+  background: var(--ub-success);
+}
+.compare-bars > div:nth-child(2) i.decreased {
+  background: var(--ub-danger);
+}
+.compare-bars strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.compare-bars small {
+  color: var(--ub-sub);
+  font-size: 11px;
+}
 </style>

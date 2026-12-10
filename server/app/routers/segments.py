@@ -27,9 +27,14 @@ def create_segment(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = segments.create_segment(db, body, admin.id)
-    audit(db, request, "admin.segment.create", admin.id, detail=str(row["id"]))
-    return ok(row)
+    return ok(
+        segments.create_segment(
+            db, body, admin.id,
+            before_commit=lambda row: audit(
+                db, request, "admin.segment.create", admin.id, detail=str(row["id"])
+            ),
+        )
+    )
 
 
 @router.post("/preview")
@@ -70,9 +75,14 @@ def patch_segment(
     row = db.get(UserSegment, segment_id)
     if not row:
         raise ApiError(404, 40401, "分群不存在")
-    data = segments.patch_segment(db, row, body, admin.id)
-    audit(db, request, "admin.segment.update", admin.id, detail=str(segment_id))
-    return ok(data)
+    return ok(
+        segments.patch_segment(
+            db, row, body, admin.id,
+            before_commit=lambda _data: audit(
+                db, request, "admin.segment.update", admin.id, detail=str(segment_id)
+            ),
+        )
+    )
 
 
 @router.delete("/{segment_id}")
@@ -85,9 +95,14 @@ def disable_segment(
     row = db.get(UserSegment, segment_id)
     if not row:
         raise ApiError(404, 40401, "分群不存在")
-    data = segments.disable_segment(db, row, admin.id)
-    audit(db, request, "admin.segment.disable", admin.id, detail=str(segment_id))
-    return ok(data)
+    return ok(
+        segments.disable_segment(
+            db, row, admin.id,
+            before_commit=lambda _data: audit(
+                db, request, "admin.segment.disable", admin.id, detail=str(segment_id)
+            ),
+        )
+    )
 
 
 @router.get("/{segment_id}/members")

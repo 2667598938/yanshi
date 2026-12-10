@@ -28,7 +28,28 @@ from app.models import (
     User,
 )
 
+def guard_dev_environment(settings) -> None:
+    """环境守卫：生产环境、非 SQLite、非 dev/test 命名的库一律拒绝执行。
+
+    本脚本会物理删除已注销用户的子数据并 commit；误指生产库不可逆。
+    ENVIRONMENT 由 Settings 归一化校验（development|test|production），
+    拼错会在构造 Settings 时直接报错，不会 fail-open。
+    """
+    if settings.environment == "production":
+        raise SystemExit("拒绝执行：ENVIRONMENT=production，cleanup_dev 仅用于本地开发库")
+    url = settings.database_url
+    if not url.startswith("sqlite:///"):
+        raise SystemExit("拒绝执行：cleanup_dev 仅支持本地 SQLite 开发库（DATABASE_URL 非 sqlite 文件）")
+    name = Path(url.removeprefix("sqlite:///")).name.lower()
+    if "dev" not in name and "test" not in name:
+        raise SystemExit(
+            f"拒绝执行：数据库文件 {name} 不像开发库（文件名须含 dev/test）；"
+            "请把 DATABASE_URL 指向本地开发库副本"
+        )
+
+
 settings = Settings()
+guard_dev_environment(settings)
 engine, Session = make_database(settings.database_url)
 db = Session()
 n = {}

@@ -132,3 +132,9 @@ def test_social_code_stays_disabled_when_not_in_public_channels(client):
     assert _channels(client) == ["email"]
     for provider in ("wechat", "qq", "github"):
         assert client.get(f"/api/v1/auth/oauth/{provider}/authorize").status_code == 403
+
+
+def test_unknown_channel_names_are_filtered():
+    # 拼写错误的渠道名不应下发给前端。
+    settings = Settings(auth_password_only=False, auth_channels="email,emial,github")
+    assert settings.enabled_auth_channels == ["email"]

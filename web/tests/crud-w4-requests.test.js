@@ -38,7 +38,7 @@ function submitBtn() {
 
 it('功能胶囊、字符计数、空态都在', async () => {
   await render([])
-  const pills = wrapper.findAll('.feature-pill')
+  const pills = wrapper.findAll('.b-feature-pill')
   expect(pills.map((p) => p.text())).toEqual(['AI 问答权限', '资料区完整链接', '其他功能'])
   expect(wrapper.get('.count').text()).toBe('0/500')
   expect(wrapper.text()).toContain('还没有申请记录')

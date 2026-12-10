@@ -11,27 +11,38 @@ export function uid(prefix = '') {
   return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 }
 
-export const db = new Proxy(
-  {},
-  {
-    get(_, prop) {
-      const value = currentDb[prop]
-      return typeof value === 'function' ? value.bind(currentDb) : value
-    },
-    set(_, prop, value) {
-      currentDb[prop] = value
-      return true
-    },
-    has(_, prop) {
-      return prop in currentDb
-    },
-  },
-)
-
 // 每个账号独立 IndexedDB，避免换号后把上一个账号的未同步记录重新入队
 let currentDb = createDb('yanshi_db')
 let accountId = null
 let switchesInFlight = 0
+let activationChain = Promise.resolve()
+
+// 全局代理只代表「当前账号库」。切换窗口内一律 fail-closed 抛错，
+// 避免异步写在切换前后分落两个账号库；需要跨切换语义的代码应先
+// 用 localAccountScope() 捕获具体库并在写前 assertCurrent()。
+function assertNotSwitching() {
+  if (switchesInFlight > 0) throw new Error('账号切换中，请稍后在当前账号重新操作')
+}
+
+export const db = new Proxy(
+  {},
+  {
+    get(_, prop) {
+      assertNotSwitching()
+      const value = currentDb[prop]
+      return typeof value === 'function' ? value.bind(currentDb) : value
+    },
+    set(_, prop, value) {
+      assertNotSwitching()
+      currentDb[prop] = value
+      return true
+    },
+    has(_, prop) {
+      assertNotSwitching()
+      return prop in currentDb
+    },
+  },
+)
 
 function createDb(name) {
   const instance = new Dexie(name)
@@ -105,13 +116,27 @@ async function migrateGuestData(guest, target) {
 }
 
 // 登录、登出和启动时切换账号数据源。复制游客数据需要显式传入选项。
-export async function activateAccount(userId, { migrateGuest = false } = {}) {
+// 并发调用严格串行：后到切换等前一次完全落定再开始，currentDb 与
+// accountId 永不交错。switchesInFlight 在入队瞬间同步递增，使切换
+// 请求一发出，旧 scope 与全局代理立即失效。
+export function activateAccount(userId, options = {}) {
+  switchesInFlight += 1
+  const run = activationChain.then(
+    () => activateAccountInner(userId, options),
+    () => activateAccountInner(userId, options),
+  )
+  activationChain = run.catch(() => {})
+  return run.finally(() => {
+    switchesInFlight -= 1
+  })
+}
+
+async function activateAccountInner(userId, { migrateGuest = false } = {}) {
   const nextId = userId ? Number(userId) : null
   if (nextId === accountId) {
     if (!currentDb.isOpen()) await currentDb.open()
     return
   }
-  switchesInFlight += 1
   try {
     let next
     let claimedGuest = false
@@ -140,8 +165,10 @@ export async function activateAccount(userId, { migrateGuest = false } = {}) {
       if (guestCurrent && !accountCurrent) localStorage.setItem(currentKey(), guestCurrent)
       if (guestCurrent) localStorage.removeItem(CUR_KEY)
     }
-  } finally {
-    switchesInFlight -= 1
+  } catch (error) {
+    // 切库失败时保持旧账号归属不变，并确保旧库可用（非迁移路径曾先关旧库）。
+    if (!currentDb.isOpen()) await currentDb.open().catch(() => {})
+    throw error
   }
 }
 

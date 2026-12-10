@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -10,7 +10,16 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
-    environment: str = "development"  # development | test | production
+    # Literal 校验：拼错（如 prodution）启动即报错，不再 fail-open 成非生产
+    # （Cookie Secure、沙箱支付、短信控制台兜底等都以 production 为开关）。
+    environment: Literal["development", "test", "production"] = "development"
+
+    @field_validator("environment", mode="before")
+    @classmethod
+    def _normalize_environment(cls, value):
+        # 兼容大小写/首尾空白的历史写法，归一化后再走 Literal 校验。
+        return value.strip().lower() if isinstance(value, str) else value
+
     database_url: str = "sqlite:///" + (BASE_DIR / "data" / "dev.sqlite").as_posix()
 
     # JWT
@@ -106,7 +115,7 @@ class Settings(BaseSettings):
     vip_price_quarterly: int = Field(default=49, ge=0)
     vip_price_yearly: int = Field(default=149, ge=0)
     # 商业化：disabled 关闭购买；sandbox 仅本地/测试可用；wechat/alipay 需真实商户凭证。
-    commerce_payment_mode: str = "manual"  # disabled | manual | sandbox | wechat | alipay
+    commerce_payment_mode: Literal["disabled", "manual", "sandbox", "wechat", "alipay"] = "manual"
     commerce_sandbox_secret: str = ""
     # 在线支付总开关。默认关闭；即使配置了商户凭证，也只有该开关为 true 才会创建真实支付单。
     commerce_online_enabled: bool = False
@@ -181,7 +190,7 @@ class Settings(BaseSettings):
         """只列出能真正完成一次登录的渠道：列了却没配凭证的渠道不出现，
         前端就不会展示点开即 403 的按钮。OAuth 回调要 id+secret 两件，
         只配 id 的不算可用；手机号按 sms_usable（与 send_sms 同判定）；
-        email 与未知渠道保持原有行为。"""
+        email 保持原有行为；未知渠道名（拼写错误）直接过滤，不下发前端。"""
         if self.auth_password_only:
             return ["email"]
         gates = {
@@ -193,7 +202,7 @@ class Settings(BaseSettings):
         return [
             x.strip()
             for x in self.auth_channels.split(",")
-            if x.strip() and gates.get(x.strip(), True)
+            if x.strip() and (x.strip() == "email" or gates.get(x.strip(), False))
         ]
 
     @property
@@ -203,3 +212,40 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self):
         return self.database_url.startswith("sqlite")
+
+
+def validate_production_invariants(settings: Settings) -> None:
+    """生产不变量的应用层检查，create_app 启动时调用。
+
+    部署脚本 deploy.sh 有更严的站点级预检，但手动 `docker compose up`
+    绕过脚本时也必须拦住弱密钥/明文 origin/控制台验证码等危险配置。
+    非生产环境直接放行，保持 dev/test 兼容。错误信息不含任何密钥值。
+    密钥长度门槛与 deploy.sh 预检一致（>=48，文档推荐 openssl rand -hex 48）。
+    """
+    if settings.environment != "production":
+        return
+    problems = []
+    if len(settings.jwt_secret.strip()) < 48 or "REPLACE_WITH" in settings.jwt_secret:
+        problems.append("JWT_SECRET 至少 48 字符且不能是模板占位值")
+    if len(settings.ai_key_enc_secret.strip()) < 48 or "REPLACE_WITH" in (
+        settings.ai_key_enc_secret
+    ):
+        problems.append("AI_KEY_ENC_SECRET 至少 48 字符且不能是模板占位值")
+    if settings.jwt_secret.strip() and settings.jwt_secret.strip() == (
+        settings.ai_key_enc_secret.strip()
+    ):
+        problems.append("JWT_SECRET 与 AI_KEY_ENC_SECRET 必须相互独立")
+    if settings.mail_console:
+        problems.append("MAIL_CONSOLE 生产环境必须为 false（验证码不得打到控制台）")
+    if not settings.public_origin.startswith("https://"):
+        problems.append("PUBLIC_ORIGIN 生产环境必须为 https://（refresh Cookie 依赖 Secure）")
+    if any(not origin.startswith("https://") for origin in settings.cors_list):
+        problems.append("CORS_ORIGINS 生产环境只允许 https:// origin")
+    if settings.commerce_payment_mode == "sandbox":
+        problems.append("COMMERCE_PAYMENT_MODE 生产环境不能为 sandbox")
+    if settings.ai_allow_private_hosts:
+        problems.append("AI_ALLOW_PRIVATE_HOSTS 生产环境必须为 false")
+    if settings.sms_provider == "console":
+        problems.append("SMS_PROVIDER 生产环境不能为 console")
+    if problems:
+        raise RuntimeError("生产配置不变量检查失败：" + "；".join(problems))

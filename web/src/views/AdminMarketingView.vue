@@ -1,4 +1,5 @@
 <script setup>
+import './admin-unbound.css'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Gift, Plus, RefreshCw, Ticket, X } from 'lucide-vue-next'
@@ -290,11 +291,11 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="ub-studio">
+  <div class="ub-studio ub-page ub-admin">
     <div class="nav">
-      <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button class="back ub-icon-btn" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">营销活动</div>
-      <button class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button class="back ub-icon-btn" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
 
     <div class="page">
@@ -303,16 +304,16 @@ onMounted(load)
           <h2>营销活动管理中心</h2>
           <p>活动规则、资格判定、奖励发放、预算和统计均来自真实业务数据；不执行后台脚本。</p>
         </div>
-        <button class="primary" @click="newCampaign"><Plus :size="16" /> 新建活动</button>
+        <button class="primary ub-btn ub-btn--primary" @click="newCampaign"><Plus :size="16" /> 新建活动</button>
       </div>
 
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!campaigns.length" class="empty">还没有活动，先创建一个。</div>
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="!campaigns.length" class="ub-empty">还没有活动，先创建一个。</div>
       <div v-else class="campaign-list">
-        <article v-for="item in campaigns" :key="item.id" class="card campaign">
+        <article v-for="item in campaigns" :key="item.id" class="ub-card campaign">
           <div class="campaign-head">
             <strong>{{ item.title }}</strong>
-            <span :class="['chip', item.status]">{{ item.status }}</span>
+            <span :class="['ub-tag', item.status]">{{ item.status }}</span>
           </div>
           <div class="meta">
             <span>{{ item.code }}</span>
@@ -325,50 +326,50 @@ onMounted(load)
             <span>名额 {{ item.total_quota || '不限' }}</span>
           </div>
           <div class="actions">
-            <button class="ghost" @click="setForm(item)">编辑</button>
+            <button class="ghost ub-btn ub-btn--ghost" @click="setForm(item)">编辑</button>
             <button
               v-if="item.status === 'draft'"
-              class="primary"
+              class="primary ub-btn ub-btn--primary"
               @click="setStatus(item, 'published')"
             >
               发布
             </button>
             <button
               v-if="item.status === 'published'"
-              class="ghost"
+              class="ghost ub-btn ub-btn--ghost"
               @click="setStatus(item, 'paused')"
             >
               暂停
             </button>
             <button
               v-if="item.status === 'paused'"
-              class="primary"
+              class="primary ub-btn ub-btn--primary"
               @click="setStatus(item, 'published')"
             >
               恢复
             </button>
             <button
               v-if="['published', 'paused'].includes(item.status)"
-              class="ghost"
+              class="ghost ub-btn ub-btn--ghost"
               @click="setStatus(item, 'ended')"
             >
               结束
             </button>
             <button
               v-if="['ended', 'draft'].includes(item.status)"
-              class="ghost"
+              class="ghost ub-btn ub-btn--ghost"
               @click="setStatus(item, 'archived')"
             >
               归档
             </button>
-            <button class="ghost" @click="openStats(item)"><BarChart3 :size="15" /> 数据</button>
+            <button class="ghost ub-btn ub-btn--ghost" @click="openStats(item)"><BarChart3 :size="15" /> 数据</button>
           </div>
         </article>
       </div>
 
       <section v-if="pendingClaims.length" class="section">
         <h3><Gift :size="18" /> 待审核领取</h3>
-        <div v-for="item in pendingClaims" :key="item.claim_no" class="card row">
+        <div v-for="item in pendingClaims" :key="item.claim_no" class="ub-card row">
           <div>
             <strong>{{ campaignTitle(item.campaign_id) }}</strong>
             <small
@@ -376,15 +377,15 @@ onMounted(load)
             >
           </div>
           <div class="actions">
-            <button class="primary" @click="review(item, 'approve')">通过</button>
-            <button class="ghost" @click="review(item, 'reject')">驳回</button>
+            <button class="primary ub-btn ub-btn--primary" @click="review(item, 'approve')">通过</button>
+            <button class="ghost ub-btn ub-btn--ghost" @click="review(item, 'reject')">驳回</button>
           </div>
         </div>
       </section>
 
       <section v-if="coupons.length" class="section">
         <h3><Ticket :size="18" /> 优惠券</h3>
-        <div v-for="item in coupons" :key="item.id" class="card row">
+        <div v-for="item in coupons" :key="item.id" class="ub-card row">
           <div>
             <strong>{{ item.code }}</strong>
             <small
@@ -392,16 +393,16 @@ onMounted(load)
               {{ item.user_id ? `用户 #${item.user_id}` : '通用' }}</small
             >
           </div>
-          <button v-if="item.status === 'active'" class="ghost" @click="revokeCoupon(item)">
+          <button v-if="item.status === 'active'" class="ghost ub-btn ub-btn--ghost" @click="revokeCoupon(item)">
             撤销
           </button>
         </div>
       </section>
 
-      <div v-if="stats" class="card stats">
+      <div v-if="stats" class="ub-card stats">
         <div class="campaign-head">
           <strong>{{ statsFor?.title }} · 数据</strong>
-          <button class="back" @click="stats = null"><X :size="18" /></button>
+          <button class="back ub-icon-btn" @click="stats = null"><X :size="18" /></button>
         </div>
         <div class="stat-grid">
           <div>
@@ -437,7 +438,7 @@ onMounted(load)
       <div v-if="showForm" class="drawer">
         <div class="drawer-head">
           <h3>{{ editingId ? '编辑活动' : '新建活动' }}</h3>
-          <button class="back" @click="showForm = false"><X :size="18" /></button>
+          <button class="back ub-icon-btn" @click="showForm = false"><X :size="18" /></button>
         </div>
         <div class="form-grid">
           <label
@@ -567,8 +568,8 @@ onMounted(load)
           >
         </div>
         <div class="drawer-actions">
-          <button class="ghost" @click="showForm = false">取消</button>
-          <button class="primary" :disabled="saving" @click="save">
+          <button class="ghost ub-btn ub-btn--ghost" @click="showForm = false">取消</button>
+          <button class="primary ub-btn ub-btn--primary" :disabled="saving" @click="save">
             {{ saving ? '保存中…' : '保存活动' }}
           </button>
         </div>
@@ -591,7 +592,7 @@ onMounted(load)
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  background: var(--bg, #f7f8f6);
+  background: var(--ub-canvas);
 }
 .back {
   border: 0;
@@ -602,7 +603,7 @@ onMounted(load)
 .nav-title {
   flex: 1;
   text-align: center;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .intro {
   display: flex;
@@ -618,15 +619,15 @@ onMounted(load)
 .intro p {
   margin: 0;
   max-width: 680px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.55;
 }
-.card,
+.ub-card,
 .drawer {
-  border: 1px solid var(--line, #e6e8e2);
+  border: 1px solid var(--ub-border);
   border-radius: 16px;
-  background: var(--card, #fff);
+  background: var(--ub-surface);
   padding: 16px;
 }
 .campaign-list {
@@ -639,30 +640,30 @@ onMounted(load)
   gap: 10px;
   justify-content: space-between;
 }
-.chip {
+.ub-tag {
   padding: 4px 8px;
   border-radius: 999px;
-  background: #f1f3ee;
+  background: var(--ub-field-soft);
   font-size: 12px;
 }
-.chip.published {
-  background: #e5f5eb;
-  color: #2f6b4f;
+.ub-tag.published {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
-.chip.paused {
-  background: #fff4d8;
-  color: #8a5a00;
+.ub-tag.paused {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
-.chip.ended,
-.chip.archived {
-  background: #f1f3ee;
-  color: #6b7280;
+.ub-tag.ended,
+.ub-tag.archived {
+  background: var(--ub-field-soft);
+  color: var(--ub-sub);
 }
 .meta {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 14px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
   margin: 10px 0;
 }
@@ -681,12 +682,12 @@ onMounted(load)
   cursor: pointer;
 }
 .primary {
-  background: #2f6b4f;
+  background: var(--ub-success);
   color: #fff;
 }
 .ghost {
   background: transparent;
-  border-color: var(--line, #e6e8e2);
+  border-color: var(--ub-border);
   color: inherit;
 }
 .section {
@@ -713,13 +714,13 @@ onMounted(load)
 .row small {
   display: block;
   margin-top: 3px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
 }
-.empty {
+.ub-empty {
   padding: 40px;
   text-align: center;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
 }
 .stats {
   margin-top: 26px;
@@ -733,19 +734,19 @@ onMounted(load)
 .stat-grid div {
   padding: 12px;
   border-radius: 12px;
-  background: #f6f8f2;
+  background: var(--ub-field-soft);
 }
 .stat-grid b {
   display: block;
   font-size: 20px;
 }
 .stat-grid span {
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
 }
 .fineprint {
   margin: 12px 0 0;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
   font-size: 12px;
 }
 .drawer {
@@ -769,19 +770,19 @@ onMounted(load)
   display: grid;
   gap: 5px;
   font-size: 13px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
 }
 .form-grid input,
 .form-grid select,
 .form-grid textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--line, #e6e8e2);
+  border: 1px solid var(--ub-border);
   border-radius: 8px;
   padding: 8px 9px;
   font: inherit;
   color: inherit;
-  background: var(--card, #fff);
+  background: var(--ub-surface);
 }
 .form-grid .wide {
   grid-column: 1 / -1;
@@ -812,6 +813,6 @@ onMounted(load)
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio{min-width:0;}.ub-studio .ub-card{border:1px solid var(--ub-border);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ub-blue);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.ub-btn--primary,.ub-btn--secondary){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .ub-card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 .ub-studio .campaign{border-radius:15px;}.ub-studio .campaign-head{flex-wrap:wrap;gap:8px;}.ub-studio .meta{flex-wrap:wrap;}.ub-studio .stat-grid{gap:8px;}.ub-studio .stats{font-variant-numeric:tabular-nums;}.ub-studio .drawer{max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;}.ub-studio .drawer-actions{gap:8px;flex-wrap:wrap;}
 </style>

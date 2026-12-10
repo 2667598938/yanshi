@@ -213,18 +213,19 @@ async function remove(id) {
 </script>
 
 <template>
-  <div class="nav">
-    <router-link v-if="guest" to="/login" class="btn btn-outline">登录</router-link>
-    <button v-else class="back-btn" aria-label="返回" @click="router.back()">
+  <div class="ub-page ub-arrive tasks-page">
+  <div class="ub-page-head">
+    <router-link v-if="guest" to="/login" class="ub-btn ub-btn--secondary">登录</router-link>
+    <button v-else class="ub-icon-btn" aria-label="返回" @click="router.back()">
       <ChevronLeft :size="20" />
     </button>
     <div>
-      <div class="nav-title">{{ guest ? '游客任务' : '任务计划' }}</div>
-      <div class="nav-sub">
+      <div class="ub-title">{{ guest ? '游客任务' : '任务计划' }}</div>
+      <div class="ub-subtitle">
         {{ guest ? '任务保存在此浏览器。登录后仍保留在游客空间。' : '用验收标准检验，不只看时长' }}
       </div>
     </div>
-    <div v-if="!sheet" class="task-view-switch" role="group" aria-label="任务视图">
+    <div v-if="!sheet" class="ub-segmented task-view-switch" role="group" aria-label="任务视图">
       <button type="button" :aria-pressed="view === 'list'" @click="view = 'list'">列表</button>
       <button type="button" :aria-pressed="view === 'calendar'" @click="view = 'calendar'">
         排期日历
@@ -232,7 +233,7 @@ async function remove(id) {
     </div>
   </div>
 
-  <div class="task-workspace unbound-r2" :class="{ 'calendar-workspace': view === 'calendar' }">
+  <div class="task-workspace" :class="{ 'calendar-workspace': view === 'calendar' }">
     <TaskWeekPlanner
       v-if="view === 'calendar'"
       :today="today"
@@ -245,11 +246,11 @@ async function remove(id) {
       @focus="focusTask"
       @toggle="toggleTask"
     />
-    <div v-else class="page">
+    <div v-else class="page-main">
       <!-- 今日完成率 -->
       <div class="rate-card">
         <div class="rate-l">
-          <div class="rate-num tnum" :class="{ 'is-empty': todayRate === null }">
+          <div class="rate-num ub-num" :class="{ 'is-empty': todayRate === null }">
             {{ todayRate === null ? '暂无' : todayRate + '%' }}
           </div>
           <div class="rate-cap">今日计划完成率（按截止日）</div>
@@ -259,21 +260,21 @@ async function remove(id) {
         </div>
         <div class="rate-r">
           <div>今天 {{ todayCompleted }}/{{ todayTotal }} 项</div>
-          <div v-if="todayRate !== null" class="ub-task-meter" role="progressbar" aria-label="今日计划完成率" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="todayRate"><span :style="{ width: Math.max(0, Math.min(100, todayRate)) + '%' }"></span></div>
+          <div v-if="todayRate !== null" class="ub-progress task-meter" role="progressbar" aria-label="今日计划完成率" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="todayRate"><span class="ub-progress__bar" :style="{ width: Math.max(0, Math.min(100, todayRate)) + '%' }"></span></div>
           <div v-if="overdue.length" class="overdue">
             <AlertTriangle :size="13" /> {{ overdue.length }} 项已逾期
           </div>
         </div>
       </div>
 
-      <button class="btn btn-primary btn-block mt12" @click="openAdd()">
+      <button class="ub-btn ub-btn--primary ub-btn--block mt12" @click="openAdd()">
         <Plus :size="18" />新建任务
       </button>
 
       <!-- 逾期 -->
       <template v-if="overdue.length">
-        <div class="section-title">已逾期</div>
-        <div class="card">
+        <div class="ub-section-title">已逾期</div>
+        <div class="ub-card">
           <div v-for="t in overdue" :key="t.id" class="task-row">
             <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
               <Check :size="15" :stroke-width="3" />
@@ -322,9 +323,9 @@ async function remove(id) {
       </template>
 
       <!-- 今日 -->
-      <div class="section-title">今天</div>
-      <div class="card">
-        <div v-if="!todayTasks.length" class="empty">今天没有任务，新建一个吧</div>
+      <div class="ub-section-title">今天</div>
+      <div class="ub-card">
+        <div v-if="!todayTasks.length" class="ub-empty">今天没有任务，新建一个吧</div>
         <div v-for="t in todayTasks" :key="t.id" class="task-row">
           <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
             <Check :size="15" :stroke-width="3" />
@@ -369,8 +370,8 @@ async function remove(id) {
 
       <!-- 未来 -->
       <template v-if="future.length">
-        <div class="section-title">其他待办</div>
-        <div class="card">
+        <div class="ub-section-title">其他待办</div>
+        <div class="ub-card">
           <div v-for="t in future" :key="t.id" class="task-row">
             <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
               <Check :size="15" :stroke-width="3" />
@@ -417,8 +418,8 @@ async function remove(id) {
 
       <!-- 已完成 -->
       <template v-if="doneList.length">
-        <div class="section-title">已完成</div>
-        <div class="card">
+        <div class="ub-section-title">已完成</div>
+        <div class="ub-card">
           <div v-for="t in doneList" :key="t.id" class="task-row done">
             <button class="check on" :aria-label="`重开任务：${t.title}`" @click="toggleTask(t)">
               <Check :size="15" :stroke-width="3" />
@@ -464,23 +465,23 @@ async function remove(id) {
           排期 {{ mdWeekLabel(fScheduledDay) }}
         </p>
 
-        <div class="f-label">任务标题</div>
+        <div class="ub-label">任务标题</div>
         <input
           ref="titleInput"
           v-model="fTitle"
-          class="input"
+          class="ub-input"
           placeholder="如：高数极限章节习题做完"
           maxlength="200"
         />
 
-        <div class="f-label">所属科目</div>
+        <div class="ub-label">所属科目</div>
         <div class="pill-row">
           <button
             v-for="s in subjects.active"
             :key="s.id"
             type="button"
-            class="pill"
-            :class="{ active: fSubject === s.id }"
+            class="ub-pill"
+            :class="{ 'is-active': fSubject === s.id }"
             :style="fSubject === s.id ? { background: s.color } : {}"
             @click="fSubject = s.id"
           >
@@ -489,13 +490,13 @@ async function remove(id) {
           </button>
         </div>
 
-        <div class="f-label">考研阶段</div>
+        <div class="ub-label">考研阶段</div>
         <div class="pill-row">
           <button
             v-for="p in PHASES"
             :key="p.id"
-            class="pill"
-            :class="{ active: fPhase === p.id }"
+            class="ub-pill"
+            :class="{ 'is-active': fPhase === p.id }"
             :style="fPhase === p.id ? { background: p.color } : {}"
             @click="fPhase = p.id"
           >
@@ -503,31 +504,31 @@ async function remove(id) {
           </button>
         </div>
 
-        <div class="f-label">验收标准（做完的标准是什么）</div>
+        <div class="ub-label">验收标准（做完的标准是什么）</div>
         <textarea
           v-model="fCriteria"
-          class="criteria-input"
+          class="criteria-input ub-textarea"
           rows="2"
           placeholder="如：极限章节课后习题全做完、错题能独立讲清"
         ></textarea>
 
         <div class="form-grid">
           <label class="form-field">
-            <span class="f-label">截止日期</span>
-            <input v-model="fDue" type="date" class="input" />
+            <span class="ub-label">截止日期</span>
+            <input v-model="fDue" type="date" class="ub-input" />
             <span v-if="dueLabel" class="date-hint">{{ dueLabel }}</span>
           </label>
           <div class="form-field">
-            <span class="f-label">预计用时</span>
+            <span class="ub-label">预计用时</span>
             <div class="stepper">
               <button type="button" aria-label="预计用时减 15 分钟" @click="stepEstimated(-15)">
                 −</button
-              ><span class="tnum">{{ fEstimated || 0 }} 分钟</span
+              ><span class="ub-num">{{ fEstimated || 0 }} 分钟</span
               ><button type="button" aria-label="预计用时加 15 分钟" @click="stepEstimated(15)">
                 ＋
               </button>
             </div>
-            <span class="field-hint">0 表示未设置</span>
+            <span class="ub-field-hint">0 表示未设置</span>
           </div>
         </div>
 
@@ -536,13 +537,13 @@ async function remove(id) {
           排期晚于截止日，仍按所选日期排期
         </label>
         <button
-          class="btn btn-primary btn-block mt16"
+          class="ub-btn ub-btn--primary ub-btn--block mt16"
           :disabled="saving || (scheduleAfterDeadline && !confirmedLateSchedule)"
           @click="save"
         >
           <Check :size="18" />保存
         </button>
-        <button class="btn btn-ghost btn-block mt8" :disabled="saving" @click="sheet = false">
+        <button class="ub-btn ub-btn--ghost ub-btn--block mt8" :disabled="saving" @click="sheet = false">
           取消
         </button>
       </div>
@@ -566,6 +567,7 @@ async function remove(id) {
       </div>
     </aside>
   </div>
+  </div>
 </template>
 
 <style scoped>
@@ -587,24 +589,24 @@ async function remove(id) {
 }
 @media (prefers-color-scheme: dark) {
   .calendar-editor {
-    --bg: #141f34;
-    --card: #1d2b44;
-    --ink: #eff3ff;
-    --sub: #bcc9e1;
-    --faint: #a5b3d1;
-    --line: #39486a;
-    --primary: #b5c1ff;
-    --primary-deep: #c2cbff;
-    color: var(--ink);
+    --bg: var(--ub-ink);
+    --card: var(--ub-ink);
+    --ink: var(--ub-surface);
+    --sub: var(--ub-blue);
+    --faint: var(--ub-faint);
+    --line: var(--ub-ink);
+    --primary: var(--ub-blue);
+    --primary-deep: var(--ub-blue);
+    color: var(--ub-ink);
     color-scheme: dark;
   }
   .calendar-editor .sheet {
-    background: var(--bg);
+    background: var(--ub-canvas);
   }
-  .calendar-editor :is(.input, .criteria-input, .pill:not(.active), .stepper button, .btn-ghost) {
-    color: var(--ink);
-    background: var(--card);
-    border-color: var(--line);
+  .calendar-editor :is(.ub-input, .criteria-input, .ub-pill:not(.active), .stepper button, .ub-btn--ghost) {
+    color: var(--ub-ink);
+    background: var(--ub-surface);
+    border-color: var(--ub-border);
   }
 }
 .task-view-switch {
@@ -613,7 +615,7 @@ async function remove(id) {
   gap: 2px;
   margin-left: auto;
   padding: 3px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 11px;
 }
 .task-view-switch button {
@@ -622,16 +624,16 @@ async function remove(id) {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 13px;
 }
 .task-view-switch button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--primary) 14%, transparent);
-  color: var(--primary);
+  background: color-mix(in srgb, var(--ub-blue) 14%, transparent);
+  color: var(--ub-blue);
 }
 .task-schedule-summary {
   margin: 0 0 10px;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 13px;
 }
 .schedule-warning {
@@ -639,7 +641,7 @@ async function remove(id) {
   align-items: baseline;
   gap: 8px;
   margin-top: 10px;
-  color: var(--primary-deep);
+  color: var(--ub-blue-deep);
   font-size: 13px;
 }
 .form-grid {
@@ -657,19 +659,19 @@ async function remove(id) {
 .ws-kpis div {
   padding: 10px 8px;
   border-radius: 12px;
-  background: #f7f9fd;
+  background: var(--ub-surface);
   text-align: center;
 }
 .ws-kpis b {
   display: block;
   font-size: 17px;
-  color: var(--ink);
+  color: var(--ub-ink);
 }
 .ws-kpis span {
   display: block;
   margin-top: 2px;
   font-size: 11px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .form-field {
   display: flex;
@@ -677,7 +679,7 @@ async function remove(id) {
   gap: 6px;
   margin-top: 4px;
 }
-.form-field .f-label {
+.form-field .ub-label {
   margin: 0;
 }
 @media (max-width: 520px) {
@@ -686,13 +688,13 @@ async function remove(id) {
     gap: 8px;
   }
 }
-.back-btn {
+.ub-icon-btn {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--ink);
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -700,10 +702,10 @@ async function remove(id) {
   flex-shrink: 0;
 }
 .rate-card {
-  background: linear-gradient(135deg, var(--night2), var(--night));
+  background: linear-gradient(135deg, var(--ub-blue), var(--ub-ink));
   border-radius: 18px;
   padding: 18px 20px;
-  color: #fff;
+  color: var(--ub-surface);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -729,7 +731,7 @@ async function remove(id) {
 }
 .overdue {
   margin-top: 6px;
-  color: #ffb4ab;
+  color: var(--ub-danger);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -743,14 +745,14 @@ async function remove(id) {
   padding: 11px 0;
 }
 .task-row + .task-row {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-border);
 }
 .check {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 2px solid var(--faint);
-  background: #fff;
+  border: 2px solid var(--ub-faint);
+  background: var(--ub-surface);
   color: transparent;
   display: flex;
   align-items: center;
@@ -760,9 +762,9 @@ async function remove(id) {
   margin-top: 1px;
 }
 .check.on {
-  background: var(--green);
-  border-color: var(--green);
-  color: #fff;
+  background: var(--ub-success);
+  border-color: var(--ub-success);
+  color: var(--ub-surface);
 }
 .task-body {
   flex: 1;
@@ -775,11 +777,11 @@ async function remove(id) {
   line-height: 1.4;
 }
 .task-title.danger {
-  color: var(--red);
+  color: var(--ub-danger);
 }
 .task-crit {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-top: 3px;
   line-height: 1.5;
 }
@@ -805,17 +807,17 @@ async function remove(id) {
 }
 .due {
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .due.overdue-text {
-  color: var(--red);
+  color: var(--ub-danger);
   font-weight: 600;
 }
 .edit,
 .del {
   border: none;
   background: none;
-  color: var(--faint);
+  color: var(--ub-faint);
   width: 30px;
   height: 30px;
   border-radius: 9px;
@@ -826,31 +828,31 @@ async function remove(id) {
   flex-shrink: 0;
 }
 .del {
-  color: #d98b8b;
+  color: var(--ub-danger);
 }
 .task-row.done .task-title {
-  color: var(--faint);
+  color: var(--ub-faint);
   text-decoration: line-through;
 }
 
-.f-label {
+.ub-label {
   font-size: 14px;
   font-weight: 700;
   margin: 14px 0 8px;
 }
 .criteria-input {
   width: 100%;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--ub-border);
   border-radius: 12px;
   padding: 11px 14px;
   font-size: 14px;
   font-family: inherit;
   resize: none;
   outline: none;
-  background: #f8fafc;
+  background: var(--ub-surface);
 }
 .criteria-input:focus {
-  border-color: var(--primary);
+  border-color: var(--ub-blue);
 }
 .mask {
   position: fixed;
@@ -864,7 +866,7 @@ async function remove(id) {
 .sheet {
   width: 100%;
   max-width: 520px;
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 22px 22px 0 0;
   padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
   max-height: 86vh;
@@ -884,31 +886,31 @@ async function remove(id) {
 .date-hint {
   display: block;
   font-size: 13px;
-  color: var(--primary);
+  color: var(--ub-blue);
   margin-top: 6px;
 }
-.field-hint {
+.ub-field-hint {
   display: block;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 6px;
 }
 .stepper {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--ub-border);
   border-radius: 12px;
   padding: 4px;
-  background: #fff;
+  background: var(--ub-surface);
 }
 .stepper button {
   width: 34px;
   height: 34px;
   border: none;
   border-radius: 9px;
-  background: #f1f4fa;
-  color: var(--primary);
+  background: var(--ub-surface-soft);
+  color: var(--ub-blue);
   font-size: 17px;
   font-weight: 700;
   cursor: pointer;
@@ -919,42 +921,128 @@ async function remove(id) {
   font-size: 14px;
   font-weight: 700;
 }
-</style>
-
-<style scoped>
-/* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
-@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media(prefers-reduced-motion:reduce) {
-  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
 }
-.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
-.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
-.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
-.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
-.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
-.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
-.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
-.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
-.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
-.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
-.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
-.unbound-r2 .btn-primary { background:var(--ub-blue); }
-.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
-@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
-.unbound-r2 .rate-card {background:var(--ub-panel);color:var(--ink);border:1px solid var(--ub-stroke);box-shadow:0 5px 22px #243a5e08;gap:16px;}
-.unbound-r2 .rate-num {color:var(--ub-blue);font-size:clamp(28px,4vw,42px);font-weight:650;letter-spacing:-.04em;}
-.unbound-r2 .rate-cap,.unbound-r2 .rate-l small {color:var(--ub-muted);opacity:1;}
-.unbound-r2 .rate-r {min-width:95px;}
-.unbound-r2 .overdue {color:#c94e5d;}
-.ub-task-meter {width:100%;height:7px;background:var(--ub-stroke);border-radius:999px;overflow:hidden;margin-bottom:9px;}
-.ub-task-meter span {display:block;height:100%;background:var(--ub-blue);border-radius:inherit;transform-origin:left;animation:ub-r2-grow-x .55s both;transition:width .45s;}
-.unbound-r2 .task-row {padding:14px 2px;gap:9px;}
-.unbound-r2 .task-body {min-width:0;cursor:pointer;border-radius:7px;}
-.unbound-r2 .task-title {overflow-wrap:anywhere;}
-.unbound-r2 :is(.edit,.del,.check) {min-width:36px;min-height:36px;transition:background .18s,transform .18s;}
-.unbound-r2 :is(.edit,.del,.check):active {transform:scale(.94);}
-@media(max-width:520px){.unbound-r2 .task-row{flex-wrap:wrap;}.unbound-r2 .task-body{flex:1 1 calc(100% - 48px);}.unbound-r2 .task-row .edit,.unbound-r2 .task-row .del{margin-top:0;}.unbound-r2 .rate-card{padding:15px;}}
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.task-workspace > .page-main {
+  min-width: 0;
+}
+.task-view-switch {
+  margin-left: auto;
+  flex: none;
+}
+.task-meter {
+  margin-bottom: var(--ub-space-2);
+}
+.rate-card {
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  box-shadow: var(--ub-shadow-card);
+  color: var(--ub-ink);
+}
+.rate-num {
+  color: var(--ub-blue);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+}
+.rate-cap,
+.rate-r {
+  color: var(--ub-sub);
+  opacity: 1;
+}
+.check {
+  position: relative;
+}
+.check::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+.workspace-placeholder {
+  background: var(--ub-surface);
+  border: 1px dashed var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  color: var(--ub-sub);
+  box-shadow: none;
+}
+@media (min-width: 960px) {
+  .task-workspace {
+    padding-inline: 0;
+  }
+}
+.task-view-switch button {
+  min-height: var(--ub-touch-min);
+}
+.ub-page-head .task-view-switch {
+  width: auto;
+  flex: 0 0 auto;
+}
+.task-view-switch button {
+  padding-inline: var(--ub-space-4);
+  white-space: nowrap;
+}
 </style>

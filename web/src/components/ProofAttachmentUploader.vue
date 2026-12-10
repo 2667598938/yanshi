@@ -84,15 +84,31 @@ async function remove(key) {
   align-items: center;
   gap: 6px;
   width: max-content;
-  padding: 8px 11px;
-  border: 1px dashed var(--line, #d7dbe7);
-  border-radius: 9px;
-  color: var(--sub, #667085);
-  font-size: 13px;
+  min-height: var(--ub-touch-min);
+  padding: 0 14px;
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
+  font-size: var(--ub-text-sm);
+  font-weight: var(--ub-weight-semibold);
   cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+.attach-btn:hover {
+  background: var(--ub-blue-soft);
+  border-color: var(--ub-border-strong);
+  color: var(--ub-link);
+}
+.attach-btn:focus-within {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
 }
 .attach-btn.disabled {
-  opacity: 0.58;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 .attach-btn input {
@@ -111,19 +127,20 @@ async function remove(key) {
   width: 78px;
   height: 78px;
   object-fit: cover;
-  border-radius: 10px;
-  border: 1px solid var(--line, #d7dbe7);
+  border-radius: var(--ub-radius-md);
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface-soft);
 }
 .preview button {
   position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 20px;
-  height: 20px;
-  border: none;
+  top: -6px;
+  right: -6px;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ub-surface);
   border-radius: 50%;
-  background: #1f2937;
-  color: #fff;
+  background: var(--ub-ink);
+  color: var(--ub-canvas);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -131,5 +148,10 @@ async function remove(key) {
 .preview button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+@media (prefers-reduced-motion: reduce) {
+  .attach-btn {
+    transition: none;
+  }
 }
 </style>

@@ -66,26 +66,26 @@ describe('专注与休息设置：步进器 + 预设胶囊（W1）', () => {
     await settingsStepper('专注时长减 5 分钟').trigger('click')
     expect(wrapper.text()).toContain('25 分钟')
     // 预设 60 分钟点选即切换，且对应胶囊变 active
-    const preset60 = wrapper.findAll('.pill').find((b) => b.text() === '60 分钟')
+    const preset60 = wrapper.findAll('.ub-pill').find((b) => b.text() === '60 分钟')
     await preset60.trigger('click')
     expect(wrapper.text()).toContain('60 分钟')
     expect(preset60.classes()).toContain('active')
     // 下限 clamp：25 连减 5 次到 5，再减仍是 5
-    const preset25 = wrapper.findAll('.pill').find((b) => b.text() === '25 分钟')
+    const preset25 = wrapper.findAll('.ub-pill').find((b) => b.text() === '25 分钟')
     await preset25.trigger('click')
     for (let i = 0; i < 6; i++) await settingsStepper('专注时长减 5 分钟').trigger('click')
     expect(wrapper.text()).toContain('5 分钟')
     // 次数步进 1、预设 2/3/4
     await settingsStepper('次数加 1').trigger('click')
     expect(wrapper.text()).toContain('5 次')
-    const preset2 = wrapper.findAll('.pill').find((b) => b.text() === '2 次')
+    const preset2 = wrapper.findAll('.ub-pill').find((b) => b.text() === '2 次')
     await preset2.trigger('click')
     expect(wrapper.text()).toContain('2 次')
   })
 
   it('改完保存走 store，成功后提示并返回', async () => {
     await render()
-    const preset45 = wrapper.findAll('.pill').find((b) => b.text() === '45 分钟')
+    const preset45 = wrapper.findAll('.ub-pill').find((b) => b.text() === '45 分钟')
     await preset45.trigger('click')
     await wrapper.find('form').trigger('submit')
     // 保存走 Dexie 事务，flushPromises 的微任务 tick 不够跑完，等 toast 落定
@@ -109,16 +109,16 @@ describe('任务抽屉：科目色点胶囊 + 预计用时步进器 + 截止日�
   it('科目 select 消失，改色点胶囊：点选切换、选中态背景取科目色、圆点变白', async () => {
     const sheet = await openSheet()
     expect(sheet.findAll('select')).toHaveLength(0)
-    const math = sheet.findAll('.pill').find((b) => b.text() === '数学')
-    const english = sheet.findAll('.pill').find((b) => b.text() === '英语')
+    const math = sheet.findAll('.ub-pill').find((b) => b.text() === '数学')
+    const english = sheet.findAll('.ub-pill').find((b) => b.text() === '英语')
     expect(math).toBeTruthy()
     expect(english).toBeTruthy()
     // 默认选中第一个科目（数学）
-    expect(math.classes()).toContain('active')
+    expect(math.classes()).toContain('is-active')
     expect(math.attributes('style')).toContain('background')
     await english.trigger('click')
-    expect(english.classes()).toContain('active')
-    expect(math.classes()).not.toContain('active')
+    expect(english.classes()).toContain('is-active')
+    expect(math.classes()).not.toContain('is-active')
     expect(english.attributes('style')).toContain('background')
     expect(english.find('.dot').attributes('style')).toMatch(/fff|255/)
     expect(math.find('.dot').attributes('style')).toMatch(/2563eb|37, 99, 235/)

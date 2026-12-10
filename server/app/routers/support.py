@@ -32,8 +32,10 @@ def create_ticket(
         body.attachment_ids,
         body.attachment_keys,
         auto_dispatch=request.app.state.settings.support_auto_dispatch,
+        before_commit=lambda row: audit(
+            db, request, "support.ticket.create", user.id, detail=row.ticket_no
+        ),
     )
-    audit(db, request, "support.ticket.create", user.id, detail=row.ticket_no)
     return ok(support.ticket_payload(db, row))
 
 
@@ -56,8 +58,12 @@ def rate(
     db=Depends(get_db),
 ):
     row = support.get_ticket(db, ticket_no, user)
-    support.rate_ticket(db, row, user, body.rating, body.comment)
-    audit(db, request, "support.ticket.rate", user.id, detail=ticket_no)
+    support.rate_ticket(
+        db, row, user, body.rating, body.comment,
+        before_commit=lambda _row: audit(
+            db, request, "support.ticket.rate", user.id, detail=ticket_no
+        ),
+    )
     return ok(support.ticket_payload(db, row))
 
 
@@ -77,8 +83,10 @@ def reply(
         body.body,
         attachment_ids=body.attachment_ids,
         attachment_keys=body.attachment_keys,
+        before_commit=lambda _msg: audit(
+            db, request, "support.ticket.reply", user.id, detail=ticket_no
+        ),
     )
-    audit(db, request, "support.ticket.reply", user.id, detail=ticket_no)
     return ok(support.ticket_payload(db, row))
 
 
@@ -119,16 +127,26 @@ def admin_clock_in(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = support.clock_in(db, admin, body.note)
-    audit(db, request, "support.shift.clock_in", admin.id, detail=str(row["id"]))
-    return ok(row)
+    return ok(
+        support.clock_in(
+            db, admin, body.note,
+            before_commit=lambda row: audit(
+                db, request, "support.shift.clock_in", admin.id, detail=str(row["id"])
+            ),
+        )
+    )
 
 
 @router.post("/admin/support/shifts/clock-out")
 def admin_clock_out(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
-    row = support.clock_out(db, admin)
-    audit(db, request, "support.shift.clock_out", admin.id, detail=str(row["id"]))
-    return ok(row)
+    return ok(
+        support.clock_out(
+            db, admin,
+            before_commit=lambda row: audit(
+                db, request, "support.shift.clock_out", admin.id, detail=str(row["id"])
+            ),
+        )
+    )
 
 
 @router.get("/admin/support/tickets/{ticket_no}")
@@ -153,6 +171,7 @@ def admin_reply(
         internal=body.internal,
         attachment_ids=body.attachment_ids,
         attachment_keys=body.attachment_keys,
+        commit=False,
     )
     if not body.internal:
         owner = db.get(User, row.user_id)
@@ -165,8 +184,8 @@ def admin_reply(
             link=f"/support/{row.ticket_no}",
             dedupe_key=None,
         )
-        db.commit()
     audit(db, request, "support.ticket.admin_reply", admin.id, detail=ticket_no)
+    db.commit()
     return ok(support.ticket_payload(db, row, include_internal=True))
 
 
@@ -179,9 +198,12 @@ def admin_follow_up(
     admin=Depends(get_admin),
 ):
     row = support.follow_up_ticket(
-        db, support.get_ticket(db, ticket_no), admin, body.status, body.note
+        db, support.get_ticket(db, ticket_no), admin, body.status, body.note,
+        before_commit=lambda _row: audit(
+            db, request, "support.ticket.follow_up", admin.id,
+            detail=f"{ticket_no}:{body.status}",
+        ),
     )
-    audit(db, request, "support.ticket.follow_up", admin.id, detail=f"{ticket_no}:{body.status}")
     return ok(support.ticket_payload(db, row, include_internal=True))
 
 
@@ -201,6 +223,8 @@ def admin_update(
         status=body.status,
         priority=body.priority,
         assignee_id=body.assignee_id,
+        before_commit=lambda _row: audit(
+            db, request, "support.ticket.update", admin.id, detail=ticket_no
+        ),
     )
-    audit(db, request, "support.ticket.update", admin.id, detail=ticket_no)
     return ok(support.ticket_payload(db, row, include_internal=True))

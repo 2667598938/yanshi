@@ -1,0 +1,609 @@
+/* ============================================================
+   Unbound 后台工具层（D 组：Admin* / SchoolAdmin / EmailJobs）
+   依据 docs/unbound/design-system.md §7：页面根 .ub-page + 本层
+   .ub-admin，控件换 .ub-* 共享类；本文件只统一后台特有的
+   表格 / 筛选 / 分页 / 弹窗 / 指标卡 / 顶栏，并保证信息密度：
+   标题 26px、卡片内边距 18px、正文 14px（工具界面不做营销页）。
+   颜色一律 var(--ub-*)，深色只靠令牌切换，不写页面级深色值。
+   选择器以 .ub-admin.ub-page 开头，权重高于各页 scoped 布局类，
+   使旧 scoped 的近似色值/小触控尺寸不回渗；布局差异仍归 scoped。
+   ============================================================ */
+
+.ub-admin.ub-page {
+  max-width: var(--ub-page-max);
+  padding: 0 clamp(16px, 2.6vw, 32px) var(--ub-space-10);
+  font-size: 14px;
+  line-height: 1.55;
+}
+/* 内层 .page 是旧结构的内容容器：宽度/边距归本层，避免双重留白。
+   根元素本身带 .page 的页面（operations/schools）保留 ub-page 边距。 */
+.ub-admin.ub-page .page {
+  width: 100%;
+  max-width: none;
+  margin-inline: auto;
+  padding: var(--ub-space-5) 0 0;
+}
+.ub-admin.ub-page.page {
+  padding-top: var(--ub-space-5);
+}
+.ub-admin.ub-page *,
+.ub-admin.ub-page *::before,
+.ub-admin.ub-page *::after {
+  box-sizing: border-box;
+}
+.ub-admin.ub-page :is(div, section, article, li, td, th, label, form, fieldset) {
+  min-width: 0;
+}
+.ub-admin.ub-page img {
+  max-width: 100%;
+}
+.ub-admin.ub-page :is(h1, h2, h3, h4) {
+  color: var(--ub-ink);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+}
+.ub-admin.ub-page :is(.intro, .head, .school-head, .ai-heading) :is(h1, h2) {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: var(--ub-leading-tight);
+  letter-spacing: var(--ub-tracking-display);
+}
+.ub-admin.ub-page .intro p,
+.ub-admin.ub-page .head p,
+.ub-admin.ub-page .school-title p {
+  color: var(--ub-sub);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-normal);
+}
+.ub-admin.ub-page :is(.hint, .fine, .muted, .meta, .desc, .card-desc, .ai-note, .ai-footnote) {
+  color: var(--ub-faint);
+  font-size: var(--ub-text-caption);
+  line-height: var(--ub-leading-normal);
+}
+.ub-admin.ub-page a {
+  color: var(--ub-link);
+}
+.ub-admin.ub-page :is(.tnum, .ov-n, .metric strong, .money-grid b, .queue strong) {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* ---------- 顶栏（返回 / 标题 / 刷新） ---------- */
+.ub-admin.ub-page .nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--ub-space-2);
+  min-height: 60px;
+  margin-inline: calc(-1 * clamp(16px, 2.6vw, 32px));
+  padding: var(--ub-space-2) clamp(16px, 2.6vw, 32px);
+  background: var(--ub-canvas);
+  border-bottom: 1px solid var(--ub-hairline);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ub-admin.ub-page .nav-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--ub-ink);
+  font-size: var(--ub-text-md);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.ub-admin.ub-page :is(.back, .icon, .back-btn).ub-icon-btn {
+  flex-shrink: 0;
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  min-width: var(--ub-touch-min);
+  min-height: var(--ub-touch-min);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ub-admin.ub-page :is(.back, .icon, .back-btn).ub-icon-btn:hover:not(:disabled) {
+    background: var(--ub-blue-soft);
+    border-color: var(--ub-border-strong);
+    color: var(--ub-link);
+  }
+}
+
+/* ---------- 卡片 / 区块 / 指标 ---------- */
+.ub-admin.ub-page .ub-card {
+  padding: 18px;
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  border-radius: 18px;
+  box-shadow: var(--ub-shadow-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ub-admin.ub-page :is(.section-title, .form-title, .card-head, .ai-section-head) {
+  color: var(--ub-ink);
+  font-size: var(--ub-text-md);
+  font-weight: var(--ub-weight-heading);
+  line-height: var(--ub-leading-snug);
+}
+.ub-admin.ub-page :is(.ov, .metric, .stat, .queue, .money-grid > div, .ai-metrics > div) {
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-lg);
+  box-shadow: var(--ub-shadow-card);
+  color: var(--ub-ink);
+}
+.ub-admin.ub-page :is(.ov-n, .metric strong) {
+  font-size: 24px;
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: -0.03em;
+  color: var(--ub-ink);
+}
+.ub-admin.ub-page :is(.ov-l, .metric span, .stat span) {
+  color: var(--ub-faint);
+  font-size: var(--ub-text-caption);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ub-admin.ub-page :is(button.queue, a.queue, .event):hover {
+    border-color: var(--ub-border-strong);
+    background: var(--ub-blue-soft);
+  }
+}
+.ub-admin.ub-page .queue.urgent {
+  border-color: var(--ub-warning);
+  background: var(--ub-warning-soft);
+}
+
+/* ---------- 按钮：触控 ≥44px、焦点可见 ---------- */
+.ub-admin.ub-page :is(button, [role='button']) {
+  font: inherit;
+  min-height: var(--ub-touch-min);
+}
+.ub-admin.ub-page .ub-btn {
+  min-height: var(--ub-btn-h);
+  border-radius: var(--ub-radius-md);
+  font-size: 14px;
+}
+.ub-admin.ub-page .ub-btn--sm {
+  min-height: var(--ub-touch-min);
+  font-size: var(--ub-text-sm);
+}
+.ub-admin.ub-page .ub-btn--primary,
+.ub-admin.ub-page .primary.ub-btn {
+  background: var(--ub-blue);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: var(--ub-shadow-primary);
+}
+.ub-admin.ub-page .ub-btn--danger {
+  background: var(--ub-danger);
+  border-color: transparent;
+  color: var(--ub-surface);
+}
+.ub-admin.ub-page .ub-btn--danger-ghost,
+.ub-admin.ub-page .danger.ub-btn {
+  background: var(--ub-danger-soft);
+  border-color: transparent;
+  color: var(--ub-danger);
+}
+.ub-admin.ub-page .ghost.ub-btn {
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-border);
+  color: var(--ub-ink);
+}
+.ub-admin.ub-page :is(.mini, .item-actions button, .row-actions button, .req-actions button) {
+  min-width: var(--ub-touch-min);
+  min-height: var(--ub-touch-min);
+  border-radius: var(--ub-radius-sm);
+  cursor: pointer;
+}
+.ub-admin.ub-page :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+.ub-admin.ub-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+/* 深色下 --ub-blue 是提亮的文字蓝，蓝底按钮改用 blue-deep 保对比 */
+@media (prefers-color-scheme: dark) {
+  .ub-admin.ub-page .ub-btn--primary,
+  .ub-admin.ub-page .primary.ub-btn,
+  .ub-admin.ub-page .ub-pill.is-active,
+  .ub-admin.ub-page .ub-pill.active {
+    background: var(--ub-blue-deep);
+  }
+}
+[data-theme='dark'] .ub-admin.ub-page .ub-btn--primary,
+[data-theme='dark'] .ub-admin.ub-page .primary.ub-btn,
+[data-theme='dark'] .ub-admin.ub-page .ub-pill.is-active,
+[data-theme='dark'] .ub-admin.ub-page .ub-pill.active {
+  background: var(--ub-blue-deep);
+}
+
+/* ---------- 表单 ---------- */
+.ub-admin.ub-page label {
+  color: var(--ub-sub);
+  font-size: var(--ub-text-sm);
+  font-weight: var(--ub-weight-medium);
+}
+.ub-admin.ub-page .ub-label,
+.ub-admin.ub-page :is(.f-label, .field-label) {
+  color: var(--ub-ink);
+  font-size: var(--ub-text-sm);
+  font-weight: var(--ub-weight-semibold);
+}
+.ub-admin.ub-page
+  :is(
+    input:not(
+        [type='checkbox'],
+        [type='radio'],
+        [type='color'],
+        [type='range'],
+        [type='file'],
+        [type='hidden']
+      ),
+    select,
+    textarea
+  ) {
+  min-height: var(--ub-touch-min);
+  padding: 8px 12px;
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+  background: var(--ub-field);
+  color: var(--ub-ink);
+  font: inherit;
+  font-size: var(--ub-text-md); /* 16px 防 iOS 聚焦放大（规范 §3） */
+  line-height: var(--ub-leading-snug);
+  max-width: 100%;
+}
+.ub-admin.ub-page textarea {
+  line-height: var(--ub-leading-normal);
+  resize: vertical;
+}
+.ub-admin.ub-page
+  :is(input, select, textarea):focus {
+  border-color: var(--ub-focus);
+  box-shadow: var(--ub-focus-ring);
+  outline: none;
+}
+.ub-admin.ub-page :is(input, textarea)::placeholder {
+  color: var(--ub-faint);
+}
+.ub-admin.ub-page :is(input[type='checkbox'], input[type='radio']) {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--ub-blue);
+  cursor: pointer;
+}
+.ub-admin.ub-page input[type='color'] {
+  min-width: var(--ub-touch-min);
+  min-height: var(--ub-touch-min);
+  padding: 4px;
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+  background: var(--ub-field);
+  cursor: pointer;
+}
+.ub-admin.ub-page :is(.contact-chip, .check, .switch, .ai-checkbox, .feedback-check) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ub-space-2);
+  min-height: var(--ub-touch-min);
+  cursor: pointer;
+}
+.ub-admin.ub-page .contact-chip {
+  padding: 0 var(--ub-space-3);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-pill);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
+  font-size: var(--ub-text-sm);
+}
+.ub-admin.ub-page .contact-chip:has(input:checked) {
+  background: var(--ub-blue-soft);
+  border-color: var(--ub-border-strong);
+  color: var(--ub-link);
+  font-weight: var(--ub-weight-semibold);
+}
+
+/* ---------- 筛选 / 页签 / 分段 ---------- */
+.ub-admin.ub-page
+  :is(.toolbar, .feedback-toolbar, .ai-filters, .admin-list-tools, .pill-row, .chips, .checks) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ub-space-2);
+}
+.ub-admin.ub-page .ub-pill.active {
+  background: var(--ub-blue);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: var(--ub-shadow-primary);
+}
+.ub-admin.ub-page :is(.tabs, .seg, .ai-nav) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ub-hairline);
+  border-radius: 13px;
+  background: var(--ub-field-soft);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+.ub-admin.ub-page :is(.tabs, .seg, .ai-nav) > button {
+  min-height: var(--ub-touch-min);
+  padding: 0 var(--ub-space-4);
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ub-sub);
+  font-size: var(--ub-text-sm);
+  font-weight: var(--ub-weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ub-admin.ub-page :is(.tabs, .seg) > button:is(.active, .is-active, [aria-selected='true']),
+.ub-admin.ub-page .ai-nav > button[aria-current] {
+  background: var(--ub-surface);
+  color: var(--ub-link);
+  font-weight: var(--ub-weight-heading);
+  box-shadow: 0 2px 7px rgba(36, 57, 82, 0.07);
+}
+.ub-admin.ub-page :is(.admin-subnav, .subnav) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ub-space-2);
+}
+
+/* ---------- 表格 ---------- */
+.ub-admin.ub-page :is(.ai-table-wrap, .table-wrap, .table-scroll) {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-lg);
+  background: var(--ub-surface);
+  box-shadow: var(--ub-shadow-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ub-admin.ub-page table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ub-ink);
+  font-size: var(--ub-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.ub-admin.ub-page :is(th, td) {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ub-hairline);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.ub-admin.ub-page th {
+  background: var(--ub-field-soft);
+  color: var(--ub-sub);
+  font-size: var(--ub-text-caption);
+  font-weight: var(--ub-weight-semibold);
+  white-space: nowrap;
+}
+.ub-admin.ub-page tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ub-admin.ub-page tbody tr:hover {
+    background: var(--ub-blue-soft);
+  }
+}
+.ub-admin.ub-page tbody tr:focus-within {
+  background: var(--ub-blue-soft);
+}
+
+/* ---------- 分页 ---------- */
+.ub-admin.ub-page :is(.ai-pager, .admin-pagination, .feedback-pagination, .pager, .pagination) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ub-space-2);
+  color: var(--ub-sub);
+  font-size: var(--ub-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.ub-admin.ub-page
+  :is(.ai-pager, .admin-pagination, .feedback-pagination, .pager, .pagination)
+  button {
+  min-width: var(--ub-touch-min);
+  min-height: var(--ub-touch-min);
+  padding: 0 var(--ub-space-3);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-sm);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  cursor: pointer;
+}
+.ub-admin.ub-page
+  :is(.ai-pager, .admin-pagination, .feedback-pagination, .pager, .pagination)
+  button:is(.active, [aria-current='page']) {
+  background: var(--ub-blue-soft);
+  border-color: var(--ub-border-strong);
+  color: var(--ub-link);
+  font-weight: var(--ub-weight-heading);
+}
+
+/* ---------- 标签 / 状态 / 提示 / 空状态 ---------- */
+.ub-admin.ub-page .ub-tag {
+  font-size: var(--ub-text-caption);
+}
+.ub-admin.ub-page .ub-tag:is(.ok, .st-sent, .tag-used, .published) {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
+}
+.ub-admin.ub-page .ub-tag:is(.bad, .st-failed) {
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
+}
+.ub-admin.ub-page .ub-tag:is(.st-pending, .warn) {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
+}
+.ub-admin.ub-page .ub-tag.tag-vip {
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
+}
+.ub-admin.ub-page :is(.ai-notice, .ai-error, .notice, .err) {
+  border-radius: var(--ub-radius-lg);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-normal);
+}
+.ub-admin.ub-page .ai-notice {
+  padding: var(--ub-space-3) var(--ub-space-4);
+  background: var(--ub-info-soft);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+}
+.ub-admin.ub-page :is(.ai-error, .err) {
+  color: var(--ub-danger);
+}
+.ub-admin.ub-page .ub-empty {
+  padding: var(--ub-space-8) var(--ub-space-4);
+  color: var(--ub-faint);
+  font-size: var(--ub-text-sm);
+  text-align: center;
+}
+.ub-admin.ub-page :is(.ai-empty, .empty-state) {
+  color: var(--ub-faint);
+  font-size: var(--ub-text-sm);
+  text-align: center;
+}
+.ub-admin.ub-page :is(.ai-quota-meter, .meter, .progress) {
+  height: 8px;
+  border-radius: var(--ub-radius-pill);
+  background: var(--ub-surface-soft);
+  overflow: hidden;
+}
+.ub-admin.ub-page :is(.ai-quota-fill, .meter > i, .progress > i) {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ub-blue-deep), var(--ub-blue-bright));
+}
+
+/* ---------- 弹窗 / 抽屉 ---------- */
+.ub-admin.ub-page :is(.sheet, .modal, .dialog-card) {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  box-shadow: var(--ub-shadow-raised);
+}
+.ub-admin.ub-page .sheet-title {
+  color: var(--ub-ink);
+  font-size: var(--ub-text-lg);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+}
+dialog.ai-dialog {
+  max-width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  padding: var(--ub-space-6);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-xl);
+  box-shadow: var(--ub-shadow-raised);
+  font-family: var(--ub-font-sans);
+}
+dialog.ai-dialog::backdrop {
+  background: rgba(16, 20, 27, 0.45);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+dialog.ai-dialog h2 {
+  margin: 0;
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+}
+.ub-admin.ub-page :is(.ai-dialog-actions, .form-actions, .actions, .end, .row-actions, .btn-row) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ub-space-2);
+}
+
+/* ---------- 列表行 ---------- */
+.ub-admin.ub-page
+  :is(.member-row, .invite-row, .ann-row, .email-row, .ticket-row, .log-row, .diag-row, .report-row, .revision-row) {
+  border-bottom: 1px solid var(--ub-hairline);
+  color: var(--ub-ink);
+}
+.ub-admin.ub-page :is(.member-main, .invite-main, .req-user) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 窄屏：单列、不溢出 ---------- */
+@media (max-width: 720px) {
+  .ub-admin.ub-page {
+    padding-inline: var(--ub-space-4);
+    padding-bottom: var(--ub-space-8);
+  }
+  .ub-admin.ub-page .nav {
+    margin-inline: calc(-1 * var(--ub-space-4));
+    padding-inline: var(--ub-space-4);
+  }
+  .ub-admin.ub-page .ub-card {
+    padding: var(--ub-space-4);
+    border-radius: var(--ub-radius-lg);
+  }
+  .ub-admin.ub-page
+    :is(.grid, .grid2, .form-grid, .field-grid, .field-group, .ai-form, .ai-rate-fields) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .ub-admin.ub-page :is(.tabs, .seg, .ai-nav) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    max-width: 100%;
+  }
+  .ub-admin.ub-page table {
+    display: block;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+  .ub-admin.ub-page :is(.ai-table-wrap, .table-wrap, .table-scroll) table {
+    display: table;
+  }
+  .ub-admin.ub-page :is(.toolbar, .feedback-toolbar, .ai-filters) > * {
+    flex: 1 1 min(160px, 100%);
+  }
+  .ub-admin.ub-page :is(.ai-dialog-actions, .form-actions) > .ub-btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- 减少动态效果 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ub-admin.ub-page *,
+  .ub-admin.ub-page *::before,
+  .ub-admin.ub-page *::after,
+  dialog.ai-dialog,
+  dialog.ai-dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .ub-admin.ub-page :is(.ub-btn, .ub-icon-btn, .ub-pill, .ub-card--interactive):hover {
+    transform: none;
+  }
+}

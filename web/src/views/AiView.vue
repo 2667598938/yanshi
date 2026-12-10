@@ -1961,6 +1961,12 @@ async function importTasks() {
 
       <div ref="scrollEl" class="chat-scroll" @scroll.passive="onScroll">
         <div v-if="blocked && !messages.length" class="ai-guide">
+          <UnboundFluidVisual
+            :mode="0"
+            :particle-state="blocked === 'loading' ? 'loading' : 'blocked'"
+            :dark="darkTheme"
+            :muted="blocked !== 'loading'"
+          />
           <p v-if="blocked === 'loading'" role="status">正在连接 AI 服务…</p>
           <div v-else-if="blocked === 'platform'">
             <p>{{ platformStatus }}</p>
@@ -2030,7 +2036,11 @@ async function importTasks() {
         </div>
 
         <div v-if="!messages.length && !blocked && !loadingConversation" class="chat-empty">
-          <UnboundFluidVisual :mode="attachments.some(row => row.uploading) ? 6 : transcribing ? 11 : 0" />
+          <UnboundFluidVisual
+            :mode="attachments.some(row => row.uploading) ? 6 : transcribing ? 11 : 0"
+            :particle-state="attachments.some(row => row.uploading) ? 'uploading' : transcribing ? 'voice' : visualState === 'listening' ? 'listening' : 'idle'"
+            :dark="darkTheme"
+          />
           <h2 class="empty-title">今天想先解决什么？</h2>
           <p class="empty-desc">{{ welcome }}</p>
           <div v-if="platform" class="empty-capabilities" aria-label="当前可用能力">
@@ -2304,11 +2314,11 @@ async function importTasks() {
           </div>
         </div>
         <div v-if="visualState === 'thinking'" class="thinking-row" role="status">
-          <UnboundFluidVisual :mode="documentPending ? 7 : 2" compact />
+          <UnboundFluidVisual :mode="documentPending ? 7 : 2" :particle-state="documentPending ? 'document' : 'thinking'" :dark="darkTheme" compact />
           {{ documentPending ? '正在处理文档请求…' : '正在整理思路…' }}
         </div>
         <div v-else-if="visualState === 'delivering' && sending" class="thinking-row" role="status">
-          <UnboundFluidVisual :mode="16" compact />正在输出回答…
+          <UnboundFluidVisual :mode="16" particle-state="streaming" :dark="darkTheme" compact />正在输出回答…
         </div>
       </div>
 

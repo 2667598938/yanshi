@@ -1,7 +1,8 @@
 <script setup>
+import './admin-unbound.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, ImagePlus, Pencil, Plus, Power, Trash2 } from 'lucide-vue-next'
+import { ArrowLeft, ImagePlus, Pencil, Plus, Power } from 'lucide-vue-next'
 import { adminCommerceApi, attachmentApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
@@ -129,6 +130,18 @@ async function save() {
   }
 }
 
+// 后端无硬删除：DELETE 只是停用（set_contact_active false），
+// 已停用项的原垃圾桶按钮无 handler；改为接 PATCH 重新启用。
+async function enable(item) {
+  try {
+    await adminCommerceApi.updateContact(item.id, { active: true })
+    toast('已重新启用')
+    await load()
+  } catch (e) {
+    toast(e.message)
+  }
+}
+
 async function disable(item) {
   try {
     await adminCommerceApi.disableContact(item.id)
@@ -154,15 +167,15 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="ub-studio">
+  <div class="ub-studio ub-page ub-admin">
     <div class="nav">
-      <button class="back" @click="router.push('/admin/commerce')"><ArrowLeft :size="20" /></button>
+      <button class="back ub-icon-btn" @click="router.push('/admin/commerce')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">运营联系方式</div>
-      <button class="back" @click="openCreate"><Plus :size="19" /></button>
+      <button class="back ub-icon-btn" @click="openCreate"><Plus :size="19" /></button>
     </div>
 
     <div class="page">
-      <div v-if="editing !== null" class="card form-card">
+      <div v-if="editing !== null" class="ub-card form-card">
         <div class="form-title">{{ isEditing ? '编辑联系方式' : '新增联系方式' }}</div>
         <div class="grid">
           <label>名称<input v-model="form.name" maxlength="80" placeholder="官方微信客服" /></label>
@@ -215,9 +228,9 @@ onMounted(load)
         </div>
         <label class="full">说明<textarea v-model="form.note" rows="2" maxlength="500" /></label>
         <div class="full">
-          <span class="field-label">展示位置</span>
+          <span class="field-label ub-label">展示位置</span>
           <div class="chips">
-            <label v-for="[value, label] in PLACEMENTS" :key="value" class="chip">
+            <label v-for="[value, label] in PLACEMENTS" :key="value" class="contact-chip">
               <input v-model="form.placements" type="checkbox" :value="value" />{{ label }}
             </label>
           </div>
@@ -225,7 +238,7 @@ onMounted(load)
         <div class="qr-edit">
           <BlobImage v-if="form.qr_key" :src="form.qr_key" class="qr-preview" alt="二维码" />
           <div>
-            <button class="ghost" :disabled="uploading" @click="qrInput?.click()">
+            <button class="ghost ub-btn ub-btn--ghost" :disabled="uploading" @click="qrInput?.click()">
               <ImagePlus :size="15" />{{ uploading ? '上传中…' : '上传二维码' }}
             </button>
             <p class="hint">图片会转为 JPEG 并存入私有附件，用户端通过鉴权接口查看。</p>
@@ -234,20 +247,20 @@ onMounted(load)
         </div>
         <label class="switch"><input v-model="form.active" type="checkbox" />启用展示</label>
         <div class="form-actions">
-          <button class="ghost" @click="close">取消</button>
-          <button class="primary" :disabled="saving" @click="save">
+          <button class="ghost ub-btn ub-btn--ghost" @click="close">取消</button>
+          <button class="primary ub-btn ub-btn--primary" :disabled="saving" @click="save">
             {{ saving ? '保存中…' : '保存' }}
           </button>
         </div>
       </div>
 
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!contacts.length" class="empty">还没有配置联系方式</div>
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="!contacts.length" class="ub-empty">还没有配置联系方式</div>
       <div v-else class="list">
         <div
           v-for="item in contacts"
           :key="item.id"
-          class="card item"
+          class="ub-card item"
           :class="{ off: !item.active }"
         >
           <div class="item-head">
@@ -256,11 +269,11 @@ onMounted(load)
               <em>{{ item.active ? '展示中' : '已停用' }}</em>
             </div>
             <div class="item-actions">
-              <button title="编辑" @click="openEdit(item)"><Pencil :size="15" /></button>
-              <button v-if="item.active" title="停用" @click="disable(item)">
+              <button title="编辑" aria-label="编辑" @click="openEdit(item)"><Pencil :size="15" /></button>
+              <button v-if="item.active" title="停用" aria-label="停用" @click="disable(item)">
                 <Power :size="15" />
               </button>
-              <button v-else title="已停用"><Trash2 :size="15" /></button>
+              <button v-else title="重新启用" aria-label="重新启用" @click="enable(item)"><Power :size="15" /></button>
             </div>
           </div>
           <div class="item-line">{{ item.channel }} · {{ item.account || '未填写账号' }}</div>
@@ -287,8 +300,8 @@ onMounted(load)
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  background: var(--bg, #fff);
-  border-bottom: 1px solid var(--line, #eee);
+  background: var(--ub-canvas);
+  border-bottom: 1px solid var(--ub-border);
 }
 .back {
   border: none;
@@ -302,9 +315,9 @@ onMounted(load)
 .nav-title {
   font-weight: 600;
 }
-.card {
-  border: 1px solid var(--line, #eee);
-  background: var(--card, #fff);
+.ub-card {
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
   border-radius: 14px;
   padding: 14px;
   margin-top: 14px;
@@ -326,17 +339,17 @@ label {
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
-  color: var(--muted, #666);
+  color: var(--ub-sub);
 }
 input,
 select,
 textarea {
-  border: 1px solid var(--line, #ddd);
+  border: 1px solid var(--ub-border);
   border-radius: 8px;
   padding: 8px;
   font: inherit;
-  background: var(--bg, #fff);
-  color: var(--text, #111);
+  background: var(--ub-canvas);
+  color: var(--ub-ink);
   box-sizing: border-box;
   width: 100%;
 }
@@ -345,7 +358,7 @@ textarea {
 }
 .field-label {
   font-size: 12px;
-  color: var(--muted, #666);
+  color: var(--ub-sub);
 }
 .chips {
   display: flex;
@@ -353,16 +366,16 @@ textarea {
   gap: 7px;
   margin-top: 6px;
 }
-.chip {
+.contact-chip {
   flex-direction: row;
   align-items: center;
   gap: 4px;
-  border: 1px solid var(--line, #ddd);
+  border: 1px solid var(--ub-border);
   border-radius: 999px;
   padding: 3px 9px;
   font-size: 12px;
 }
-.chip input {
+.contact-chip input {
   width: auto;
 }
 .qr-edit {
@@ -376,7 +389,7 @@ textarea {
   width: 88px;
   height: 88px;
   object-fit: contain;
-  border: 1px solid var(--line, #eee);
+  border: 1px solid var(--ub-border);
   border-radius: 8px;
 }
 .qr-thumb {
@@ -384,7 +397,7 @@ textarea {
 }
 .hint {
   font-size: 11px;
-  color: var(--muted, #777);
+  color: var(--ub-sub);
 }
 .switch {
   flex-direction: row;
@@ -409,21 +422,21 @@ textarea {
   border: 1px solid transparent;
 }
 .primary {
-  background: var(--accent, #7c3aed);
+  background: var(--ub-blue);
   color: #fff;
 }
 .ghost {
   background: transparent;
-  border-color: var(--line, #ddd);
-  color: var(--text, #333);
+  border-color: var(--ub-border);
+  color: var(--ub-ink);
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
-.empty {
+.ub-empty {
   padding: 50px 0;
   text-align: center;
-  color: var(--muted, #777);
+  color: var(--ub-sub);
 }
 .list {
   display: grid;
@@ -443,17 +456,17 @@ textarea {
   font-style: normal;
   font-size: 11px;
   margin-left: 6px;
-  color: #047857;
+  color: var(--ub-success);
 }
 .item.off .item-head em {
-  color: #777;
+  color: var(--ub-sub);
 }
 .item-actions {
   display: flex;
   gap: 4px;
 }
 .item-actions button {
-  border: 1px solid var(--line, #eee);
+  border: 1px solid var(--ub-border);
   background: transparent;
   border-radius: 7px;
   width: 28px;
@@ -468,11 +481,11 @@ textarea {
   word-break: break-all;
 }
 .muted {
-  color: var(--muted, #666);
+  color: var(--ub-sub);
 }
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .form-card{padding:18px;}.ub-studio .qr-edit{gap:10px;flex-wrap:wrap;}.ub-studio .qr-preview,.ub-studio .qr-thumb{border:1px solid var(--line);border-radius:10px;}.ub-studio .item{border:1px solid var(--line);border-radius:13px;}.ub-studio .item-head,.ub-studio .item-actions,.ub-studio .form-actions{gap:8px;flex-wrap:wrap;}.ub-studio .item-line{overflow-wrap:anywhere;}
+.ub-studio{min-width:0;}.ub-studio .ub-card{border:1px solid var(--ub-border);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ub-blue);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.ub-btn--primary,.ub-btn--secondary){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .ub-card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .form-card{padding:18px;}.ub-studio .qr-edit{gap:10px;flex-wrap:wrap;}.ub-studio .qr-preview,.ub-studio .qr-thumb{border:1px solid var(--ub-border);border-radius:10px;}.ub-studio .item{border:1px solid var(--ub-border);border-radius:13px;}.ub-studio .item-head,.ub-studio .item-actions,.ub-studio .form-actions{gap:8px;flex-wrap:wrap;}.ub-studio .item-line{overflow-wrap:anywhere;}
 </style>

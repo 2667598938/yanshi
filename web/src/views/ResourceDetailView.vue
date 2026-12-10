@@ -94,26 +94,26 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="ub-r2">
+  <div class="b-root">
     <CopyFallback v-model="manualCopy" />
-    <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">资料详情</div>
-      <div v-if="row?.can_edit || row?.can_delete" class="nav-actions">
-        <button v-if="row.can_edit" class="mini" @click="edit"><Pencil :size="16" /></button>
-        <button v-if="row.can_delete" class="mini danger" @click="remove">
+    <div class="b-nav">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <div class="b-nav-title">资料详情</div>
+      <div v-if="row?.can_edit || row?.can_delete" class="b-nav-actions">
+        <button v-if="row.can_edit" class="ub-icon-btn" @click="edit"><Pencil :size="16" /></button>
+        <button v-if="row.can_delete" class="ub-icon-btn b-danger" @click="remove">
           <Trash2 :size="16" />
         </button>
       </div>
     </div>
 
-    <div class="page">
-      <div v-if="loading" class="empty">读取中…</div>
+    <div class="ub-page ub-page--narrow b-page">
+      <div v-if="loading" class="ub-empty">读取中…</div>
       <template v-else-if="row">
-        <div class="card">
+        <div class="ub-card">
           <div class="head">
-            <span v-if="row.category" class="cat">{{ row.category }}</span>
-            <span v-if="row.is_premium" class="premium-badge">精品</span>
+            <span v-if="row.category" class="ub-tag ub-tag--blue">{{ row.category }}</span>
+            <span v-if="row.is_premium" class="ub-tag ub-tag--warning">精品</span>
             <h1>{{ row.title }}</h1>
             <div class="meta">
               {{ row.owner?.nickname || '研友' }} · {{ fmtDate(row.created_at) }}
@@ -138,9 +138,9 @@ onMounted(load)
                   {{ row.premium_hint || 'VIP 或经资料权限审批授权可查看完整链接与提取码' }}
                 </div>
               </div>
-              <button class="btn btn-accent btn-sm" @click="router.push('/vip')">开通 VIP</button>
+              <button class="ub-btn ub-btn--primary ub-btn--sm" @click="router.push('/vip')">开通 VIP</button>
               <button
-                class="btn btn-outline btn-sm"
+                class="ub-btn ub-btn--secondary ub-btn--sm"
                 @click="router.push('/requests?feature=materials')"
               >
                 申请查看
@@ -151,25 +151,25 @@ onMounted(load)
                 <div class="link-url">{{ row.url }}</div>
                 <div v-if="row.code" class="link-code">提取码：{{ row.code }}</div>
               </div>
-              <button class="mini" title="复制链接" @click="copy(row.url, '链接')">
+              <button class="ub-icon-btn" title="复制链接" @click="copy(row.url, '链接')">
                 <Copy :size="16" />
               </button>
-              <a class="mini" :href="row.url" target="_blank" rel="noopener" title="打开"
+              <a class="ub-icon-btn" :href="row.url" target="_blank" rel="noopener" title="打开"
                 ><ExternalLink :size="16"
               /></a>
             </template>
           </div>
 
-          <button v-if="!row.masked && row.code" class="code-btn" @click="copy(row.code, '提取码')">
+          <button v-if="!row.masked && row.code" class="ub-btn ub-btn--secondary ub-btn--sm b-code-btn" @click="copy(row.code, '提取码')">
             <KeyRound :size="14" />复制提取码
           </button>
         </div>
 
         <div class="action-row">
-          <button class="act" :class="{ on: row.liked }" @click="toggleLike">
+          <button class="ub-btn ub-btn--secondary b-act" :class="{ on: row.liked }" @click="toggleLike">
             <Heart :size="18" :class="{ fill: row.liked }" />{{ row.like_count }}
           </button>
-          <button class="act" :class="{ on: row.favorited }" @click="toggleFav">
+          <button class="ub-btn ub-btn--secondary b-act" :class="{ on: row.favorited }" @click="toggleFav">
             <Star :size="18" :class="{ fill: row.favorited }" />{{
               row.favorited ? '已收藏' : '收藏'
             }}
@@ -181,161 +181,112 @@ onMounted(load)
 </template>
 
 <style scoped>
-.back {
-  border: none;
-  background: #fff;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sub);
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
-}
-.nav-actions {
+.b-nav-actions {
   margin-left: auto;
   display: flex;
   gap: 6px;
 }
-.mini {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--sub);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-.mini.danger {
-  color: var(--red);
+.ub-icon-btn.b-danger {
+  color: var(--ub-danger);
 }
 .head h1 {
   margin: 6px 0 0;
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 650;
   line-height: 1.4;
-}
-.cat {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--primary);
-  background: #eef4fb;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-.premium-badge {
-  font-size: 12px;
-  font-weight: 700;
-  color: #b45309;
-  background: #fff3df;
-  padding: 2px 8px;
-  border-radius: 999px;
 }
 .meta {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 6px;
 }
 .intro {
   margin-top: 14px;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   line-height: 1.75;
 }
 .link-note {
   margin-top: 14px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .link-box {
   margin-top: 16px;
   display: flex;
   align-items: center;
   gap: 10px;
-  border-radius: 12px;
-  background: #f7f9fc;
+  border: 1px solid var(--ub-hairline);
+  border-radius: var(--ub-radius-lg);
+  background: var(--ub-canvas);
   padding: 13px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .link-box.masked {
-  background: #fff7f3;
-  color: var(--tomato-deep);
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
-.mask-main,
+.b-mask-main,
 .link-main {
   flex: 1;
   min-width: 0;
 }
-.mask-url {
+.b-mask-url {
   font-size: 14px;
   word-break: break-all;
 }
-.mask-tip {
+.b-mask-tip {
   font-size: 12px;
   margin-top: 3px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .link-url {
   font-size: 14px;
   word-break: break-all;
-  color: var(--ink);
+  color: var(--ub-ink);
 }
 .link-code {
   font-size: 14px;
   margin-top: 5px;
-  color: var(--primary);
-  font-weight: 700;
+  color: var(--ub-blue);
+  font-weight: 650;
 }
-.code-btn {
-  margin-top: 10px;
-  border: none;
-  background: #eef4fb;
-  color: var(--primary);
-  border-radius: 9px;
-  padding: 9px 12px;
-  font-size: 14px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-}
+.b-code-btn { margin-top: var(--ub-space-3); }
 .action-row {
   display: flex;
   gap: 10px;
   margin-top: 14px;
 }
-.act {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--sub);
-  border-radius: 13px;
-  padding: 13px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.act.on {
-  color: var(--accent-deep);
-  border-color: #ffd88a;
-  background: #fff8ea;
+.b-act { flex: 1; }
+.b-act.on {
+  color: var(--ub-warning);
+  border-color: var(--ub-warning);
+  background: var(--ub-warning-soft);
 }
 .fill {
   fill: currentColor;
 }
-</style>
 
-<style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .intro{line-height:1.8;overflow-wrap:anywhere;}.ub-r2 .link-box{border:1px solid var(--line);border-radius:14px;}.ub-r2 :is(.link-main,.link-url,.mask-url){min-width:0;overflow-wrap:anywhere;}.ub-r2 .action-row{gap:8px;flex-wrap:wrap;}.ub-r2 :is(.act,.code-btn){min-height:40px;}.ub-r2 .head{gap:8px;flex-wrap:wrap;}
+/* Unbound B组：页面骨架（规范 §7）——布局差异留本地，颜色/圆角/阴影只引令牌 */
+.b-root{background:var(--ub-canvas);color:var(--ub-ink);font-family:var(--ub-font-sans);min-height:100%;}
+.b-nav{display:flex;align-items:center;gap:var(--ub-space-3);max-width:1160px;margin-inline:auto;padding:var(--ub-space-5) var(--ub-page-pad) 0;box-sizing:border-box;}
+.b-nav-title{flex:1;min-width:0;font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);line-height:var(--ub-leading-tight);color:var(--ub-ink);overflow-wrap:anywhere;}
+.b-nav-sub{font-size:var(--ub-text-sm);color:var(--ub-faint);margin-top:2px;}
+.b-nav-actions{display:flex;gap:var(--ub-space-2);}
+.b-page{padding-top:var(--ub-space-4);padding-bottom:calc(var(--tabbar-h,0px) + var(--ub-space-8));}
+.b-mt8{margin-top:var(--ub-space-2);}
+.b-mt16{margin-top:var(--ub-space-4);}
+.b-section-title{margin:var(--ub-space-6) 0 var(--ub-space-3);}
+.b-danger{color:var(--ub-danger);}
+.b-mask{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center;background:rgba(23,38,60,.44);padding:var(--ub-space-4);box-sizing:border-box;}
+.b-sheet{box-sizing:border-box;width:100%;max-width:560px;max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--ub-surface);color:var(--ub-ink);border:1px solid var(--ub-border);border-radius:var(--ub-radius-2xl);box-shadow:var(--ub-shadow-raised);padding:var(--ub-space-6);animation:ub-b-sheet-in var(--ub-duration-control) var(--ub-ease-control) both;}
+.b-sheet-title{font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);margin-bottom:var(--ub-space-4);}
+.b-sheet-tip{color:var(--ub-sub);font-size:var(--ub-text-sm);line-height:var(--ub-leading-normal);}
+.b-sheet-foot{display:flex;gap:var(--ub-space-3);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--ub-space-5);}
+@keyframes ub-b-sheet-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.b-root :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ub-focus);outline-offset:3px;}
+.b-root :is(button,a,[role='button']){-webkit-tap-highlight-color:transparent;}
+.b-root input[type='checkbox'],.b-root input[type='radio']{width:20px;height:20px;accent-color:var(--ub-blue);flex-shrink:0;}
+@media (max-width:720px){.b-nav{padding-inline:var(--ub-space-4);}.b-sheet{padding:var(--ub-space-5);border-radius:var(--ub-radius-xl);}}
+@media (prefers-reduced-motion:reduce){.b-root :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 </style>

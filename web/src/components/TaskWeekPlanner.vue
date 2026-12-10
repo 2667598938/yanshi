@@ -434,7 +434,7 @@ function dropTask(event, day) {
             移回待排
           </button>
           <button type="button" :disabled="busy" @click="dateDialog.close()">取消</button>
-          <button type="submit" class="btn btn-primary" :disabled="busy">
+          <button type="submit" class="ub-btn ub-btn--primary" :disabled="busy">
             {{ deadlineWarning ? '确认排期' : '保存排期' }}
           </button>
         </div>
@@ -477,7 +477,7 @@ function dropTask(event, day) {
 .schedule-action,
 .schedule-add,
 .task-state,
-.schedule-dialog-actions button:not(.btn) {
+.schedule-dialog-actions button:not(.ub-btn) {
   min-width: 44px;
   min-height: 44px;
   display: inline-flex;
@@ -806,7 +806,7 @@ function dropTask(event, day) {
     color: var(--ink);
     color-scheme: dark;
   }
-  .schedule-dialog-actions .btn-primary {
+  .schedule-dialog-actions .ub-btn--primary {
     background: #514db5;
     color: #fff;
   }

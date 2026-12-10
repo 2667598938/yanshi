@@ -127,7 +127,7 @@ const actStats = computed(() => {
   const totalSeconds = Object.values(secondsByType).reduce((sum, seconds) => sum + seconds, 0)
   if (!totalSeconds) return []
 
-  return [...ACTIVITIES, { id: '_none', name: '未标注', color: '#9aa7b8' }]
+  return [...ACTIVITIES, { id: '_none', name: '未标注', color: '#647287' }]
     .map(({ id, name, color }) => ({ name, color, seconds: secondsByType[id] || 0 }))
     .filter((row) => row.seconds > 0)
     .sort((a, b) => b.seconds - a.seconds)
@@ -310,15 +310,15 @@ function exportCsv() {
 </script>
 
 <template>
-  <div>
-    <div class="nav">
+  <div class="ub-page ub-arrive stats-page">
+    <div class="ub-page-head">
       <div>
-        <div class="nav-title">数据仪表盘</div>
-        <div class="nav-sub">时长 + 任务 + 错题一起看，拒绝假努力</div>
+        <div class="ub-title">数据仪表盘</div>
+        <div class="ub-subtitle">时长 + 任务 + 错题一起看，拒绝假努力</div>
       </div>
     </div>
 
-    <div class="page stats-layout unbound-r2">
+    <div class="stats-layout">
       <nav class="mobile-section-nav" aria-label="统计页快速定位">
         <a href="#stats-overview">概览</a>
         <template v-if="!isEmpty">
@@ -330,7 +330,7 @@ function exportCsv() {
         </template>
         <a href="#stats-glossary">口径</a>
       </nav>
-      <p v-if="invalidSessions.length" class="card invalid-sessions-note">
+      <p v-if="invalidSessions.length" class="ub-card invalid-sessions-note">
         有 {{ invalidSessions.length }} 条计时记录（共
         {{
           fmtMinutes(invalidMin)
@@ -339,13 +339,13 @@ function exportCsv() {
       <details
         id="stats-content"
         v-if="!isEmpty"
-        class="card content-summary"
+        class="ub-card content-summary"
         :class="{ empty: !contentStats.length }"
         :open="contentOpen"
         @toggle="contentOpen = $event.target.open"
       >
         <summary class="content-summary-head">
-          <span class="card-title">学习内容分布</span>
+          <span class="ub-section-title">学习内容分布</span>
           <ChevronDown class="summary-chevron" :size="18" />
         </summary>
         <div class="pill-row">
@@ -357,8 +357,8 @@ function exportCsv() {
               ['year', '年'],
             ]"
             :key="key"
-            class="pill"
-            :class="{ active: contentPeriod === key }"
+            class="ub-pill"
+            :class="{ 'is-active': contentPeriod === key }"
             :aria-pressed="contentPeriod === key"
             @click="contentPeriod = key"
           >
@@ -367,7 +367,7 @@ function exportCsv() {
         </div>
         <div class="date-field">
           <CalendarDays :size="16" />
-          <input v-model="contentDate" aria-label="统计日期" type="date" class="input" />
+          <input v-model="contentDate" aria-label="统计日期" type="date" class="ub-input" />
           <button type="button" class="date-today" @click="contentDate = today">今天</button>
         </div>
         <div class="content-chart">
@@ -426,52 +426,52 @@ function exportCsv() {
       <div id="stats-overview" class="triad">
         <div class="tri-card">
           <Clock3 :size="17" class="tri-ic t1" />
-          <div class="tri-num tnum">{{ fmtMinutes(weekMin) }}</div>
+          <div class="tri-num ub-num">{{ fmtMinutes(weekMin) }}</div>
           <div class="tri-cap">本周时长</div>
         </div>
         <router-link to="/tasks" class="tri-card">
           <ListChecks :size="17" class="tri-ic t2" />
-          <div class="tri-num tnum">{{ weekTaskRate === null ? '—' : weekTaskRate + '%' }}</div>
+          <div class="tri-num ub-num">{{ weekTaskRate === null ? '—' : weekTaskRate + '%' }}</div>
           <div class="tri-cap">任务完成</div>
         </router-link>
         <router-link to="/mistakes" class="tri-card">
           <NotebookPen :size="17" class="tri-ic t3" />
-          <div class="tri-num tnum">{{ masteredMistakes }} / {{ mistakes.list.length }}</div>
+          <div class="tri-num ub-num">{{ masteredMistakes }} / {{ mistakes.list.length }}</div>
           <div class="tri-cap">错题已掌握 · 总数</div>
           <div v-if="weekMistakes" class="tri-cap">本周新增 {{ weekMistakes }} 道</div>
         </router-link>
       </div>
       <!-- 空态 -->
-      <div v-if="isEmpty" class="card empty-block">
-        <TimerIcon :size="40" :stroke-width="1.5" class="empty-ic" />
-        <div class="empty-title">还没有专注记录</div>
-        <div class="sub">开始第一次专注，数据会在这里慢慢长成森林。</div>
-        <button class="btn btn-tomato btn-sm mt12" @click="router.push('/focus')">
+      <div v-if="isEmpty" class="ub-card empty-block">
+        <TimerIcon :size="40" :stroke-width="1.5" class="ub-empty__icon" />
+        <div class="ub-empty__title">还没有专注记录</div>
+        <div class="ub-subtitle">开始第一次专注，数据会在这里慢慢长成森林。</div>
+        <button class="ub-btn ub-btn--primary ub-btn--sm mt12" @click="router.push('/focus')">
           <Play :size="15" />去专注
         </button>
       </div>
 
       <template v-else>
         <!-- 核心指标 -->
-        <div class="card overview">
+        <div class="ub-card overview">
           <div class="ov-item">
             <div class="ov-ic c1"><Clock3 :size="16" /></div>
-            <div class="ov-num tnum">{{ fmtMinutes(timer.totalMin) }}</div>
+            <div class="ov-num ub-num">{{ fmtMinutes(timer.totalMin) }}</div>
             <div class="ov-label">累计专注</div>
           </div>
           <div class="ov-item">
             <div class="ov-ic c4"><CalendarDays :size="16" /></div>
-            <div class="ov-num tnum">{{ fmtMinutes(weekAvg) }}</div>
+            <div class="ov-num ub-num">{{ fmtMinutes(weekAvg) }}</div>
             <div class="ov-label">本周日均</div>
           </div>
           <div class="ov-item">
             <div class="ov-ic c3"><Flame :size="16" /></div>
-            <div class="ov-num tnum">{{ timer.streak }}</div>
+            <div class="ov-num ub-num">{{ timer.streak }}</div>
             <div class="ov-label">连续天数</div>
           </div>
           <div class="ov-item">
             <div class="ov-ic c2"><TimerIcon :size="16" /></div>
-            <div class="ov-num tnum">{{ fmtMinutes(Math.round(timer.longestSec / 60)) }}</div>
+            <div class="ov-num ub-num">{{ fmtMinutes(Math.round(timer.longestSec / 60)) }}</div>
             <div class="ov-label">最长单次</div>
           </div>
         </div>
@@ -486,7 +486,7 @@ function exportCsv() {
               <div class="goal-label">
                 {{ weekGoal === null ? '本周专注' : `本周目标（${fmtMinutes(weekGoal)}）` }}
               </div>
-              <div class="goal-num tnum">
+              <div class="goal-num ub-num">
                 {{ fmtMinutes(weekMin) }}
                 <span v-if="weekGoal !== null" class="goal-unit">/ {{ fmtMinutes(weekGoal) }}</span>
               </div>
@@ -495,10 +495,10 @@ function exportCsv() {
               v-if="weekRate !== null"
               class="goal-ring"
               :style="{
-                background: `conic-gradient(var(--primary) ${weekGoalFill * 3.6}deg, #e3edf7 0deg)`,
+                background: `conic-gradient(var(--ub-blue) ${weekGoalFill * 3.6}deg, var(--ub-surface-soft) 0deg)`,
               }"
             >
-              <div class="ring-inner tnum">{{ weekRate }}%</div>
+              <div class="ring-inner ub-num">{{ weekRate }}%</div>
             </div>
           </div>
           <div v-if="weekRate !== null" class="goal-bar" role="progressbar" aria-label="本周学习目标完成进度" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="weekGoalFill">
@@ -515,8 +515,8 @@ function exportCsv() {
           </p>
         </div>
 
-        <section id="stats-daily" class="card daily-focus">
-          <h2 class="card-title">近 7 天专注</h2>
+        <section id="stats-daily" class="ub-card daily-focus">
+          <h2 class="ub-section-title">近 7 天专注</h2>
           <ol class="daily-focus-list">
             <li v-for="day in lastSevenDays" :key="day.date">
               <time :datetime="day.date">{{ mdLabel(day.date) }}</time>
@@ -529,9 +529,9 @@ function exportCsv() {
         </section>
 
         <!-- 热力图 -->
-        <div id="stats-heatmap" class="card heatmap-card">
+        <div id="stats-heatmap" class="ub-card heatmap-card">
           <div class="heat-toolbar">
-            <div class="seg">
+            <div class="ub-segmented seg">
               <button
                 :class="{ on: view === 'recent' }"
                 :aria-pressed="view === 'recent'"
@@ -575,12 +575,12 @@ function exportCsv() {
 
           <!-- 科目筛选 -->
           <div class="filter-row">
-            <button class="fpill" :class="{ on: !heatSub }" @click="heatSub = ''">全部</button>
+            <button class="ub-pill" :class="{ 'is-active': !heatSub }" @click="heatSub = ''">全部</button>
             <button
               v-for="s in subjects.active"
               :key="s.id"
-              class="fpill"
-              :class="{ on: heatSub === s.id }"
+              class="ub-pill"
+              :class="{ 'is-active': heatSub === s.id }"
               :style="heatSub === s.id ? { background: s.color } : {}"
               @click="heatSub = heatSub === s.id ? '' : s.id"
             >
@@ -600,7 +600,7 @@ function exportCsv() {
               >
                 <ChevronLeft :size="16" />
               </button>
-              <span class="heat-cur tnum">{{ cursorLabel }}</span>
+              <span class="heat-cur ub-num">{{ cursorLabel }}</span>
               <button
                 v-if="view !== 'recent'"
                 aria-label="下一个周期"
@@ -626,11 +626,11 @@ function exportCsv() {
           <div class="day-detail">
             <div class="dd-head">
               <span class="dd-date">{{ selTitle }}</span>
-              <span class="dd-sum tnum">{{ fmtMinutes(selMin) }} · {{ selCount }} 次专注</span>
+              <span class="dd-sum ub-num">{{ fmtMinutes(selMin) }} · {{ selCount }} 次专注</span>
             </div>
             <label class="heat-date-select">
               <span>查看日期</span>
-              <input
+              <input class="ub-input"
                 type="date"
                 :value="selected"
                 @change="selected = $event.target.value || today"
@@ -640,7 +640,7 @@ function exportCsv() {
               <div v-for="d in selDetail" :key="d.subjectId" class="dd-sub">
                 <span class="dot" :style="{ background: d.color }"></span>
                 <span class="dd-subj-name">{{ d.name }}</span>
-                <span class="dd-subj-min tnum">{{ fmtMinutes(d.min) }}</span>
+                <span class="dd-subj-min ub-num">{{ fmtMinutes(d.min) }}</span>
               </div>
             </div>
             <div v-else class="dd-empty">
@@ -667,15 +667,15 @@ function exportCsv() {
         </div>
 
         <!-- 科目占比 -->
-        <div v-if="breakdown.length" class="card">
-          <div class="card-title">各科投入占比</div>
+        <div v-if="breakdown.length" class="ub-card">
+          <div class="ub-section-title">各科投入占比</div>
           <div v-for="b in breakdown" :key="b.subjectId" class="subj-row">
             <div class="subj-head">
               <span class="subj-name" :style="{ color: b.color }">
                 <SubjectIcon :name="subjects.byId[b.subjectId]?.icon" :size="14" />
                 {{ b.name }}
               </span>
-              <span class="subj-val tnum">{{ fmtMinutes(b.min) }} · {{ b.pct }}%</span>
+              <span class="subj-val ub-num">{{ fmtMinutes(b.min) }} · {{ b.pct }}%</span>
             </div>
             <div class="subj-track">
               <div class="subj-fill" :style="{ width: b.pct + '%', background: b.color }"></div>
@@ -684,8 +684,8 @@ function exportCsv() {
         </div>
 
         <!-- 学习类型 -->
-        <div v-if="actStats.length" class="card">
-          <div class="card-title">学习类型（别只听课，多做题）</div>
+        <div v-if="actStats.length" class="ub-card">
+          <div class="ub-section-title">学习类型（别只听课，多做题）</div>
           <div class="type-track">
             <div
               v-for="a in actStats"
@@ -703,10 +703,10 @@ function exportCsv() {
         </div>
 
         <!-- 12 周趋势 -->
-        <div id="stats-trend" class="card">
-          <div class="card-title">
+        <div id="stats-trend" class="ub-card">
+          <div class="ub-section-title">
             近 12 周投入
-            <select v-model="trendSub" class="trend-select" aria-label="趋势科目">
+            <select v-model="trendSub" class="trend-select ub-select" aria-label="趋势科目">
               <option value="">全部科目</option>
               <option v-for="s in subjects.active" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
@@ -716,7 +716,7 @@ function exportCsv() {
       </template>
 
       <!-- 统计口径说明书：本页每个数字的定义都在这里 -->
-      <details id="stats-glossary" class="card stats-glossary">
+      <details id="stats-glossary" class="ub-card stats-glossary">
         <summary class="glossary-summary">统计口径说明</summary>
         <dl>
           <div v-for="[term, def] in glossaryEntries" :key="term" class="glossary-row">
@@ -740,8 +740,7 @@ function exportCsv() {
     margin: 0 -4px 10px;
     padding: 8px 4px;
     overflow-x: auto;
-    background: rgba(247, 249, 252, 0.92);
-    backdrop-filter: blur(12px);
+    background: var(--ub-surface);
     scrollbar-width: none;
   }
   .mobile-section-nav::-webkit-scrollbar {
@@ -754,9 +753,9 @@ function exportCsv() {
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
-    background: #fff;
-    border: 1px solid var(--line);
-    color: var(--sub);
+    background: var(--ub-surface);
+    border: 1px solid var(--ub-border);
+    color: var(--ub-sub);
     font-size: 13px;
     font-weight: 700;
     text-decoration: none;
@@ -768,7 +767,7 @@ function exportCsv() {
     display: flex;
     flex-direction: column;
   }
-  .stats-layout > .card,
+  .stats-layout > .ub-card,
   .stats-layout > .stats-glossary {
     order: 6;
   }
@@ -878,17 +877,17 @@ function exportCsv() {
 .content-summary-head::-webkit-details-marker {
   display: none;
 }
-.content-summary-head .card-title {
+.content-summary-head .ub-section-title {
   margin: 0;
 }
 .summary-chevron {
-  color: var(--primary);
+  color: var(--ub-blue);
   transition: transform 0.2s ease;
 }
 .content-summary[open] .summary-chevron {
   transform: rotate(180deg);
 }
-.content-summary.empty .content-chart {
+.content-summary.ub-empty .content-chart {
   display: none;
 }
 @media (max-width: 959px) {
@@ -904,9 +903,9 @@ function exportCsv() {
   align-items: center;
   gap: 8px;
   margin-top: 12px;
-  color: var(--primary);
+  color: var(--ub-blue);
 }
-.date-field .input {
+.date-field .ub-input {
   flex: 1;
   min-width: 0;
   margin-top: 0;
@@ -916,10 +915,10 @@ function exportCsv() {
   flex-shrink: 0;
   height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 10px;
-  background: rgba(79, 70, 229, 0.06);
-  color: var(--primary);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -948,7 +947,7 @@ function exportCsv() {
   stroke-width: 13px;
 }
 .pie-track {
-  stroke: var(--line);
+  stroke: var(--ub-border);
 }
 .pie-slice.dimmed {
   opacity: 0.28;
@@ -990,13 +989,13 @@ function exportCsv() {
 .content-pie-center strong {
   font-size: 16px;
   font-weight: 800;
-  color: var(--ink);
+  color: var(--ub-ink);
   letter-spacing: -0.3px;
 }
 .content-pie-center small {
   margin-top: 2px;
   font-size: 12px;
-  color: var(--sub);
+  color: var(--ub-sub);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1011,7 +1010,7 @@ function exportCsv() {
 }
 .legend-row {
   min-height: 44px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   cursor: pointer;
   text-align: left;
   display: flex;
@@ -1020,7 +1019,7 @@ function exportCsv() {
   gap: 10px;
   padding: 7px 10px;
   border-radius: 10px;
-  background: #f8faff;
+  background: var(--ub-surface);
 }
 .legend-name {
   display: inline-flex;
@@ -1028,7 +1027,7 @@ function exportCsv() {
   gap: 7px;
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--ink);
+  color: var(--ub-ink);
   font-weight: 600;
 }
 .legend-name i {
@@ -1039,23 +1038,23 @@ function exportCsv() {
 }
 .legend-row small {
   flex-shrink: 0;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-variant-numeric: tabular-nums;
 }
 .content-empty {
   margin: 0;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 14px;
 }
 .empty-block {
   text-align: center;
   padding: 44px 20px;
 }
-.empty-ic {
-  color: var(--faint);
+.ub-empty__icon {
+  color: var(--ub-faint);
   opacity: 0.5;
 }
-.empty-title {
+.ub-empty__title {
   font-size: 16px;
   font-weight: 700;
   margin: 14px 0 6px;
@@ -1079,20 +1078,20 @@ function exportCsv() {
   margin: 0 auto 7px;
 }
 .ov-ic.c1 {
-  background: #e6f0fb;
-  color: var(--primary);
+  background: var(--ub-surface-soft);
+  color: var(--ub-blue);
 }
 .ov-ic.c2 {
-  background: #fdece8;
-  color: var(--tomato);
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
 }
 .ov-ic.c3 {
-  background: #fff3df;
-  color: var(--accent-deep);
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
 .ov-ic.c4 {
-  background: #eef0fe;
-  color: var(--purple);
+  background: var(--ub-surface-soft);
+  color: var(--ub-blue);
 }
 .ov-num {
   font-size: 14px;
@@ -1101,12 +1100,12 @@ function exportCsv() {
 }
 .ov-label {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 2px;
 }
 
 .goal-card {
-  background: linear-gradient(135deg, #eef5fb, #e3edf7);
+  background: linear-gradient(135deg, var(--ub-surface-soft), var(--ub-blue-soft));
   border-radius: 18px;
   padding: 14px 16px;
   margin-top: 12px;
@@ -1119,18 +1118,18 @@ function exportCsv() {
 }
 .goal-label {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .goal-num {
   font-size: 24px;
   font-weight: 800;
-  color: var(--primary-deep);
+  color: var(--ub-blue-deep);
   margin-top: 1px;
 }
 .goal-unit {
   font-size: 14px;
   font-weight: 600;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .goal-ring {
   width: 56px;
@@ -1144,25 +1143,25 @@ function exportCsv() {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--ub-surface);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
   font-weight: 800;
-  color: var(--primary-deep);
+  color: var(--ub-blue-deep);
 }
 .goal-bar {
   height: 6px;
   border-radius: 999px;
-  background: #d7e3ef;
+  background: var(--ub-border-strong);
   margin-top: 10px;
   overflow: hidden;
 }
 .goal-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--primary), var(--primary-deep));
+  background: linear-gradient(90deg, var(--ub-blue), var(--ub-blue-deep));
   transition: width 0.5s ease;
 }
 .ov-note,
@@ -1170,7 +1169,7 @@ function exportCsv() {
   margin: 8px 2px 0;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .stats-glossary {
   margin-top: 12px;
@@ -1190,7 +1189,7 @@ function exportCsv() {
 }
 .glossary-row dd {
   margin: 2px 0 0;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 
 .triad {
@@ -1201,11 +1200,11 @@ function exportCsv() {
   align-self: stretch;
 }
 .tri-card {
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 16px;
   padding: 12px 6px;
   text-align: center;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
   color: inherit;
   text-decoration: none;
   display: flex;
@@ -1218,7 +1217,7 @@ a.tri-card {
   cursor: pointer;
 }
 a.tri-card:hover {
-  background: var(--glass);
+  background: var(--ub-surface);
 }
 .daily-focus-list {
   display: grid;
@@ -1241,25 +1240,25 @@ a.tri-card:hover {
   height: 7px;
   overflow: hidden;
   border-radius: 8px;
-  background: var(--line);
+  background: var(--ub-border);
 }
 .daily-focus-track i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--primary);
+  background: var(--ub-blue);
 }
 .tri-ic {
   margin: 0 auto 6px;
 }
 .tri-ic.t1 {
-  color: var(--primary);
+  color: var(--ub-blue);
 }
 .tri-ic.t2 {
-  color: var(--green);
+  color: var(--ub-success);
 }
 .tri-ic.t3 {
-  color: var(--tomato);
+  color: var(--ub-danger);
 }
 .tri-num {
   font-size: 16px;
@@ -1267,7 +1266,7 @@ a.tri-card:hover {
 }
 .tri-cap {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 2px;
 }
 
@@ -1279,7 +1278,7 @@ a.tri-card:hover {
 }
 .seg {
   display: inline-flex;
-  background: #eef2f7;
+  background: var(--ub-surface-soft);
   border-radius: 10px;
   padding: 3px;
 }
@@ -1288,24 +1287,24 @@ a.tri-card:hover {
   background: none;
   font-size: 14px;
   font-weight: 600;
-  color: var(--sub);
+  color: var(--ub-sub);
   padding: 6px 14px;
   border-radius: 8px;
   cursor: pointer;
 }
 .seg button.on {
-  background: #fff;
-  color: var(--primary-deep);
-  box-shadow: 0 2px 6px rgba(22, 41, 77, 0.1);
+  background: var(--ub-surface);
+  color: var(--ub-blue-deep);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
 }
 .export-btns {
   display: flex;
   gap: 7px;
 }
 .exp {
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--sub);
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   font-size: 14px;
   font-weight: 600;
   padding: 6px 10px;
@@ -1321,13 +1320,13 @@ a.tri-card:hover {
   gap: 7px;
   margin-bottom: 8px;
 }
-.fpill {
+.ub-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border: 1.5px solid var(--line);
-  background: #fff;
-  color: var(--sub);
+  border: 1.5px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   font-size: 14px;
   font-weight: 600;
   padding: 6px 11px;
@@ -1335,13 +1334,13 @@ a.tri-card:hover {
   white-space: nowrap;
   cursor: pointer;
 }
-.fpill.on {
-  color: #fff;
+.ub-pill.is-active {
+  color: var(--ub-surface);
   border-color: transparent;
-  background: var(--primary);
+  background: var(--ub-blue);
 }
 .heat-shot {
-  background: #fff;
+  background: var(--ub-surface);
 }
 .shot-title {
   font-size: 14px;
@@ -1356,8 +1355,8 @@ a.tri-card:hover {
   margin-bottom: 8px;
 }
 .heat-nav button {
-  border: 1px solid var(--line);
-  background: #fff;
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
   border-radius: 8px;
   width: 28px;
   height: 28px;
@@ -1365,7 +1364,7 @@ a.tri-card:hover {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .heat-nav button:disabled {
   opacity: 0.35;
@@ -1380,7 +1379,7 @@ a.tri-card:hover {
 .shot-foot {
   text-align: center;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 10px;
   letter-spacing: 1px;
 }
@@ -1388,7 +1387,7 @@ a.tri-card:hover {
 .day-detail {
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px dashed var(--line);
+  border-top: 1px dashed var(--ub-border);
 }
 .dd-head {
   display: flex;
@@ -1401,7 +1400,7 @@ a.tri-card:hover {
 }
 .dd-sum {
   font-size: 14px;
-  color: var(--primary);
+  color: var(--ub-blue);
   font-weight: 700;
 }
 .dd-subs {
@@ -1427,7 +1426,7 @@ a.tri-card:hover {
 }
 .dd-subj-min {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .heat-date-select {
   display: flex;
@@ -1435,28 +1434,28 @@ a.tri-card:hover {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 13px;
 }
 .heat-date-select input {
   max-width: 100%;
   padding: 4px 8px;
   min-height: 44px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 10px;
-  background: var(--card);
-  color: var(--ink);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
 }
 .dd-empty {
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 8px;
 }
 .dd-link {
   margin-top: 10px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--ub-blue);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1472,7 +1471,7 @@ a.dd-link:focus-visible {
   text-decoration: underline;
 }
 
-.card-title {
+.ub-section-title {
   font-size: 14px;
   font-weight: 700;
   margin-bottom: 14px;
@@ -1483,11 +1482,11 @@ a.dd-link:focus-visible {
 .trend-select {
   font-size: 14px;
   font-weight: 600;
-  color: var(--sub);
-  border: 1px solid var(--line);
+  color: var(--ub-sub);
+  border: 1px solid var(--ub-border);
   border-radius: 8px;
   padding: 4px 8px;
-  background: #fff;
+  background: var(--ub-surface);
 }
 .subj-row {
   margin-bottom: 14px;
@@ -1510,12 +1509,12 @@ a.dd-link:focus-visible {
 }
 .subj-val {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .subj-track {
   height: 8px;
   border-radius: 999px;
-  background: var(--line);
+  background: var(--ub-border);
   overflow: hidden;
 }
 .subj-fill {
@@ -1528,7 +1527,7 @@ a.dd-link:focus-visible {
   height: 14px;
   border-radius: 999px;
   overflow: hidden;
-  background: var(--line);
+  background: var(--ub-border);
 }
 .type-seg {
   height: 100%;
@@ -1541,7 +1540,7 @@ a.dd-link:focus-visible {
 }
 .tl-item {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1551,48 +1550,79 @@ a.dd-link:focus-visible {
   height: 8px;
   border-radius: 50%;
 }
-</style>
-
-<style scoped>
-/* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
-@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media(prefers-reduced-motion:reduce) {
-  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
 }
-.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
-.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
-.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
-.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
-.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
-.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
-.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
-.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
-.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
-.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
-.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
-.unbound-r2 .btn-primary { background:var(--ub-blue); }
-.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
-@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
-.unbound-r2 .tri-card { border:1px solid var(--ub-stroke); border-radius:15px; background:var(--ub-panel); min-width:0; }
-.unbound-r2 .tri-num,.unbound-r2 .ov-num {font-variant-numeric:tabular-nums;letter-spacing:-.035em;}
-.unbound-r2 .content-pie-wrap { isolation:isolate; }
-.unbound-r2 .content-pie { transition:opacity .24s; }
-.unbound-r2 .legend-row { padding:6px 0; border-bottom:1px solid var(--ub-stroke); }
-.unbound-r2 .goal-fill,.unbound-r2 .subj-fill,.unbound-r2 .daily-focus-track i {transform-origin:left;animation:ub-r2-grow-x .58s cubic-bezier(.2,.8,.2,1) both;transition:width .45s cubic-bezier(.2,.8,.2,1);}
-.unbound-r2 .bar {transform-origin:bottom;animation:ub-r2-grow-y .55s cubic-bezier(.2,.8,.2,1) both;transition:height .4s;}
-.unbound-r2 .pill,.unbound-r2 .fpill {min-height:36px;transition:background .18s,border-color .18s,color .18s;}
-.unbound-r2 .day-detail {border:1px solid var(--ub-stroke); border-radius:14px;}
-@media(min-width:960px){.unbound-r2 .triad{gap:14px;}.unbound-r2 .card-title{font-size:16px;}.unbound-r2 .mobile-section-nav{display:none;}}
-@media(max-width:520px){.unbound-r2 .triad{gap:6px;}.unbound-r2 .tri-card{padding-inline:7px;}.unbound-r2 .legend-row{gap:6px;}}
-</style>
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 
-<style scoped>
-.ub-trend-selection { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:10px 0 14px; padding:10px 13px; border:1px solid var(--line); border-radius:10px; color:var(--sub); }
-.ub-trend-selection strong { color:var(--ink); font-variant-numeric:tabular-nums; }
-.ub-trend-hit { cursor:pointer; border-radius:6px; }
-.ub-trend-hit[aria-pressed='true'] .bar { outline:2px solid var(--primary); outline-offset:2px; }
-.ub-trend-hit:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+.stats-layout > .ub-card {
+  margin-top: 0;
+}
+.mobile-section-nav a {
+  min-height: var(--ub-touch-min);
+}
+.seg button {
+  min-height: var(--ub-touch-min);
+}
 </style>

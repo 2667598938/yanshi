@@ -1,4 +1,5 @@
 <script setup>
+import './admin-unbound.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, CircleDollarSign, PackagePlus, ReceiptText, RotateCcw } from 'lucide-vue-next'
@@ -186,24 +187,24 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="ub-studio">
+  <div class="ub-studio ub-page ub-admin">
     <div class="nav">
-      <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button class="back ub-icon-btn" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">商业化与财务</div>
     </div>
 
     <div class="page">
-      <div v-if="loading" class="empty">读取商业化数据中…</div>
+      <div v-if="loading" class="ub-empty">读取商业化数据中…</div>
       <template v-else>
-        <div class="card">
-          <div class="section-title"><CircleDollarSign :size="18" />支付模式</div>
+        <div class="ub-card">
+          <div class="commerce-section-title ub-section-title"><CircleDollarSign :size="18" />支付模式</div>
           <p class="hint">
             默认人工交易：用户创建人工订单并联系官方客服，管理员确认实际收款后履约。
             沙箱只在非生产环境可用；微信/支付宝需要真实商户凭证与适配器联调。
           </p>
           <div class="inline">
-            <router-link class="ghost small" to="/admin/contacts">运营联系方式</router-link>
-            <router-link class="ghost small" to="/admin/manual-orders">人工订单审核</router-link>
+            <router-link class="ghost small ub-btn ub-btn--ghost" to="/admin/contacts">运营联系方式</router-link>
+            <router-link class="ghost small ub-btn ub-btn--ghost" to="/admin/manual-orders">人工订单审核</router-link>
           </div>
           <div class="inline">
             <select v-model="mode">
@@ -213,7 +214,7 @@ onMounted(load)
               <option value="wechat">微信支付</option>
               <option value="alipay">支付宝</option>
             </select>
-            <button class="primary small" :disabled="saving" @click="saveMode">保存</button>
+            <button class="primary small ub-btn ub-btn--primary" :disabled="saving" @click="saveMode">保存</button>
           </div>
           <p class="hint">
             当前：{{ modeLabel }}。在线总开关
@@ -248,14 +249,14 @@ onMounted(load)
           {{ fmt(finance.manual_paid_cents) }}。人工优惠或赠送不计入现金收入。
         </p>
 
-        <div class="card">
-          <div class="section-title"><PackagePlus :size="18" />商品</div>
+        <div class="ub-card">
+          <div class="commerce-section-title ub-section-title"><PackagePlus :size="18" />商品</div>
           <div v-for="p in products" :key="p.sku" class="row">
             <div>
               <div class="title">{{ p.title }}</div>
-              <div class="sub">{{ p.sku }} · {{ p.kind }} · {{ fmt(p.price_cents) }}</div>
+              <div class="meta-sub">{{ p.sku }} · {{ p.kind }} · {{ fmt(p.price_cents) }}</div>
             </div>
-            <button class="ghost small" @click="toggle(p)">
+            <button class="ghost small ub-btn ub-btn--ghost" @click="toggle(p)">
               {{ p.active ? '下架' : '上架' }}
             </button>
           </div>
@@ -316,40 +317,40 @@ onMounted(load)
           <label class="check-line">
             <input v-model="newProduct.featured" type="checkbox" />设为推荐套餐
           </label>
-          <button class="primary small" :disabled="saving" @click="addProduct">创建商品</button>
+          <button class="primary small ub-btn ub-btn--primary" :disabled="saving" @click="addProduct">创建商品</button>
         </div>
 
-        <div class="card">
-          <div class="section-title"><ReceiptText :size="18" />订单</div>
-          <div v-if="!orders.length" class="empty small">暂无订单</div>
+        <div class="ub-card">
+          <div class="commerce-section-title ub-section-title"><ReceiptText :size="18" />订单</div>
+          <div v-if="!orders.length" class="ub-empty small">暂无订单</div>
           <div v-for="o in orders" :key="o.order_no" class="row">
             <div>
               <div class="title">{{ o.product.title }} · {{ fmt(o.amount_cents) }}</div>
-              <div class="sub">
+              <div class="meta-sub">
                 {{ o.order_no }} · {{ o.status }} · {{ o.created_at?.slice(0, 10) }}
               </div>
             </div>
-            <span class="badge">{{ o.fulfillment_status }}</span>
+            <span class="ub-badge">{{ o.fulfillment_status }}</span>
           </div>
         </div>
 
-        <div class="card">
-          <div class="section-title"><RotateCcw :size="18" />退款</div>
-          <div v-if="!refunds.length" class="empty small">暂无退款申请</div>
+        <div class="ub-card">
+          <div class="commerce-section-title ub-section-title"><RotateCcw :size="18" />退款</div>
+          <div v-if="!refunds.length" class="ub-empty small">暂无退款申请</div>
           <div v-for="r in refunds" :key="r.refund_no" class="row">
             <div>
               <div class="title">{{ fmt(r.amount_cents) }} · {{ r.reason }}</div>
-              <div class="sub">{{ r.refund_no }} · {{ r.status }}</div>
+              <div class="meta-sub">{{ r.refund_no }} · {{ r.status }}</div>
             </div>
             <div v-if="r.status === 'requested'" class="actions">
-              <button class="primary small" @click="review(r, 'approve')">通过</button>
-              <button class="ghost small" @click="review(r, 'reject')">驳回</button>
+              <button class="primary small ub-btn ub-btn--primary" @click="review(r, 'approve')">通过</button>
+              <button class="ghost small ub-btn ub-btn--ghost" @click="review(r, 'reject')">驳回</button>
             </div>
             <div v-else-if="['processing', 'failed'].includes(r.status)" class="actions">
-              <button class="primary small" @click="syncRefund(r)">同步渠道结果</button>
+              <button class="primary small ub-btn ub-btn--primary" @click="syncRefund(r)">同步渠道结果</button>
               <button
                 v-if="r.status === 'failed'"
-                class="ghost small"
+                class="ghost small ub-btn ub-btn--ghost"
                 @click="review(r, 'approve')"
               >
                 重试退款
@@ -371,47 +372,47 @@ onMounted(load)
 }
 .back {
   border: none;
-  background: #fff;
+  background: var(--ub-surface);
   width: 36px;
   height: 36px;
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--sub);
+  color: var(--ub-sub);
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .nav-title {
   font-size: 17px;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
 }
 .page {
   padding: 10px 16px 36px;
   display: grid;
   gap: 12px;
 }
-.card {
-  background: #fff;
+.ub-card {
+  background: var(--ub-surface);
   border-radius: 18px;
   padding: 16px;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
-.section-title {
+.commerce-section-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
   margin-bottom: 8px;
 }
 .sub-title {
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
   margin: 8px 0;
 }
 .hint {
   font-size: 12px;
   line-height: 1.7;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .inline {
   display: flex;
@@ -420,11 +421,11 @@ onMounted(load)
 }
 select,
 input {
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 10px;
   padding: 10px;
   font: inherit;
-  background: #fff;
+  background: var(--ub-surface);
   min-width: 0;
 }
 .primary,
@@ -432,16 +433,16 @@ input {
   border: none;
   border-radius: 9px;
   padding: 9px 14px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
   cursor: pointer;
 }
 .primary {
   color: #fff;
-  background: #4f46e5;
+  background: var(--ub-blue);
 }
 .ghost {
-  color: #4f46e5;
-  background: #eef2ff;
+  color: var(--ub-blue);
+  background: var(--ub-blue-soft);
 }
 .small {
   padding: 7px 11px;
@@ -456,18 +457,18 @@ button:disabled {
   gap: 8px;
 }
 .metric {
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 14px;
   padding: 12px;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
   display: grid;
   gap: 4px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .metric b {
   font-size: 16px;
-  color: var(--text);
+  color: var(--ub-ink);
 }
 .metric.wide {
   grid-column: span 4;
@@ -478,26 +479,26 @@ button:disabled {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-border);
 }
 .row:last-child {
   border-bottom: none;
 }
 .title {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
-.sub {
+.meta-sub {
   font-size: 11px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 3px;
 }
-.badge {
+.ub-badge {
   font-size: 11px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: var(--sub);
+  background: var(--ub-field-soft);
+  color: var(--ub-sub);
 }
 .actions {
   display: flex;
@@ -519,25 +520,25 @@ button:disabled {
   gap: 6px;
   margin-top: 8px;
   font-size: 12px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .divider {
   height: 1px;
-  background: var(--line);
+  background: var(--ub-border);
   margin: 8px 0;
 }
-.empty {
+.ub-empty {
   padding: 48px 12px;
   text-align: center;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
-.empty.small {
+.ub-empty.small {
   padding: 16px;
   font-size: 12px;
 }
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .metrics{gap:10px;}.ub-studio .metric{border-radius:12px;border:1px solid var(--line);font-variant-numeric:tabular-nums;}.ub-studio .row{gap:10px;padding-block:12px;}.ub-studio .title,.ub-studio .sub{overflow-wrap:anywhere;}.ub-studio .check-line{min-height:36px;}.ub-studio .perks-input{min-height:72px;}.ub-studio .inline{gap:8px;flex-wrap:wrap;}
+.ub-studio{min-width:0;}.ub-studio .ub-card{border:1px solid var(--ub-border);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ub-blue);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.ub-btn--primary,.ub-btn--secondary){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .ub-card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .metrics{gap:10px;}.ub-studio .metric{border-radius:12px;border:1px solid var(--ub-border);font-variant-numeric:tabular-nums;}.ub-studio .row{gap:10px;padding-block:12px;}.ub-studio .title,.ub-studio .sub{overflow-wrap:anywhere;}.ub-studio .check-line{min-height:36px;}.ub-studio .perks-input{min-height:72px;}.ub-studio .inline{gap:8px;flex-wrap:wrap;}
 </style>

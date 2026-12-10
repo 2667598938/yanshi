@@ -139,6 +139,9 @@ def _get_or_create_user(
 
 
 def _finish_login(db, request, user, provider, response):
+    # 所有渠道的最后一道账号状态门：绑定/新建路径漏查时也不得签发会话。
+    if user is None or user.status in ("banned", "deleted"):
+        raise ApiError(403, 40302, "账号不可用", "请联系管理员")
     now = clock(request)
     user.last_login_at = now
     db.add(
@@ -321,7 +324,9 @@ def phone_verify_code(
         if not user or user.status in ("banned", "deleted"):
             raise ApiError(403, 40302, "账号不可用", "请联系管理员")
     else:
-        user = db.scalar(select(User).where(User.phone == body.phone, User.status != "deleted"))
+        user = db.scalar(select(User).where(User.phone == body.phone))
+        if user is not None and user.status in ("banned", "deleted"):
+            raise ApiError(403, 40302, "账号不可用", "请联系管理员")
         if user is None:
             user, _ = _get_or_create_user(
                 db,
@@ -429,7 +434,7 @@ def _send_sms(settings, phone, code):
 
 async def _github_profile(settings, code, redirect_uri, verifier):
     try:
-        async with httpx.AsyncClient(timeout=15) as client:
+        async with httpx.AsyncClient(timeout=15, trust_env=False) as client:
             response = await client.post(
                 "https://github.com/login/oauth/access_token",
                 headers={"Accept": "application/json"},

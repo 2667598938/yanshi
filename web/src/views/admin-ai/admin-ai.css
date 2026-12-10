@@ -1,23 +1,17 @@
-/* 研时 AI 管理后台 · Porcelain Indigo 玻璃拟态 + Antigravity 精密光影与微交互体系 */
+/* 研时 AI 管理后台 · Unbound 工具层（规范 docs/unbound/design-system.md §7，
+   与 admin-unbound.css 共同作用；颜色/阴影/动效一律 var(--ub-*)） */
 
 .admin-ai {
-  --ad-surface: rgba(255, 255, 255, 0.78);
-  --ad-surface-strong: rgba(255, 255, 255, 0.94);
-  --ad-surface-subtle: rgba(248, 250, 255, 0.72);
-  --ad-border: rgba(79, 70, 229, 0.11);
-  --ad-border-strong: rgba(79, 70, 229, 0.22);
-  --ad-specular: rgba(255, 255, 255, 0.95);
-  --ad-shadow:
-    0 18px 44px -16px rgba(49, 46, 129, 0.12), 0 4px 14px -4px rgba(17, 24, 39, 0.04),
-    inset 0 1px 0 var(--ad-specular);
-  --ad-shadow-hover:
-    0 22px 48px -14px rgba(79, 70, 229, 0.16), 0 6px 18px -4px rgba(17, 24, 39, 0.05),
-    inset 0 1px 0 var(--ad-specular);
-  --ad-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  width: min(100%, 1340px);
-  margin: 0 auto;
-  padding: clamp(16px, 3.6vw, 38px);
-  color: var(--ink);
+  --ad-surface: var(--ub-surface);
+  --ad-surface-strong: var(--ub-surface);
+  --ad-surface-subtle: var(--ub-field-soft);
+  --ad-border: var(--ub-border);
+  --ad-border-strong: var(--ub-border-strong);
+  --ad-specular: var(--ub-surface);
+  --ad-shadow: var(--ub-shadow-card);
+  --ad-shadow-hover: var(--ub-shadow-hover);
+  --ad-ease: var(--ub-ease-out);
+  color: var(--ub-ink);
   overflow-wrap: anywhere;
 }
 
@@ -32,18 +26,18 @@
 
 .admin-ai h1 {
   font-size: clamp(24px, 3.4vw, 32px);
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
 }
 
 .admin-ai h2,
 .ai-dialog h2 {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 
 .admin-ai h3 {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 
 .ai-heading {
@@ -63,12 +57,10 @@
   padding: 5px;
   border: 1px solid var(--ad-border);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  background: var(--ub-surface);
   box-shadow:
     inset 0 1px 0 var(--ad-specular),
-    0 6px 18px -8px rgba(49, 46, 129, 0.08);
+    0 6px 18px -8px color-mix(in srgb, var(--ub-blue) 8%, transparent);
 }
 
 .ai-nav button {
@@ -79,7 +71,7 @@
   padding: 7px 14px;
   border: 0;
   border-radius: 11px;
-  color: var(--sub);
+  color: var(--ub-sub);
   background: transparent;
   font-size: 13.5px;
   font-weight: 500;
@@ -92,8 +84,8 @@
 }
 
 .ai-nav button:hover:not([aria-current]) {
-  color: var(--ink);
-  background: rgba(79, 70, 229, 0.055);
+  color: var(--ub-ink);
+  background: color-mix(in srgb, var(--ub-blue) 6%, transparent);
 }
 
 .ai-nav button:active {
@@ -101,11 +93,11 @@
 }
 
 .ai-nav button[aria-current] {
-  color: #4338ca;
-  background: #ffffff;
-  font-weight: 700;
+  color: var(--ub-blue);
+  background: var(--ub-surface);
+  font-weight: var(--ub-weight-heading);
   box-shadow:
-    0 4px 12px -2px rgba(79, 70, 229, 0.14),
+    0 4px 12px -2px color-mix(in srgb, var(--ub-blue) 14%, transparent),
     0 1px 3px rgba(17, 24, 39, 0.05);
 }
 
@@ -143,8 +135,8 @@
   justify-content: space-between;
 }
 
-.ai-section-head .btn,
-.ai-actions .btn,
+.ai-section-head .ub-btn,
+.ai-actions .ub-btn,
 .ai-icon-button {
   display: inline-flex;
   align-items: center;
@@ -155,7 +147,7 @@
     background-color 180ms var(--ad-ease);
 }
 
-.admin-ai .btn:active:not(:disabled) {
+.admin-ai .ub-btn:active:not(:disabled) {
   transform: scale(0.97);
 }
 
@@ -171,10 +163,10 @@
   padding: 4px;
   border: 1px solid var(--ad-border);
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.54);
+  background: var(--ub-surface);
 }
 
-.ai-source .btn {
+.ai-source .ub-btn {
   border: 0 !important;
   border-radius: 9px;
   min-height: 32px;
@@ -182,14 +174,14 @@
   box-shadow: none;
 }
 
-.ai-source .btn.btn-outline {
+.ai-source .ub-btn.ub-btn--secondary {
   background: transparent;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 
-.ai-source .btn.btn-outline:hover:not(:disabled) {
-  background: rgba(79, 70, 229, 0.06);
-  color: var(--ink);
+.ai-source .ub-btn.ub-btn--secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ub-blue) 6%, transparent);
+  color: var(--ub-ink);
 }
 
 .ai-note,
@@ -197,7 +189,7 @@
 .ai-table small,
 .ai-pager,
 .ai-metrics small {
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 
 .ai-note {
@@ -211,8 +203,8 @@
   margin-top: 14px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.48);
-  border: 1px solid rgba(79, 70, 229, 0.07);
+  background: var(--ub-surface);
+  border: 1px solid color-mix(in srgb, var(--ub-blue) 7%, transparent);
   font-size: 12px;
   opacity: 0.82;
 }
@@ -230,12 +222,10 @@
   padding: 10px 14px;
   border: 1px solid var(--ad-border);
   border-radius: 14px;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
 }
 
 .ai-error {
-  border-inline-start: 3px solid var(--red);
+  border-inline-start: 3px solid var(--ub-danger);
   background: rgba(254, 242, 242, 0.82);
 }
 
@@ -255,7 +245,7 @@
   background: var(--ad-surface);
   box-shadow:
     inset 0 1px 0 var(--ad-specular),
-    0 4px 12px -6px rgba(49, 46, 129, 0.08);
+    0 4px 12px -6px color-mix(in srgb, var(--ub-blue) 8%, transparent);
 }
 
 /* ---------- 紧凑玻璃筛选栏（降低表单视觉噪音） ---------- */
@@ -269,11 +259,9 @@
   border: 1px solid var(--ad-border);
   border-radius: 16px;
   background: var(--ad-surface);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
   box-shadow:
     inset 0 1px 0 var(--ad-specular),
-    0 8px 24px -14px rgba(49, 46, 129, 0.1);
+    0 8px 24px -14px color-mix(in srgb, var(--ub-blue) 10%, transparent);
 }
 
 .ai-filters label,
@@ -282,7 +270,7 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 
 .ai-filters label {
@@ -306,9 +294,9 @@
   min-width: 0;
   min-height: 36px;
   padding: 6px 10px;
-  border: 1px solid rgba(79, 70, 229, 0.14);
+  border: 1px solid color-mix(in srgb, var(--ub-blue) 14%, transparent);
   border-radius: 10px;
-  color: var(--ink);
+  color: var(--ub-ink);
   background: var(--ad-surface-subtle);
   font-size: 14px;
   font-weight: 400;
@@ -323,9 +311,9 @@
 .ai-form input:not([type='checkbox']):focus,
 .ai-form select:focus {
   outline: none;
-  border-color: rgba(79, 70, 229, 0.45);
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+  border-color: color-mix(in srgb, var(--ub-blue) 45%, transparent);
+  background: var(--ub-surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ub-blue) 12%, transparent);
 }
 
 .ai-filters .ai-checkbox,
@@ -335,13 +323,13 @@
   gap: 6px;
   min-height: 36px;
   font-size: 13px;
-  color: var(--ink);
+  color: var(--ub-ink);
   font-weight: 500;
   cursor: pointer;
 }
 
 .ai-checkbox input {
-  accent-color: var(--primary);
+  accent-color: var(--ub-blue);
 }
 
 /* ---------- 悬浮玻璃数据表 ---------- */
@@ -351,8 +339,6 @@
   background: var(--ad-surface);
   border: 1px solid var(--ad-border);
   border-radius: 18px;
-  backdrop-filter: blur(22px) saturate(170%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
   box-shadow: var(--ad-shadow);
 }
 
@@ -369,12 +355,12 @@
   padding: 13px 14px;
   text-align: start;
   vertical-align: middle;
-  border-bottom: 1px solid rgba(79, 70, 229, 0.07);
+  border-bottom: 1px solid color-mix(in srgb, var(--ub-blue) 7%, transparent);
 }
 
 .ai-table th {
-  background: rgba(79, 70, 229, 0.035);
-  color: var(--sub);
+  background: color-mix(in srgb, var(--ub-blue) 4%, transparent);
+  color: var(--ub-sub);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -385,7 +371,7 @@
 }
 
 .ai-table tbody tr:hover {
-  background: rgba(79, 70, 229, 0.03);
+  background: color-mix(in srgb, var(--ub-blue) 3%, transparent);
 }
 
 .ai-table tr:last-child td {
@@ -402,7 +388,7 @@
 .ai-table time {
   white-space: nowrap;
   font-size: 12.5px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 
 /* ---------- 状态胶囊与动作按钮 ---------- */
@@ -416,10 +402,10 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 9px;
-  border: 1px solid rgba(79, 70, 229, 0.12);
+  border: 1px solid color-mix(in srgb, var(--ub-blue) 12%, transparent);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  color: var(--sub);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
@@ -428,7 +414,7 @@
 .ai-chip[data-active='true'] {
   border-color: rgba(16, 185, 129, 0.25);
   background: rgba(16, 185, 129, 0.11);
-  color: #047857;
+  color: var(--ub-success);
   font-weight: 600;
 }
 
@@ -437,10 +423,10 @@
   align-items: center;
   min-height: 28px;
   padding: 3px 10px;
-  border: 1px solid rgba(79, 70, 229, 0.12);
+  border: 1px solid color-mix(in srgb, var(--ub-blue) 12%, transparent);
   border-radius: 999px;
-  background: rgba(79, 70, 229, 0.055);
-  color: #4338ca;
+  background: color-mix(in srgb, var(--ub-blue) 6%, transparent);
+  color: var(--ub-blue);
   font-size: 12.5px;
   font-weight: 600;
   text-decoration: none;
@@ -452,8 +438,8 @@
 }
 
 .ai-link:hover:not(:disabled) {
-  background: rgba(79, 70, 229, 0.12);
-  border-color: rgba(79, 70, 229, 0.24);
+  background: color-mix(in srgb, var(--ub-blue) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ub-blue) 24%, transparent);
 }
 
 .ai-link:active:not(:disabled) {
@@ -472,9 +458,9 @@
 .ai-empty {
   padding: 28px 18px;
   text-align: center;
-  color: var(--sub);
-  background: rgba(255, 255, 255, 0.45);
-  border: 1px dashed rgba(79, 70, 229, 0.18);
+  color: var(--ub-sub);
+  background: var(--ub-surface);
+  border: 1px dashed color-mix(in srgb, var(--ub-blue) 18%, transparent);
   border-radius: 16px;
 }
 
@@ -491,7 +477,7 @@
   cursor: pointer;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-bottom: 10px;
 }
 
@@ -510,8 +496,6 @@
   border: 1px solid var(--ad-border);
   border-radius: 18px;
   background: var(--ad-surface);
-  backdrop-filter: blur(22px) saturate(170%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
   box-shadow: var(--ad-shadow);
   transition:
     transform 200ms var(--ad-ease),
@@ -529,16 +513,16 @@
 .ai-details dt {
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 
 .ai-metrics dd {
   margin: 6px 0 0;
   font-size: clamp(14.5px, 1.5vw, 20px);
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
   letter-spacing: -0.02em;
   line-height: 1.35;
-  color: var(--ink);
+  color: var(--ub-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -562,7 +546,7 @@
   padding: 4px;
   border: 1px solid var(--ad-border);
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.56);
+  background: var(--ub-surface);
 }
 
 .ai-scope-btn {
@@ -571,7 +555,7 @@
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
@@ -579,15 +563,15 @@
 }
 
 .ai-scope-btn:hover:not(.active):not(:disabled) {
-  color: var(--ink);
-  background: rgba(79, 70, 229, 0.06);
+  color: var(--ub-ink);
+  background: color-mix(in srgb, var(--ub-blue) 6%, transparent);
 }
 
 .ai-scope-btn.active {
-  color: #4338ca;
-  background: #ffffff;
-  font-weight: 700;
-  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.14);
+  color: var(--ub-blue);
+  background: var(--ub-surface);
+  font-weight: var(--ub-weight-heading);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ub-blue) 14%, transparent);
 }
 
 .ai-split-grid {
@@ -603,8 +587,6 @@
   border: 1px solid var(--ad-border);
   border-radius: 20px;
   background: var(--ad-surface);
-  backdrop-filter: blur(24px) saturate(175%);
-  -webkit-backdrop-filter: blur(24px) saturate(175%);
   box-shadow: var(--ad-shadow);
 }
 
@@ -618,8 +600,8 @@
   margin: 12px 0 10px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: rgba(248, 250, 255, 0.72);
-  border: 1px solid rgba(79, 70, 229, 0.09);
+  background: var(--ub-surface);
+  border: 1px solid color-mix(in srgb, var(--ub-blue) 9%, transparent);
 }
 
 .ai-quota-head {
@@ -629,7 +611,7 @@
   gap: 8px;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin-bottom: 8px;
 }
 
@@ -638,7 +620,7 @@
   height: 7px;
   margin-top: 6px;
   border-radius: 999px;
-  background: rgba(79, 70, 229, 0.1);
+  background: color-mix(in srgb, var(--ub-blue) 10%, transparent);
   overflow: hidden;
 }
 
@@ -646,35 +628,35 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #10b981, #34d399);
+  background: linear-gradient(90deg, var(--ub-success), var(--ub-success));
   transition: width 380ms var(--ad-ease);
 }
 
 .ai-quota-fill.tone-warn {
-  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  background: linear-gradient(90deg, var(--ub-warning), var(--ub-warning));
 }
 
 .ai-quota-fill.tone-danger {
-  background: linear-gradient(90deg, #e11d48, #fb7185);
+  background: linear-gradient(90deg, var(--ub-danger), var(--ub-danger));
 }
 
 .ai-chip[data-tone='warn'] {
   border-color: rgba(245, 158, 11, 0.3);
   background: rgba(245, 158, 11, 0.1);
-  color: #b45309;
+  color: var(--ub-warning);
 }
 
 .ai-chip[data-tone='danger'] {
   border-color: rgba(225, 29, 72, 0.3);
   background: rgba(225, 29, 72, 0.1);
-  color: #be123c;
+  color: var(--ub-danger);
 }
 
 .ai-pause-toggle {
   padding: 8px 12px;
   border-radius: 12px;
-  background: rgba(248, 250, 255, 0.8);
-  border: 1px solid rgba(79, 70, 229, 0.11);
+  background: var(--ub-surface);
+  border: 1px solid color-mix(in srgb, var(--ub-blue) 11%, transparent);
 }
 
 .ai-metrics dd small {
@@ -698,7 +680,7 @@
   padding: 12px 16px 12px 32px;
   border: 1px solid var(--ad-border);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.56);
+  background: var(--ub-surface);
 }
 
 .ai-work li {
@@ -735,12 +717,10 @@
   width: min(520px, calc(100% - 24px));
   max-height: calc(100dvh - 28px);
   padding: 22px;
-  color: var(--ink);
+  color: var(--ub-ink);
   background: var(--ad-surface-strong);
   border: 1px solid var(--ad-border);
   border-radius: 22px;
-  backdrop-filter: blur(32px) saturate(185%);
-  -webkit-backdrop-filter: blur(32px) saturate(185%);
   box-shadow:
     0 28px 64px -16px rgba(30, 27, 75, 0.24),
     inset 0 1px 0 var(--ad-specular);
@@ -752,8 +732,6 @@
 
 .ai-dialog::backdrop {
   background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   animation: ai-backdrop-fade 180ms ease both;
 }
 
@@ -781,21 +759,21 @@
   padding: 10px 12px;
   border: 1px solid var(--ad-border);
   border-radius: 14px;
-  background: rgba(248, 250, 255, 0.56);
+  background: var(--ub-surface);
 }
 
 .ai-fieldset legend {
   padding: 0 6px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 
 .ai-fieldset .ai-checkbox {
   padding: 4px 10px;
-  border: 1px solid rgba(79, 70, 229, 0.12);
+  border: 1px solid color-mix(in srgb, var(--ub-blue) 12%, transparent);
   border-radius: 999px;
-  background: #ffffff;
+  background: var(--ub-surface);
   min-height: 30px;
   font-size: 12.5px;
   transition:
@@ -804,9 +782,9 @@
 }
 
 .ai-fieldset .ai-checkbox:has(input:checked) {
-  border-color: rgba(79, 70, 229, 0.4);
-  background: rgba(79, 70, 229, 0.08);
-  color: #4338ca;
+  border-color: color-mix(in srgb, var(--ub-blue) 40%, transparent);
+  background: color-mix(in srgb, var(--ub-blue) 8%, transparent);
+  color: var(--ub-blue);
 }
 
 .ai-details {
@@ -816,8 +794,8 @@
   margin-top: 12px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: rgba(248, 250, 255, 0.65);
-  border: 1px solid rgba(79, 70, 229, 0.08);
+  background: var(--ub-surface);
+  border: 1px solid color-mix(in srgb, var(--ub-blue) 8%, transparent);
   font-size: 13px;
 }
 
@@ -831,7 +809,7 @@
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--ub-ink);
 }
 
 .ai-rate-config[open] > summary {
@@ -897,8 +875,6 @@
     border: 0;
     box-shadow: none;
     overflow: visible;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 
   .ai-table {
@@ -927,8 +903,6 @@
     border: 1px solid var(--ad-border);
     border-radius: 18px;
     background: var(--ad-surface);
-    backdrop-filter: blur(22px) saturate(170%);
-    -webkit-backdrop-filter: blur(22px) saturate(170%);
     box-shadow: var(--ad-shadow);
   }
 
@@ -940,7 +914,7 @@
     justify-content: space-between;
     gap: 4px 10px;
     padding: 5px 0;
-    border-bottom: 1px solid rgba(79, 70, 229, 0.06);
+    border-bottom: 1px solid color-mix(in srgb, var(--ub-blue) 6%, transparent);
   }
 
   .ai-table td:last-child {
@@ -969,13 +943,13 @@
 
 /* Unbound Studio R2: all five panels retain their existing backend operations. */
 .admin-ai .ai-heading h1 {font-weight:650;letter-spacing:-.035em}
-.admin-ai .ai-nav {background:var(--ad-surface-strong);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
-.admin-ai .ai-nav button[aria-current]{color:var(--primary,#2866d2)}
-.admin-ai :is(.ai-filters,.ai-table-wrap,.ai-metrics>div){backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 4px 18px #243a5e08}
+.admin-ai .ai-nav {background:var(--ad-surface-strong);box-shadow:none}
+.admin-ai .ai-nav button[aria-current]{color:var(--ub-blue)}
+.admin-ai :is(.ai-filters,.ai-table-wrap,.ai-metrics>div){box-shadow:var(--ub-shadow-card)}
 .admin-ai .ai-table-wrap{overscroll-behavior-inline:contain}
 .admin-ai .ai-metrics dd{font-weight:650;letter-spacing:-.03em}
-.admin-ai .ai-table tbody tr:focus-within{background:#3478eb0d}
-.admin-ai :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px}
+.admin-ai .ai-table tbody tr:focus-within{background:var(--ub-blue-soft)}
+.admin-ai :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--ub-blue);outline-offset:3px}
 .admin-ai :is(.ai-section-head,.ai-actions,.ai-dialog-head,.ai-pager){min-width:0}
 @media(max-width:640px){.admin-ai .ai-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;width:100%}.admin-ai .ai-nav button{flex:0 0 auto;white-space:nowrap;min-height:42px}.admin-ai .ai-filters label{min-width:min(100%,160px)}.admin-ai :is(.ai-filters,.ai-form) :is(input:not([type=checkbox]),select,textarea){font-size:16px}}
 @media(prefers-reduced-motion:reduce){.admin-ai :where(*,*::before,*::after){animation:none!important;transition:none!important}}

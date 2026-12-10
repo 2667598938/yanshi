@@ -138,7 +138,7 @@ async function discard(row) {
         >
         <div class="actions">
           <button
-            class="btn btn-primary"
+            class="ub-btn ub-btn--primary"
             :disabled="busy || !selectionValid || !abandonedCount"
             @click="resolve"
           >
@@ -148,12 +148,14 @@ async function discard(row) {
       >
       <div v-for="row in invalid" :key="row.id">
         <p>{{ row.id }}：{{ row.reason }}</p>
-        <button class="btn btn-outline" :disabled="busy" @click="discard(row)">
+        <button class="ub-btn ub-btn--secondary" :disabled="busy" @click="discard(row)">
           确认后删除此记录
         </button>
       </div>
       <p v-if="error">{{ error }}</p>
-      <button class="btn btn-outline" :disabled="busy" @click="hidden = true">稍后处理</button>
+      <button class="ub-btn ub-btn--secondary" :disabled="busy" @click="hidden = true">
+        稍后处理
+      </button>
     </section>
   </div>
 </template>
@@ -162,36 +164,50 @@ async function discard(row) {
   position: fixed;
   inset: 0;
   z-index: 240;
-  background: #0006;
+  background: rgba(16, 24, 40, 0.45);
   display: flex;
   align-items: flex-end;
   justify-content: center;
 }
 .session-sheet {
-  background: white;
-  padding: 20px;
-  border-radius: 18px 18px 0 0;
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  padding: 22px 20px;
+  border-radius: var(--ub-radius-xl) var(--ub-radius-xl) 0 0;
+  box-shadow: var(--ub-shadow-raised);
   max-width: 720px;
   width: 100%;
   max-height: 80vh;
   overflow: auto;
+  animation: session-in 260ms var(--ub-ease-control) both;
+}
+@keyframes session-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 label {
   display: block;
   padding: 12px 0;
-  font-size: 14px;
+  font-size: var(--ub-text-sm);
 }
 p {
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-normal);
 }
 .keep-hint {
-  color: #607488;
+  color: var(--ub-faint);
 }
 .actions {
   position: sticky;
   bottom: 0;
-  background: white;
+  background: var(--ub-surface);
   padding: 12px 0;
 }
 .issues-tip {
@@ -199,7 +215,21 @@ p {
   bottom: 100px;
   right: 12px;
   z-index: 100;
-  padding: 10px;
-  border-radius: 8px;
+  min-height: var(--ub-touch-min);
+  padding: 10px 14px;
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
+  font: inherit;
+  font-size: var(--ub-text-sm);
+  font-weight: var(--ub-weight-semibold);
+  box-shadow: var(--ub-shadow-raised);
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-sheet {
+    animation: none;
+  }
 }
 </style>

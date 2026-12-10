@@ -10,7 +10,7 @@ import shutil
 
 from ..errors import ApiError
 
-KEY_RE = re.compile(r"(avatar|mistake|school|inspiration|ai|ops|proof)/[0-9]+/[a-f0-9]{32}\.jpg")
+KEY_RE = re.compile(r"(avatar|mistake|school|inspiration|ai|ops|proof)/([0-9]+)/[a-f0-9]{32}\.jpg")
 
 
 class ImageStorage:
@@ -23,9 +23,20 @@ class ImageStorage:
             raise ApiError(503, 50301, "附件存储类型不可用")
         return cls(settings.model_copy(update={"image_storage": row.storage_backend}))
 
-    def path(self, key):
-        if not KEY_RE.fullmatch(key):
+    @staticmethod
+    def validate_key(key, *, biz_type=None, owner_id=None):
+        """校验对象 key 格式及前缀归属（业务类型/上传者），防签任意 bucket 对象。"""
+        match = KEY_RE.fullmatch(key or "")
+        if not match:
             raise ApiError(400, 40001, "图片标识无效")
+        if biz_type is not None and match.group(1) != biz_type:
+            raise ApiError(403, 40301, "图片标识与业务类型不匹配")
+        if owner_id is not None and int(match.group(2)) != int(owner_id):
+            raise ApiError(403, 40301, "图片标识不属于该上传者")
+        return key
+
+    def path(self, key):
+        self.validate_key(key)
         root = self.s.image_directory.resolve()
         target = (root / key).resolve()
         if not target.is_relative_to(root):
@@ -51,6 +62,7 @@ class ImageStorage:
         )
 
     def save(self, key, src, size):
+        self.validate_key(key)
         if self.s.image_storage != "qiniu":
             path = self.path(key)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -93,7 +105,9 @@ class ImageStorage:
         finally:
             client.close()
 
-    def presigned_url(self, key):
+    def presigned_url(self, key, *, biz_type, owner_id):
+        # 签名前必须核对 key 前缀归属与附件记录一致，禁止签任意对象。
+        self.validate_key(key, biz_type=biz_type, owner_id=owner_id)
         client = self._s3_client()
         try:
             return client.generate_presigned_url(

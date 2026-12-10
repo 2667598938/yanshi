@@ -78,46 +78,46 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">错误类型管理</div>
+  <div class="ub-page ub-page--narrow ub-arrive error-types-page">
+    <div class="ub-page-head">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <div class="ub-title">错误类型管理</div>
     </div>
 
-    <div class="page">
-      <div class="card">
-        <div class="card-title">新增自定义类型</div>
+    <div class="page-main">
+      <div class="ub-card">
+        <div class="ub-section-title">新增自定义类型</div>
         <div class="add-row">
           <input
             v-model="newName"
-            class="input"
+            class="ub-input"
             maxlength="20"
             placeholder="如：单位换算"
             @keyup.enter="add"
           />
-          <button class="btn btn-primary btn-sm" :disabled="saving" @click="add">
+          <button class="ub-btn ub-btn--primary ub-btn--sm" :disabled="saving" @click="add">
             <Plus :size="15" />添加
           </button>
         </div>
-        <div class="hint">最多 30 个，名称不可重复；删除类型不会影响已记录的错题。</div>
+        <div class="hint ub-text-faint">最多 30 个，名称不可重复；删除类型不会影响已记录的错题。</div>
       </div>
 
-      <div class="section-title">系统预置</div>
-      <div class="card">
+      <div class="ub-section-title">系统预置</div>
+      <div class="ub-card">
         <div class="chips">
-          <span v-for="p in presets" :key="p.id" class="chip-static">{{ p.name }}</span>
+          <span v-for="p in presets" :key="p.id" class="ub-tag">{{ p.name }}</span>
         </div>
       </div>
 
-      <div class="section-title">我的自定义</div>
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!custom.length" class="empty">还没有自定义类型</div>
-      <div v-else class="card list">
+      <div class="ub-section-title">我的自定义</div>
+      <div v-if="loading" class="ub-empty"><span class="ub-spinner" aria-hidden="true"></span>读取中…</div>
+      <div v-else-if="!custom.length" class="ub-empty">还没有自定义类型</div>
+      <div v-else class="ub-card list">
         <div v-for="row in custom" :key="row.id" class="row">
           <template v-if="editingId === row.id">
             <input
               v-model="editName"
-              class="input inline-input"
+              class="ub-input inline-input"
               maxlength="20"
               @keyup.enter="saveEdit(row)"
             />
@@ -136,20 +136,20 @@ onMounted(load)
 </template>
 
 <style scoped>
-.back {
+.ub-icon-btn {
   border: none;
-  background: #fff;
+  background: var(--ub-surface);
   width: 36px;
   height: 36px;
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--sub);
+  color: var(--ub-sub);
   cursor: pointer;
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--ub-shadow-card);
 }
-.card-title {
+.ub-section-title {
   font-size: 14px;
   font-weight: 700;
   margin-bottom: 10px;
@@ -158,12 +158,12 @@ onMounted(load)
   display: flex;
   gap: 8px;
 }
-.add-row .input {
+.add-row .ub-input {
   flex: 1;
 }
 .hint {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 9px;
   line-height: 1.6;
 }
@@ -172,9 +172,9 @@ onMounted(load)
   flex-wrap: wrap;
   gap: 8px;
 }
-.chip-static {
-  background: #eef3f9;
-  color: var(--sub);
+.ub-tag {
+  background: var(--ub-surface-soft);
+  color: var(--ub-sub);
   border-radius: 999px;
   padding: 6px 13px;
   font-size: 14px;
@@ -188,7 +188,7 @@ onMounted(load)
   align-items: center;
   gap: 8px;
   padding: 11px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-border);
 }
 .row:last-child {
   border-bottom: none;
@@ -207,18 +207,95 @@ onMounted(load)
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--sub);
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
 .mini.ok {
-  color: var(--green);
+  color: var(--ub-success);
 }
 .mini.danger {
-  color: var(--red);
+  color: var(--ub-danger);
+}
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
+}
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.error-types-page .ub-section-title {
+  margin: var(--ub-space-6) 0 var(--ub-space-3);
+}
+.error-types-page .ub-card .ub-section-title {
+  margin: 0 0 var(--ub-space-3);
+}
+.mini {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  border-radius: var(--ub-radius-md);
 }
 </style>

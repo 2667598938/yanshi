@@ -107,7 +107,7 @@
     width: 50px;
     height: 28px;
     border-radius: 999px;
-    background: rgba(99, 102, 241, 0.13);
+    background: var(--ub-blue-soft);
     opacity: 0;
     transform: scale(0.72) translateY(7px);
     transition:
@@ -159,9 +159,9 @@
   html body :where(.sk-list, .page-skeleton, .skeleton-list) i {
     background: linear-gradient(
       90deg,
-      rgba(99, 102, 241, 0.08) 25%,
-      rgba(139, 92, 246, 0.18) 38%,
-      rgba(99, 102, 241, 0.08) 52%
+      var(--ub-surface-soft) 25%,
+      var(--ub-blue-soft) 38%,
+      var(--ub-surface-soft) 52%
     );
     background-size: 200% 100%;
     animation: skeleton-shimmer 1.45s linear infinite;
@@ -312,13 +312,13 @@
   0%,
   100% {
     box-shadow:
-      0 0 0 6px rgba(139, 92, 246, 0.12),
-      0 18px 34px rgba(79, 70, 229, 0.32);
+      0 0 0 6px rgba(40, 102, 210, 0.12),
+      0 18px 34px rgba(40, 102, 210, 0.28);
   }
   50% {
     box-shadow:
-      0 0 0 10px rgba(139, 92, 246, 0.18),
-      0 22px 42px rgba(124, 58, 237, 0.4);
+      0 0 0 10px rgba(40, 102, 210, 0.16),
+      0 22px 42px rgba(40, 102, 210, 0.34);
   }
 }
 

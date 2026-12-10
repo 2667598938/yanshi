@@ -1,11 +1,11 @@
 <template>
-  <div class="page papers-page unbound-r2">
-    <header class="page-head">
-      <h1>历年真题套卷</h1>
-      <p class="sub">点击矩阵格子记录得分，同一格一刷 / 二刷分开记，分数曲线只按真实记录画。</p>
+  <div class="ub-page ub-page--narrow ub-arrive papers-page">
+    <header class="ub-page-head page-head-block">
+      <h1 class="ub-title">历年真题套卷</h1>
+      <p class="ub-subtitle">点击矩阵格子记录得分，同一格一刷 / 二刷分开记，分数曲线只按真实记录画。</p>
     </header>
 
-    <section class="glass-card">
+    <section class="ub-card">
       <div class="summary-row">
         <div class="summary-item">
           <span class="summary-label">已记套卷</span>
@@ -24,19 +24,19 @@
           <strong>{{ avgAll === null ? '暂无记录' : avgAll.toFixed(1) + ' 分' }}</strong>
         </div>
       </div>
-      <p class="hint">均分只按真实记录算，没有记录时不显示演示分数。</p>
+      <p class="hint ub-text-faint">均分只按真实记录算，没有记录时不显示演示分数。</p>
     </section>
 
-    <section class="glass-card">
+    <section class="ub-card">
       <div class="list-head">
         <h2>套卷矩阵</h2>
-        <select v-model="filterSubject" aria-label="按科目筛选">
+        <select class="ub-select" v-model="filterSubject" aria-label="按科目筛选">
           <option value="">全部科目</option>
           <option v-for="name in subjectNames" :key="name" :value="name">{{ name }}</option>
         </select>
       </div>
-      <p v-if="loading" class="empty">加载中…</p>
-      <p v-else-if="!matrixYears.length" class="empty">
+      <p v-if="loading" class="ub-empty"><span class="ub-spinner" aria-hidden="true"></span>加载中…</p>
+      <p v-else-if="!matrixYears.length" class="ub-empty">
         还没有套卷得分记录，在下方表单记第一套吧。
       </p>
       <div v-else class="matrix-wrap">
@@ -80,16 +80,16 @@
       </div>
     </section>
 
-    <section class="glass-card">
+    <section class="ub-card">
       <h2>记录得分</h2>
       <div class="form-grid">
-        <label class="field"
+        <label class="ub-field"
           ><span>年份</span>
-          <input v-model.number="form.year" type="number" min="1900" max="2100" />
+          <input class="ub-input" v-model.number="form.year" type="number" min="1900" max="2100" />
         </label>
-        <label class="field"
+        <label class="ub-field"
           ><span>科目</span>
-          <input
+          <input class="ub-input"
             v-model="form.subject"
             type="text"
             list="paper-subjects"
@@ -100,9 +100,9 @@
             <option v-for="name in subjectNames" :key="name" :value="name" />
           </datalist>
         </label>
-        <label class="field"
+        <label class="ub-field"
           ><span>分数</span>
-          <input
+          <input class="ub-input"
             v-model.number="form.score"
             type="number"
             min="0"
@@ -111,44 +111,44 @@
             placeholder="例如：120"
           />
         </label>
-        <label class="field"
+        <label class="ub-field"
           ><span>刷次</span>
-          <select v-model.number="form.attempt">
+          <select class="ub-select" v-model.number="form.attempt">
             <option :value="1">一刷</option>
             <option :value="2">二刷</option>
           </select>
         </label>
       </div>
       <div class="form-actions">
-        <button class="btn-primary" :disabled="!canSubmit || busy" @click="saveScore">
+        <button class="ub-btn ub-btn--primary" :disabled="!canSubmit || busy" @click="saveScore">
           保存得分
         </button>
       </div>
-      <p v-if="error" class="error">{{ error }}</p>
+      <p v-if="error" class="ub-alert ub-alert--danger form-error">{{ error }}</p>
       <ul v-if="records.length" class="record-list">
         <li v-for="row in sortedRecords" :key="row.id">
           <span
             >{{ row.year }} 年 · {{ row.subject }} · {{ row.attempt === 1 ? '一刷' : '二刷' }} ·
             {{ fmtScore(row.score) }} 分</span
           >
-          <button class="btn-danger" :disabled="busy" @click="removeScore(row)">删除重记</button>
+          <button class="ub-btn ub-btn--danger-ghost" :disabled="busy" @click="removeScore(row)">删除重记</button>
         </li>
       </ul>
     </section>
 
-    <section class="glass-card">
+    <section class="ub-card">
       <h2>分数趋势{{ filterSubject ? `（${filterSubject}）` : '（各科当年均分）' }}</h2>
-      <p v-if="!trendSeries[0].points.length && !trendSeries[1].points.length" class="empty">
+      <p v-if="!trendSeries[0].points.length && !trendSeries[1].points.length" class="ub-empty">
         暂无可绘制的趋势数据，先记录得分。
       </p>
       <svg v-else class="trend" viewBox="0 0 560 220" role="img" aria-label="分数趋势折线图">
-        <line x1="40" y1="10" x2="40" y2="190" stroke="#c7d2fe" />
-        <line x1="40" y1="190" x2="550" y2="190" stroke="#c7d2fe" />
+        <line x1="40" y1="10" x2="40" y2="190" stroke="var(--ub-border)" />
+        <line x1="40" y1="190" x2="550" y2="190" stroke="var(--ub-border)" />
         <text x="8" y="20" class="axis-label">{{ yMax }}</text>
         <text x="8" y="195" class="axis-label">0</text>
         <g v-for="series in trendSeries" :key="series.attempt">
           <polyline
-            class="ub-trend-line"
+            class="trend-line"
             pathLength="1"
             :points="series.points"
             fill="none"
@@ -294,7 +294,7 @@ function seriesFor(attempt, color) {
     points: dots.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),
   }
 }
-const trendSeries = computed(() => [seriesFor(1, '#4f46e5'), seriesFor(2, '#059669')])
+const trendSeries = computed(() => [seriesFor(1, '#2866ce'), seriesFor(2, '#177245')])
 
 async function load() {
   loading.value = true
@@ -345,34 +345,33 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page {
+.papers-page {
   max-width: 860px;
   margin: 0 auto;
   padding: 20px 16px 80px;
 }
-.page-head h1 {
+.page-head-block h1 {
   font-size: 22px;
   margin: 0 0 4px;
-  color: #1e1b4b;
+  color: var(--ub-ink);
 }
-.page-head .sub {
+.page-head-block .sub {
   margin: 0 0 16px;
-  color: #64748b;
+  color: var(--ub-sub);
   font-size: 14px;
 }
-.glass-card {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(79, 70, 229, 0.16);
+.ub-card {
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-blue-soft);
   border-radius: 16px;
   padding: 18px;
   margin-bottom: 16px;
-  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.08);
+  box-shadow: 0 8px 24px var(--ub-blue-soft);
 }
-.glass-card h2 {
+.ub-card h2 {
   font-size: 16px;
   margin: 0 0 12px;
-  color: #312e81;
+  color: var(--ub-link);
 }
 .summary-row {
   display: flex;
@@ -386,15 +385,15 @@ onMounted(load)
 }
 .summary-label {
   font-size: 12px;
-  color: #64748b;
+  color: var(--ub-sub);
 }
 .summary-item strong {
   font-size: 18px;
-  color: #1e1b4b;
+  color: var(--ub-ink);
 }
 .hint {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--ub-faint);
   margin: 10px 0 0;
 }
 .list-head {
@@ -408,17 +407,17 @@ onMounted(load)
   margin: 0;
 }
 .list-head select,
-.field input,
-.field select {
-  border: 1px solid #c7d2fe;
+.ub-field input,
+.ub-field select {
+  border: 1px solid var(--ub-border);
   border-radius: 10px;
   padding: 8px 10px;
   font-size: 14px;
-  background: #fff;
-  color: #1e293b;
+  background: var(--ub-surface);
+  color: var(--ub-ink);
 }
-.empty {
-  color: #94a3b8;
+.ub-empty {
+  color: var(--ub-faint);
   font-size: 14px;
   text-align: center;
   padding: 24px 0;
@@ -436,28 +435,28 @@ onMounted(load)
 }
 .matrix th,
 .matrix td {
-  border: 1px solid #e0e7ff;
+  border: 1px solid var(--ub-blue-soft);
   padding: 8px 10px;
   text-align: center;
 }
 .matrix thead th {
-  background: #eef2ff;
-  color: #312e81;
+  background: var(--ub-surface);
+  color: var(--ub-link);
 }
 .matrix tbody th {
-  background: #f8fafc;
-  color: #475569;
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   white-space: nowrap;
 }
 .matrix td {
   cursor: pointer;
-  background: #fff;
+  background: var(--ub-surface);
 }
 .matrix td:hover {
-  background: #eef2ff;
+  background: var(--ub-surface);
 }
 .matrix td.selected {
-  outline: 2px solid #4f46e5;
+  outline: 2px solid var(--ub-blue);
   outline-offset: -2px;
 }
 .score {
@@ -465,32 +464,32 @@ onMounted(load)
   white-space: nowrap;
 }
 .score.a1 {
-  color: #4f46e5;
+  color: var(--ub-blue);
   font-weight: 600;
 }
 .score.a2 {
-  color: #059669;
+  color: var(--ub-success);
   font-weight: 600;
 }
 .dash {
-  color: #cbd5e1;
+  color: var(--ub-border);
 }
 .form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
 }
-.field {
+.ub-field {
   display: block;
 }
-.field > span {
+.ub-field > span {
   display: block;
   font-size: 13px;
-  color: #475569;
+  color: var(--ub-sub);
   margin-bottom: 4px;
 }
-.field input,
-.field select {
+.ub-field input,
+.ub-field select {
   width: 100%;
   box-sizing: border-box;
 }
@@ -499,30 +498,30 @@ onMounted(load)
   justify-content: flex-end;
   margin-top: 12px;
 }
-.btn-primary {
-  background: linear-gradient(135deg, #4f46e5, #8b5cf6);
-  color: #fff;
+.ub-btn--primary {
+  background: linear-gradient(135deg, var(--ub-blue), var(--ub-blue));
+  color: var(--ub-surface);
   border: none;
   border-radius: 10px;
   padding: 9px 20px;
   font-size: 14px;
   cursor: pointer;
 }
-.btn-primary:disabled {
+.ub-btn--primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.btn-danger {
-  background: #fff;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+.ub-btn--danger-ghost {
+  background: var(--ub-surface);
+  color: var(--ub-danger);
+  border: 1px solid var(--ub-danger);
   border-radius: 8px;
   padding: 4px 10px;
   font-size: 12px;
   cursor: pointer;
 }
-.error {
-  color: #dc2626;
+.form-error {
+  color: var(--ub-danger);
   font-size: 13px;
   margin: 8px 0 0;
 }
@@ -539,7 +538,7 @@ onMounted(load)
   align-items: center;
   gap: 10px;
   font-size: 14px;
-  border-top: 1px solid #e0e7ff;
+  border-top: 1px solid var(--ub-blue-soft);
   padding-top: 8px;
 }
 .trend {
@@ -550,57 +549,111 @@ onMounted(load)
 }
 .axis-label {
   font-size: 11px;
-  fill: #64748b;
+  fill: var(--ub-sub);
 }
 .legend {
   font-size: 13px;
-  color: #475569;
+  color: var(--ub-sub);
   margin: 8px 0 0;
 }
 .legend-a1 {
-  color: #4f46e5;
+  color: var(--ub-blue);
   font-weight: 600;
   margin-right: 16px;
 }
 .legend-a2 {
-  color: #059669;
+  color: var(--ub-success);
   font-weight: 600;
 }
-</style>
-
-<style scoped>
-/* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
-@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media(prefers-reduced-motion:reduce) {
-  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+/* ===== Unbound 全站补齐（A 组学习类）：与批准页同一套令牌/共享类 =====
+   页面骨架、标题层级、焦点、触控、弹层与减少动态在此收口；
+   颜色一律 var(--ub-*)，深色随令牌切换，不写页面级深色色值。 */
+.ub-page {
+  min-height: calc(100dvh - var(--tabbar-h, 0px));
 }
-.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
-.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
-.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
-.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
-.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
-.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
-.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
-.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
-.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
-.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
-.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
-.unbound-r2 .btn-primary { background:var(--ub-blue); }
-.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
-@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
-.unbound-r2 .matrix-wrap{border:1px solid var(--ub-stroke);border-radius:12px;max-width:100%;overscroll-behavior-inline:contain;}
-.unbound-r2 .matrix{border-collapse:separate;border-spacing:0;}
-.unbound-r2 .matrix :is(th,td){border-color:var(--ub-stroke);padding:12px 10px;}
-.unbound-r2 .matrix thead th,.unbound-r2 .matrix tbody th{background:var(--ub-panel);color:var(--ink);}
-.unbound-r2 .matrix tbody th{position:sticky;left:0;z-index:1;}
-.unbound-r2 .matrix td{cursor:pointer;transition:background .18s;}
-.unbound-r2 .matrix td.selected{outline:2px solid var(--ub-blue);outline-offset:-2px;}
-.unbound-r2 .score{font-variant-numeric:tabular-nums;}
-.unbound-r2 .trend{width:100%;height:auto;}
-.unbound-r2 .ub-trend-line{stroke-dasharray:1;stroke-dashoffset:0;animation:ub-trend-draw .7s ease-out both;}
-@keyframes ub-trend-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-@media(hover:hover) and (pointer:fine){.unbound-r2 .matrix td:hover{background:#3478eb12;}}
+.ub-page-head {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.ub-page-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.ub-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.ub-page-head .ub-icon-btn {
+  width: var(--ub-touch-min);
+  height: var(--ub-touch-min);
+  flex: none;
+}
+.ub-subtitle {
+  margin-top: var(--ub-space-1);
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-snug);
+}
+.ub-label {
+  display: block;
+  margin: var(--ub-space-4) 0 var(--ub-space-2);
+}
+.ub-field > .ub-label,
+.ub-field > span {
+  margin: 0;
+}
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--ub-blue);
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+}
+.sheet-title {
+  font-size: var(--ub-text-xl);
+  font-weight: var(--ub-weight-heading);
+  letter-spacing: var(--ub-tracking-tight);
+  color: var(--ub-ink);
+}
+.mask {
+  background: rgba(15, 23, 42, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.papers-page {
+  max-width: 860px;
+}
+.page-head-block {
+  display: block;
+}
+.page-head-block .ub-title {
+  font-size: var(--ub-text-display);
+}
+.list-head .ub-select {
+  width: auto;
+  flex: 0 1 220px;
+}
+.matrix td:focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: -2px;
+}
+.trend-line {
+  stroke-dasharray: 1;
+  animation: trend-draw var(--ub-duration-progress) var(--ub-ease-out) both;
+}
+@keyframes trend-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
 </style>

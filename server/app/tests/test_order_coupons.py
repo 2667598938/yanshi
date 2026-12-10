@@ -217,3 +217,91 @@ def test_expired_coupon_lock_is_released(client):
     assert again.status_code == 200, again.text
     assert again.json()["data"]["amount_cents"] == created["amount_cents"]
     assert coupon_status(client, uh, code)["status"] == "locked"
+
+
+def test_manual_coupon_held_until_fulfill_not_released_by_lock_expiry(client):
+    """人工订单无过期：锁到期不得释放券供第二单使用（一券两用）。"""
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    user = member(client, ah, "discount-manual-held@test.com")
+    uh = h(user["access_token"])
+    code = discount_coupon(client, ah, uh, "discount_manual_held")
+    client.put("/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": "manual"})
+
+    created = client.post(
+        "/api/v1/commerce/manual-orders",
+        headers=uh,
+        json={"sku": "vip_monthly", "idempotency_key": "manual-held-001", "coupon_code": code},
+    )
+    assert created.status_code == 200, created.text
+    order = created.json()["data"]
+    assert order["amount_cents"] == 1520
+    with client.app.state.session_factory() as db:
+        row = db.scalar(select(MarketingCoupon).where(MarketingCoupon.code == code))
+        # 新人工锁无期限；再模拟存量 7 天锁已到期，仍不得自动释放。
+        assert row.locked_until is None
+        row.locked_until = utcnow() - timedelta(days=1)
+        db.commit()
+
+    assert coupon_status(client, uh, code)["status"] == "locked"
+    second = client.post(
+        "/api/v1/commerce/manual-orders",
+        headers=uh,
+        json={"sku": "vip_monthly", "idempotency_key": "manual-held-002", "coupon_code": code},
+    )
+    assert second.status_code == 409, second.text
+
+    # 第一单仍可按折扣价确认履约，券随之核销。
+    confirmed = client.post(
+        f"/api/v1/admin/commerce/manual-orders/{order['order_no']}/transition",
+        headers=ah,
+        json={"action": "confirm", "note": "已核对到账"},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    fulfilled = client.post(
+        f"/api/v1/admin/commerce/manual-orders/{order['order_no']}/transition",
+        headers=ah,
+        json={"action": "fulfill"},
+    )
+    assert fulfilled.status_code == 200, fulfilled.text
+    assert fulfilled.json()["data"]["amount_cents"] == 1520
+    assert coupon_status(client, uh, code)["status"] == "used"
+
+
+def test_manual_fulfill_rejected_when_coupon_no_longer_locked_to_order(client):
+    """券已被别处核销时，带券人工单不得再按折扣价履约。"""
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    user = member(client, ah, "discount-manual-stolen@test.com")
+    uh = h(user["access_token"])
+    code = discount_coupon(client, ah, uh, "discount_manual_stolen")
+    client.put("/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": "manual"})
+    order = client.post(
+        "/api/v1/commerce/manual-orders",
+        headers=uh,
+        json={"sku": "vip_monthly", "idempotency_key": "manual-stolen-001", "coupon_code": code},
+    ).json()["data"]
+    confirmed = client.post(
+        f"/api/v1/admin/commerce/manual-orders/{order['order_no']}/transition",
+        headers=ah,
+        json={"action": "confirm"},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    with client.app.state.session_factory() as db:
+        row = db.scalar(select(MarketingCoupon).where(MarketingCoupon.code == code))
+        row.status = "used"
+        row.locked_ref = None
+        row.locked_until = None
+        db.commit()
+
+    fulfilled = client.post(
+        f"/api/v1/admin/commerce/manual-orders/{order['order_no']}/transition",
+        headers=ah,
+        json={"action": "fulfill"},
+    )
+    assert fulfilled.status_code == 409, fulfilled.text
+    assert client.get("/api/v1/vip/status", headers=uh).json()["data"]["is_vip"] is False
+    detail = client.get(
+        f"/api/v1/admin/commerce/manual-orders/{order['order_no']}", headers=ah
+    ).json()["data"]
+    assert detail["status"] == "confirmed"

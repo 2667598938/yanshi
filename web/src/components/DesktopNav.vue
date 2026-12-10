@@ -111,15 +111,22 @@ onMounted(() => {
 .desktop-search {
   min-height: 44px;
   width: 100%;
-  border: 1px solid var(--line);
-  background: transparent;
+  border: 1px solid var(--ub-border);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
+  font: inherit;
   cursor: pointer;
   text-align: left;
   margin-bottom: 12px;
 }
+.desktop-search:hover {
+  color: var(--ub-link);
+  background: var(--ub-blue-soft);
+  border-color: var(--ub-border-strong);
+}
 .desktop-space-link {
   margin-bottom: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
 }
 </style>

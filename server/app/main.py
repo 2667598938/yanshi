@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .config import BASE_DIR, Settings
+from .config import BASE_DIR, Settings, validate_production_invariants
 from .database import make_database
 from .errors import install_errors, ok
 from .routers import (
@@ -96,9 +96,44 @@ async def lifespan(app: FastAPI):
             await job
 
 
+def acquire_single_worker_lock(settings: Settings):
+    """生产 SQLite 单 worker 假设的启动检查。
+
+    维护循环、进程内状态等都假设只有一个 api 进程；`--scale api=2` 或
+    手动再起一个容器会打破该假设。生产 + SQLite 文件库时在数据库同目录
+    取排他文件锁（共享数据卷的第二个进程必然撞锁），拿不到即拒绝启动。
+    锁随进程退出由 OS 释放，崩溃/重启不会留下死锁。非生产、非 SQLite
+    文件库（如 PostgreSQL/内存库）不加锁。返回需保活的文件对象或 None。
+    """
+    if settings.environment != "production" or not settings.is_sqlite:
+        return None
+    if ":memory:" in settings.database_url:
+        return None
+    try:
+        import fcntl
+    except ImportError:  # 非 POSIX 平台无 flock，生产部署为 Linux 容器
+        return None
+    from pathlib import Path
+
+    db_path = Path(settings.database_url.removeprefix("sqlite:///"))
+    lock_path = db_path.parent / ".yanshi-api.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    handle = lock_path.open("a+")
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        raise RuntimeError(
+            "已有 api 进程持有单 worker 锁（SQLite 部署只允许一个 api 实例，"
+            "不要 --scale api=2 或重复启动容器）"
+        ) from None
+    return handle
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     ai_key.validate_production_secret(settings)
+    validate_production_invariants(settings)
     engine, sessions = make_database(settings.database_url)
     app = FastAPI(
         title="研时 API",
@@ -109,6 +144,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     app.state.settings = settings
+    app.state.single_worker_lock = acquire_single_worker_lock(settings)
     app.state.engine = engine
     app.state.session_factory = sessions
     app.state.secret = resolve_secret(settings)

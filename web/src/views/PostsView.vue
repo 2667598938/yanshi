@@ -120,39 +120,39 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="ub-r2">
-    <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">动态</div>
-      <button class="compose-btn" @click="showCompose = true"><Plus :size="16" />发动态</button>
+  <div class="b-root">
+    <div class="b-nav">
+      <button class="ub-icon-btn" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <div class="b-nav-title">动态</div>
+      <button class="ub-btn ub-btn--primary b-compose" @click="showCompose = true"><Plus :size="16" />发动态</button>
     </div>
 
-    <div class="page">
-      <div class="tabs">
-        <button :class="{ on: tab === 'all' }" @click="switchTab('all')">全部动态</button>
-        <button :class="{ on: tab === 'mine' }" @click="switchTab('mine')">我的帖子</button>
+    <div class="ub-page ub-page--narrow b-page">
+      <div class="ub-segmented b-tabs">
+        <button :class="{ 'is-active': tab === 'all' }" @click="switchTab('all')">全部动态</button>
+        <button :class="{ 'is-active': tab === 'mine' }" @click="switchTab('mine')">我的帖子</button>
       </div>
 
-      <div v-if="loadError" class="empty-guide" role="status">
-        <div class="empty-title">{{ loadError }}</div>
-        <button class="btn btn-outline btn-sm" @click="load">重新加载</button>
+      <div v-if="loadError" class="ub-empty b-empty-card" role="status">
+        <div class="ub-empty__title">{{ loadError }}</div>
+        <button class="ub-btn ub-btn--secondary ub-btn--sm" @click="load">重新加载</button>
       </div>
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!loadError && !rows.length && !pending.length" class="empty-guide">
-        <div class="empty-title">{{ tab === 'mine' ? '你还没有发过动态' : '这里还是空的' }}</div>
-        <div class="empty-sub">
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="!loadError && !rows.length && !pending.length" class="ub-empty b-empty-card">
+        <div class="ub-empty__title">{{ tab === 'mine' ? '你还没有发过动态' : '这里还是空的' }}</div>
+        <div class="ub-empty__sub">
           {{
             tab === 'mine'
               ? '发一条，记录今天学了什么、卡在哪里，或一点小进展。'
               : '动态是研友们的学习记录：今天学了什么、卡在哪里、一点小进展，都可以发一条。'
           }}
         </div>
-        <button class="btn btn-primary btn-sm" @click="showCompose = true">
+        <button class="ub-btn ub-btn--primary ub-btn--sm" @click="showCompose = true">
           <Plus :size="14" />发第一条动态
         </button>
       </div>
       <div v-else-if="rows.length || pending.length" class="post-list">
-        <div v-for="p in pending" :key="p.id" class="post-card is-pending">
+        <div v-for="p in pending" :key="p.id" class="ub-card ub-card--interactive b-post-card is-pending">
           <div class="post-head">
             <BlobImage class="p-avatar" :src="auth.user?.avatar_key" :fallback="''" />
             <span class="p-name">{{ auth.user?.nickname || '我' }}</span>
@@ -160,13 +160,13 @@ onBeforeUnmount(() => {
           </div>
           <div class="p-content">{{ p.content }}</div>
           <div class="p-foot">
-            <span class="p-pending">待上传 · 仅本机可见</span>
+            <span class="ub-tag ub-tag--warning">待上传 · 仅本机可见</span>
           </div>
         </div>
         <button
           v-for="p in rows"
           :key="p.id"
-          class="post-card"
+          class="ub-card ub-card--interactive b-post-card"
           @click="router.push(`/posts/${p.id}`)"
         >
           <div class="post-head">
@@ -177,18 +177,18 @@ onBeforeUnmount(() => {
           <div class="p-content">{{ p.content }}</div>
           <div class="p-foot">
             <span><MessageCircle :size="13" />{{ p.comment_count }} 条评论</span>
-            <span v-if="p.mine" class="p-mine">我发布的</span>
+            <span v-if="p.mine" class="ub-tag ub-tag--blue">我发布的</span>
           </div>
         </button>
       </div>
     </div>
 
-    <div v-if="showCompose" class="mask" @click.self="showCompose = false">
-      <div class="sheet">
-        <div class="sheet-title">发动态</div>
+    <div v-if="showCompose" class="b-mask" @click.self="showCompose = false">
+      <div class="b-sheet">
+        <div class="b-sheet-title">发动态</div>
         <textarea
           v-model="draft"
-          class="ta"
+          class="ub-textarea"
           rows="5"
           maxlength="2000"
           placeholder="记录今天的学习、困惑或一点小进展…"
@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="compose-foot">
           <span>{{ draft.trim().length }}/2000</span>
-          <button class="btn btn-primary btn-sm" :disabled="posting" @click="publish">
+          <button class="ub-btn ub-btn--primary ub-btn--sm" :disabled="posting" @click="publish">
             <Check :size="15" />{{ posting ? '发布中…' : '发布' }}
           </button>
         </div>
@@ -211,109 +211,46 @@ onBeforeUnmount(() => {
 
 <style scoped>
 @media (min-width: 960px) {
-  .nav,
-  .page {
+  .b-nav,
+  .b-page {
     max-width: 960px;
     margin: 0 auto;
     padding-left: 0;
     padding-right: 0;
   }
-  .nav {
+  .b-nav {
     padding-top: 28px;
     padding-bottom: 8px;
   }
 }
-.back {
-  border: none;
-  background: #fff;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sub);
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
-}
-.compose-btn {
-  margin-left: auto;
-  border: none;
-  border-radius: 10px;
-  background: var(--primary);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 9px 13px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-}
-.tabs {
-  display: flex;
-  gap: 6px;
-  background: #fff;
-  border-radius: 12px;
-  padding: 4px;
-  margin-bottom: 12px;
-  box-shadow: var(--shadow-soft);
-}
-.tabs button {
-  flex: 1;
-  border: none;
-  background: transparent;
-  padding: 9px 0;
-  border-radius: 9px;
-  font-size: 14px;
-  color: var(--sub);
-  cursor: pointer;
-}
-.tabs button.on {
-  background: var(--primary);
-  color: #fff;
-  font-weight: 600;
-}
-.empty-guide {
+.b-compose { margin-left: auto; }
+.b-tabs { margin-bottom: var(--ub-space-4); }
+.b-empty-card {
   text-align: center;
   padding: 30px 18px;
-  background: #fff;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-soft);
-}
-.empty-title {
-  font-size: 16px;
-  font-weight: 800;
-}
-.empty-sub {
-  margin: 7px 0 14px;
-  font-size: 14px;
-  color: var(--sub);
-  line-height: 1.7;
+  background: var(--ub-surface);
+  border-radius: var(--ub-radius-xl);
+  box-shadow: var(--ub-shadow-card);
 }
 .post-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.post-card {
+.b-post-card {
   text-align: left;
-  background: #fff;
-  border: none;
-  border-radius: var(--radius);
-  padding: 14px 16px;
-  box-shadow: var(--shadow-soft);
-  color: var(--ink);
+  background: var(--ub-surface);
+  font: inherit;
+  width: 100%;
+  padding: var(--ub-space-5);
+  box-shadow: var(--ub-shadow-card);
+  color: var(--ub-ink);
   cursor: pointer;
 }
-.post-card.is-pending {
-  border: 1px dashed #e6c98a;
-  background: #fffdf7;
+.b-post-card.is-pending {
+  border: 1px dashed var(--ub-warning);
+  background: var(--ub-warning-soft);
   cursor: default;
-}
-.p-pending {
-  color: #a5781f;
-  font-weight: 600;
 }
 .post-head {
   display: flex;
@@ -325,17 +262,17 @@ onBeforeUnmount(() => {
   height: 28px;
   border-radius: 50%;
   object-fit: cover;
-  background: #eef3f9;
+  background: var(--ub-surface-soft);
   flex-shrink: 0;
 }
 .p-name {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 650;
 }
 .p-time {
   margin-left: auto;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .p-content {
   margin-top: 9px;
@@ -350,52 +287,12 @@ onBeforeUnmount(() => {
   gap: 8px;
   margin-top: 10px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .p-foot span {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-}
-.p-mine {
-  color: var(--primary);
-}
-.mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: 150;
-}
-.sheet {
-  width: 100%;
-  max-width: 520px;
-  background: #fff;
-  border-radius: 22px 22px 0 0;
-  padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
-}
-.sheet-title {
-  font-size: 16px;
-  font-weight: 800;
-  text-align: center;
-  margin-bottom: 12px;
-}
-.ta {
-  width: 100%;
-  box-sizing: border-box;
-  border: 1.5px solid var(--line);
-  border-radius: 12px;
-  padding: 12px 14px;
-  font-size: 14px;
-  font-family: inherit;
-  background: #fafbfe;
-  resize: vertical;
-  outline: none;
-}
-.ta:focus {
-  border-color: var(--primary);
 }
 .compose-foot {
   display: flex;
@@ -403,23 +300,37 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   margin-top: 10px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .compose-legal {
   margin-top: 10px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   line-height: 1.6;
 }
 .compose-legal a {
-  color: var(--primary);
+  color: var(--ub-link);
   cursor: pointer;
   text-decoration: none;
 }
-</style>
 
-<style scoped>
-/* R2: preserve existing business events, permissions and data. */
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}.ub-r2 :is(.btn,.primary,.ghost):active:not(:disabled){transform:scale(.98);}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .post-card{border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 4px 16px #243a5e08;}.ub-r2 .p-content{line-height:1.85;overflow-wrap:anywhere;}.ub-r2 .post-card.is-pending{border-inline-start:3px solid #d99a45;}.ub-r2 .p-foot{flex-wrap:wrap;gap:10px;}.ub-r2 .compose-btn{min-height:40px;}.ub-r2 .tab{min-height:40px;transition:background .18s,color .18s;}.ub-r2 .compose-foot{flex-wrap:wrap;gap:8px;}
+/* Unbound B组：页面骨架（规范 §7）——布局差异留本地，颜色/圆角/阴影只引令牌 */
+.b-root{background:var(--ub-canvas);color:var(--ub-ink);font-family:var(--ub-font-sans);min-height:100%;}
+.b-nav{display:flex;align-items:center;gap:var(--ub-space-3);max-width:1160px;margin-inline:auto;padding:var(--ub-space-5) var(--ub-page-pad) 0;box-sizing:border-box;}
+.b-nav-title{flex:1;min-width:0;font-size:var(--ub-text-xl);font-weight:var(--ub-weight-heading);letter-spacing:var(--ub-tracking-tight);line-height:var(--ub-leading-tight);color:var(--ub-ink);overflow-wrap:anywhere;}
+.b-nav-sub{font-size:var(--ub-text-sm);color:var(--ub-faint);margin-top:2px;}
+.b-nav-actions{display:flex;gap:var(--ub-space-2);}
+.b-page{padding-top:var(--ub-space-4);padding-bottom:calc(var(--tabbar-h,0px) + var(--ub-space-8));}
+.b-mt8{margin-top:var(--ub-space-2);}
+.b-mt16{margin-top:var(--ub-space-4);}
+.b-section-title{margin:var(--ub-space-6) 0 var(--ub-space-3);}
+.b-danger{color:var(--ub-danger);}
+.b-sheet-tip{color:var(--ub-sub);font-size:var(--ub-text-sm);line-height:var(--ub-leading-normal);}
+.b-sheet-foot{display:flex;gap:var(--ub-space-3);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--ub-space-5);}
+@keyframes ub-b-sheet-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.b-root :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--ub-focus);outline-offset:3px;}
+.b-root :is(button,a,[role='button']){-webkit-tap-highlight-color:transparent;}
+.b-root input[type='checkbox'],.b-root input[type='radio']{width:20px;height:20px;accent-color:var(--ub-blue);flex-shrink:0;}
+@media (max-width:720px){.b-nav{padding-inline:var(--ub-space-4);}.b-sheet{padding:var(--ub-space-5);border-radius:var(--ub-radius-xl);}}
+@media (prefers-reduced-motion:reduce){.b-root :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 </style>

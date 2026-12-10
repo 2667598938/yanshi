@@ -199,7 +199,7 @@ it('资料空态：VIP 点“发布第一份资料”直接进发布页；收藏
   await flushPromises()
   expect(router.currentRoute.value.path).toBe('/resources/edit')
   // 切到“我的收藏”空态：按钮应引导回资料库，而不是凭空造收藏
-  const favTab = wrapper.findAll('.tabs button').find((b) => b.text() === '我的收藏')
+  const favTab = wrapper.findAll('.b-tabs button').find((b) => b.text() === '我的收藏')
   await favTab.trigger('click')
   for (let i = 0; i < 5; i++) await flushPromises()
   expect(wrapper.text()).toContain('去资料库看看')

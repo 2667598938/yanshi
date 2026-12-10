@@ -168,7 +168,7 @@ def _target_users(db, row):
     return db.scalars(query.order_by(User.id).limit(10000)).all()
 
 
-def create(db, body, actor_id):
+def create(db, body, actor_id, before_commit=None):
     values = body.model_dump()
     values["content"] = normalize_content(values["content"], values["content_format"])
     if not values["content"]:
@@ -191,12 +191,15 @@ def create(db, body, actor_id):
     values["placements"] = list(values["placements"] or [])
     row = Notice(**values, status="draft", created_by=actor_id)
     db.add(row)
+    db.flush()
+    data = payload(row, admin=True)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return payload(row, admin=True)
+    return data
 
 
-def patch(db, row, body):
+def patch(db, row, body, before_commit=None):
     values = body.model_dump(exclude_none=True, exclude={"status"})
     content_format = values.get("content_format", row.content_format or "plain")
     if "content" in values or "content_format" in values:
@@ -220,12 +223,15 @@ def patch(db, row, body):
         setattr(row, key, value)
     row.version += 1
     row.updated_at = utcnow()
+    db.flush()
+    data = payload(row, admin=True)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return payload(row, admin=True)
+    return data
 
 
-def publish(db, row):
+def publish(db, row, before_commit=None):
     if row.status == "revoked":
         raise ApiError(409, 40901, "已撤回公告不能直接发布")
     if row.ends_at and _naive(row.ends_at) <= utcnow():
@@ -259,18 +265,24 @@ def publish(db, row):
                 )
             )
             sent += 1
+    db.flush()
+    data = payload(row, admin=True)
+    if before_commit:
+        before_commit((data, sent))
     db.commit()
-    db.refresh(row)
-    return payload(row, admin=True), sent
+    return data, sent
 
 
-def revoke(db, row):
+def revoke(db, row, before_commit=None):
     row.status = "revoked"
     row.version += 1
     row.updated_at = utcnow()
+    db.flush()
+    data = payload(row, admin=True)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return payload(row, admin=True)
+    return data
 
 
 def admin_list(db):

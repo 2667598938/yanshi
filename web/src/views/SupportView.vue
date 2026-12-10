@@ -114,30 +114,30 @@ watch(() => route.params.ticketNo, load)
 </script>
 
 <template>
-  <div class="ub-r2">
-    <div class="nav">
-      <button class="back" @click="router.push('/me')"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">{{ ticketNo ? '工单详情' : '联系客服' }}</div>
+  <div class="ub-page ub-page--narrow c-shell">
+    <div class="ub-page-head c-nav">
+      <button class="ub-icon-btn" @click="router.push('/me')"><ArrowLeft :size="20" /></button>
+      <div class="c-nav-title">{{ ticketNo ? '工单详情' : '联系客服' }}</div>
     </div>
 
-    <div class="page">
+    <div class="c-body ub-arrive">
       <OperationContacts placement="support" title="官方客服" compact />
-      <router-link class="help-entry" to="/help">
+      <router-link class="ub-card ub-card--interactive help-entry" to="/help">
         <div>
           <strong>先查帮助中心</strong><span>购买、会员、Token、AI 常见问题，可能不用等客服</span>
         </div>
         <ChevronRight :size="18" />
       </router-link>
-      <div v-if="loading" class="empty">读取工单中…</div>
+      <div v-if="loading" class="ub-empty">读取工单中…</div>
 
       <template v-else-if="ticket">
-        <div class="card">
+        <div class="ub-card">
           <div class="head">
             <div>
               <div class="title">{{ ticket.subject }}</div>
-              <div class="sub">{{ ticket.ticket_no }} · {{ CATEGORY[ticket.category] }}</div>
+              <div class="c-sub">{{ ticket.ticket_no }} · {{ CATEGORY[ticket.category] }}</div>
             </div>
-            <span class="badge">{{ STATUS[ticket.status] || ticket.status }}</span>
+            <span class="ub-tag ub-tag--blue">{{ STATUS[ticket.status] || ticket.status }}</span>
           </div>
           <p class="desc">{{ ticket.description }}</p>
           <div v-if="ticket.attachments?.length" class="attachments">
@@ -152,9 +152,9 @@ watch(() => route.params.ticketNo, load)
           <div class="meta">提交于 {{ fmtDate(ticket.created_at) }}</div>
         </div>
 
-        <div class="card">
-          <div class="section">处理记录</div>
-          <div v-if="!ticket.messages.length" class="empty small">客服尚未回复</div>
+        <div class="ub-card">
+          <div class="ub-section-title section">处理记录</div>
+          <div v-if="!ticket.messages.length" class="ub-empty small">客服尚未回复</div>
           <div v-for="m in ticket.messages" :key="m.id" class="message">
             <div class="message-head">
               <span>{{ m.author_id === ticket.assignee_id ? '客服' : '双方' }}</span>
@@ -172,25 +172,34 @@ watch(() => route.params.ticketNo, load)
             </div>
           </div>
           <div v-if="ticket.status !== 'resolved' && ticket.status !== 'closed'" class="reply">
-            <textarea v-model="reply" maxlength="2000" placeholder="补充问题或回复客服" />
+            <textarea
+              v-model="reply"
+              class="ub-textarea"
+              maxlength="2000"
+              placeholder="补充问题或回复客服"
+            />
             <ProofAttachmentUploader v-model="replyKeys" :disabled="busy" label="添加回复图片" />
-            <button class="primary" :disabled="busy" @click="sendReply">
+            <button
+              class="ub-btn ub-btn--primary-grad ub-btn--block"
+              :disabled="busy"
+              @click="sendReply"
+            >
               <Send :size="16" />发送
             </button>
           </div>
           <p v-else class="hint">工单已结束；如仍有问题，请重新提交新工单。</p>
         </div>
 
-        <div v-if="ticket.status === 'resolved' || ticket.status === 'closed'" class="card">
-          <div class="section"><Star :size="18" />服务评价</div>
+        <div v-if="ticket.status === 'resolved' || ticket.status === 'closed'" class="ub-card">
+          <div class="ub-section-title section"><Star :size="18" />服务评价</div>
           <div v-if="ticket.rating" class="rating-done">
             <div class="rating-stars" aria-label="已提交评分">
               <Star
                 v-for="n in 5"
                 :key="n"
                 :size="22"
-                :fill="n <= ticket.rating ? '#f59e0b' : 'none'"
-                :color="n <= ticket.rating ? '#f59e0b' : 'var(--faint)'"
+                :fill="n <= ticket.rating ? 'var(--ub-warning)' : 'none'"
+                :color="n <= ticket.rating ? 'var(--ub-warning)' : 'var(--ub-faint)'"
               />
               <strong>{{ ticket.rating }}.0</strong>
             </div>
@@ -209,18 +218,23 @@ watch(() => route.params.ticketNo, load)
               >
                 <Star
                   :size="28"
-                  :fill="n <= rating ? '#f59e0b' : 'none'"
-                  :color="n <= rating ? '#f59e0b' : 'var(--faint)'"
+                  :fill="n <= rating ? 'var(--ub-warning)' : 'none'"
+                  :color="n <= rating ? 'var(--ub-warning)' : 'var(--ub-faint)'"
                 />
               </button>
               <strong v-if="rating">{{ rating }}.0</strong>
             </div>
             <textarea
               v-model="ratingComment"
+              class="ub-textarea"
               maxlength="500"
               placeholder="补充评价（选填，最多 500 字）"
             />
-            <button class="primary" :disabled="!rating || ratingBusy" @click="submitRating">
+            <button
+              class="ub-btn ub-btn--primary-grad ub-btn--block"
+              :disabled="!rating || ratingBusy"
+              @click="submitRating"
+            >
               提交评价
             </button>
           </div>
@@ -228,9 +242,9 @@ watch(() => route.params.ticketNo, load)
       </template>
 
       <template v-else>
-        <div class="card">
-          <div class="section"><LifeBuoy :size="18" />提交新工单</div>
-          <select v-model="form.category">
+        <div class="ub-card">
+          <div class="ub-section-title section"><LifeBuoy :size="18" />提交新工单</div>
+          <select v-model="form.category" class="ub-select">
             <option value="account">账号问题</option>
             <option value="learning">学习数据</option>
             <option value="ai">AI 问题</option>
@@ -238,9 +252,10 @@ watch(() => route.params.ticketNo, load)
             <option value="membership">会员权益</option>
             <option value="other">其他</option>
           </select>
-          <input v-model="form.subject" maxlength="120" placeholder="问题标题" />
+          <input v-model="form.subject" class="ub-input" maxlength="120" placeholder="问题标题" />
           <textarea
             v-model="form.description"
+            class="ub-textarea"
             maxlength="2000"
             placeholder="请描述发生了什么、何时出现、你期望的处理结果"
           />
@@ -249,12 +264,18 @@ watch(() => route.params.ticketNo, load)
             :disabled="busy"
             label="添加截图（最多 9 张）"
           />
-          <button class="primary" :disabled="busy" @click="submit">提交工单</button>
+          <button
+            class="ub-btn ub-btn--primary-grad ub-btn--block"
+            :disabled="busy"
+            @click="submit"
+          >
+            提交工单
+          </button>
         </div>
 
-        <div class="card">
-          <div class="section">我的工单</div>
-          <div v-if="!tickets.length" class="empty small">还没有工单</div>
+        <div class="ub-card">
+          <div class="ub-section-title section">我的工单</div>
+          <div v-if="!tickets.length" class="ub-empty small">还没有工单</div>
           <button
             v-for="item in tickets"
             :key="item.ticket_no"
@@ -268,10 +289,10 @@ watch(() => route.params.ticketNo, load)
           >
             <div>
               <div class="title">{{ item.subject }}</div>
-              <div class="sub">{{ item.ticket_no }} · {{ fmtDate(item.created_at) }}</div>
+              <div class="c-sub">{{ item.ticket_no }} · {{ fmtDate(item.created_at) }}</div>
             </div>
             <div class="ticket-right">
-              <span class="badge">{{ STATUS[item.status] || item.status }}</span>
+              <span class="ub-tag ub-tag--blue">{{ STATUS[item.status] || item.status }}</span>
               <ChevronRight :size="16" />
             </div>
           </button>
@@ -287,12 +308,8 @@ watch(() => route.params.ticketNo, load)
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 12px 0;
-  padding: 13px 14px;
-  border: 1px solid rgba(47, 107, 79, 0.22);
-  border-radius: 12px;
-  background: rgba(47, 107, 79, 0.06);
-  color: inherit;
+  padding: 16px;
+  border-radius: 16px;
   text-decoration: none;
 }
 .help-entry div {
@@ -301,46 +318,18 @@ watch(() => route.params.ticketNo, load)
 }
 .help-entry strong {
   font-size: 14px;
-  color: #2f6b4f;
+  color: var(--ub-link);
 }
 .help-entry span {
   font-size: 12px;
-  color: var(--muted, #6b7280);
+  color: var(--ub-sub);
 }
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px 6px;
-}
-.back {
-  border: none;
-  background: #fff;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sub);
-  cursor: pointer;
-  box-shadow: var(--shadow-soft);
-}
-.nav-title {
-  font-size: 17px;
-  font-weight: 800;
-}
-.page {
-  padding: 10px 16px 36px;
+
+.c-body {
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
-.card {
-  background: #fff;
-  border-radius: 18px;
-  padding: 16px;
-  box-shadow: var(--shadow-soft);
-}
+
 .head {
   display: flex;
   justify-content: space-between;
@@ -349,10 +338,10 @@ watch(() => route.params.ticketNo, load)
 .title {
   font-weight: 750;
 }
-.sub {
+.c-sub {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .desc {
   margin: 12px 0 0;
@@ -362,17 +351,9 @@ watch(() => route.params.ticketNo, load)
 .meta {
   margin-top: 10px;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
-.badge {
-  align-self: flex-start;
-  font-size: 11px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: #eef2ff;
-  color: #4338ca;
-  white-space: nowrap;
-}
+
 .section {
   display: flex;
   align-items: center;
@@ -380,49 +361,23 @@ watch(() => route.params.ticketNo, load)
   font-weight: 800;
   margin-bottom: 10px;
 }
-select,
-input,
-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 11px;
-  margin-top: 8px;
-  font: inherit;
-  background: #fff;
-}
-textarea {
-  min-height: 92px;
-  resize: vertical;
-}
-.primary {
-  width: 100%;
-  margin-top: 10px;
-  border: none;
-  border-radius: 12px;
-  padding: 12px;
-  font-weight: 800;
-  color: #fff;
-  background: #4f46e5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
+.ub-select,
+.ub-input,
+.ub- .c-body .ub-btn--primary-grad {
+  margin-top: 12px;
 }
 button:disabled {
   opacity: 0.55;
 }
 .message {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-hairline);
   padding: 12px 0;
 }
 .message-head {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .message-body {
   margin-top: 6px;
@@ -431,17 +386,17 @@ button:disabled {
   white-space: pre-wrap;
 }
 .reply {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-hairline);
   padding-top: 6px;
 }
 .hint {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .ticket-row {
   width: 100%;
   border: none;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-hairline);
   background: transparent;
   display: flex;
   justify-content: space-between;
@@ -458,14 +413,10 @@ button:disabled {
   align-items: center;
   gap: 6px;
 }
-.empty {
-  padding: 56px 12px;
-  text-align: center;
-  color: var(--faint);
-}
-.empty.small {
-  padding: 14px;
-  font-size: 12px;
+
+.ub-empty.small {
+  padding: 20px;
+  font-size: 13px;
 }
 
 .attachments {
@@ -478,7 +429,7 @@ button:disabled {
   height: 78px;
   object-fit: cover;
   border-radius: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-hairline);
 }
 .message-attachments {
   display: flex;
@@ -491,7 +442,7 @@ button:disabled {
   height: 72px;
   object-fit: cover;
   border-radius: 9px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-hairline);
 }
 
 .rating-done,
@@ -508,7 +459,7 @@ button:disabled {
 .rating-stars strong,
 .rating-picker strong {
   margin-left: 6px;
-  color: #b45309;
+  color: var(--ub-warning);
 }
 .rating-picker button {
   border: none;
@@ -516,9 +467,133 @@ button:disabled {
   padding: 0;
   cursor: pointer;
 }
-</style>
 
-<style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .message{border:1px solid var(--line);border-radius:12px;padding:13px;}.ub-r2 :is(.message-body,.desc){line-height:1.8;overflow-wrap:anywhere;}.ub-r2 .message-head{gap:8px;flex-wrap:wrap;}.ub-r2 .ticket-row{cursor:pointer;border-radius:10px;transition:background .2s;}.ub-r2 .ticket-right{flex-shrink:0;}.ub-r2 :is(.reply,.rating-form){border-radius:12px;}.ub-r2 .primary{min-height:42px;}.ub-r2 .message-attachments{gap:8px;flex-wrap:wrap;}@media(hover:hover){.ub-r2 .ticket-row:hover{background:#3478eb0d;}}
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.c-shell .c-nav,
+.c-shell .c-body {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+.help-entry strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.help-entry span {
+  color: var(--ub-sub);
+  font-size: 13px;
+}
+.help-entry > svg {
+  color: var(--ub-faint);
+  flex-shrink: 0;
+}
+.title {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.c-sub {
+  color: var(--ub-faint);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.desc {
+  color: var(--ub-ink);
+  font-size: 15px;
+}
+.meta {
+  color: var(--ub-faint);
+}
+.section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.message {
+  border: 1px solid var(--ub-hairline);
+  border-radius: 16px;
+  padding: 14px;
+  background: var(--ub-canvas);
+  margin-top: 10px;
+}
+.message-head {
+  color: var(--ub-faint);
+  font-size: 12px;
+}
+.message-body {
+  color: var(--ub-ink);
+  font-size: 15px;
+}
+.reply {
+  border-top-color: var(--ub-hairline);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.hint {
+  color: var(--ub-faint);
+  font-size: 13px;
+}
+.ticket-row {
+  min-height: 60px;
+  padding: 12px;
+  border-top-color: var(--ub-hairline);
+  border-radius: 12px;
+  font: inherit;
+  color: var(--ub-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ticket-row:hover {
+    background: var(--ub-blue-soft);
+  }
+}
+.attachment-thumb,
+.message-attachment {
+  border-color: var(--ub-hairline);
+  border-radius: 12px;
+}
+.rating-stars strong,
+.rating-picker strong {
+  color: var(--ub-warning);
+  font-variant-numeric: tabular-nums;
+}
+.rating-picker button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+.rating-picker button:hover {
+  background: var(--ub-warning-soft);
+}
 </style>

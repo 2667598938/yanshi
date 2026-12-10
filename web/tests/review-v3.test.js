@@ -103,7 +103,7 @@ it('新增挖空卡片调 POST，科目留空时传 null；删除调 DELETE', as
   mocks.http.post.mockResolvedValue(created)
   await mountView(ClozeView, clozeSeed)
   await wrapper.get('textarea').setValue('新卡片 ____')
-  const inputs = wrapper.findAll('.form-card .field input')
+  const inputs = wrapper.findAll('.form-card .ub-field input')
   await inputs[0].setValue('新答案')
   await buttonByText('新增卡片').trigger('click')
   await flushPromises()
@@ -176,8 +176,8 @@ it('分数趋势是按数据画的手写 SVG，一刷/二刷各一条折线', as
   expect(lines[0].attributes('points').split(' ').filter(Boolean)).toHaveLength(2)
   expect(lines[1].attributes('points').split(' ').filter(Boolean)).toHaveLength(1)
   expect(svg.findAll('circle')).toHaveLength(3)
-  expect(lines[0].attributes('stroke')).toBe('#4f46e5')
-  expect(lines[1].attributes('stroke')).toBe('#059669')
+  expect(lines[0].attributes('stroke')).toBe('#2866ce')
+  expect(lines[1].attributes('stroke')).toBe('#177245')
 })
 
 it('套卷无记录时均分显示暂无记录且不画趋势', async () => {

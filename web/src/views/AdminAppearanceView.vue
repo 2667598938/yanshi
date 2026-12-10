@@ -1,4 +1,5 @@
 <script setup>
+import './admin-unbound.css'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -130,11 +131,11 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="ub-studio">
+  <div class="ub-studio ub-page ub-admin">
     <div class="nav">
-      <button class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button class="icon ub-icon-btn" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">网站装修</div>
-      <button class="icon" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button class="icon ub-icon-btn" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
     <div class="page">
       <div class="intro">
@@ -144,34 +145,34 @@ onMounted(load)
             品牌名、导航、首页主视觉、配色和页脚统一由已发布版本决定；草稿可反复修改，发布后留历史，随时一键回滚。
           </p>
         </div>
-        <button class="primary" @click="newDraft"><Sparkles :size="15" /> 新建草稿</button>
+        <button class="primary ub-btn ub-btn--primary" @click="newDraft"><Sparkles :size="15" /> 新建草稿</button>
       </div>
 
-      <div v-if="loading" class="empty">读取中…</div>
+      <div v-if="loading" class="ub-empty">读取中…</div>
       <template v-else>
-        <section class="current card">
+        <section class="current ub-card">
           <div>
-            <span class="eyebrow">当前线上版本</span>
+            <span class="ub-eyebrow">当前线上版本</span>
             <h3>
               {{ current ? `v${current.version} · ${current.name}` : 'v0 · 内置默认装修' }}
-              <span v-if="current" class="chip published">已发布</span>
+              <span v-if="current" class="ub-tag published">已发布</span>
             </h3>
             <p v-if="current">发布于 {{ current.published_at?.replace('T', ' ').slice(0, 16) }}</p>
             <p v-else>还没有发布过装修版本，用户正在看到系统默认品牌。</p>
           </div>
-          <button v-if="current" class="ghost" @click="newDraft">
+          <button v-if="current" class="ghost ub-btn ub-btn--ghost" @click="newDraft">
             <History :size="14" /> 以此为底稿
           </button>
         </section>
 
         <div class="workspace">
-          <section class="card editor">
+          <section class="ub-card editor">
             <div class="section-head">
               <div>
-                <span class="eyebrow">装修编辑器</span>
+                <span class="ub-eyebrow">装修编辑器</span>
                 <h3>{{ draftId ? `编辑草稿 #${draftId}` : '未保存的新草稿' }}</h3>
               </div>
-              <span v-if="draftId" class="chip draft">草稿</span>
+              <span v-if="draftId" class="ub-tag draft">草稿</span>
             </div>
 
             <div class="field-group">
@@ -238,10 +239,10 @@ onMounted(load)
             </div>
 
             <div class="actions end">
-              <button class="ghost" :disabled="saving" @click="saveDraft()">
+              <button class="ghost ub-btn ub-btn--ghost" :disabled="saving" @click="saveDraft()">
                 <Save :size="14" /> {{ saving ? '保存中…' : '保存草稿' }}
               </button>
-              <button class="primary" :disabled="publishing" @click="publish">
+              <button class="primary ub-btn ub-btn--primary" :disabled="publishing" @click="publish">
                 <Send :size="14" /> {{ publishing ? '发布中…' : '保存并发布' }}
               </button>
             </div>
@@ -271,14 +272,14 @@ onMounted(load)
           </aside>
         </div>
 
-        <section class="history card">
+        <section class="history ub-card">
           <div class="section-head">
             <div>
-              <span class="eyebrow">版本记录</span>
+              <span class="ub-eyebrow">版本记录</span>
               <h3>发布与回滚</h3>
             </div>
           </div>
-          <div v-if="!versions.length" class="empty small">还没有装修版本，先新建一份草稿。</div>
+          <div v-if="!versions.length" class="ub-empty small">还没有装修版本，先新建一份草稿。</div>
           <div v-else class="version-list">
             <div
               v-for="row in versions"
@@ -294,13 +295,13 @@ onMounted(load)
                   <span v-if="row.is_current">· 当前线上</span>
                 </p>
               </div>
-              <span class="chip" :class="row.status">{{ statusLabel[row.status] }}</span>
-              <button v-if="row.status === 'draft'" class="ghost" @click="openDraft(row)">
+              <span class="ub-tag" :class="row.status">{{ statusLabel[row.status] }}</span>
+              <button v-if="row.status === 'draft'" class="ghost ub-btn ub-btn--ghost" @click="openDraft(row)">
                 编辑
               </button>
               <button
                 v-if="row.status !== 'draft' && !row.is_current"
-                class="ghost"
+                class="ghost ub-btn ub-btn--ghost"
                 @click="rollback(row)"
               >
                 <RotateCcw :size="13" /> 回滚到此版本
@@ -332,12 +333,12 @@ onMounted(load)
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  background: var(--bg, #f7f8f6);
-  border-bottom: 1px solid var(--line);
+  background: var(--ub-canvas);
+  border-bottom: 1px solid var(--ub-border);
 }
 .nav-title {
   flex: 1;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
 }
 .icon,
 .ghost,
@@ -354,20 +355,20 @@ onMounted(load)
   height: 38px;
   justify-content: center;
   background: transparent;
-  color: var(--ink);
+  color: var(--ub-ink);
 }
 .ghost {
   padding: 9px 13px;
   background: rgba(255, 255, 255, 0.72);
-  border: 1px solid var(--line);
-  color: var(--primary);
+  border: 1px solid var(--ub-border);
+  color: var(--ub-blue);
   font-weight: 600;
 }
 .primary {
   padding: 10px 16px;
-  background: var(--primary-grad);
+  background: linear-gradient(115deg, var(--ub-blue-deep), var(--ub-blue-bright));
   color: #fff;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 button:disabled {
   opacity: 0.55;
@@ -386,12 +387,12 @@ button:disabled {
 .intro p {
   max-width: 760px;
   margin: 0;
-  color: var(--sub);
+  color: var(--ub-sub);
   line-height: 1.7;
 }
-.card {
+.ub-card {
   padding: 20px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.72);
   box-shadow: 0 18px 45px -36px rgba(30, 27, 75, 0.5);
@@ -408,13 +409,13 @@ button:disabled {
 }
 .current p {
   margin: 0;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 12px;
 }
-.eyebrow {
-  color: var(--faint);
+.ub-eyebrow {
+  color: var(--ub-faint);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -438,7 +439,7 @@ button:disabled {
 }
 .field-group {
   padding: 16px 0 4px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-border);
   margin-top: 16px;
 }
 .field-group h4 {
@@ -457,7 +458,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 12px;
   font-weight: 600;
 }
@@ -470,10 +471,10 @@ button:disabled {
   width: 100%;
   box-sizing: border-box;
   padding: 10px 11px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 10px;
-  background: #fff;
-  color: var(--ink);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
   font: inherit;
 }
 .grid textarea {
@@ -488,13 +489,13 @@ button:disabled {
   width: 100%;
   height: 38px;
   padding: 2px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ub-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--ub-surface);
 }
 .color code {
   grid-column: 1 / -1;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 11px;
 }
 .check {
@@ -502,14 +503,14 @@ button:disabled {
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 13px;
 }
 .field-group > label {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 12px;
   font-weight: 600;
 }
@@ -519,7 +520,7 @@ button:disabled {
   gap: 8px;
   margin-top: 18px;
   padding-top: 16px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ub-border);
 }
 .preview-wrap {
   position: sticky;
@@ -530,9 +531,9 @@ button:disabled {
   align-items: center;
   gap: 6px;
   margin: 0 0 8px 2px;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .preview {
   overflow: hidden;
@@ -556,7 +557,7 @@ button:disabled {
   border-radius: 9px;
   background: linear-gradient(135deg, var(--preview-primary), var(--preview-accent));
   color: #fff;
-  font-weight: 800;
+  font-weight: var(--ub-weight-heading);
 }
 .preview-nav strong {
   font-size: 13px;
@@ -564,7 +565,7 @@ button:disabled {
 .preview-nav em {
   overflow: hidden;
   margin-left: auto;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 10px;
   font-style: normal;
   white-space: nowrap;
@@ -576,12 +577,12 @@ button:disabled {
   border-radius: 16px;
   background:
     radial-gradient(circle at 100% 0%, var(--preview-wash), transparent 55%),
-    linear-gradient(135deg, #fff, var(--preview-bg));
+    linear-gradient(135deg, var(--ub-surface), var(--preview-bg));
 }
 .preview-hero small {
   color: var(--preview-primary);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .preview-hero h3 {
   margin: 8px 0 6px;
@@ -590,7 +591,7 @@ button:disabled {
 }
 .preview-hero p {
   margin: 0;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -602,14 +603,14 @@ button:disabled {
   background: linear-gradient(135deg, var(--preview-primary), var(--preview-accent));
   color: #fff;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
 .preview-off {
   margin: 14px;
   padding: 14px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.7);
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 11px;
 }
 .preview-body {
@@ -632,13 +633,13 @@ button:disabled {
 .preview-footer {
   padding: 10px 14px;
   border-top: 1px solid rgba(17, 24, 39, 0.06);
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 10px;
   text-align: center;
 }
 .preview-tip,
 .fine {
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -661,19 +662,19 @@ button:disabled {
   align-items: center;
   gap: 12px;
   padding: 12px 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-border);
 }
 .version-row:last-child {
   border-bottom: 0;
 }
 .version-row.current {
   border-radius: 12px;
-  background: color-mix(in srgb, var(--primary) 5%, transparent);
+  background: color-mix(in srgb, var(--ub-blue) 5%, transparent);
 }
 .v-no {
   width: 42px;
-  color: var(--primary);
-  font-weight: 800;
+  color: var(--ub-blue);
+  font-weight: var(--ub-weight-heading);
   font-variant-numeric: tabular-nums;
 }
 .v-main {
@@ -685,42 +686,42 @@ button:disabled {
 }
 .v-main p {
   margin: 2px 0 0;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 11px;
 }
-.chip {
+.ub-tag {
   padding: 3px 8px;
   border-radius: 999px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
   white-space: nowrap;
 }
-.chip.draft {
-  background: #fef3c7;
-  color: #92400e;
+.ub-tag.draft {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
-.chip.published {
-  background: #d1fae5;
-  color: #065f46;
+.ub-tag.published {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
-.chip.archived {
-  background: #e5e7eb;
-  color: #4b5563;
+.ub-tag.archived {
+  background: var(--ub-border);
+  color: var(--ub-sub);
 }
 .live {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #047857;
+  color: var(--ub-success);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--ub-weight-heading);
 }
-.empty {
+.ub-empty {
   padding: 50px 0;
-  color: var(--faint);
+  color: var(--ub-faint);
   text-align: center;
 }
-.empty.small {
+.ub-empty.small {
   padding: 20px 0;
 }
 @media (max-width: 900px) {
@@ -755,6 +756,6 @@ button:disabled {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .workspace{gap:16px;}.ub-studio .editor,.ub-studio .preview-wrap{min-width:0;}.ub-studio .preview-wrap{border:1px solid var(--line);border-radius:16px;}.ub-studio .preview{border-radius:12px;overflow:hidden;}.ub-studio .preview-nav,.ub-studio .preview-hero,.ub-studio .preview-footer{transition:background-color .25s,color .25s,border-color .25s;}.ub-studio .version-row{gap:10px;padding-block:12px;}.ub-studio .v-main{min-width:0;overflow-wrap:anywhere;}.ub-studio .field-group{padding-block:8px;}.ub-studio .preview-tip{line-height:1.65;}
+.ub-studio{min-width:0;}.ub-studio .ub-card{border:1px solid var(--ub-border);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ub-blue);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.ub-btn--primary,.ub-btn--secondary){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .ub-card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
+.ub-studio .workspace{gap:16px;}.ub-studio .editor,.ub-studio .preview-wrap{min-width:0;}.ub-studio .preview-wrap{border:1px solid var(--ub-border);border-radius:16px;}.ub-studio .preview{border-radius:12px;overflow:hidden;}.ub-studio .preview-nav,.ub-studio .preview-hero,.ub-studio .preview-footer{transition:background-color .25s,color .25s,border-color .25s;}.ub-studio .version-row{gap:10px;padding-block:12px;}.ub-studio .v-main{min-width:0;overflow-wrap:anywhere;}.ub-studio .field-group{padding-block:8px;}.ub-studio .preview-tip{line-height:1.65;}
 </style>

@@ -65,7 +65,7 @@ it('逾期编辑按钮可聚焦并打开原任务表单，专注保留任务上�
   await edit.trigger('click')
   expect(wrapper.get('.sheet-title').text()).toBe('编辑任务')
   expect(wrapper.get('.sheet input[maxlength="200"]').element.value).toBe('逾期任务')
-  await wrapper.get('.sheet button.btn-ghost').trigger('click')
+  await wrapper.get('.sheet button.ub-btn--ghost').trigger('click')
 
   await overdue.get('button[aria-label="为此任务专注：逾期任务"]').trigger('click')
   await flushPromises()

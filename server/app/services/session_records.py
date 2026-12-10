@@ -101,11 +101,40 @@ def refresh_facts(db, uid, primary_ids=()):
     # v3 星光：有效专注会话（实际时长 >= 25 分钟、非冲突）首次落库时发星光。
     # refresh_facts 只在同步写入时调用；历史会话在下一次同步时一次性补发
     # （每会话一次，(user, source, ref) 唯一去重）。
+    from ..models.v3 import FocusReview, StarEvent
     from .stars import FOCUS_MIN_SECONDS, award_stars
 
     for f in valid:
         if not f.conflict and f.actual_sec >= FOCUS_MIN_SECONDS:
             award_stars(db, uid, "focus", f.record_id)
+    # 专注复盘星光补发：复盘可能先于会话同步到达（当时未发），会话事实
+    # 落库后按会话 id 补发一次。历史 ref=复盘行 id 的已发记录不重复发。
+    reviews = {
+        r.session_id: r.id
+        for r in db.scalars(
+            select(FocusReview).where(
+                FocusReview.user_id == uid, FocusReview.session_id.is_not(None)
+            )
+        ).all()
+    }
+    if reviews:
+        awarded_refs = set(
+            db.scalars(
+                select(StarEvent.ref).where(
+                    StarEvent.user_id == uid, StarEvent.source == "review"
+                )
+            ).all()
+        )
+        for f in valid:
+            review_id = reviews.get(f.record_id)
+            if (
+                review_id is not None
+                and not f.conflict
+                and f.actual_sec > 0
+                and f.record_id not in awarded_refs
+                and str(review_id) not in awarded_refs
+            ):
+                award_stars(db, uid, "review", f.record_id)
     db.flush()
 
 

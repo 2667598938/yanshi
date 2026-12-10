@@ -4,10 +4,10 @@ import secrets
 from datetime import UTC, timedelta
 from decimal import Decimal
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
-from ..database import begin_development_transaction
+from ..database import begin_write_transaction, run_with_locked_retry
 from ..errors import ApiError
 from ..models import (
     CommerceOrder,
@@ -51,11 +51,8 @@ PLACEMENTS = {"activity", "home", "vip", "me", "all"}
 
 
 def _write(db):
-    if (
-        db.get_bind().dialect.name == "sqlite"
-        and not db.connection().connection.driver_connection.in_transaction
-    ):
-        begin_development_transaction(db)
+    # 先加写锁再做名额/状态检查；见 database.begin_write_transaction。
+    begin_write_transaction(db)
 
 
 def _naive(value):
@@ -257,14 +254,21 @@ def _record_event(db, campaign, user, kind, event_key=""):
     )
     if exists:
         return
-    db.add(
-        MarketingEvent(
-            campaign_id=campaign.id,
-            user_id=user.id,
-            kind=kind,
-            event_key=event_key[:64],
-        )
-    )
+    # 并发记录同一事件会撞唯一约束；用 savepoint 吸收冲突，视为已记录，
+    # 避免曝光/点击上报裸 500 且不影响外层事务。
+    try:
+        with db.begin_nested():
+            db.add(
+                MarketingEvent(
+                    campaign_id=campaign.id,
+                    user_id=user.id,
+                    kind=kind,
+                    event_key=event_key[:64],
+                )
+            )
+            db.flush()
+    except IntegrityError:
+        pass
 
 
 def record_event(db, user, campaign_id, kind, event_key=""):
@@ -332,87 +336,118 @@ def _used_budget(db, campaign):
     )
 
 
-def claim_campaign(db, user, campaign_id, idempotency_key):
-    row = db.get(MarketingCampaign, campaign_id)
-    if not row:
-        raise ApiError(404, 40401, "活动不存在")
-    if not _active_window(row):
-        raise ApiError(409, 40901, "活动不在进行中")
-    existing = db.scalar(
-        select(MarketingClaim).where(
-            MarketingClaim.user_id == user.id,
-            MarketingClaim.campaign_id == row.id,
-            MarketingClaim.idempotency_key == idempotency_key,
-        )
-    )
-    if existing:
-        return claim_payload(existing, db)
-    eligible, reason = _eligible(db, row, user)
-    if not eligible:
-        raise ApiError(403, 40301, reason)
-    user_claims = int(
-        db.scalar(
-            select(func.count(MarketingClaim.id)).where(
-                MarketingClaim.user_id == user.id,
-                MarketingClaim.campaign_id == row.id,
-            )
-        )
-        or 0
-    )
-    if user_claims >= row.per_user_limit:
-        raise ApiError(409, 40902, "已达到每人参与次数")
-    if row.total_quota and _used_count(db, row) >= row.total_quota:
-        raise ApiError(409, 40903, "活动名额已满")
-    cost = int(row.unit_cost_cents or 0)
-    if row.budget_cents and _used_budget(db, row) + cost > row.budget_cents:
-        raise ApiError(409, 40904, "活动预算不足")
-    if row.reward_type not in REWARD_TYPES:
-        raise ApiError(500, 50001, "活动奖励配置无效")
+def claim_campaign(db, user, campaign_id, idempotency_key, before_commit=None):
+    """领取活动奖励；名额/预算/每人限次在写锁内检查，防并发超发。
 
+    before_commit 须可重入（重试时失败尝试已回滚）；幂等命中不调用。
+    """
+    user_id = user.id
+    return run_with_locked_retry(
+        db,
+        lambda: _claim_campaign_once(
+            db, user_id, campaign_id, idempotency_key, before_commit
+        ),
+    )
+
+
+def _claim_campaign_once(db, user_id, campaign_id, idempotency_key, before_commit=None):
+    # 先取得写锁（SQLite BEGIN IMMEDIATE / PG 活动行锁），再做全部检查；
+    # 检查在锁外会让并发请求同时通过名额、预算与每人限次判断。
     _write(db)
-    claim = MarketingClaim(
-        claim_no=_claim_no(),
-        campaign_id=row.id,
-        user_id=user.id,
-        status="pending",
-        idempotency_key=idempotency_key,
-        cost_cents=cost,
-        reward_snapshot={
-            "type": row.reward_type,
-            "value": dict(row.reward_value or {}),
-            "valid_days": row.reward_valid_days,
-            "campaign_title": row.title,
-        },
-    )
-    db.add(claim)
-    db.flush()
-    if row.auto_approve and row.reward_type not in {"manual"}:
-        _grant_reward(db, row, claim, user)
-    db.add(
-        MarketingEvent(
-            campaign_id=row.id,
-            user_id=user.id,
-            kind="participate",
-            event_key=claim.claim_no,
-        )
-    )
     try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
+        row = db.scalar(
+            select(MarketingCampaign)
+            .where(MarketingCampaign.id == campaign_id)
+            .with_for_update()
+        )
+        if not row:
+            raise ApiError(404, 40401, "活动不存在")
+        if not _active_window(row):
+            raise ApiError(409, 40901, "活动不在进行中")
         existing = db.scalar(
             select(MarketingClaim).where(
-                MarketingClaim.user_id == user.id,
+                MarketingClaim.user_id == user_id,
                 MarketingClaim.campaign_id == row.id,
                 MarketingClaim.idempotency_key == idempotency_key,
             )
         )
         if existing:
-            return claim_payload(existing, db)
-        raise
-    db.refresh(claim)
-    return claim_payload(claim, db)
+            payload = claim_payload(existing, db)
+            db.rollback()  # 只读命中幂等记录，释放写锁
+            return payload
+        user = db.get(User, user_id)
+        if user is None:
+            raise ApiError(404, 40401, "用户不存在")
+        eligible, reason = _eligible(db, row, user)
+        if not eligible:
+            raise ApiError(403, 40301, reason)
+        user_claims = int(
+            db.scalar(
+                select(func.count(MarketingClaim.id)).where(
+                    MarketingClaim.user_id == user_id,
+                    MarketingClaim.campaign_id == row.id,
+                )
+            )
+            or 0
+        )
+        if user_claims >= row.per_user_limit:
+            raise ApiError(409, 40902, "已达到每人参与次数")
+        if row.total_quota and _used_count(db, row) >= row.total_quota:
+            raise ApiError(409, 40903, "活动名额已满")
+        cost = int(row.unit_cost_cents or 0)
+        if row.budget_cents and _used_budget(db, row) + cost > row.budget_cents:
+            raise ApiError(409, 40904, "活动预算不足")
+        if row.reward_type not in REWARD_TYPES:
+            raise ApiError(500, 50001, "活动奖励配置无效")
 
+        claim = MarketingClaim(
+            claim_no=_claim_no(),
+            campaign_id=row.id,
+            user_id=user_id,
+            status="pending",
+            idempotency_key=idempotency_key,
+            cost_cents=cost,
+            reward_snapshot={
+                "type": row.reward_type,
+                "value": dict(row.reward_value or {}),
+                "valid_days": row.reward_valid_days,
+                "campaign_title": row.title,
+            },
+        )
+        db.add(claim)
+        db.flush()
+        if row.auto_approve and row.reward_type not in {"manual"}:
+            _grant_reward(db, row, claim, user)
+        db.add(
+            MarketingEvent(
+                campaign_id=row.id,
+                user_id=user_id,
+                kind="participate",
+                event_key=claim.claim_no,
+            )
+        )
+        db.flush()
+        payload = claim_payload(claim, db)
+        if before_commit:
+            before_commit(payload)
+        db.commit()
+        return payload
+    except IntegrityError:
+        # 唯一约束冲突（同幂等键并发等）转幂等返回，不裸 500。
+        db.rollback()
+        existing = db.scalar(
+            select(MarketingClaim).where(
+                MarketingClaim.user_id == user_id,
+                MarketingClaim.campaign_id == campaign_id,
+                MarketingClaim.idempotency_key == idempotency_key,
+            )
+        )
+        if existing:
+            return claim_payload(existing, db)
+        raise ApiError(409, 40905, "领取冲突，请重试") from None
+    except Exception:
+        db.rollback()
+        raise
 
 def _grant_reward(db, campaign, claim, user):
     claim.status = "granted"
@@ -521,60 +556,100 @@ def list_coupons(db, user):
     return [coupon_payload(row) for row in rows]
 
 
-def redeem_coupon(db, user, code):
-    row = db.scalar(
-        select(MarketingCoupon).where(
-            MarketingCoupon.user_id == user.id, MarketingCoupon.code == code.strip().upper()
-        )
+def redeem_coupon(db, user, code, before_commit=None):
+    """兑换优惠券；条件 UPDATE 原子占用 active 券，防并发重复发放。"""
+    user_id = user.id
+    return run_with_locked_retry(
+        db, lambda: _redeem_coupon_once(db, user_id, code, before_commit)
     )
-    if not row:
-        raise ApiError(404, 40401, "优惠券不存在")
-    if row.status != "active":
-        raise ApiError(409, 40901, "优惠券已使用或已失效")
-    if row.expires_at and _naive(row.expires_at) <= utcnow():
-        row.status = "expired"
-        db.commit()
-        raise ApiError(409, 40902, "优惠券已过期")
-    if row.kind == "discount":
-        raise ApiError(409, 40903, "折扣券需在购买时使用")
-    if row.kind == "membership_days":
-        days = int((row.value or {}).get("days") or 0)
-        if days <= 0:
-            raise ApiError(500, 50001, "优惠券权益无效")
-        base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
-        user.vip_until = base + timedelta(days=days)
-    elif row.kind == "token_units":
-        units = int((row.value or {}).get("units") or 0)
-        if units <= 0:
-            raise ApiError(500, 50001, "优惠券权益无效")
-        expires = utcnow() + timedelta(days=30)
-        bucket = AIWalletBucket(
-            user_id=user.id,
-            grant_key=f"coupon:{row.id}",
-            scope="general",
-            available=units,
-            reserved=0,
-            expires_at=expires,
-        )
-        db.add(bucket)
-        db.flush()
-        db.add(
-            AIWalletEvent(
-                bucket_id=bucket.id,
-                actor_id=user.id,
-                kind="grant",
-                available_delta=units,
-                reserved_delta=0,
-            )
-        )
-    else:
-        raise ApiError(500, 50001, "优惠券类型暂不支持")
-    row.status = "used"
-    row.used_at = utcnow()
-    db.commit()
-    db.refresh(row)
-    return coupon_payload(row)
 
+
+def _redeem_coupon_once(db, user_id, code, before_commit=None):
+    _write(db)
+    try:
+        row = db.scalar(
+            select(MarketingCoupon)
+            .where(
+                MarketingCoupon.user_id == user_id,
+                MarketingCoupon.code == code.strip().upper(),
+            )
+            .with_for_update()
+        )
+        if not row:
+            raise ApiError(404, 40401, "优惠券不存在")
+        if row.status != "active":
+            raise ApiError(409, 40901, "优惠券已使用或已失效")
+        if row.expires_at and _naive(row.expires_at) <= utcnow():
+            changed = db.execute(
+                update(MarketingCoupon)
+                .where(MarketingCoupon.id == row.id, MarketingCoupon.status == "active")
+                .values(status="expired")
+                .execution_options(synchronize_session=False)
+            ).rowcount
+            if changed == 1:
+                db.commit()
+            raise ApiError(409, 40902, "优惠券已过期")
+        if row.kind == "discount":
+            raise ApiError(409, 40903, "折扣券需在购买时使用")
+        # 先校验权益配置，再原子占用；占用失败说明已被并发兑换。
+        if row.kind == "membership_days":
+            days = int((row.value or {}).get("days") or 0)
+            if days <= 0:
+                raise ApiError(500, 50001, "优惠券权益无效")
+        elif row.kind == "token_units":
+            units = int((row.value or {}).get("units") or 0)
+            if units <= 0:
+                raise ApiError(500, 50001, "优惠券权益无效")
+        else:
+            raise ApiError(500, 50001, "优惠券类型暂不支持")
+        now = utcnow()
+        changed = db.execute(
+            update(MarketingCoupon)
+            .where(MarketingCoupon.id == row.id, MarketingCoupon.status == "active")
+            .values(status="used", used_at=now)
+            .execution_options(synchronize_session=False)
+        ).rowcount
+        if changed != 1:
+            raise ApiError(409, 40901, "优惠券已使用或已失效")
+        # 锁内重读用户，避免基于加锁前的 vip_until 旧快照写回。
+        user = db.get(User, user_id)
+        if user is None:
+            raise ApiError(404, 40401, "用户不存在")
+        if row.kind == "membership_days":
+            base = user.vip_until if user.vip_until and user.vip_until > now else now
+            user.vip_until = base + timedelta(days=days)
+        else:
+            bucket = AIWalletBucket(
+                user_id=user_id,
+                grant_key=f"coupon:{row.id}",
+                scope="general",
+                available=units,
+                reserved=0,
+                expires_at=now + timedelta(days=30),
+            )
+            db.add(bucket)
+            db.flush()
+            db.add(
+                AIWalletEvent(
+                    bucket_id=bucket.id,
+                    actor_id=user_id,
+                    kind="grant",
+                    available_delta=units,
+                    reserved_delta=0,
+                )
+            )
+        db.expire(row)
+        payload = coupon_payload(row)
+        if before_commit:
+            before_commit(payload)
+        db.commit()
+        return payload
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 40901, "优惠券已使用或已失效") from None
+    except Exception:
+        db.rollback()
+        raise
 
 def admin_list_campaigns(db):
     rows = db.scalars(
@@ -583,7 +658,7 @@ def admin_list_campaigns(db):
     return [campaign_payload(row, admin=True) for row in rows]
 
 
-def create_campaign(db, body, actor_id):
+def create_campaign(db, body, actor_id, before_commit=None):
     values = body.model_dump()
     if values["activity_type"] not in ACTIVITY_TYPES:
         raise ApiError(400, 40001, "活动类型无效")
@@ -608,15 +683,18 @@ def create_campaign(db, body, actor_id):
     row = MarketingCampaign(**values, status="draft", created_by=actor_id)
     db.add(row)
     try:
+        db.flush()
+        data = campaign_payload(row, admin=True)
+        if before_commit:
+            before_commit(data)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
         raise ApiError(409, 40901, "活动编码已存在") from exc
-    db.refresh(row)
-    return campaign_payload(row, admin=True)
+    return data
 
 
-def patch_campaign(db, row, body, actor_id):
+def patch_campaign(db, row, body, actor_id, before_commit=None):
     values = body.model_dump(exclude_none=True, exclude={"status"})
     for key in ("starts_at", "ends_at"):
         if key in values:
@@ -636,12 +714,15 @@ def patch_campaign(db, row, body, actor_id):
         setattr(row, key, value)
     row.version += 1
     row.updated_at = utcnow()
+    db.flush()
+    data = campaign_payload(row, admin=True)
+    if before_commit:
+        before_commit(data)
     db.commit()
-    db.refresh(row)
-    return campaign_payload(row, admin=True)
+    return data
 
 
-def set_status(db, row, status):
+def set_status(db, row, status, commit=True):
     if status not in STATUSES:
         raise ApiError(400, 40001, "活动状态无效")
     if status == "published":
@@ -670,12 +751,14 @@ def set_status(db, row, status):
         row.status = "draft"
     row.version += 1
     row.updated_at = utcnow()
-    db.commit()
-    db.refresh(row)
-    return campaign_payload(row, admin=True)
+    db.flush()
+    data = campaign_payload(row, admin=True)
+    if commit:
+        db.commit()
+    return data
 
 
-def notify_campaign(db, row):
+def notify_campaign(db, row, commit=True):
     if row.status != "published" or not _active_window(row):
         return 0
     users = _audience_users(db, row)
@@ -697,7 +780,9 @@ def notify_campaign(db, row):
             )
         )
         sent += 1
-    db.commit()
+    db.flush()
+    if commit:
+        db.commit()
     return sent
 
 
@@ -711,31 +796,59 @@ def admin_list_claims(db, status=""):
     return [claim_payload(row, db) for row in rows]
 
 
-def review_claim(db, claim, decision, note, actor_id):
-    if claim.status != "pending":
-        raise ApiError(409, 40901, "该领取记录已处理")
-    if decision == "reject":
-        claim.status = "rejected"
+def review_claim(db, claim, decision, note, actor_id, before_commit=None):
+    claim_id = claim.id
+    return run_with_locked_retry(
+        db,
+        lambda: _review_claim_once(db, claim_id, decision, note, actor_id, before_commit),
+    )
+
+
+def _review_claim_once(db, claim_id, decision, note, actor_id, before_commit=None):
+    # 锁内重读状态，防两个管理员并发审核重复发放。
+    _write(db)
+    try:
+        claim = db.scalar(
+            select(MarketingClaim).where(MarketingClaim.id == claim_id).with_for_update()
+        )
+        if claim is None:
+            raise ApiError(404, 40401, "领取记录不存在")
+        if claim.status != "pending":
+            raise ApiError(409, 40901, "该领取记录已处理")
+        if decision == "reject":
+            claim.status = "rejected"
+            claim.note = note[:500]
+            claim.reviewed_by = actor_id
+            claim.reviewed_at = utcnow()
+            db.flush()
+            payload = claim_payload(claim, db)
+            if before_commit:
+                before_commit(payload)
+            db.commit()
+            return payload
+        campaign = db.get(MarketingCampaign, claim.campaign_id)
+        if not campaign:
+            raise ApiError(404, 40401, "活动不存在")
+        user = db.get(User, claim.user_id)
+        if not user:
+            raise ApiError(404, 40401, "用户不存在")
+        _grant_reward(db, campaign, claim, user)
+        claim.status = "granted"
         claim.note = note[:500]
         claim.reviewed_by = actor_id
         claim.reviewed_at = utcnow()
+        db.flush()
+        payload = claim_payload(claim, db)
+        if before_commit:
+            before_commit(payload)
         db.commit()
-        return claim_payload(claim, db)
-    campaign = db.get(MarketingCampaign, claim.campaign_id)
-    if not campaign:
-        raise ApiError(404, 40401, "活动不存在")
-    user = db.get(User, claim.user_id)
-    if not user:
-        raise ApiError(404, 40401, "用户不存在")
-    _grant_reward(db, campaign, claim, user)
-    claim.status = "granted"
-    claim.note = note[:500]
-    claim.reviewed_by = actor_id
-    claim.reviewed_at = utcnow()
-    db.commit()
-    db.refresh(claim)
-    return claim_payload(claim, db)
-
+        return payload
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 40901, "该领取记录已处理") from None
+    except Exception:
+        db.rollback()
+        raise
 
 def admin_stats(db, campaign):
     start = _naive(campaign.starts_at)

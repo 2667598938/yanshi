@@ -40,7 +40,7 @@ import { useNotificationsStore } from '../stores/notifications'
 import { SCHOOL_MAP } from '../data/schools'
 import { fmtDate } from '../utils/time'
 import { FIGURES, FIGURE_MAP } from '../data/figures'
-import { db, currentKey } from '../db'
+import { currentKey, localAccountScope } from '../db'
 import {
   syncNow,
   enqueueDelete,
@@ -136,9 +136,11 @@ async function importBackup() {
   if (restoring.value || !restorePreview.value) return
   restoring.value = true
   await pauseSyncForAccountSwitch()
+  const scope = localAccountScope()
   try {
     const result = await restoreBackup(restorePreview.value.backup, {
       overwrite: overwriteBackup.value,
+      scope,
     })
     const modules = await Promise.all([
       import('../stores/subjects'),
@@ -154,7 +156,7 @@ async function importBackup() {
     await ts.load()
     await modules[2].useMistakesStore().load(true)
     await modules[3].useLearningSettingsStore().load(true)
-    timer.sessions = await db.sessions.toArray()
+    timer.sessions = await scope.db.sessions.toArray()
     await profile.load(true)
     restorePreview.value = null
     toast(`已恢复${result.imported}条，跳过${result.skipped}条重复记录`)
@@ -178,12 +180,14 @@ async function manualSync() {
   if (syncing.value) return
   syncing.value = true
   try {
+    const scope = localAccountScope()
     const ok = await syncNow()
-    const meta = await db.syncMeta.get('lastSyncAt')
+    scope.assertCurrent()
+    const meta = await scope.db.syncMeta.get('lastSyncAt')
     lastSyncAt.value = meta?.value || 0
     const pending =
-      (await db.outbox.count()) +
-      (await db.syncMeta.filter((row) => row.key.startsWith('conflict:')).count())
+      (await scope.db.outbox.count()) +
+      (await scope.db.syncMeta.filter((row) => row.key.startsWith('conflict:')).count())
     toast(
       ok === false
         ? '同步失败，请稍后再试'
@@ -400,26 +404,28 @@ async function reclaimImages() {
 
 async function clearData() {
   await pauseSyncForAccountSwitch()
+  const scope = localAccountScope()
   try {
-    await db.transaction(
+    scope.assertCurrent()
+    await scope.db.transaction(
       'rw',
-      db.sessions,
-      db.tasks,
-      db.mistakes,
-      db.outbox,
-      db.syncMeta,
+      scope.db.sessions,
+      scope.db.tasks,
+      scope.db.mistakes,
+      scope.db.outbox,
+      scope.db.syncMeta,
       async () => {
         for (const table of ['sessions', 'tasks', 'mistakes']) {
           for (const row of await db[table].toArray()) {
-            if (deleteCloudRecords.value) await enqueueDelete(table, row.id)
+            if (deleteCloudRecords.value) await enqueueDelete(table, row.id, scope)
             else {
-              const pending = await db.outbox.where('recordId').equals(row.id).first()
-              const conflict = await db.syncMeta.get(`conflict:${row.id}`)
+              const pending = await scope.db.outbox.where('recordId').equals(row.id).first()
+              const conflict = await scope.db.syncMeta.get(`conflict:${row.id}`)
               if (row._rev && !pending && !conflict) await db[table].delete(row.id)
             }
           }
         }
-        await db.syncMeta.delete('pullCursor')
+        await scope.db.syncMeta.delete('pullCursor')
       },
     )
     if (deleteCloudRecords.value) {
@@ -473,8 +479,8 @@ onMounted(() => {
   if (route.query.edit === 'profile') open('profile')
   catalog.load()
   notifications.refresh()
-  db.syncMeta
-    .get('lastSyncAt')
+  localAccountScope()
+    .db.syncMeta.get('lastSyncAt')
     .then((m) => {
       lastSyncAt.value = m?.value || 0
     })
@@ -492,7 +498,10 @@ function closeAndManageSchools() {
 </script>
 
 <template>
-  <div class="settings-shell" :class="{ 'account-shell': category === 'account' }">
+  <div
+    class="ub-page ub-page--narrow c-shell settings-shell"
+    :class="{ 'account-shell': category === 'account' }"
+  >
     <input
       ref="backupInput"
       type="file"
@@ -517,11 +526,15 @@ function closeAndManageSchools() {
           ><input v-model="overwriteBackup" type="checkbox" :disabled="restoring" />
           覆盖相同ID记录（保留云端版本校验）</label
         >
-        <button class="btn btn-primary btn-block mt16" :disabled="restoring" @click="importBackup">
+        <button
+          class="ub-btn ub-btn--primary-grad ub-btn--block mt16"
+          :disabled="restoring"
+          @click="importBackup"
+        >
           {{ restoring ? '正在恢复…' : '合并恢复' }}
         </button>
         <button
-          class="btn btn-ghost btn-block mt8"
+          class="ub-btn ub-btn--ghost ub-btn--block mt8"
           :disabled="restoring"
           @click="restorePreview = null"
         >
@@ -529,17 +542,20 @@ function closeAndManageSchools() {
         </button>
       </div>
     </div>
-    <div class="nav">
-      <router-link to="/me" class="btn btn-outline">返回我的</router-link>
-      <div class="nav-title">{{ categoryNames[category] }}</div>
+    <div class="ub-page-head c-nav">
+      <router-link to="/me" class="ub-btn ub-btn--secondary">返回我的</router-link>
+      <div class="c-nav-title">{{ categoryNames[category] }}</div>
     </div>
 
-    <div class="page settings-layout" :class="{ 'account-layout': category === 'account' }">
+    <div
+      class="c-body ub-arrive settings-layout"
+      :class="{ 'account-layout': category === 'account' }"
+    >
       <!-- 个人卡 -->
       <ProfileCard v-if="category === 'account'" @edit="open('profile')" />
 
       <section v-if="category === 'learning'" class="group">
-        <div class="card menu">
+        <div class="ub-card menu">
           <button
             class="row"
             role="switch"
@@ -581,14 +597,14 @@ function closeAndManageSchools() {
           >
             <span class="row-ic c-purple"><Bell :size="18" /></span>
             <span class="row-label">到点浏览器通知</span>
-            <span class="switch" :class="{ on: app.notifyEnabled }"
+            <span class="c-switch" :class="{ on: app.notifyEnabled }"
               ><span class="knob"></span
             ></span>
           </button>
         </div>
       </section>
       <section v-if="category === 'content'" class="group">
-        <div class="card menu">
+        <div class="ub-card menu">
           <button type="button" class="row" @click="open('school')">
             <span class="row-ic c-blue"><Target :size="18" /></span>
             <span class="row-label">我的梦校</span>
@@ -649,7 +665,7 @@ function closeAndManageSchools() {
         </div>
       </section>
       <section v-if="category === 'account'" class="group">
-        <div class="card menu">
+        <div class="ub-card menu">
           <button class="row" @click="open('profile')">
             <span class="row-label">编辑个人资料</span><ChevronRight :size="17" />
           </button>
@@ -661,7 +677,7 @@ function closeAndManageSchools() {
           <button type="button" class="row" @click="router.push('/messages')">
             <span class="row-ic c-purple"><MessagesSquare :size="18" /></span>
             <span class="row-label">消息中心</span>
-            <span v-if="unread" class="unread-badge">{{ unread > 99 ? '99+' : unread }}</span>
+            <span v-if="unread" class="ub-badge">{{ unread > 99 ? '99+' : unread }}</span>
             <span v-else class="row-val">暂无未读</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
@@ -721,7 +737,7 @@ function closeAndManageSchools() {
         </div>
       </section>
       <section v-if="category === 'group'" class="group">
-        <div class="card menu">
+        <div class="ub-card menu">
           <button class="row" @click="router.push('/rooms')">
             <span class="row-label">进入一起学</span><ChevronRight :size="17" />
           </button>
@@ -740,14 +756,14 @@ function closeAndManageSchools() {
             <span class="row-ic c-purple"><EyeOff :size="18" /></span>
             <span class="row-label">一起学隐私模式</span>
             <span class="row-val">一键停止全部学习数据共享</span>
-            <span class="switch" :class="{ on: auth.user?.is_private_mode }"
+            <span class="c-switch" :class="{ on: auth.user?.is_private_mode }"
               ><span class="knob"></span
             ></span>
           </button>
         </div>
       </section>
       <section v-if="category === 'data'" class="group">
-        <div class="card menu">
+        <div class="ub-card menu">
           <button type="button" class="row" @click="manualSync">
             <span class="row-ic c-blue"><RefreshCw :size="18" /></span>
             <span class="row-label">立即同步</span>
@@ -814,16 +830,16 @@ function closeAndManageSchools() {
       <div class="sheet">
         <template v-if="sheetType === 'profile'">
           <div class="sheet-title">编辑资料</div>
-          <label class="edit-label">昵称</label>
-          <input v-model="nickDraft" class="input" maxlength="40" placeholder="给自己起个名字" />
-          <label class="edit-label">个性签名</label>
+          <label class="ub-label edit-label">昵称</label>
+          <input v-model="nickDraft" class="ub-input" maxlength="40" placeholder="给自己起个名字" />
+          <label class="ub-label edit-label">个性签名</label>
           <input
             v-model="signatureDraft"
-            class="input"
+            class="ub-input"
             maxlength="80"
             placeholder="一句话介绍自己"
           />
-          <label class="edit-label">虚拟形象</label>
+          <label class="ub-label edit-label">虚拟形象</label>
           <div class="figure-grid">
             <button
               v-for="f in FIGURES"
@@ -839,18 +855,20 @@ function closeAndManageSchools() {
             </button>
           </div>
           <button
-            class="btn btn-primary btn-block mt16"
+            class="ub-btn ub-btn--primary-grad ub-btn--block mt16"
             :disabled="savingSheet"
             @click="saveProfile"
           >
             <Check :size="17" />{{ savingSheet ? '保存中…' : '保存' }}
           </button>
-          <button class="btn btn-ghost btn-block mt8" @click="close">取消</button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="close">取消</button>
         </template>
 
         <template v-else-if="sheetType === 'school'">
           <div class="sheet-title">选择我的梦校</div>
-          <button class="btn btn-outline" @click="closeAndManageSchools">新增与管理梦校</button>
+          <button class="ub-btn ub-btn--secondary" @click="closeAndManageSchools">
+            新增与管理梦校
+          </button>
           <div class="school-grid">
             <div
               v-for="s in schoolChoices"
@@ -878,7 +896,7 @@ function closeAndManageSchools() {
               :class="{ on: g.min === (auth.user?.daily_goal_min || app.dailyGoalMin) }"
               @click="pickGoal(g.min)"
             >
-              <span class="tnum">{{ g.label }}</span>
+              <span class="ub-num">{{ g.label }}</span>
               <Check v-if="g.min === (auth.user?.daily_goal_min || app.dailyGoalMin)" :size="16" />
             </button>
           </div>
@@ -901,7 +919,9 @@ function closeAndManageSchools() {
               按配置控制注册，无摄像头。同受邀小组默认共享错题及题图、任务、番茄、时长和自习状态；开启隐私模式后对组员隐藏。AI会话、Key和资料个人备注始终仅本人可见。可导出备份或退出登录。
             </p>
           </div>
-          <button class="btn btn-primary btn-block mt16" @click="close">知道了</button>
+          <button class="ub-btn ub-btn--primary-grad ub-btn--block mt16" @click="close">
+            知道了
+          </button>
         </template>
 
         <template v-else-if="sheetType === 'backup-scope'">
@@ -921,7 +941,9 @@ function closeAndManageSchools() {
               的职责。服务器数据库、上传图片、环境配置与密钥应由管理员用部署目录的备份脚本单独管理。
             </p>
           </div>
-          <button class="btn btn-primary btn-block mt16" @click="close">知道了</button>
+          <button class="ub-btn ub-btn--primary-grad ub-btn--block mt16" @click="close">
+            知道了
+          </button>
         </template>
 
         <template v-else-if="sheetType === 'storage'">
@@ -941,14 +963,14 @@ function closeAndManageSchools() {
               对话、头像或励志投稿引用的本人附件；仍被使用的图片不会被删除。
             </p>
             <button
-              class="btn btn-outline btn-block"
+              class="ub-btn ub-btn--secondary ub-btn--block"
               :disabled="storageBusy || !imageSpace.orphan_count"
               @click="reclaimImages"
             >
               {{ storageBusy ? '回收中…' : `回收 ${imageSpace.orphan_count} 张未引用图片` }}
             </button>
           </div>
-          <button class="btn btn-ghost btn-block mt8" @click="close">关闭</button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="close">关闭</button>
         </template>
 
         <template v-else-if="sheetType === 'clear'">
@@ -960,10 +982,10 @@ function closeAndManageSchools() {
             ><input v-model="deleteCloudRecords" type="checkbox" />
             同时删除云端学习记录（所有设备）</label
           >
-          <button class="btn btn-danger btn-block" @click="clearData">
+          <button class="ub-btn ub-btn--danger-ghost ub-btn--block" @click="clearData">
             <Trash2 :size="17" />确认清空
           </button>
-          <button class="btn btn-ghost btn-block mt8" @click="close">取消</button>
+          <button class="ub-btn ub-btn--ghost ub-btn--block mt8" @click="close">取消</button>
         </template>
       </div>
     </div>
@@ -977,7 +999,9 @@ function closeAndManageSchools() {
               legalTab === 'terms' ? '用户协议' : legalTab === 'privacy' ? '隐私政策' : '免责声明'
             }}
           </h3>
-          <button @click="showLegal = false">关闭</button>
+          <button class="ub-btn ub-btn--secondary ub-btn--sm" @click="showLegal = false">
+            关闭
+          </button>
         </div>
         <pre class="modal-body">{{
           legalTab === 'terms'
@@ -992,77 +1016,10 @@ function closeAndManageSchools() {
 </template>
 
 <style scoped>
-.profile {
-  position: relative;
-  background: linear-gradient(150deg, #4f46e5, #312e81 70%);
-  border-radius: 20px;
-  padding: 24px 16px 16px;
-  color: #fff;
-  overflow: hidden;
-  box-shadow: 0 14px 32px rgba(49, 46, 129, 0.22);
-}
-.watermark {
-  position: absolute;
-  right: -34px;
-  top: -26px;
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  opacity: 0.08;
-  pointer-events: none;
-}
-.pf-main {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.avatar-wrap {
-  position: relative;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-.pf-avatar {
-  width: 62px;
-  height: 62px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #fff;
-  border: 2px solid rgba(255, 255, 255, 0.8);
-  display: block;
-}
-.cam {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--primary-grad);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid #fff;
-}
-.figure-chip {
-  position: absolute;
-  left: -4px;
-  bottom: -4px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-}
 .edit-label {
   display: block;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin: 12px 2px 6px;
 }
 .figure-grid {
@@ -1085,8 +1042,8 @@ function closeAndManageSchools() {
     box-shadow 0.24s ease;
 }
 .figure-cell.on {
-  border-color: var(--primary);
-  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.16);
+  border-color: var(--ub-blue);
+  box-shadow: 0 6px 16px var(--ub-blue-soft);
 }
 .figure-emoji {
   font-size: 20px;
@@ -1094,85 +1051,20 @@ function closeAndManageSchools() {
 }
 .figure-name {
   font-size: 12px;
-  color: var(--sub);
+  color: var(--ub-sub);
 }
 .figure-tick {
   position: absolute;
   top: 4px;
   right: 4px;
-  color: var(--primary);
-  background: #fff;
+  color: var(--ub-blue);
+  background: var(--ub-surface);
   border-radius: 50%;
 }
-.pf-meta {
-  flex: 1;
-  min-width: 0;
-}
-.pf-name {
-  font-size: 20px;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.pf-vip {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 12px;
-  font-weight: 800;
-  color: #3a2700;
-  background: linear-gradient(120deg, #fcd34d, #f59e0b);
-  border-radius: 999px;
-  padding: 2px 8px;
-}
-.edit-ic {
-  color: rgba(255, 255, 255, 0.6);
-}
-.pf-email {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.75);
-  margin-top: 4px;
-}
-.pf-sign {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.86);
-  margin-top: 4px;
-  font-style: italic;
-}
-.pf-school {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.66);
-  margin-top: 4px;
-}
-.pf-stats {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  text-align: center;
-}
-.ps-num {
-  font-size: 20px;
-  font-weight: 800;
-}
-.ps-label {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.64);
-  margin-top: 4px;
-}
-
 .group {
   margin-top: 16px;
 }
-.group-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--faint);
-  margin: 0 4px 8px;
-}
+
 .menu {
   padding: 0 16px;
 }
@@ -1181,7 +1073,7 @@ function closeAndManageSchools() {
   align-items: center;
   gap: 8px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-hairline);
   cursor: pointer;
 }
 .row:last-child {
@@ -1197,36 +1089,36 @@ function closeAndManageSchools() {
   flex-shrink: 0;
 }
 .c-blue {
-  background: rgba(79, 70, 229, 0.08);
-  color: var(--primary);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
 }
 .c-orange {
-  background: rgba(239, 68, 68, 0.08);
-  color: var(--tomato);
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
 }
 .c-purple {
-  background: rgba(139, 92, 246, 0.1);
-  color: var(--purple);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
 }
 .c-red {
-  background: rgba(239, 68, 68, 0.1);
-  color: var(--red);
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
 }
 .c-green {
-  background: rgba(16, 185, 129, 0.1);
-  color: var(--green);
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
 }
 .c-ink {
-  background: rgba(17, 24, 39, 0.06);
-  color: var(--ink);
+  background: var(--ub-field-soft);
+  color: var(--ub-ink);
 }
 .c-gold {
-  background: rgba(245, 158, 11, 0.12);
-  color: var(--accent-deep);
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
 }
 .c-gray {
-  background: rgba(17, 24, 39, 0.05);
-  color: var(--faint);
+  background: var(--ub-field-soft);
+  color: var(--ub-faint);
 }
 .row-label {
   flex: 1;
@@ -1235,14 +1127,14 @@ function closeAndManageSchools() {
 }
 .row-val {
   font-size: 14px;
-  color: var(--faint);
+  color: var(--ub-faint);
 }
 .unread-badge {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--tomato);
+  background: var(--ub-danger);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -1251,24 +1143,24 @@ function closeAndManageSchools() {
   justify-content: center;
 }
 .row-arrow {
-  color: var(--faint);
+  color: var(--ub-faint);
   flex-shrink: 0;
 }
 .row.danger .row-label {
-  color: var(--red);
+  color: var(--ub-danger);
 }
 
-.switch {
+.c-switch {
   width: 44px;
   height: 26px;
   border-radius: 999px;
-  background: rgba(79, 70, 229, 0.16);
+  background: var(--ub-blue-soft);
   position: relative;
   transition: background 0.24s ease;
   margin-right: 2px;
 }
-.switch.on {
-  background: var(--primary-grad);
+.c-switch.on {
+  background: linear-gradient(115deg, var(--ub-blue-deep), var(--ub-blue-bright));
 }
 .knob {
   position: absolute;
@@ -1277,16 +1169,16 @@ function closeAndManageSchools() {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 5px rgba(79, 70, 229, 0.24);
+  background: var(--ub-surface);
+  box-shadow: 0 2px 5px var(--ub-border-strong);
   transition: transform 0.24s ease;
 }
-.switch.on .knob {
+.c-switch.on .knob {
   transform: translateX(18px);
 }
 .version {
   text-align: center;
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 14px;
   margin-top: 24px;
 }
@@ -1294,7 +1186,7 @@ function closeAndManageSchools() {
 .mask {
   position: fixed;
   inset: 0;
-  background: rgba(30, 27, 75, 0.45);
+  background: rgba(23, 38, 60, 0.45);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1303,7 +1195,7 @@ function closeAndManageSchools() {
 .sheet {
   width: 100%;
   max-width: 520px;
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 24px 24px 0 0;
   padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
   max-height: 80vh;
@@ -1316,7 +1208,7 @@ function closeAndManageSchools() {
 }
 .sheet-sub {
   text-align: center;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 14px;
   margin: 8px 0 16px;
 }
@@ -1328,7 +1220,7 @@ function closeAndManageSchools() {
 }
 .school-cell {
   position: relative;
-  border: 1px solid rgba(79, 70, 229, 0.16);
+  border: 1px solid var(--ub-blue-soft);
   border-radius: 12px;
   padding: 16px 8px;
   text-align: center;
@@ -1339,9 +1231,9 @@ function closeAndManageSchools() {
     box-shadow 0.24s ease;
 }
 .school-cell.on {
-  border-color: var(--primary);
-  background: rgba(79, 70, 229, 0.06);
-  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.14);
+  border-color: var(--ub-blue);
+  background: var(--ub-blue-soft);
+  box-shadow: 0 6px 16px var(--ub-blue-soft);
 }
 .school-cell img {
   width: 48px;
@@ -1362,7 +1254,7 @@ function closeAndManageSchools() {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--primary-grad);
+  background: linear-gradient(115deg, var(--ub-blue-deep), var(--ub-blue-bright));
   color: #fff;
   display: flex;
   align-items: center;
@@ -1379,33 +1271,33 @@ function closeAndManageSchools() {
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border: 1px solid rgba(79, 70, 229, 0.16);
+  border: 1px solid var(--ub-blue-soft);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--ub-surface);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  color: var(--ink);
+  color: var(--ub-ink);
   transition:
     border-color 0.24s ease,
     background-color 0.24s ease;
 }
 .goal-opt.on {
-  border-color: var(--primary);
-  background: rgba(79, 70, 229, 0.06);
-  color: var(--primary);
+  border-color: var(--ub-blue);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
 }
 .about-body {
   margin-top: 16px;
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   line-height: 1.8;
 }
 .about-body p {
   margin: 0 0 8px;
 }
 .about-h {
-  color: var(--ink);
+  color: var(--ub-ink);
   font-weight: 700;
   margin-bottom: 4px !important;
 }
@@ -1413,7 +1305,7 @@ function closeAndManageSchools() {
 .modal-mask {
   position: fixed;
   inset: 0;
-  background: rgba(30, 27, 75, 0.5);
+  background: rgba(23, 38, 60, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1421,21 +1313,21 @@ function closeAndManageSchools() {
   z-index: 200;
 }
 .modal {
-  background: #fff;
+  background: var(--ub-surface);
   border-radius: 12px;
   max-width: 560px;
   width: 100%;
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 48px rgba(30, 27, 75, 0.24);
+  box-shadow: 0 24px 48px rgba(23, 38, 60, 0.24);
 }
 .modal-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-hairline);
 }
 .modal-head h3 {
   margin: 0;
@@ -1443,8 +1335,8 @@ function closeAndManageSchools() {
 }
 .modal-head button {
   border: none;
-  background: rgba(79, 70, 229, 0.08);
-  color: var(--sub);
+  background: var(--ub-blue-soft);
+  color: var(--ub-sub);
   border-radius: 8px;
   padding: 8px 16px;
   cursor: pointer;
@@ -1457,7 +1349,7 @@ function closeAndManageSchools() {
   font-family: inherit;
   font-size: 14px;
   line-height: 1.8;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin: 0;
 }
 </style>
@@ -1475,7 +1367,7 @@ button.row {
 .group-help {
   font-size: 14px;
   line-height: 1.6;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin: 0 4px 8px;
 }
 .row-label {
@@ -1487,14 +1379,219 @@ button.row {
   text-align: right;
 }
 button.row:not(:last-child) {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ub-hairline);
 }
-.switch {
+.c-switch {
   flex-shrink: 0;
 }
 button.row:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ub-blue);
   outline-offset: -2px;
   border-radius: 8px;
+}
+
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.c-shell .c-nav,
+.c-shell .c-body {
+  width: 100%;
+  max-width: 900px;
+  margin-inline: auto;
+}
+.c-shell.account-shell .c-nav,
+.c-shell .c-body.account-layout {
+  max-width: 1100px;
+}
+.menu {
+  padding: 4px 20px;
+}
+.row {
+  min-height: 56px;
+  padding: 10px 0;
+  border-bottom-color: var(--ub-hairline);
+}
+.row-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ub-ink);
+}
+.row-val {
+  font-size: 13px;
+  color: var(--ub-faint);
+}
+.row-arrow {
+  color: var(--ub-faint);
+}
+.row.danger .row-label {
+  color: var(--ub-danger);
+}
+.c-blue,
+.c-purple {
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
+}
+.c-orange,
+.c-gold {
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
+}
+.c-red {
+  background: var(--ub-danger-soft);
+  color: var(--ub-danger);
+}
+.c-green {
+  background: var(--ub-success-soft);
+  color: var(--ub-success);
+}
+.c-ink,
+.c-gray {
+  background: var(--ub-field-soft);
+  color: var(--ub-sub);
+}
+.c-switch {
+  background: var(--ub-border);
+}
+.c-switch.on {
+  background: var(--ub-blue-deep);
+}
+.knob {
+  background: var(--ub-surface);
+  box-shadow: var(--ub-shadow-card);
+}
+.version {
+  grid-column: 1 / -1;
+  color: var(--ub-faint);
+  font-size: 12px;
+}
+.sheet {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border-radius: 24px 24px 0 0;
+  box-shadow: var(--ub-shadow-raised);
+}
+@media (min-width: 960px) {
+  .sheet {
+    border-radius: 24px;
+  }
+}
+.sheet-title {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ub-ink);
+}
+.sheet-sub {
+  color: var(--ub-sub);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.sheet label:has(> input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--ub-ink);
+  font-size: 14px;
+}
+.edit-label {
+  margin: 14px 2px 6px;
+}
+.figure-cell {
+  border-color: var(--ub-hairline);
+  min-height: 64px;
+}
+.figure-cell.on {
+  border-color: var(--ub-border-strong);
+  box-shadow: 0 0 0 1px var(--ub-border-strong);
+}
+.figure-name {
+  color: var(--ub-sub);
+}
+.figure-tick {
+  color: var(--ub-link);
+  background: var(--ub-surface);
+}
+.school-cell {
+  border-color: var(--ub-hairline);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  min-height: 96px;
+}
+.school-cell.on {
+  border-color: var(--ub-border-strong);
+  background: var(--ub-blue-soft);
+  box-shadow: none;
+}
+.tick {
+  background: var(--ub-blue-deep);
+}
+.goal-opt {
+  border-color: var(--ub-hairline);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  min-height: 56px;
+  border-radius: 12px;
+}
+.goal-opt.on {
+  border-color: var(--ub-border-strong);
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
+}
+.about-body {
+  color: var(--ub-sub);
+  font-size: 15px;
+}
+.about-h {
+  color: var(--ub-ink);
+  font-weight: 650;
+}
+.modal {
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  border-radius: 20px;
+  box-shadow: var(--ub-shadow-raised);
+}
+.modal-head {
+  border-bottom-color: var(--ub-hairline);
+}
+.modal-head h3 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.modal-body {
+  color: var(--ub-sub);
+  font-size: 15px;
+}
+button.row:focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: -2px;
 }
 </style>

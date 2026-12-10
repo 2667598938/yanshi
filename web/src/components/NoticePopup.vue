@@ -141,17 +141,19 @@ watch(() => [auth.user?.id, live.noticesSeq], load)
   display: grid;
   place-items: center;
   padding: 22px;
-  background: rgba(18, 28, 23, 0.42);
+  background: rgba(16, 24, 40, 0.45);
   backdrop-filter: blur(3px);
 }
 .notice-popup {
   position: relative;
   width: min(420px, 100%);
-  border-radius: 18px;
+  border-radius: var(--ub-radius-xl);
+  border: 1px solid var(--ub-border);
+  color: var(--ub-ink);
   padding: 22px 18px 16px;
-  background: #fff;
-  box-shadow: 0 24px 70px rgba(18, 28, 23, 0.28);
-  animation: notice-in 0.18s ease-out;
+  background: var(--ub-surface);
+  box-shadow: var(--ub-shadow-raised);
+  animation: notice-in 220ms var(--ub-ease-control) both;
 }
 @keyframes notice-in {
   from {
@@ -167,17 +169,18 @@ watch(() => [auth.user?.id, live.noticesSeq], load)
   position: absolute;
   right: 10px;
   top: 10px;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ub-radius-md);
   display: grid;
   place-items: center;
   border: 0;
   background: none;
-  color: #6b7280;
+  color: var(--ub-faint);
   cursor: pointer;
 }
 .notice-popup-kicker {
-  color: #2f6b4f;
+  color: var(--ub-link);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -191,7 +194,7 @@ watch(() => [auth.user?.id, live.noticesSeq], load)
   margin: 0;
   max-height: 45dvh;
   overflow: auto;
-  color: #4b5563;
+  color: var(--ub-sub);
   font-size: 13px;
   line-height: 1.75;
   white-space: pre-wrap;
@@ -202,7 +205,7 @@ watch(() => [auth.user?.id, live.noticesSeq], load)
 .notice-popup-rich :deep(h2),
 .notice-popup-rich :deep(h3) {
   margin: 8px 0 4px;
-  color: #1f2937;
+  color: var(--ub-ink);
 }
 .notice-popup-rich :deep(ul),
 .notice-popup-rich :deep(ol) {
@@ -211,11 +214,11 @@ watch(() => [auth.user?.id, live.noticesSeq], load)
 .notice-popup-rich :deep(blockquote) {
   margin: 8px 0;
   padding: 6px 10px;
-  border-left: 3px solid #9fc3aa;
-  background: #f6f9f4;
+  border-left: 3px solid var(--ub-border-strong);
+  background: var(--ub-blue-soft);
 }
 .notice-popup-rich :deep(a) {
-  color: #2f6b4f;
+  color: var(--ub-link);
 }
 .notice-popup-rich :deep(img) {
   max-width: 100%;
@@ -228,22 +231,34 @@ watch(() => [auth.user?.id, live.noticesSeq], load)
   margin-top: 18px;
 }
 .notice-popup-actions button {
-  border: 1px solid #e6e8e2;
-  border-radius: 10px;
-  padding: 9px 14px;
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+  min-height: var(--ub-btn-h);
+  padding: 0 18px;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
 .notice-popup-actions .ghost {
-  background: #fff;
-  color: #4b5563;
+  background: var(--ub-surface);
+  color: var(--ub-ink);
 }
 .notice-popup-actions .primary {
-  border-color: #2f6b4f;
-  background: #2f6b4f;
+  border-color: transparent;
+  background: var(--ub-blue);
   color: #fff;
+  box-shadow: var(--ub-shadow-primary);
+}
+@media (prefers-color-scheme: dark) {
+  .notice-popup-actions .primary {
+    background: var(--ub-blue-deep);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice-popup {
+    animation: none;
+  }
 }
 button:disabled {
   opacity: 0.55;

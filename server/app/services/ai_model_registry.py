@@ -106,6 +106,25 @@ def update(db, actor_id, model_id, body):
     before = model_view(row)
     routes_before = routing_view(routing)
     fields = body.model_dump(exclude_unset=True)
+    # 模型身份（连接/供应商模型 ID）变更后旧探测结论失效：清除 verified 并下架，
+    # 须重新探测后才能再次 published。当前 API schema 不开放这两字段，
+    # 此处为服务层纵深防御，防止未来 schema 放开时绕过。
+    identity_changed = any(
+        field in fields and fields[field] != getattr(row, field)
+        for field in ("connection_id", "provider_model_id")
+    )
+    if identity_changed:
+        connection = get_connection(db, fields.get("connection_id", row.connection_id))
+        duplicate = db.scalar(
+            select(AIPlatformModel.id).where(
+                AIPlatformModel.connection_id == connection.id,
+                AIPlatformModel.provider_model_id
+                == fields.get("provider_model_id", row.provider_model_id),
+                AIPlatformModel.id != row.id,
+            )
+        )
+        if duplicate:
+            raise ApiError(409, 40921, "连接已登记该供应商模型")
     if "capabilities" in fields:
         fields["capabilities"] = sorted(set(fields["capabilities"]))
         row.verified_capabilities = sorted(
@@ -113,6 +132,10 @@ def update(db, actor_id, model_id, body):
         )
     for field, value in fields.items():
         setattr(row, field, value)
+    if identity_changed:
+        row.verified_capabilities = []
+        if row.status == "published":
+            row.status = "draft"
     if row.status == "published":
         if "text" not in row.verified_capabilities:
             raise ApiError(409, 40921, "上架前必须通过文本能力探测")

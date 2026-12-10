@@ -1,4 +1,5 @@
 <script setup>
+import './admin-unbound.css'
 import { computed, ref } from 'vue'
 import { Activity, Boxes, Cable, ScrollText } from 'lucide-vue-next'
 import OverviewPanel from './admin-ai/OverviewPanel.vue'
@@ -28,7 +29,7 @@ function navigate(panel, connection = '') {
 </script>
 
 <template>
-  <div class="admin-ai">
+  <div class="admin-ai ub-page ub-admin">
     <header class="ai-heading">
       <h1>AI 管理</h1>
     </header>

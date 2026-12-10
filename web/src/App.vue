@@ -215,7 +215,7 @@ watch(
   display: flex;
   justify-content: flex-end;
   padding-inline: 12px;
-  background: var(--bg);
+  background: transparent;
 }
 .mobile-page-search button {
   display: inline-flex;
@@ -223,7 +223,7 @@ watch(
   gap: 6px;
   min-height: 44px;
   padding-inline: 9px;
-  color: var(--ink);
+  color: var(--ub-sub);
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -266,8 +266,8 @@ watch(
   position: sticky;
   top: 0;
   z-index: 220;
-  background: #eee9f5;
-  color: #67527d;
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
   font-size: 14px;
   padding: 7px 12px;
   text-align: center;

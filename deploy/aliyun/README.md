@@ -9,7 +9,8 @@
 - ECS 2 核 2G / Ubuntu 24.04 / 公网 IP `139.196.205.43`
 - 域名 `duzhi.xin`，已在阿里云备案；同厂商换机只需改解析
 - 浏览器 HTTPS → 宿主 Nginx → `127.0.0.1:18080` → web/api 容器
-- SQLite 单 worker，数据与 uploads 在 Docker volume `yanshi-data`
+- SQLite 单 worker，数据与 uploads 在 Docker volume `yanshi-data`。api 只能有一个实例：compose 固定 `container_name`+`replicas: 1` 使 `--scale api=2` 直接失败，应用启动时另取数据卷文件锁，第二个进程会拒绝启动。不要绕过这两道约束。
+- `ENVIRONMENT` 只接受 `development|test|production`（大小写不敏感），拼错启动即报错；生产启动时应用层还会校验 JWT/AI 密钥强度（≥48 字符且相互独立）、`MAIL_CONSOLE=false`、HTTPS origin、支付非 sandbox 等不变量，手动 `docker compose up` 绕过发布脚本也拦得住。
 
 ## 硬性发布门槛
 
@@ -19,6 +20,7 @@
 4. 微信/QQ/手机号/GitHub 默认不加入 `AUTH_CHANNELS`；没有凭证和真实联调不启用。
 5. `COMMERCE_PAYMENT_MODE=manual`、`COMMERCE_ONLINE_ENABLED=false`；真实扣费/退款联调另行确认。
 6. 你本人确认后，才执行第 6 节。
+7. 合并 `main` 前确认仓库变量 `DEPLOY_ENABLED` 未开启（开启时 `release-azure.yml` 会自动部署 Azure，与本门槛冲突）。
 
 ## 1. 安全组
 
@@ -71,6 +73,8 @@ sudo install -m 0644 deploy/aliyun/yanshi-backup.timer /etc/systemd/system/
 sudo install -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yanshi-security-headers.conf
 ```
 
+部署资产（compose.yaml、deploy.sh、backup.sh）必须取自与发布 commit 相同的仓库版本，不要混用旧资产配新镜像。保留现网 env 时逐行核对：compose 以 raw 格式读取，值不要带引号；并确认新增变量 `FEATURES`（含 `av_room`）、`SUPPORT_AUTO_DISPATCH=true`、`COMMERCE_*`、`ROOM_SFU_*` 已补齐，预检会拦截缺失。
+
 编辑 `/etc/yanshi/server.env`，至少替换：
 
 - `JWT_SECRET`、`AI_KEY_ENC_SECRET`：各运行一次 `openssl rand -hex 48`，两个值必须不同。
@@ -89,6 +93,14 @@ sudo install -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yan
 - 旧服务器先保持运行；新机 `health/ready` 和真实验证码发送通过后，再切 DNS/停旧机，最后在邮箱服务商侧吊销旧授权码。
 - 发信验收必须真实收到 QQ 邮箱验证码，不能以 `MAIL_CONSOLE` 或控制台打印代替。
 
+### 3.2 数据场景确认（发布前必答）
+
+先确认是同机同卷升级还是换机迁移，二者步骤完全不同：
+
+- **同机同卷**：现有 `yanshi-data` 卷里就是生产 SQLite 与附件，直接走第 6 节；脚本停服后自动备份并校验恢复。
+- **换机/新卷**：卷是空的时脚本会 seed 出一个只有管理员的空站。必须先在旧机用 `yanshi-backup` 生成备份 zip，传到新机后恢复到数据卷（附件一并，属主 10001），验证用户表非空与附件可读，再走第 6 节。恢复只能到不存在的目录，禁止覆盖正在使用的数据库文件。
+- 发布前在服务器上确认：`docker volume inspect yanshi-data`、`ss -ltnp` 查 18080 占用、没有旧 systemd 服务在写同一 SQLite（双写会损坏数据）。
+
 ## 4. 镜像来源
 
 ### 方案 A：阿里云 ACR（推荐）
@@ -96,6 +108,7 @@ sudo install -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yan
 在本地或 CI 的 Buildx 中构建并推送；不要在服务器上构建（2C2G 会拖垮生产）：
 
 ```bash
+test -z "$(git status --porcelain)" || { echo "工作区不干净，先提交或清理再构建"; exit 1; }
 SHA=$(git rev-parse HEAD)
 REGISTRY=registry.cn-hangzhou.aliyuncs.com
 NAMESPACE=yanshi
@@ -182,7 +195,7 @@ sudo env YANSHI_CONFIRM_DEPLOY=YES /usr/local/sbin/yanshi-deploy \
 1. 校验镜像引用是 `repo@sha256`，不接受 `:main`。
 2. 校验 API 镜像内 `.release-revision` 与 web 镜像 `version.json` 都是同一 commit。
 3. 在生产配置上做预检：强密钥、HTTPS 域名、QQ 邮箱登录/注册、SMTP、人工支付关闭。
-4. 停止 web/api，按 `DATABASE_URL` 备份数据卷中的实际 SQLite 和本地附件，并校验恢复。迁移后若用户表为空，执行首次初始化；首次初始化被中断时可重跑。
+4. 停止 web/api，按 `DATABASE_URL` 备份数据卷中的实际 SQLite 和本地附件，并校验恢复。迁移后每次都执行幂等 seed：只补缺失的系统配置键、会员 SKU、内置院校，不覆盖 DB 内运营配置/已改价格/上下架状态，管理员仅在该邮箱账号不存在时创建、不重置现有管理员密码；中断后可重跑。注意：若管理员账号被删除，下次发布 seed 会按 env 重新创建该账号。
 5. 启动并检查 `/health/ready`。
 6. 通过 API 再次核验：公开只有 email 渠道、注册开放、支付为 manual 且不可在线购买。
 7. 记录 `/etc/yanshi/release.env` 与上一版 `previous-release.env`。
@@ -202,11 +215,23 @@ sudo env YANSHI_CONFIRM_DEPLOY=YES /usr/local/sbin/yanshi-deploy \
 sudo systemctl daemon-reload
 sudo systemctl enable --now yanshi-backup.timer
 sudo systemctl list-timers yanshi-backup.timer
+sudo systemctl start yanshi-backup.service   # 立即手动跑一次
+sudo journalctl -u yanshi-backup.service -n 50 --no-pager
 ```
+
+本地备份无异地副本与失败告警，另行配置 OSS/异地下载并定期演练恢复；注意磁盘空间（本地保留 14 份备份加历次镜像）。
 
 ## 8. 更新与回滚
 
-更新只能使用新 commit 的新摘要，重复第 6 节。旧摘要和旧 commit 保存在 `/etc/yanshi/previous-release.env`；回滚前必须确认数据库迁移可降级，否则应恢复备份到新目录，不能盲目换镜像。
+更新只能使用新 commit 的新摘要，重复第 6 节。旧摘要和旧 commit 保存在 `/etc/yanshi/previous-release.env`。
+
+失败/回滚按阶段处理（脚本不会自动回滚，停服后失败服务保持停止）：
+
+1. **预检或拉镜像失败**：现网未停服，修因后重跑。
+2. **已停服、迁移未完成/失败**：不要换旧镜像；确认发布前备份 zip 可用，优先修因后用同一组 digest 重跑（备份与 seed 均可重跑）。
+3. **已迁移且旧代码兼容当前 DB revision**：用 `previous-release.env` 的 commit 与双 digest 重跑第 6 节命令回滚。
+4. **已迁移且不兼容**（旧镜像不认识新 revision，alembic 与 readiness 都会卡住）：停写，用发布前备份 zip 恢复到新卷/新目录，验证完整性与附件后切换；恢复点之后的新数据会丢失。禁止盲目 `alembic downgrade`，禁止覆盖现网 `server.env`。
+5. 回滚后同样核验 `/health/ready`、email-only、支付 manual 与真实登录，并让 `release.env` 与实际运行版本一致。
 
 ## 9. LiveKit SFU（25 人音视频，可选）
 

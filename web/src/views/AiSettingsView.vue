@@ -415,22 +415,22 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <div class="nav">
-      <button class="back" aria-label="返回" @click="router.back()">
+  <div class="ub-page ub-page--narrow c-shell">
+    <div class="ub-page-head c-nav">
+      <button class="ub-icon-btn" aria-label="返回" @click="router.back()">
         <ArrowLeft :size="20" />
       </button>
-      <div class="nav-title">AI 设置</div>
+      <div class="c-nav-title">AI 设置</div>
     </div>
 
-    <div class="page">
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="loadError" class="card" role="alert">
+    <div class="c-body ub-arrive">
+      <div v-if="loading" class="ub-empty">读取中…</div>
+      <div v-else-if="loadError" class="ub-card" role="alert">
         <p>AI 配置未能读取：{{ loadError }}</p>
-        <button class="btn btn-outline" @click="load">重新读取</button>
+        <button class="ub-btn ub-btn--secondary" @click="load">重新读取</button>
       </div>
 
-      <div v-else-if="!canUse" class="card guide">
+      <div v-else-if="!canUse" class="ub-card guide">
         <div class="guide-badge"><Crown :size="24" /></div>
         <div class="guide-title">今日免费次数已用完</div>
         <div class="guide-desc">
@@ -438,36 +438,38 @@ onMounted(load)
           VIP（月/季/年）可继续使用，开通走兑换码或管理员发放，不会自动扣费。已保存的 Key
           可继续管理。
         </div>
-        <button class="btn btn-accent btn-block" @click="router.push('/vip')">
+        <button class="ub-btn ub-btn--primary-grad ub-btn--block" @click="router.push('/vip')">
           <Crown :size="17" />去开通 VIP
         </button>
       </div>
 
-      <div v-if="!loading && !loadError && !canUse && configured" class="card mt16">
+      <div v-if="!loading && !loadError && !canUse && configured" class="ub-card mt16">
         <p>已保存的Key：{{ status.key_mask }} · {{ status.model }}</p>
-        <p class="field-hint">调用权限到期不影响你删除自己的Key，历史会话仍保留。</p>
-        <button class="btn btn-outline" :disabled="deleting" @click="removeKey">删除我的Key</button>
+        <p class="ub-field-hint field-hint">调用权限到期不影响你删除自己的Key，历史会话仍保留。</p>
+        <button class="ub-btn ub-btn--secondary" :disabled="deleting" @click="removeKey">
+          删除我的Key
+        </button>
       </div>
 
       <template v-if="!loading && !loadError && canUse">
-        <div v-if="usage" class="card">
+        <div v-if="usage" class="ub-card">
           <div v-if="usage.vip_unlimited">VIP 不限量 · 今日 AI 请求 {{ usage.requests }} 次</div>
           <div v-else>
             今日 AI 请求 {{ usage.requests }} / {{ usage.daily_limit }} · 剩余 {{ usage.remaining }}
           </div>
-          <div class="field-hint">
+          <div class="ub-field-hint field-hint">
             北京时间零点重置，失败尝试计入请求预算。成功 {{ usage.succeeded }} 次，失败
             {{ usage.failed }} 次。
           </div>
-          <div class="field-hint">
+          <div class="ub-field-hint field-hint">
             服务商已报告的 Token：输入 {{ usage.prompt_tokens }} / 输出
             {{ usage.completion_tokens }}（不含未报告用量）。
           </div>
-          <label class="field-label">携带历史对话轮数（0–50）</label>
-          <input v-model.number="contextTurns" class="input" type="number" min="0" max="50" />
-          <button class="btn btn-outline mt8" @click="saveContext">保存上下文设置</button>
+          <label class="ub-label field-label">携带历史对话轮数（0–50）</label>
+          <input v-model.number="contextTurns" class="ub-input" type="number" min="0" max="50" />
+          <button class="ub-btn ub-btn--secondary mt8" @click="saveContext">保存上下文设置</button>
         </div>
-        <div class="card status-card">
+        <div class="ub-card status-card">
           <div class="status-head">
             <span class="status-ic"><KeyRound :size="18" /></span>
             <div class="status-main">
@@ -488,7 +490,7 @@ onMounted(load)
           <span :class="{ on: step === 3 }">3 保存即用</span>
         </div>
 
-        <div class="section-title">服务商</div>
+        <div class="ub-section-title">服务商</div>
         <div class="provider-grid">
           <button
             v-for="p in PROVIDERS"
@@ -502,29 +504,31 @@ onMounted(load)
             <span class="provider-auto">{{
               p.model ? `默认模型 ${p.model}` : '模型按需填写'
             }}</span>
-            <span v-if="configured && status.provider === p.id" class="provider-current"
+            <span
+              v-if="configured && status.provider === p.id"
+              class="ub-tag ub-tag--blue provider-current"
               >当前使用</span
             >
           </button>
         </div>
 
-        <div v-if="currentProvider?.note" class="field-hint provider-note">
+        <div v-if="currentProvider?.note" class="ub-field-hint field-hint provider-note">
           {{ currentProvider.note }}
         </div>
 
-        <div class="card form-card">
-          <label class="field-label"
+        <div class="ub-card form-card">
+          <label class="ub-label field-label"
             >API Key<span class="field-req">（{{ currentProvider?.label }}）</span></label
           >
           <input
             v-model="apiKey"
             :disabled="saving || deleting"
-            class="input"
+            class="ub-input"
             type="password"
             autocomplete="off"
             :placeholder="canReuseKey ? `已保存 ${status.key_mask}，留空继续使用` : 'sk-...'"
           />
-          <div class="field-hint">
+          <div class="ub-field-hint field-hint">
             Key 使用 AES-256-GCM 加密存储，页面不回显明文。填好 Key 后自动拉取模型列表。
           </div>
 
@@ -536,7 +540,7 @@ onMounted(load)
             <div class="auto-config-row">
               <span>默认模型</span><strong>{{ model || '未自动配置，请展开下方填写' }}</strong>
             </div>
-            <div class="field-hint">
+            <div class="ub-field-hint field-hint">
               能力自动探测：{{ detectedImages ? '支持图片' : '不支持图片' }} ·
               {{ detectedTools ? '支持工具' : '不支持工具'
               }}{{ currentProvider?.id === 'claude' ? '（Claude 仅对话，暂不支持工具调用）' : '' }}
@@ -553,39 +557,43 @@ onMounted(load)
             修改服务地址与模型<ChevronDown :size="15" :class="{ flipped: showAdvanced }" />
           </button>
           <div v-if="showAdvanced" class="advanced">
-            <label class="field-label">服务地址</label>
+            <label class="ub-label field-label">服务地址</label>
             <input
               v-model="baseUrl"
               :disabled="saving || deleting"
-              class="input"
+              class="ub-input"
               placeholder="https://api.deepseek.com/v1"
             />
-            <div v-if="currentProvider?.id === 'custom'" class="field-hint">
+            <div v-if="currentProvider?.id === 'custom'" class="ub-field-hint field-hint">
               请填写 OpenAI 兼容的服务地址，如 OneAPI、Ollama、vLLM
             </div>
 
-            <label class="field-label">模型</label>
+            <label class="ub-label field-label">模型</label>
             <div class="model-row">
               <input
                 v-model="model"
                 :disabled="saving || deleting || !modelEditable"
-                class="input"
+                class="ub-input"
                 :placeholder="modelEditable ? '模型名' : '请从下方列表选择模型'"
               />
               <button
-                class="btn btn-outline btn-sm"
+                class="ub-btn ub-btn--secondary ub-btn--sm"
                 :disabled="fetching || saving || deleting"
                 @click="fetchModels"
               >
                 <RefreshCw :size="15" />{{ fetching ? '拉取中…' : '拉取列表' }}
               </button>
             </div>
-            <div v-if="fetchFailed" class="field-hint">模型列表拉取失败，可手动填写模型名。</div>
-            <div v-else-if="models.length" class="field-hint">模型名从列表选，不用手填。</div>
+            <div v-if="fetchFailed" class="ub-field-hint field-hint">
+              模型列表拉取失败，可手动填写模型名。
+            </div>
+            <div v-else-if="models.length" class="ub-field-hint field-hint">
+              模型名从列表选，不用手填。
+            </div>
             <div v-if="models.length" class="model-filter">
               <input
                 v-model="modelSearch"
-                class="input"
+                class="ub-input"
                 placeholder="搜索模型 ID"
                 aria-label="搜索模型 ID"
               />
@@ -618,18 +626,18 @@ onMounted(load)
                 }}
                 · 上下文{{ m.context_length || '未知' }}
               </button>
-              <p v-if="!filteredModels.length" class="field-hint">
+              <p v-if="!filteredModels.length" class="ub-field-hint field-hint">
                 没有匹配的模型，可直接在上方输入完整模型 ID。
               </p>
             </div>
 
             <template v-if="showCapabilityOverride">
-              <div class="field-hint">自动探测失败，可手动设置能力。</div>
-              <label class="field-label"
+              <div class="ub-field-hint field-hint">自动探测失败，可手动设置能力。</div>
+              <label class="ub-label field-label"
                 ><input v-model="supportsImages" :disabled="saving || deleting" type="checkbox" />
                 该模型支持图片输入</label
               >
-              <label class="field-label"
+              <label class="ub-label field-label"
                 ><input v-model="supportsTools" :disabled="saving || deleting" type="checkbox" />
                 该模型支持工具调用</label
               >
@@ -637,7 +645,7 @@ onMounted(load)
           </div>
 
           <button
-            class="btn btn-primary btn-block mt16"
+            class="ub-btn ub-btn--primary-grad ub-btn--block mt16"
             :disabled="saving || deleting"
             @click="save"
           >
@@ -645,7 +653,7 @@ onMounted(load)
           </button>
           <button
             v-if="configured"
-            class="btn btn-danger btn-block mt8"
+            class="ub-btn ub-btn--danger-ghost ub-btn--block mt8"
             :disabled="deleting || saving"
             @click="removeKey"
           >
@@ -662,35 +670,9 @@ onMounted(load)
 </template>
 
 <style scoped>
-.page {
+.c-body {
   width: min(100%, 760px);
   margin: 0 auto;
-  padding-bottom: 42px;
-}
-.back {
-  border: 1px solid rgba(79, 70, 229, 0.12);
-  background: rgba(255, 255, 255, 0.85);
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sub);
-  cursor: pointer;
-  backdrop-filter: blur(18px);
-  box-shadow: 0 4px 12px -4px rgba(49, 46, 129, 0.1);
-  transition:
-    transform 140ms ease,
-    color 160ms ease,
-    border-color 160ms ease;
-}
-.back:hover {
-  color: var(--primary);
-  border-color: rgba(79, 70, 229, 0.28);
-}
-.back:active {
-  transform: scale(0.95);
 }
 .guide {
   text-align: center;
@@ -701,8 +683,8 @@ onMounted(load)
   height: 54px;
   margin: 0 auto 12px;
   border-radius: 16px;
-  background: rgba(245, 158, 11, 0.12);
-  color: var(--accent-deep);
+  background: var(--ub-warning-soft);
+  color: var(--ub-warning);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -713,20 +695,16 @@ onMounted(load)
 }
 .guide-desc {
   font-size: 14px;
-  color: var(--sub);
+  color: var(--ub-sub);
   line-height: 1.7;
   margin: 8px 4px 18px;
 }
 .status-card {
   padding: 15px 18px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(79, 70, 229, 0.11);
-  backdrop-filter: blur(22px) saturate(175%);
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
-  box-shadow:
-    0 12px 30px -14px rgba(49, 46, 129, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-blue-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .status-head {
   display: flex;
@@ -737,8 +715,8 @@ onMounted(load)
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: rgba(79, 70, 229, 0.09);
-  color: var(--primary);
+  background: var(--ub-blue-soft);
+  color: var(--ub-blue);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -753,7 +731,7 @@ onMounted(load)
 }
 .status-sub {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 2px;
   word-break: break-all;
 }
@@ -777,41 +755,36 @@ onMounted(load)
   text-align: center;
   font-size: 12px;
   font-weight: 700;
-  color: var(--faint);
-  border: 1px solid rgba(79, 70, 229, 0.1);
+  color: var(--ub-faint);
+  border: 1px solid var(--ub-blue-soft);
   border-radius: 999px;
   padding: 6px 4px;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(14px);
+  background: var(--ub-surface);
 }
 .steps span.on {
-  border-color: rgba(79, 70, 229, 0.35);
-  color: var(--primary);
-  background: rgba(79, 70, 229, 0.08);
+  border-color: var(--ub-border-strong);
+  color: var(--ub-blue);
+  background: var(--ub-blue-soft);
 }
 .steps span.done {
-  color: var(--sub);
-  background: rgba(255, 255, 255, 0.88);
+  color: var(--ub-sub);
+  background: var(--ub-surface);
 }
 .provider-note {
   margin-top: 8px;
-  color: var(--accent-deep);
+  color: var(--ub-warning);
 }
 .provider-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  border: 1px solid rgba(79, 70, 229, 0.11);
+  border: 1px solid var(--ub-blue-soft);
   border-radius: 16px;
   padding: 13px;
-  background: rgba(255, 255, 255, 0.76);
-  color: var(--ink);
-  backdrop-filter: blur(22px) saturate(175%);
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
-  box-shadow:
-    0 10px 24px -14px rgba(49, 46, 129, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: var(--ub-surface);
+  color: var(--ub-ink);
+  box-shadow: var(--ub-shadow-card);
   cursor: pointer;
   text-align: left;
   min-width: 0;
@@ -822,20 +795,20 @@ onMounted(load)
 }
 .provider-card:hover:not(:disabled) {
   transform: translateY(-2px);
-  border-color: rgba(79, 70, 229, 0.25);
+  border-color: var(--ub-border-strong);
   box-shadow:
-    0 14px 28px -12px rgba(79, 70, 229, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 14px 28px -12px var(--ub-blue-soft),
+    inset 0 1px 0 var(--ub-surface);
 }
 .provider-card:active:not(:disabled) {
   transform: scale(0.97);
 }
 .provider-card.on {
-  border-color: var(--primary);
-  background: linear-gradient(135deg, rgba(79, 70, 229, 0.09), rgba(139, 92, 246, 0.06));
+  border-color: var(--ub-blue);
+  background: linear-gradient(135deg, var(--ub-blue-soft), var(--ub-blue-soft));
   box-shadow:
-    0 0 0 1px var(--primary),
-    0 10px 24px -10px rgba(79, 70, 229, 0.18);
+    0 0 0 1px var(--ub-blue),
+    0 10px 24px -10px var(--ub-blue-soft);
 }
 .provider-name {
   font-size: 14px;
@@ -843,7 +816,7 @@ onMounted(load)
 }
 .provider-auto {
   font-size: 11px;
-  color: var(--faint);
+  color: var(--ub-faint);
   word-break: break-all;
   line-height: 1.5;
 }
@@ -851,7 +824,7 @@ onMounted(load)
   font-size: 10.5px;
   font-weight: 700;
   color: #fff;
-  background: var(--primary-grad);
+  background: linear-gradient(115deg, var(--ub-blue-deep), var(--ub-blue-bright));
   border-radius: 999px;
   padding: 2px 8px;
   margin-top: 2px;
@@ -859,30 +832,27 @@ onMounted(load)
 .form-card {
   margin-top: 14px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(79, 70, 229, 0.11);
-  backdrop-filter: blur(22px) saturate(175%);
-  box-shadow:
-    0 14px 36px -14px rgba(49, 46, 129, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-blue-soft);
+  box-shadow: var(--ub-shadow-card);
 }
 .field-label {
   display: block;
   font-size: 13px;
   font-weight: 600;
-  color: var(--sub);
+  color: var(--ub-sub);
   margin: 13px 2px 6px;
 }
 .field-label:first-child {
   margin-top: 0;
 }
 .field-req {
-  color: var(--faint);
+  color: var(--ub-faint);
   font-size: 12px;
 }
 .field-hint {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   margin-top: 5px;
   line-height: 1.6;
 }
@@ -890,13 +860,13 @@ onMounted(load)
   margin-top: 14px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: rgba(79, 70, 229, 0.055);
-  border: 1px solid rgba(79, 70, 229, 0.14);
+  background: var(--ub-blue-soft);
+  border: 1px solid var(--ub-blue-soft);
 }
 .auto-config-title {
   font-size: 13px;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--ub-blue);
   margin-bottom: 8px;
 }
 .auto-config-row {
@@ -907,7 +877,7 @@ onMounted(load)
   line-height: 1.7;
 }
 .auto-config-row span {
-  color: var(--sub);
+  color: var(--ub-sub);
   flex-shrink: 0;
 }
 .auto-config-row strong {
@@ -920,7 +890,7 @@ onMounted(load)
   margin-top: 12px;
   border: none;
   background: none;
-  color: var(--primary);
+  color: var(--ub-blue);
   font-size: 13px;
   font-weight: 600;
   display: flex;
@@ -936,13 +906,13 @@ onMounted(load)
 .advanced {
   margin-top: 12px;
   padding-top: 8px;
-  border-top: 1px dashed rgba(79, 70, 229, 0.18);
+  border-top: 1px dashed var(--ub-blue-soft);
 }
 .model-row {
   display: flex;
   gap: 8px;
 }
-.model-row .input {
+.model-row .ub-input {
   flex: 1;
 }
 .model-list {
@@ -959,18 +929,18 @@ onMounted(load)
   gap: 8px;
   margin-top: 9px;
 }
-.model-filter .input {
+.model-filter .ub-input {
   flex: 1;
 }
 .model-count {
   font-size: 12px;
-  color: var(--faint);
+  color: var(--ub-faint);
   white-space: nowrap;
 }
 .model-chip {
-  border: 1px solid rgba(79, 70, 229, 0.14);
-  background: rgba(255, 255, 255, 0.85);
-  color: var(--sub);
+  border: 1px solid var(--ub-blue-soft);
+  background: var(--ub-surface);
+  color: var(--ub-sub);
   border-radius: 999px;
   padding: 5px 11px;
   font-size: 12px;
@@ -985,9 +955,9 @@ onMounted(load)
     color 150ms ease;
 }
 .model-chip.on {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: rgba(79, 70, 229, 0.09);
+  border-color: var(--ub-blue);
+  color: var(--ub-blue);
+  background: var(--ub-blue-soft);
   font-weight: 600;
 }
 .benefit-link {
@@ -995,12 +965,187 @@ onMounted(load)
   margin-top: 14px;
   border: none;
   background: none;
-  color: var(--sub);
+  color: var(--ub-sub);
   font-size: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   cursor: pointer;
+}
+
+/* Unbound C 组：页面骨架（规范 §7） */
+.c-shell {
+  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+}
+.c-nav {
+  justify-content: flex-start;
+}
+.c-nav-title {
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ub-ink);
+}
+.c-nav .c-nav-sub {
+  margin-top: 2px;
+  font-size: var(--ub-text-sm);
+}
+.c-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-shell :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.c-shell .c-nav,
+.c-shell .c-body {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.c-body {
+  display: grid;
+  gap: 14px;
+}
+.c-body .ub-section-title {
+  margin-top: 10px;
+}
+.guide-badge {
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
+}
+.guide-title {
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.guide-desc {
+  color: var(--ub-sub);
+}
+.status-card,
+.form-card {
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-hairline);
+  border-radius: 20px;
+  box-shadow: var(--ub-shadow-card);
+}
+.status-ic {
+  background: var(--ub-blue-soft);
+  color: var(--ub-link);
+}
+.status-title {
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.status-sub,
+.field-hint {
+  color: var(--ub-faint);
+}
+.steps span {
+  background: var(--ub-surface);
+  border-color: var(--ub-hairline);
+  color: var(--ub-faint);
+  padding: 8px 4px;
+}
+.steps span.on {
+  background: var(--ub-blue-soft);
+  border-color: var(--ub-border-strong);
+  color: var(--ub-link);
+}
+.steps span.done {
+  background: var(--ub-surface-soft);
+  color: var(--ub-sub);
+}
+.provider-card {
+  background: var(--ub-surface);
+  border-color: var(--ub-hairline);
+  border-radius: 16px;
+  box-shadow: var(--ub-shadow-card);
+  padding: 16px;
+  min-height: 76px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .provider-card:hover:not(:disabled) {
+    border-color: var(--ub-border-strong);
+    box-shadow: var(--ub-shadow-hover);
+  }
+}
+.provider-card.on {
+  background: var(--ub-blue-soft);
+  border-color: var(--ub-blue);
+  box-shadow: 0 0 0 1px var(--ub-blue);
+}
+.provider-name {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ub-ink);
+}
+.provider-auto {
+  color: var(--ub-faint);
+  font-size: 12px;
+}
+.field-label {
+  margin: 14px 2px 6px;
+}
+.field-label:has(> input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.auto-config {
+  background: var(--ub-surface-soft);
+  border-color: var(--ub-hairline);
+  border-radius: 16px;
+}
+.auto-config-title {
+  color: var(--ub-link);
+}
+.auto-config-row span {
+  color: var(--ub-sub);
+}
+.auto-config-row strong {
+  color: var(--ub-ink);
+}
+.advanced-toggle {
+  min-height: 44px;
+  color: var(--ub-link);
+}
+.advanced {
+  border-top-color: var(--ub-hairline);
+}
+.model-row .ub-input,
+.model-filter .ub-input {
+  flex: 1;
+  min-width: 0;
+}
+.model-count {
+  color: var(--ub-faint);
+  font-variant-numeric: tabular-nums;
+}
+.model-chip {
+  min-height: 44px;
+  padding-inline: 14px;
+  background: var(--ub-surface);
+  border-color: var(--ub-hairline);
+  color: var(--ub-sub);
+}
+.model-chip.on {
+  background: var(--ub-blue-soft);
+  border-color: var(--ub-border-strong);
+  color: var(--ub-link);
+}
+.benefit-link {
+  min-height: 44px;
+  color: var(--ub-sub);
+}
+.benefit-link:hover {
+  color: var(--ub-link);
 }
 </style>

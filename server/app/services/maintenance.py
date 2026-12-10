@@ -5,8 +5,9 @@ from datetime import timedelta
 
 from sqlalchemy import case, or_, select, update
 
-from ..models import EmailJob, FeatureRequest, User
+from ..models import EmailJob, User
 from ..time import utcnow
+from .features import revoke_vip_feature_requests
 from .messages import create_message
 from .transient import deliver
 
@@ -28,15 +29,7 @@ def enqueue_expiry_notifications(session_factory, settings):
             .limit(100)
         ).all()
         for user in users:
-            db.execute(
-                update(FeatureRequest)
-                .where(
-                    FeatureRequest.user_id == user.id,
-                    FeatureRequest.approval_source == "vip",
-                    FeatureRequest.status == "approved",
-                )
-                .values(status="revoked", active_key=None)
-            )
+            revoke_vip_feature_requests(db, user.id)
             create_message(
                 db,
                 user,
@@ -183,16 +176,14 @@ def refresh_model_catalogs(session_factory, settings, secret):
                     settings.ai_key_enc_secret or secret, key.key_cipher, str(user_id)
                 )
                 base = key.base_url or ai.resolve_base_url(key.provider)
-                from .outbound import validate_ai_base
-
-                validate_ai_base(settings, base)
                 cache_key = hashlib.sha256(
                     f"{user_id}|{key.provider}|{base}|{plaintext}".encode()
                 ).hexdigest()
                 cached = db.get(AIModelCache, cache_key)
                 if cached and cached.fetched_at > now - timedelta(days=7):
                     continue
-                items = asyncio.run(ai.fetch_models(base, plaintext, key.provider))
+                # settings 传入后 fetch_models 内部解析校验并钉 IP，防 rebinding。
+                items = asyncio.run(ai.fetch_models(base, plaintext, key.provider, settings))
                 if not items:
                     continue
                 if cached:

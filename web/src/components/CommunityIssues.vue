@@ -48,12 +48,12 @@ async function choose(item, choice) {
           item.cloud?.favorited ? '收藏' : '取消收藏'
         }}
       </p>
-      <button class="btn btn-outline btn-sm" @click="choose(item, 'cloud')">
+      <button class="ub-btn ub-btn--secondary ub-btn--sm" @click="choose(item, 'cloud')">
         {{ item.cloud ? '采用云端' : '移除待同步修改' }}
       </button>
       <button
         v-if="item.type !== 'favorite' || item.errorStatus !== 404"
-        class="btn btn-primary btn-sm"
+        class="ub-btn ub-btn--primary ub-btn--sm"
         @click="choose(item, 'local')"
       >
         {{ item.type === 'postEdit' && item.errorStatus === 404 ? '保存为新帖' : '保留本机并重试' }}
@@ -70,14 +70,17 @@ async function choose(item, choice) {
   width: min(360px, calc(100vw - 24px));
   max-height: 65vh;
   overflow: auto;
-  box-shadow: var(--shadow);
-  border-radius: 12px;
-  background: #fff8e9;
-  padding: 12px;
+  background: var(--ub-warning-soft);
+  color: var(--ub-ink);
+  border: 1px solid var(--ub-border);
+  box-shadow: var(--ub-shadow-raised);
+  border-radius: var(--ub-radius-lg);
+  padding: 14px;
 }
 p,
 label {
-  font-size: 14px;
+  font-size: var(--ub-text-sm);
+  line-height: var(--ub-leading-normal);
   margin: 8px 0;
   white-space: pre-wrap;
 }
@@ -85,6 +88,19 @@ textarea {
   width: 100%;
   min-height: 80px;
   margin: 6px 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--ub-border);
+  border-radius: var(--ub-radius-md);
+  background: var(--ub-field);
+  color: var(--ub-ink);
+  font: inherit;
+  font-size: var(--ub-text-md);
+}
+textarea:focus {
+  border-color: var(--ub-focus);
+  box-shadow: var(--ub-focus-ring);
+  outline: none;
 }
 button {
   margin: 4px 4px 0 0;

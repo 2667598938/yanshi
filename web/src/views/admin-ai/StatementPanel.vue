@@ -136,10 +136,10 @@ async function save() {
     <div class="ai-section-head">
       <h3>供应商账单</h3>
       <div class="ai-actions">
-        <button class="btn btn-outline btn-sm" :disabled="busy" @click="refresh()">
+        <button class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy" @click="refresh()">
           <RefreshCw :size="16" /> 刷新
         </button>
-        <button class="btn btn-primary btn-sm" :disabled="busy || !selected" @click="open">
+        <button class="ub-btn ub-btn--primary ub-btn--sm" :disabled="busy || !selected" @click="open">
           <Plus :size="16" /> 录入账单明细
         </button>
       </div>
@@ -281,10 +281,10 @@ async function save() {
             :readonly="busy"
         /></label>
         <div class="ai-actions ai-dialog-actions">
-          <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="close">
+          <button type="button" class="ub-btn ub-btn--secondary ub-btn--sm" :disabled="busy" @click="close">
             取消
           </button>
-          <button class="btn btn-primary btn-sm" :disabled="busy">确认录入</button>
+          <button class="ub-btn ub-btn--primary ub-btn--sm" :disabled="busy">确认录入</button>
         </div>
       </form>
     </AiDialog>
