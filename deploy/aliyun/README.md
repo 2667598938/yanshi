@@ -84,6 +84,12 @@ sudo install -D -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/
 
 从旧实例或非 Compose 安装迁入时，先核对旧库和附件目录，暂停写入，做最终备份并恢复到新卷。将 `DATABASE_URL` 指向卷内恢复的数据库文件，将 `IMAGE_DIRECTORY` 指向恢复的附件目录，抽查已有账号、任务和头像后再切流。空卷上的首次发布会初始化新库。
 
+### 平台 AI 文本对话验收
+
+阿里云模板默认关闭平台文本对话。要开放时，在服务器的 `server.env` 设置 `AI_ISOLATED_WALLET_ENABLED=true`，重新创建 API 容器使配置生效。在「后台 → AI」启用供应商连接，验证文本能力，上架模型并向目标账号授权。额度模式需给测试账号发放可用额度。免费模式另需 `AI_ISOLATED_FREE_ENABLED=true`，并配置用户限额及平台、供应商、模型预算。
+
+用目标普通账号打开「AI 助教」并刷新目录。登录态下的 `GET /api/v1/ai/catalog` 应返回 `chat_available=true`，且 `models` 中有该账号获授权的文本模型。业务码 `40920` 表示计量通道关闭，`40321` 表示该账号没有可用文本模型。读取目录和打开历史不会发起生成。模型验证或发送新问题可能产生供应商费用。
+
 ### 3.1 现网邮箱凭证迁移
 
 - 现网服务器 `/etc/yanshi/server.env` 里的 `SMTP_*` 凭证不写入仓库、不贴到聊天或工单。

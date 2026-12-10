@@ -53,10 +53,15 @@ def user_catalog(db, user_id):
             ids[0] if ids else None,
         )
         result.update(models=models, default_model_id=default, fallback_model_id=None)
+    blocked_code = None
+    if not ready:
+        blocked_code = BILLING_BLOCKED_CODE
+    elif not result["models"]:
+        blocked_code = 40321
     return {
         **result,
         "chat_available": ready and bool(result["models"]),
-        "blocked_code": None if ready and result["models"] else BILLING_BLOCKED_CODE,
+        "blocked_code": blocked_code,
         "learning_records_opt_out": ready,
         "personal_api_enabled": False,
     }

@@ -91,6 +91,9 @@ const scenes = ref([
 const scene = ref(router.currentRoute?.value?.query?.scene === 'interview' ? 'interview' : 'kaoyan')
 const conversationId = ref(null)
 const conversationTitle = ref('')
+const parentConversationId = ref(null)
+const branchBusy = ref(false)
+const branchRequests = new Map()
 const messages = ref([])
 const input = ref('')
 const sending = ref(false)
@@ -103,6 +106,13 @@ const historyRefreshError = ref('')
 const historyPending = computed(() => messages.value.some((message) => message.historyActive))
 let historyPoll
 const historyList = ref([])
+const historySearch = ref('')
+const matchingHistory = computed(() => {
+  const query = historySearch.value.trim().toLocaleLowerCase()
+  return historyList.value.filter((row) =>
+    (row.title || '未命名对话').toLocaleLowerCase().includes(query),
+  )
+})
 const historyLoading = ref(false)
 const historyError = ref('')
 const historyFetched = ref(false)
@@ -163,9 +173,12 @@ const currentModel = computed(() =>
 const modelUnavailable = computed(
   () => platform.value && (!currentModel.value || currentModel.value.available === false),
 )
-const platformStatus = computed(() =>
-  catalog.value?.blocked_code === 40920 ? '平台模型计量与结算尚未启用' : '平台模型暂不可用',
-)
+const platformStatus = computed(() => {
+  if (catalog.value?.blocked_code === 40321)
+    return '当前账号没有可用的文本模型，请联系管理员检查模型上架和授权。'
+  if (catalog.value?.blocked_code === 40920) return '平台模型计量与结算尚未启用'
+  return '平台模型暂不可用'
+})
 const modelLabel = computed(() =>
   modelId.value ? currentModel.value?.name || '所选模型不可用' : '自动选择',
 )
@@ -1370,6 +1383,7 @@ async function newChat(s) {
   loadingConversation.value = false
   if (s) scene.value = s
   conversationTitle.value = ''
+  parentConversationId.value = null
   pendingWallet.value = null
   walletRecoveryError.value = ''
   messages.value = []
@@ -1408,7 +1422,7 @@ function onHistoryKeydown(event) {
     closeHistory()
   }
   if (event.key !== 'Tab') return
-  const buttons = event.currentTarget.querySelectorAll('button:not([disabled])')
+  const buttons = event.currentTarget.querySelectorAll('button:not([disabled]), input:not([disabled])')
   const first = buttons[0]
   const last = buttons[buttons.length - 1]
   if (event.shiftKey ? event.target !== first : event.target !== last) return
@@ -1464,6 +1478,7 @@ async function openConversation(id) {
       if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
       switchDraft(data.id, draft)
     }
+    parentConversationId.value = data.parent_id ?? null
     conversationTitle.value = data.title
     scene.value = data.scene || 'general'
     messages.value = historyMessages(data.messages || [], localTruncation?.value, localStops?.value)
@@ -1478,6 +1493,7 @@ async function openConversation(id) {
     closeHistory()
     visualState.value = 'idle'
     scrollBottom()
+    return true
   } catch (e) {
     if (alive && generation === conversationGeneration) toast(e.message)
   } finally {
@@ -1485,6 +1501,36 @@ async function openConversation(id) {
       loadingConversation.value = false
       scheduleHistoryRefresh()
     }
+  }
+}
+
+async function branchFrom(message) {
+  if (branchBusy.value || sending.value || loadingConversation.value) return
+  const cid = conversationId.value
+  const generation = conversationGeneration
+  const selectedModel = modelId.value
+  const key = `${cid}/${message.id}`
+  branchBusy.value = true
+  try {
+    if (!branchRequests.has(key)) branchRequests.set(key, crypto.randomUUID())
+    const branch = await aiApi.branchConversation(cid, {
+      message_id: message.id,
+      request_id: branchRequests.get(key),
+    })
+    if (!alive || !account.isCurrent()) return
+    // A list request started before creation can otherwise erase the new entry.
+    ++historyGeneration
+    historyLoading.value = false
+    historyList.value = [branch, ...historyList.value.filter((row) => row.id !== branch.id)]
+    if (selectedModel) saveModel(selectedModel, branch.id)
+    if (generation !== conversationGeneration || sending.value) return
+    if (await openConversation(branch.id)) branchRequests.delete(key)
+  } catch (error) {
+    if (alive && account.isCurrent() && generation === conversationGeneration) {
+      toast(error.message || '分支创建失败，请重试')
+    }
+  } finally {
+    branchBusy.value = false
   }
 }
 
@@ -1496,6 +1542,7 @@ function historyMessages(rows, truncatedIds = [], stoppedIds = []) {
       m.role === 'assistant' && ['waiting_first_token', 'streaming', 'reserved'].includes(m.state)
     return {
       state: m.state,
+      inherited: !!m.inherited,
       historyActive,
       runId: m.run_id,
       failed:
@@ -1581,7 +1628,7 @@ async function removeConversation(id) {
   historyRemovalConfirm.value = true
   let confirmed
   try {
-    confirmed = await askConfirm('删除这条对话记录？删除后无法恢复。')
+    confirmed = await askConfirm('删除这条对话？分支中引用的本对话消息也会移除，此操作无法撤销。')
   } finally {
     historyRemovalConfirm.value = false
   }
@@ -1605,6 +1652,8 @@ async function removeConversation(id) {
       clearTimeout(draftTimer)
       draftChanged = false
       newChat()
+    } else if (parentConversationId.value === id || messages.value.some((m) => m.inherited)) {
+      await openConversation(conversationId.value)
     }
     deleteDraft(id)
   } catch (e) {
@@ -1865,14 +1914,22 @@ async function importTasks() {
       <button class="btn btn-outline btn-block" :disabled="sending" @click="newChat()">
         <Plus :size="16" />新建对话
       </button>
+      <input
+        v-model="historySearch"
+        type="search"
+        class="ai-history-search"
+        aria-label="搜索对话标题"
+        placeholder="搜索对话标题"
+      />
       <p v-if="historyLoading" role="status">正在读取…</p>
       <div v-else-if="historyError">
         <p>{{ historyError }}</p>
         <button class="btn btn-outline btn-sm" @click="loadHistory(false)">重试</button>
       </div>
       <p v-else-if="!historyList.length" class="msg-usage">还没有历史对话</p>
+      <p v-else-if="!matchingHistory.length" class="msg-usage">没有匹配的对话</p>
       <div
-        v-for="c in historyList"
+        v-for="c in matchingHistory"
         :key="c.id"
         class="ai-history-entry"
         :class="{ on: c.id === conversationId }"
@@ -1902,6 +1959,15 @@ async function importTasks() {
           </div>
         </div>
         <div class="nav-actions">
+          <button
+            v-if="parentConversationId"
+            type="button"
+            class="act-btn"
+            :disabled="sending"
+            @click="openConversation(parentConversationId)"
+          >
+            原对话
+          </button>
           <button v-if="isolatedText" type="button" class="unbound-ai-wallet-summary" :class="{ 'wallet-low': !walletError && !isolatedFree && wallet?.available === 0 }" aria-label="刷新平台额度" @click="refreshWallet">
             <span>{{ walletError ? '额度暂不可读' : isolatedFree ? '免费使用' : '平台可用额度' }}</span>
             <strong v-if="!walletError && !isolatedFree && wallet?.available != null">{{ wallet.available }}</strong>
@@ -2083,6 +2149,19 @@ async function importTasks() {
               <div v-else-if="m.content" class="md" v-html="renderMarkdown(m.content)"></div>
               <span v-if="m.streaming" class="caret">▍</span>
             </div>
+            <span v-if="m.inherited" class="msg-usage">来自原对话</span>
+            <button
+              v-if="
+                conversationId && m.id && m.role === 'assistant' && m.content &&
+                !m.streaming && !m.historyActive && !m.failed && !m.aborted && !m.truncated
+              "
+              type="button"
+              class="act-btn"
+              :disabled="branchBusy || sending || loadingConversation"
+              @click="branchFrom(m)"
+            >
+              从这里分支
+            </button>
             <div v-if="m.historyActive && !m.aborted" class="msg-usage retry-row" role="status">
               <span>{{ m.state === 'streaming' ? '该会话仍在生成' : '等待模型返回' }}</span>
               <span v-if="historyRefreshError">{{ historyRefreshError }}</span>
@@ -2124,7 +2203,7 @@ async function importTasks() {
                 }}</strong>
                 <span v-if="m.error" class="retry-state-detail">{{ m.error }}</span>
               </span>
-              <span class="retry-row-actions">
+              <span v-if="!m.inherited" class="retry-row-actions">
                 <button
                   v-if="m.truncated && i === messages.length - 1"
                   class="btn btn-outline btn-sm retry-continue-btn"
@@ -2230,6 +2309,7 @@ async function importTasks() {
             <div
               v-if="
                 !blocked &&
+                !m.inherited &&
                 m.id &&
                 m.role === 'assistant' &&
                 !m.streaming &&
@@ -2972,6 +3052,13 @@ async function importTasks() {
             <X :size="18" />
           </button>
         </div>
+        <input
+          v-model="historySearch"
+          type="search"
+          class="ai-history-search"
+          aria-label="搜索对话标题"
+          placeholder="搜索对话标题"
+        />
         <div v-if="historyLoading" class="hist-loading" role="status">
           <span class="sr-only">正在读取历史对话，请稍候…</span>
           <div v-for="i in 3" :key="i" class="hist-sk"><i></i><i class="short"></i></div>
@@ -2981,8 +3068,9 @@ async function importTasks() {
           <button class="btn btn-outline btn-sm" @click="loadHistory">重试</button>
         </div>
         <div v-else-if="!historyList.length" class="hist-empty">还没有历史对话</div>
+        <div v-else-if="!matchingHistory.length" class="hist-empty">没有匹配的对话</div>
         <div
-          v-for="c in historyList"
+          v-for="c in matchingHistory"
           :key="c.id"
           class="hist-row"
           :class="{ on: c.id === conversationId }"
