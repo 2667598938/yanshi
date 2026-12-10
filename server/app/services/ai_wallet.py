@@ -20,10 +20,11 @@ from ..models.ai import (
     AIWalletRun,
 )
 from ..time import utcnow
-from . import ai_free_budget, ai_model_governance, ai_platform_connections
+from . import ai_free_budget, ai_history, ai_model_governance, ai_platform_connections
+from .ai import SCENES
 from .ai_stream import assistant_message_state
 
-# This version uses synthetic credits only. It is unreachable in production.
+# Default credit policy when a model has no published price.
 POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
 QUOTE_LIFETIME = timedelta(minutes=2)
 TERMINAL_REASONS = {
@@ -282,7 +283,7 @@ def _validate_text(body):
     if not body.content or not body.content.strip():
         raise ApiError(400, 40022, "请输入消息")
     if body.image_keys or body.use_tools or body.use_search or body.use_learning_records:
-        raise ApiError(400, 40022, "隔离验收仅支持普通文本")
+        raise ApiError(400, 40022, "当前模型通道仅支持文本对话")
 
 
 def _request_hash(body):
@@ -313,12 +314,7 @@ def _prepare_context(db, user_id, body, at):
             raise ApiError(409, 40901, "该对话仍在生成回答")
         history = list(
             db.scalars(
-                select(AIMessage)
-                .where(
-                    AIMessage.conversation_id == convo.id,
-                )
-                .order_by(AIMessage.id.desc())
-                .limit(8)
+                ai_history.conversation_messages(convo.id).order_by(AIMessage.id.desc()).limit(8)
             )
         )
     messages = [{"role": "user", "content": body.content}]
@@ -340,6 +336,12 @@ def _prepare_context(db, user_id, body, at):
             size -= len(row.content.encode()) + 64
             break
         messages.insert(0, {"role": row.role, "content": row.content})
+    # General chat keeps its existing quote. Specialist modes use the same instructions
+    # as the learning assistant; both the quote and the supplier see the exact same prompt.
+    if body.scene != "general":
+        instruction = SCENES[body.scene]
+        messages.insert(0, {"role": "system", "content": instruction})
+        size += len(instruction.encode()) + 64
     return convo, messages, size
 
 
@@ -470,6 +472,7 @@ def begin_run(db, user, body, request_key, quote_id=None):
         run.allocation = _reserve(db, user.id, run.id, run.quoted_max, at)
     if quote:
         quote.run_id = run.id
+    convo.scene = body.scene
     convo.request_token = run.id
     convo.busy_until = run.expires_at
     convo.updated_at = at

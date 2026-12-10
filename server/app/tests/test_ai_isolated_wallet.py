@@ -241,7 +241,9 @@ def enable_free_ai(
         ({"aborted": True}, "canceled"),
     ],
 )
-def test_continue_history_uses_the_same_state_as_the_conversation_api(wallet, upstream, trace, state):
+def test_continue_history_uses_the_same_state_as_the_conversation_api(
+    wallet, upstream, trace, state
+):
     client, _, member, _, _, _, sessions = wallet
     enable_free_ai(wallet, token_limit=2000, budget_minor=20)
     path = "/api/v1/ai/conversations"
@@ -728,7 +730,9 @@ def test_wallet_quote_and_run_follow_the_switch_in_every_environment(wallet, ups
 def test_wallet_reserve_actual_usage_release_and_idempotent_replay(wallet, upstream):
     client, _, member, other, _, model_id, sessions = wallet
     assert data(client.get(AI + "/catalog", headers=member))["default_model_id"] == model_id
-    assert data(client.get(AI + "/catalog", headers=other))["chat_available"] is False
+    for path in ("/catalog", "/enabled"):
+        assert data(client.get(AI + path, headers=other))["blocked_code"] == 40321
+        assert data(client.get(AI + path, headers=member))["chat_available"] is True
     assert send(wallet, "insufficient").status_code == 402
     assert upstream[0] == []
     first = grant(wallet, 7, "early", minutes=10)
@@ -1098,3 +1102,72 @@ def test_user_chooses_among_open_models_and_each_debits_its_own_price(wallet, up
         )
     )
     assert data(client.get(AI + "/catalog", headers=member))["default_model_id"] == priced_id
+
+
+def test_branch_quote_and_supplier_share_prefix_and_scene(wallet, upstream):
+    from app.services.ai import SCENES
+
+    client, _, member, _, _, model_id, sessions = wallet
+    grant(wallet, 5000)
+    path = AI + "/conversations"
+    parent = data(client.post(path, headers=member, json={"scene": "essay"}))["id"]
+    with sessions() as db:
+        db.add_all(
+            [
+                AIMessage(conversation_id=parent, role=role, content=value)
+                for role, value in [("user", "第一问"), ("assistant", "第一答"), ("user", "第二问")]
+            ]
+        )
+        db.commit()
+        anchor = db.scalar(
+            select(AIMessage.id).where(
+                AIMessage.conversation_id == parent, AIMessage.role == "assistant"
+            )
+        )
+    branch = data(
+        client.post(
+            f"{path}/{parent}/branches",
+            headers=member,
+            json={"message_id": anchor, "request_id": str(uuid4())},
+        )
+    )["id"]
+    assert upstream[0] == []
+    body = {"model_id": model_id, "conversation_id": branch, "content": "继续"}
+
+    def quote(scene):
+        return data(client.post(AI + "/quotes", headers=member, json={**body, "scene": scene}))
+
+    plain = quote("general")
+    quoted = quote("interview")
+    assert (
+        quoted["maximum_units"] - plain["maximum_units"] == len(SCENES["interview"].encode()) + 64
+    )
+    call = send(
+        wallet,
+        "branch-reply",
+        "继续",
+        conversation_id=branch,
+        scene="interview",
+        quote_id=quoted["quote_id"],
+    )
+    assert events(call)[-1]["type"] == "done"
+    assert upstream[0][0][2]["messages"] == [
+        {"role": "system", "content": SCENES["interview"]},
+        {"role": "user", "content": "第一问"},
+        {"role": "assistant", "content": "第一答"},
+        {"role": "user", "content": "继续"},
+    ]
+    assert data(client.get(f"{path}/{branch}", headers=member))["scene"] == "interview"
+    assert len(data(client.get(f"{path}/{parent}", headers=member))["messages"]) == 3
+    before_delete = quote("essay")
+    data(client.delete(f"{path}/{parent}", headers=member))
+    stale = send(
+        wallet,
+        "stale-branch",
+        "继续",
+        conversation_id=branch,
+        scene="essay",
+        quote_id=before_delete["quote_id"],
+    )
+    assert stale.status_code == 409 and stale.json()["code"] == 40923
+    assert len(upstream[0]) == 1
