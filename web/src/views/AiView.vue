@@ -1493,6 +1493,7 @@ async function openConversation(id) {
     closeHistory()
     visualState.value = 'idle'
     scrollBottom()
+    return true
   } catch (e) {
     if (alive && generation === conversationGeneration) toast(e.message)
   } finally {
@@ -1517,13 +1518,13 @@ async function branchFrom(message) {
       request_id: branchRequests.get(key),
     })
     if (!alive || !account.isCurrent()) return
-    branchRequests.delete(key)
     // A list request started before creation can otherwise erase the new entry.
     ++historyGeneration
     historyLoading.value = false
     historyList.value = [branch, ...historyList.value.filter((row) => row.id !== branch.id)]
     if (selectedModel) saveModel(selectedModel, branch.id)
-    if (generation === conversationGeneration && !sending.value) await openConversation(branch.id)
+    if (generation !== conversationGeneration || sending.value) return
+    if (await openConversation(branch.id)) branchRequests.delete(key)
   } catch (error) {
     if (alive && account.isCurrent() && generation === conversationGeneration) {
       toast(error.message || '分支创建失败，请重试')

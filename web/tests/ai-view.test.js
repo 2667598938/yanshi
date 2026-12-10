@@ -2475,7 +2475,7 @@ it('按标题筛选历史，从指定回答分支，失败重试沿用同一请�
   )
   aiApi.branchConversation
     .mockRejectedValueOnce(new Error('连接中断'))
-    .mockResolvedValueOnce(branch)
+    .mockResolvedValue(branch)
   await render()
   await wrapper.get('button[aria-label="历史对话"]').trigger('click')
   await flushPromises()
@@ -2490,13 +2490,23 @@ it('按标题筛选历史，从指定回答分支，失败重试沿用同一请�
   await fork.trigger('click')
   await flushPromises()
   expect(mocks.toast).toHaveBeenCalledWith('连接中断')
+  aiApi.conversation.mockRejectedValueOnce(new Error('读取详情中断'))
   await fork.trigger('click')
+  await vi.waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('读取详情中断'))
+  await flushPromises()
+  expect(wrapper.get('.nav-sub').text()).toBe(parent.title)
+  const retryBranch = wrapper.findAll('button').find((b) => b.text() === '从这里分支')
+  expect(retryBranch.element.disabled).toBe(false)
+  await retryBranch.trigger('click')
+  await flushPromises()
+  expect(aiApi.branchConversation).toHaveBeenCalledTimes(3)
   await vi.waitFor(() => expect(wrapper.get('.nav-sub').text()).toBe(branch.title))
   expect(aiApi.branchConversation.mock.calls[0]).toEqual([
     61,
     { message_id: 91, request_id: expect.any(String) },
   ])
   expect(aiApi.branchConversation.mock.calls[1]).toEqual(aiApi.branchConversation.mock.calls[0])
+  expect(aiApi.branchConversation.mock.calls[2]).toEqual(aiApi.branchConversation.mock.calls[0])
   expect(wrapper.text()).toContain('来自原对话')
   expect(wrapper.text()).not.toContain('将建议转为练习任务')
   expect(aiApi.chatStream).not.toHaveBeenCalled()
