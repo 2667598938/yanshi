@@ -13,6 +13,7 @@ from ..models import (
     User,
 )
 from .ai_context import subject_catalog
+from .ai_stream import assistant_message_state
 from .ai_tasks import message_tasks
 from .sync import execute_commands, sync_write_lock
 
@@ -65,8 +66,10 @@ def import_tasks(db, user, mid, selected, edits=None):
         # Serialize with normal sync writes and use a single transaction for records+receipt.
         db.scalar(select(User).where(User.id == user.id).with_for_update())
         m = owned_message(db, user, mid)
-        if json.loads(m.tool_trace or "{}").get("interrupted"):
-            raise ApiError(400, 40001, "该回答已中断，请重新生成完整任务计划后导入")
+        state = assistant_message_state(json.loads(m.tool_trace or "{}"))
+        if state != "succeeded":
+            reason = "该回答已中断" if state == "interrupted" else "该回答尚未成功完成"
+            raise ApiError(400, 40001, reason + "，请在回答成功完成后导入任务")
         tasks, _source = message_tasks(m.content, m.tool_trace)
         if not tasks:
             raise ApiError(400, 40001, "没有有效的结构化任务，请重新生成可导入计划")
