@@ -44,6 +44,19 @@ async function choose(entry, choice) {
           云端：{{ c.serverRecord ? '已修改' : '已删除' }}
         </span>
       </div>
+      <div
+        v-if="
+          c.type === 'task' &&
+          c.localRecord &&
+          c.serverRecord &&
+          c.localRecord.title !== c.serverRecord.title
+        "
+        class="cf-desc cf-titles"
+      >
+        <strong>任务标题</strong>
+        <div>本机：{{ c.localRecord.title || '未填写' }}</div>
+        <div>云端：{{ c.serverRecord.title || '未填写' }}</div>
+      </div>
       <p
         v-if="
           c.type === 'task' &&
@@ -120,6 +133,9 @@ async function choose(entry, choice) {
   font-weight: 700;
   color: var(--night);
   margin-bottom: 8px;
+}
+.cf-titles {
+  overflow-wrap: anywhere;
 }
 .cf-desc {
   margin: 0 0 14px;
