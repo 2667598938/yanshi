@@ -4,8 +4,6 @@ import { useAuthStore } from '../stores/auth'
 
 const BASE = '/api/v1'
 
-// 共享同一个 refresh，避免并发请求各自刷新
-let refreshPromise = null
 function accountGuard(store, owner) {
   if (store.user?.id !== owner) {
     const error = new Error('账号已切换，旧请求已停止')
@@ -71,9 +69,7 @@ async function request(method, path, { body, query, auth = true, raw = false } =
     authStore.canRefresh &&
     !['/auth/refresh', '/auth/logout'].includes(path)
   ) {
-    refreshPromise = refreshPromise || authStore.tryRefresh()
-    const ok = await refreshPromise
-    refreshPromise = null
+    const ok = await authStore.tryRefresh({ throwOnError: true })
     if (auth) accountGuard(authStore, owner)
     if (ok) {
       headers['Authorization'] = 'Bearer ' + authStore.accessToken
@@ -125,9 +121,7 @@ export async function streamPost(path, body, onEvent, { signal } = {}) {
   let res = await doFetch(authStore.accessToken)
   accountGuard(authStore, owner)
   if (res.status === 401 && authStore.canRefresh) {
-    refreshPromise = refreshPromise || authStore.tryRefresh()
-    const ok = await refreshPromise
-    refreshPromise = null
+    const ok = await authStore.tryRefresh({ throwOnError: true })
     accountGuard(authStore, owner)
     if (ok) res = await doFetch(authStore.accessToken)
     accountGuard(authStore, owner)
@@ -289,9 +283,7 @@ export async function fetchBlob(url) {
   accountGuard(authStore, owner)
   // access 过期：复用全局刷新一次后重试，避免令牌过期瞬间图片被误判为加载失败
   if (res.status === 401 && authStore.canRefresh) {
-    refreshPromise = refreshPromise || authStore.tryRefresh()
-    const ok = await refreshPromise
-    refreshPromise = null
+    const ok = await authStore.tryRefresh({ throwOnError: true })
     accountGuard(authStore, owner)
     if (ok) res = await doFetch(authStore.accessToken)
     accountGuard(authStore, owner)

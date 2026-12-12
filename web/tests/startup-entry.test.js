@@ -5,7 +5,8 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import { authorizeRoute } from '../src/router/access'
 import { useAuthStore } from '../src/stores/auth'
 import { authApi } from '../src/api'
-import { afterLogin } from '../src/sync/account'
+import { http } from '../src/api/http'
+import { afterLogin, afterLogout } from '../src/sync/account'
 
 const state = vi.hoisted(() => ({ router: null }))
 vi.mock('../src/router', () => ({
@@ -106,4 +107,59 @@ it('已在首页时会话失效，立即卸载学习内容并返回登录', asyn
   useAuthStore().clear()
   await vi.waitFor(() => expect(state.router.currentRoute.value.path).toBe('/login'))
   expect(document.getElementById('app').textContent).not.toContain('本人学习工作台')
+})
+
+it('本人资料接口被限流时继续显示原账号的学习页', async () => {
+  authApi.refresh.mockResolvedValueOnce({ access_token: 'test-access', user: oldUser(94) })
+  authApi.me.mockRejectedValueOnce({ status: 429 })
+  await import('../src/main.js?startup=me-throttled')
+  await vi.waitFor(() =>
+    expect(document.getElementById('app').textContent).toContain('本人学习工作台'),
+  )
+  expect(JSON.parse(localStorage.getItem('yanshi:session')).id).toBe(94)
+  expect(afterLogout).not.toHaveBeenCalled()
+})
+
+it('启动续期被限流时打开原账号，不用空访问令牌查询本人资料', async () => {
+  localStorage.setItem('yanshi:session', JSON.stringify(oldUser(95)))
+  authApi.refresh.mockRejectedValueOnce({ status: 429 })
+  await import('../src/main.js?startup=refresh-throttled')
+  await vi.waitFor(() =>
+    expect(document.getElementById('app').textContent).toContain('本人学习工作台'),
+  )
+  expect(afterLogin).toHaveBeenCalledWith(95)
+  expect(authApi.me).not.toHaveBeenCalled()
+  expect(afterLogout).not.toHaveBeenCalled()
+})
+
+it('本人资料被明确拒绝时清理账号并切回游客库', async () => {
+  authApi.refresh.mockResolvedValueOnce({ access_token: 'test-access', user: oldUser(96) })
+  authApi.me.mockRejectedValueOnce({ status: 403 })
+  await import('../src/main.js?startup=me-forbidden')
+  await vi.waitFor(() => expect(document.getElementById('app').textContent).toContain('账号登录'))
+  expect(localStorage.getItem('yanshi:session')).toBeNull()
+  expect(afterLogout).toHaveBeenCalledOnce()
+})
+
+it('访问令牌过期而续期被限流时保留会话，下一次资料请求可以成功', async () => {
+  const user = oldUser(97)
+  authApi.refresh
+    .mockResolvedValueOnce({ access_token: 'old', user })
+    .mockRejectedValueOnce({ status: 429 })
+    .mockResolvedValueOnce({ access_token: 'new', user })
+  authApi.me.mockImplementation(() => http.get('/auth/me'))
+  const fetch = vi.fn(async (_url, { headers }) =>
+    headers.Authorization === 'Bearer new'
+      ? Response.json({ code: 0, data: user })
+      : Response.json({ code: 40102 }, { status: 401 }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  await import('../src/main.js?startup=me-renewal-throttled')
+  await vi.waitFor(() =>
+    expect(document.getElementById('app').textContent).toContain('本人学习工作台'),
+  )
+  expect(afterLogout).not.toHaveBeenCalled()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(await useAuthStore().fetchMe()).toEqual(user)
+  expect(authApi.refresh).toHaveBeenCalledTimes(3)
 })
