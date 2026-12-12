@@ -21,6 +21,8 @@ git rev-parse HEAD
 | --- | --- | --- |
 | 根目录 | `python tools/codex_queue.py --owner codex-current` | 当前串行任务与依赖 |
 | 根目录 | `python tools/check_docs.py` | 本地文件、章节、源码行号、分组索引、CSV 入口与归档链接对照 |
+| 根目录 | `python tools/check_inventory.py refs` | 比较远端分支与清单，另可[核对开放 PR](docs/development/verify-inventory.md#当前分支和开放-pr) |
+| 根目录 | `python tools/check_inventory.py paths` | 从历史 Git 对象复核文件清单和 #236 的冲突标记，需相关提交历史 |
 | 根目录 | `python tools/check_integration.py HEAD origin/main` | 试合两个本地提交，检查冲突、文档及迁移头。跨分支对照时替换第二个提交，见[复查说明](docs/development/recovery-2026-12-12.md#复查任意两个提交) |
 | 根目录 | `python tools/check_integration.py --migrations-only HEAD` | 只读迁移脚本，不执行应用或连接数据库。可追加多个提交，见[三分支示例](docs/development/recovery-2026-12-12.md#一次检查多条迁移线) |
 | 根目录 | `python -m unittest discover -s tools -p "test_*.py"` | 仓库工具测试，含分支、PR 文件与冲突统计的一致性 |

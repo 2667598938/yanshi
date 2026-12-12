@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | 启动与定位 | [本机开发](local.md) · [代码入口](modules.md) | 按页面找到接口、存储与测试 |
 | 领取工作 | [开发顺序](next.md) · [交接台账](../specification-baseline/management/HANDOFF-REGISTER.json) | 核对最新主线、在途 PR 和实际任务 |
+| 核对分支和 PR | [复核命令与退出码](verify-inventory.md) | 先看[三个新增审阅分支](verify-inventory.md#三个新增审阅分支)、PR 改投和草稿状态，再核对[文件与冲突](verify-inventory.md#固定文件与冲突) |
 | 核对累计修复 | [#236 接入前检查](recovery-2026-12-12.md) · [265 个文件](recovery-paths-2026-12-12.csv) | 筛选同名路径与冲突，复查三条迁移和候选修复 |
 | 重放故障 | [订单、登录和学习记录](regression-2026-12-12.md) | 运行 [#234 旧券升级与下单](replay-234/README.md)和 [#197 游客计时与导入](replay-197/README.md) |
 | 复测 #236 新发现 | [两组隔离用例](replay-236/README.md) | 区分启动与[站内刷新](replay-236/README.md#站内刷新)，核对[AI 旧轮遗漏](replay-236/README.md#ai-历史扫描)和实际派发 |

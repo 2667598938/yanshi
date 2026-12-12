@@ -1,0 +1,178 @@
+"""Offline inventory checks. The live repository and GitHub credentials are not needed."""
+
+import contextlib
+import io
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import check_inventory as inventory
+
+OID = "1" * 40
+
+
+def pull(number, ref, oid, base, draft=True):
+    return {
+        "number": number, "state": "open", "draft": draft,
+        "head": {"ref": ref, "sha": oid, "repo": {"full_name": inventory.REPO}},
+        "base": {"ref": base, "sha": "0" * 40, "repo": {"full_name": inventory.REPO}},
+    }
+
+
+class RefTests(unittest.TestCase):
+    def setUp(self):
+        self.heads, targets = inventory.baseline()
+        self.heads[inventory.ORG] = OID
+        targets[235] = (inventory.ORG, "main")
+        self.prs = {
+            n: (inventory.REPO, branch, self.heads[branch], base, n < 230 or n in (233, 236))
+            for n, (branch, base) in targets.items()
+        }
+
+    def changes(self):
+        return list(inventory.ref_changes(self.heads, self.prs, OID))
+
+    def test_complete_baseline_and_separate_organization_tip(self):
+        self.assertEqual((len(self.heads), len(self.prs)), (209, 29))
+        self.assertEqual(self.changes(), [])
+        self.heads[inventory.ORG] = "2" * 40
+        self.assertTrue(any("PR 235: head disagrees" in line for line in self.changes()))
+
+    def test_changed_parent_in_stack_and_missing_and_added_branch(self):
+        parent = self.prs[207][1]
+        self.heads[parent] = "3" * 40
+        del self.heads["audit/continuous"]
+        self.heads["other"] = OID
+        messages = "\n".join(self.changes())
+        self.assertIn("PR 208: recheck target " + parent, messages)
+        self.assertIn("branch audit/continuous: missing", messages)
+        self.assertIn("branch other: new", messages)
+
+    def test_review_branch_without_a_pr_is_checked(self):
+        branch = "review/yanshi-extras-20261212"
+        self.heads[branch] = "4" * 40
+        self.assertEqual(len(self.changes()), 1)
+        self.assertIn("branch " + branch, self.changes()[0])
+
+    def test_open_set_target_and_draft_changes_without_tip_change(self):
+        del self.prs[233]
+        self.prs[290] = self.prs[231]
+        self.prs[207] = (*self.prs[207][:3], "main", True)
+        self.prs[236] = (*self.prs[236][:4], False)
+        self.assertEqual([line.split(":")[0] for line in self.changes()],
+                         ["PR 207", "PR 233", "PR 236", "PR 290"])
+
+    def test_pages_ignore_old_base_sha_but_distinguish_fork(self):
+        a = pull(235, inventory.ORG, OID, "main", False)
+        b = pull(236, inventory.RECOVERY, inventory.RECOVERY_SHA, "main")
+        b["head"]["repo"]["full_name"] = "another/yanshi"
+        self.prs.update(inventory.read_pulls(json.dumps([a]) + "\n" + json.dumps([b])))
+        self.assertEqual(len(self.changes()), 1)
+        self.assertIn("PR 236:", self.changes()[0])
+
+    def test_wrong_repository_not_compared_as_same_pr_number(self):
+        item = pull(231, "test", OID, "main")
+        item["base"]["repo"]["full_name"] = "other/repo"
+        with self.assertRaisesRegex(ValueError, "wrong target repository"):
+            inventory.read_pulls(json.dumps([item]))
+
+    def test_malformed_or_duplicate_inputs_do_not_pass(self):
+        line = OID + "\trefs/heads/main\n"
+        for text in ("", line * 2, line[1:], line.replace("heads", "tags")):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                inventory.read_heads(text)
+        item = pull(1, "a", OID, "main")
+        for text in ("", "{}", "[", json.dumps([item, item]), json.dumps([dict(item, state="closed")])):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                inventory.read_pulls(text)
+
+    def test_refs_cli_reports_scope_and_distinct_exit_codes(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as log:
+            path = Path(tmp) / "heads"
+            args = ["refs", "--heads", str(path), "--organization-ref", "HEAD"]
+            self.heads[inventory.ORG] = inventory.git("rev-parse", "HEAD").strip()
+            path.write_text("".join(f"{oid}\trefs/heads/{b}\n" for b, oid in self.heads.items()))
+            self.assertEqual(inventory.main(args), 0)
+            self.assertIn("PR metadata NOT checked", log.getvalue())
+            path.write_text(OID + "\trefs/heads/main\n")
+            self.assertEqual(inventory.main(args), 1)
+            path.write_text("")
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(inventory.main(args), 2)
+
+
+class HistoryTests(unittest.TestCase):
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root).decode().strip()
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                 "commit", "-qm", "fixture")
+        return self.git("rev-parse", "HEAD")
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.git("init", "-q")
+        for name in ("old", "说明 书.md"):
+            (self.root / name).write_text("v1")
+        self.base = self.commit()
+        (self.root / "only-main").write_text("not in PR")
+        (self.root / "说明 书.md").write_text("main")
+        self.target = self.commit()
+        self.git("switch", "-q", "--detach", self.base)
+        (self.root / "old").rename(self.root / "new")
+        (self.root / "说明 书.md").write_text("candidate")
+        self.head = self.commit()
+
+    def test_uses_common_ancestor_and_preserves_unrelated_work(self):
+        (self.root / "new").write_text("local")
+        before = self.git("write-tree")
+        base, changes = inventory.changed_paths(self.target, self.head, self.root)
+        self.assertEqual(base, self.base)
+        self.assertEqual(changes, {"说明 书.md": "modified", "old": "removed", "new": "added"})
+        self.assertEqual(inventory.tree(self.head, self.root)["new"], self.git("rev-parse", "HEAD:new"))
+        self.assertEqual(inventory.conflict_paths(self.target, self.head, self.root), {"说明 书.md"})
+        self.assertEqual(self.git("write-tree"), before)
+        self.assertEqual((self.root / "new").read_text(), "local")
+
+    def test_csv_mismatch_and_conflict_scope(self):
+        # Only the recovery branch changed the file called new. The conflict
+        # on the Chinese path is outside the scope of that one-row CSV.
+        heads = {"main": self.base, "a": self.target, "b": self.head}
+        prs = {228: ("a", "main"), 236: ("b", "main")}
+        def entries(name):
+            if name == "pr-paths":
+                return []
+            return [{"path": "new", "change": "added", "main_blob": "",
+                     "pr_236_blob": OID, "conflicts_with": "228"}]
+        with (
+            patch.object(inventory, "baseline", return_value=(heads, prs)),
+            patch.object(inventory, "RECOVERY_SHA", self.head),
+            patch.object(inventory, "CONFLICT_PRS", (228,)),
+            patch.object(inventory, "rows", side_effect=entries),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            changes = list(inventory.verify_paths(self.root))
+        self.assertTrue(any("(236, 'new')" in line and OID in line for line in changes))
+        self.assertTrue(any("only-main" in line for line in changes))
+        self.assertEqual([line for line in changes if "conflict" in line],
+                         ["PR 228 + 236: new conflict in Git=False, CSV=True"])
+
+    def test_shallow_side_history_cannot_be_silently_ignored(self):
+        self.git("switch", "-q", "--orphan", "side")
+        (self.root / "side").write_text("one")
+        self.commit()
+        (self.root / "side").write_text("two")
+        side = self.commit()
+        mixed = self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                         "commit-tree", self.git("write-tree"), "-p", self.head, "-p", side, "-m", "mix")
+        (self.root / ".git/shallow").write_text(side + "\n")
+        self.assertEqual(inventory.merge_base(self.head, self.target, self.root), self.base)
+        with self.assertRaisesRegex(ValueError, "shallow boundary"):
+            inventory.merge_base(mixed, self.target, self.root)

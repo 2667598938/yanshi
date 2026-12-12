@@ -1505,6 +1505,84 @@
           "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6313865419",
           "result": "第五批整理范围独立验收通过，同账号 COMMENTED，仅覆盖该提交。"
         }
+      },
+      {
+        "date": "2026-12-13",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "2cf0ee506c4053da9a1742bfa7de57a01d967908",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第九批整理。核对分支与开放 PR 变化，通过共同祖先重算文件和冲突记录，补充三个审阅分支的接入顺序与迁移差异。",
+        "file_paths": [
+          "CONTRIBUTING.md",
+          "docs/development/README.md",
+          "docs/development/inventory-2026-12-12.md",
+          "docs/development/verify-inventory.md",
+          "tools/check_inventory.py",
+          "tools/test_codex_inventory.py"
+        ],
+        "sha256": {
+          "CONTRIBUTING.md": "69b3d6c84c64a34953c0aa05fac4f0a1466077a9b6698ee5a83eb620247e95b2",
+          "docs/development/README.md": "fa651e8d152f2340f54f353d4d52c395c2b190537548df8a13052e4afb973bb7",
+          "docs/development/inventory-2026-12-12.md": "b0ef40a575c4d0ac66c02b0fb91224a4a740ba2872d8afb70da907b0b5c9b9e4",
+          "docs/development/verify-inventory.md": "5cf9b53606bfe5584bc1c9c6841851f106ab00eede20f5030f00ca0bfe89a803",
+          "tools/check_inventory.py": "8705accf032ad85464c1df01a391a17a712bb8c2cf1947f42057b7fc8aced102",
+          "tools/test_codex_inventory.py": "a2c4b67775570da33eccd04f90472785f0b819b12e028c020ac5f3618f4616d0"
+        },
+        "diff": "新增 check_inventory.py 和离线测试，开发导航、贡献指南和历史盘点链接复核命令。未改原始 CSV、业务、依赖、迁移和工作流。交接自身不计摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery",
+          "python tools/check_inventory.py paths",
+          "python tools/check_inventory.py refs --heads \"$snapshot/heads\" --pulls \"$snapshot/pulls.json\"",
+          "python tools/check_integration.py 0722af9b0fe23b54ffb787926a3d9858e15ddaad 9a89aa829fca8bf29982ea04f6562b4abd1bd34e",
+          "python tools/check_integration.py --migrations-only 0722af9b0fe23b54ffb787926a3d9858e15ddaad 82329decb6ee7ae238042fa256ab4f87926cc8eb e213deff30a1def3612bed34a6605f02fb3816a1 9a89aa829fca8bf29982ea04f6562b4abd1bd34e"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "runtime_results": "工具 71 项通过，382 份 Markdown、1125 个本地链接、27 个归档目标无错误。与 main、#231、#232、#236 分别试合通过。新增三个 review 分支，按 docs/development/verify-inventory.md 核对更新后的 209 分支、29 个开放 PR，零差异。固定 28 个 PR 的 978 条路径记录与四组冲突吻合。最后两项为预期阻断，0722af9 与 #236 冲突 75 处，与 #230、#231、#236 合看为 70 条迁移、三个头。仅做静态检查。第八批 CI 已通过，独立审查记录仅覆盖第五批。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "按 #235 最新提交核对 CI 与第六至九批增量独立审查。先用 refs 检查变动，再查三个 review 分支对应 PR 和 CI。若选用新增钱包迁移，按新头复测升级、恢复和带数据降级限制。#234、#197 仍需最终候选复验。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e",
+          "review/yanshi-dev-20261212": "f778c5caa5facbd83a087724938d2beb121bf4ac",
+          "review/yanshi-extras-20261212": "f07604e28388bbe982323073aac00fa799fd7544",
+          "review/yanshi-ai-receipt-20261212": "0722af9b0fe23b54ffb787926a3d9858e15ddaad"
+        },
+        "prior_review": {
+          "sha": "6970443baafede0d4c587f039f95dbd838bf9c7d",
+          "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6313865419",
+          "result": "第五批整理范围独立验收通过，同账号 COMMENTED，仅覆盖该提交。"
+        }
       }
     ],
     "queue_review": {
