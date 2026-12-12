@@ -10,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
-    environment: str = "development"  # development | test | production
+    environment: Literal["development", "test", "staging", "production"] = "development"
     database_url: str = "sqlite:///" + (BASE_DIR / "data" / "dev.sqlite").as_posix()
 
     owner_session_preview: bool = False
