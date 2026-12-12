@@ -101,3 +101,10 @@ it('首页首区与倒计时共用响应式容器，每日任务可直接操作�
   expect(wrapper.findAll('input[aria-label="新任务"]')).toHaveLength(1)
   expect(tasks.get('form').exists()).toBe(true)
 })
+
+it('今日任务入口有独立的可访问名称，仍指向完整任务页', async () => {
+  await render()
+  const all = wrapper.get('.today-tasks a[to="/tasks"]')
+  expect(all.attributes('aria-label')).toMatch(/^查看全部任务（\d+ 项）$/)
+  expect(all.element.closest('details:not([open])')).toBeNull()
+})

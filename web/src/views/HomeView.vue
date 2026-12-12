@@ -392,7 +392,7 @@ async function finish() {
             <button type="button" class="btn btn-glass" :disabled="rolloverBusy" @click="rollover">
               顺延未完成
             </button>
-            <router-link to="/tasks"
+            <router-link to="/tasks" :aria-label="`查看全部任务（${tasks.todayAll.length} 项）`"
               >全部 {{ tasks.todayAll.length }} 项 <ChevronRight :size="16"
             /></router-link>
           </div>
@@ -745,8 +745,9 @@ async function finish() {
   gap: 8px;
   flex-wrap: wrap;
 }
+.task-heading-actions > a { display:inline-flex; align-items:center; min-height:44px; }
 .task-heading-actions .btn {
-  min-height: 34px;
+  min-height: 44px;
   padding: 5px 10px;
   font-size: 12px;
 }

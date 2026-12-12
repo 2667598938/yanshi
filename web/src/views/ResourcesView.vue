@@ -15,6 +15,7 @@ import {
 import { resourceApi } from '../api'
 import { fmtDate as formatDate } from '../utils/time'
 import { useAuthStore } from '../stores/auth'
+import { hasAppBack, leaveCompanion } from '../utils/companionReturn'
 import { useToast } from '../composables/useToast'
 import { localAccountScope } from '../db'
 import { toPlain } from '../utils/plain'
@@ -36,6 +37,12 @@ const CATEGORIES = ['英语', '数学', '政治', '专业课', '其他']
 
 const tab = ref(['fav', 'mine'].includes(route.query.tab) ? route.query.tab : 'all')
 const query = ref('')
+const filteredResult = ref(false)
+function clearFilters() {
+  query.value = ''
+  if (category.value) category.value = ''
+  else load()
+}
 const category = ref('')
 const rows = ref([])
 const loading = ref(true)
@@ -91,7 +98,10 @@ async function load() {
       if (selectedCategory) params.category = selectedCategory
       result = await resourceApi.list(params)
     }
-    if (isCurrent()) rows.value = result
+    if (isCurrent()) {
+      filteredResult.value = selectedTab === 'all' && Boolean(selectedCategory || search)
+      rows.value = result
+    }
   } catch (e) {
     if (isCurrent()) loadError.value = e.message || '资料加载失败，请重试'
   } finally {
@@ -129,7 +139,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="ub-r2">
     <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button class="back" type="button" :aria-label="hasAppBack(router) ? '返回上一页' : '返回自习室'" @click="leaveCompanion(router, '/rooms')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">资料库</div>
       <button class="publish" :class="{ locked: !isVip }" @click="publish">
         <Lock v-if="!isVip" :size="15" />
@@ -138,8 +148,8 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="page">
-      <div class="tabs">
-        <button v-for="t in TAB" :key="t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
+      <div class="tabs" role="group" aria-label="资料范围">
+        <button v-for="t in TAB" :key="t.id" :aria-pressed="tab === t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
           {{ t.label }}
         </button>
       </div>
@@ -148,17 +158,17 @@ onBeforeUnmount(() => {
         <form class="search-row" @submit.prevent="load">
           <div class="search-box">
             <Search :size="16" />
-            <input v-model="query" placeholder="搜索标题或简介" maxlength="40" />
+            <input v-model="query" aria-label="搜索资料标题或简介" placeholder="搜索标题或简介" maxlength="40" />
           </div>
           <button class="btn btn-outline btn-sm" type="submit">搜索</button>
         </form>
-        <div class="cat-row">
-          <button class="cat-chip" :class="{ on: !category }" @click="category = ''">全部</button>
+        <div class="cat-row" role="group" aria-label="资料分类">
+          <button class="cat-chip" :aria-pressed="!category" :class="{ on: !category }" @click="category = ''">全部</button>
           <button
             v-for="c in CATEGORIES"
             :key="c"
             class="cat-chip"
-            :class="{ on: category === c }"
+            :aria-pressed="category === c" :class="{ on: category === c }"
             @click="category = c"
           >
             {{ c }}
@@ -170,6 +180,11 @@ onBeforeUnmount(() => {
       <div v-else-if="loadError" class="empty-guide" role="status">
         <div class="empty-title">{{ loadError }}</div>
         <button class="btn btn-outline btn-sm" @click="load">重新加载</button>
+      </div>
+      <div v-else-if="!rows.length && filteredResult" class="empty-guide" role="status">
+        <div class="empty-title">没有找到匹配的资料</div>
+        <p>可以更换关键词或清除筛选，重新查看全部资料。</p>
+        <button type="button" class="btn btn-outline btn-sm" @click="clearFilters">清除筛选</button>
       </div>
       <div v-else-if="!rows.length" class="empty-guide">
         <span class="empty-ic"><FolderOpen :size="28" /></span>
@@ -466,6 +481,8 @@ onBeforeUnmount(() => {
 .res-arrow {
   color: #cad2de;
 }
+
+.ub-r2 .back { min-width:44px; min-height:44px; }
 </style>
 
 <style scoped>
