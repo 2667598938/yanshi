@@ -2192,7 +2192,7 @@ body:has(.ai-assistant) .site-footer {
 .ai-assistant .composer textarea {
   display: block;
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   max-height: min(144px, 22dvh);
   padding: 6px 6px;
   border: 0;
@@ -2245,6 +2245,11 @@ body:has(.ai-assistant) .site-footer {
   background: var(--ai-hover);
 }
 
+.ai-assistant .composer-controls > button.composer-control {
+  min-height: 44px;
+  min-width: 44px;
+}
+
 .ai-assistant .composer-control {
   white-space: nowrap;
 }
@@ -2265,8 +2270,8 @@ body:has(.ai-assistant) .site-footer {
 .ai-assistant .send-btn {
   position: relative;
   overflow: hidden;
-  min-width: 38px;
-  height: 38px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 11px;
   border: 0;
   background: var(--primary-grad);
