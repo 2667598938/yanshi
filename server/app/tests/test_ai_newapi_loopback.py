@@ -19,6 +19,7 @@ import uvicorn
 from pydantic import SecretStr
 from test_ai_isolated_wallet import AI, data, enable_free_ai, upstream, wallet, wallet_database
 
+from app.models import User
 from app.models.ai import AIFreeReservation, AIPlatformModel
 from app.services import ai_providers
 
@@ -120,6 +121,7 @@ def test_real_newapi_three_deltas_before_eof_and_deterministic_replay(
     connection, _ = enable_free_ai(wallet, token_limit=30000, budget_minor=200)
     with sessions.begin() as db:
         db.get(AIPlatformModel, mid).provider_model_id = "gpt-4o-mini"
+        db.get(User, uid).onboarding_state = "done"
     tls = ai_providers.ssl.create_default_context()
     monkeypatch.setattr(ai_providers.ssl, "create_default_context", lambda **_: tls)
     calls = []
@@ -153,8 +155,7 @@ def test_real_newapi_three_deltas_before_eof_and_deterministic_replay(
                 milestones.append(time.monotonic())
                 self.wfile.write(("data: " + json.dumps(chunk) + "\n\n").encode())
                 self.wfile.flush()
-                if idx != 2:
-                    time.sleep(delay)
+                time.sleep(delay)
             self.wfile.write(b"data: [DONE]\n\n")
             self.wfile.flush()
 
@@ -216,6 +217,15 @@ def test_real_newapi_three_deltas_before_eof_and_deterministic_replay(
                                 reservation.provider_request_id
                                 and reservation.actual_tokens is None
                             )
+                        if os.environ.get("YANSHI_CHROMIUM"):
+                            web = Path(__file__).resolve().parents[3] / "web"
+                            cmd = [
+                                "node",
+                                str(web / "tests" / "ai-newapi-visible.mjs"),
+                                f"http://127.0.0.1:{sock.getsockname()[1]}",
+                            ]
+                            subprocess.run(cmd, check=True, timeout=100)
+                            assert len(calls) == 2
                     finally:
                         app.should_exit = True
                         th.join(6)
