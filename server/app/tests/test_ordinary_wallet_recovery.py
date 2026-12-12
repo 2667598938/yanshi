@@ -13,6 +13,7 @@ from pathlib import Path
 import httpx
 import pytest
 import uvicorn
+from sqlalchemy import select
 
 from app.models import AIConversation, AIMessage
 from app.models.ai import AIPlatformConnection, AIPlatformModel, AIWalletRun
@@ -150,8 +151,15 @@ def test_synthetic_stream(wallet,upstream,case):
                             cancel=client.post(f"{AI}/messages/{evt['message_id']}/cancel",headers=member,json={"run_id":evt["run_id"]}); assert data(cancel)["state"]=="canceled"
                         witness.set();times.append(time.monotonic()-start)
                         with sessions() as db:
-                            r=db.get(AIWalletRun,evt["run_id"])
-                            cv=db.get(AIConversation,db.get(AIMessage,r.message_id).conversation_id)
+                            # Settlement can commit between separate SELECTs. Compare the
+                            # run lease and the conversation lock in one statement snapshot.
+                            r, cv = db.execute(
+                                select(AIWalletRun, AIConversation)
+                                .select_from(AIWalletRun)
+                                .join(AIMessage, AIMessage.id == AIWalletRun.message_id)
+                                .join(AIConversation, AIConversation.id == AIMessage.conversation_id)
+                                .where(AIWalletRun.id == evt["run_id"])
+                            ).one()
                             if r.state=="reserved":
                                 assert r.expires_at==cv.busy_until
                                 leases.append((r.expires_at-r.dispatched_at).total_seconds())
