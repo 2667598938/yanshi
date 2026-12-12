@@ -36,18 +36,35 @@ class RefTests(unittest.TestCase):
         return list(inventory.ref_changes(self.heads, self.prs, OID))
 
     def test_complete_baseline_and_separate_organization_tip(self):
-        self.assertEqual((len(self.heads), len(self.prs)), (211, 29))
+        self.assertEqual((len(self.heads), len(self.prs)), (214, 29))
         self.assertEqual(self.changes(), [])
         self.heads[inventory.ORG] = "2" * 40
         self.assertTrue(any("PR 235: head disagrees" in line for line in self.changes()))
 
     def test_review_snapshot_counts_without_git_history(self):
-        stages = list(inventory.REVIEW_STAGES)
+        counts = self.snapshot_counts(inventory.REVIEW_STAGES, inventory.REVIEW_CSV, 378, 8)
+        self.assertEqual(counts, [
+            [339, 105, 4, 7, 1, 75],
+            [25, 107, 4, 7, 1, 75],
+            [8, 107, 4, 7, 1, 75],
+            [14, 107, 4, 7, 1, 75],
+            [12, 107, 4, 7, 1, 79],
+        ])
+
+    def test_followup_snapshot_keeps_inherited_conflicts(self):
+        counts = self.snapshot_counts(inventory.FOLLOWUP_STAGES, inventory.FOLLOWUP_CSV, 174, 150)
+        self.assertEqual(counts, [
+            [8, 107, 4, 7, 1, 81],
+            [9, 109, 4, 7, 1, 83],
+            [10, 109, 4, 7, 1, 85],
+        ])
+
+    def snapshot_counts(self, stages, path, total, inherited):
         fields = [s + suffix for s in stages for suffix in ("_change", "_conflicts")]
-        rows = inventory.unique(inventory.review_rows(inventory.REVIEW_CSV, fields))
-        self.assertEqual(len(rows), 378)
-        # #230 diverged before main. Keep conflict-only paths in the index.
-        self.assertEqual(sum(not any(row[::2]) for row in rows.values()), 8)
+        rows = inventory.unique(inventory.review_rows(path, fields))
+        self.assertEqual(len(rows), total)
+        # Conflicts may predate the first stage in the sheet.
+        self.assertEqual(sum(not any(row[::2]) for row in rows.values()), inherited)
         self.assertTrue(all(any(row) for row in rows.values()))
         counts = []
         for i in range(0, len(fields), 2):
@@ -58,13 +75,7 @@ class RefTests(unittest.TestCase):
             for nums in conflicts:
                 self.assertEqual(nums, [n for n in targets if n in nums])
             counts.append([len(changes), *(sum(n in nums for nums in conflicts) for n in targets)])
-        self.assertEqual(counts, [
-            [339, 105, 4, 7, 1, 75],
-            [25, 107, 4, 7, 1, 75],
-            [8, 107, 4, 7, 1, 75],
-            [14, 107, 4, 7, 1, 75],
-            [12, 107, 4, 7, 1, 79],
-        ])
+        return counts
 
     def test_changed_parent_in_stack_and_missing_and_added_branch(self):
         parent = self.prs[207][1]

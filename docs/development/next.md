@@ -6,7 +6,7 @@
 
 先看 [#236 的旧库和浏览器复测](regression-2026-12-12.md#累计修复候选复测)与[接入检查](recovery-2026-12-12.md)。#236 尚未合入。对应提交已经有三项候选修复，旧券和游客问题仍可复现。#230、#231 和 #236 叠加后有三个迁移头。可用[一条命令检查三个提交](recovery-2026-12-12.md#一次检查多条迁移线)，再对照 [SQLite 和 PostgreSQL 的实测结果](recovery-2026-12-12.md#三个迁移头如何处理)。
 
-如拟从审阅分支接入，先对照[五段提交链](review-2026-12-13.md#从哪一段开始)。邮箱注册段与 #236 新增四处冲突。[末段隔离复测](review-2026-12-13.md#末段隔离复测)仍能复现下列两项缺陷。
+接入审阅分支前，先看[前五段](review-2026-12-13.md#从哪一段开始)和[第六至八段](review-followup-2026-12-13.md#从第五段继续)。第八段已通过七项计时场景，旧记录导入仍失败。保留第七段的人工券履约保护，缺比例旧券仍需单独处理。接入退款迁移时按[七种起点](review-followup-2026-12-13.md#迁移与恢复)复验。
 
 ## 1　先处理会影响订单或学习记录的缺陷
 
@@ -33,7 +33,7 @@
 
 ## 4　补产品场景与发布证据
 
-- [#196](https://github.com/2667598938/yanshi/issues/196) 回放跳过考试日期、梦校目录暂缺与恢复、手工录分、三刷、401 条历史分页及失败重试。[#199](https://github.com/2667598938/yanshi/issues/199) 已有服务层候选。核实 #236 的提议与确认逻辑，再补对外接口、房主发起、指定人确认、拒绝与取消，多端刷新保持一致。
-- [#27](https://github.com/2667598938/yanshi/issues/27) 仍需独立身份验收。[#18](https://github.com/2667598938/yanshi/issues/18)、[#19](https://github.com/2667598938/yanshi/issues/19)、[#20](https://github.com/2667598938/yanshi/issues/20)、[#21](https://github.com/2667598938/yanshi/issues/21) 分别核对历史资产和研究交接，依照各自的授权与依赖处理。
+- [#196](https://github.com/2667598938/yanshi/issues/196) 按[更新后的定位器](https://github.com/2667598938/yanshi/issues/196#issuecomment-7660461782)保留二刷正向对照，再回放跳过考试日期、梦校目录暂缺与恢复、手工录分、三刷、401 条历史分页及失败重试。[#199](https://github.com/2667598938/yanshi/issues/199) 已有服务层候选。核实 #236 的提议与确认逻辑，再补对外接口、房主发起、指定人确认、拒绝与取消，多端刷新保持一致。
+- [#27](https://github.com/2667598938/yanshi/issues/27) 的[第五段邮箱注册对照](https://github.com/2667598938/yanshi/issues/27#issuecomment-7660481543)确认注册后已有刷新会话，不能用于签收手动登录前零会话。[#18](https://github.com/2667598938/yanshi/issues/18)、[#19](https://github.com/2667598938/yanshi/issues/19)、[#20](https://github.com/2667598938/yanshi/issues/20)、[#21](https://github.com/2667598938/yanshi/issues/21) 分别核对历史资产和研究交接，依照各自的授权与依赖处理。
 - [#235 第三批的前端作业](https://github.com/2667598938/yanshi/actions/runs/48986590093/job/150671457823)通过，但 `npm audit` 报告了 5 项中等风险。[工作流](../../.github/workflows/ci.yml)的失败阈值是 `high`。在拟发布版本的 `web/` 目录运行 `npm ci` 和 `npm audit`，记录锁文件版本、依赖路径与当前报告，单独评估升级及构建回归。
 - 发布前核对[主线工作流](../../.github/workflows/ci.yml)的迁移、后端、前端、容器与备份恢复结果。部署后比对 API 与 Web 摘要、HTTPS、真实邮件送达和所启用的外部服务。支付、第三方登录、LiveKit 各自保留未验项。

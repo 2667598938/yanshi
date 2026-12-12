@@ -1,3 +1,7 @@
+import json
+import os
+from pathlib import Path
+
 import pytest
 from test_ai_isolated_wallet import balance, enable_free_ai, events, send
 from test_ai_isolated_wallet import wallet as wallet
@@ -46,4 +50,13 @@ def test_scan_window(wallet, upstream, good, bad):
     assert min(good, 4, max(0, 32 - bad)) <= kept <= min(good, 4)
     assert payload == [s for i in range(good - kept, good) for s in (f"q{i}", f"a{i}")] + ["next"]
     print(good, bad, coverage, payload)
-    assert kept == good or coverage["omitted_by"], "旧成功轮未带入，也没有遗漏提示"
+    reason = coverage["omitted_by"]
+    if folder := os.getenv("SCAN_REPORT_DIR"):
+        # Export only the synthetic coverage fields, even for a failed expectation.
+        report = {"included_turns": kept, "omitted_by": reason}
+        with (Path(folder) / f"scan-{good}-{bad}.json").open("x", encoding="utf-8") as out:
+            json.dump(report, out)
+    if kept == good:
+        assert reason is None, "成功历史已全部带入或为空，仍报告遗漏"
+    else:
+        assert isinstance(reason, str) and reason.strip(), "旧成功轮未带入，也没有遗漏提示"

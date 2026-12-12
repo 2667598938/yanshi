@@ -26,8 +26,21 @@ REVIEW_STAGES = {
     "proof-privacy": "a8a4c23aab5ad4319a29e9134788130eb2d61f24",
     "qq-registration": "8589308188324fb6b6bba083d3d15eeec86091f7",
 }
-REVIEW_HEADS = {f"review/yanshi-{name}-20261212": oid for name, oid in REVIEW_STAGES.items()}
 REVIEW_CSV = DOCS / "review-paths-2026-12-13.csv"
+FOLLOWUP_STAGES = {
+    "manual-refund": "ce0173b891e9acc798feb57c6e3e65af7b1e99f2",
+    "manual-coupon": "bf11453b745250df9af8fd2da0fd942212fa503d",
+    "focus-session": "c0bfff9c425a4fc28d894793a5123146b6ca59f6",
+}
+FOLLOWUP_CSV = DOCS / "review-followup-2026-12-13.csv"
+REVIEW_BATCHES = (
+    (REVIEW_STAGES, REVIEW_CSV, REVIEW_ORG),
+    (FOLLOWUP_STAGES, FOLLOWUP_CSV, "5b0c64c35ed5cf01db398edac2c64f52e4d6ceb7"),
+)
+REVIEW_HEADS = {
+    f"review/yanshi-{name}-20261212": oid
+    for stages, _, _ in REVIEW_BATCHES for name, oid in stages.items()
+}
 CONFLICT_PRS = (228, 230, 231, 232)
 
 
@@ -245,13 +258,17 @@ def review_rows(path, fields):
 def verify_reviews(root=ROOT):
     heads, pulls = baseline()
     targets = {n: heads[pulls[n][0]] for n in (230, 231, 232, 236)}
-    targets[235] = REVIEW_ORG
-    fields = [name + suffix for name in REVIEW_STAGES for suffix in ("_change", "_conflicts")]
-    expected = unique(review_rows(REVIEW_CSV, fields))
-    rows = review_matrix(heads["main"], REVIEW_STAGES, targets, root)
-    actual = {path: tuple(row.get(field, "") for field in fields) for path, row in rows.items()}
-    print(f"{len(REVIEW_STAGES)} stages, {len(targets)} targets, {len(actual)} paths")
-    yield from differences("review", expected, actual)
+    base = heads["main"]
+    for stages, path, organization in REVIEW_BATCHES:
+        targets[235] = organization
+        fields = [name + suffix for name in stages for suffix in ("_change", "_conflicts")]
+        expected = unique(review_rows(path, fields))
+        rows = review_matrix(base, stages, targets, root)
+        actual = {key: tuple(row.get(field, "") for field in fields) for key, row in rows.items()}
+        print(f"{path.name}: {len(stages)} stages, {len(targets)} targets, {len(actual)} paths")
+        yield from differences(path.name, expected, actual)
+        # A new sheet continues the same chain. Its first delta starts at the prior tip.
+        base = stages[next(reversed(stages))]
 
 
 def main(argv=None):
