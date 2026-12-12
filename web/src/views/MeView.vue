@@ -53,7 +53,7 @@ function barHeight(min) {
   return `${Math.max(10, Math.round((min / weekMax.value) * 82))}px`
 }
 const bestDay = computed(() => Math.max(0, ...weekDays.value.map((day) => day.min)))
-const todayMin = computed(() => Math.round(timer.todayMin || 0))
+const todayMin = computed(() => timer.todayMin > 0 && timer.todayMin < 1 ? '不足 1' : Math.round(timer.todayMin || 0))
 const unread = computed(() => notifications.unread || 0)
 
 const quickGroups = [
@@ -161,8 +161,8 @@ onMounted(() => timer.load?.().catch(() => {}))
         <article class="card rhythm-card">
           <div class="rhythm-head">
             <div>
-              <p class="card-kicker">WEEKLY RHYTHM</p>
-              <h2>本周专注</h2>
+              <p class="card-kicker">7-DAY RHYTHM</p>
+              <h2>近七天专注</h2>
             </div>
             <div class="rhythm-total">
               <strong>{{ weekHours }}</strong><span>小时</span>

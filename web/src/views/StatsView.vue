@@ -322,7 +322,7 @@ function exportCsv() {
     <div class="nav">
       <div>
         <div class="nav-title">数据仪表盘</div>
-        <div class="nav-sub">时长 + 任务 + 错题一起看，拒绝假努力</div>
+        <div class="nav-sub">个人学习统计 · 按本机已载入的记录汇总</div>
       </div>
     </div>
 
@@ -434,7 +434,7 @@ function exportCsv() {
       <div id="stats-overview" class="triad">
         <div class="tri-card">
           <Clock3 :size="17" class="tri-ic t1" />
-          <div class="tri-num tnum">{{ fmtMinutes(weekMin) }}</div>
+          <div class="tri-num tnum">{{ weekMin > 0 && weekMin < 1 ? '不足 1 分钟' : fmtMinutes(weekMin) }}</div>
           <div class="tri-cap">本周时长</div>
         </div>
         <router-link to="/tasks" class="tri-card">
@@ -495,7 +495,7 @@ function exportCsv() {
                 {{ weekGoal === null ? '本周专注' : `本周目标（${fmtMinutes(weekGoal)}）` }}
               </div>
               <div class="goal-num tnum">
-                {{ fmtMinutes(weekMin) }}
+                {{ weekMin > 0 && weekMin < 1 ? '不足 1 分钟' : fmtMinutes(weekMin) }}
                 <span v-if="weekGoal !== null" class="goal-unit">/ {{ fmtMinutes(weekGoal) }}</span>
               </div>
             </div>
