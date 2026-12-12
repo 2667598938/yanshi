@@ -1,4 +1,5 @@
 <script setup>
+import RoomManageDialog from '../components/RoomManageDialog.vue'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -1109,10 +1110,9 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 房主管理 -->
-    <div v-if="showManage" class="mask" @click.self="showManage = false">
-      <div class="sheet room-manage-sheet">
+    <RoomManageDialog v-if="showManage" class="sheet room-manage-sheet"
+      :label="isOwner ? '房间管理' : '房间设置'" :busy="manageSaving" @dismiss="showManage = false">
         <div class="manage-content">
-          <div class="sheet-title">{{ isOwner ? '房间管理' : '房间设置' }}</div>
           <p v-if="room?.code">房间码 {{ room.code }}</p>
           <button
             v-if="room?.code"
@@ -1283,8 +1283,7 @@ onBeforeUnmount(() => {
             取消
           </button>
         </div>
-      </div>
-    </div>
+    </RoomManageDialog>
 
     <!-- 目标弹层 -->
     <div v-if="showGoal" class="mask" @click.self="showGoal = false">
