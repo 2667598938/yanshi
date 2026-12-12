@@ -1,4 +1,5 @@
 <script setup>
+import AdminPageHelp from '../components/AdminPageHelp.vue'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -397,6 +398,7 @@ async function toggleAnnouncement(row) {
     <template v-else>
     <section class="work-queue" aria-labelledby="admin-queue-title">
       <div><h1 id="admin-queue-title">待办中心</h1><p>先处理资料审核与客服工单，再查看运营数据。</p></div>
+      <AdminPageHelp v-if="overviewState === 'ready'" title="待办中心"><p>点「资料待审」进入待审核列表，点「客服未结束」查看尚未结束的工单。</p><p>「未提供」不是零；新增与活跃数据在下方的运营概览。</p></AdminPageHelp>
       <nav v-if="overviewState === 'ready'" aria-label="优先待办">
         <router-link to="/admin/resources"><span>资料待审</span><b>{{ overview.resource_pending ?? '未提供' }}</b></router-link>
         <router-link to="/admin/support?status=unfinished"><span>客服未结束</span><b>{{ overview.support_open ?? '未提供' }}</b></router-link>
@@ -546,6 +548,7 @@ async function toggleAnnouncement(row) {
 
       <!-- 成员 -->
       <div v-if="tab === 'member'" class="card">
+        <AdminPageHelp title="成员列表"><p>每行是一个账号。用昵称和邮箱核对成员，再查看该行的会员标记与到期信息。</p><p>已封禁、已注销的状态与会员标记分开显示。请勿索取密码或验证码。</p></AdminPageHelp>
         <p class="member-sub">
           账号由本人注册；忘记密码时，请本人在登录页选择“忘记密码”，使用绑定邮箱找回。请勿索取密码或验证码。
         </p>

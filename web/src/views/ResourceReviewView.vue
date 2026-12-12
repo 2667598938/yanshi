@@ -1,4 +1,5 @@
 <script setup>
+import AdminPageHelp from '../components/AdminPageHelp.vue'
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { adminApi, resourceApi } from '../api'
@@ -7,6 +8,7 @@ import { askInput } from '../composables/useConfirm'
 const router = useRouter(),
   { toast } = useToast(),
   rows = ref([]),
+  queueReadable = ref(false),
   status = ref('pending'),
   busy = ref(false),
   next = ref(null),
@@ -15,9 +17,11 @@ async function load(more = false) {
   busy.value = true
   try {
     const data = await adminApi.resourceQueue(status.value, more ? next.value || 0 : 0)
+    queueReadable.value = true
     rows.value = more ? [...rows.value, ...data.items] : data.items
     next.value = data.next
   } catch (e) {
+    queueReadable.value = false
     toast(e.message)
   } finally {
     busy.value = false
@@ -74,6 +78,7 @@ function showAll() {
   <div class="page ub-studio">
     <button class="btn btn-outline" @click="router.back()">返回后台</button>
     <h2>资料审核</h2>
+    <AdminPageHelp v-if="queueReadable" title="资料审核"><p>默认只看待审核。切换到「已通过」「已驳回」或「全部」可查其他记录。</p><p>核对资料标题和版本再操作。驳回需要填写原因；本页不显示个人备注。</p></AdminPageHelp>
     <p>
       待审内容只用于审核。个人备注不会进入本页面；已批准资料编辑时保留旧版公开，待新版本批准后替换。
     </p>
