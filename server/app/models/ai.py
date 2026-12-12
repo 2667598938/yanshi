@@ -293,3 +293,25 @@ class AIWalletEvent(Base):
     available_delta = Column(BigInteger, nullable=False)
     reserved_delta = Column(BigInteger, nullable=False)
     created_at = Column(DateTime, nullable=False, default=now)
+
+
+class AIHistoryFork(Base):
+    """Inactive candidate: an owned source conversation projection, not another chat."""
+
+    __tablename__ = "ai_history_forks"
+    __table_args__ = (CheckConstraint("pair_count BETWEEN 1 AND 4", name="ck_ai_fork_pairs"),)
+    id = Column(String(36), primary_key=True)
+    conversation_id = Column(
+        ForeignKey("ai_conversations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    parent_id = Column(ForeignKey("ai_history_forks.id", ondelete="CASCADE"), nullable=True)
+    pair_count = Column(Integer, nullable=False)
+
+
+class AIHistoryForkPair(Base):
+    __tablename__ = "ai_history_fork_pairs"
+    __table_args__ = (CheckConstraint("position BETWEEN 0 AND 3", name="ck_ai_fork_position"),)
+    fork_id = Column(ForeignKey("ai_history_forks.id", ondelete="CASCADE"), primary_key=True)
+    position = Column(Integer, primary_key=True)
+    question_id = Column(ForeignKey("ai_messages.id", ondelete="CASCADE"), nullable=False)
+    answer_id = Column(ForeignKey("ai_messages.id", ondelete="CASCADE"), nullable=False)

@@ -27,8 +27,8 @@ from . import (
     ai_relay_preview,
     ai_scene_context,
 )
+from .ai_history_turns import bounded_complete_turns
 from .ai_providers import ProviderError, _model_matches
-from .ai_stream import assistant_message_state
 
 # This version uses synthetic credits only. It is unreachable in production.
 POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
@@ -333,38 +333,8 @@ def _prepare_context(db, user_id, body, at):
     messages = [{"role": "user", "content": body.content}]
     # Reserve space for the whole question independently from the complete-turn history budget.
     head_size = len(body.content.encode()) + 128
-    history_size = 0
-    # Work backwards in adjacent question/answer pairs. Never splice an orphan
-    # into a different turn or let one interrupted attempt hide earlier successes.
-    answer = None
-    turns = 0
-    for row in history:
-        if row.role == "assistant":
-            answer = row
-            continue
-        previous, answer = answer, None
-        if row.role != "user" or previous is None:
-            continue
-        if any(not item.content or item.image_keys not in ("[]", None) for item in (row, previous)):
-            continue
-        try:
-            trace = json.loads(previous.tool_trace or "{}")
-        except (TypeError, ValueError):
-            continue
-        if (
-            not isinstance(trace, dict)
-            or assistant_message_state(trace) != "succeeded"
-            or trace.get("truncated")
-        ):
-            continue
-        extra = len(row.content.encode()) + len(previous.content.encode()) + 128
-        if history_size + extra > 16384:
-            break
-        history_size += extra
-        messages[:0] = [{"role": item.role, "content": item.content} for item in (row, previous)]
-        turns += 1
-        if turns == 4:
-            break
+    pairs, history_size = bounded_complete_turns(history)
+    messages[:0] = [{"role": item.role, "content": item.content} for pair in pairs for item in pair]
     system = ai_scene_context.wallet_scene_instruction(body.scene)
     if system is not None:
         messages.insert(0, {"role": "system", "content": system})
