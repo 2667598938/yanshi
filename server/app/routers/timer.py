@@ -4,6 +4,7 @@ import hashlib
 import itertools
 import json
 from datetime import UTC, timedelta
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -30,6 +31,29 @@ class LeaseInput(BaseModel):
     label: str = Field(default="", max_length=100)
 
 
+class ClaimInput(LeaseInput):
+    claim_id: UUID | None = None
+    previous_generation: UUID | None = None
+
+
+class MutationInput(LeaseInput):
+    generation: UUID | None = None
+
+
+def matches(row, body):
+    return (row.session_id, row.device_id, row.started_at) == (
+        body.session_id,
+        body.device_id,
+        body.started_at,
+    )
+
+
+def owns(row, body):
+    return matches(row, body) and json.loads(row.detail).get("generation") == (
+        str(body.generation) if body.generation else None
+    )
+
+
 def lease_payload(row):
     return {
         "session_id": row.session_id,
@@ -48,7 +72,7 @@ def current(user=Depends(get_current_user), db=Depends(get_db)):
 
 @router.post("/start")
 def start(
-    body: LeaseInput,
+    body: ClaimInput,
     request: Request,
     user=Depends(get_current_user),
     db=Depends(get_db),
@@ -63,11 +87,25 @@ def start(
         )
         if body.started_at > int(now.replace(tzinfo=UTC).timestamp() * 1000) + 300000:
             raise ApiError(422, 42201, "开始时间不能在未来")
-        if (
+        live = row is not None and row.expires_at > now
+        detail = json.loads(row.detail) if row else {}
+        claim_id = str(body.claim_id) if body.claim_id else None
+        stale_retry = (
             row
-            and row.expires_at > now
-            and (row.device_id != body.device_id or row.session_id != body.session_id)
-        ):
+            and not live
+            and matches(row, body)
+            and (
+                claim_id is None
+                or detail.get("claim_id") == claim_id
+                or (
+                    detail.get("generation")
+                    and detail["generation"] != str(body.previous_generation)
+                )
+            )
+        )
+        if stale_retry:
+            raise ApiError(409, 40920, "旧租约已失效，不能重放旧申请", data={"current": None})
+        if live and (not matches(row, body) or detail.get("claim_id") != claim_id):
             raise ApiError(
                 409,
                 40920,
@@ -82,14 +120,17 @@ def start(
         row.session_id = body.session_id
         row.device_id = body.device_id
         row.started_at = body.started_at
-        row.detail = json.dumps({"label": body.label})
+        generation = detail.get("generation") if live else (str(uuid4()) if claim_id else None)
+        row.detail = json.dumps(
+            {"label": body.label, "claim_id": claim_id, "generation": generation}
+        )
         row.expires_at = now + timedelta(seconds=120)
         db.commit()
-        return ok(lease_payload(row))
+        return ok({**lease_payload(row), **({"generation": generation} if generation else {})})
 
 
 @router.put("/heartbeat")
-def heartbeat(body: LeaseInput, user=Depends(get_current_user), db=Depends(get_db)):
+def heartbeat(body: MutationInput, user=Depends(get_current_user), db=Depends(get_db)):
     with account_write(db, user.id):
         row = db.scalar(
             select(TimerLease)
@@ -97,13 +138,7 @@ def heartbeat(body: LeaseInput, user=Depends(get_current_user), db=Depends(get_d
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if (
-            not row
-            or row.expires_at <= utcnow()
-            or row.session_id != body.session_id
-            or row.device_id != body.device_id
-            or row.started_at != body.started_at
-        ):
+        if not row or row.expires_at <= utcnow() or not owns(row, body):
             raise ApiError(409, 40920, "主计时租约已失效，请查看当前设备状态")
         row.expires_at = utcnow() + timedelta(seconds=120)
         db.commit()
@@ -111,7 +146,7 @@ def heartbeat(body: LeaseInput, user=Depends(get_current_user), db=Depends(get_d
 
 
 @router.post("/release")
-def release(body: LeaseInput, user=Depends(get_current_user), db=Depends(get_db)):
+def release(body: MutationInput, user=Depends(get_current_user), db=Depends(get_db)):
     with account_write(db, user.id):
         row = db.scalar(
             select(TimerLease)
@@ -119,8 +154,8 @@ def release(body: LeaseInput, user=Depends(get_current_user), db=Depends(get_db)
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if row and row.session_id == body.session_id and row.device_id == body.device_id:
-            db.delete(row)
+        if row and owns(row, body):
+            row.expires_at = utcnow()
         db.commit()
         return ok()
 

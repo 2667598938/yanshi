@@ -397,6 +397,7 @@ export const useTimerStore = defineStore('timer', {
             pausedAt: null,
             paused: false,
           }
+          if (!guest) candidate.leaseClaimId = crypto.randomUUID()
           if (candidate.startedAt < 1767225600000) {
             this.startError = '本机时间异常，请联网校准后开始计时'
             return false
@@ -405,6 +406,7 @@ export const useTimerStore = defineStore('timer', {
             try {
               const lease = await timerApi.start({
                 session_id: candidate.id,
+                claim_id: candidate.leaseClaimId,
                 device_id: candidate.deviceId,
                 started_at: candidate.startedAt,
                 label: candidate.learningContent,
@@ -412,6 +414,7 @@ export const useTimerStore = defineStore('timer', {
               if (claim !== this.claimGeneration || owner !== useAuthStore().user?.id) return false
               this.remoteLease = lease
               candidate.onlineLease = true
+              candidate.leaseGeneration = lease?.generation
             } catch (e) {
               if (claim !== this.claimGeneration || owner !== useAuthStore().user?.id) return false
               if (e.status) {
@@ -568,7 +571,12 @@ export const useTimerStore = defineStore('timer', {
       }
       if (!guest && c.deviceId && useAuthStore().isLoggedIn) {
         await timerApi
-          .release({ session_id: c.id, device_id: c.deviceId, started_at: Math.trunc(c.startedAt) })
+          .release({
+            session_id: c.id,
+            device_id: c.deviceId,
+            started_at: Math.trunc(c.startedAt),
+            ...(c.leaseGeneration ? { generation: c.leaseGeneration } : {}),
+          })
           .catch(() => {})
       }
       if (!sameRun()) return saved
