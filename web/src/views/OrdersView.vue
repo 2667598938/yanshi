@@ -12,6 +12,7 @@ const { toast } = useToast()
 const loading = ref(true)
 const paymentOptions = ref(null)
 const orders = ref([])
+const readFailed = ref(false)
 const order = ref(null)
 const refundReason = ref('')
 const busy = ref(false)
@@ -48,6 +49,7 @@ const STATUS = {
 
 async function load() {
   loading.value = true
+  readFailed.value = false
   try {
     if (orderNo.value) {
       const [availability, selected] = await Promise.all([
@@ -60,6 +62,7 @@ async function load() {
       orders.value = await commerceApi.orders()
     }
   } catch (e) {
+    readFailed.value = true
     toast(e.message)
   } finally {
     loading.value = false
@@ -147,6 +150,10 @@ onMounted(load)
     <div class="page">
       <div v-if="loading" class="empty">读取订单中…</div>
 
+      <div v-else-if="readFailed" class="empty" role="status">
+        <p>订单读取失败，暂时无法确认记录。</p>
+        <button class="ghost" @click="load">重新读取</button>
+      </div>
       <template v-else-if="order">
         <div class="card order-card">
           <div class="row">
@@ -242,9 +249,12 @@ onMounted(load)
       </template>
 
       <template v-else>
+        <p v-if="orders.length" class="hint">
+          此处最多显示最近 50 笔非人工订单。更早的订单可从已保存的订单详情链接查看。
+        </p>
         <div v-if="!orders.length" class="empty">
           <CheckCircle2 :size="34" />
-          <p>还没有订单。会员与 Token 商品会在开放购买后显示在这里。</p>
+          <p>暂无非人工订单。人工订单请在人工订单列表查看。</p>
         </div>
         <button
           v-for="item in orders"
@@ -416,6 +426,59 @@ textarea {
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 :is(.order-card,.pay-card){border:1px solid var(--line);border-radius:16px;}.ub-r2 :is(.amount,.mono){font-variant-numeric:tabular-nums;}.ub-r2 .amount{letter-spacing:-.02em;}.ub-r2 .row{gap:10px;}.ub-r2 .order-row{padding-block:14px;gap:10px;}.ub-r2 :is(.order-title,.order-sub,.pay-link){overflow-wrap:anywhere;}.ub-r2 .order-right{flex-shrink:0;}.ub-r2 :is(.primary,.ghost){min-height:42px;}.ub-r2 .refund-item{border-radius:10px;}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 :is(.order-card, .pay-card) {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.ub-r2 :is(.amount, .mono) {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 .amount {
+  letter-spacing: -0.02em;
+}
+.ub-r2 .row {
+  gap: 10px;
+}
+.ub-r2 .order-row {
+  padding-block: 14px;
+  gap: 10px;
+}
+.ub-r2 :is(.order-title, .order-sub, .pay-link) {
+  overflow-wrap: anywhere;
+}
+.ub-r2 .order-right {
+  flex-shrink: 0;
+}
+.ub-r2 :is(.primary, .ghost) {
+  min-height: 42px;
+}
+.ub-r2 .refund-item {
+  border-radius: 10px;
+}
 </style>
