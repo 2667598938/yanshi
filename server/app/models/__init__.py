@@ -29,6 +29,7 @@ from .operations import (
     CommerceManualOrder,
     OperationContact,
 )
+from .owner import OwnerActionGrant, OwnerPrincipal, OwnerSession
 from .room import Room, RoomGoal, RoomJoinApply, RoomMember, RoomMessage, RoomPresence
 from .segments import UserSegment
 from .session import SessionFact, TimerLease
@@ -109,6 +110,9 @@ __all__ = [
     "Message",
     "Notice",
     "OfficialEvent",
+    "OwnerActionGrant",
+    "OwnerPrincipal",
+    "OwnerSession",
     "PaperScore",
     "Post",
     "QuickTaskSlot",

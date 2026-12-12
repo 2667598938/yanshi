@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     environment: str = "development"  # development | test | production
     database_url: str = "sqlite:///" + (BASE_DIR / "data" / "dev.sqlite").as_posix()
 
+    owner_session_preview: bool = False
+
+    @property
+    def owner_preview_available(self):
+        return self.owner_session_preview and self.environment in {"test", "development", "staging"}
+
     # JWT
     jwt_secret: str = ""
     jwt_issuer: str = "yanshi"
