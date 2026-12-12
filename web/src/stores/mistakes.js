@@ -13,23 +13,30 @@ function scheduleAt(stage, base = Date.now()) {
   return base + REVIEW_INTERVALS[Math.min(stage, REVIEW_INTERVALS.length - 1)] * 60000
 }
 
-// 旧版按「天」+ 日期字符串存复习计划，载入时迁移为毫秒时间戳与 8 节点阶段
-async function migrateRows(rows, scope) {
-  let changed = false
-  for (const row of rows) {
-    if (typeof row.nextReviewAt !== 'string') continue
-    const dueMs = new Date(`${row.nextReviewAt}T00:00:00`).getTime()
-    row.stage = row.mastered
-      ? REVIEW_INTERVALS.length
-      : OLD_TO_NEW_STAGE[Math.min(Math.max(row.stage || 0, 0), 5)]
-    row.nextReviewAt = row.mastered ? null : Number.isFinite(dueMs) ? dueMs : Date.now()
-    changed = true
+// 旧版按「天」+ 日期字符串存复习计划。常规读取不占写锁。
+async function loadRows(scope) {
+  const { mistakes, outbox, syncMeta } = scope.db
+  const rows = await mistakes.toArray()
+  if (!scope.isCurrent() || !rows.some((row) => typeof row.nextReviewAt === 'string')) return rows
+
+  return scope.db.transaction('rw', mistakes, outbox, syncMeta, async () => {
+    // 等待写锁时其他页面可能已复习、迁移或删除错题。
+    const current = await mistakes.toArray()
+    for (const row of current) {
+      if (typeof row.nextReviewAt !== 'string') continue
+      scope.assertCurrent()
+      const dueMs = new Date(`${row.nextReviewAt}T00:00:00`).getTime()
+      row.stage = row.mastered
+        ? REVIEW_INTERVALS.length
+        : OLD_TO_NEW_STAGE[Math.min(Math.max(row.stage || 0, 0), 5)]
+      row.nextReviewAt = row.mastered ? null : Number.isFinite(dueMs) ? dueMs : Date.now()
+      await mistakes.put(row)
+      scope.assertCurrent()
+      await enqueueRecord('mistakes', row)
+    }
     scope.assertCurrent()
-    await scope.db.mistakes.put(row)
-    scope.assertCurrent()
-    await enqueueRecord('mistakes', row)
-  }
-  return changed
+    return current
+  })
 }
 
 export const useMistakesStore = defineStore('mistakes', {
@@ -58,10 +65,7 @@ export const useMistakesStore = defineStore('mistakes', {
     async load(force = false) {
       const scope = localAccountScope()
       if (this.loaded && !force) return
-      const rows = await scope.db.mistakes.toArray()
-      if (!scope.isCurrent()) return
-      // 迁移持久化完成后再交给 Pinia，避免把响应式 Proxy 写入 IndexedDB。
-      await migrateRows(rows, scope)
+      const rows = await loadRows(scope)
       if (!scope.isCurrent()) return
       this.list = rows
       this.loaded = true
@@ -117,53 +121,74 @@ export const useMistakesStore = defineStore('mistakes', {
       this.list = this.list.filter((x) => x.id !== id)
     },
     // 复习：记住进入下一节点；需巩固回退上一节点（不再重置到 0）
-    async review(id, remembered = true) {
+    async review(id, remembered = true, displayed = null) {
       const scope = localAccountScope()
-      const m = this.list.find((x) => x.id === id)
-      if (!m) return
+      const m = displayed || this.list.find((x) => x.id === id)
+      if (!m || m.id !== id) return { advanced: false, reason: 'missing' }
       const now = Date.now()
-      // A due review advances at most once. Free practice remains available in
-      // the detail view; it cannot compress spaced repetition into eight taps.
-      if (m.mastered || (m.nextReviewAt && m.nextReviewAt > now)) return { advanced: false }
-      const history = [
-        ...(m.history || []),
-        {
-          date: todayKey(),
-          remembered,
-          at: now,
-          fromStage: m.stage,
-          intervalMinutes: REVIEW_INTERVALS[m.stage],
+      // Bind confirmation to the occurrence shown, then derive the write and
+      // its sync draft from the same durable snapshot, never from a stale tab.
+      const expected = [m.stage, m.nextReviewAt, m._rev, m.updatedAt]
+      let saved
+      let reason = 'missing'
+      await scope.db.transaction(
+        'rw',
+        scope.db.mistakes,
+        scope.db.outbox,
+        scope.db.syncMeta,
+        async () => {
+          scope.assertCurrent()
+          saved = await scope.db.mistakes.get(id)
+          if (!saved) return
+          if (saved.mastered) {
+            reason = 'completed'
+            return
+          }
+          if (
+            [saved.stage, saved.nextReviewAt, saved._rev, saved.updatedAt].some(
+              (v, i) => v !== expected[i],
+            )
+          ) {
+            reason = 'changed'
+            return
+          }
+          if (saved.nextReviewAt && saved.nextReviewAt > now) {
+            reason = 'not_due'
+            return
+          }
+          const fromStage = saved.stage || 0
+          const stage = remembered ? fromStage + 1 : Math.max(0, fromStage - 1)
+          const mastered = Number(stage >= REVIEW_INTERVALS.length)
+          saved = {
+            ...saved,
+            stage,
+            mastered,
+            nextReviewAt: mastered ? null : scheduleAt(stage, now),
+            history: [
+              ...(saved.history || []),
+              {
+                date: todayKey(),
+                remembered,
+                at: now,
+                fromStage,
+                intervalMinutes: REVIEW_INTERVALS[fromStage],
+              },
+            ],
+            updatedAt: now,
+          }
+          await scope.db.mistakes.put(saved)
+          scope.assertCurrent()
+          await enqueueRecord('mistakes', saved)
+          reason = 'advanced'
         },
-      ]
-      let stage = m.stage || 0
-      let mastered = 0
-      let nextReviewAt
-      if (remembered) {
-        stage = stage + 1
-        if (stage >= REVIEW_INTERVALS.length) {
-          mastered = 1
-          nextReviewAt = null
-        } else {
-          nextReviewAt = scheduleAt(stage, now)
-        }
-      } else {
-        stage = Math.max(0, stage - 1)
-        nextReviewAt = scheduleAt(stage, now)
-      }
-      const patch = toPlain({ stage, mastered, nextReviewAt, history })
-      let advanced = false
-      await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
-        const current = await db.mistakes.get(id)
-        if (!current || current.mastered || (current.nextReviewAt && current.nextReviewAt > now))
-          return
-        if (current.stage !== m.stage) return
-        await db.mistakes.update(id, patch)
-        await enqueueRecord('mistakes', { ...toPlain(m), ...patch })
-        advanced = true
-      })
+      )
       scope.assertCurrent()
-      if (advanced) Object.assign(m, patch)
-      return { advanced }
+      const index = this.list.findIndex((row) => row.id === id)
+      if (index >= 0) {
+        if (saved) this.list[index] = saved
+        else this.list.splice(index, 1)
+      }
+      return { advanced: reason === 'advanced', reason }
     },
     // 某日期新增错题数（仪表盘用）
     countByDateRange(startKey, endKey) {

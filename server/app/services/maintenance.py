@@ -77,6 +77,8 @@ def deliver_email_jobs(session_factory, settings, limit=20):
         ).all()
         db.commit()
     for job_id in ids:
+        # A long batch must not backdate the next job's lease to the initial scan.
+        claim_time = utcnow()
         lease = secrets.token_hex(16)
         with session_factory() as db:
             claimed = db.execute(
@@ -84,13 +86,13 @@ def deliver_email_jobs(session_factory, settings, limit=20):
                 .where(
                     EmailJob.id == job_id,
                     EmailJob.status.in_(["pending", "retry"]),
-                    EmailJob.next_attempt_at <= now,
+                    EmailJob.next_attempt_at <= claim_time,
                     EmailJob.attempts < 5,
                 )
                 .values(
                     status="sending",
                     lease_token=lease,
-                    locked_at=now,
+                    locked_at=claim_time,
                     attempts=EmailJob.attempts + 1,
                 )
             ).rowcount
@@ -133,17 +135,11 @@ def deliver_email_jobs(session_factory, settings, limit=20):
             db.commit()
 
 
-def refresh_model_catalogs(session_factory, settings, secret):
-    """每周领取一次目录刷新任务；失败保留旧目录，用户仍可24小时后按需拉取。"""
-    import asyncio
-    import hashlib
-    import json
-
+def mark_weekly_catalog_cycle(session_factory):
+    """Preserve the weekly checkpoint; legacy user credentials are metadata/delete only."""
     from sqlalchemy.exc import IntegrityError
 
-    from ..models import AIModelCache, Config, UserAIKey
-    from . import ai, ai_key
-    from .features import has_feature
+    from ..models import Config
 
     now = utcnow()
     with session_factory() as db:
@@ -172,45 +168,6 @@ def refresh_model_catalogs(session_factory, settings, secret):
         except IntegrityError:
             db.rollback()
             return
-        ids = db.scalars(select(UserAIKey.user_id).order_by(UserAIKey.user_id)).all()
-    for user_id in ids:
-        with session_factory() as db:
-            user, key = db.get(User, user_id), db.get(UserAIKey, user_id)
-            if not user or user.status != "active" or not key or not has_feature(db, user, "ai"):
-                continue
-            try:
-                plaintext = ai_key.decrypt(
-                    settings.ai_key_enc_secret or secret, key.key_cipher, str(user_id)
-                )
-                base = key.base_url or ai.resolve_base_url(key.provider)
-                from .outbound import validate_ai_base
-
-                validate_ai_base(settings, base)
-                cache_key = hashlib.sha256(
-                    f"{user_id}|{key.provider}|{base}|{plaintext}".encode()
-                ).hexdigest()
-                cached = db.get(AIModelCache, cache_key)
-                if cached and cached.fetched_at > now - timedelta(days=7):
-                    continue
-                items = asyncio.run(ai.fetch_models(base, plaintext, key.provider))
-                if not items:
-                    continue
-                if cached:
-                    cached.models_json, cached.fetched_at = json.dumps(items), now
-                    cached.details_json = json.dumps(getattr(items, "details", []))
-                else:
-                    db.add(
-                        AIModelCache(
-                            cache_key=cache_key,
-                            user_id=user_id,
-                            models_json=json.dumps(items),
-                            details_json=json.dumps(getattr(items, "details", [])),
-                            fetched_at=now,
-                        )
-                    )
-                db.commit()
-            except Exception:
-                db.rollback()  # Key或上游故障不能阻断邮件与其他用户的目录刷新。
 
 
 def run_maintenance(session_factory, settings, secret=None):
@@ -229,4 +186,4 @@ def run_maintenance(session_factory, settings, secret=None):
     enqueue_expiry_notifications(session_factory, settings)
     deliver_email_jobs(session_factory, settings)
     if secret:
-        refresh_model_catalogs(session_factory, settings, secret)
+        mark_weekly_catalog_cycle(session_factory)

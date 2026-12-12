@@ -60,8 +60,16 @@ function blank() {
 const form = ref(blank())
 const isEditing = computed(() => Boolean(editing.value))
 
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+let originalTimes = {}
 function toLocal(value) {
-  return value ? String(value).slice(0, 16) : ''
+  if (!value) return ''
+  // Legacy API values without an offset are stored UTC, not browser wall time.
+  const iso = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : value + 'Z'
+  const d = new Date(iso)
+  if (!Number.isFinite(d.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 function openCreate() {
@@ -72,10 +80,11 @@ function openCreate() {
 function openEdit(item) {
   editing.value = item.id
   form.value = {
-    ...item,
+    ...Object.fromEntries(Object.keys(blank()).map((key) => [key, item[key]])),
     starts_at: toLocal(item.starts_at),
     ends_at: toLocal(item.ends_at),
   }
+  originalTimes = { starts_at: form.value.starts_at, ends_at: form.value.ends_at }
 }
 
 function close() {
@@ -109,11 +118,20 @@ async function save() {
   const body = {
     ...form.value,
     sort_order: Number(form.value.sort_order || 0),
-    starts_at: form.value.starts_at ? new Date(form.value.starts_at).toISOString() : null,
-    ends_at: form.value.ends_at ? new Date(form.value.ends_at).toISOString() : null,
   }
   if (!body.placements?.length) body.placements = ['all']
   try {
+    for (const field of ['starts_at', 'ends_at']) {
+      if (isEditing.value && body[field] === originalTimes[field]) {
+        // PATCH omits unchanged instants, retaining server sub-minute precision.
+        delete body[field]
+      } else if (!body[field]) body[field] = null
+      else {
+        const instant = new Date(body[field]).toISOString()
+        if (toLocal(instant) !== body[field]) throw new Error('该时间在当前时区不存在，请重新选择')
+        body[field] = instant
+      }
+    }
     if (isEditing.value) {
       await adminCommerceApi.updateContact(editing.value, body)
     } else {
@@ -210,8 +228,12 @@ onMounted(load)
               <option value="vip">仅会员</option>
             </select>
           </label>
-          <label>生效时间<input v-model="form.starts_at" type="datetime-local" /></label>
-          <label>失效时间<input v-model="form.ends_at" type="datetime-local" /></label>
+          <label
+            >生效时间（{{ timeZone }}）<input v-model="form.starts_at" type="datetime-local"
+          /></label>
+          <label
+            >失效时间（{{ timeZone }}）<input v-model="form.ends_at" type="datetime-local"
+          /></label>
         </div>
         <label class="full">说明<textarea v-model="form.note" rows="2" maxlength="500" /></label>
         <div class="full">
@@ -473,6 +495,73 @@ textarea {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .form-card{padding:18px;}.ub-studio .qr-edit{gap:10px;flex-wrap:wrap;}.ub-studio .qr-preview,.ub-studio .qr-thumb{border:1px solid var(--line);border-radius:10px;}.ub-studio .item{border:1px solid var(--line);border-radius:13px;}.ub-studio .item-head,.ub-studio .item-actions,.ub-studio .form-actions{gap:8px;flex-wrap:wrap;}.ub-studio .item-line{overflow-wrap:anywhere;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .field-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .form-card {
+  padding: 18px;
+}
+.ub-studio .qr-edit {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ub-studio .qr-preview,
+.ub-studio .qr-thumb {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.ub-studio .item {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.ub-studio .item-head,
+.ub-studio .item-actions,
+.ub-studio .form-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .item-line {
+  overflow-wrap: anywhere;
+}
 </style>

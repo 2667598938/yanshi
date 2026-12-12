@@ -187,13 +187,24 @@ const isStopwatch = computed(() =>
 )
 const completion = ref(null)
 const pendingRun = ref(null)
-watch(() => timer.rest?.finished, (done, previous) => {
-  if (done && previous === false && !completion.value && document.visibilityState !== 'hidden' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
-    completion.value = { kind: 'rest', elapsed: timer.rest?.plannedSec || 0, sessionId: null }
-    clearTimeout(completionTimer)
-    completionTimer = setTimeout(() => { completion.value = null }, 3400)
-  }
-})
+watch(
+  () => timer.rest?.finished,
+  (done, previous) => {
+    if (
+      done &&
+      previous === false &&
+      !completion.value &&
+      document.visibilityState !== 'hidden' &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    ) {
+      completion.value = { kind: 'rest', elapsed: timer.rest?.plannedSec || 0, sessionId: null }
+      clearTimeout(completionTimer)
+      completionTimer = setTimeout(() => {
+        completion.value = null
+      }, 3400)
+    }
+  },
+)
 watch(
   () => timer.current,
   (current, previous) => {
@@ -202,11 +213,15 @@ watch(
   { flush: 'sync' },
 )
 const awaitingSave = computed(() => Boolean(timer.persisting && pendingRun.value))
-const completedVisual = computed(() => completion.value && settlementCopy({
-  mode: completion.value.kind,
-  outcome: 'completed',
-  actualSec: completion.value.elapsed,
-}))
+const completedVisual = computed(
+  () =>
+    completion.value &&
+    settlementCopy({
+      mode: completion.value.kind,
+      outcome: 'completed',
+      actualSec: completion.value.elapsed,
+    }),
+)
 const objectKind = computed(() => {
   if (completion.value) return completion.value.kind
   const current = awaitingSave.value ? pendingRun.value : timer.current
@@ -535,10 +550,15 @@ function openCustomPlan() {
           <span
             >{{ currentSubject?.name
             }}<template v-if="currentActivity"> · {{ currentActivity.name }}</template> ·
-            {{ completion ? completedVisual.title : awaitingSave ? '正在保存记录' : phaseText }}</span
+            {{
+              completion ? completedVisual.title : awaitingSave ? '正在保存记录' : phaseText
+            }}</span
           >
         </div>
-        <FocusRecordSync v-if="!timer.current && !sheet && timer.lastFinished?.session?.id" :session-id="timer.lastFinished.session.id" />
+        <FocusRecordSync
+          v-if="!timer.current && !sheet && timer.lastFinished?.session?.id"
+          :session-id="timer.lastFinished.session.id"
+        />
         <div v-if="mockPace" class="mock-pace" aria-live="polite">
           <strong v-if="mockUrgent">剩余时间不足 5 分钟。 </strong>{{ mockPace }}
         </div>
@@ -789,7 +809,7 @@ function openCustomPlan() {
             <span>今日分钟</span>
           </div>
           <div class="fs-item">
-            <b class="tnum">{{ timer.todaySessions.length }}</b>
+            <b class="tnum">{{ timer.todayEndedSessions.length }}</b>
             <span>今日次数</span>
           </div>
           <div class="fs-item">

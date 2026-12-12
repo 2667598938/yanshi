@@ -409,7 +409,7 @@ def test_review_empty_day_tool_result_fed_to_model_and_no_invented_numbers(
         [[tool_call("c1", "today_summary", {})]],
         final="今天没有专注记录，也没有到期错题；数据不足，无法总结时长。",
     )
-    assert data["reply"] == "今天没有专注记录，也没有到期错题；数据不足，无法总结时长。"
+    assert data["reply"] == "本次读取的今日已同步汇总没有可复盘的数据；这不代表你没有学习。"
     tool_messages = [m for m in captured[1]["messages"] if m.get("role") == "tool"]
     assert json.loads(tool_messages[0]["content"])["focus_seconds"] == 0
     assert json.loads(tool_messages[0]["content"])["subject_seconds"] == {}
@@ -460,7 +460,7 @@ def test_review_model_answering_without_tool_is_prompted_to_call_it(client, frie
     assert result.status_code == 200, result.text
     data = result.json()["data"]
     # 编造的 120 分钟回答绝不能成为终答
-    assert data["reply"] == "今天没有专注记录，无法总结时长。"
+    assert data["reply"] == "本次读取的今日已同步汇总没有可复盘的数据；这不代表你没有学习。"
     assert "120" not in data["reply"]
     assert [t["name"] for t in data["tools"]] == ["today_summary"]
     # 编造文本也没有留在后续轮次的对话里
@@ -532,4 +532,52 @@ def test_today_summary_invalid_args_recorded_as_failed_tool_call(client, friend,
     assert data["tools"] == [
         {"name": "today_summary", "arguments": {"days": 7}, "status": "failed"}
     ]
-    assert data["reply"] == "参数不对，请重试。"
+    assert data["reply"] == "未取得可用的今日学习汇总，无法确认你的学习时长或完成情况。"
+
+
+@pytest.mark.parametrize("kind", ["omitted", "invalid", "empty", "incompatible", "unavailable"])
+def test_review_does_not_publish_ungrounded_model_text(client, friend, monkeypatch, kind):
+    invented = "这一天学习了七小时。"
+    calls = [] if kind == "omitted" else [[tool_call(
+        "c1", "today_summary", {"days": 7} if kind == "invalid" else {}
+    )]]
+    if kind == "incompatible":
+        monkeypatch.setattr(ai_agent, "today_summary", lambda *_: {"wrong_schema": True})
+    if kind == "unavailable":
+        def unavailable(*_):
+            raise ai_agent.ApiError(503, 50301, "无法取得汇总")
+        monkeypatch.setattr(ai_agent, "today_summary", unavailable)
+    cid, data, steps = chat_with_tools(client, friend, monkeypatch, calls, final=invented)
+    expected = (
+        "本次读取的今日已同步汇总没有可复盘的数据；这不代表你没有学习。"
+        if kind == "empty" else "未取得可用的今日学习汇总，无法确认你的学习时长或完成情况。"
+    )
+    assert data["reply"] == expected
+    assert len(steps) == (3 if kind == "omitted" else 2)
+    history = client.get(f"/api/v1/ai/conversations/{cid}", headers=friend).json()["data"]
+    assert invented not in json.dumps(history, ensure_ascii=False)
+    assert expected in json.dumps(history, ensure_ascii=False)
+
+
+def test_general_with_learning_tools_does_not_require_review(client, friend, monkeypatch):
+    _, data, steps = chat_with_tools(client, friend, monkeypatch, [], "写一个学习故事。", scene="general")
+    assert data["reply"] == "写一个学习故事。"
+    assert len(steps) == 1
+
+
+def test_review_tool_timeout_remains_explicit_failure(client, friend, monkeypatch):
+    authorize_test_model(monkeypatch, tools=True)
+    client.app.state.settings.ai_tools_enabled = True
+
+    async def timeout(*args):
+        raise TimeoutError
+
+    monkeypatch.setattr(ai_agent, "execute_tool", timeout)
+    steps = fake_model_step(monkeypatch, [[tool_call("c1", "today_summary", {})]])
+    result = client.post(
+        "/api/v1/ai/chat", headers=friend,
+        json={"content": "复盘", "scene": "review", "use_tools": True, "use_learning_records": True},
+    )
+    assert result.status_code == 504
+    assert "工具模式处理超时" in result.text
+    assert len(steps) == 1

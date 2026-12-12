@@ -8,14 +8,7 @@ import { authApi, publicApi } from '../../api'
 import { initSyncForUser } from '../../sync/engine'
 import MoreLoginDialog from '../../components/MoreLoginDialog.vue'
 import LoginBrandScene from '../../components/LoginBrandScene.vue'
-import {
-  Github,
-  Smartphone,
-  ArrowLeft,
-  ArrowUpRight,
-  Eye,
-  EyeOff,
-} from 'lucide-vue-next'
+import { Github, Smartphone, ArrowLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-vue-next'
 
 const WECHAT_PATH =
   'M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 0 1 .213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 0 0 .167-.054l1.903-1.114a.864.864 0 0 1 .717-.098 10.16 10.16 0 0 0 2.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178A1.17 1.17 0 0 1 4.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178 1.17 1.17 0 0 1-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 0 1 .598.082l1.584.926a.272.272 0 0 0 .14.047c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 0 1-.023-.156.49.49 0 0 1 .201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.03zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.969-.982z'
@@ -38,6 +31,7 @@ const info = ref('')
 const codeSending = ref(false)
 const passwordVisible = ref(false)
 const registrationOpen = ref(null)
+const qqRegistrationOnly = ref(false)
 const configError = ref(false)
 let alive = true
 const redirectTarget = computed(() =>
@@ -97,7 +91,7 @@ function chooseLoginMethod(label) {
   if (label === '邮箱密码') return usePasswordLogin()
   if (label === '邮箱验证码' && emailCodeAvailable.value) return useCodeLogin()
   const provider = availableProviders.value.find(
-    item => (item.id === 'phone' ? '手机号验证码' : item.label) === label,
+    (item) => (item.id === 'phone' ? '手机号验证码' : item.label) === label,
   )
   if (provider) return thirdParty(provider.id)
 }
@@ -201,7 +195,7 @@ async function sendCode(scene) {
   error.value = ''
   info.value = ''
   if (scene === 'register' && registrationOpen.value !== true) {
-    error.value = '注册暂未开放，请联系管理员创建账号'
+    error.value = '注册暂未开放，请等待开放注册'
     return
   }
   if (scene === 'reset' && !passwordResetAvailable.value) return
@@ -248,6 +242,7 @@ async function submit() {
           email: form.email.trim().toLowerCase(),
           code: form.code,
           accepted_terms: true,
+          document_set_id: legal.value?.document_set_id,
           remember: form.remember,
         })
       } else {
@@ -255,7 +250,7 @@ async function submit() {
       }
     } else if (mode.value === 'register') {
       if (registrationOpen.value !== true) {
-        error.value = '注册暂未开放，请联系管理员创建账号'
+        error.value = '注册暂未开放，请等待开放注册'
         return
       }
       if (!form.accepted) {
@@ -270,6 +265,7 @@ async function submit() {
         nickname: form.nickname.trim(),
         invite_code: form.invite_code.trim().toUpperCase(),
         accepted_terms: true,
+        document_set_id: legal.value?.document_set_id,
       })
     } else {
       if (!passwordResetAvailable.value) return
@@ -292,6 +288,11 @@ async function submit() {
     router.replace(redirectTarget.value)
   } catch (e) {
     error.value = e.message
+    if (e.code === 40972) {
+      form.accepted = false
+      legal.value = null
+      await loadLegal()
+    }
   } finally {
     loading.value = false
   }
@@ -301,7 +302,7 @@ function switchMode(m) {
   if (loading.value) return
   if (m === 'forgot' && !passwordResetAvailable.value) return
   if (m === 'register' && registrationOpen.value !== true) {
-    error.value = '注册暂未开放，请联系管理员创建账号'
+    error.value = '注册暂未开放，请等待开放注册'
     return
   }
   mode.value = m
@@ -356,10 +357,7 @@ const legalDialog = ref(null)
 const legal = ref(null)
 const legalBusy = ref(false)
 const legalTab = ref('terms')
-async function openLegal(tab) {
-  legalTab.value = tab
-  await nextTick()
-  if (!legalDialog.value?.open) legalDialog.value?.showModal()
+async function loadLegal() {
   if (legal.value || legalBusy.value) return
   legalBusy.value = true
   try {
@@ -369,6 +367,12 @@ async function openLegal(tab) {
   } finally {
     legalBusy.value = false
   }
+}
+async function openLegal(tab) {
+  legalTab.value = tab
+  await nextTick()
+  if (!legalDialog.value?.open) legalDialog.value?.showModal()
+  await loadLegal()
 }
 function closeLegal() {
   legalDialog.value?.close()
@@ -389,6 +393,7 @@ async function loadPublicConfig() {
   try {
     const cfg = await publicApi.config()
     if (!alive) return
+    qqRegistrationOnly.value = cfg.qq_email_registration_only === true
     passwordOnly.value = cfg.auth_password_only !== false
     emailCodeAvailable.value = !passwordOnly.value && cfg.email_code_available === true
     passwordResetAvailable.value = cfg.password_reset_available !== false
@@ -414,6 +419,7 @@ async function loadPublicConfig() {
   }
 }
 onMounted(async () => {
+  void loadLegal()
   await loadPublicConfig()
   if (route.query.oauth_ticket) {
     await finishOAuth(String(route.query.oauth_ticket))
@@ -516,7 +522,16 @@ function usePasswordLogin() {
                     required
                     :disabled="loading"
                     placeholder="请输入账号邮箱"
-                /></label>
+                    :aria-describedby="
+                      mode === 'register' && qqRegistrationOnly ? 'qq-registration-rule' : undefined
+                    "
+                  /><small
+                    v-if="mode === 'register' && qqRegistrationOnly"
+                    id="qq-registration-rule"
+                    class="field-hint"
+                    >注册请使用 QQ 邮箱（@qq.com）。</small
+                  ></label
+                >
                 <template v-if="mode === 'register'">
                   <label class="field" for="auth-nickname"
                     ><span>昵称</span
@@ -677,7 +692,7 @@ function usePasswordLogin() {
                   id="auth-agree"
                   v-model="form.accepted"
                   type="checkbox"
-                  :disabled="loading"
+                  :disabled="loading || !legal?.document_set_id"
                 />
                 <div>
                   <label for="auth-agree">{{
@@ -693,6 +708,12 @@ function usePasswordLogin() {
                   </button>
                 </div>
               </div>
+              <small v-if="showAgree && legal?.document_set_id"
+                >协议版本 {{ legal.version }} · {{ legal.document_set_id.slice(0, 12) }}</small
+              >
+              <button v-else-if="showAgree && !legalBusy" type="button" @click="loadLegal">
+                重试读取协议版本
+              </button>
               <label v-if="mode === 'login'" class="remember-row">
                 <input
                   id="auth-remember"
@@ -739,7 +760,7 @@ function usePasswordLogin() {
             >
 
             <p v-if="registrationOpen === false" class="admission-note">
-              注册暂未开放，新账号请联系管理员创建。
+              注册暂未开放，请等待开放注册。
             </p>
             <p v-else-if="configError" class="admission-note">
               暂时无法确认登录方式与注册状态。已有账号仍可用邮箱密码登录。<button
@@ -753,6 +774,11 @@ function usePasswordLogin() {
             <p v-if="passwordOnly && !configLoading && !configError" class="admission-note">
               内测期间仅支持账号密码登录。
             </p>
+            <div class="agree">
+              <router-link to="/disclaimer?doc=terms" target="_blank" rel="noopener"
+                >在新页查阅协议与版本</router-link
+              >
+            </div>
             <div v-if="passwordOnly" class="agree">
               <button type="button" class="legal-link" @click="openLegal('terms')">用户协议</button
               ><button type="button" class="legal-link" @click="openLegal('privacy')">
@@ -815,8 +841,11 @@ function usePasswordLogin() {
         <button type="button" autofocus @click="closeLegal">关闭</button>
       </div>
       <p v-if="legalBusy" class="modal-body" role="status">正在读取协议…</p>
-      <pre v-else-if="legal" class="modal-body" tabindex="0">{{ legal[legalTab] }}</pre>
-      <div v-else class="modal-body" role="status">
+      <small v-if="legal?.documents?.[legalTab]"
+        >版本 {{ legal.version }} · SHA-256 {{ legal.documents[legalTab].sha256 }}</small
+      >
+      <pre v-if="legal" class="modal-body" tabindex="0">{{ legal[legalTab] }}</pre>
+      <div v-else-if="!legalBusy" class="modal-body" role="status">
         暂时无法读取协议。<button type="button" class="text-button" @click="openLegal(legalTab)">
           重试
         </button>

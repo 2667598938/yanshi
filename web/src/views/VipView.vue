@@ -79,8 +79,9 @@ const untilText = computed(() => (status.value?.vip_until ? fmtDate(status.value
 const benefits = [
   {
     icon: Sparkles,
-    title: 'AI 问答权限',
-    sub: '免费每天少量次数，VIP 包月有效期内不限量，可查看当日用量',
+    title: 'AI 问答使用说明',
+    conditional: true,
+    sub: '请到 AI 页面查看当前账号的可用模型和额度。开通会员不会自动解锁所有模型或取消用量限制。',
   },
   { icon: ShieldCheck, title: '功能申请免审核', sub: '免人工审批，功能以站点开放状态为准' },
   { icon: Crown, title: 'VIP 专属标识', sub: '个人中心展示会员身份' },
@@ -238,7 +239,7 @@ onMounted(load)
             <div class="benefit-title">{{ b.title }}</div>
             <div class="benefit-sub">{{ b.sub }}</div>
           </div>
-          <Check :size="16" class="benefit-check" />
+          <Check v-if="!b.conditional" :size="16" class="benefit-check" />
         </div>
       </div>
 
@@ -498,6 +499,66 @@ onMounted(load)
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .vip-hero{border-radius:18px;border:1px solid var(--line);}.ub-r2 .vh-state{font-variant-numeric:tabular-nums;line-height:1.5;}.ub-r2 .vh-actions{flex-wrap:wrap;gap:8px;}.ub-r2 :is(.plan-card,.benefit-card){border:1px solid var(--line);border-radius:15px;}.ub-r2 .benefit-main{min-width:0;}.ub-r2 :is(.benefit-sub,.plan-perks){line-height:1.7;}.ub-r2 .buy-btn{min-height:44px;transition:box-shadow .2s;}.ub-r2 .coupon-picked{animation:ub-local-in .25s both;}.ub-r2 .coupon-input-row{gap:8px;flex-wrap:wrap;}.ub-r2 .plan-closed{line-height:1.6;}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .vip-hero {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+}
+.ub-r2 .vh-state {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.ub-r2 .vh-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-r2 :is(.plan-card, .benefit-card) {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-r2 .benefit-main {
+  min-width: 0;
+}
+.ub-r2 :is(.benefit-sub, .plan-perks) {
+  line-height: 1.7;
+}
+.ub-r2 .buy-btn {
+  min-height: 44px;
+  transition: box-shadow 0.2s;
+}
+.ub-r2 .coupon-picked {
+  animation: ub-local-in 0.25s both;
+}
+.ub-r2 .coupon-input-row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-r2 .plan-closed {
+  line-height: 1.6;
+}
 </style>

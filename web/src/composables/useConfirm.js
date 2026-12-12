@@ -13,6 +13,7 @@ import { reactive } from 'vue'
 
 export const confirmState = reactive({
   visible: false,
+  requestId: 0,
   // 'confirm' | 'input'
   kind: 'confirm',
   message: '',
@@ -31,6 +32,7 @@ const queue = []
 function pump() {
   if (current || !queue.length) return
   current = queue.shift()
+  confirmState.requestId++
   confirmState.kind = current.kind
   confirmState.message = current.message
   confirmState.inputValue = current.initialValue ?? ''

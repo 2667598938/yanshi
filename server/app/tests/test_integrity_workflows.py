@@ -296,3 +296,46 @@ def test_expired_timer_can_recover_but_old_device_cannot_release_new_lease(clien
     assert (
         client.get("/api/v1/timer/current", headers=h).json()["data"]["session_id"] == "recovered"
     )
+
+
+def test_lease_generation_fences_same_identity_and_legacy_without_leaking_claim(
+    client, monkeypatch
+):
+    from datetime import timedelta
+
+    from app.time import utcnow
+
+    h, now = headers(client), utcnow()
+    base = dict(session_id="same", device_id="desktop", started_at=record()["startedAt"])
+    url = "/api/v1/timer/"
+
+    def post(action, **extra):
+        return client.post(url + action, headers=h, json={**base, **extra})
+
+    # An active pre-upgrade client can still finish.
+    assert post("start").status_code == 200
+    assert client.put(url + "heartbeat", headers=h, json=base).status_code == 200
+    assert post("release").status_code == 200
+    assert client.get(url + "current", headers=h).json()["data"] is None
+
+    c1, c2 = str(uuid.uuid4()), str(uuid.uuid4())
+    g1 = post("start", claim_id=c1).json()["data"]["generation"]
+    assert post("start", claim_id=c1).json()["data"]["generation"] == g1
+    monkeypatch.setattr("app.routers.timer.utcnow", lambda: now + timedelta(seconds=130))
+    assert post("start", claim_id=c1).status_code == 409
+    assert post("start", claim_id=c2).status_code == 409
+    g2 = post("start", claim_id=c2, previous_generation=g1).json()["data"]["generation"]
+    assert g1 != g2
+    for claim in ({}, {"claim_id": c1}):
+        denied = post("start", **claim)
+        assert denied.status_code == 409 and g2 not in denied.text and c2 not in denied.text
+    for stale in ({}, {"generation": g1}):
+        assert client.put(url + "heartbeat", headers=h, json={**base, **stale}).status_code == 409
+        assert post("release", **stale).status_code == 200
+        current = client.get(url + "current", headers=h)
+        assert current.json()["data"]["session_id"] == "same" and g2 not in current.text
+    assert (
+        client.put(url + "heartbeat", headers=h, json={**base, "generation": g2}).status_code == 200
+    )
+    assert post("release", generation=g2).status_code == 200
+    assert client.get(url + "current", headers=h).json()["data"] is None

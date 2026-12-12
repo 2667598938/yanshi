@@ -198,3 +198,75 @@ def test_rejection_requires_reason_and_concurrent_review_only_once(client):
             )
         )
     assert sorted(results) == [200, 400]
+
+
+def test_each_job_lease_starts_at_claim_not_batch_scan(client, monkeypatch):
+    """An overlapping routine maintenance tick must leave a newly claimed job alone."""
+    from app.services import maintenance
+
+    _, member, _ = setup_user(client)
+    factory, settings = client.app.state.session_factory, client.app.state.settings
+    clock = [utcnow()]
+    with factory() as db:
+        user = db.get(User, member["id"])
+        for n in range(2):
+            create_message(db, user, "system", f"fixture-{n}", "", email=True, settings=settings)
+        db.commit()
+    clock[0] += timedelta(seconds=1)
+    monkeypatch.setattr(maintenance, "utcnow", lambda: clock[0])
+    calls = []
+
+    def local_sink(*unused):
+        calls.append(None)
+        if len(calls) == 1:
+            clock[0] += timedelta(minutes=4)
+        elif len(calls) == 2:
+            with factory() as db:
+                active = db.scalar(select(EmailJob).where(EmailJob.status == "sending"))
+                assert active.sent_at is None
+            maintenance.deliver_email_jobs(factory, settings)
+
+    monkeypatch.setattr(maintenance, "deliver", local_sink)
+    maintenance.deliver_email_jobs(factory, settings)
+    with factory() as db:
+        jobs = db.scalars(select(EmailJob).order_by(EmailJob.id)).all()
+        assert [(job.status, job.attempts) for job in jobs] == [("sent", 1), ("sent", 1)]
+    assert len(calls) == 2
+
+
+def test_ordinary_admin_grant_or_renew_cannot_convert_legacy(client):
+    from app.models import Audit
+
+    owner, member, _ = setup_user(client)
+    uid = member["id"]
+    path = f"/api/v1/admin/members/{uid}"
+    factory = client.app.state.session_factory
+    retain_until = utcnow() + timedelta(days=90)
+    def snapshot(db):
+        u = db.get(User, uid)
+        return (u.vip_permanent, u.vip_until, u.nickname,
+                db.query(Audit).filter_by(user_id=uid, action="admin.update_member").count(),
+                db.query(Message).filter_by(user_id=uid).count(), db.query(EmailJob).count())
+    with factory() as db:
+        u = db.get(User, uid)
+        u.vip_permanent, u.vip_until = True, retain_until
+        db.commit()
+        before = snapshot(db)
+    for action in ("grant", "renew"):
+        r = client.put(path, headers=owner, json={"vip_action": action, "vip_days": 30,
+                       "nickname": "不应部分保存", "note": "合成操作范围验收"})
+        assert r.status_code == 409 and "未变更" in r.json()["message"]
+        with factory() as db:
+            assert snapshot(db) == before
+    normal = make_member(client, owner, "standard@example.invalid", "普通会员")
+    path = f"/api/v1/admin/members/{normal['id']}"
+    for action in ("grant", "renew"):
+        result = client.put(path, headers=owner, json={"vip_action": action, "vip_days": 30,
+                            "note": "合成常规续费验收"})
+        assert result.status_code == 200 and not result.json()["data"]["vip_permanent"]
+        with factory() as db:
+            expiry = db.get(User, normal["id"]).vip_until
+        if action == "grant":
+            first = expiry
+        else:
+            assert expiry - first == timedelta(days=30)

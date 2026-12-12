@@ -141,6 +141,21 @@ it('会员中心展示月/季/年三档价格与邀请码开通说明', async ()
   wrapper.unmount()
 })
 
+it.each([false, true])('会员中心不以会员身份承诺无限AI（会员=%s）', async (isVip) => {
+  vipApi.status.mockResolvedValue({ is_vip: isVip, days_left: 10 })
+  aiApi.enabled.mockResolvedValue({ enabled: false, access: false })
+  aiApi.usage.mockResolvedValue({ remaining: 0, daily_limit: 5 })
+  const wrapper = await mountWithRouter(VipView, '/vip')
+  const row = wrapper.findAll('.benefit-row').find((item) => item.text().includes('AI 问答'))
+  expect(row.text()).not.toMatch(/不限量|无限|每天少量次数/)
+  expect(row.text()).toContain('AI 页面')
+  expect(row.text()).toContain('可用模型和额度')
+  expect(row.find('.benefit-check').exists()).toBe(false)
+  expect(wrapper.text()).toContain('VIP 专属标识')
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
 it('历史永久 VIP 不再暴露 P5 内部转期话术', async () => {
   vipApi.status.mockResolvedValue({
     is_vip: true,

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
 
@@ -19,10 +20,9 @@ def h(token):
 def friend(client, monkeypatch):
     admin = login(client, **ADMIN)
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "ai1@test.com", "nickname": "AI同学", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "ai1@test.com", "nickname": "AI同学", "password": "Friend2028"},
     )
     # 新基线：AI 需要 VIP 或审批授权；测试给该成员开通 VIP
     members = client.get("/api/v1/admin/members", headers=ah).json()["data"]

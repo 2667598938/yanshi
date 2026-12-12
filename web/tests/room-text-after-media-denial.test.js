@@ -114,7 +114,9 @@ it('留言已保存但刷新失败时仍显示回执，重试刷新不会重复�
   await flushPromises()
 
   expect(roomApi.postMessage).toHaveBeenCalledExactlyOnceWith(content, 4)
-  expect(wrapper.get('.sync-bar').text()).toContain('同步失败')
+  expect(wrapper.get('.sync-bar[role="status"] span').text()).toBe(
+    '刷新失败，成员状态和留言尚未更新。',
+  )
   expect(wrapper.findAll('.msg')).toHaveLength(1)
   expect(wrapper.get('.msg').text()).toContain(content)
   expect(wrapper.get('.msg').text()).not.toContain('发送中')
@@ -166,7 +168,9 @@ it('旧轮询返回且随后刷新失败时保留已确认留言，恢复后按�
   finishOldPoll(state)
   await flushPromises()
 
-  expect(wrapper.get('.sync-bar').text()).toContain('同步失败')
+  expect(wrapper.get('.sync-bar[role="status"] span').text()).toBe(
+    '刷新失败，成员状态和留言尚未更新。',
+  )
   expect(wrapper.findAll('.msg')).toHaveLength(1)
   expect(wrapper.get('.msg').text()).toContain(content)
 

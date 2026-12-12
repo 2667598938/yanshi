@@ -1,49 +1,286 @@
 /* R1: scoped HomeView visual layer, no business-state replacement. */
 .home-layout.unbound-home-r1 {
-  --uh-ink: #17263c; --uh-sub: #596b82; --uh-border: #dce5ef;
-  --uh-surface: #fff; --uh-soft: #edf4fd; --uh-blue: #2866ce;
-  display: flex; flex-direction: column; gap: 20px; max-width: 1400px;
-  width: 100%; margin-inline: auto; padding: clamp(16px, 2.6vw, 36px);
+  --uh-ink: #17263c;
+  --uh-sub: #596b82;
+  --uh-border: #dce5ef;
+  --uh-surface: #fff;
+  --uh-soft: #edf4fd;
+  --uh-blue: #2866ce;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1400px;
+  width: 100%;
+  margin-inline: auto;
+  padding: clamp(16px, 2.6vw, 36px);
   color: var(--uh-ink);
 }
-.unbound-home-r1 .home-greeting { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin:0; }
-.unbound-home-r1 .home-greeting h1 { font-size:clamp(25px,3vw,34px); font-weight:650; letter-spacing:-.04em; line-height:1.3; margin:0; color:var(--uh-ink); }
-.unbound-home-r1 .greeting-actions { display:flex; flex-wrap:wrap; gap:8px; }
-.unbound-home-r1 .greeting-actions :is(a,button) { min-height:44px; }
-.unbound-home-r1 .unbound-hero-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(238px, .36fr); gap:16px 20px; align-items:stretch; }
-.unbound-home-r1 .home-dream-school { grid-column:1; grid-row:1; min-width:0; margin:0; animation:uh-arrive .42s cubic-bezier(.16,1,.3,1) both; }
-.unbound-home-r1 .focus-card { grid-column:1; grid-row:2; display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:0; background:transparent; border:none; box-shadow:none; margin:0; }
-.unbound-home-r1 .start-focus { display:flex; align-items:center; justify-content:space-between; width:min(100%,326px); min-height:72px; gap:14px; padding:14px 20px; border-radius:14px; font-size:19px; font-weight:650; background:linear-gradient(115deg,#225cca,#367cea); color:white; box-shadow:0 8px 22px #2866ce27; transition:transform .24s cubic-bezier(.16,1,.3,1),box-shadow .24s; }
-.unbound-home-r1 .start-focus:hover { transform:translateY(-2px); box-shadow:0 12px 24px #2866ce35; }
-.unbound-home-r1 .start-focus:active { transform:scale(.98); }
-.unbound-home-r1 .start-focus svg:last-child { transition:transform .24s; }
-.unbound-home-r1 .start-focus:hover svg:last-child { transform:translateX(4px); }
-.unbound-home-r1 .exam-strip { grid-column:2; grid-row:1; display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:14px; padding:24px; background:var(--uh-surface); border:1px solid var(--uh-border); border-radius:20px; margin:0; min-width:0; box-shadow:0 8px 28px #18395407; }
-.unbound-home-r1 .exam-strip-link { display:flex; flex-direction:column; align-items:flex-start; gap:14px; color:var(--uh-sub); font-size:15px; text-decoration:none; }
-.unbound-home-r1 .exam-strip-link > span:first-child { display:block; line-height:1.5; }
-.unbound-home-r1 .exam-strip-link strong { display:inline-block; color:var(--uh-ink); font-size:clamp(44px,5.2vw,64px); line-height:1.08; font-weight:650; letter-spacing:-.045em; font-variant-numeric:tabular-nums; }
-.unbound-home-r1 .exam-strip-link > svg { display:none; }
-.unbound-home-r1 .exam-strip-link .exam-date { font-size:13px; color:var(--uh-sub); }
-.unbound-home-r1 :is(.exam-edit-btn,.exam-save-btn,.exam-date-input) { width:100%; min-height:44px; min-width:0; }
-.unbound-home-r1 .unbound-hero-grid:not(:has(.home-dream-school)) .focus-card {grid-row:1;align-content:center;}
-.unbound-home-r1 .today-card { background:var(--uh-surface); color:var(--uh-ink); border:1px solid var(--uh-border); border-radius:18px; padding:22px; margin:0; }
-.unbound-home-r1 .today-overview { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; }
-.unbound-home-r1 .today-overview > * { min-width:0; color:var(--uh-sub); }
-.unbound-home-r1 .today-overview strong { font-size:clamp(24px,3vw,32px); font-weight:650; color:var(--uh-ink); font-variant-numeric:tabular-nums; }
-.unbound-home-r1 .goal-card { margin-top:18px; }
-.unbound-home-r1 .goal-track { background:var(--uh-soft); border-radius:999px; overflow:hidden; }
-.unbound-home-r1 .goal-track > span { background:linear-gradient(90deg,#2866ce,#6ca6f5); transition:width .65s cubic-bezier(.16,1,.3,1); border-radius:inherit; }
-.unbound-home-r1 .home-more { border-radius:16px; background:var(--uh-surface); border:1px solid var(--uh-border); }
-.unbound-home-r1 .home-more[open] .home-more-content { animation:uh-arrive .3s cubic-bezier(.16,1,.3,1) both; }
-.unbound-home-r1 .home-shortcuts a { min-height:44px; border-radius:12px; }
-@keyframes uh-arrive { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
-@media(max-width:1000px){ .unbound-home-r1 .unbound-hero-grid { grid-template-columns:minmax(0,1fr) minmax(190px,.4fr); gap:14px; } .unbound-home-r1 .exam-strip { padding:18px; } }
-@media(max-width:720px){ .unbound-home-r1 .unbound-hero-grid { grid-template-columns:minmax(0,1fr); } .unbound-home-r1 .home-dream-school,.unbound-home-r1 .focus-card,.unbound-home-r1 .exam-strip { grid-column:1; grid-row:auto; } .unbound-home-r1 .unbound-hero-grid:not(:has(.home-dream-school)) .focus-card {grid-row:auto;} .unbound-home-r1 .start-focus { width:100%; min-height:58px; } .unbound-home-r1 .exam-strip-link { gap:7px; } .unbound-home-r1 .today-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(prefers-color-scheme:dark){ .home-layout.unbound-home-r1 { --uh-ink:#edf4ff;--uh-sub:#aebed4;--uh-border:#33445b;--uh-surface:#172338;--uh-soft:#253951;--uh-blue:#8bb7ff; } }
+.unbound-home-r1 .home-greeting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+}
+.unbound-home-r1 .home-greeting h1 {
+  font-size: clamp(25px, 3vw, 34px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.3;
+  margin: 0;
+  color: var(--uh-ink);
+}
+.unbound-home-r1 .greeting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.unbound-home-r1 .greeting-actions :is(a, button) {
+  min-height: 44px;
+}
+.unbound-home-r1 .unbound-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(238px, 0.36fr);
+  gap: 16px 20px;
+  align-items: stretch;
+}
+.unbound-home-r1 .home-dream-school {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  margin: 0;
+  animation: uh-arrive 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.unbound-home-r1 .focus-card {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+}
+.unbound-home-r1 .start-focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 326px);
+  min-height: 72px;
+  gap: 14px;
+  padding: 14px 20px;
+  border-radius: 14px;
+  font-size: 19px;
+  font-weight: 650;
+  background: linear-gradient(115deg, #225cca, #367cea);
+  color: white;
+  box-shadow: 0 8px 22px #2866ce27;
+  transition:
+    transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.24s;
+}
+.unbound-home-r1 .start-focus:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px #2866ce35;
+}
+.unbound-home-r1 .start-focus:active {
+  transform: scale(0.98);
+}
+.unbound-home-r1 .start-focus svg:last-child {
+  transition: transform 0.24s;
+}
+.unbound-home-r1 .start-focus:hover svg:last-child {
+  transform: translateX(4px);
+}
+.unbound-home-r1 .exam-strip {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: var(--uh-surface);
+  border: 1px solid var(--uh-border);
+  border-radius: 20px;
+  margin: 0;
+  min-width: 0;
+  box-shadow: 0 8px 28px #18395407;
+}
+.unbound-home-r1 .exam-strip-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  color: var(--uh-sub);
+  font-size: 15px;
+  text-decoration: none;
+}
+.unbound-home-r1 .exam-strip-link > span:first-child {
+  display: block;
+  line-height: 1.5;
+}
+.unbound-home-r1 .exam-strip-link strong {
+  display: inline-block;
+  color: var(--uh-ink);
+  font-size: clamp(44px, 5.2vw, 64px);
+  line-height: 1.08;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.unbound-home-r1 .exam-strip-link > svg {
+  display: none;
+}
+.unbound-home-r1 .exam-strip-link .exam-date {
+  font-size: 13px;
+  color: var(--uh-sub);
+}
+.unbound-home-r1 :is(.exam-edit-btn, .exam-save-btn, .exam-date-input) {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+}
+.unbound-home-r1 .unbound-hero-grid:not(:has(.home-dream-school)) .focus-card {
+  grid-row: 1;
+  align-content: center;
+}
+.unbound-home-r1 .today-card {
+  background: var(--uh-surface);
+  color: var(--uh-ink);
+  border: 1px solid var(--uh-border);
+  border-radius: 18px;
+  padding: 22px;
+  margin: 0;
+}
+.unbound-home-r1 .today-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.unbound-home-r1 .today-overview > * {
+  min-width: 0;
+  color: var(--uh-sub);
+}
+.unbound-home-r1 .today-overview strong {
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 650;
+  color: var(--uh-ink);
+  font-variant-numeric: tabular-nums;
+}
+.unbound-home-r1 .goal-card {
+  margin-top: 18px;
+}
+.unbound-home-r1 .goal-track {
+  background: var(--uh-soft);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.unbound-home-r1 .goal-track > span {
+  background: linear-gradient(90deg, #2866ce, #6ca6f5);
+  transition: width 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: inherit;
+}
+.unbound-home-r1 .home-more {
+  border-radius: 16px;
+  background: var(--uh-surface);
+  border: 1px solid var(--uh-border);
+}
+.unbound-home-r1 .home-more[open] .home-more-content {
+  animation: uh-arrive 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.unbound-home-r1 .home-shortcuts a {
+  min-height: 44px;
+  border-radius: 12px;
+}
+@keyframes uh-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 1000px) {
+  .unbound-home-r1 .unbound-hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 0.4fr);
+    gap: 14px;
+  }
+  .unbound-home-r1 .exam-strip {
+    padding: 18px;
+  }
+}
+@media (max-width: 720px) {
+  .unbound-home-r1 .unbound-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .unbound-home-r1 .home-dream-school,
+  .unbound-home-r1 .focus-card,
+  .unbound-home-r1 .exam-strip {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .unbound-home-r1 .unbound-hero-grid:not(:has(.home-dream-school)) .focus-card {
+    grid-row: auto;
+  }
+  .unbound-home-r1 .start-focus {
+    width: 100%;
+    min-height: 58px;
+  }
+  .unbound-home-r1 .exam-strip-link {
+    gap: 7px;
+  }
+  .unbound-home-r1 .today-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .home-layout.unbound-home-r1 {
+    background-color: var(--uh-surface);
+    --uh-ink: #edf4ff;
+    --uh-sub: #aebed4;
+    --uh-border: #33445b;
+    --uh-surface: #172338;
+    --uh-soft: #253951;
+    --uh-blue: #8bb7ff;
+  }
+}
 /* Explicit project theme must win over system preference when present. */
-:global([data-theme='dark']) .home-layout.unbound-home-r1 { --uh-ink:#edf4ff;--uh-sub:#aebed4;--uh-border:#33445b;--uh-surface:#172338;--uh-soft:#253951;--uh-blue:#8bb7ff; }
-:global([data-theme='light']) .home-layout.unbound-home-r1 { --uh-ink:#17263c;--uh-sub:#596b82;--uh-border:#dce5ef;--uh-surface:#fff;--uh-soft:#edf4fd;--uh-blue:#2866ce; }
-@media(prefers-reduced-motion:reduce){ .unbound-home-r1 *, .unbound-home-r1 *::before,.unbound-home-r1 *::after { animation:none!important; transition:none!important; } }
+:global([data-theme='dark']) .home-layout.unbound-home-r1 {
+  background-color: var(--uh-surface);
+  --uh-ink: #edf4ff;
+  --uh-sub: #aebed4;
+  --uh-border: #33445b;
+  --uh-surface: #172338;
+  --uh-soft: #253951;
+  --uh-blue: #8bb7ff;
+}
+:global([data-theme='light']) .home-layout.unbound-home-r1 {
+  background-color: transparent;
+  --uh-ink: #17263c;
+  --uh-sub: #596b82;
+  --uh-border: #dce5ef;
+  --uh-surface: #fff;
+  --uh-soft: #edf4fd;
+  --uh-blue: #2866ce;
+}
+@media (prefers-reduced-motion: reduce) {
+  .unbound-home-r1 *,
+  .unbound-home-r1 *::before,
+  .unbound-home-r1 *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 
 /* R1 current-main adaptation: keep the real today card and notice order. */
-.unbound-home-r1 .today-card .start-focus { width: 100%; }
+.unbound-home-r1 .today-card .start-focus {
+  width: 100%;
+}

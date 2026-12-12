@@ -1,5 +1,7 @@
 """帮助中心接口。"""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import select
 
@@ -167,8 +169,12 @@ def patch_category(
 
 
 @router.get("/admin/help/articles")
-def admin_articles(db=Depends(get_db), admin=Depends(get_admin)):
-    return ok(help.articles(db, admin=True))
+def admin_articles(
+    status: Literal["draft", "published"] | None = None,
+    offset: int = Query(default=0, ge=0),
+    db=Depends(get_db), admin=Depends(get_admin),
+):
+    return ok(help.articles(db, admin=True, status=status, offset=offset))
 
 
 @router.get("/admin/help/articles/{article_id}")

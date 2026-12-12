@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Clock, LifeBuoy, Send, Star } from 'lucide-vue-next'
 import { adminSupportApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
@@ -8,11 +8,20 @@ import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
+const route = useRoute()
 const { toast } = useToast()
 const loading = ref(true)
 const tickets = ref([])
 const ticket = ref(null)
-const filter = ref('')
+const filter = computed({
+  get: () => {
+    const status = route.query.status
+    return typeof status === 'string' && (status === 'unfinished' || Object.hasOwn(STATUS, status))
+      ? status
+      : ''
+  },
+  set: (status) => router.replace({ query: { ...route.query, status: status || undefined } }),
+})
 const assignee = ref('')
 const agents = ref([])
 const reply = ref('')
@@ -45,53 +54,95 @@ const CATEGORY = {
 const statusOptions = computed(() => Object.entries(STATUS))
 const ASSIGN_SOURCE = { auto: '自动派单', reply: '回复认领', manual: '人工分配' }
 
+let listRequest = 0
 async function load() {
+  const request = ++listRequest
   loading.value = true
   try {
-    tickets.value = await adminSupportApi.list(filter.value, assignee.value)
+    const result = await adminSupportApi.list(filter.value, assignee.value)
+    if (request === listRequest) tickets.value = result
   } catch (e) {
-    toast(e.message)
+    if (request === listRequest) {
+      tickets.value = []
+      toast(e.message)
+    }
   } finally {
-    loading.value = false
+    if (request === listRequest) loading.value = false
   }
 }
 
+// Drafts live only in this mounted administrator view, keyed by ticket.
+const drafts = new Map()
+let detailVersion = 0
+onBeforeUnmount(() => {
+  detailVersion++
+  drafts.clear()
+})
+function leave() {
+  detailVersion++
+  if (ticket.value)
+    drafts.set(ticket.value.ticket_no, {
+      reply: reply.value,
+      keys: [...replyKeys.value],
+      internal: internal.value,
+      follow: followNote.value,
+    })
+  ticket.value = null
+}
 async function open(item) {
+  const version = ++detailVersion,
+    no = item.ticket_no
   try {
-    ticket.value = await adminSupportApi.get(item.ticket_no)
+    const result = await adminSupportApi.get(no)
+    if (version !== detailVersion) return
+    if (result?.ticket_no !== no) throw new Error('工单详情不匹配')
+    const saved = drafts.get(no)
+    reply.value = saved?.reply || ''
+    replyKeys.value = [...(saved?.keys || [])]
+    internal.value = saved?.internal || false
+    followNote.value = saved?.follow || ''
+    ticket.value = result
   } catch (e) {
-    toast(e.message)
+    if (version === detailVersion) toast(e.message)
   }
 }
-
+function target() {
+  const no = ticket.value?.ticket_no,
+    version = detailVersion
+  return { no, active: () => no && ticket.value?.ticket_no === no && version === detailVersion }
+}
 async function send() {
-  const body = reply.value.trim()
-  if (!body || busy.value) return
+  const body = reply.value.trim(),
+    ctx = target(),
+    privateNote = internal.value
+  if (!ctx.no || !body || busy.value) return
   busy.value = true
   try {
-    ticket.value = await adminSupportApi.reply(
-      ticket.value.ticket_no,
-      body,
-      internal.value,
-      replyKeys.value,
-    )
+    const result = await adminSupportApi.reply(ctx.no, body, privateNote, [...replyKeys.value])
+    if (!ctx.active()) return
+    if (result?.ticket_no !== ctx.no) throw new Error('工单详情不匹配')
+    ticket.value = result
     reply.value = ''
     replyKeys.value = []
-    toast(internal.value ? '内部备注已保存' : '回复已发送')
+    toast(privateNote ? '内部备注已保存' : '回复已发送')
     await load()
   } catch (e) {
-    toast(e.message)
+    if (ctx.active()) toast(e.message)
   } finally {
     busy.value = false
   }
 }
-
 async function update(field, value) {
+  const ctx = target()
+  if (!ctx.no) return
   try {
-    ticket.value = await adminSupportApi.update(ticket.value.ticket_no, { [field]: value })
+    const result = await adminSupportApi.update(ctx.no, { [field]: value })
+    if (!ctx.active()) return
+    if (result?.ticket_no !== ctx.no) throw new Error('工单详情不匹配')
+    ticket.value = result
     await load()
   } catch (e) {
-    toast(e.message)
+    if (ctx.active()) toast(e.message)
   }
 }
 
@@ -107,14 +158,18 @@ async function loadReport() {
   }
 }
 async function finishFollowUp() {
+  const ctx = target()
   if (!ticket.value || busy.value) return
   busy.value = true
   try {
-    ticket.value = await adminSupportApi.followUp(ticket.value.ticket_no, 'done', followNote.value)
+    const result = await adminSupportApi.followUp(ctx.no, 'done', followNote.value)
+    if (!ctx.active()) return
+    if (result?.ticket_no !== ctx.no) throw new Error('工单详情不匹配')
+    ticket.value = result
     followNote.value = ''
     toast('已记录回访')
   } catch (e) {
-    toast(e.message)
+    if (ctx.active()) toast(e.message)
   } finally {
     busy.value = false
   }
@@ -164,6 +219,7 @@ function fmtDate(value) {
   return value ? new Date(value).toLocaleString() : ''
 }
 
+watch(filter, load)
 onMounted(async () => {
   await Promise.all([load(), loadAgents(), loadShift()])
 })
@@ -224,10 +280,10 @@ onMounted(async () => {
           </div>
         </div>
       </div>
-      <div v-if="loading" class="empty">读取工单中…</div>
+      <div v-if="loading && !ticket" class="empty">读取工单中…</div>
 
       <template v-else-if="ticket">
-        <button class="link" @click="ticket = null">← 返回工单列表</button>
+        <button class="link" :disabled="busy" @click="leave">← 返回工单列表</button>
         <div class="card">
           <div v-if="ticket.sla" class="sla-row">
             <span :class="['sla-badge', { bad: ticket.sla.first_response_breached }]">
@@ -353,8 +409,9 @@ onMounted(async () => {
 
       <template v-else>
         <div class="filter">
-          <select v-model="filter" @change="load">
+          <select v-model="filter" aria-label="工单状态">
             <option value="">全部状态</option>
+            <option value="unfinished">未结束</option>
             <option v-for="[key, label] in statusOptions" :key="key" :value="key">
               {{ label }}
             </option>
@@ -778,6 +835,79 @@ button:disabled {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .report-table{overflow-x:auto;}.ub-studio .sla-summary{font-variant-numeric:tabular-nums;}.ub-studio .message{border:1px solid var(--line);border-radius:12px;padding:12px;}.ub-studio .message-body,.ub-studio .desc{line-height:1.75;overflow-wrap:anywhere;}.ub-studio .message-head,.ub-studio .controls,.ub-studio .filter{gap:8px;flex-wrap:wrap;}.ub-studio .ticket-row{padding-block:12px;}.ub-studio .reply{border-radius:12px;}.ub-studio .report-note{line-height:1.65;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .report-table {
+  overflow-x: auto;
+}
+.ub-studio .sla-summary {
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio .message {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.ub-studio .message-body,
+.ub-studio .desc {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.ub-studio .message-head,
+.ub-studio .controls,
+.ub-studio .filter {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .ticket-row {
+  padding-block: 12px;
+}
+.ub-studio .reply {
+  border-radius: 12px;
+}
+.ub-studio .report-note {
+  line-height: 1.65;
+}
 </style>

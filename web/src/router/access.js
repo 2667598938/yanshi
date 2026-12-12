@@ -4,7 +4,10 @@ import { shouldAutoShowOnboarding } from '../utils/onboarding'
 export const GUEST_TASK_PATH = '/guest/tasks'
 export const PUBLIC_PAGES = new Set(['/login', '/disclaimer', GUEST_TASK_PATH])
 
+export const isPublicRoute = (to) => to.name === 'not-found' || PUBLIC_PAGES.has(to.path)
+
 export function authorizeRoute(to, auth) {
+  if (to.name === 'not-found') return true
   const adminOnly = auth.isLoggedIn && (auth.isSuperAdmin ?? auth.isAdmin)
   if (adminOnly && to.path !== '/disclaimer' && !to.meta.requiresAdmin)
     return { path: '/admin', replace: true }

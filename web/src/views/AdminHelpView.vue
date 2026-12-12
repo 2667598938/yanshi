@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft,
   BookOpen,
@@ -20,7 +20,24 @@ import { useToast } from '../composables/useToast'
 
 const router = useRouter()
 const { toast } = useToast()
-const tab = ref('articles')
+const route = useRoute()
+const queue = computed(() =>
+  ['drafts', 'feedback-open'].includes(route.query.queue) ? route.query.queue : '',
+)
+const tab = ref(queue.value === 'feedback-open' ? 'feedback' : 'articles')
+const draftOffset = ref(0)
+function selectTab(next) {
+  if (queue.value) router.replace({ query: { ...route.query, queue: undefined } })
+  tab.value = next
+}
+function changeFeedbackStatus() {
+  if (queue.value === 'feedback-open' && feedbackFilter.value !== 'open') selectTab('feedback')
+  else loadFeedback(true)
+}
+async function pageDrafts(delta) {
+  draftOffset.value = Math.max(0, draftOffset.value + delta)
+  await load()
+}
 const loading = ref(true)
 const summary = ref(null)
 const categories = ref([])
@@ -74,13 +91,17 @@ const feedbackHasMore = computed(
   () => feedbackOffset.value + feedback.value.length < feedbackTotal.value,
 )
 
+let listRequest = 0
 async function load() {
+  const request = ++listRequest
   loading.value = true
   try {
     const [s, c, a, f] = await Promise.all([
       adminHelpApi.summary(),
       adminHelpApi.categories(),
-      adminHelpApi.articles(),
+      adminHelpApi.articles(
+        queue.value === 'drafts' ? { status: 'draft', offset: draftOffset.value } : {},
+      ),
       adminHelpApi.feedback({
         status: feedbackFilter.value,
         q: feedbackQuery.value,
@@ -89,6 +110,7 @@ async function load() {
         paged: true,
       }),
     ])
+    if (request !== listRequest) return
     summary.value = s
     categories.value = c
     articles.value = a
@@ -99,7 +121,7 @@ async function load() {
   } catch (e) {
     toast(e.message)
   } finally {
-    loading.value = false
+    if (request === listRequest) loading.value = false
   }
 }
 function openCreateArticle() {
@@ -364,6 +386,16 @@ async function handleFeedback(row, status) {
     toast(e.message)
   }
 }
+watch(queue, (next) => {
+  draftOffset.value = 0
+  if (next) {
+    tab.value = next === 'feedback-open' ? 'feedback' : 'articles'
+    feedbackFilter.value = 'open'
+    feedbackQuery.value = ''
+  }
+  selectedFeedback.value = []
+  load()
+})
 onMounted(load)
 </script>
 
@@ -410,22 +442,36 @@ onMounted(load)
       </div>
 
       <div class="tabs">
-        <button :class="{ active: tab === 'articles' }" @click="tab = 'articles'">
-          文章 {{ publishedCount }}/{{ articles.length }}
+        <button :class="{ active: tab === 'articles' }" @click="selectTab('articles')">
+          文章 {{ summary?.published ?? publishedCount }}/{{ summary?.articles ?? articles.length }}
         </button>
-        <button :class="{ active: tab === 'categories' }" @click="tab = 'categories'">
+        <button :class="{ active: tab === 'categories' }" @click="selectTab('categories')">
           分类 {{ categories.length }}
         </button>
-        <button :class="{ active: tab === 'feedback' }" @click="tab = 'feedback'">
+        <button :class="{ active: tab === 'feedback' }" @click="selectTab('feedback')">
           反馈 {{ summary?.feedback_open || 0 }}
         </button>
       </div>
 
       <div v-if="loading" class="empty">读取中…</div>
       <template v-else-if="tab === 'articles'">
+        <div v-if="queue === 'drafts'" class="feedback-toolbar">
+          <strong>文章草稿</strong
+          ><button class="ghost" @click="selectTab('articles')">查看全部文章</button>
+          <button v-if="draftOffset" class="ghost" @click="pageDrafts(-100)">上一页草稿</button>
+          <button
+            v-if="
+              draftOffset + articles.length < (summary?.articles || 0) - (summary?.published || 0)
+            "
+            class="ghost"
+            @click="pageDrafts(100)"
+          >
+            {{ '下一页草稿' }}
+          </button>
+        </div>
         <div v-if="!articles.length" class="empty">
           <BookOpen :size="28" />
-          <p>还没有文章</p>
+          <p>{{ queue === 'drafts' ? '没有待发布的草稿' : '还没有文章' }}</p>
         </div>
         <div v-else class="list">
           <article v-for="row in articles" :key="row.id" class="card">
@@ -475,7 +521,7 @@ onMounted(load)
 
       <template v-else>
         <div class="feedback-toolbar">
-          <select v-model="feedbackFilter" @change="loadFeedback(true)">
+          <select v-model="feedbackFilter" aria-label="反馈状态" @change="changeFeedbackStatus">
             <option value="open">待处理</option>
             <option value="handled">已处理</option>
             <option value="ignored">已忽略</option>
@@ -1140,6 +1186,72 @@ onMounted(load)
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .feedback-toolbar,.ub-studio .feedback-pagination,.ub-studio .bulk-bar{gap:8px;flex-wrap:wrap;}.ub-studio .feedback-search{min-width:0;}.ub-studio .summary,.ub-studio .feedback-result{line-height:1.65;overflow-wrap:anywhere;}.ub-studio .revision-row{padding-block:12px;gap:8px;}.ub-studio .image-item{border-radius:10px;}.ub-studio .tabs{gap:6px;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .field-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .feedback-toolbar,
+.ub-studio .feedback-pagination,
+.ub-studio .bulk-bar {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .feedback-search {
+  min-width: 0;
+}
+.ub-studio .summary,
+.ub-studio .feedback-result {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ub-studio .revision-row {
+  padding-block: 12px;
+  gap: 8px;
+}
+.ub-studio .image-item {
+  border-radius: 10px;
+}
+.ub-studio .tabs {
+  gap: 6px;
+}
 </style>

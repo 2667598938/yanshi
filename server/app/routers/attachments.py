@@ -122,33 +122,9 @@ def storage(request: Request, user: User = Depends(get_current_user), db=Depends
 
 
 @router.post("/reclaim")
-def reclaim(request: Request, user: User = Depends(get_current_user), db=Depends(get_db)):
-    rows = logic.orphan_attachments(db, user.id)
-    freed = 0
-    deleted = []
-    failures = []
-    for row in rows:
-        try:
-            storage = ImageStorage.for_attachment(request.app.state.settings, row)
-            storage.delete(row.object_key)
-        except ApiError:
-            failures.append(row.object_key)
-            continue
-        db.delete(row)
-        freed += int(row.size_bytes or 0)
-        deleted.append(row.object_key)
-    audit(
-        db, request, "image.reclaim", user_id=user.id, detail=f"{len(deleted)} items {freed} bytes"
-    )
-    db.commit()
-    return ok(
-        {
-            "deleted": len(deleted),
-            "freed_bytes": freed,
-            "failed": len(failures),
-            "grace_hours": logic.ORPHAN_GRACE_HOURS,
-        }
-    )
+def reclaim(_user: User = Depends(get_current_user)):
+    # Inventory cannot authorize destructive action. No client or environment override.
+    raise ApiError(503, 50301, "图片清理暂未开放，仍可查看空间用量。")
 
 
 @router.delete("")

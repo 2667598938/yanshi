@@ -24,6 +24,7 @@ from ..models import (
     SupportTicket,
     User,
 )
+from ..models.operations import CommerceManualOrder, OperationContact
 from ..time import utcnow
 from .schools import visible_schools
 
@@ -296,6 +297,36 @@ def referenced_keys(db, user_id):
     ).all():
         with contextlib.suppress(TypeError, ValueError):
             keys.update(key for key in json.loads(image_keys or "[]") if key)
+    # A submitted proof stays referenced in every order state, including closed
+    # history. Contact snapshots belong to buyers, not to the QR uploader.
+    candidates = set(
+        db.scalars(
+            select(Attachment.object_key).where(
+                Attachment.uploader_id == user_id, Attachment.deleted_at.is_(None)
+            )
+        )
+    ) - keys
+    if candidates:
+        # Disabled contacts may be enabled again. Do not infer their retention
+        # from visibility or assume the QR uploader was the purchaser.
+        keys.update(key for key in db.scalars(select(OperationContact.qr_key)) if key in candidates)
+        candidates.difference_update(keys)
+    if candidates:
+        # Cross-account snapshots can outlive the contact or its current image.
+        # Stream reference columns only, never notes, receipt bytes or identities.
+        refs = select(
+            CommerceManualOrder.proof_keys, CommerceManualOrder.contact_snapshot
+        ).execution_options(yield_per=256)
+        for proofs, contacts in db.execute(refs):
+            matched = {key for key in proofs or [] if isinstance(key, str) and key in candidates}
+            for contact in contacts or []:
+                key = contact.get("qr_key") if isinstance(contact, dict) else None
+                if isinstance(key, str) and key in candidates:
+                    matched.add(key)
+            keys.update(matched)
+            candidates.difference_update(matched)
+            if not candidates:
+                break
     return keys
 
 

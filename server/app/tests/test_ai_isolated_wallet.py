@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import UTC, datetime, timedelta, timezone
 from threading import Barrier
@@ -27,7 +28,7 @@ from app.models.ai import (
 )
 from app.schemas.ai import AIPlatformChatInput
 from app.seed import seed
-from app.services import ai_wallet
+from app.services import ai_providers, ai_wallet
 from app.services.ai_providers import Provider, ProviderError
 from app.services.security import hash_password
 from app.time import utcnow
@@ -124,6 +125,7 @@ def wallet(wallet_database, tmp_path, upstream):
             )
         )
         upstream[2]["finish_reason"] = "stop"
+        upstream[2]["reply_model"] = "fixture-chat"
         yield client, admin, member, other, uid, model_id, sessions
     app.state.engine.dispose()
 
@@ -241,7 +243,9 @@ def enable_free_ai(
         ({"aborted": True}, "canceled"),
     ],
 )
-def test_continue_history_uses_the_same_state_as_the_conversation_api(wallet, upstream, trace, state):
+def test_continue_history_uses_the_same_state_as_the_conversation_api(
+    wallet, upstream, trace, state
+):
     client, _, member, _, _, _, sessions = wallet
     enable_free_ai(wallet, token_limit=2000, budget_minor=20)
     path = "/api/v1/ai/conversations"
@@ -884,28 +888,44 @@ def test_wallet_replays_sanitized_provider_failure_without_debit(wallet, monkeyp
     assert len(calls) == 1
 
 
-def test_wallet_records_the_model_the_reply_names_without_refusing(wallet, upstream):
-    client, _, member, _, _, _, _ = wallet
+@pytest.mark.parametrize("identity", ["another-vendor-model", None])
+def test_wallet_unverified_model_never_delivers_or_debits(wallet, upstream, identity):
+    client, admin, member, _, _, _, _ = wallet
     grant(wallet, 500)
-    upstream[2]["reply_model"] = "another-vendor-model"
-    result = events(send(wallet, "mismatch"))[-1]
-    # The reply is delivered and charged as usual; the model the upstream named is kept on the receipt.
-    assert result["type"] == "done" and result["reply"] == "OK"
-    assert result["receipt"]["reason"] is None and result["receipt"]["debited_units"] == 13
-    assert result["receipt"]["served_model"] == "another-vendor-model"
-    assert balance(wallet)["available"] == 487 and balance(wallet)["reserved"] == 0
-    replay = events(send(wallet, "mismatch"))[-1]
-    assert replay["receipt"] == result["receipt"]
-    history = data(client.get(f"{AI}/conversations/{result['conversation_id']}", headers=member))[
-        "messages"
-    ]
-    assert [item["served_model"] for item in history if item["role"] == "assistant"] == [
-        "another-vendor-model"
-    ]
-    upstream[2]["reply_model"] = "fixture-chat-20260101"
-    result = events(send(wallet, "snapshot"))[-1]
-    assert result["type"] == "done" and result["receipt"]["served_model"] == "fixture-chat-20260101"
-    assert balance(wallet)["available"] == 474 and balance(wallet)["reserved"] == 0
+    upstream[2]["reply_model"] = identity
+    first = events(send(wallet, "identity"))
+    assert [e["type"] for e in first] == ["status", "error"]
+    stored = data(client.get(f"{AI}/conversations/{first[0]['conversation_id']}", headers=member))
+    assert [m["content"] for m in stored["messages"] if m["role"] == "assistant"] == [""]
+    receipt = first[-1]["receipt"]
+    assert receipt["reason"] == "model_unverified" and receipt["usage_verification"] == "pending"
+    assert receipt["debited_units"] == 0 and receipt["served_model"] == identity
+    assert balance(wallet)["available"] == 500 and balance(wallet)["reserved"] == 0
+    report = data(
+        client.get(f"{ADMIN}/wallet/reconciliation/runs/{receipt['run_id']}", headers=admin)
+    )
+    assert report["provider_usage_quality"] == "unknown" and report["supplier_cost_minor"] is None
+    assert events(send(wallet, "identity"))[-1]["receipt"] == receipt and len(upstream[0]) == 1
+
+
+def test_free_identity_conflict_holds_supplier_budget_until_statement(wallet, upstream):
+    *_, sessions = wallet
+    enable_free_ai(wallet)
+    upstream[2]["reply_model"] = "unrelated-model"
+    receipt = events(send(wallet, "held-identity"))[-1]["receipt"]
+    with sessions() as db:
+        hold = db.get(AIFreeReservation, receipt["run_id"])
+        assert hold.state == "awaiting_statement" and hold.actual_tokens is None
+        assert hold.token_ceiling > 0 and hold.provider_request_id
+
+
+@pytest.mark.parametrize("identity", ["fixture-chat", "fixture-chat-20260101"])
+def test_wallet_recognized_model_and_snapshot_still_settle(wallet, upstream, identity):
+    grant(wallet, 500)
+    upstream[2]["reply_model"] = identity
+    result = events(send(wallet, "recognized"))[-1]
+    assert result["type"] == "done" and result["receipt"]["served_model"] == identity
+    assert result["receipt"]["debited_units"] == 13
 
 
 def test_wallet_delivered_truncation_settles_verified_usage_and_survives_replay(wallet, upstream):
@@ -1064,14 +1084,18 @@ def test_user_chooses_among_open_models_and_each_debits_its_own_price(wallet, up
             json={"model_id": model_id, "content": "ok", **fields},
         )
 
+    upstream[2]["reply_model"] = "fixture-chat-priced"
     priced = events(post(member, priced_id, "priced"))[-1]["receipt"]
+    assert upstream[0][-1][2]["model"] == priced["served_model"] == "fixture-chat-priced"
     assert priced["debited_units"] == 2 * priced["input_tokens"]
     # 没有单独定价的模型按默认标准扣额度：输入与输出各 1 个单位。
+    upstream[2]["reply_model"] = "fixture-chat"
     plain_turn = events(post(member, first, "plain"))[-1]
     assert plain_turn["receipt"]["debited_units"] == (
         plain_turn["receipt"]["input_tokens"] + plain_turn["receipt"]["output_tokens"]
     )
     # 同一个对话里可以换用另一个模型。
+    upstream[2]["reply_model"] = "fixture-chat-priced"
     switched = events(
         post(member, priced_id, "switched", conversation_id=plain_turn["conversation_id"])
     )[-1]["receipt"]
@@ -1098,3 +1122,347 @@ def test_user_chooses_among_open_models_and_each_debits_its_own_price(wallet, up
         )
     )
     assert data(client.get(AI + "/catalog", headers=member))["default_model_id"] == priced_id
+
+
+def test_continuation_preserves_complete_turn_across_failed_history(wallet, upstream):
+    client, _, member, _, _, model, sessions = wallet
+    enable_free_ai(wallet, token_limit=3000, budget_minor=30)
+    cid = data(client.post(AI + "/conversations", headers=member, json={"title": "续聊"}))["id"]
+    with sessions.begin() as db:
+        for role, value, trace in [
+            ("user", "基准问题", {}),
+            ("assistant", "可信回答", {}),
+            *[
+                (role, f"{value}{i}", trace)
+                for i in range(5)
+                for role, value, trace in [
+                    ("user", "失败问题", {}),
+                    ("assistant", "残片", {"state": "failed"}),
+                ]
+            ],
+            ("user", "没有回复的问题", {}),
+        ]:
+            db.add(
+                AIMessage(
+                    conversation_id=cid, role=role, content=value, tool_trace=json.dumps(trace)
+                )
+            )
+    body = {"content": "继续", "conversation_id": cid}
+    q = data(client.post(AI + "/quotes", headers=member, json={"model_id": model, **body}))
+    receipt = events(send(wallet, "continue-once", quote_id=q["quote_id"], **body))[-1]["receipt"]
+    assert upstream[0][0][2]["messages"] == [
+        {"role": "user", "content": "基准问题"},
+        {"role": "assistant", "content": "可信回答"},
+        {"role": "user", "content": "继续"},
+    ]
+    assert (
+        events(send(wallet, "continue-once", quote_id=q["quote_id"], **body))[-1]["receipt"]
+        == receipt
+    )
+    assert len(upstream[0]) == 1
+
+
+def test_relay_preview_route_persists_partial_events_and_never_debits_wire_usage(
+    wallet, upstream, monkeypatch
+):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+
+    from pydantic import SecretStr
+
+    client, admin, member, _, uid, model_id, sessions = wallet
+    connection_id, _ = enable_free_ai(wallet, token_limit=10_000, budget_minor=50)
+    settings = client.app.state.settings
+    settings.ai_relay_preview_connection_id = connection_id
+    settings.ai_relay_preview_user_id = uid
+    settings.ai_relay_preview_api_key = SecretStr("fake-preview-key")
+    calls = []
+
+    test_tls_context = ai_providers.ssl.create_default_context()
+    monkeypatch.setattr(ai_providers.ssl, "create_default_context", lambda **_: test_tls_context)
+
+    class SimulatedNewAPI(BaseHTTPRequestHandler):
+        def do_POST(self):
+            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            calls.append((self.path, payload))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("X-Oneapi-Request-Id", "mock-newapi-req")
+            self.end_headers()
+
+            def emit(row):
+                body = json.dumps({"model": "fixture-chat", **row}, ensure_ascii=False)
+                self.wfile.write(("data: " + body + "\n\n").encode())
+                self.wfile.flush()
+
+            for word in ["研", "时", "好"]:
+                emit({"choices": [{"index": 0, "delta": {"content": word}, "finish_reason": None}]})
+                time.sleep(0.03)
+            emit({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
+            emit({"choices": [], "usage": {"prompt_tokens": 40, "completion_tokens": 2}})
+            self.wfile.write(b"data: [DONE]\n\n")
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), SimulatedNewAPI) as mock:
+        thread = Thread(target=mock.serve_forever, daemon=True)
+        thread.start()
+        try:
+            settings.ai_relay_preview_base_url = f"http://127.0.0.1:{mock.server_port}/v1"
+            quote = data(
+                client.post(
+                    AI + "/quotes",
+                    headers=member,
+                    json={"model_id": model_id, "content": "preview test"},
+                )
+            )
+            before = balance(wallet)
+            args = {"quote_id": quote["quote_id"]}
+            streamed = events(send(wallet, "preview", "preview test", **args))
+        finally:
+            mock.shutdown()
+            thread.join(timeout=3)
+    assert [row["type"] for row in streamed] == ["status", "delta", "delta", "delta", "done"]
+    assert [row["text"] for row in streamed[1:4]] == ["研", "时", "好"]
+    receipt = streamed[-1]["receipt"]
+    assert receipt["debited_units"] == 0
+    assert receipt["usage_verification"] == "pending"
+    assert receipt["input_tokens"] is None and receipt["output_tokens"] is None
+    report = data(
+        client.get(f"{ADMIN}/wallet/reconciliation/runs/{receipt['run_id']}", headers=admin)
+    )
+    member_receipt = data(client.get(f"{AI}/runs/{receipt['run_id']}/receipt", headers=member))
+    assert member_receipt == receipt
+    assert report["state"] == "succeeded"  # Answer delivery, not a supplier usage receipt.
+    assert report["provider_usage_quality"] == "unknown"
+    assert report["supplier_cost_minor"] is None and report["usage_verification"] == "pending"
+    assert balance(wallet) == before
+    assert events(send(wallet, "preview", "preview test", **args))[-1]["receipt"] == receipt
+    assert len(calls) == 1
+    path, payload = calls[0]
+    assert path == "/v1/chat/completions"
+    assert payload["model"] == "fixture-chat" and payload["max_tokens"] == 2000
+    assert payload["messages"] == [{"role": "user", "content": "preview test"}]
+    assert upstream[0] == []
+    with sessions() as db:
+        reservation = db.get(AIFreeReservation, receipt["run_id"])
+        assert reservation.provider_request_id == "mock-newapi-req"
+        assert reservation.state == "awaiting_statement" and reservation.actual_tokens is None
+
+
+def test_relay_preview_does_not_send_when_grant_revoked_before_worker(
+    wallet, upstream, monkeypatch
+):
+    from pydantic import SecretStr
+
+    from app.services import ai_relay_preview
+
+    client, admin, _, _, uid, model_id, _ = wallet
+    connection_id, _ = enable_free_ai(wallet, token_limit=10_000, budget_minor=50)
+    settings = client.app.state.settings
+    settings.ai_relay_preview_connection_id = connection_id
+    settings.ai_relay_preview_user_id = uid
+    settings.ai_relay_preview_base_url = "https://relay.example.test/v1"
+    settings.ai_relay_preview_api_key = SecretStr("fake-preview-key")
+    original = ai_wallet.claim_dispatch
+    reached = []
+
+    def claim(db, user_id, run_id, **kw):
+        data(
+            client.put(
+                f"{ADMIN}/models/{model_id}/grants/{uid}",
+                headers=admin,
+                json={"allowed": False},
+            )
+        )
+        reached.append(True)
+        return original(db, user_id, run_id, **kw)
+
+    def should_not_call(*args, **kwargs):
+        pytest.fail("revoked preview must not dispatch")
+
+    monkeypatch.setattr(ai_wallet, "claim_dispatch", claim)
+    monkeypatch.setattr(ai_relay_preview.RelayPreview, "stream_text", should_not_call)
+    receipt = events(send(wallet, "preview-revoked"))[-1]["receipt"]
+    assert reached == [True] and receipt["state"] == "interrupted"
+    assert receipt["debited_units"] == 0 and upstream[0] == []
+
+
+def test_long_cjk_quote_equals_dispatch_and_preserves_independent_history(wallet, upstream):
+    import hashlib
+
+    client, _, member, _, _, model_id, sessions = wallet
+    grant(wallet, 100000)
+    cid = data(
+        client.post(
+            AI + "/conversations", headers=member, json={"title": "复盘", "scene": "review"}
+        )
+    )["id"]
+    with sessions.begin() as db:
+        for role, content, trace in [
+            ("user", "上次问题", {}),
+            ("assistant", "有效答复", {}),
+            ("user", "失败问题", {}),
+            ("assistant", "无效残片", {"state": "failed"}),
+            ("user", "孤立问题", {}),
+        ]:
+            db.add(
+                AIMessage(
+                    conversation_id=cid, role=role, content=content, tool_trace=json.dumps(trace)
+                )
+            )
+    body = {"model_id": model_id, "scene": "review", "conversation_id": cid, "content": "研" * 8000}
+    oversized = {**body, "content": "研" * 8193}
+    assert client.post(AI + "/quotes", headers=member, json=oversized).status_code == 400
+    assert send(wallet, "oversize", **oversized).status_code == 400
+    assert not upstream[0]
+    quote = data(client.post(AI + "/quotes", headers=member, json=body))
+    terminal = events(send(wallet, "long", quote_id=quote["quote_id"], **body))[-1]["receipt"]
+    replay = events(send(wallet, "long", quote_id=quote["quote_id"], **body))[-1]["receipt"]
+    assert terminal == replay and len(upstream[0]) == 1
+    messages = upstream[0][0][2]["messages"]
+    assert [m["content"] for m in messages if m["role"] in ("user", "assistant")] == [
+        "上次问题",
+        "有效答复",
+        body["content"],
+    ]
+    with sessions() as db:
+        assert (
+            db.get(AIWalletQuote, quote["quote_id"]).context_hash
+            == hashlib.sha256(json.dumps(messages, ensure_ascii=False).encode()).hexdigest()
+        )
+
+
+@pytest.mark.parametrize(
+    ("scene", "required"), [("review", "学习复盘"), ("interview", "每轮只问一道题")]
+)
+def test_isolated_scene_quote_is_actual_dispatch_and_does_not_fetch_other_history(
+    wallet, upstream, scene, required
+):
+    import hashlib
+
+    client, _, member, other, _, model, sessions = wallet
+    grant(wallet, 100000)
+    path = AI + "/conversations"
+    foreign = data(client.post(path, headers=other, json={"scene": scene}))["id"]
+    own = data(client.post(path, headers=member, json={"scene": scene}))["id"]
+    with sessions.begin() as db:
+        for cid, role, value in [
+            (foreign, "user", "PRIVATE-FOREIGN"),
+            (foreign, "assistant", "SECRET-FOREIGN"),
+            (own, "user", "earlier"),
+            (own, "assistant", "complete"),
+        ]:
+            db.add(AIMessage(conversation_id=cid, role=role, content=value, tool_trace="{}"))
+    body = {"model_id": model, "scene": scene, "content": "研" * 8000, "conversation_id": own}
+    for invalid, code in [
+        ({**body, "scene": "future-scene"}, 400),
+        ({**body, "conversation_id": foreign}, 404),
+    ]:
+        assert client.post(AI + "/quotes", headers=member, json=invalid).status_code == code
+        assert send(wallet, "rejected", **invalid).status_code == code
+    assert not upstream[0]
+    q = data(client.post(AI + "/quotes", headers=member, json=body))
+    result = events(send(wallet, "scene-run", quote_id=q["quote_id"], **body))[-1]["receipt"]
+    assert (
+        events(send(wallet, "scene-run", quote_id=q["quote_id"], **body))[-1]["receipt"] == result
+    )
+    assert len(upstream[0]) == 1
+    wire = upstream[0][0][2]["messages"]
+    assert [m["role"] for m in wire] == ["system", "user", "assistant", "user"]
+    assert required in wire[0]["content"] and "learning-scene-v1" in wire[0]["content"]
+    assert [m["content"] for m in wire[1:]] == ["earlier", "complete", body["content"]]
+    assert "FOREIGN" not in str(wire)
+    with sessions() as db:
+        quote = db.get(AIWalletQuote, q["quote_id"])
+        assert quote.policy["scene_prompt_version"] == "learning-scene-v1"
+        assert (
+            quote.context_hash
+            == hashlib.sha256(json.dumps(wire, ensure_ascii=False).encode()).hexdigest()
+        )
+        assert quote.policy["input_max"] == sum(len(m["content"].encode()) for m in wire) + 3 * 128
+
+
+def test_wallet_scene_update_requires_fresh_quote_without_dispatch(wallet, upstream, monkeypatch):
+    from app.services import ai_scene_context
+
+    client, _, member, _, _, model, sessions = wallet
+    body = {"model_id": model, "scene": "interview", "content": "练习"}
+    quote = data(client.post(AI + "/quotes", headers=member, json=body))
+    monkeypatch.setattr(ai_scene_context, "SCENE_PROMPT_VERSION", "synthetic-next-version")
+    blocked = send(wallet, "unused", quote_id=quote["quote_id"], **body)
+    assert blocked.status_code == 409 and blocked.json()["code"] == 40923 and not upstream[0]
+    with sessions() as db:
+        assert db.get(AIWalletQuote, quote["quote_id"]).run_id is None
+        assert db.scalar(select(AIWalletRun.id)) is None
+
+
+def test_normal_completion_can_take_longer_than_catalog_budget(wallet, upstream):
+    # Real TLS fixture withholds headers beyond the 12s discovery/probe budget.
+    enable_free_ai(wallet)
+    seen, _, controls, *_ = upstream
+    controls.update(hold=True, hold_seconds=13)
+    result = events(send(wallet, "normal-slow-reply"))
+    assert result[-1]["type"] == "done", result[-1]
+    assert result[-1]["receipt"]["debited_units"] == 0
+    assert len(seen) == 1
+    assert events(send(wallet, "normal-slow-reply"))[-1]["type"] == "done"
+    assert len(seen) == 1
+
+
+def test_normal_completion_budget_expires_without_charge_or_retry(wallet, upstream, monkeypatch):
+    enable_free_ai(wallet)
+    seen, _, controls, *_ = upstream
+    monkeypatch.setattr(ai_providers, "_COMPLETION_TIMEOUT", 0.25)
+    controls.update(hold=True, hold_seconds=1)
+    result = events(send(wallet, "normal-expired"))[-1]
+    assert result["type"] == "error"
+    assert result["receipt"]["reason"] == "provider_timeout"
+    assert result["receipt"]["debited_units"] == 0
+    assert events(send(wallet, "normal-expired"))[-1]["type"] == "error"
+    assert len(seen) == 1
+
+
+def test_local_text_excerpt_reaches_synthetic_upstream_as_plain_user_content(wallet, upstream):
+    """The integrated wallet accepts the browser's bounded plain-text projection, not a file."""
+    client, _, member, _, _, model_id, _ = wallet
+    grant(wallet, 10000)
+    content = "请根据记录作答\n\n文件：sample.txt\n合成观测值：23"
+    body = {"model_id": model_id, "content": content}
+    quote = data(client.post(AI + "/quotes", headers=member, json=body))
+    terminal = events(send(wallet, "local-text-proof", quote_id=quote["quote_id"], **body))[-1]
+    assert terminal["type"] == "done"
+    assert len(upstream[0]) == 1
+    captured = upstream[0][0][2]["messages"][-1]
+    assert captured == {"role": "user", "content": content}
+
+
+def test_normal_queue_expiry_never_starts_supplier(wallet, upstream, monkeypatch):
+    """Advance only the synthetic queue clock, not the running supplier clock."""
+    from datetime import timedelta
+
+    import anyio
+
+    from app.services import ai_wallet_stream
+
+    grant(wallet, 500)
+    original_sync = anyio.to_thread.run_sync
+    real_now = ai_wallet.utcnow
+    waited = []
+
+    async def delay_worker(fn, *args, **kwargs):
+        # Only the ordinary stream's abandonable generation job; FastAPI also uses this pool.
+        if kwargs.get("abandon_on_cancel") is True and not waited:
+            waited.append(True)
+            monkeypatch.setattr(ai_wallet, "utcnow", lambda: real_now() + timedelta(seconds=61))
+        return await original_sync(fn, *args, **kwargs)
+
+    monkeypatch.setattr(ai_wallet_stream.anyio.to_thread, "run_sync", delay_worker)
+    first = events(send(wallet, "queue-expired"))[-1]
+    assert waited and not upstream[0]
+    assert first["type"] == "error" and first["receipt"]["reason"] == "expired"
+    assert first["receipt"]["debited_units"] == 0
+    assert balance(wallet)["reserved"] == 0
+    assert events(send(wallet, "queue-expired"))[-1]["receipt"] == first["receipt"]
+    assert not upstream[0]

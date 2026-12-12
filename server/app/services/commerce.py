@@ -56,6 +56,8 @@ def _config(db, key, default):
 
 def payment_mode(db, settings):
     mode = _config(db, "commerce_payment_mode", settings.commerce_payment_mode)
+    if settings.environment == "production" and mode not in {"manual", "disabled"}:
+        return "disabled"  # Do not silently convert an old online offer into a manual sale.
     return mode if mode in MODES else "manual"
 
 
@@ -319,6 +321,8 @@ def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
 
 
 def start_payment(db, settings, user, order_no, provider):
+    if settings.environment == "production":
+        raise ApiError(403, 40301, "当前阶段不开放在线支付")
     mode = payment_mode(db, settings)
     _assert_provider(db, settings, provider, mode)
     _write(db)
@@ -579,9 +583,10 @@ def pay_sandbox(db, settings, user, order_no):
 def handle_webhook(db, settings, provider, *, headers=None, raw_body="", params=None):
     """真实支付回调入口：验签、解密、金额核验后统一走 mark_paid。"""
     mode = payment_mode(db, settings)
-    if mode != provider:
+    historical = settings.environment == "production" and provider in REAL_PROVIDERS
+    if not historical and mode != provider:
         raise ApiError(503, 50301, "当前支付渠道未启用")
-    if not settings.commerce_online_enabled:
+    if not historical and not settings.commerce_online_enabled:
         raise ApiError(503, 50303, "在线支付总开关未开启，真实扣费保持关闭")
     try:
         adapter = payment_adapters.adapter_for(settings, provider)
@@ -591,6 +596,13 @@ def handle_webhook(db, settings, provider, *, headers=None, raw_body="", params=
             event = adapter.verify_webhook(params or {})
     except payment_adapters.PaymentError as exc:
         raise ApiError(400, 40001, str(exc)) from exc
+    if historical and not db.scalar(
+        select(CommercePayment.id)
+        .join(CommerceOrder, CommercePayment.order_id == CommerceOrder.id)
+        .where(CommercePayment.provider == provider, CommerceOrder.order_no == event.order_no)
+        .limit(1)
+    ):
+        raise ApiError(409, 40901, "无此渠道的历史支付尝试，请对账核查")
     if not event.paid:
         return {"received": True, "paid": False, "order_no": event.order_no}
     if not event.order_no:

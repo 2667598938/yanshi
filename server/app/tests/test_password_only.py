@@ -3,6 +3,7 @@
 from app.config import Settings
 from app.services.transient import digest
 from app.tests.conftest import login, read_latest_code
+from app.tests.member_fixtures import synthetic_member
 
 
 def test_default_policy_is_qq_email_code_password_and_registration():
@@ -29,7 +30,12 @@ def test_beta_blocks_all_other_login_paths_even_existing_codes(client):
         ("/auth/email-code", {"email": "new@test.com", "scene": "register"}),
         (
             "/auth/email-login",
-            {"email": "admin@test.com", "code": "123456", "accepted_terms": True},
+            {
+                "email": "admin@test.com",
+                "code": "123456",
+                "accepted_terms": True,
+                "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+            },
         ),
         (
             "/auth/register",
@@ -39,6 +45,7 @@ def test_beta_blocks_all_other_login_paths_even_existing_codes(client):
                 "nickname": "新同学",
                 "code": "123456",
                 "accepted_terms": True,
+                "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
             },
         ),
         ("/auth/phone/send-code", {"phone": "13800138000"}),
@@ -95,10 +102,9 @@ def test_qq_email_registration_password_and_code_login(client):
     settings.auth_email_domains = "qq.com"
     ah = {"Authorization": "Bearer " + login(client, "admin@test.com", "Admin2028")["access_token"]}
     client.put("/api/v1/admin/config", headers=ah, json={"registration_open": True})
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "qq-code@qq.com", "nickname": "验证码老用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "qq-code@qq.com", "nickname": "验证码老用户", "password": "Friend2028"},
     )
     email = "qq-new@qq.com"
     sent = client.post("/api/v1/auth/email-code", json={"email": email, "scene": "register"})
@@ -112,6 +118,7 @@ def test_qq_email_registration_password_and_code_login(client):
             "nickname": "QQ新同学",
             "code": code,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert registered.status_code == 200, registered.text
@@ -127,7 +134,12 @@ def test_qq_email_registration_password_and_code_login(client):
     code = read_latest_code(settings.mail_directory)
     code_login = client.post(
         "/api/v1/auth/email-login",
-        json={"email": "qq-code@qq.com", "code": code, "accepted_terms": True},
+        json={
+            "email": "qq-code@qq.com",
+            "code": code,
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
     )
     assert code_login.status_code == 200, code_login.text
     assert code_login.json()["data"]["user"]["email"] == "qq-code@qq.com"
@@ -137,3 +149,28 @@ def test_qq_email_registration_password_and_code_login(client):
     )
     assert rejected.status_code == 400
     assert "QQ 邮箱" in rejected.text
+
+
+def test_private_password_email_policy_matches_login_without_registration_changes(client):
+    settings = client.app.state.settings
+    settings.auth_password_only = True
+    for email, numeric, blocked in [
+        ("legacy@example.com", True, True),
+        ("alias@qq.com", True, True),
+        ("alias2@qq.com", False, False),
+        ("12345678@qq.com", True, False),
+    ]:
+        settings.environment = "test"
+        settings.auth_qq_numeric_only = numeric
+        synthetic_member(client, {"email": email, "nickname": "合成会员", "password": "Member2028"})
+        credentials = {"email": email, "password": "Member2028"}
+        auth = login(client, email, "Member2028")
+        headers = {"Authorization": "Bearer " + auth["access_token"]}
+        assert "password_email_policy_blocked" not in auth["user"]
+        assert client.get("/api/v1/auth/me", headers=headers).json()["data"]["password_email_policy_blocked"] is False
+        settings.environment = "production"  # policy variant of this isolated fixture only
+        own = client.get("/api/v1/auth/me", headers=headers).json()["data"]
+        assert own["password_email_policy_blocked"] is blocked
+        assert own["id"] == auth["user"]["id"]
+        assert client.get("/api/v1/config/public").json()["data"]["registration_open"] is False
+        assert client.post("/api/v1/auth/login", json=credentials).status_code == (400 if blocked else 200)

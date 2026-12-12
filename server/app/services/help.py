@@ -198,10 +198,14 @@ def patch_category(db, row, body):
     return category_payload(row)
 
 
-def articles(db, *, category=None, q="", featured=None, admin=False):
+def articles(db, *, category=None, q="", featured=None, admin=False, status=None, offset=0):
     query = select(HelpArticle)
     if not admin:
-        query = query.where(HelpArticle.status == "published")
+        query = query.join(HelpCategory, HelpCategory.id == HelpArticle.category_id).where(
+            HelpArticle.status == "published", HelpCategory.enabled == 1
+        )
+    elif status:
+        query = query.where(HelpArticle.status == status)
     if category:
         cat = db.scalar(select(HelpCategory).where(HelpCategory.slug == category))
         if not cat or (not admin and not cat.enabled):
@@ -228,7 +232,7 @@ def articles(db, *, category=None, q="", featured=None, admin=False):
             HelpArticle.featured.desc(),
             HelpArticle.sort_order,
             HelpArticle.id.desc(),
-        ).limit(100)
+        ).offset(offset).limit(100)
     ).all()
     return [article_payload(row) for row in rows]
 

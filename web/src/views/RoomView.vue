@@ -1,4 +1,5 @@
 <script setup>
+import RoomManageDialog from '../components/RoomManageDialog.vue'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -719,8 +720,8 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <template v-else>
-        <div v-if="loadError" class="sync-bar">
-          <span>同步失败：{{ loadError }}</span>
+        <div v-if="loadError" class="sync-bar" role="status">
+          <span>刷新失败，成员状态和留言尚未更新。</span>
           <button @click="retryLoad">重试</button>
         </div>
         <!-- 房间头卡 -->
@@ -746,7 +747,9 @@ onBeforeUnmount(() => {
           <div class="room-stat">
             <div>
               <div class="rs-num tnum">{{ onlineCount }}</div>
-              <div class="rs-label">在线（含暂离）</div>
+              <div class="rs-label">
+                {{ loadError ? '上次同步在线（含暂离）' : '在线（含暂离）' }}
+              </div>
             </div>
             <div class="rs-line"></div>
             <div>
@@ -942,10 +945,12 @@ onBeforeUnmount(() => {
                 <div class="seat-state">
                   <span
                     class="state-dot"
-                    :class="{ live: seat.online && seat.presence?.status === 'focusing' }"
+                    :class="{
+                      live: !loadError && seat.online && seat.presence?.status === 'focusing',
+                    }"
                     :style="{ background: presenceText(seat).color }"
                   ></span>
-                  {{ presenceText(seat).label }}
+                  {{ loadError ? '上次同步：' : '' }}{{ presenceText(seat).label }}
                 </div>
               </div>
               <div v-if="seat.today_sec != null" class="seat-min tnum">
@@ -1109,182 +1114,180 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 房主管理 -->
-    <div v-if="showManage" class="mask" @click.self="showManage = false">
-      <div class="sheet room-manage-sheet">
-        <div class="manage-content">
-          <div class="sheet-title">{{ isOwner ? '房间管理' : '房间设置' }}</div>
-          <p v-if="room?.code">房间码 {{ room.code }}</p>
-          <button
-            v-if="room?.code"
-            class="btn btn-outline btn-block"
-            aria-label="复制房间码"
-            @click="copyCode"
-          >
-            复制房间码
-          </button>
-          <button class="btn btn-outline btn-block mt8" @click="copyInvite">复制房间入口</button>
-          <button
-            v-if="!isOwner"
-            class="btn btn-danger btn-block mt16"
-            :disabled="leaving"
-            @click="leaveRoom"
-          >
-            退出房间并停止同步
-          </button>
-          <div v-if="isOwner" class="am-box">
-            <div class="am-head">
-              入房申请
-              <span v-if="applies.length" class="am-count">{{ applies.length }}</span>
-            </div>
-            <div v-if="!applies.length" class="am-empty">暂无待审申请</div>
-            <div v-for="a in applies" :key="a.id" class="am-row">
-              <div class="am-info">
-                <div class="am-name">
-                  {{ a.nickname }}<span class="am-time">{{ fmtTime(a.created_at) }}</span>
-                </div>
-                <div v-if="a.target_school" class="am-school">
-                  目标 {{ schoolName(a.target_school) }}
-                </div>
-                <div v-if="a.message" class="am-msg">{{ a.message }}</div>
+    <RoomManageDialog
+      v-if="showManage"
+      class="sheet room-manage-sheet"
+      :label="isOwner ? '房间管理' : '房间设置'"
+      :busy="manageSaving"
+      @dismiss="showManage = false"
+    >
+      <div class="manage-content">
+        <p v-if="room?.code">房间码 {{ room.code }}</p>
+        <button
+          v-if="room?.code"
+          class="btn btn-outline btn-block"
+          aria-label="复制房间码"
+          @click="copyCode"
+        >
+          复制房间码
+        </button>
+        <button class="btn btn-outline btn-block mt8" @click="copyInvite">复制房间入口</button>
+        <button
+          v-if="!isOwner"
+          class="btn btn-danger btn-block mt16"
+          :disabled="leaving"
+          @click="leaveRoom"
+        >
+          退出房间并停止同步
+        </button>
+        <div v-if="isOwner" class="am-box">
+          <div class="am-head">
+            入房申请
+            <span v-if="applies.length" class="am-count">{{ applies.length }}</span>
+          </div>
+          <div v-if="!applies.length" class="am-empty">暂无待审申请</div>
+          <div v-for="a in applies" :key="a.id" class="am-row">
+            <div class="am-info">
+              <div class="am-name">
+                {{ a.nickname }}<span class="am-time">{{ fmtTime(a.created_at) }}</span>
               </div>
-              <button
-                class="am-btn ok"
-                :disabled="applyBusyId === a.id"
-                @click="reviewApply(a, true)"
+              <div v-if="a.target_school" class="am-school">
+                目标 {{ schoolName(a.target_school) }}
+              </div>
+              <div v-if="a.message" class="am-msg">{{ a.message }}</div>
+            </div>
+            <button
+              class="am-btn ok"
+              :disabled="applyBusyId === a.id"
+              @click="reviewApply(a, true)"
+            >
+              通过
+            </button>
+            <button
+              class="am-btn no"
+              :disabled="applyBusyId === a.id"
+              @click="reviewApply(a, false)"
+            >
+              驳回
+            </button>
+          </div>
+        </div>
+        <template v-if="isOwner">
+          <div class="manage-members">
+            <h3>成员管理</h3>
+            <div
+              v-for="member in members.filter(
+                (row) => row.user_id !== auth.user?.id && row.role !== 'owner',
+              )"
+              :key="member.user_id"
+            >
+              <span>{{ member.nickname }}</span><button
+                class="btn btn-outline"
+                @click="kick(member)"
               >
-                通过
-              </button>
-              <button
-                class="am-btn no"
-                :disabled="applyBusyId === a.id"
-                @click="reviewApply(a, false)"
-              >
-                驳回
+                移出成员
               </button>
             </div>
           </div>
-          <template v-if="isOwner">
-            <div class="manage-members">
-              <h3>成员管理</h3>
-              <div
-                v-for="member in members.filter(
-                  (row) => row.user_id !== auth.user?.id && row.role !== 'owner',
-                )"
-                :key="member.user_id"
+          <label class="sf"
+            ><span>房间名</span>
+            <input v-model="manageForm.name" maxlength="20" />
+          </label>
+          <label class="sf"
+            ><span>简介</span>
+            <input v-model="manageForm.intro" maxlength="200" />
+          </label>
+          <label class="sf"
+            ><span>房间类型</span>
+            <select
+              v-model="manageForm.room_type"
+              aria-label="房间类型"
+              :disabled="manageSaving"
+              @change="changeManageType"
+            >
+              <option value="text_room">文字自习室</option>
+              <option value="av_room">音视频自习室</option>
+            </select>
+          </label>
+          <label v-if="manageForm.room_type === 'av_room'" class="sf"
+            ><span>音视频模式</span>
+            <select
+              v-model="manageForm.media_mode"
+              aria-label="音视频模式"
+              :disabled="manageSaving"
+              @change="changeMediaMode"
+            >
+              <option value="mesh">6 人 · Mesh（点对点）</option>
+              <option value="sfu" :disabled="!room?.sfu_available && room?.media_mode !== 'sfu'">
+                25 人 · SFU（LiveKit{{ room?.sfu_available ? '' : '，未部署' }}）
+              </option>
+            </select>
+          </label>
+          <label v-if="manageForm.room_type === 'text_room'" class="sf"
+            ><span>成员上限</span>
+            <select
+              v-model.number="manageForm.capacity"
+              aria-label="成员上限"
+              :disabled="manageSaving"
+            >
+              <option
+                v-if="![20, 50, 100].includes(manageForm.capacity)"
+                :value="manageForm.capacity"
+                disabled
               >
-                <span>{{ member.nickname }}</span><button
-                  class="btn btn-outline"
-                  @click="kick(member)"
-                >
-                  移出成员
-                </button>
-              </div>
+                {{ manageForm.capacity > 0 ? `当前 ${manageForm.capacity} 人` : '当前不限人数' }}
+              </option>
+              <option :value="20">20 人</option>
+              <option :value="50">50 人</option>
+              <option :value="100">100 人（VIP）</option>
+            </select>
+          </label>
+          <p v-if="manageForm.room_type === 'av_room'" class="manage-type-hint">
+            音视频自习室支持 6 人 Mesh 或 25 人 SFU（LiveKit）；需 VIP
+            或房间授权。开启摄像头、麦克风仍由每位成员自行选择。
+          </p>
+          <p v-if="manageForm.room_type === 'text_room'" class="manage-type-hint">
+            文字房 20 / 50 人免费；100 人为 VIP 高级功能。
+          </p>
+          <p v-if="manageForm.room_type !== room?.room_type" class="manage-type-hint">
+            切换保留房间码、成员和留言。{{
+              manageForm.room_type === 'text_room'
+                ? '切回文字房会关闭当前音视频连接。'
+                : `切换模式后容量为 ${manageForm.media_mode === 'sfu' ? 25 : 6} 人，超过容量时请先调整成员再保存。`
+            }}
+          </p>
+          <label class="sf"
+            ><span>可见性</span>
+            <div class="vis-row">
+              <button
+                :class="{ on: manageForm.visibility === 'public' }"
+                @click="manageForm.visibility = 'public'"
+              >
+                公开
+              </button>
+              <button
+                :class="{ on: manageForm.visibility === 'private' }"
+                @click="manageForm.visibility = 'private'"
+              >
+                私密（凭码）
+              </button>
             </div>
-            <label class="sf"
-              ><span>房间名</span>
-              <input v-model="manageForm.name" maxlength="20" />
-            </label>
-            <label class="sf"
-              ><span>简介</span>
-              <input v-model="manageForm.intro" maxlength="200" />
-            </label>
-            <label class="sf"
-              ><span>房间类型</span>
-              <select
-                v-model="manageForm.room_type"
-                aria-label="房间类型"
-                :disabled="manageSaving"
-                @change="changeManageType"
-              >
-                <option value="text_room">文字自习室</option>
-                <option value="av_room">音视频自习室</option>
-              </select>
-            </label>
-            <label v-if="manageForm.room_type === 'av_room'" class="sf"
-              ><span>音视频模式</span>
-              <select
-                v-model="manageForm.media_mode"
-                aria-label="音视频模式"
-                :disabled="manageSaving"
-                @change="changeMediaMode"
-              >
-                <option value="mesh">6 人 · Mesh（点对点）</option>
-                <option value="sfu" :disabled="!room?.sfu_available && room?.media_mode !== 'sfu'">
-                  25 人 · SFU（LiveKit{{ room?.sfu_available ? '' : '，未部署' }}）
-                </option>
-              </select>
-            </label>
-            <label v-if="manageForm.room_type === 'text_room'" class="sf"
-              ><span>成员上限</span>
-              <select
-                v-model.number="manageForm.capacity"
-                aria-label="成员上限"
-                :disabled="manageSaving"
-              >
-                <option
-                  v-if="![20, 50, 100].includes(manageForm.capacity)"
-                  :value="manageForm.capacity"
-                  disabled
-                >
-                  {{ manageForm.capacity > 0 ? `当前 ${manageForm.capacity} 人` : '当前不限人数' }}
-                </option>
-                <option :value="20">20 人</option>
-                <option :value="50">50 人</option>
-                <option :value="100">100 人（VIP）</option>
-              </select>
-            </label>
-            <p v-if="manageForm.room_type === 'av_room'" class="manage-type-hint">
-              音视频自习室支持 6 人 Mesh 或 25 人 SFU（LiveKit）；需 VIP
-              或房间授权。开启摄像头、麦克风仍由每位成员自行选择。
-            </p>
-            <p v-if="manageForm.room_type === 'text_room'" class="manage-type-hint">
-              文字房 20 / 50 人免费；100 人为 VIP 高级功能。
-            </p>
-            <p v-if="manageForm.room_type !== room?.room_type" class="manage-type-hint">
-              切换保留房间码、成员和留言。{{
-                manageForm.room_type === 'text_room'
-                  ? '切回文字房会关闭当前音视频连接。'
-                  : `切换模式后容量为 ${manageForm.media_mode === 'sfu' ? 25 : 6} 人，超过容量时请先调整成员再保存。`
-              }}
-            </p>
-            <label class="sf"
-              ><span>可见性</span>
-              <div class="vis-row">
-                <button
-                  :class="{ on: manageForm.visibility === 'public' }"
-                  @click="manageForm.visibility = 'public'"
-                >
-                  公开
-                </button>
-                <button
-                  :class="{ on: manageForm.visibility === 'private' }"
-                  @click="manageForm.visibility = 'private'"
-                >
-                  私密（凭码）
-                </button>
-              </div>
-            </label>
-            <button class="btn btn-outline btn-block mt8" @click="changeCode">更换房间码</button>
-            <button class="btn btn-danger btn-block mt8" :disabled="dissolving" @click="dissolve">
-              解散自习室
-            </button>
-          </template>
-        </div>
-        <div class="sheet-foot manage-footer">
-          <button
-            v-if="isOwner"
-            class="btn btn-primary"
-            :disabled="manageSaving"
-            @click="saveManage"
-          >
-            {{ manageSaving ? '保存中…' : '保存' }}
+          </label>
+          <button class="btn btn-outline btn-block mt8" @click="changeCode">更换房间码</button>
+          <button class="btn btn-danger btn-block mt8" :disabled="dissolving" @click="dissolve">
+            解散自习室
           </button>
-          <button class="btn btn-outline" :disabled="manageSaving" @click="showManage = false">
-            取消
-          </button>
-        </div>
+        </template>
       </div>
-    </div>
+      <div class="sheet-foot manage-footer">
+        <button v-if="isOwner" class="btn btn-primary" :disabled="manageSaving" @click="saveManage">
+          {{ manageSaving ? '保存中…' : '保存' }}
+        </button>
+        <button class="btn btn-outline" :disabled="manageSaving" @click="showManage = false">
+          取消
+        </button>
+      </div>
+    </RoomManageDialog>
 
     <!-- 目标弹层 -->
     <div v-if="showGoal" class="mask" @click.self="showGoal = false">
@@ -2507,6 +2510,90 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* R2: preserve existing business events, permissions and data. */
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}.ub-r2 :is(.btn,.primary,.ghost):active:not(:disabled){transform:scale(.98);}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .room-head{border:1px solid var(--line);border-radius:18px;}.ub-r2 .room-stat{font-variant-numeric:tabular-nums;}.ub-r2 .rs-num{font-weight:650;letter-spacing:-.04em;}.ub-r2 .seat-card{min-width:0;border-radius:14px;transition:background .25s,border-color .25s;}.ub-r2 .seat-card.me{border-color:var(--primary);}.ub-r2 .seat-name{overflow-wrap:anywhere;}.ub-r2 .state-dot{flex-shrink:0;}.ub-r2 .state-dot.live{animation:ub-presence 2.4s ease-out infinite;}@keyframes ub-presence{0%,100%{box-shadow:0 0 0 0 #269b8200}45%{box-shadow:0 0 0 5px #269b8220}}.ub-r2 .sharing-consent{border:1px solid var(--line);border-radius:13px;}.ub-r2 .room-focus-start{min-height:44px;}@media(max-width:520px){.ub-r2 .seat-grid{gap:7px;}.ub-r2 .seat-identity{min-width:0;}.ub-r2 .seat-card{padding-inline:8px;}}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 :is(.btn, .primary, .ghost):active:not(:disabled) {
+  transform: scale(0.98);
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .room-head {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.ub-r2 .room-stat {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 .rs-num {
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.ub-r2 .seat-card {
+  min-width: 0;
+  border-radius: 14px;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+.ub-r2 .seat-card.me {
+  border-color: var(--primary);
+}
+.ub-r2 .seat-name {
+  overflow-wrap: anywhere;
+}
+.ub-r2 .state-dot {
+  flex-shrink: 0;
+}
+.ub-r2 .state-dot.live {
+  animation: ub-presence 2.4s ease-out infinite;
+}
+@keyframes ub-presence {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 #269b8200;
+  }
+  45% {
+    box-shadow: 0 0 0 5px #269b8220;
+  }
+}
+.ub-r2 .sharing-consent {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.ub-r2 .room-focus-start {
+  min-height: 44px;
+}
+@media (max-width: 520px) {
+  .ub-r2 .seat-grid {
+    gap: 7px;
+  }
+  .ub-r2 .seat-identity {
+    min-width: 0;
+  }
+  .ub-r2 .seat-card {
+    padding-inline: 8px;
+  }
+}
 </style>

@@ -306,3 +306,47 @@ it('退出只保留一个确认和请求，取消或失败后可重试', async (
     wrapper.unmount()
   }
 })
+
+it('连续刷新失败标明房间数据尚未更新，自动恢复后保留留言草稿', async () => {
+  vi.useFakeTimers()
+  const data = {
+    room: { id: 1, capacity: 4, my_role: 'member', online_count: 2 },
+    joined: true,
+    members: [
+      { user_id: 1, nickname: '测试会员', seat: 1, online: true, presence: { status: 'focusing' } },
+    ],
+    messages: [],
+  }
+  roomApi.get
+    .mockReset()
+    .mockResolvedValueOnce(data)
+    .mockRejectedValueOnce(new Error('网络异常'))
+    .mockRejectedValueOnce(new Error('网络异常'))
+    .mockResolvedValue({ ...data, room: { ...data.room, online_count: 1 } })
+  const wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  try {
+    await flushPromises()
+    const draft = wrapper.get('.msg-input input')
+    await draft.setValue('尚未发出的提纲')
+    for (let i = 0; i < 2; i++) {
+      await vi.advanceTimersByTimeAsync(5000)
+      await flushPromises()
+      expect(wrapper.get('.sync-bar').text()).toContain('成员状态和留言尚未更新')
+      expect(wrapper.get('.rs-label').text()).toContain('上次同步')
+      expect(wrapper.get('.seat-state').text()).toContain('上次同步：专注中')
+      expect(wrapper.get('.seat-state .state-dot').classes()).not.toContain('live')
+      expect(draft.element.value).toBe('尚未发出的提纲')
+    }
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(wrapper.find('.sync-bar').exists()).toBe(false)
+    expect(wrapper.get('.seat-state').text()).not.toContain('上次同步')
+    expect(wrapper.get('.seat-state .state-dot').classes()).toContain('live')
+    expect(wrapper.get('.rs-num').text()).toBe('1')
+    expect(wrapper.get('.rs-label').text()).not.toContain('上次同步')
+    expect(draft.element.value).toBe('尚未发出的提纲')
+  } finally {
+    wrapper.unmount()
+    vi.useRealTimers()
+  }
+})

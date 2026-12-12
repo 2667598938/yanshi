@@ -30,6 +30,7 @@ from .routers import (
     notice,
     oauth,
     operations,
+    owner_session,
     phone,
     posts,
     public,
@@ -198,6 +199,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(resource_review.router)
     app.include_router(posts.router)
     app.include_router(inspirations.router)
+    if settings.owner_preview_available:
+        app.include_router(owner_session.router)
     app.include_router(admin.router)
     return app
 

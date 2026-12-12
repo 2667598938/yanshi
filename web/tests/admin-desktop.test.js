@@ -47,3 +47,33 @@ it('成员卡片列表可搜索与分页，账号操作仍使用同一个成员'
   await wrapper.get('.member-row button[title="会员调整"]').trigger('click')
   expect(wrapper.get('.sheet-title').text()).toContain('成员25')
 })
+
+it('待办先于统计，并保留真实零值和缺失值区别', async () => {
+  adminApi.overview.mockResolvedValue({ resource_pending: 0 })
+  wrapper = mount(AdminView, {
+    global: {
+      stubs: {
+        RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+        BlobImage: true,
+        CopyFallback: true,
+      },
+    },
+  })
+  await flushPromises()
+  expect(wrapper.get('.work-queue a[href="/admin/resources"]').text()).toContain('0')
+  expect(wrapper.get('.work-queue a[href="/admin/support?status=unfinished"]').text()).toContain(
+    '未提供',
+  )
+  expect(wrapper.get('.overview-fold').element.open).toBe(false)
+})
+
+it('概览被拒绝时不渲染管理待办或快捷入口', async () => {
+  adminApi.overview.mockRejectedValue(Object.assign(new Error('禁止访问'), { status: 403 }))
+  wrapper = mount(AdminView, {
+    global: { stubs: { RouterLink: true, BlobImage: true, CopyFallback: true } },
+  })
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toContain('无权')
+  expect(wrapper.find('.work-queue').exists()).toBe(false)
+  expect(wrapper.find('.admin-subnav').exists()).toBe(false)
+})

@@ -1,6 +1,7 @@
 """帮助中心：分类、文章、发布、检索、阅读量与反馈。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -12,10 +13,9 @@ def admin_headers(client):
 
 
 def member(client, ah, email):
-    created = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": email, "nickname": "帮助中心用户", "password": "Friend2028"},
+    created = synthetic_member(
+        client,
+        {"email": email, "nickname": "帮助中心用户", "password": "Friend2028"},
     )
     assert created.status_code == 200, created.text
     return h(login(client, email, "Friend2028")["access_token"])
@@ -104,6 +104,21 @@ def test_help_category_disable_hides_articles_and_search(client):
     assert client.get("/api/v1/help/articles?category=billing", headers=uh).json()["data"] == []
     assert client.get("/api/v1/help/articles/manual-order-payment", headers=uh).status_code == 404
 
+    active = client.post("/api/v1/admin/help/categories", headers=ah,
+                         json={"name": "示例分类", "slug": "active"}).json()["data"]
+    current = client.post("/api/v1/admin/help/articles", headers=ah, json={
+        "category_id": active["id"], "title": "付款示例", "slug": "active-guide",
+        "content": "仅为合成说明", "featured": True,
+    }).json()["data"]
+    assert client.post(f"/api/v1/admin/help/articles/{current['id']}/publish", headers=ah).status_code == 200
+    for params in ({}, {"q":"付款"}, {"featured":True}, {"category":"active"}):
+        rows = client.get("/api/v1/help/articles", headers=uh, params=params)
+        assert rows.status_code == 200
+        assert [r["slug"] for r in rows.json()["data"]] == ["active-guide"]
+    assert client.get("/api/v1/help/articles/active-guide", headers=uh).status_code == 200
+    admin_rows = client.get("/api/v1/admin/help/articles", headers=ah).json()["data"]
+    assert {r["slug"] for r in admin_rows} == {"active-guide", "manual-order-payment"}
+
 
 def test_help_admin_unpublished_article_not_visible(client):
     ah = admin_headers(client)
@@ -155,3 +170,19 @@ def test_help_invalid_slug_and_missing_category(client):
         json={"category_id": 999, "title": "无分类", "slug": "no-category", "content": "正文"},
     )
     assert missing.status_code == 400
+
+
+def test_admin_draft_queue_is_distinct_from_default_and_published(client):
+    ah = admin_headers(client)
+    category, first = seed(client, ah)
+    url = "/api/v1/admin/help/articles"
+    assert client.post(f"{url}/{first['id']}/publish", headers=ah).status_code == 200
+    for n in range(2):
+        result = client.post(url, headers=ah, json={"category_id": category["id"],
+            "title": f"待发布文章{n}", "slug": f"draft-{n}", "content": "本地合成草稿"})
+        assert result.status_code == 200, result.text
+    drafts = client.get(url, params={"status": "draft"}, headers=ah).json()["data"]
+    assert [a["status"] for a in drafts] == ["draft", "draft"]
+    assert [a["id"] for a in client.get(url, params={"status": "draft", "offset": 1},
+                                       headers=ah).json()["data"]] == [drafts[1]["id"]]
+    assert len(client.get(url, headers=ah).json()["data"]) == 3

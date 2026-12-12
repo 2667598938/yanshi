@@ -1,6 +1,6 @@
 # 研时（yanshi）
 
-四个 Codex 共同开发请从[四人分工与开工指令](docs/specification-baseline/management/FOUR-CODEX.md)进入。[首轮任务队列](docs/specification-baseline/management/FOUR-CODEX-QUEUE.json)列出每人的负责人、输入提交、可写范围和验收条件。
+当前开工与恢复遵守[单执行者研发入口](AGENTS.md)，以唯一写权和最新交接为准。[四人分工](docs/specification-baseline/management/FOUR-CODEX.md)只保留历史追踪，不授并行写权。
 
 > **重建工程入口（2026-12-02）**：[统一工程规范总索引](docs/specification-baseline/ENGINEERING-INDEX.md) · [豆包唯一开发入口](docs/specification-baseline/DOUBAO-START-HERE.md)。以下旧项目说明保留为既有实现资料，不代表新规范已实现；R1-01A/B 原始成果已归档，远端全量回读及历史资产处置见总索引；缺失合同不得自行补写或实施。
 
@@ -26,7 +26,7 @@
 - **个人梦校与时间节点**：不限7所，自定义多图/排序；多个个人倒计时、节点寄语及随机文案
 - **资料库**：VIP 发布、非 VIP 链接脱敏、点赞与收藏
 - **社区**：动态与二级评论、励志区投稿审核、梦校墙
-- **AI 助教**：考研答疑 / 作文批改 / 计划 / 复盘；VIP或审批授权可用BYOK；图片输入、SSE、日预算、上下文设置、模型目录缓存、本人学习摘要、预览确认后批量导入任务；明确排除DOM/通用工具
+- **AI 助教**：首发规则要求使用管理员配置的平台模型目录；用户不填写个人 Key。历史个人 Key 仅保留受控的元数据与删除，不应参与调用。目录可见不等于可以发送；模型授权、计价和钱包结算须分别验收。
 - **账号与会话**：公开登录开放 QQ 邮箱验证码、账号密码和 QQ 邮箱注册；微信/QQ/手机号/GitHub 登录代码保留，默认关闭，待凭证齐全并联调后再启用。access token 仅驻内存，refresh token 只放 httpOnly Cookie；登录默认“保持登录”30 天滑动续期，关闭浏览器再打开仍可恢复，取消勾选则改为浏览器会话 Cookie；每个账号使用独立本地库，换号不串数据
 - **账号与后台**：忘记密码、站内消息、VIP / 邀请码、功能申请、内容审核、审计日志
 - **营销活动**：后台活动规则、定向资格、自动/人工奖励、Token/会员/优惠券/功能权益、预算与真实统计；用户活动中心与站内通知
@@ -117,8 +117,8 @@ npm run dev
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | 初始管理员，仅在首次 seed 时生效 |
 | `MAIL_CONSOLE` / `SMTP_*` | 开发打印验证码；生产配置 QQ 邮箱 SMTP |
 | `IMAGE_STORAGE` / `QINIU_*` | `local` 或 `qiniu`（七牛 Kodo） |
-| `VOLC_*`（旧配置） | 已停用，不参与AI调用；每个用户必须配置本人Key |
-| `AI_KEY_ENC_SECRET` | VIP 自填 Key 的 AES-256-GCM 主密钥；留空回退 JWT_SECRET 派生 |
+| `VOLC_*`（旧配置） | 历史兼容配置，不是首发用户开通 AI 的步骤；不要向用户索取供应商 Key |
+| `AI_KEY_ENC_SECRET` | 用于保护平台供应商密钥；生产必须配置独立强密钥，不可与 `JWT_SECRET` 共用。不要在工单、聊天或 Git 中记录实际值 |
 | `AI_DAILY_LIMIT` | 每日请求预算；生产支持任意公网 HTTPS AI 服务商，自动拒绝本机/内网地址 |
 | `AI_VISION_ENABLED` | 图片站点开关；固定拒绝通用工具和搜索调用 |
 
@@ -145,7 +145,16 @@ npm test
 npm run build
 ```
 
-- 后端测试使用临时 SQLite 与 mock AI，不会访问真实网络。
+- 常规后端回归使用合成资料；部分集成测试会使用本机 TCP、临时数据库或另配的本机 NewAPI。只跑下面的离线小集，不需要真实邮箱、API 密钥、生产配置或启动服务。
+- **离线复核**（全新本地检出，从仓库根目录开始）：先记录 `git rev-parse HEAD`，再执行：
+  ```sh
+  cd web
+  npm ci --offline --ignore-scripts --no-audit --no-fund
+  node scripts/build-neural-demo.mjs
+  git diff --exit-code -- public/previews/ai-neural.html
+  npm exec --offline -- vitest run tests/ai-demo.test.js
+  ```
+  需要当前平台与锁文件匹配的 npm 缓存；缓存不完整应报告未验证，不自动联网重装。请勿在正在维护的依赖目录运行 `npm ci`。这只验证单文件演示及其确定性生成，不代替全量构建、真实模型调用、QQ 邮件送达或部署签收。
 - 前端回归测试使用 Vitest + fake-indexeddb，覆盖实际 Dexie 库、Pinia store、账号切换、图片补传与备份序列化。
 - CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）在 push / PR 到 `main`、`dev` 时执行：后端迁移可执行性 + 全量 pytest；前端 `npm ci` + `npm test` + `npm run build`。
 - 较早修复的数据兼容与人工验收记录见 [历史修复说明](docs/phase0-acceptance.md)，当前规则以本文链接的统一验收清单为准。
@@ -180,7 +189,7 @@ git push -u origin feat/room-invite
 
 - **端口被占用**：前端固定 `27341`（`strictPort`），后端默认 `8000`；先停止旧进程再启动。
 - **时间显示偏差**：后端统一存 UTC，学习统计归日统一按 UTC+8；不要直接截取UTC字符串或用设备时区改变业务日期。
-- **管理员密码忘了**：`ADMIN_PASSWORD` 只在首次 seed 生效；可在数据库重置密码哈希，或用后台其他管理员账号重置。
+- **忘记密码**：普通成员仅在已开放邮箱找回时，由本人在登录页使用已验证邮箱重设。管理员与独立 Owner 不走代设密码或直接改库；仅按获批身份恢复流程办理。独立 Owner 的生产恢复通道尚待验收，不应当作现成功能。
 - **离线数据不同步**：确认已登录；同步队列在 IndexedDB 的 `outbox` 表，可在「我的 → 立即同步」手动触发。
 
 ## 更多文档

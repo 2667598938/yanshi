@@ -23,6 +23,7 @@ vi.mock('../src/api', () => ({
   adminApi: {
     overview: vi.fn(),
     members: vi.fn(),
+    updateMember: vi.fn(),
     invites: vi.fn(),
     announcements: vi.fn(),
     deleteInvite: vi.fn(),
@@ -396,6 +397,33 @@ describe('后台删除操作：邀请码与公告先二次确认', () => {
     await wrapper.get('.ann-row .mini.danger').trigger('click')
     await flushPromises()
     expect(adminApi.deleteAnnouncement).toHaveBeenCalledWith(7)
+  })
+
+  it('封禁及恢复标明目标与后果；取消不写，原因沿用已有备注字段', async () => {
+    adminApi.members.mockResolvedValue([
+      { id: 8, nickname: '合成成员', role: 'member', status: 'active' },
+    ])
+    await mountAdmin()
+    await wrapper.findAll('.tabs button')[1].trigger('click')
+    askInput.mockResolvedValueOnce(null)
+    const ban = wrapper.get('[title="封禁成员账号"]')
+    await ban.trigger('click')
+    await flushPromises()
+    expect(adminApi.updateMember).not.toHaveBeenCalled()
+    expect(askInput).toHaveBeenCalledWith(
+      expect.stringContaining('成员 #8'),
+      expect.objectContaining({ danger: true, confirmLabel: '确认封禁' }),
+    )
+    askInput.mockResolvedValueOnce('合成记录')
+    adminApi.updateMember.mockResolvedValueOnce({ status: 'banned' })
+    await ban.trigger('click')
+    await flushPromises()
+    expect(adminApi.updateMember).toHaveBeenCalledWith(8, { status: 'banned', note: '合成记录' })
+    askInput.mockResolvedValueOnce('')
+    adminApi.updateMember.mockResolvedValueOnce({ status: 'active' })
+    await wrapper.get('[title="恢复成员账号"]').trigger('click')
+    await flushPromises()
+    expect(adminApi.updateMember).toHaveBeenLastCalledWith(8, { status: 'active' })
   })
 
   it('成员为空时显示引导空态', async () => {

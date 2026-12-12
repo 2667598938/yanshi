@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ChevronRight, LifeBuoy, Send, Star } from 'lucide-vue-next'
 import { supportApi } from '../api'
@@ -8,11 +8,19 @@ import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
 import OperationContacts from '../components/OperationContacts.vue'
 import { useToast } from '../composables/useToast'
 
+// Intent is scoped to this mounted draft; no support text is written to browser storage.
+let draftIntent = null
 const route = useRoute()
 const router = useRouter()
 const { toast } = useToast()
 
 const loading = ref(true)
+const readFailed = ref(false)
+const replyBusy = ref(false)
+let generation = 0
+onBeforeUnmount(() => {
+  generation++
+})
 const tickets = ref([])
 const ticket = ref(null)
 const busy = ref(false)
@@ -42,17 +50,27 @@ const CATEGORY = {
 }
 
 async function load() {
+  const stamp = ++generation,
+    no = ticketNo.value
+  const active = () => generation === stamp && ticketNo.value === no
+  ticket.value = null
+  tickets.value = []
+  readFailed.value = false
   loading.value = true
   try {
-    if (ticketNo.value) {
-      ticket.value = await supportApi.get(ticketNo.value)
+    if (no) {
+      const result = await supportApi.get(no)
+      if (!active()) return
+      if (result?.ticket_no !== no) throw new Error('工单详情不匹配')
+      ticket.value = result
     } else {
-      tickets.value = await supportApi.list()
+      const result = await supportApi.list()
+      if (active()) tickets.value = result
     }
-  } catch (e) {
-    toast(e.message)
+  } catch {
+    if (active()) readFailed.value = true
   } finally {
-    loading.value = false
+    if (active()) loading.value = false
   }
 }
 
@@ -61,12 +79,21 @@ async function submit() {
     toast('请填写标题和至少 4 个字的描述')
     return
   }
+  if (busy.value) return
+  const body = { ...form.value, attachment_keys: [...attachmentKeys.value] }
+  const fingerprint = JSON.stringify(body)
+  if (!draftIntent || draftIntent.fingerprint !== fingerprint) {
+    draftIntent = { fingerprint, id: crypto.randomUUID() }
+  }
   busy.value = true
   try {
     const created = await supportApi.create({
-      ...form.value,
-      attachment_keys: attachmentKeys.value,
+      ...body,
+      client_intent: draftIntent.id,
     })
+    draftIntent = null
+    form.value = { category: 'other', subject: '', description: '' }
+    attachmentKeys.value = []
     toast(`工单已提交：${created.ticket_no}`)
     router.push(`/support/${created.ticket_no}`)
   } catch (e) {
@@ -79,29 +106,45 @@ async function submit() {
 async function submitRating() {
   if (!rating.value || ratingBusy.value) return
   ratingBusy.value = true
+  const no = ticketNo.value,
+    stamp = generation
+  const active = () =>
+    no === ticketNo.value && stamp === generation && no === ticket.value?.ticket_no
   try {
-    ticket.value = await supportApi.rate(ticket.value.ticket_no, rating.value, ratingComment.value)
+    if (!active()) return
+    const result = await supportApi.rate(no, rating.value, ratingComment.value)
+    if (!active()) return
+    if (result?.ticket_no !== no) throw new Error('工单详情不匹配，请重新读取')
+    ticket.value = result
     ratingComment.value = ''
     toast('评价已提交，感谢反馈')
   } catch (e) {
-    toast(e.message)
+    if (active()) toast(e.message)
   } finally {
-    ratingBusy.value = false
+    if (stamp === generation) ratingBusy.value = false
   }
 }
 
 async function sendReply() {
   const body = reply.value.trim()
-  if (!body || busy.value) return
-  busy.value = true
+  if (!body || replyBusy.value) return
+  replyBusy.value = true
+  const no = ticketNo.value,
+    stamp = generation
+  const active = () =>
+    no === ticketNo.value && stamp === generation && no === ticket.value?.ticket_no
   try {
-    ticket.value = await supportApi.reply(ticket.value.ticket_no, body, replyKeys.value)
+    if (!active()) return
+    const result = await supportApi.reply(no, body, replyKeys.value)
+    if (!active()) return
+    if (result?.ticket_no !== no) throw new Error('工单详情不匹配，请重新读取')
+    ticket.value = result
     reply.value = ''
     replyKeys.value = []
   } catch (e) {
-    toast(e.message)
+    if (active()) toast(e.message)
   } finally {
-    busy.value = false
+    if (stamp === generation) replyBusy.value = false
   }
 }
 
@@ -109,8 +152,19 @@ function fmtDate(value) {
   return value ? new Date(value).toLocaleString() : ''
 }
 
-onMounted(load)
-watch(() => route.params.ticketNo, load)
+watch(
+  ticketNo,
+  () => {
+    reply.value = ''
+    replyKeys.value = []
+    rating.value = 0
+    ratingComment.value = ''
+    ratingBusy.value = false
+    replyBusy.value = false
+    load()
+  },
+  { immediate: true, flush: 'sync' },
+)
 </script>
 
 <template>
@@ -130,6 +184,9 @@ watch(() => route.params.ticketNo, load)
       </router-link>
       <div v-if="loading" class="empty">读取工单中…</div>
 
+      <div v-else-if="readFailed" class="empty" role="alert">
+        {{ '工单读取失败。' }}<button @click="load">重试</button>
+      </div>
       <template v-else-if="ticket">
         <div class="card">
           <div class="head">
@@ -173,8 +230,12 @@ watch(() => route.params.ticketNo, load)
           </div>
           <div v-if="ticket.status !== 'resolved' && ticket.status !== 'closed'" class="reply">
             <textarea v-model="reply" maxlength="2000" placeholder="补充问题或回复客服" />
-            <ProofAttachmentUploader v-model="replyKeys" :disabled="busy" label="添加回复图片" />
-            <button class="primary" :disabled="busy" @click="sendReply">
+            <ProofAttachmentUploader
+              v-model="replyKeys"
+              :disabled="replyBusy"
+              label="添加回复图片"
+            />
+            <button class="primary" :disabled="replyBusy" @click="sendReply">
               <Send :size="16" />发送
             </button>
           </div>
@@ -519,6 +580,66 @@ button:disabled {
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .message{border:1px solid var(--line);border-radius:12px;padding:13px;}.ub-r2 :is(.message-body,.desc){line-height:1.8;overflow-wrap:anywhere;}.ub-r2 .message-head{gap:8px;flex-wrap:wrap;}.ub-r2 .ticket-row{cursor:pointer;border-radius:10px;transition:background .2s;}.ub-r2 .ticket-right{flex-shrink:0;}.ub-r2 :is(.reply,.rating-form){border-radius:12px;}.ub-r2 .primary{min-height:42px;}.ub-r2 .message-attachments{gap:8px;flex-wrap:wrap;}@media(hover:hover){.ub-r2 .ticket-row:hover{background:#3478eb0d;}}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .message {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px;
+}
+.ub-r2 :is(.message-body, .desc) {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.ub-r2 .message-head {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-r2 .ticket-row {
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.2s;
+}
+.ub-r2 .ticket-right {
+  flex-shrink: 0;
+}
+.ub-r2 :is(.reply, .rating-form) {
+  border-radius: 12px;
+}
+.ub-r2 .primary {
+  min-height: 42px;
+}
+.ub-r2 .message-attachments {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (hover: hover) {
+  .ub-r2 .ticket-row:hover {
+    background: #3478eb0d;
+  }
+}
 </style>

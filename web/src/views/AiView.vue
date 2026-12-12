@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, onMounted, onBeforeUnmount, nextTick, computed, watch } from 'vue'
+import AiSources from '../components/AiSources.vue'
 import { useRouter } from 'vue-router'
 import {
   Sparkles,
@@ -90,8 +91,15 @@ const scenes = ref([
 ])
 const scene = ref(router.currentRoute?.value?.query?.scene === 'interview' ? 'interview' : 'kaoyan')
 const conversationId = ref(null)
+const readingToolsHidden = ref(false)
+watch(conversationId, () => {
+  readingToolsHidden.value = false
+})
 const conversationTitle = ref('')
 const messages = ref([])
+const CHAT_LIMIT = 8192
+const exceedsChatLimit = (value) =>
+  value.length > CHAT_LIMIT && (value.length > CHAT_LIMIT * 2 || [...value].length > CHAT_LIMIT)
 const input = ref('')
 const sending = ref(false)
 const showHistory = ref(false)
@@ -116,6 +124,7 @@ const audioInput = ref(null)
 const documents = ref([])
 const transcribing = ref(false)
 const documentPending = ref(false)
+const MAX_TEXT_FILE_BYTES = 32 * 1024
 const MAX_MEDIA_BYTES = 8 * 1024 * 1024
 const OFFICE_TYPES = /\.(pdf|docx|pptx|xlsx)$/i
 const AUDIO_TYPES = /\.(wav|mp3|webm|m4a|mp4)$/i
@@ -290,8 +299,21 @@ function saveModel(id, key = conversationId.value ?? 'new') {
     db.kv.put({ key: 'ai:model-choices', value: { ...modelChoices.value } }).catch(() => {})
 }
 
+const menuRoom = ref(null)
+const menuWidth = ref(null)
+function measureMenuRoom() {
+  if (!menu.value) return
+  const trigger = menu.value === 'model' ? modelButton.value : attachmentButton.value
+  const box = trigger?.closest('.composer-controls')?.getBoundingClientRect()
+  if (!box || !box.width) return
+  const vv = window.visualViewport
+  menuRoom.value = Math.max(1, Math.floor(box.top - (vv?.offsetTop || 0) - 18))
+  const right = (vv?.offsetLeft || 0) + (vv?.width || window.innerWidth)
+  menuWidth.value = Math.max(1, Math.floor(right - box.left - 8))
+}
 function toggleMenu(name) {
   menu.value = menu.value === name ? null : name
+  if (menu.value) nextTick(measureMenuRoom)
   if (menu.value === 'model') loadCatalog()
 }
 function refreshModelCatalog() {
@@ -471,13 +493,14 @@ function viewportChanged() {
   visibleHeight.value = viewport?.height || window.innerHeight
   viewportTop.value = viewport?.offsetTop || 0
   keyboardOpen.value = window.innerHeight - visibleHeight.value > 140
+  if (menu.value) nextTick(measureMenuRoom)
 }
 const stateLabel = computed(
   () =>
     ({
       idle: '准备好了',
       listening: '正在输入',
-      thinking: '正在思考',
+      thinking: '等待回答',
       delivering: '正在输出',
     })[visualState.value],
 )
@@ -583,21 +606,22 @@ async function readDocument(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file || readingFile.value || sending.value || !account.isCurrent()) return
-  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > 16000) {
-    toast('请选择 16 KB 以内的 TXT、Markdown 或 CSV 文件')
+  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > MAX_TEXT_FILE_BYTES) {
+    toast('请选择 32 KiB 以内的 TXT、Markdown 或 CSV 文件')
     return
   }
   const generation = conversationGeneration
   readingFile.value = true
   try {
-    const text = (await file.text()).trim()
+    // Keep leading indentation: in Markdown it can distinguish code from prose.
+    const text = (await file.text()).trimEnd()
     if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
     if (!text || text.includes('\0') || text.includes('\uFFFD'))
-      return toast('请选择含有效 UTF-8 文本的文件')
+      return toast('文件未附入正文：请选择含有效 UTF-8 文本的文件，原草稿已保留')
     if (!appendDraft(`文件：${file.name}\n${text}`)) return
     nextTick(() => composerEl.value?.focus())
   } catch {
-    toast('文件读取失败，请重试')
+    toast('文件读取失败，未附入正文；原草稿已保留，请重试')
   } finally {
     readingFile.value = false
   }
@@ -605,8 +629,8 @@ async function readDocument(event) {
 
 function appendDraft(text) {
   const draft = [input.value.trimEnd(), text].filter(Boolean).join('\n\n')
-  if (draft.length > 4000) {
-    toast('附件转入文字后超过 4,000 字符，请先缩短草稿')
+  if (exceedsChatLimit(draft)) {
+    toast('附件转入文字后超过 8,192 字符，请先缩短草稿')
     return false
   }
   input.value = draft
@@ -688,7 +712,7 @@ async function dictate() {
       const draft = [input.value.trimEnd(), event.results[0][0].transcript]
         .filter(Boolean)
         .join(' ')
-      if (draft.length > 4000) return toast('语音转写与当前草稿合计超过 4,000 字符')
+      if (exceedsChatLimit(draft)) return toast('语音转写与当前草稿合计超过 8,192 字符')
       input.value = draft
     }
     session.onerror = () => {
@@ -790,11 +814,26 @@ function stopGeneration() {
   cancelRun(run)
 }
 
+// Local reading and the server run have separate outcomes; never infer provider billing.
+const lastWalletStop = ref(null)
+function walletStopState(runId) {
+  return runId && lastWalletStop.value?.runId === runId ? lastWalletStop.value.state : null
+}
 async function cancelRun({ messageId, runId }) {
   const pending = pendingWallet.value
+  const current = () =>
+    alive &&
+    account.isCurrent() &&
+    pending?.runId === runId &&
+    pendingWallet.value?.runId === runId &&
+    pendingWallet.value.request.requestId === pending.request.requestId
+  if (current()) lastWalletStop.value = { runId, state: 'unconfirmed' }
   try {
     const result = await aiPlatform.cancel(messageId, runId)
-    if (account.isCurrent() && result?.state === 'canceled' && pending?.runId === runId) {
+    if (!current() || result?.run_id !== runId || result.message_id !== messageId) return
+    if (result.state === 'interrupted' || result.state === 'canceled')
+      lastWalletStop.value = { runId, state: result.state }
+    if (result.state === 'canceled') {
       await clearPendingWallet(pending.request)
     }
   } catch {
@@ -1042,6 +1081,7 @@ async function recoverWalletRequest() {
 }
 
 async function send(attempt) {
+  if (readingFile.value) return toast('正在读取文本文件，请等内容加入草稿后再发送')
   const draftSend = !attempt
   const draftText = input.value
   const selected = attempt?.rows || [...attachments.value]
@@ -1064,6 +1104,7 @@ async function send(attempt) {
     !account.isCurrent()
   )
     return
+  if (exceedsChatLimit(content)) return toast('每条问题最多 8,192 个字符，草稿已保留')
   if (walletRecovering.value || (pendingWalletBlocksSend.value && !attempt?.walletRequest))
     return toast('请先恢复当前会话的上一条请求')
   if (files.length && !canUseDocuments.value)
@@ -1113,6 +1154,8 @@ async function send(attempt) {
   documentPending.value = !!files.length
   const reply =
     attempt?.replayReply || reactive({ role: 'assistant', content: '', tools: [], sources: [] })
+  const previousReply = attempt?.replayReply ? { ...reply } : null
+  let declinedCoverage = false
   Object.assign(reply, {
     streaming: true,
     failed: false,
@@ -1225,6 +1268,27 @@ async function send(attempt) {
           signal.throwIfAborted()
           if (!alive || !account.isCurrent()) return
           if (quote) {
+            const coverage = quote.history_coverage
+            if (
+              ['byte_limit', 'turn_limit'].includes(coverage?.omitted_by) &&
+              Number.isInteger(coverage.included_turns) &&
+              coverage.included_turns >= 0
+            ) {
+              const kept = coverage.included_turns
+              const notice = kept
+                ? `报价检查时，本次仅带入最近 ${kept} 轮完整问答，部分旧问答未带入。`
+                : '报价检查时，本次未带入之前的问答。'
+              const proceed = await askConfirm(notice + ' 可以返回补充需要沿用的条件。', {
+                confirmLabel: '继续发送',
+                cancelLabel: '返回补充',
+              })
+              signal.throwIfAborted()
+              if (!alive || !account.isCurrent()) return
+              if (!proceed) {
+                declinedCoverage = true
+                return
+              }
+            }
             if (Date.parse(quote.expires_at) <= Date.now()) {
               throw Object.assign(new Error(walletRejection[40923]), { status: 409, code: 40923 })
             }
@@ -1327,7 +1391,14 @@ async function send(attempt) {
           await db.kv.put({ key, value: [...new Set([...saved, reply.id])] })
         }).catch(() => {})
       }
-      const stoppedBeforeDispatch = reply.aborted && !requestDispatched
+      if (declinedCoverage) {
+        if (previousReply) Object.assign(reply, previousReply)
+        else
+          messages.value = messages.value.filter(
+            (message) => message !== question && message !== reply,
+          )
+      }
+      const stoppedBeforeDispatch = (declinedCoverage || reply.aborted) && !requestDispatched
       if (
         draftSend &&
         (reply.failed || stoppedBeforeDispatch) &&
@@ -1490,7 +1561,12 @@ async function openConversation(id) {
 
 function historyMessages(rows, truncatedIds = [], stoppedIds = []) {
   return rows.map((m) => {
-    const aborted = !!m.aborted || m.state === 'canceled' || stoppedIds.includes(m.id)
+    // A local stop records the reader's intent, not the persisted run outcome.
+    const terminal = ['succeeded', 'truncated', 'failed', 'canceled', 'interrupted'].includes(
+      m.state,
+    )
+    const aborted =
+      m.state === 'canceled' || (!terminal && (!!m.aborted || stoppedIds.includes(m.id)))
     const truncated = !aborted && (wasTruncated(m) || truncatedIds.includes(m.id))
     const historyActive =
       m.role === 'assistant' && ['waiting_first_token', 'streaming', 'reserved'].includes(m.state)
@@ -1756,6 +1832,62 @@ watch(useLearningRecords, (allowed) => {
     contextWarning.value = ''
   } else if (scene.value === 'review' && canUseTools.value) useTools.value = true
 })
+// A code-fence label is only a hint to offer a read, never a source of task fields.
+function mayReadSavedTasks(m) {
+  return (
+    m.role === 'assistant' &&
+    m.id &&
+    m.runId &&
+    m.receipt?.state === 'succeeded' &&
+    m.receipt.run_id === m.runId &&
+    !m.streaming &&
+    !m.truncated &&
+    !m.failed &&
+    !m.aborted &&
+    !m.suggested_tasks?.length &&
+    /(?:^|\n)```yanshi_tasks[ \t]*\r?\n/.test(m.content || '')
+  )
+}
+const readingSavedTasks = ref(null)
+async function previewSavedTasks(message) {
+  if (readingSavedTasks.value || sending.value || !mayReadSavedTasks(message)) return
+  const id = conversationId.value,
+    generation = conversationGeneration,
+    run = message.runId
+  const same = () =>
+    alive &&
+    account.isCurrent() &&
+    generation === conversationGeneration &&
+    id === conversationId.value &&
+    messages.value.includes(message) &&
+    !sending.value
+  readingSavedTasks.value = message.id
+  try {
+    const data = await aiApi.conversation(id)
+    if (!same()) return
+    const saved =
+      data?.id === id &&
+      data.messages?.find(
+        (m) =>
+          m.id === message.id &&
+          m.run_id === run &&
+          m.role === 'assistant' &&
+          m.state === 'succeeded' &&
+          !m.truncated,
+      )
+    if (!saved || !Array.isArray(saved.suggested_tasks) || !saved.suggested_tasks.length)
+      return toast('这条回复没有可预览的已保存任务草稿。')
+    message.task_import = saved.task_import
+    if (saved.task_import?.state !== 'not_imported') return toast('此草稿当前不可再次导入。')
+    message.suggested_tasks = saved.suggested_tasks
+    message.task_source = saved.task_source
+    previewTasks(message)
+  } catch (e) {
+    if (same()) toast(e.message || '读取任务草稿失败，请重试')
+  } finally {
+    readingSavedTasks.value = null
+  }
+}
 function previewTasks(message) {
   taskSelection.value = message.suggested_tasks.map((_, i) => i)
   taskEdits.value = message.suggested_tasks.map((task, index) => {
@@ -1841,11 +1973,17 @@ async function importTasks() {
     :class="[
       'theme-' + theme,
       'state-' + visualState,
-      { 'keyboard-open': keyboardOpen, 'reduce-motion': reducedMotion },
+      {
+        'reading-tools-hidden': readingToolsHidden,
+        'keyboard-open': keyboardOpen,
+        'reduce-motion': reducedMotion,
+      },
     ]"
     :style="{
       '--ai-visible-height': visibleHeight + 'px',
       '--ai-viewport-top': viewportTop + 'px',
+      '--ai-menu-room': menuRoom ? menuRoom + 'px' : undefined,
+      '--ai-menu-width': menuWidth ? menuWidth + 'px' : undefined,
       '--ai-bottom-gap': keyboardOpen ? '0px' : undefined,
     }"
   >
@@ -1895,6 +2033,15 @@ async function importTasks() {
     <div class="ai-workspace" :inert="showHistory">
       <div class="nav ai-nav">
         <div class="nav-brand">
+          <button
+            v-if="messages.length && !quickPanel"
+            type="button"
+            class="reading-toggle"
+            :aria-pressed="readingToolsHidden"
+            @click="readingToolsHidden = !readingToolsHidden"
+          >
+            {{ readingToolsHidden ? '显示工具栏' : '专心阅读' }}
+          </button>
           <span class="ai-brand-icon" aria-hidden="true"><Sparkles :size="22" /></span>
           <div class="nav-copy">
             <h1 class="nav-title">{{ appearance.config.brand_name }} AI</h1>
@@ -1902,9 +2049,20 @@ async function importTasks() {
           </div>
         </div>
         <div class="nav-actions">
-          <button v-if="isolatedText" type="button" class="unbound-ai-wallet-summary" :class="{ 'wallet-low': !walletError && !isolatedFree && wallet?.available === 0 }" aria-label="刷新平台额度" @click="refreshWallet">
-            <span>{{ walletError ? '额度暂不可读' : isolatedFree ? '免费使用' : '平台可用额度' }}</span>
-            <strong v-if="!walletError && !isolatedFree && wallet?.available != null">{{ wallet.available }}</strong>
+          <button
+            v-if="isolatedText"
+            type="button"
+            class="unbound-ai-wallet-summary"
+            :class="{ 'wallet-low': !walletError && !isolatedFree && wallet?.available === 0 }"
+            aria-label="刷新平台额度"
+            @click="refreshWallet"
+          >
+            <span>{{
+              walletError ? '额度暂不可读' : isolatedFree ? '免费使用' : '平台可用额度'
+            }}</span>
+            <strong v-if="!walletError && !isolatedFree && wallet?.available != null">{{
+              wallet.available
+            }}</strong>
           </button>
           <button
             class="icon-btn"
@@ -2030,7 +2188,9 @@ async function importTasks() {
         </div>
 
         <div v-if="!messages.length && !blocked && !loadingConversation" class="chat-empty">
-          <UnboundFluidVisual :mode="attachments.some(row => row.uploading) ? 6 : transcribing ? 11 : 0" />
+          <UnboundFluidVisual
+            :mode="attachments.some((row) => row.uploading) ? 6 : transcribing ? 11 : 0"
+          />
           <h2 class="empty-title">今天想先解决什么？</h2>
           <p class="empty-desc">{{ welcome }}</p>
           <div v-if="platform" class="empty-capabilities" aria-label="当前可用能力">
@@ -2119,7 +2279,14 @@ async function importTasks() {
                   m.truncated
                     ? '回复已达到模型输出上限'
                     : m.aborted
-                      ? '已停止生成'
+                      ? m.state === 'canceled'
+                        ? '已停止生成'
+                        : walletStopState(m.runId) === 'interrupted'
+                          ? '已停止接收，服务端已记录中断'
+                          : walletStopState(m.runId) === 'unconfirmed' ||
+                              (m.historyActive && m.runId)
+                            ? '已停止接收，服务端状态未确认'
+                            : '已停止生成'
                       : '回复中断，可重试'
                 }}</strong>
                 <span v-if="m.error" class="retry-state-detail">{{ m.error }}</span>
@@ -2240,7 +2407,15 @@ async function importTasks() {
               "
               class="msg-usage"
             >
-              <button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">
+              <button
+                v-if="mayReadSavedTasks(m)"
+                class="act-btn"
+                :disabled="sending || !!readingSavedTasks"
+                @click="previewSavedTasks(m)"
+              >
+                预览已保存的任务草稿
+              </button>
+              <button v-else class="act-btn" :disabled="sending" @click="regenerateTasks(m)">
                 将建议转为练习任务
               </button>
             </div>
@@ -2255,6 +2430,16 @@ async function importTasks() {
               </span>
               <details class="ai-receipt-details">
                 <summary>供应商明细</summary>
+                <div
+                  v-if="
+                    m.receipt.state === 'succeeded' &&
+                    !m.receipt.reason &&
+                    typeof m.receipt.served_model === 'string' &&
+                    m.receipt.served_model.trim()
+                  "
+                >
+                  上游回报模型：{{ m.receipt.served_model }}
+                </div>
                 <div>
                   供应商用量：输入 {{ m.receipt.input_tokens ?? '未报告' }}，输出
                   {{ m.receipt.output_tokens ?? '未报告' }} Token
@@ -2282,17 +2467,7 @@ async function importTasks() {
                 >；任务草稿 {{ m.suggested_tasks?.length || 0 }} 项待确认，未写入任务清单</template
               >
             </div>
-            <details v-if="m.sources?.length" class="ai-sources">
-              <summary>参考资料 {{ m.sources.length }} 条</summary>
-              <a
-                v-for="source in m.sources"
-                :key="source.url"
-                :href="source.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                >{{ source.title || '查看来源' }}</a
-              >
-            </details>
+            <AiSources v-if="m.sources?.length" :sources="m.sources" />
             <div
               v-if="m.role === 'assistant' && m.content && !m.streaming && !m.failed && !m.aborted"
               class="msg-actions"
@@ -2305,7 +2480,7 @@ async function importTasks() {
         </div>
         <div v-if="visualState === 'thinking'" class="thinking-row" role="status">
           <UnboundFluidVisual :mode="documentPending ? 7 : 2" compact />
-          {{ documentPending ? '正在处理文档请求…' : '正在整理思路…' }}
+          {{ documentPending ? '正在处理文档请求…' : '正在等待回答…' }}
         </div>
         <div v-else-if="visualState === 'delivering' && sending" class="thinking-row" role="status">
           <UnboundFluidVisual :mode="16" compact />正在输出回答…
@@ -2327,9 +2502,13 @@ async function importTasks() {
             walletRecovering
               ? '正在恢复上一条请求…'
               : walletRecoveryError ||
-                (pendingWallet.stopRequested
-                  ? '已停止生成，服务端状态未确认'
-                  : '上一条请求的结果还未确认')
+                (walletStopState(pendingWallet.runId) === 'interrupted'
+                  ? '服务端已记录中断，可核对本次请求记录'
+                  : walletStopState(pendingWallet.runId) === 'unconfirmed'
+                    ? '已停止接收，服务端状态未确认'
+                    : pendingWallet.stopRequested
+                      ? '已停止生成，服务端状态未确认'
+                      : '上一条请求的结果还未确认')
           }}</span>
           <button
             type="button"
@@ -2523,7 +2702,6 @@ async function importTasks() {
                 : undefined
             "
             placeholder="输入你的问题…"
-            maxlength="4000"
             rows="1"
             :readonly="loadingConversation"
             @focus="!sending && (visualState = 'listening')"
@@ -2579,7 +2757,11 @@ async function importTasks() {
               >
                 <span class="popover-icon-tile"><FileText :size="16" /></span>
                 <span class="popover-copy"
-                  ><strong>文件</strong><small>TXT、Markdown、CSV</small></span
+                  ><strong>文本转入草稿</strong
+                  ><small
+                    >TXT、Markdown、CSV · 单个 {{ MAX_TEXT_FILE_BYTES / 1024 }} KiB 以内，合并后最多
+                    {{ CHAT_LIMIT }} 字符</small
+                  ></span
                 >
               </button>
               <button
@@ -2590,9 +2772,16 @@ async function importTasks() {
               >
                 <span class="popover-icon-tile"><FileText :size="16" /></span>
                 <span class="popover-copy"
-                  ><strong>文档</strong><small>PDF、Word、PPT、Excel</small></span
+                  ><strong>文档摘录</strong
+                  ><small
+                    >PDF、DOCX、PPTX、XLSX · 最多 2 个，合计
+                    {{ MAX_MEDIA_BYTES / 1048576 }} MiB</small
+                  ></span
                 >
               </button>
+              <small v-if="isolatedText" class="popover-head"
+                >当前模型通道仅支持文本，不接收 PDF 或 Office 文档。</small
+              >
               <button
                 v-if="canTranscribe"
                 type="button"

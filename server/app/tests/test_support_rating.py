@@ -1,6 +1,7 @@
 """客服满意度：结束前拒绝、一次性评价、重新打开后重置。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -10,10 +11,9 @@ def h(token):
 def test_ticket_rating_lifecycle_and_cockpit(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "rating@test.com", "nickname": "评价用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "rating@test.com", "nickname": "评价用户", "password": "Friend2028"},
     )
     mh = h(login(client, "rating@test.com", "Friend2028")["access_token"])
     ticket = client.post(
@@ -62,10 +62,9 @@ def test_ticket_rating_lifecycle_and_cockpit(client):
     assert cockpit["queues"]["support"]["rating_count"] == 1
     assert cockpit["queues"]["support"]["low_ratings"] == 0
 
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "rating-other@test.com", "nickname": "他人", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "rating-other@test.com", "nickname": "他人", "password": "Friend2028"},
     )
     oh = h(login(client, "rating-other@test.com", "Friend2028")["access_token"])
     assert (

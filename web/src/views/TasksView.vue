@@ -219,7 +219,9 @@ async function remove(id) {
       <ChevronLeft :size="20" />
     </button>
     <div>
-      <div class="nav-title">{{ guest ? '游客任务' : '任务计划' }}</div>
+      <component :is="guest ? 'h1' : 'h2'" class="nav-title">
+        {{ guest ? '游客任务' : '任务计划' }}
+      </component>
       <div class="nav-sub">
         {{ guest ? '任务保存在此浏览器。登录后仍保留在游客空间。' : '用验收标准检验，不只看时长' }}
       </div>
@@ -259,7 +261,17 @@ async function remove(id) {
         </div>
         <div class="rate-r">
           <div>今天 {{ todayCompleted }}/{{ todayTotal }} 项</div>
-          <div v-if="todayRate !== null" class="ub-task-meter" role="progressbar" aria-label="今日计划完成率" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="todayRate"><span :style="{ width: Math.max(0, Math.min(100, todayRate)) + '%' }"></span></div>
+          <div
+            v-if="todayRate !== null"
+            class="ub-task-meter"
+            role="progressbar"
+            aria-label="今日计划完成率"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="todayRate"
+          >
+            <span :style="{ width: Math.max(0, Math.min(100, todayRate)) + '%' }"></span>
+          </div>
           <div v-if="overdue.length" class="overdue">
             <AlertTriangle :size="13" /> {{ overdue.length }} 项已逾期
           </div>
@@ -278,7 +290,15 @@ async function remove(id) {
             <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
               <Check :size="15" :stroke-width="3" />
             </button>
-            <div class="task-body" role="button" tabindex="0" :aria-label="`编辑任务：${t.title}`" @keydown.enter.self.prevent="openEdit(t)" @keydown.space.self.prevent="openEdit(t)" @click="openEdit(t)">
+            <div
+              class="task-body"
+              role="button"
+              tabindex="0"
+              :aria-label="`编辑任务：${t.title}`"
+              @keydown.enter.self.prevent="openEdit(t)"
+              @keydown.space.self.prevent="openEdit(t)"
+              @click="openEdit(t)"
+            >
               <div class="task-title danger">{{ t.title }}</div>
               <div class="task-crit">
                 已投入 {{ Math.round((taskEffort[t.id] || 0) / 60) }} 分钟 · 预估
@@ -329,7 +349,15 @@ async function remove(id) {
           <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
             <Check :size="15" :stroke-width="3" />
           </button>
-          <div class="task-body" role="button" tabindex="0" :aria-label="`编辑任务：${t.title}`" @keydown.enter.self.prevent="openEdit(t)" @keydown.space.self.prevent="openEdit(t)" @click="openEdit(t)">
+          <div
+            class="task-body"
+            role="button"
+            tabindex="0"
+            :aria-label="`编辑任务：${t.title}`"
+            @keydown.enter.self.prevent="openEdit(t)"
+            @keydown.space.self.prevent="openEdit(t)"
+            @click="openEdit(t)"
+          >
             <div class="task-title">{{ t.title }}</div>
             <div class="task-crit">
               已投入 {{ Math.round((taskEffort[t.id] || 0) / 60) }} 分钟 · 预估
@@ -375,7 +403,15 @@ async function remove(id) {
             <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
               <Check :size="15" :stroke-width="3" />
             </button>
-            <div class="task-body" role="button" tabindex="0" :aria-label="`编辑任务：${t.title}`" @keydown.enter.self.prevent="openEdit(t)" @keydown.space.self.prevent="openEdit(t)" @click="openEdit(t)">
+            <div
+              class="task-body"
+              role="button"
+              tabindex="0"
+              :aria-label="`编辑任务：${t.title}`"
+              @keydown.enter.self.prevent="openEdit(t)"
+              @keydown.space.self.prevent="openEdit(t)"
+              @click="openEdit(t)"
+            >
               <div class="task-title">{{ t.title }}</div>
               <div class="task-crit">
                 已投入 {{ Math.round((taskEffort[t.id] || 0) / 60) }} 分钟 · 预估
@@ -923,38 +959,198 @@ async function remove(id) {
 
 <style scoped>
 /* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
-@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media(prefers-reduced-motion:reduce) {
-  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+@keyframes ub-r2-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
-.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
-.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
-.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
-.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
-.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
-.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
-.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
-.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
-.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
-.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
-.unbound-r2 .btn-primary { background:var(--ub-blue); }
-.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
-@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
-.unbound-r2 .rate-card {background:var(--ub-panel);color:var(--ink);border:1px solid var(--ub-stroke);box-shadow:0 5px 22px #243a5e08;gap:16px;}
-.unbound-r2 .rate-num {color:var(--ub-blue);font-size:clamp(28px,4vw,42px);font-weight:650;letter-spacing:-.04em;}
-.unbound-r2 .rate-cap,.unbound-r2 .rate-l small {color:var(--ub-muted);opacity:1;}
-.unbound-r2 .rate-r {min-width:95px;}
-.unbound-r2 .overdue {color:#c94e5d;}
-.ub-task-meter {width:100%;height:7px;background:var(--ub-stroke);border-radius:999px;overflow:hidden;margin-bottom:9px;}
-.ub-task-meter span {display:block;height:100%;background:var(--ub-blue);border-radius:inherit;transform-origin:left;animation:ub-r2-grow-x .55s both;transition:width .45s;}
-.unbound-r2 .task-row {padding:14px 2px;gap:9px;}
-.unbound-r2 .task-body {min-width:0;cursor:pointer;border-radius:7px;}
-.unbound-r2 .task-title {overflow-wrap:anywhere;}
-.unbound-r2 :is(.edit,.del,.check) {min-width:36px;min-height:36px;transition:background .18s,transform .18s;}
-.unbound-r2 :is(.edit,.del,.check):active {transform:scale(.94);}
-@media(max-width:520px){.unbound-r2 .task-row{flex-wrap:wrap;}.unbound-r2 .task-body{flex:1 1 calc(100% - 48px);}.unbound-r2 .task-row .edit,.unbound-r2 .task-row .del{margin-top:0;}.unbound-r2 .rate-card{padding:15px;}}
+@keyframes ub-r2-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes ub-r2-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unbound-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.unbound-r2 {
+  --ub-panel: var(--card, #fff);
+  --ub-stroke: var(--line, #e2e8f0);
+  --ub-blue: var(--primary, #2866d2);
+  --ub-muted: var(--sub, #64748b);
+  min-width: 0;
+}
+.unbound-r2 :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-blue);
+  outline-offset: 3px;
+}
+.unbound-r2 .glass-card {
+  background: var(--ub-panel);
+  border: 1px solid var(--ub-stroke);
+  border-radius: 18px;
+  box-shadow: 0 4px 20px #243a5e08;
+  backdrop-filter: none;
+}
+.unbound-r2 .page-head h1 {
+  color: var(--ink);
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.035em;
+  font-weight: 650;
+}
+.unbound-r2 .page-head .sub {
+  color: var(--ub-muted);
+  line-height: 1.65;
+}
+.unbound-r2 .glass-card h2 {
+  color: var(--ink);
+  font-weight: 650;
+}
+.unbound-r2 .summary-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+}
+.unbound-r2 .summary-item {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ub-stroke);
+  border-radius: 12px;
+}
+.unbound-r2 .summary-item strong {
+  font-size: clamp(18px, 2.5vw, 26px);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.unbound-r2 .summary-label,
+.unbound-r2 .hint {
+  color: var(--ub-muted);
+}
+.unbound-r2 .field :is(input, select, textarea),
+.unbound-r2 .list-head select {
+  background: var(--ub-panel);
+  color: var(--ink);
+  border-color: var(--ub-stroke);
+  min-height: 44px;
+}
+.unbound-r2 :is(.btn-primary, .btn-ghost, .btn-danger) {
+  min-height: 40px;
+}
+.unbound-r2 .btn-primary {
+  background: var(--ub-blue);
+}
+.unbound-r2 .empty {
+  padding: 30px 12px;
+  color: var(--ub-muted);
+}
+@media (max-width: 520px) {
+  .unbound-r2 .summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .unbound-r2 .summary-item {
+    padding: 11px;
+  }
+  .unbound-r2 .glass-card {
+    padding: 14px;
+  }
+  .unbound-r2 .field :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+.unbound-r2 .rate-card {
+  background: var(--ub-panel);
+  color: var(--ink);
+  border: 1px solid var(--ub-stroke);
+  box-shadow: 0 5px 22px #243a5e08;
+  gap: 16px;
+}
+.unbound-r2 .rate-num {
+  color: var(--ub-blue);
+  font-size: clamp(28px, 4vw, 42px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.unbound-r2 .rate-cap,
+.unbound-r2 .rate-l small {
+  color: var(--ub-muted);
+  opacity: 1;
+}
+.unbound-r2 .rate-r {
+  min-width: 95px;
+}
+.unbound-r2 .overdue {
+  color: #c94e5d;
+}
+.ub-task-meter {
+  width: 100%;
+  height: 7px;
+  background: var(--ub-stroke);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 9px;
+}
+.ub-task-meter span {
+  display: block;
+  height: 100%;
+  background: var(--ub-blue);
+  border-radius: inherit;
+  transform-origin: left;
+  animation: ub-r2-grow-x 0.55s both;
+  transition: width 0.45s;
+}
+.unbound-r2 .task-row {
+  padding: 14px 2px;
+  gap: 9px;
+}
+.unbound-r2 .task-body {
+  min-width: 0;
+  cursor: pointer;
+  border-radius: 7px;
+}
+.unbound-r2 .task-title {
+  overflow-wrap: anywhere;
+}
+.unbound-r2 :is(.edit, .del, .check) {
+  min-width: 36px;
+  min-height: 36px;
+  transition:
+    background 0.18s,
+    transform 0.18s;
+}
+.unbound-r2 :is(.edit, .del, .check):active {
+  transform: scale(0.94);
+}
+@media (max-width: 520px) {
+  .unbound-r2 .task-row {
+    flex-wrap: wrap;
+  }
+  .unbound-r2 .task-body {
+    flex: 1 1 calc(100% - 48px);
+  }
+  .unbound-r2 .task-row .edit,
+  .unbound-r2 .task-row .del {
+    margin-top: 0;
+  }
+  .unbound-r2 .rate-card {
+    padding: 15px;
+  }
+}
 </style>

@@ -86,6 +86,12 @@ export const routes = [
     meta: { title: '人工订单', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
+    path: '/admin/manual-orders/:orderNo',
+    name: 'admin-manual-order',
+    component: () => import('../views/AdminManualOrdersView.vue'),
+    meta: { title: '人工订单', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
     path: '/admin/resources',
     component: () => import('../views/ResourceReviewView.vue'),
     meta: { requiresAuth: true, requiresAdmin: true, hideTabbar: true },
@@ -130,7 +136,7 @@ export const routes = [
     path: '/overview',
     name: 'overview',
     component: () => import('../views/OverviewBoardView.vue'),
-    meta: { title: '全功能总览板', requiresAuth: true },
+    meta: { title: '全功能总览板', requiresAuth: true, navigation: 'home' },
   },
   {
     path: '/me/:category(learning|content|account|group|data)',
@@ -148,7 +154,7 @@ export const routes = [
     path: '/activities',
     name: 'activities',
     component: () => import('../views/ActivitiesView.vue'),
-    meta: { title: '活动中心', requiresAuth: true },
+    meta: { title: '活动中心', requiresAuth: true, navigation: 'me' },
   },
   {
     path: '/rewards',
@@ -422,7 +428,12 @@ export const routes = [
     component: () => import('../views/LearningSettingsView.vue'),
     meta: { title: '专注与休息设置', hideTabbar: true, navigation: 'focus' },
   },
-  { path: '/:pathMatch(.*)*', redirect: '/' },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('../views/NotFoundView.vue'),
+    meta: { title: '找不到这个页面', hideTabbar: true },
+  },
 ]
 
 const router = createRouter({

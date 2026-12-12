@@ -1,11 +1,13 @@
 <script setup>
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { enterPrimaryPage } from '../router/primaryKeyboard'
 import { useTimerStore } from '../stores/timer'
 import { useNotificationsStore } from '../stores/notifications'
 import { activeNavigation, mobileLinks } from '../router/navigation'
 
 const route = useRoute()
+const router = useRouter()
 const timer = useTimerStore()
 const notifications = useNotificationsStore()
 const active = computed(() => activeNavigation(route))
@@ -17,6 +19,7 @@ const active = computed(() => activeNavigation(route))
       v-for="link in mobileLinks"
       :key="link.id"
       :to="link.to"
+      @keydown.enter="enterPrimaryPage($event, router, link.to)"
       class="tab-item"
       :class="{ 'is-active': active === link.id, 'tab-focus': link.id === 'focus' }"
       :aria-current="active === link.id ? 'page' : undefined"

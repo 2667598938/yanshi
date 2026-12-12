@@ -49,8 +49,8 @@ const ROWS = [
   },
 ]
 
-async function render() {
-  wrapper = mount(OnboardingView, { global: { plugins: [pinia] } })
+async function render(attachTo) {
+  wrapper = mount(OnboardingView, { attachTo, global: { plugins: [pinia] } })
   await flushPromises()
   await flushPromises()
 }
@@ -151,4 +151,29 @@ it('已完成的账号只查看使用指引，返回设置时不保存或重置�
   expect(mocks.replace).toHaveBeenCalledExactlyOnceWith('/me/account')
   expect(mocks.save).not.toHaveBeenCalled()
   expect(auth.user.onboarding_state).toBe('done')
+})
+
+it('键盘继续后聚焦新步骤标题，不在保存期间抢回已转移的焦点', async () => {
+  await render(document.body)
+  wrapper.get('.ob-next').element.focus()
+  await next()
+  expect(document.activeElement).toBe(wrapper.get('.ob-step-2 h1').element)
+  await wrapper.get('.ob-school-item').trigger('click')
+  let finish
+  mocks.save.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  wrapper.get('.ob-next').element.focus()
+  await wrapper.get('.ob-next').trigger('click')
+  const other = document.createElement('button')
+  document.body.append(other)
+  other.focus()
+  finish()
+  await flushPromises()
+  expect(wrapper.find('.ob-step-3').exists()).toBe(true)
+  expect(document.activeElement).toBe(other)
+  other.remove()
 })

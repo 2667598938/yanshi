@@ -7,7 +7,10 @@ import { useToast } from '../composables/useToast'
 
 const router = useRouter()
 const { toast } = useToast()
-const loading = ref(true)
+const readState = reactive({ campaigns: 'loading', claims: 'loading', coupons: 'loading' })
+const labels = { campaigns: '活动', claims: '领取', coupons: '优惠券' }
+const generation = { campaigns: 0, claims: 0, coupons: 0 }
+const loading = computed(() => Object.values(readState).includes('loading'))
 const saving = ref(false)
 const campaigns = ref([])
 const claims = ref([])
@@ -208,22 +211,22 @@ function buildBody() {
   }
 }
 
-async function load() {
-  loading.value = true
+const lists = { campaigns, claims, coupons }
+async function loadList(key) {
+  const id = ++generation[key]
+  readState[key] = 'loading'
+  lists[key].value = []
   try {
-    const [c, cl, cp] = await Promise.all([
-      adminMarketingApi.campaigns(),
-      adminMarketingApi.claims(),
-      adminMarketingApi.coupons(),
-    ])
-    campaigns.value = c
-    claims.value = cl
-    coupons.value = cp
-  } catch (e) {
-    toast(e.message)
-  } finally {
-    loading.value = false
+    const rows = await adminMarketingApi[key]()
+    if (id !== generation[key]) return
+    lists[key].value = rows
+    readState[key] = 'ready'
+  } catch {
+    if (id === generation[key]) readState[key] = 'error'
   }
+}
+function load() {
+  return Promise.all(Object.keys(lists).map(loadList))
 }
 
 async function save() {
@@ -294,7 +297,9 @@ onMounted(load)
     <div class="nav">
       <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">营销活动</div>
-      <button class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button class="back" aria-label="刷新营销数据" :disabled="loading" @click="load">
+        <RefreshCw :size="18" />
+      </button>
     </div>
 
     <div class="page">
@@ -306,9 +311,18 @@ onMounted(load)
         <button class="primary" @click="newCampaign"><Plus :size="16" /> 新建活动</button>
       </div>
 
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!campaigns.length" class="empty">还没有活动，先创建一个。</div>
-      <div v-else class="campaign-list">
+      <template v-for="(label, key) in labels" :key="key">
+        <div v-if="readState[key] === 'error'" class="empty" role="alert">
+          {{ label }}读取失败。<button class="ghost" @click="loadList(key)">重试{{ label }}</button>
+        </div>
+        <div v-else-if="readState[key] === 'loading'" class="empty" role="status">
+          {{ label }}读取中…
+        </div>
+      </template>
+      <div v-if="readState.campaigns === 'ready' && !campaigns.length" class="empty">
+        还没有活动，先创建一个。
+      </div>
+      <div v-else-if="campaigns.length" class="campaign-list">
         <article v-for="item in campaigns" :key="item.id" class="card campaign">
           <div class="campaign-head">
             <strong>{{ item.title }}</strong>
@@ -812,6 +826,73 @@ onMounted(load)
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .campaign{border-radius:15px;}.ub-studio .campaign-head{flex-wrap:wrap;gap:8px;}.ub-studio .meta{flex-wrap:wrap;}.ub-studio .stat-grid{gap:8px;}.ub-studio .stats{font-variant-numeric:tabular-nums;}.ub-studio .drawer{max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;}.ub-studio .drawer-actions{gap:8px;flex-wrap:wrap;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .campaign {
+  border-radius: 15px;
+}
+.ub-studio .campaign-head {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-studio .meta {
+  flex-wrap: wrap;
+}
+.ub-studio .stat-grid {
+  gap: 8px;
+}
+.ub-studio .stats {
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio .drawer {
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ub-studio .drawer-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
 </style>

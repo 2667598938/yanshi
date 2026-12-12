@@ -15,6 +15,7 @@ from app.models import (
     User,
 )
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 from app.tests.test_group_v1 import push
 
 
@@ -26,10 +27,9 @@ def admin(client):
 
 def account(client, owner, n):
     email = f"circle-{n}@test.com"
-    r = client.post(
-        "/api/v1/admin/members",
-        headers=owner,
-        json={"email": email, "nickname": f"好友{n}", "password": "Circle2026!"},
+    r = synthetic_member(
+        client,
+        {"email": email, "nickname": f"好友{n}", "password": "Circle2026!"},
     )
     assert r.status_code == 200, r.text
     return r.json()["data"]["id"], {

@@ -42,7 +42,7 @@ def test_cryptography_upgrade_reads_46_0_3_ciphertext_and_keeps_aad_boundary():
     assert ai_key.decrypt("legacy-fixture-secret", fresh, "42") == "new-fixture"
 
 
-def test_legacy_local_image_survives_qiniu_switch_and_reclaim_uses_actual_backend(
+def test_legacy_local_image_survives_qiniu_switch_and_reclaim_is_closed(
     client, monkeypatch
 ):
     token = login(client, **ADMIN)
@@ -69,8 +69,8 @@ def test_legacy_local_image_survives_qiniu_switch_and_reclaim_uses_actual_backen
         row.created_at = utcnow() - timedelta(hours=25)
         db.commit()
     result = client.post("/api/v1/attachments/reclaim", headers=headers)
-    assert result.status_code == 200 and result.json()["data"]["deleted"] == 1
-    assert not local_path.exists()
+    assert result.status_code == 503 and result.json()["data"] is None
+    assert local_path.exists()
 
 
 def test_qiniu_attachment_remains_cloud_backed_if_default_changes(client, monkeypatch, tmp_path):

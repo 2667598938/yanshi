@@ -1,6 +1,15 @@
 """社区：动态帖子、二级评论、励志区投稿。"""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 
 from ..database import Base
 from ..time import utcnow
@@ -53,3 +62,21 @@ class Inspiration(Base):
     reviewed_by = Column(ForeignKey("users.id"), nullable=True)
     reviewed_at = Column(DateTime)
     created_at = Column(DateTime, default=now, nullable=False, index=True)
+
+
+class PostReport(Base):
+    """Private intake only; no penalties, public signals or evidence copies."""
+
+    __tablename__ = "post_reports"
+    __table_args__ = (
+        UniqueConstraint("reporter_id", "post_id", name="uq_post_report_reporter_post"),
+        CheckConstraint(
+            "reason IN ('spam','harassment','privacy','other')", name="ck_post_report_reason"
+        ),
+    )
+    id = Column(Integer, primary_key=True)
+    reporter_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    post_id = Column(ForeignKey("posts.id", ondelete="CASCADE"), nullable=False)
+    reason = Column(String(16), nullable=False)
+    rule_version = Column(String(32), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=now)

@@ -12,6 +12,8 @@ from ..errors import ApiError
 from ..models import AIConversation, AIMessage, User
 from ..models.ai import (
     AIFreeReservation,
+    AIHistoryFork,
+    AIHistoryForkTurn,
     AIPlatformModel,
     AIPlatformStatementEntry,
     AIWalletBucket,
@@ -20,16 +22,28 @@ from ..models.ai import (
     AIWalletRun,
 )
 from ..time import utcnow
-from . import ai_free_budget, ai_model_governance, ai_platform_connections
-from .ai_stream import assistant_message_state
+from . import (
+    ai_free_budget,
+    ai_history_forks,
+    ai_model_governance,
+    ai_platform_connections,
+    ai_relay_preview,
+    ai_scene_context,
+)
+from .ai_history_turns import bounded_complete_turns
+from .ai_providers import ProviderError, _model_matches
 
 # This version uses synthetic credits only. It is unreachable in production.
 POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
 QUOTE_LIFETIME = timedelta(minutes=2)
 TERMINAL_REASONS = {
+    "provider_model_mismatch": "模型标识不一致，本次未扣额度",
+    "provider_rate_limited": "模型服务暂时限流，本次未扣研时额度",
+    "provider_unavailable": "模型服务暂不可用，本次未扣研时额度",
     "provider_failed": "AI 服务异常，请稍后重试",
     "provider_timeout": "模型服务响应超时，本次未扣额度",
     "provider_incomplete": "模型服务未完整返回，本次未扣额度",
+    "model_unverified": "无法核实实际应答模型，本次未扣额度，供应方用量待核",
     "usage_unverified": "无法核实模型用量，本次未扣额度",
     "canceled": "用户已停止生成",
     "interrupted": "生成连接已中断",
@@ -232,16 +246,25 @@ def reconcile_run(db, run_id):
         raise ApiError(404, 40401, "生成记录不存在")
     run, held, debited, outstanding, reservation, statement = row
     expected_outstanding = run.quoted_max if run.state == "reserved" else 0
+    member_receipt = receipt(run)
+    # Answer delivery, verified token counts, and supplier cost are three separate facts.
+    exact_usage = (
+        run.state == "succeeded"
+        and run.dispatched_at is not None
+        and member_receipt.get("usage_verification") != "pending"
+        and type(run.input_tokens) is int
+        and run.input_tokens >= 0
+        and type(run.output_tokens) is int
+        and run.output_tokens >= 0
+        and bool(run.policy.get("requested_provider_model") and run.served_model)
+        and _model_matches(run.policy["requested_provider_model"], run.served_model)
+    )
     return {
-        **receipt(run),
+        **member_receipt,
         "user_id": run.user_id,
         "model_id": run.model_id,
         "provider_usage_quality": (
-            "exact"
-            if run.state == "succeeded"
-            else "unknown"
-            if run.dispatched_at
-            else "not_dispatched"
+            "exact" if exact_usage else "unknown" if run.dispatched_at else "not_dispatched"
         ),
         "supplier_cost_minor": statement.amount_minor if statement else None,
         **(
@@ -285,7 +308,17 @@ def _validate_text(body):
         raise ApiError(400, 40022, "隔离验收仅支持普通文本")
 
 
-def _request_hash(body):
+def _fork_guard(db, fork_id):
+    settings = db.info.get("settings")
+    if fork_id is not None and (
+        settings is None or settings.environment != "test" or not settings.ai_isolated_free_enabled
+    ):
+        raise ApiError(404, 40401, "分支未开放")
+
+
+def _request_hash(body, fork_id=None):
+    if fork_id is not None:
+        return _context_hash(["internal-fork-v1", fork_id, _request_hash(body)])
     return hashlib.sha256(
         body.model_dump_json(exclude={"request_id", "quote_id"}).encode()
     ).hexdigest()
@@ -303,7 +336,7 @@ def _eligible_model(db, user_id, model_id):
     return db.get(AIPlatformModel, model_id)
 
 
-def _prepare_context(db, user_id, body, at):
+def _prepare_context(db, user_id, body, at, *, fork_id=None, coverage=None):
     convo, history = None, []
     if body.conversation_id is not None:
         convo = db.get(AIConversation, body.conversation_id)
@@ -311,36 +344,38 @@ def _prepare_context(db, user_id, body, at):
             raise ApiError(404, 40401, "对话不存在")
         if convo.busy_until and convo.busy_until > at:
             raise ApiError(409, 40901, "该对话仍在生成回答")
-        history = list(
-            db.scalars(
-                select(AIMessage)
-                .where(
-                    AIMessage.conversation_id == convo.id,
+        history = (
+            []
+            if fork_id is not None
+            else list(
+                db.scalars(
+                    select(AIMessage)
+                    .where(
+                        AIMessage.conversation_id == convo.id,
+                    )
+                    .order_by(AIMessage.id.desc())
+                    .limit(64)  # Bound the scan even when many recent attempts failed.
                 )
-                .order_by(AIMessage.id.desc())
-                .limit(8)
             )
         )
     messages = [{"role": "user", "content": body.content}]
-    size = len(body.content.encode()) + 128
-    # Bound replayed context and conservatively quote UTF-8 bytes plus framing.
-    for row in history:
-        if (
-            row.role not in {"user", "assistant"}
-            or not row.content
-            or row.image_keys not in ("[]", None)
-        ):
-            break
-        if row.role == "assistant":
-            trace = json.loads(row.tool_trace or "{}")
-            if assistant_message_state(trace) != "succeeded":
-                break
-        size += len(row.content.encode()) + 64
-        if size > 16384:
-            size -= len(row.content.encode()) + 64
-            break
-        messages.insert(0, {"role": row.role, "content": row.content})
-    return convo, messages, size
+    # Reserve space for the whole question independently from the complete-turn history budget.
+    head_size = len(body.content.encode()) + 128
+    pairs, history_size = bounded_complete_turns(history, coverage=coverage)
+    messages[:0] = [{"role": item.role, "content": item.content} for pair in pairs for item in pair]
+    if fork_id is not None:
+        fork_pairs = ai_history_forks.read_fork(db, user_id, body.conversation_id, fork_id)
+        messages[:0] = [
+            {"role": role, "content": content}
+            for q, a in fork_pairs
+            for role, content in (("user", q), ("assistant", a))
+        ]
+        history_size = sum(len(q.encode()) + len(a.encode()) + 128 for q, a in fork_pairs)
+    system = ai_scene_context.wallet_scene_instruction(body.scene)
+    if system is not None:
+        messages.insert(0, {"role": "system", "content": system})
+        head_size += len(system.encode("utf-8")) + 128
+    return convo, messages, head_size + history_size
 
 
 def _policy_for_model(model, input_max, free=False):
@@ -374,18 +409,47 @@ def _maximum(policy):
     return _credit_cost(policy, policy["input_max"], policy["max_output"])
 
 
-def create_quote(db, user_id, body):
+def _relay_for(db, user_id, model):
+    settings = db.info["settings"]
+    if not ai_relay_preview.preview_selected(settings, model.connection_id):
+        return None
+    try:
+        return ai_relay_preview.make_preview(settings, user_id)
+    except (ProviderError, ValueError):
+        raise ApiError(503, 50321, "模型中转试运行不可用") from None
+
+
+def _preview_policy(db, policy, relay):
+    if relay is None:
+        return policy
+    return {
+        **policy,
+        "relay_preview": True,
+        "max_output": db.info["settings"].ai_relay_preview_max_output,
+    }
+
+
+def create_quote(db, user_id, body, *, fork_id=None):
+    _fork_guard(db, fork_id)
     _validate_text(body)
     lock_wallet(db, user_id)
     at = utcnow()
     model = _eligible_model(db, user_id, str(body.model_id))
-    _, messages, size = _prepare_context(db, user_id, body, at)
+    # Only public root conversations use the bounded-history projection.
+    coverage = {"included_turns": 0, "omitted_by": None} if fork_id is None else None
+    _, messages, size = _prepare_context(db, user_id, body, at, fork_id=fork_id, coverage=coverage)
     policy = _policy_for_model(model, size, db.info["settings"].ai_isolated_free_enabled)
+    if fork_id is not None:
+        policy = {**policy, "fork_id": fork_id}
+    else:
+        policy = _preview_policy(db, policy, _relay_for(db, user_id, model))
+    if body.scene != "general":
+        policy = {**policy, "scene_prompt_version": ai_scene_context.SCENE_PROMPT_VERSION}
     quote = AIWalletQuote(
         id=str(uuid4()),
         user_id=user_id,
         model_id=model.id,
-        request_hash=_request_hash(body),
+        request_hash=_request_hash(body, fork_id),
         context_hash=_context_hash(messages),
         policy=policy,
         units=_maximum(policy),
@@ -398,16 +462,20 @@ def create_quote(db, user_id, body):
         "quote_id": quote.id,
         "model_id": model.id,
         "expires_at": quote.expires_at.isoformat() + "Z",
+        **({"history_coverage": coverage} if coverage is not None else {}),
         "maximum_units": quote.units,
         "available_units": available,
         "policy_version": policy["version"],
     }
 
 
-def begin_run(db, user, body, request_key, quote_id=None):
+def begin_run(db, user, body, request_key, quote_id=None, *, fork_id=None):
+    _fork_guard(db, fork_id)
+    if fork_id is not None and not quote_id:
+        raise ApiError(409, 40923, "分支需要已核对的报价")
     _validate_text(body)
     lock_wallet(db, user.id)
-    fingerprint = _request_hash(body)
+    fingerprint = _request_hash(body, fork_id)
     previous = db.scalar(
         select(AIWalletRun).where(
             AIWalletRun.user_id == user.id,
@@ -426,8 +494,9 @@ def begin_run(db, user, body, request_key, quote_id=None):
 
     model = _eligible_model(db, user.id, str(body.model_id))
     at = utcnow()
-    convo, messages, size = _prepare_context(db, user.id, body, at)
+    convo, messages, size = _prepare_context(db, user.id, body, at, fork_id=fork_id)
     free = db.info["settings"].ai_isolated_free_enabled
+    relay = None if fork_id is not None else _relay_for(db, user.id, model)
     quote = db.get(AIWalletQuote, quote_id) if quote_id else None
     if quote_id:
         if quote is None or quote.user_id != user.id:
@@ -437,12 +506,21 @@ def begin_run(db, user, body, request_key, quote_id=None):
             or quote.expires_at <= at
             or quote.model_id != model.id
             or bool(quote.policy.get("free_ai")) != free
+            or bool(quote.policy.get("relay_preview")) != bool(relay)
+            or (
+                relay
+                and quote.policy["max_output"] != db.info["settings"].ai_relay_preview_max_output
+            )
             or quote.request_hash != fingerprint
             or quote.context_hash != _context_hash(messages)
         ):
             raise ApiError(409, 40923, "报价已失效，请重新获取报价")
     connection = ai_platform_connections.get_connection(db, model.connection_id)
-    provider = ai_platform_connections.open_provider(connection, db.info["settings"])
+    provider = (
+        None
+        if fork_id is not None
+        else (relay or ai_platform_connections.open_provider(connection, db.info["settings"]))
+    )
     if convo is None:
         convo = AIConversation(user_id=user.id, scene=body.scene, title=body.content[:20])
         db.add(convo)
@@ -450,6 +528,15 @@ def begin_run(db, user, body, request_key, quote_id=None):
     policy = (
         {**quote.policy, "quote_id": quote.id} if quote else _policy_for_model(model, size, free)
     )
+    if body.scene != "general" and not quote:
+        policy = {**policy, "scene_prompt_version": ai_scene_context.SCENE_PROMPT_VERSION}
+    if relay:
+        policy = {
+            **_preview_policy(db, policy, relay),
+            "relay_connection_revision": connection.revision,
+            "relay_model_revision": model.revision,
+        }
+    policy = {**policy, "requested_provider_model": model.provider_model_id}
     run = AIWalletRun(
         id=str(uuid4()),
         user_id=user.id,
@@ -473,6 +560,10 @@ def begin_run(db, user, body, request_key, quote_id=None):
     convo.request_token = run.id
     convo.busy_until = run.expires_at
     convo.updated_at = at
+    if fork_id is not None:
+        db.add(AIHistoryForkTurn(run_id=run.id, fork_id=fork_id, question=body.content))
+        db.commit()
+        return run, None, (model.provider_model_id, messages)
     db.add(AIMessage(conversation_id=convo.id, role="user", content=body.content))
     db.flush()
     reply = AIMessage(
@@ -489,12 +580,60 @@ def claim_dispatch(db, user_id, run_id):
     lock_wallet(db, user_id)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
     at = utcnow()
+    if run is None or run.user_id != user_id:
+        raise ApiError(404, 40401, "生成记录不存在")
     if run.state != "reserved" or run.dispatched_at is not None or run.expires_at <= at:
         db.commit()
         return None
+    if fork_id := run.policy.get("fork_id"):
+        fork_convo = db.scalar(
+            select(AIConversation)
+            .join(AIHistoryFork, AIHistoryFork.conversation_id == AIConversation.id)
+            .join(AIHistoryForkTurn, AIHistoryForkTurn.fork_id == AIHistoryFork.id)
+            .where(
+                AIHistoryForkTurn.run_id == run.id,
+                AIHistoryFork.id == fork_id,
+                AIConversation.user_id == user_id,
+            )
+        )
+        try:
+            _fork_guard(db, fork_id)
+            _eligible_model(db, user_id, run.model_id)
+            if not fork_convo or fork_convo.request_token != run.id:
+                db.commit()
+                return None
+            ai_history_forks.read_fork(db, user_id, fork_convo.id, fork_id)
+        except ApiError:
+            db.commit()
+            return None
     if run.policy.get("free_ai") and not ai_free_budget.can_dispatch(db, run, at):
         db.commit()
         return None
+    if run.policy.get("relay_preview"):
+        # Re-check permission and configuration when the worker actually claims the request.
+        ai_model_governance.lock_configuration(db)
+        try:
+            model = _eligible_model(db, user_id, run.model_id)
+            connection = ai_platform_connections.get_connection(db, model.connection_id)
+            if (
+                not _relay_for(db, user_id, model)
+                or connection.revision != run.policy["relay_connection_revision"]
+                or model.revision != run.policy["relay_model_revision"]
+            ):
+                db.commit()
+                return None
+        except ApiError:
+            db.commit()
+            return None
+        msg = db.get(AIMessage, run.message_id)
+        convo = db.get(AIConversation, msg.conversation_id) if msg else None
+        if not convo or convo.request_token != run.id:
+            db.commit()
+            return None
+        run.expires_at = at + timedelta(
+            seconds=db.info["settings"].ai_relay_preview_generation_timeout_seconds + 30
+        )
+        convo.busy_until = run.expires_at
     run.dispatched_at = at
     db.commit()
     return run
@@ -511,6 +650,20 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
     at = utcnow()
     message = db.get(AIMessage, run.message_id) if run.message_id else None
     convo = db.get(AIConversation, message.conversation_id) if message else None
+    turn = None
+    if fork_id := run.policy.get("fork_id"):
+        turn = db.scalar(
+            select(AIHistoryForkTurn).where(
+                AIHistoryForkTurn.run_id == run.id, AIHistoryForkTurn.fork_id == fork_id
+            )
+        )
+        convo = db.scalar(
+            select(AIConversation)
+            .join(AIHistoryFork, AIHistoryFork.conversation_id == AIConversation.id)
+            .where(AIHistoryFork.id == fork_id, AIConversation.user_id == user_id)
+        )
+        if turn is None or (result is not None and run.dispatched_at is None):
+            reason = "interrupted"
     if run.expires_at <= at:
         reason = "expired"
     elif not convo or convo.request_token != run.id:
@@ -521,7 +674,16 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         content, inputs, outputs, truncated, served_model = result
         run.input_tokens, run.output_tokens = inputs, outputs
         run.served_model = served_model
-    if not reason:
+    if result and not reason and not run.policy.get("relay_preview"):
+        requested = run.policy.get("requested_provider_model")
+        if not requested or not served_model or not _model_matches(requested, served_model):
+            reason = "model_unverified"
+            # Counts for a different/unidentified model are not settlement evidence.
+            run.input_tokens = run.output_tokens = None
+    if not reason and run.policy.get("relay_preview"):
+        if not run.policy.get("free_ai") or result is None or not content:
+            reason = "usage_unverified"
+    elif not reason:
         if (
             result is None
             or not content
@@ -566,6 +728,8 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         message.prompt_tokens, message.completion_tokens = run.input_tokens, run.output_tokens
         if run.state == "succeeded":
             message.content = content
+    if turn is not None and run.state == "succeeded":
+        turn.answer = content
     if convo and convo.request_token == run.id:
         convo.request_token = None
         convo.busy_until = None
@@ -641,6 +805,12 @@ def receipt(run):
         # The model the upstream names in its reply; it can differ from the requested one.
         "served_model": run.served_model,
         "policy_version": run.policy["version"],
+        **(
+            {"usage_verification": "pending"}
+            if run.policy.get("relay_preview")
+            or run.reason in {"model_unverified", "usage_unverified"}
+            else {}
+        ),
         **({"billing_mode": "free"} if run.policy.get("free_ai") else {}),
         **({"quote_id": run.policy["quote_id"]} if "quote_id" in run.policy else {}),
     }

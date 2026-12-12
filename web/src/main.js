@@ -13,8 +13,7 @@ import './assets/styles/tokens.css'
 import './assets/styles/motion.css'
 import './assets/styles/typography.css'
 import './assets/styles/unbound-release.css'
-import 'katex/dist/katex.min.css'
-import { useAuthStore } from './stores/auth'
+import { isSessionRejected, useAuthStore } from './stores/auth'
 import { useTimerStore } from './stores/timer'
 import { afterLogin, afterLogout } from './sync/account'
 import { useProfileStore } from './stores/profile'
@@ -78,33 +77,56 @@ async function mountApplication() {
 
 // 先用 refresh Cookie 恢复会话，再切换该账号的本地库并载入数据，最后挂载
 async function boot() {
-  await auth.restore().catch(() => {})
+  try {
+    await auth.restore({ reportUnavailable: true })
+  } catch {
+    const root = document.getElementById('app')
+    const status = document.createElement('p')
+    status.setAttribute('role', 'status')
+    status.textContent = '暂时无法确认登录状态，学习数据未打开。'
+    const retry = document.createElement('button')
+    retry.type = 'button'
+    retry.textContent = '重新确认登录状态'
+    retry.onclick = () => {
+      retry.disabled = true
+      void boot().catch(showInitializationFailure)
+    }
+    root.replaceChildren(status, retry)
+    return
+  }
   if (auth.user) {
-    await afterLogin(auth.user.id)
-    try {
-      await auth.fetchMe()
-      if (!auth.isSuperAdmin) await useProfileStore().load(true)
-    } catch (e) {
-      // access 确实失效：清理登录态；纯离线/网络错误则保留缓存用户
-      if (e.status && e.status < 500) {
-        auth.clear()
-        await afterLogout()
+    const owner = auth.user.id
+    await afterLogin(owner)
+    if (auth.user?.id === owner && auth.accessToken) {
+      try {
+        await auth.fetchMe()
+      } catch (error) {
+        if (auth.user?.id === owner && isSessionRejected(error)) auth.clear()
       }
     }
-  } else {
-    await afterLogout()
   }
+  if (auth.user && !auth.isSuperAdmin) {
+    // 本地资料暂时不可用不代表服务器撤销了会话。
+    try {
+      await useProfileStore().load(true)
+    } catch {
+      /* 本地资料可稍后重试。 */
+    }
+  }
+  if (!auth.user) await afterLogout()
   if (!auth.isSuperAdmin) useTimerStore().resumeOnLoad()
   void requestPersistentStorage()
   await mountApplication()
 }
 
-boot().catch(async (e) => {
+async function showInitializationFailure(e) {
   console.error('本地数据初始化失败', e)
   auth.clear()
   void requestPersistentStorage()
   await mountApplication()
-})
+}
+
+boot().catch(showInitializationFailure)
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

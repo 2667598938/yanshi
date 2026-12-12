@@ -25,30 +25,33 @@ export function useTimerOwnership() {
           started_at: Math.trunc(c.startedAt),
           label: c.learningContent || '',
         }
+        const same = () =>
+          alive && seq === generation && uid === auth.user?.id && timer.current === c
         try {
-          await timerApi.heartbeat(body)
-        } catch (e) {
-          if (!e.status) throw e
-          if (e.status === 409) {
-            try {
-              await timerApi.start(body)
-            } catch (claim) {
-              if (
-                alive &&
-                seq === generation &&
-                uid === auth.user?.id &&
-                claim.status === 409 &&
-                timer.current?.id === c.id
-              ) {
-                timer.leaseLost = true
-                c.leaseLost = true
-                if (!c.paused) {
-                  c.paused = true
-                  c.pausedAt = Math.trunc(clockNow())
-                }
-                timer.saveCurrent()
-              }
+          if (!c.onlineLease && c.leaseClaimId && !c.leaseGeneration) {
+            // Offline first start (or a lost start response): replay the same acquisition, never a new one.
+            const lease = await timerApi.start({ ...body, claim_id: c.leaseClaimId })
+            if (same()) {
+              c.leaseGeneration = lease?.generation
+              c.onlineLease = true
+              timer.saveCurrent()
             }
+          } else {
+            await timerApi.heartbeat({
+              ...body,
+              ...(c.leaseGeneration ? { generation: c.leaseGeneration } : {}),
+            })
+          }
+        } catch (e) {
+          if (e.status !== 409) throw e
+          if (same()) {
+            timer.leaseLost = true
+            c.leaseLost = true
+            if (!c.paused) {
+              c.paused = true
+              c.pausedAt = Math.trunc(clockNow())
+            }
+            timer.saveCurrent()
           }
         }
       }

@@ -223,17 +223,27 @@ def test_permanent_vip_no_longer_issued_but_legacy_is_flagged_for_admin(client):
     assert status["legacy_permanent"] is True and status["needs_confirmation"] is True
     legacy = client.get("/api/v1/admin/vip/legacy", headers=ah).json()["data"]
     assert any(x["id"] == member["id"] for x in legacy)
-    # 兑换码可把 legacy 永久转为有到期时间的月卡类 VIP，不再是永久。
+    # MEM-D01 / COM12-T14: no automatic downgrade and no spent code without a grant.
+    from app.models import Audit
     invite = client.post(
-        "/api/v1/admin/invites",
-        headers=ah,
-        json={"remark": "P5 转期", "vip_days": 30},
+        "/api/v1/admin/invites", headers=ah, json={"remark": "合成兑换", "vip_days": 30}
     ).json()["data"]
-    redeemed = client.post("/api/v1/vip/redeem", headers=headers, json={"code": invite["code"]})
-    assert redeemed.status_code == 200, redeemed.text
-    data = redeemed.json()["data"]
-    assert data["vip_permanent"] is False and data["is_vip"] is True
-    assert data["vip_until"] is not None
+    payload = {"code": invite["code"]}
+    for _ in range(2):
+        denied = client.post("/api/v1/vip/redeem", headers=headers, json=payload)
+        assert denied.status_code == 409 and "未使用" in denied.json()["message"]
+    after = client.get("/api/v1/vip/status", headers=headers).json()["data"]
+    assert after["vip_permanent"] and after["vip_until"] == status["vip_until"]
+    with client.app.state.session_factory() as db:
+        assert not db.query(Audit).filter_by(action="vip.redeem", user_id=member["id"]).count()
+    _, standard, sh = _member(client, "regular-redeem@example.invalid", "普通会员")
+    granted = client.post("/api/v1/vip/redeem", headers=sh, json=payload)
+    assert granted.status_code == 200 and granted.json()["data"]["granted_days"] == 30
+    assert not granted.json()["data"]["vip_permanent"]
+    assert client.post("/api/v1/vip/redeem", headers=sh, json=payload).status_code == 400
+    assert client.get("/api/v1/vip/status", headers=sh).json()["data"]["vip_until"] == granted.json()["data"]["vip_until"]
+    with client.app.state.session_factory() as db:
+        assert db.query(Audit).filter_by(action="vip.redeem", user_id=standard["id"]).count() == 1
 
 
 # ---------------------------------------------------------------- 精品资料

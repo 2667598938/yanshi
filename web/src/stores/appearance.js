@@ -36,7 +36,8 @@ export const useAppearanceStore = defineStore('appearance', {
     loaded: false,
   }),
   getters: {
-    brandInitial: (state) => state.config.brand_name === 'Unbound' ? '∞' : (state.config.brand_name || 'U').slice(0, 1),
+    brandInitial: (state) =>
+      state.config.brand_name === 'Unbound' ? '∞' : (state.config.brand_name || 'U').slice(0, 1),
   },
   actions: {
     apply(config) {

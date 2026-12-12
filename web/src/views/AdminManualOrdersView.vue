@@ -1,18 +1,18 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Gift, RefreshCw, UserPlus } from 'lucide-vue-next'
 import { adminApi, adminCommerceApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
+const route = useRoute()
 const { toast } = useToast()
 const loading = ref(true)
 const orders = ref([])
 const members = ref([])
 const products = ref([])
-const status = ref('')
 const selected = ref(null)
 const note = ref('')
 const busy = ref(false)
@@ -31,13 +31,25 @@ const STATUS = {
   refunded: '已退款',
 }
 const statusOptions = Object.entries(STATUS)
+const status = computed({
+  get() {
+    const value = route.query.status
+    return typeof value === 'string' && Object.hasOwn(STATUS, value) ? value : ''
+  },
+  set(value) {
+    router.replace({ path: route.path, query: { ...route.query, status: value || undefined } })
+  },
+})
 const membershipProducts = computed(() => products.value.filter((p) => p.active))
+let listRequest = 0
+let detailRequest = 0
 
 function fmt(cents) {
   return `¥${(Number(cents || 0) / 100).toFixed(2)}`
 }
 
 async function load() {
+  const request = ++listRequest
   loading.value = true
   try {
     const [list, memberList, productList] = await Promise.all([
@@ -45,36 +57,61 @@ async function load() {
       adminApi.members(),
       adminCommerceApi.products(),
     ])
+    if (request !== listRequest) return
     orders.value = list
     members.value = memberList
     products.value = productList
   } catch (e) {
-    toast(e.message)
+    if (request === listRequest) {
+      orders.value = []
+      toast(e.message)
+    }
   } finally {
-    loading.value = false
+    if (request === listRequest) loading.value = false
   }
 }
 
-async function select(item) {
+async function loadDetail() {
+  const request = ++detailRequest
+  const orderNo = route.params.orderNo
+  selected.value = null
+  note.value = ''
+  if (!orderNo) return
   try {
-    selected.value = await adminCommerceApi.manualOrder(item.order_no)
-    note.value = ''
+    const row = await adminCommerceApi.manualOrder(orderNo)
+    if (request !== detailRequest) return
+    if (row?.order_no !== orderNo) throw new Error('订单不匹配')
+    selected.value = row
   } catch (e) {
-    toast(e.message)
+    if (request === detailRequest) toast(e.message)
   }
+}
+
+function select(item) {
+  if (route.params.orderNo === item.order_no) {
+    if (!selected.value) loadDetail()
+    return
+  }
+  router.push({
+    name: 'admin-manual-order',
+    params: { orderNo: item.order_no },
+    query: route.query,
+  })
 }
 
 async function act(action) {
-  if (busy.value || !selected.value) return
+  const orderNo = route.params.orderNo
+  if (busy.value || !selected.value || selected.value.order_no !== orderNo) return
+  const request = detailRequest
   busy.value = true
   try {
-    selected.value = await adminCommerceApi.transitionManual(
-      selected.value.order_no,
-      action,
-      note.value.trim(),
-    )
+    const updated = await adminCommerceApi.transitionManual(orderNo, action, note.value.trim())
+    if (updated?.order_no !== orderNo) throw new Error('订单不匹配')
+    if (request === detailRequest) {
+      selected.value = updated
+      note.value = ''
+    } else if (route.params.orderNo === orderNo) await loadDetail()
     toast('操作成功')
-    note.value = ''
     await load()
   } catch (e) {
     toast(e.message)
@@ -106,7 +143,8 @@ async function sendGift() {
   }
 }
 
-onMounted(load)
+watch(status, load, { immediate: true })
+watch(() => route.params.orderNo, loadDetail, { immediate: true })
 </script>
 
 <template>
@@ -119,7 +157,7 @@ onMounted(load)
 
     <div class="page">
       <div class="toolbar">
-        <select v-model="status" @change="load">
+        <select v-model="status" aria-label="订单状态">
           <option value="">全部状态</option>
           <option v-for="[value, label] in statusOptions" :key="value" :value="value">
             {{ label }}
@@ -461,6 +499,78 @@ textarea {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .toolbar{gap:8px;flex-wrap:wrap;}.ub-studio .row{padding-block:12px;}.ub-studio .r1,.ub-studio .r2,.ub-studio .detail-head{gap:8px;flex-wrap:wrap;}.ub-studio .mono{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}.ub-studio .kv{gap:8px;}.ub-studio .proof{border-radius:10px;max-width:100%;}.ub-studio .gift-form{min-width:0;}.ub-studio .actions .danger{border-color:#d15c67;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .toolbar {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .row {
+  padding-block: 12px;
+}
+.ub-studio .r1,
+.ub-studio .r2,
+.ub-studio .detail-head {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .mono {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ub-studio .kv {
+  gap: 8px;
+}
+.ub-studio .proof {
+  border-radius: 10px;
+  max-width: 100%;
+}
+.ub-studio .gift-form {
+  min-width: 0;
+}
+.ub-studio .actions .danger {
+  border-color: #d15c67;
+}
 </style>

@@ -1,12 +1,12 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, ChevronRight, ClipboardList, ReceiptText } from 'lucide-vue-next'
 import { commerceApi } from '../api'
-import { useToast } from '../composables/useToast'
 
 const router = useRouter()
-const { toast } = useToast()
+const failed = ref(false)
+let generation = 0
 const loading = ref(true)
 const orders = ref([])
 
@@ -27,14 +27,22 @@ function fmt(cents) {
   return `¥${(Number(cents || 0) / 100).toFixed(2)}`
 }
 
-onMounted(async () => {
+async function load() {
+  const current = ++generation
+  loading.value = true
+  failed.value = false
   try {
-    orders.value = await commerceApi.manualOrders()
-  } catch (e) {
-    toast(e.message)
+    const result = await commerceApi.manualOrders()
+    if (current === generation) orders.value = result
+  } catch {
+    if (current === generation) failed.value = true
   } finally {
-    loading.value = false
+    if (current === generation) loading.value = false
   }
+}
+onMounted(load)
+onBeforeUnmount(() => {
+  generation++
 })
 </script>
 
@@ -48,6 +56,10 @@ onMounted(async () => {
 
     <div class="page">
       <div v-if="loading" class="empty">读取中…</div>
+      <div v-else-if="failed" class="empty" role="alert">
+        <p>暂时无法读取你的人工订单。</p>
+        <button class="primary" @click="load">重试</button>
+      </div>
       <div v-else-if="!orders.length" class="empty">
         <ClipboardList :size="32" />
         <p>还没有人工订单</p>
@@ -185,6 +197,53 @@ onMounted(async () => {
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .order-item{border:1px solid var(--line);border-radius:15px;transition:border-color .2s;}.ub-r2 :is(.oi-head,.oi-foot){flex-wrap:wrap;gap:8px;}.ub-r2 :is(.oi-title,.mono){overflow-wrap:anywhere;}.ub-r2 .mono{font-variant-numeric:tabular-nums;}.ub-r2 .primary{min-height:44px;}@media(hover:hover){.ub-r2 .order-item:hover{border-color:var(--primary);}}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .order-item {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  transition: border-color 0.2s;
+}
+.ub-r2 :is(.oi-head, .oi-foot) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-r2 :is(.oi-title, .mono) {
+  overflow-wrap: anywhere;
+}
+.ub-r2 .mono {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 .primary {
+  min-height: 44px;
+}
+@media (hover: hover) {
+  .ub-r2 .order-item:hover {
+    border-color: var(--primary);
+  }
+}
 </style>

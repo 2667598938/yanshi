@@ -1,10 +1,28 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, CircleDollarSign, PackagePlus, ReceiptText, RotateCcw } from 'lucide-vue-next'
 import { adminCommerceApi } from '../api'
 import { useToast } from '../composables/useToast'
 
+import { askInput, confirmState, confirmCancel } from '../composables/useConfirm'
+import { useAuthStore } from '../stores/auth'
+
+const auth = useAuthStore()
+const refundActionPending = ref(false)
+let mounted = true
+let promptId = null
+const unresolved = new Set()
+function dismissRefundPrompt() {
+  if (promptId !== null && confirmState.visible && confirmState.requestId === promptId)
+    confirmCancel()
+  promptId = null
+}
+watch(() => auth.user?.id, dismissRefundPrompt, { flush: 'sync' })
+onBeforeUnmount(() => {
+  mounted = false
+  dismissRefundPrompt()
+})
 const router = useRouter()
 const { toast } = useToast()
 const loading = ref(true)
@@ -150,31 +168,97 @@ async function addProduct() {
   }
 }
 
-async function review(refund, decision) {
-  try {
-    const result = await adminCommerceApi.reviewRefund(refund.refund_no, decision, '后台审核')
-    if (decision === 'reject') toast('退款已驳回')
-    else if (result.status === 'processing') toast('渠道退款处理中，稍后同步结果')
-    else toast('退款已到账并收回权益')
-    await load()
-  } catch (e) {
-    toast(e.message)
+const unconfirmed = '退款结果未确认，请先核对这笔退款单的最新记录。'
+function receiptNotice(no, result) {
+  if (!result || result.refund_no !== no) return unconfirmed
+  switch (result.status) {
+    case 'success':
+      return '系统已记录退款成功。'
+    case 'processing':
+      return '退款仍在处理中，稍后可同步结果。'
+    case 'failed':
+      return '系统记录退款失败，请人工核对。'
+    case 'rejected':
+      return '退款申请已驳回。'
+    default:
+      return unconfirmed
   }
 }
 
-async function syncRefund(refund) {
+async function confirmRefundAction(refund, decision) {
+  if (refundActionPending.value || confirmState.visible) return
+  const { refund_no: no, order_no: order, amount_cents: cents, status, reason } = refund
+  const actor = auth.user?.id
+  if (!actor || !no || !order || !Number.isSafeInteger(cents) || cents <= 0) {
+    toast('退款单、原订单或金额未核实，未提交。')
+    return
+  }
+  const sync = decision === 'sync'
+  const identity = JSON.stringify([actor, no])
+  if (!sync && unresolved.has(identity)) {
+    toast('前次办理结果未确认，请先核对原退款单；本次没有再次提交。')
+    return
+  }
+  const action = sync
+    ? '核对并更新退款状态'
+    : decision === 'reject'
+      ? '驳回退款申请'
+      : status === 'failed'
+        ? '重试退款'
+        : '批准退款'
+  const impact = sync
+    ? '渠道结果可能更新状态及权益，不会重新发起退款。'
+    : decision === 'reject'
+      ? '将记录驳回决定，不会发起退款。'
+      : '可能发起退款并改变相关权益；不代表款项已到账。'
+  const current = () => mounted && auth.user?.id === actor
+  refundActionPending.value = true
   try {
-    const result = await adminCommerceApi.syncRefund(refund.refund_no)
-    toast(
-      result.status === 'success'
-        ? '渠道退款已到账，权益已收回'
-        : result.status === 'failed'
-          ? '渠道退款失败，请人工核对'
-          : '渠道仍在处理中',
+    const answer = askInput(
+      `${action}？退款单：${no}；原订单：${order}；申请金额：${fmt(cents)}；申请原因：${reason || '未提供'}。${impact}提交后不能靠关闭窗口撤回。`,
+      {
+        minLength: 1,
+        danger: true,
+        confirmLabel: action,
+        placeholder: sync ? '输入上述退款单号核对对象' : '请输入本次审核理由（最多300字）',
+      },
     )
+    promptId = confirmState.requestId
+    const input = await answer
+    promptId = null
+    if (input === null || !current()) return
+    const value = input.trim()
+    if (!value || (sync ? value !== no : Array.from(value).length > 300)) {
+      toast(sync ? '退款单号不一致，未提交。' : '审核理由须为1至300字，未提交。')
+      return
+    }
+    const row = refunds.value.find((item) => item.refund_no === no)
+    if (
+      !row ||
+      row.order_no !== order ||
+      row.amount_cents !== cents ||
+      row.status !== status ||
+      row.reason !== reason
+    ) {
+      toast('退款单已变化，请重新核对。')
+      return
+    }
+    const result = sync
+      ? await adminCommerceApi.syncRefund(no)
+      : await adminCommerceApi.reviewRefund(no, decision, value)
+    if (!current()) return
+    const notice = receiptNotice(no, result)
+    if (notice === unconfirmed) unresolved.add(identity)
+    else unresolved.delete(identity)
+    toast(notice)
     await load()
-  } catch (e) {
-    toast(e.message)
+  } catch {
+    if (current()) {
+      unresolved.add(identity)
+      toast(unconfirmed)
+    }
+  } finally {
+    refundActionPending.value = false
   }
 }
 
@@ -342,15 +426,34 @@ onMounted(load)
               <div class="sub">{{ r.refund_no }} · {{ r.status }}</div>
             </div>
             <div v-if="r.status === 'requested'" class="actions">
-              <button class="primary small" @click="review(r, 'approve')">通过</button>
-              <button class="ghost small" @click="review(r, 'reject')">驳回</button>
+              <button
+                class="primary small"
+                :aria-disabled="refundActionPending"
+                @click="confirmRefundAction(r, 'approve')"
+              >
+                通过
+              </button>
+              <button
+                class="ghost small"
+                :aria-disabled="refundActionPending"
+                @click="confirmRefundAction(r, 'reject')"
+              >
+                驳回
+              </button>
             </div>
             <div v-else-if="['processing', 'failed'].includes(r.status)" class="actions">
-              <button class="primary small" @click="syncRefund(r)">同步渠道结果</button>
+              <button
+                class="primary small"
+                :aria-disabled="refundActionPending"
+                @click="confirmRefundAction(r, 'sync')"
+              >
+                同步渠道结果
+              </button>
               <button
                 v-if="r.status === 'failed'"
                 class="ghost small"
-                @click="review(r, 'approve')"
+                :aria-disabled="refundActionPending"
+                @click="confirmRefundAction(r, 'approve')"
               >
                 重试退款
               </button>
@@ -538,6 +641,74 @@ button:disabled {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .metrics{gap:10px;}.ub-studio .metric{border-radius:12px;border:1px solid var(--line);font-variant-numeric:tabular-nums;}.ub-studio .row{gap:10px;padding-block:12px;}.ub-studio .title,.ub-studio .sub{overflow-wrap:anywhere;}.ub-studio .check-line{min-height:36px;}.ub-studio .perks-input{min-height:72px;}.ub-studio .inline{gap:8px;flex-wrap:wrap;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .metrics {
+  gap: 10px;
+}
+.ub-studio .metric {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio .row {
+  gap: 10px;
+  padding-block: 12px;
+}
+.ub-studio .title,
+.ub-studio .sub {
+  overflow-wrap: anywhere;
+}
+.ub-studio .check-line {
+  min-height: 36px;
+}
+.ub-studio .perks-input {
+  min-height: 72px;
+}
+.ub-studio .inline {
+  gap: 8px;
+  flex-wrap: wrap;
+}
 </style>

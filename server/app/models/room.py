@@ -123,3 +123,20 @@ class RoomGoal(Base):
     target_score = Column(String(80), default="", server_default="")
     words = Column(String(200), default="", server_default="")
     updated_at = Column(DateTime, default=now, nullable=False)
+
+
+class RoomTransfer(Base):
+    """Internal candidate only. Numeric membership snapshots survive ordinary room exit."""
+
+    __tablename__ = "room_transfers"
+    id = Column(Integer, primary_key=True)
+    room_id = Column(ForeignKey("rooms.id"), nullable=False, index=True)
+    giver_id = Column(ForeignKey("users.id"), nullable=False)
+    recipient_id = Column(ForeignKey("users.id"), nullable=False)
+    member_id = Column(Integer, nullable=False)
+    member_joined = Column(DateTime, nullable=False)
+    owner_epoch = Column(Integer, nullable=False)
+    revision = Column(Integer, nullable=False)
+    deadline = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+    accepted_at = Column(DateTime)

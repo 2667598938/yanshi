@@ -79,9 +79,9 @@ def seed(db, settings: Settings, echo=print):
         db.flush()
         db.commit()
         echo("========================================================")
-        echo(f"初始管理员已创建：{admin.email}")
-        echo(f"登录密码：{password}")
+        echo("初始管理员已创建。")
         if generated:
+            echo(f"登录密码：{password}")
             echo("（密码为随机生成，仅显示一次，请立即登录并修改）")
         echo("========================================================")
 

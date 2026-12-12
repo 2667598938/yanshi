@@ -41,6 +41,8 @@ beforeEach(() => {
     registration_open: false,
   })
   publicApi.legal.mockResolvedValue({
+    document_set_id: 'a'.repeat(64),
+    version: '2026-10-29',
     terms: '用户协议内容',
     privacy: '隐私政策内容',
     disclaimer: '免责声明内容',
@@ -144,7 +146,7 @@ it('按实际配置登记全部 13 项方式，只为已有能力展示登录按
   ).toEqual(['邮箱密码', '手机号验证码'])
   expect(wrapper.findAll('.tp-btn').map((button) => button.text())).toEqual(['手机号'])
   expect(wrapper.find('#auth-password').exists()).toBe(true)
-  await methods.find(item => item.text().includes('手机号验证码')).trigger('click')
+  await methods.find((item) => item.text().includes('手机号验证码')).trigger('click')
   expect(wrapper.get('#auth-phone').exists()).toBe(true)
 })
 it('登录方式读取失败时区分未知与内测，确认后更新状态', async () => {
@@ -205,6 +207,7 @@ it('验证码登录必须手动同意协议，确认后传给原账号接口', a
     email: 'user@example.com',
     code: '123456',
     accepted_terms: true,
+    document_set_id: 'a'.repeat(64),
     remember: true,
   })
 })
@@ -235,6 +238,7 @@ it('注册校验确认密码，保留昵称、邀请码与邮箱验证参数', a
     nickname: '新研友',
     invite_code: 'INVITE001',
     accepted_terms: true,
+    document_set_id: 'a'.repeat(64),
   })
 })
 it('找回密码的两次输入不一致时禁止请求，相同时重置并返回登录', async () => {
@@ -305,7 +309,7 @@ it('关闭注册时，地址栏mode=register也不出现注册表单或邀请码
   await render()
   expect(wrapper.find('#auth-nickname').exists()).toBe(false)
   expect(wrapper.find('.tabs').exists()).toBe(false)
-  expect(wrapper.get('.admission-note').text()).toContain('联系管理员创建')
+  expect(wrapper.get('.admission-note').text()).toContain('等待开放注册')
   expect(wrapper.text()).not.toContain('或使用注册邀请码')
 })
 it('公共配置失败时不开放注册，重试成功后才显示真实入口', async () => {
@@ -394,3 +398,39 @@ it('忘记密码入口在登录页醒目展示，点击后走通一次完整找�
   expect(wrapper.get('#auth-heading').text()).toBe('欢迎回来')
   expect(wrapper.get('[role="status"]').text()).toContain('密码已重置')
 })
+
+it('协议版本冲突会清除勾选，重新读取之后必须由本人再次确认', async () => {
+  await render()
+  await wrapper.get('#auth-email').setValue('fixture@qq.com')
+  await wrapper.get('#auth-email-code').setValue('123456')
+  await wrapper.get('#auth-agree').setValue(true)
+  publicApi.legal.mockResolvedValueOnce({ version: 'new-edition', document_set_id: 'b'.repeat(64) })
+  state.auth.emailLogin.mockRejectedValueOnce(
+    Object.assign(new Error('请重新阅读'), { code: 40972 }),
+  )
+  await submit()
+  expect(wrapper.get('#auth-agree').element.checked).toBe(false)
+  expect(wrapper.text()).toContain('new-edition')
+  await submit()
+  expect(state.auth.emailLogin).toHaveBeenCalledTimes(1)
+  await wrapper.get('#auth-agree').setValue(true)
+  await submit()
+  expect(state.auth.emailLogin.mock.lastCall[0].document_set_id).toBe('b'.repeat(64))
+})
+
+it.each([true, false, undefined])(
+  'shows a registration domain hint only for a confirmed QQ-only rule (%s)',
+  async (rule) => {
+    state.route.query = { mode: 'register' }
+    publicApi.config.mockResolvedValue({
+      registration_open: true,
+      auth_password_only: false,
+      qq_email_registration_only: rule,
+    })
+    await render()
+    expect(wrapper.find('#qq-registration-rule').exists()).toBe(rule === true)
+    expect(wrapper.get('#auth-email').attributes('aria-describedby')).toBe(
+      rule === true ? 'qq-registration-rule' : undefined,
+    )
+  },
+)

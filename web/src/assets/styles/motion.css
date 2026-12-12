@@ -379,4 +379,11 @@
   }
 }
 
-@keyframes unbound-opacity-enter { from { opacity: .72; } to { opacity: 1; } }
+@keyframes unbound-opacity-enter {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}

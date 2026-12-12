@@ -279,6 +279,27 @@ def today_summary(db, user_id):
     return {"source": "本人已同步记录", **result["today"]}
 
 
+def _review_summary_state(result):
+    """Classify the server tool receipt, never the model's claim to have read it."""
+    if not isinstance(result, dict) or "error" in result or result.get("source") != "本人已同步记录":
+        return "unavailable"
+    if result.get("date") != day_key():
+        return "unavailable"
+    subjects = result.get("subject_seconds")
+    tasks, mistakes = result.get("tasks"), result.get("mistakes")
+    if not all(isinstance(part, dict) for part in (subjects, tasks, mistakes)):
+        return "unavailable"
+    counts = [
+        result.get("focus_seconds"), result.get("sessions"), result.get("tasks_completed_today"),
+        *(tasks.get(key) for key in ("total", "completed", "pending")),
+        *(mistakes.get(key) for key in ("due", "reviewed_today", "unmastered")),
+        *subjects.values(),
+    ]
+    if any(type(value) is not int or value < 0 for value in counts):
+        return "unavailable"
+    return "available" if any(counts) else "empty"
+
+
 def my_data(db, user_id, sections, limit):
     """读当前登录用户本人的全部系统内数据（用户 2026-11-30 20:40 定稿）。
 
@@ -603,7 +624,8 @@ async def run_agent(
         )
     conversation = [*messages, {"role": "system", "content": system}]
     trace, sources, calls = [], [], 0
-    called_tools = set()
+    review_required = scene == "review" and learning_tools
+    review_state = "not_attempted"
     draft_tasks = []
     draft_focus = None
     usage_sum, known = {"prompt_tokens": 0, "completion_tokens": 0}, set()
@@ -633,14 +655,13 @@ async def run_agent(
                 if not tool_calls:
                     content = message.get("content")
                     if (
-                        scene == "review"
-                        and learning_tools
-                        and "today_summary" not in called_tools
+                        review_required
+                        and review_state == "not_attempted"
                         and round_index < 2
                     ):
                         # P3-c：复盘未调今日总结工具就直接作答时，不返回该回答
                         # （可能是编造的数字），追加一次指令再给模型一次调工具的机会。
-                        # 编造文本不进对话历史；第 3 轮仍直接作答时按上限返回。
+                        # 编造文本不进对话历史；第 3 轮仍无有效汇总时只返回服务端说明。
                         conversation.append(
                             {
                                 "role": "user",
@@ -649,6 +670,12 @@ async def run_agent(
                             }
                         )
                         continue
+                    if review_required and review_state != "available":
+                        content = (
+                            "本次读取的今日已同步汇总没有可复盘的数据；这不代表你没有学习。"
+                            if review_state == "empty"
+                            else "未取得可用的今日学习汇总，无法确认你的学习时长或完成情况。"
+                        )
                     if not isinstance(content, str) or not content.strip():
                         raise ApiError(502, 50201, "模型未返回有效回答")
                     return {
@@ -690,7 +717,6 @@ async def run_agent(
                     )
                     if not isinstance(name, str) or len(name) > 80 or len(call["id"]) > 200:
                         raise ApiError(502, 50201, "模型工具标识无效")
-                    called_tools.add(name)
                     arguments = {}
                     try:
                         if not isinstance(raw, str) or len(raw) > 8000:
@@ -708,6 +734,12 @@ async def run_agent(
                         result = {"error": "工具参数不合法"}
                     except ApiError as error:
                         result = {"error": error.message}
+                    if review_required and name == "today_summary":
+                        review_state = _review_summary_state(result)
+                        if review_state == "unavailable" and (
+                            not isinstance(result, dict) or "error" not in result
+                        ):
+                            result = {"error": "今日学习汇总不可用"}
                     trace.append(
                         {
                             "name": name[:80],

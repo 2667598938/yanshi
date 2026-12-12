@@ -85,7 +85,9 @@ def redeem(
 ):
     now = utcnow()
     db.refresh(user, with_for_update=True)
-    was_legacy = bool(user.vip_permanent)
+    # MEM-D01 / COM12-T14: no automatic conversion. No grant means no code claim.
+    if user.vip_permanent:
+        raise ApiError(409, 40901, "你已有历史永久会员权益，本次未使用兑换码。")
     code_hash = digest(body.code.strip().upper())
     claimed = db.execute(
         update(Invite)
@@ -107,10 +109,6 @@ def redeem(
         .execution_options(populate_existing=True)
     )
     db.refresh(user, with_for_update=True)
-    # P5：历史永久 VIP 兑换即转为有到期时间的 VIP，不再是永久。
-    if was_legacy:
-        user.vip_permanent = False
-        user.vip_until = now
     base = user.vip_until if (user.vip_until and user.vip_until > now) else now
     user.vip_until = base + timedelta(days=invite.vip_days)
     user.vip_expiry_notified_until = None

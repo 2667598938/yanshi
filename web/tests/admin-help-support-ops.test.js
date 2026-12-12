@@ -7,7 +7,10 @@ import AdminSupportView from '../src/views/AdminSupportView.vue'
 import { adminHelpApi, adminSupportApi } from '../src/api'
 
 const toast = vi.hoisted(() => vi.fn())
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRoute: () => ({ query: {} }),
+}))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
 vi.mock('../src/api', () => ({
   adminHelpApi: {
@@ -118,6 +121,32 @@ beforeEach(() => {
 })
 
 describe('后台帮助运营增强', () => {
+  it('刷新后台列表不卸载已打开工单的状态控件', async () => {
+    wrapper = mount(AdminSupportView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.get('.ticket-row').trigger('click')
+    await flushPromises()
+    const status = wrapper.get('.controls select').element
+    status.focus()
+    let resolveList
+    adminSupportApi.list.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveList = resolve
+        }),
+    )
+    adminSupportApi.update.mockResolvedValueOnce({ ...ticket, status: 'closed' })
+    await wrapper.get('.controls select').setValue('closed')
+    await flushPromises()
+    try {
+      expect(wrapper.get('.controls select').element).toBe(status)
+      expect(document.activeElement).toBe(status)
+    } finally {
+      resolveList([ticket])
+      await flushPromises()
+    }
+  })
+
   it('勾选反馈后可批量处置', async () => {
     wrapper = mount(AdminHelpView)
     await flushPromises()
@@ -172,4 +201,57 @@ describe('后台客服运营增强', () => {
     await flushPromises()
     expect(adminSupportApi.followUp).toHaveBeenCalledWith('T-1', 'done', '已电话回访')
   })
+})
+it('仅自己的工单草稿：切到另一单不带正文、附件、内部标记或回访说明', async () => {
+  const a = { ...ticket, status: 'processing' },
+    b = { ...a, ticket_no: 'T-2', subject: '乙单' }
+  adminSupportApi.list.mockResolvedValue([a, b])
+  adminSupportApi.get.mockImplementation(async (no) => (no === 'T-2' ? b : a))
+  wrapper = mount(AdminSupportView)
+  await flushPromises()
+  await wrapper.findAll('.ticket-row')[0].trigger('click')
+  await flushPromises()
+  await wrapper.get('.reply textarea').setValue('甲单草稿')
+  await wrapper.get('.check input').setValue(true)
+  await wrapper.get('.follow-up input').setValue('甲回访')
+  wrapper
+    .getComponent({ name: 'ProofAttachmentUploader' })
+    .vm.$emit('update:modelValue', ['synthetic-A'])
+  await wrapper.get('.link').trigger('click')
+  await wrapper.findAll('.ticket-row')[1].trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.reply textarea').element.value).toBe('')
+  expect(wrapper.get('.check input').element.checked).toBe(false)
+  expect(wrapper.get('.follow-up input').element.value).toBe('')
+  expect(wrapper.getComponent({ name: 'ProofAttachmentUploader' }).props('modelValue')).toEqual([])
+  await wrapper.get('.link').trigger('click')
+  await wrapper.findAll('.ticket-row')[0].trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.reply textarea').element.value).toBe('甲单草稿')
+  expect(wrapper.get('.check input').element.checked).toBe(true)
+  expect(wrapper.get('.follow-up input').element.value).toBe('甲回访')
+  expect(wrapper.getComponent({ name: 'ProofAttachmentUploader' }).props('modelValue')).toEqual([
+    'synthetic-A',
+  ])
+  expect(adminSupportApi.reply).not.toHaveBeenCalled()
+  expect(adminSupportApi.followUp).not.toHaveBeenCalled()
+})
+it('较迟的A详情不覆盖B草稿', async () => {
+  const a = { ...ticket, status: 'processing' },
+    b = { ...a, ticket_no: 'T-2', subject: '乙单' }
+  let resolve
+  adminSupportApi.list.mockResolvedValue([a, b])
+  adminSupportApi.get
+    .mockImplementationOnce(() => new Promise((r) => (resolve = r)))
+    .mockResolvedValueOnce(b)
+  wrapper = mount(AdminSupportView)
+  await flushPromises()
+  await wrapper.findAll('.ticket-row')[0].trigger('click')
+  await wrapper.findAll('.ticket-row')[1].trigger('click')
+  await flushPromises()
+  await wrapper.get('.reply textarea').setValue('乙草稿')
+  resolve(a)
+  await flushPromises()
+  expect(wrapper.text()).toContain('乙单')
+  expect(wrapper.get('.reply textarea').element.value).toBe('乙草稿')
 })

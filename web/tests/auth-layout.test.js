@@ -85,7 +85,9 @@ it.each([1024, 1093, 1366, 1440, 1920])(
     await render(width)
     expect(wrapper.get('.app-shell').classes()).toContain('login-shell')
     expect(getComputedStyle(wrapper.get('.app-shell').element).maxWidth).toBe('none')
-    expect(getComputedStyle(wrapper.get('.auth-layout').element).gridTemplateColumns).toMatch(/fr\)\s+minmax\(/)
+    expect(getComputedStyle(wrapper.get('.auth-layout').element).gridTemplateColumns).toMatch(
+      /fr\)\s+minmax\(/,
+    )
     expect(getComputedStyle(wrapper.get('.auth-intro').element).display).not.toBe('none')
     expect(getComputedStyle(wrapper.get('.mobile-brand').element).display).toBe('none')
     expect(wrapper.find('.desktop-nav').exists()).toBe(false)

@@ -23,6 +23,7 @@ from contextlib import aclosing
 import httpx
 
 from ..errors import ApiError
+from .ai_scene_context import SCENES
 from .ai_stream import (
     OutputTruncated,
     StreamInterrupted,
@@ -223,15 +224,6 @@ BASE_PERSONA = """你是「研时」为考研学生打造的 AI 助教，帮助�
 - 强调"记录时长≠学会"，关注任务完成与错题消化，而不是只堆学习时长。
 - 除需按指定语言练习的场景外，默认用中文回答。"""
 
-SCENES = {
-    "general": "当前为通用问答，可闲聊但不偏离考研学习主题。",
-    "kaoyan": '当前为考研专项答疑（408、数学、英语、政治、专业课）。按"考点定位→正确思路（解释为什么）→易错点→一道同类变式"组织，优先讲拿分套路。',
-    "essay": "当前为英语作文批改。先确认英语一/二与题型，再给参考分与档次、结构与切题问题、逐句语法搭配修改、升级表达，最后给完整范文；评分仅为练习参考。",
-    "plan": "当前为学习计划生成。结合考试日期与用户可用时间，输出分阶段、可执行、含休息与复盘的计划，任务必须量化。",
-    "review": "当前为学习复盘。基于用户附带的真实记录（时长/任务/错题）分析时间分配、薄弱科目、中断原因，给明日可量化任务；数据不足时明确说明，不编造数据。",
-    "interview": "当前为考研复试模拟面试。根据用户选定的中文或英文，以及报考专业提问。每轮只问一道题，等用户作答后点评回答，再追问一道题。若用户尚未给专业或语种，在开场时确认。结束时总结可改进的内容和表达，模拟点评仅供练习。",
-}
-
 HISTORY_TURNS = 10  # 最多带 10 轮历史
 
 
@@ -375,6 +367,27 @@ def _check_anthropic_stop(stop_reason):
         raise ApiError(502, 50202, "模型未完整返回回答，请调整问题后重试")
 
 
+async def _post_completion(url, headers, payload, api_key, started, error_hint):
+    """Read error references from response headers only; never fetch an error body."""
+    ref = None
+    try:
+        async with (
+            httpx.AsyncClient(timeout=httpx.Timeout(90, connect=15), trust_env=False) as client,
+            client.stream("POST", url, headers=headers, json=payload) as response,
+        ):
+            ref = response_request_id(response.headers, api_key)
+            if response.status_code != 200:
+                error = ApiError(502, 50201, error_hint(response.status_code))
+                error.observation = token_observation(None, ref, int((time.monotonic() - started) * 1000))
+                raise error
+            await response.aread()
+            return response
+    except httpx.HTTPError:
+        error = ApiError(502, 50201, "AI 服务连接失败，请检查网络或服务商地址")
+        error.observation = token_observation(None, ref, int((time.monotonic() - started) * 1000))
+        raise error from None
+
+
 async def call_anthropic(
     base_url: str, api_key: str, model: str, messages: list, max_tokens: int = 1200
 ) -> dict:
@@ -384,19 +397,10 @@ async def call_anthropic(
     payload = {"model": model, "max_tokens": max_tokens, "messages": converted}
     if system:
         payload["system"] = system
-    try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(90, connect=15), trust_env=False
-        ) as client:
-            resp = await client.post(
-                _anthropic_endpoint(base_url),
-                headers=_anthropic_headers(api_key),
-                json=payload,
-            )
-    except httpx.HTTPError:
-        raise ApiError(502, 50201, "AI 服务连接失败，请检查网络或服务商地址") from None
-    if resp.status_code != 200:
-        raise ApiError(502, 50201, _anthropic_error_hint(resp.status_code)) from None
+    resp = await _post_completion(
+        _anthropic_endpoint(base_url), _anthropic_headers(api_key), payload, api_key,
+        started, _anthropic_error_hint,
+    )
     try:
         data = resp.json()
         content = _anthropic_text_from_response(data)
@@ -553,21 +557,15 @@ async def call_openai(
         "stream": False,
     }
     headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
-    try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(90, connect=15), trust_env=False
-        ) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-    except httpx.HTTPError:
-        raise ApiError(502, 50201, "AI 服务连接失败，请检查网络或服务商地址") from None
-    if resp.status_code != 200:
-        hint = {
+    def hint(status):
+        return {
             401: "API Key 无效或已失效",
             403: "模型权限不足",
             404: "模型不可用，请检查模型名",
             429: "调用频率超限或额度不足",
-        }.get(resp.status_code)
-        raise ApiError(502, 50201, hint or "AI 服务暂时不可用，请稍后重试")
+        }.get(status, "AI 服务暂时不可用，请稍后重试")
+
+    resp = await _post_completion(url, headers, payload, api_key, started, hint)
     try:
         data = resp.json()
         choice = data["choices"][0]

@@ -1,7 +1,7 @@
 <script setup>
 import { watch, ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { GUEST_TASK_PATH, PUBLIC_PAGES } from './router/access'
+import { GUEST_TASK_PATH, isPublicRoute } from './router/access'
 import TabBar from './components/TabBar.vue'
 import DesktopNav from './components/DesktopNav.vue'
 import ToastLayer from './components/ToastLayer.vue'
@@ -38,22 +38,22 @@ const showDesktopNav = computed(
   () =>
     auth.isLoggedIn !== false &&
     !auth.isSuperAdmin &&
-    !PUBLIC_PAGES.has(route.path) &&
+    !isPublicRoute(route) &&
     route.name !== 'onboarding',
 )
 const auth = useAuthStore()
 const isLearner = computed(() => auth.isLoggedIn && !auth.isSuperAdmin)
-const mayRenderRoute = computed(() => PUBLIC_PAGES.has(route.path) || auth.isLoggedIn !== false)
+const mayRenderRoute = computed(() => isPublicRoute(route) || auth.isLoggedIn !== false)
 const pageSearch = ref(null)
 const searchAvailable = computed(
-  () => auth.isLoggedIn && !PUBLIC_PAGES.has(route.path) && route.name !== 'onboarding',
+  () => auth.isLoggedIn && !isPublicRoute(route) && route.name !== 'onboarding',
 )
 const notifications = useNotificationsStore()
 const clock = useClockStore()
 watch(
   () => auth.isLoggedIn,
   (loggedIn) => {
-    if (loggedIn === false && !PUBLIC_PAGES.has(route.path)) {
+    if (loggedIn === false && !isPublicRoute(route)) {
       router.replace({ path: '/login', query: { redirect: route.fullPath } })
     }
   },

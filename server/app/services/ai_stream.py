@@ -40,8 +40,14 @@ class OutputTruncated(ApiError):
         self.args = (self.message,)
 
 
-def response_request_id(headers, api_key):
-    for name in ("request-id", "x-request-id", "x-eop-request-id", "trace-id"):
+NEWAPI_REFERENCE_HEADERS = ("x-oneapi-request-id",)
+PROVIDER_REFERENCE_HEADERS = (
+    "request-id", "x-request-id", "x-eop-request-id", "trace-id", *NEWAPI_REFERENCE_HEADERS,
+)
+
+
+def response_request_id(headers, api_key, *, names=PROVIDER_REFERENCE_HEADERS):
+    for name in names:
         value = headers.get(name)
         if value and api_key not in value and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", value):
             return value

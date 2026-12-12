@@ -204,12 +204,7 @@ onMounted(() => {
         >
       </div>
       <template v-if="payload">
-        <div
-          v-if="rows.length"
-          class="ai-table-wrap"
-          tabindex="0"
-          aria-label="请求记录明细"
-        >
+        <div v-if="rows.length" class="ai-table-wrap" tabindex="0" aria-label="请求记录明细">
           <table class="ai-table">
             <thead>
               <tr>

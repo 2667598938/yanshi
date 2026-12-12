@@ -1,8 +1,9 @@
 """人工交易与运营联系方式：默认人工模式、凭证审核、履约、赠送与退款。"""
 
-from app.models import Attachment
+from app.models import Attachment, Audit
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -10,10 +11,9 @@ def h(token):
 
 
 def member(client, admin_headers, email="manual@test.com"):
-    client.post(
-        "/api/v1/admin/members",
-        headers=admin_headers,
-        json={"email": email, "nickname": "人工买家", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": email, "nickname": "人工买家", "password": "Friend2028"},
     )
     return login(client, email, "Friend2028")
 
@@ -183,6 +183,17 @@ def test_manual_proof_confirm_fulfill_and_finance(client):
     assert again.status_code == 200
     after = client.get("/api/v1/vip/status", headers=mh).json()["data"]["days_left"]
     assert after == before
+    # Fresh request-independent readback: a replay never adds another fulfillment event.
+    with client.app.state.session_factory() as db:
+        assert sorted(
+            row.action for row in db.query(Audit).filter_by(detail=order["order_no"])
+        ) == [
+            "admin.commerce.manual.confirm",
+            "admin.commerce.manual.fulfill",
+            "commerce.manual.contacted",
+            "commerce.manual.create",
+            "commerce.manual.proof",
+        ]
 
 
 def test_manual_gift_is_not_revenue_and_token_refund_requires_unused(client):
@@ -314,3 +325,69 @@ def test_admin_can_create_dynamic_membership_plan_with_metadata(client):
     assert product["perks"] == ["AI 不限量", "资料区全解锁"]
     assert product["featured"] is True
     assert product["purchase_limit_per_user"] == 1
+
+
+def test_audit_write_failure_rolls_back_proof_confirmation_and_grants(client):
+    import pytest
+    from sqlalchemy import event
+    from sqlalchemy.exc import IntegrityError
+
+    from app.models import User
+    from app.services import operations
+
+    ah = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    mh = h(member(client, ah)["access_token"])
+    setup_contact(client, ah)
+    no = client.post(
+        "/api/v1/commerce/manual-orders",
+        headers=mh,
+        json={
+            "sku": "vip_monthly",
+            "idempotency_key": "audit-atomicity-test",
+        },
+    ).json()["data"]["order_no"]
+    sessions = client.app.state.session_factory
+    with sessions() as db:
+        uid = db.query(CommerceManualOrder).filter_by(order_no=no).one().user_id
+    key = _proof_attachment(client, uid)
+
+    for action, before, after in [
+        ("commerce.manual.proof", "awaiting_contact", "awaiting_review"),
+        ("admin.commerce.manual.confirm", "awaiting_review", "confirmed"),
+        ("admin.commerce.manual.fulfill", "confirmed", "fulfilled"),
+    ]:
+
+        def mutate(db, action=action):
+            if action == "commerce.manual.proof":
+                return operations.submit_proof(db, db.get(User, uid), no, [key], "private note")
+            actor = db.query(User).filter_by(role="admin").one()
+            return operations.admin_transition(db, actor, no, action.split(".")[-1], "private note")
+
+        def fail(mapper, conn, row, action=action):
+            if row.action == action:
+                raise IntegrityError("synthetic audit unavailable", {}, RuntimeError())
+
+        event.listen(Audit, "before_insert", fail)
+        try:
+            with sessions() as db, pytest.raises(IntegrityError):
+                mutate(db)
+        finally:
+            event.remove(Audit, "before_insert", fail)
+        with sessions() as db:
+            order = db.query(CommerceManualOrder).filter_by(order_no=no).one()
+            assert order.status == before
+            assert not db.query(Audit).filter_by(action=action, detail=no).count()
+            assert not db.query(CommerceManualLedger).filter_by(order_id=order.id).count()
+            assert db.get(User, uid).vip_until is None
+            if before == "awaiting_contact":
+                assert not order.proof_keys
+        with sessions() as db:
+            assert mutate(db).status == after
+        with sessions() as db:
+            row = db.query(Audit).filter_by(action=action, detail=no).one()
+            assert row.actor_id == (
+                uid
+                if action == "commerce.manual.proof"
+                else db.query(User).filter_by(role="admin").one().id
+            )
+            assert not row.ip and not row.user_agent

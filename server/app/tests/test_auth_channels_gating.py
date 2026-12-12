@@ -70,6 +70,8 @@ def test_phone_follows_send_sms_availability(client):
     settings.sms_sign_name = "研时"
     assert _channels(client) == ["email"]
     settings.sms_template_id = "template"
+    assert _channels(client) == ["email"]  # 生产首发不因凭据齐全而开放手机号。
+    settings.environment = "test"
     assert _channels(client) == ["email", "phone"]
     # 不支持的提供商：任何环境都不可用。
     settings.sms_provider = "bogus"

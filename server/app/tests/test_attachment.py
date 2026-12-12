@@ -33,6 +33,7 @@ def register_friend(client, headers, email, name):
             "nickname": name,
             "invite_code": invite,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert r.status_code == 200, r.text
@@ -53,7 +54,7 @@ def upload(client, url, headers, biz=None):
     return client.post(url, headers=headers, files=files)
 
 
-def test_orphan_reclaim_keeps_referenced_images_and_frees_quota(client):
+def test_orphan_inventory_remains_read_only(client):
     admin = login(client, **ADMIN)
     a = ah(admin["access_token"])
     f = register_friend(client, a, "img-reclaim@test.com", "空间同学")
@@ -86,16 +87,16 @@ def test_orphan_reclaim_keeps_referenced_images_and_frees_quota(client):
     summary = client.get("/api/v1/attachments/storage", headers=f).json()["data"]
     assert summary["orphan_count"] == 1
     assert summary["orphan_bytes"] > 0
-    reclaimed = client.post("/api/v1/attachments/reclaim", headers=f).json()["data"]
-    assert reclaimed["deleted"] == 1 and reclaimed["freed_bytes"] > 0
+    reclaimed = client.post("/api/v1/attachments/reclaim", headers=f)
+    assert reclaimed.status_code == 503 and reclaimed.json()["data"] is None
 
     assert (
         client.get("/api/v1/attachments/view", params={"key": used}, headers=f).status_code == 200
     )
     assert (
-        client.get("/api/v1/attachments/view", params={"key": orphan}, headers=f).status_code == 404
+        client.get("/api/v1/attachments/view", params={"key": orphan}, headers=f).status_code == 200
     )
-    assert client.get("/api/v1/attachments/storage", headers=f).json()["data"]["orphan_count"] == 0
+    assert client.get("/api/v1/attachments/storage", headers=f).json()["data"]["orphan_count"] == 1
 
 
 def test_avatar_upload_and_view_permission(client):

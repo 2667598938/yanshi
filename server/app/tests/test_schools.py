@@ -88,7 +88,7 @@ def test_shared_example_attachments_follow_personal_visibility(client):
     assert client.get(path, headers=peer).status_code == 404
     assert client.get(view, params={"key": key}, headers=peer).status_code == 404
     result = client.post("/api/v1/attachments/reclaim", headers=owner)
-    assert result.json()["data"]["deleted"] == 0
+    assert result.status_code == 503 and result.json()["data"] is None
     assert client.get(path, headers=owner).json()["data"]["logo_key"] == key
 
 

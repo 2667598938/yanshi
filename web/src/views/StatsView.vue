@@ -17,6 +17,7 @@ import {
   Target,
   ListChecks,
 } from 'lucide-vue-next'
+import { projectFocusDays } from '../utils/focusDays'
 import Heatmap from '../components/Heatmap.vue'
 import StatsTrend from '../components/StatsTrend.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
@@ -57,7 +58,7 @@ const clock = useClockStore()
 const appearance = useAppearanceStore()
 const { toast } = useToast()
 
-const rows = computed(() => timer.effectiveSessions)
+const rows = computed(() => timer.studyDayRows)
 const today = computed(() => clock.today)
 const thisMonday = computed(() => weekStartKey(today.value))
 const isEmpty = computed(() => timer.totalMin === 0)
@@ -245,7 +246,12 @@ function next() {
 // 选中当天详情
 const selRows = computed(() => heatRows.value.filter((s) => s.date === selected.value))
 const selMin = computed(() => Math.round(selRows.value.reduce((a, s) => a + s.actualSec / 60, 0)))
-const selCount = computed(() => selRows.value.length)
+const selCount = computed(
+  () =>
+    filterSessions(timer.effectiveSessions, { subjectId: heatSub.value || undefined }).filter(
+      (row) => projectFocusDays(row).completion === selected.value,
+    ).length,
+)
 const selDetail = computed(() => breakdownBySubject(selRows.value))
 const selMistakes = computed(() => mistakes.byDate[selected.value] || [])
 const dueTasks = computed(() => tasks.list.filter((t) => t.dueDate === selected.value))
@@ -298,14 +304,16 @@ function exportCsv() {
   // 导出范围：当前科目筛选下的全部有效计时；年/月/周定位只影响热力图展示。
   const subjectsById = subjects.byId
   const csv = buildSessionsCsv(
-    heatRows.value,
+    filterSessions(timer.effectiveSessions, { subjectId: heatSub.value || undefined }),
     (s) => (Object.hasOwn(subjectsById, s.subjectId) ? subjectsById[s.subjectId].name : '未分类'),
     (s) =>
       Object.hasOwn(ACTIVITY_MAP, s.activityType) ? ACTIVITY_MAP[s.activityType].name : '未标注',
   )
   const suffix = heatSub.value ? subjects.byId[heatSub.value]?.name || '所选科目' : '全部'
   downloadFile(csv, `研时学习记录_${suffix}.csv`, 'text/csv')
-  toast(`已导出 ${heatRows.value.length} 条（当前科目筛选，全部日期）`)
+  toast(
+    `已导出 ${filterSessions(timer.effectiveSessions, { subjectId: heatSub.value || undefined }).length} 条（当前科目筛选，全部日期）`,
+  )
 }
 </script>
 
@@ -314,7 +322,7 @@ function exportCsv() {
     <div class="nav">
       <div>
         <div class="nav-title">数据仪表盘</div>
-        <div class="nav-sub">时长 + 任务 + 错题一起看，拒绝假努力</div>
+        <div class="nav-sub">个人学习统计 · 按本机已载入的记录汇总</div>
       </div>
     </div>
 
@@ -426,7 +434,9 @@ function exportCsv() {
       <div id="stats-overview" class="triad">
         <div class="tri-card">
           <Clock3 :size="17" class="tri-ic t1" />
-          <div class="tri-num tnum">{{ fmtMinutes(weekMin) }}</div>
+          <div class="tri-num tnum">
+            {{ weekMin > 0 && weekMin < 1 ? '不足 1 分钟' : fmtMinutes(weekMin) }}
+          </div>
           <div class="tri-cap">本周时长</div>
         </div>
         <router-link to="/tasks" class="tri-card">
@@ -487,7 +497,7 @@ function exportCsv() {
                 {{ weekGoal === null ? '本周专注' : `本周目标（${fmtMinutes(weekGoal)}）` }}
               </div>
               <div class="goal-num tnum">
-                {{ fmtMinutes(weekMin) }}
+                {{ weekMin > 0 && weekMin < 1 ? '不足 1 分钟' : fmtMinutes(weekMin) }}
                 <span v-if="weekGoal !== null" class="goal-unit">/ {{ fmtMinutes(weekGoal) }}</span>
               </div>
             </div>
@@ -501,7 +511,15 @@ function exportCsv() {
               <div class="ring-inner tnum">{{ weekRate }}%</div>
             </div>
           </div>
-          <div v-if="weekRate !== null" class="goal-bar" role="progressbar" aria-label="本周学习目标完成进度" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="weekGoalFill">
+          <div
+            v-if="weekRate !== null"
+            class="goal-bar"
+            role="progressbar"
+            aria-label="本周学习目标完成进度"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="weekGoalFill"
+          >
             <div class="goal-fill" :style="{ width: weekGoalFill + '%' }"></div>
           </div>
           <p class="goal-note">
@@ -718,6 +736,11 @@ function exportCsv() {
       <!-- 统计口径说明书：本页每个数字的定义都在这里 -->
       <details id="stats-glossary" class="card stats-glossary">
         <summary class="glossary-summary">统计口径说明</summary>
+        <p>
+          {{
+            '新计时按开始时记录的学习日规则分摊有效时长，次数只记在结束日。旧记录或区间证据不足仍按原归属日展示，不推算跨日暂停。'
+          }}
+        </p>
         <dl>
           <div v-for="[term, def] in glossaryEntries" :key="term" class="glossary-row">
             <dt>{{ term }}</dt>
@@ -1555,44 +1578,217 @@ a.dd-link:focus-visible {
 
 <style scoped>
 /* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
-@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media(prefers-reduced-motion:reduce) {
-  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+@keyframes ub-r2-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
-.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
-.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
-.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
-.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
-.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
-.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
-.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
-.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
-.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
-.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
-.unbound-r2 .btn-primary { background:var(--ub-blue); }
-.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
-@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
-.unbound-r2 .tri-card { border:1px solid var(--ub-stroke); border-radius:15px; background:var(--ub-panel); min-width:0; }
-.unbound-r2 .tri-num,.unbound-r2 .ov-num {font-variant-numeric:tabular-nums;letter-spacing:-.035em;}
-.unbound-r2 .content-pie-wrap { isolation:isolate; }
-.unbound-r2 .content-pie { transition:opacity .24s; }
-.unbound-r2 .legend-row { padding:6px 0; border-bottom:1px solid var(--ub-stroke); }
-.unbound-r2 .goal-fill,.unbound-r2 .subj-fill,.unbound-r2 .daily-focus-track i {transform-origin:left;animation:ub-r2-grow-x .58s cubic-bezier(.2,.8,.2,1) both;transition:width .45s cubic-bezier(.2,.8,.2,1);}
-.unbound-r2 .bar {transform-origin:bottom;animation:ub-r2-grow-y .55s cubic-bezier(.2,.8,.2,1) both;transition:height .4s;}
-.unbound-r2 .pill,.unbound-r2 .fpill {min-height:36px;transition:background .18s,border-color .18s,color .18s;}
-.unbound-r2 .day-detail {border:1px solid var(--ub-stroke); border-radius:14px;}
-@media(min-width:960px){.unbound-r2 .triad{gap:14px;}.unbound-r2 .card-title{font-size:16px;}.unbound-r2 .mobile-section-nav{display:none;}}
-@media(max-width:520px){.unbound-r2 .triad{gap:6px;}.unbound-r2 .tri-card{padding-inline:7px;}.unbound-r2 .legend-row{gap:6px;}}
+@keyframes ub-r2-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes ub-r2-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unbound-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.unbound-r2 {
+  --ub-panel: var(--card, #fff);
+  --ub-stroke: var(--line, #e2e8f0);
+  --ub-blue: var(--primary, #2866d2);
+  --ub-muted: var(--sub, #64748b);
+  min-width: 0;
+}
+.unbound-r2 :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-blue);
+  outline-offset: 3px;
+}
+.unbound-r2 .glass-card {
+  background: var(--ub-panel);
+  border: 1px solid var(--ub-stroke);
+  border-radius: 18px;
+  box-shadow: 0 4px 20px #243a5e08;
+  backdrop-filter: none;
+}
+.unbound-r2 .page-head h1 {
+  color: var(--ink);
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.035em;
+  font-weight: 650;
+}
+.unbound-r2 .page-head .sub {
+  color: var(--ub-muted);
+  line-height: 1.65;
+}
+.unbound-r2 .glass-card h2 {
+  color: var(--ink);
+  font-weight: 650;
+}
+.unbound-r2 .summary-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+}
+.unbound-r2 .summary-item {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ub-stroke);
+  border-radius: 12px;
+}
+.unbound-r2 .summary-item strong {
+  font-size: clamp(18px, 2.5vw, 26px);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.unbound-r2 .summary-label,
+.unbound-r2 .hint {
+  color: var(--ub-muted);
+}
+.unbound-r2 .field :is(input, select, textarea),
+.unbound-r2 .list-head select {
+  background: var(--ub-panel);
+  color: var(--ink);
+  border-color: var(--ub-stroke);
+  min-height: 44px;
+}
+.unbound-r2 :is(.btn-primary, .btn-ghost, .btn-danger) {
+  min-height: 40px;
+}
+.unbound-r2 .btn-primary {
+  background: var(--ub-blue);
+}
+.unbound-r2 .empty {
+  padding: 30px 12px;
+  color: var(--ub-muted);
+}
+@media (max-width: 520px) {
+  .unbound-r2 .summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .unbound-r2 .summary-item {
+    padding: 11px;
+  }
+  .unbound-r2 .glass-card {
+    padding: 14px;
+  }
+  .unbound-r2 .field :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+.unbound-r2 .tri-card {
+  border: 1px solid var(--ub-stroke);
+  border-radius: 15px;
+  background: var(--ub-panel);
+  min-width: 0;
+}
+.unbound-r2 .tri-num,
+.unbound-r2 .ov-num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+.unbound-r2 .content-pie-wrap {
+  isolation: isolate;
+}
+.unbound-r2 .content-pie {
+  transition: opacity 0.24s;
+}
+.unbound-r2 .legend-row {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ub-stroke);
+}
+.unbound-r2 .goal-fill,
+.unbound-r2 .subj-fill,
+.unbound-r2 .daily-focus-track i {
+  transform-origin: left;
+  animation: ub-r2-grow-x 0.58s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.unbound-r2 .bar {
+  transform-origin: bottom;
+  animation: ub-r2-grow-y 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: height 0.4s;
+}
+.unbound-r2 .pill,
+.unbound-r2 .fpill {
+  min-height: 36px;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    color 0.18s;
+}
+.unbound-r2 .day-detail {
+  border: 1px solid var(--ub-stroke);
+  border-radius: 14px;
+}
+@media (min-width: 960px) {
+  .unbound-r2 .triad {
+    gap: 14px;
+  }
+  .unbound-r2 .card-title {
+    font-size: 16px;
+  }
+  .unbound-r2 .mobile-section-nav {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .unbound-r2 .triad {
+    gap: 6px;
+  }
+  .unbound-r2 .tri-card {
+    padding-inline: 7px;
+  }
+  .unbound-r2 .legend-row {
+    gap: 6px;
+  }
+}
 </style>
 
 <style scoped>
-.ub-trend-selection { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:10px 0 14px; padding:10px 13px; border:1px solid var(--line); border-radius:10px; color:var(--sub); }
-.ub-trend-selection strong { color:var(--ink); font-variant-numeric:tabular-nums; }
-.ub-trend-hit { cursor:pointer; border-radius:6px; }
-.ub-trend-hit[aria-pressed='true'] .bar { outline:2px solid var(--primary); outline-offset:2px; }
-.ub-trend-hit:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+.ub-trend-selection {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 14px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--sub);
+}
+.ub-trend-selection strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ub-trend-hit {
+  cursor: pointer;
+  border-radius: 6px;
+}
+.ub-trend-hit[aria-pressed='true'] .bar {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.ub-trend-hit:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
 </style>

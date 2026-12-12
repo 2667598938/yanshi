@@ -1,14 +1,16 @@
+import logging
 import re
 import secrets
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, clock, decode, get_current_user, get_db
 from ..errors import ApiError, ok
-from ..models import Invite, LoginLog, RefreshToken, User
+from ..legal_text import legal_manifest
+from ..models import Invite, LoginLog, RefreshToken, RegistrationConsent, User
 from ..schemas.account import (
     ChangePasswordInput,
     EmailCodeInput,
@@ -37,18 +39,26 @@ CODE_TTL = 300  # 验证码 5 分钟有效
 CODE_MAX_ATTEMPTS = 5  # 输错 5 次作废
 
 
-def ensure_email_domain(request: Request, email: str) -> None:
-    """按配置限制邮箱域名（一期为 QQ 邮箱；留空则不限制）。"""
-    raw = request.app.state.settings.auth_email_domains
-    allowed = {x.strip().lower() for x in raw.split(",") if x.strip()}
+def email_domain_rejection(settings, email: str) -> str | None:
+    allowed = settings.effective_auth_email_domains
     if allowed and email.rsplit("@", 1)[-1].lower() not in allowed:
-        raise ApiError(400, 40001, "仅支持 QQ 邮箱登录")
+        return "请使用 QQ 邮箱（@qq.com）" if allowed == {"qq.com"} else "请使用本站支持的邮箱域名"
     if (
         allowed == {"qq.com"}
-        and request.app.state.settings.auth_qq_numeric_only
+        and settings.auth_qq_numeric_only
         and not re.fullmatch(r"[1-9]\d{4,10}@qq\.com", email.lower())
     ):
-        raise ApiError(400, 40001, "请使用QQ数字邮箱，暂不支持邮箱别名")
+        return "请使用QQ数字邮箱，暂不支持邮箱别名"
+    return None
+
+
+def password_email_rejection(settings, email: str) -> str | None:
+    return email_domain_rejection(settings, email) if settings.environment == "production" else None
+
+
+def ensure_email_domain(request: Request, email: str) -> None:
+    if reason := email_domain_rejection(request.app.state.settings, email):
+        raise ApiError(400, 40001, reason)
 
 
 def verify_code(store, key: str, code: str) -> bool:
@@ -58,15 +68,33 @@ def verify_code(store, key: str, code: str) -> bool:
 # ----------------------------- 邮箱验证码 -----------------------------
 
 
+def send_recovery_if_registered(state, email):
+    with state.session_factory() as db:
+        exists = db.scalar(select(User.id).where(User.email == email, User.status != "deleted"))
+    if not exists:
+        return
+    value = f"{secrets.randbelow(1000000):06}"
+    state.transient.set("reset-code:" + digest(email), digest(value), CODE_TTL)
+    try:
+        deliver(
+            state.settings,
+            email,
+            "研时 · 重置密码验证码",
+            f"你的验证码是 {value}，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。",
+        )
+    except ApiError:
+        logging.getLogger(__name__).warning("password_recovery_delivery_unavailable")
+
+
 @router.post("/auth/email-code")
-def email_code(body: EmailCodeInput, request: Request):
+def email_code(body: EmailCodeInput, request: Request, background: BackgroundTasks):
     if request.app.state.settings.auth_password_only and body.scene != "reset":
-        raise ApiError(403, 40301, "内测期间仅支持账号密码登录，请联系管理员创建账号")
+        raise ApiError(403, 40301, "内测期间仅支持账号密码登录，请等待开放注册")
     store = request.app.state.transient
     settings = request.app.state.settings
     email = body.email
     # 注册域名限制不应阻止管理员已创建的账号找回密码。
-    if body.scene != "reset":
+    if body.scene != "reset" or settings.environment == "production":
         ensure_email_domain(request, email)
     store.limit("email-minute:" + digest(email), 1, 60)
     store.limit("email-five-minute:" + digest(email), 3, 300)
@@ -75,10 +103,9 @@ def email_code(body: EmailCodeInput, request: Request):
 
     # 注册邮箱的归属判断发生在验证码校验之后。
     if body.scene == "reset":
-        with request.app.state.session_factory() as db:
-            exists = db.scalar(select(User.id).where(User.email == email, User.status != "deleted"))
-        if not exists:
-            return ok({"sent": True})
+        # Same acknowledgement before lookup and SMTP, including a missing account or failed delivery.
+        background.add_task(send_recovery_if_registered, request.app.state, email)
+        return ok({"sent": True})
 
     value = f"{secrets.randbelow(1000000):06}"
     store.set(f"{body.scene}-code:" + digest(email), digest(value), CODE_TTL)
@@ -99,14 +126,38 @@ def email_code(body: EmailCodeInput, request: Request):
 # ----------------------------- 注册 -----------------------------
 
 
+def require_current_policy(body):
+    if not body.accepted_terms:
+        raise ApiError(400, 40001, "请先同意用户协议与隐私政策")
+    policy = legal_manifest()
+    if body.document_set_id != policy["document_set_id"]:
+        raise ApiError(
+            409, 40972, "协议版本未确认或已更新，请重新阅读后勾选；如验证码已用，请重新获取"
+        )
+    return policy
+
+
+def add_policy_receipts(db, user, policy, now):
+    for key, doc in policy["documents"].items():
+        db.add(
+            RegistrationConsent(
+                user_id=user.id,
+                document_key=key,
+                document_version=doc["version"],
+                content_sha256=doc["sha256"],
+                document_set_id=policy["document_set_id"],
+                accepted_at=now,
+            )
+        )
+
+
 @router.post("/auth/register")
 def register(body: RegisterInput, request: Request, response: Response, db=Depends(get_db)):
     if request.app.state.settings.auth_password_only:
-        raise ApiError(403, 40301, "内测期间请联系管理员创建账号")
+        raise ApiError(403, 40301, "内测期间请等待开放注册")
     if not config_get(db, "registration_open", False):
-        raise ApiError(403, 40301, "注册已关闭，请联系管理员创建账号")
-    if not body.accepted_terms:
-        raise ApiError(400, 40001, "请先同意用户协议与隐私政策")
+        raise ApiError(403, 40301, "注册已关闭，请等待开放注册")
+    policy = require_current_policy(body)
     ensure_email_domain(request, body.email)
 
     store = request.app.state.transient
@@ -155,6 +206,7 @@ def register(body: RegisterInput, request: Request, response: Response, db=Depen
     user.exam_date = None
     user.exam_year = None
     db.flush()
+    add_policy_receipts(db, user, policy, now)
     if invite:
         claimed = db.execute(
             update(Invite)
@@ -207,9 +259,8 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
     registered = False
     if user is None:
         if not config_get(db, "registration_open", False):
-            raise ApiError(403, 40301, "注册已关闭，请联系管理员创建账号")
-        if not body.accepted_terms:
-            raise ApiError(400, 40001, "请先同意用户协议与隐私政策")
+            raise ApiError(403, 40301, "注册已关闭，请等待开放注册")
+        policy = require_current_policy(body)
         nickname = body.nickname.strip() or body.email.split("@")[0][:20] or "研友"
         if len(nickname) < 2:
             nickname = "研友"
@@ -234,6 +285,7 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
         user.exam_date = None
         user.exam_year = None
         db.flush()
+        add_policy_receipts(db, user, policy, now)
         registered = True
     if user.status in ("banned", "deleted"):
         db.add(
@@ -279,6 +331,8 @@ def login(body: LoginInput, request: Request, response: Response, db=Depends(get
     store = request.app.state.transient
     now = clock(request)
     email = body.email
+    if reason := password_email_rejection(request.app.state.settings, email):
+        raise ApiError(400, 40001, reason)
     user = db.scalar(select(User).where(User.email == email, User.status != "deleted"))
     akey, ipkey = "login-account:" + digest(email), "login-ip:" + request.client.host
     ua = request.headers.get("user-agent", "")
@@ -452,7 +506,11 @@ def logout(
 
 @router.get("/auth/me")
 def me(request: Request, user=Depends(get_current_user)):
-    return ok(user_payload(user, request.app.state.settings))
+    settings = request.app.state.settings
+    result = user_payload(user, settings)
+    if user.email:
+        result["password_email_policy_blocked"] = password_email_rejection(settings, user.email) is not None
+    return ok(result)
 
 
 @router.put("/users/me")
@@ -512,12 +570,14 @@ def change_password(
 def reset_password(
     body: ResetVerifyInput, request: Request, response: Response, db=Depends(get_db)
 ):
+    if request.app.state.settings.environment == "production":
+        ensure_email_domain(request, body.email)
     store = request.app.state.transient
     if not verify_code(store, "reset-code:" + digest(body.email), body.code):
         raise ApiError(400, 40001, "验证码错误或过期")
     user = db.scalar(select(User).where(User.email == body.email, User.status != "deleted"))
     if not user:
-        raise ApiError(400, 40001, "账号不存在")
+        raise ApiError(400, 40001, "验证码错误或过期")
     user.password_hash = hash_password(body.password)
     user.token_version += 1
     db.execute(

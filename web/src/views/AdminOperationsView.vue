@@ -1,4 +1,5 @@
 <script setup>
+import AdminPageHelp from '../components/AdminPageHelp.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { adminApi } from '../api'
@@ -110,6 +111,10 @@ onMounted(load)
     <button class="btn btn-outline" @click="router.back()">返回后台</button>
     <h2>设置、日志与运行状态</h2>
     <div v-if="config" class="card">
+      <AdminPageHelp title="系统设置"
+        ><p>站点配置上方显示当前版本。修改后需要点「保存配置」才会提交。</p>
+        <p>操作日志可按操作名称和操作人 ID 查询；只查日志不需要保存配置。</p></AdminPageHelp
+      >
       <h3>站点配置 · 版本{{ revision }}</h3>
       <p class="card-desc">改完点保存配置，新注册的账号会按这里来。</p>
       <label class="field"
@@ -120,7 +125,7 @@ onMounted(load)
         <span class="switch-copy"
           ><strong>开放注册</strong
           ><small>{{
-            passwordOnly ? '内测仅账号密码，账号由管理员创建' : '仍受部署账号上限约束'
+            passwordOnly ? '内测仅账号密码，暂不开放新账号注册' : '仍受部署账号上限约束'
           }}</small></span
         ><button
           type="button"
@@ -486,6 +491,75 @@ p {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .switch-row{padding-block:12px;border-bottom:1px solid var(--line);}.ub-studio .switch-copy{min-width:0;}.ub-studio .diag-row,.ub-studio .log-row{gap:10px;padding-block:12px;}.ub-studio .log-head{flex-wrap:wrap;gap:8px;}.ub-studio .detail,.ub-studio .code{overflow-wrap:anywhere;}.ub-studio .code{font-variant-numeric:tabular-nums;}.ub-studio :is(.btn-row,.log-tools){flex-wrap:wrap;gap:8px;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .field-group, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .switch-row {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ub-studio .switch-copy {
+  min-width: 0;
+}
+.ub-studio .diag-row,
+.ub-studio .log-row {
+  gap: 10px;
+  padding-block: 12px;
+}
+.ub-studio .log-head {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-studio .detail,
+.ub-studio .code {
+  overflow-wrap: anywhere;
+}
+.ub-studio .code {
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio :is(.btn-row, .log-tools) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
 </style>

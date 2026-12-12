@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   ChevronRight,
@@ -40,19 +40,20 @@ import { useNotificationsStore } from '../stores/notifications'
 import { SCHOOL_MAP } from '../data/schools'
 import { fmtDate } from '../utils/time'
 import { FIGURES, FIGURE_MAP } from '../data/figures'
-import { db, currentKey } from '../db'
+import { db, currentKey, localAccountScope } from '../db'
 import {
   syncNow,
   enqueueDelete,
   pauseSyncForAccountSwitch,
   resumeSyncAfterAccountSwitch,
 } from '../sync/engine'
-import { buildBackup } from '../utils/backup'
+import { exportScopedBackup } from '../utils/backup'
 import { inspectBackup, restoreBackup } from '../utils/restore'
 import { fmtMinutes, todayKey } from '../utils/date'
 import { authApi, publicApi, attachmentApi, messageApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
 import BlobImage from '../components/BlobImage.vue'
+import ClearStudyRecordsDialog from '../components/ClearStudyRecordsDialog.vue'
 import ProfileCard from '../components/ProfileCard.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
 import { useToast } from '../composables/useToast'
@@ -96,6 +97,9 @@ async function toggleBullets() {
 const { toast } = useToast()
 
 const sheetType = ref(null)
+watch([() => route.fullPath, () => auth.user?.id], () => {
+  if (sheetType.value === 'clear') sheetType.value = null
+})
 const nickDraft = ref(app.nickname)
 const signatureDraft = ref('')
 const figureDraft = ref('figure-1')
@@ -106,16 +110,13 @@ const onboardingHint = computed(() => onboardingEntryHint(auth.user))
 const showOnboardingEntry = computed(() => shouldShowOnboardingEntry(auth.user))
 const uploading = ref(false)
 const fileInput = ref(null)
-const showLegal = ref(false)
-const legal = ref(null)
-const legalTab = ref('terms')
 const syncing = ref(false)
 const lastSyncAt = ref(0)
 const backupInput = ref(null)
 const restorePreview = ref(null)
 const overwriteBackup = ref(false)
 const restoring = ref(false)
-const deleteCloudRecords = ref(false)
+
 const savingSheet = ref(false)
 
 async function readBackup(event) {
@@ -201,7 +202,6 @@ async function manualSync() {
 const catalog = useSchoolsStore()
 const schoolCatalog = computed(() => catalog.rows)
 const imageSpace = ref(null)
-const storageBusy = ref(false)
 function fmtBytes(n) {
   const value = Number(n) || 0
   if (value >= 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + 'MB'
@@ -244,7 +244,6 @@ const goals = [
 ]
 
 function open(type) {
-  if (type === 'clear') deleteCloudRecords.value = false
   if (type === 'nickname' || type === 'profile') {
     nickDraft.value = auth.user?.nickname || app.nickname
     signatureDraft.value = auth.user?.signature || ''
@@ -335,36 +334,63 @@ async function logout() {
   router.replace('/login')
 }
 
-async function switchAccount() {
-  if (await askConfirm('退出当前账号并返回登录页？未同步的学习数据会保留在当前账号的本机存储。'))
-    await logout()
-}
-
-async function openLegal(tab) {
-  legalTab.value = tab
-  if (!legal.value) {
+const checkingExit = ref(false)
+async function requestExit(switching = false) {
+  if (checkingExit.value) return
+  const owner = auth.user?.id,
+    path = router.currentRoute?.value.fullPath
+  const same = () => auth.user?.id === owner && router.currentRoute?.value.fullPath === path
+  if (!owner) return
+  checkingExit.value = true
+  try {
+    let me, timeout
     try {
-      legal.value = await publicApi.legal()
+      me = await Promise.race([
+        authApi.me(),
+        new Promise((resolve) => {
+          timeout = setTimeout(resolve, 1500)
+        }),
+      ])
     } catch {
-      legal.value = { terms: '加载失败', privacy: '加载失败' }
+      /* Unknown is not a policy denial. */
+    } finally {
+      clearTimeout(timeout)
     }
+    if (!same()) return
+    const blocked = me?.id === owner && me?.password_email_policy_blocked === true
+    if (blocked || switching) {
+      const note = blocked
+        ? '按当前邮箱登录规则，退出后不能用这个邮箱和密码重新登录。仍要退出吗？'
+        : '退出当前账号并返回登录页？未同步的学习数据会保留在当前账号的本机存储。'
+      if (!(await askConfirm(note)) || !same()) return
+    }
+    await logout()
+  } finally {
+    checkingExit.value = false
   }
-  showLegal.value = true
+}
+function openLegal(doc) {
+  router.push({ path: '/disclaimer', query: { doc } })
 }
 
 async function exportBackup() {
   try {
-    const payload = await buildBackup(db, JSON.parse(localStorage.getItem('yanshi:app') || '{}'))
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `研时个人学习备份_${todayKey()}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast('已导出个人学习备份（不含全站数据库、图片二进制与管理员配置）')
-  } catch {
-    toast('导出失败，图片可能无法读取，请重试')
+    await exportScopedBackup(localAccountScope(), (payload) => {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `研时个人学习备份_${todayKey()}.json`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    })
+    toast('个人学习备份已生成：包含本机题图和解析图，云端图片仅保存引用')
+  } catch (e) {
+    toast(
+      e?.message?.includes('账号已切换')
+        ? '账号已切换，未生成下载，请在当前账号重试'
+        : '导出失败，未生成下载，请重试',
+    )
   }
 }
 
@@ -378,27 +404,8 @@ async function openStorage() {
   }
 }
 
-async function reclaimImages() {
-  if (storageBusy.value) return
-  if (
-    !(await askConfirm(
-      '只回收超过 24 小时且未被题目、相册、聊天、头像或励志投稿引用的图片。确认回收？',
-    ))
-  )
-    return
-  storageBusy.value = true
-  try {
-    const result = await attachmentApi.reclaim()
-    toast(`已回收 ${result.deleted} 张，释放 ${fmtBytes(result.freed_bytes)}`)
-    imageSpace.value = await attachmentApi.storage()
-  } catch (e) {
-    toast(e.message)
-  } finally {
-    storageBusy.value = false
-  }
-}
-
-async function clearData() {
+async function clearData(deleteCloudRecords) {
+  close()
   await pauseSyncForAccountSwitch()
   try {
     await db.transaction(
@@ -411,7 +418,7 @@ async function clearData() {
       async () => {
         for (const table of ['sessions', 'tasks', 'mistakes']) {
           for (const row of await db[table].toArray()) {
-            if (deleteCloudRecords.value) await enqueueDelete(table, row.id)
+            if (deleteCloudRecords) await enqueueDelete(table, row.id)
             else {
               const pending = await db.outbox.where('recordId').equals(row.id).first()
               const conflict = await db.syncMeta.get(`conflict:${row.id}`)
@@ -422,18 +429,15 @@ async function clearData() {
         await db.syncMeta.delete('pullCursor')
       },
     )
-    if (deleteCloudRecords.value) {
+    if (deleteCloudRecords) {
       timer.current = null
       timer.rest = null
       timer.saveCycle()
       timer.stopTicker()
       localStorage.removeItem(currentKey())
     }
-    close()
     toast(
-      deleteCloudRecords.value
-        ? '学习记录已删除，联网后同步删除'
-        : '已清除已同步缓存，未同步内容保留',
+      deleteCloudRecords ? '学习记录已删除，联网后同步删除' : '已清除已同步缓存，未同步内容保留',
     )
     setTimeout(() => location.reload(), 600)
   } catch {
@@ -511,7 +515,7 @@ function closeAndManageSchools() {
           }}条、时间节点{{ restorePreview.counts.timeNodes }}条。
         </p>
         <p class="sheet-sub">
-          默认保留相同ID的现有记录；云端图片引用需要原账号和对应存储仍可访问。
+          将备份中的记录合并到本机，不会删除备份外的记录。默认跳过相同ID；云端图片仍须原账号有权访问原文件。
         </p>
         <label
           ><input v-model="overwriteBackup" type="checkbox" :disabled="restoring" />
@@ -714,7 +718,7 @@ function closeAndManageSchools() {
           <button class="row" @click="router.push('/ai/settings')">
             <span class="row-label">AI 设置与本人密钥</span><ChevronRight :size="17" />
           </button>
-          <button type="button" class="row" @click="switchAccount">
+          <button type="button" class="row" :disabled="checkingExit" @click="requestExit(true)">
             <span class="row-ic c-gray"><LogOut :size="18" /></span
             ><span class="row-label">切换账号</span><ChevronRight :size="17" />
           </button>
@@ -766,8 +770,8 @@ function closeAndManageSchools() {
           </button>
           <button type="button" class="row" @click="openStorage">
             <span class="row-ic c-purple"><HardDrive :size="18" /></span>
-            <span class="row-label">图片空间与回收</span>
-            <span class="row-val">查看配额 / 安全回收</span>
+            <span class="row-label">图片空间</span>
+            <span class="row-val">查看配额与用量</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
           <button type="button" class="row" @click="backupInput?.click()">
@@ -799,7 +803,7 @@ function closeAndManageSchools() {
             <span class="row-label">清空本地记录</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
-          <button type="button" class="row danger" @click="logout">
+          <button type="button" class="row danger" :disabled="checkingExit" @click="requestExit()">
             <span class="row-ic c-gray"><LogOut :size="18" /></span>
             <span class="row-label">退出登录</span>
             <ChevronRight :size="17" class="row-arrow" />
@@ -810,7 +814,12 @@ function closeAndManageSchools() {
     </div>
 
     <!-- 弹层 -->
-    <div v-if="sheetType" class="mask" @click.self="close">
+    <ClearStudyRecordsDialog
+      v-if="sheetType === 'clear' && category === 'data'"
+      @cancel="close"
+      @confirm="clearData"
+    />
+    <div v-else-if="sheetType && sheetType !== 'clear'" class="mask" @click.self="close">
       <div class="sheet">
         <template v-if="sheetType === 'profile'">
           <div class="sheet-title">编辑资料</div>
@@ -888,17 +897,17 @@ function closeAndManageSchools() {
           <div class="sheet-title">关于研时</div>
           <div class="about-body">
             <p>
-              研时是只属于你和三位研友的考研陪伴小工具，以「大雪深埋」为信念：沉潜蓄力，静候春来。
+              {{ ' 研时是陪你和研友备考的学习工具，以「大雪深埋」为信念：沉潜蓄力，静候春来。 ' }}
             </p>
             <p class="about-h">核心功能</p>
             <p>
               番茄专注（倒计时 /
-              正向计时、学习类型）、任务清单、错题本（艾宾浩斯）、热力图与仪表盘；登录后本人的学习数据可跨设备同步；同一房间的研友默认只读互看学习记录，另有一起来学与
+              正向计时、学习类型）、任务清单、错题本（艾宾浩斯）、热力图与仪表盘；登录后本人的学习数据可跨设备同步；同一好友房间的研友确认共享后可只读互看学习记录，另有一起来学与
               AI 助教。
             </p>
             <p class="about-h">数据与隐私</p>
             <p>
-              按配置控制注册，无摄像头。同受邀小组默认共享错题及题图、任务、番茄、时长和自习状态；开启隐私模式后对组员隐藏。AI会话、Key和资料个人备注始终仅本人可见。可导出备份或退出登录。
+              注册时确认的政策与房间共享是两件事。凭码加入或申请加入前会展示共享范围，取消不会提交。个人学习备份只包含本机支持的学习数据，不是完整账户档案；具体项目见“个人学习备份包含什么”。
             </p>
           </div>
           <button class="btn btn-primary btn-block mt16" @click="close">知道了</button>
@@ -912,7 +921,7 @@ function closeAndManageSchools() {
               >科目、专注记录、任务、错题、时间节点、个人资料与学习偏好；本机题图/解析图会一起打包，云端图片只保存引用。
             </p>
             <p>
-              <b>不包含：</b>AI 完整会话、API
+              <b>不包含：</b>支付订单或账单、AI 完整会话、API
               Key、梦校相册图片二进制、其他成员数据、社区全部内容、管理员配置、服务器数据库与全站图片。
             </p>
             <p class="about-h">整站备份</p>
@@ -925,67 +934,20 @@ function closeAndManageSchools() {
         </template>
 
         <template v-else-if="sheetType === 'storage'">
-          <div class="sheet-title">图片空间与回收</div>
+          <div class="sheet-title">图片空间</div>
           <div v-if="!imageSpace" class="sheet-sub">正在读取空间用量…</div>
           <div v-else class="about-body">
             <p>
               已用 {{ fmtBytes(imageSpace.used_bytes) }} / {{ fmtBytes(imageSpace.quota_bytes) }}
             </p>
             <p>
-              可安全回收：{{ imageSpace.orphan_count }} 张，约
+              盘点时未发现引用：{{ imageSpace.orphan_count }} 张，约
               {{ fmtBytes(imageSpace.orphan_bytes) }}。
             </p>
-            <p class="about-h">回收规则</p>
-            <p>
-              只处理上传超过 {{ imageSpace.grace_hours }} 小时、且未被错题图片、梦校相册/校徽、AI
-              对话、头像或励志投稿引用的本人附件；仍被使用的图片不会被删除。
-            </p>
-            <button
-              class="btn btn-outline btn-block"
-              :disabled="storageBusy || !imageSpace.orphan_count"
-              @click="reclaimImages"
-            >
-              {{ storageBusy ? '回收中…' : `回收 ${imageSpace.orphan_count} 张未引用图片` }}
-            </button>
+            <p>统计仅供参考，图片清理暂未开放。</p>
           </div>
           <button class="btn btn-ghost btn-block mt8" @click="close">关闭</button>
         </template>
-
-        <template v-else-if="sheetType === 'clear'">
-          <div class="sheet-title">清空本地记录？</div>
-          <div class="sheet-sub">
-            默认清除本机已同步缓存，保留未同步记录；联网后可重新拉取。勾选下方选项会删除所有设备上的学习记录，请先导出备份。
-          </div>
-          <label
-            ><input v-model="deleteCloudRecords" type="checkbox" />
-            同时删除云端学习记录（所有设备）</label
-          >
-          <button class="btn btn-danger btn-block" @click="clearData">
-            <Trash2 :size="17" />确认清空
-          </button>
-          <button class="btn btn-ghost btn-block mt8" @click="close">取消</button>
-        </template>
-      </div>
-    </div>
-
-    <!-- 协议 -->
-    <div v-if="showLegal" class="modal-mask" @click.self="showLegal = false">
-      <div class="modal">
-        <div class="modal-head">
-          <h3>
-            {{
-              legalTab === 'terms' ? '用户协议' : legalTab === 'privacy' ? '隐私政策' : '免责声明'
-            }}
-          </h3>
-          <button @click="showLegal = false">关闭</button>
-        </div>
-        <pre class="modal-body">{{
-          legalTab === 'terms'
-            ? legal?.terms
-            : legalTab === 'privacy'
-              ? legal?.privacy
-              : legal?.disclaimer
-        }}</pre>
       </div>
     </div>
   </div>

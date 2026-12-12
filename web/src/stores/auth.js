@@ -7,6 +7,30 @@ const SESSION_KEY = 'yanshi:session'
 const LEGACY_KEY = 'yanshi:auth'
 const refreshRequests = new WeakMap()
 
+export function isSessionRejected(error) {
+  return error?.status === 401 || error?.status === 403
+}
+
+async function renewAccess(store, owner) {
+  const avatarRevision = store.avatarRevision
+  try {
+    const data = await authApi.refresh()
+    if (store.user?.id !== owner) return false
+    // Cookie 可能已在另一标签页切换账号；先核对身份，再接受凭证。
+    if (data.user?.id !== owner) {
+      store.clear()
+      return false
+    }
+    store.accessToken = data.access_token
+    store.mergeServerUser(data.user, avatarRevision)
+    return true
+  } catch (error) {
+    if (store.user?.id !== owner) return false
+    if (isSessionRejected(error)) store.clear()
+    throw error
+  }
+}
+
 function loadCachedUser() {
   try {
     const raw = localStorage.getItem(SESSION_KEY)
@@ -82,7 +106,7 @@ export const useAuthStore = defineStore('auth', {
       return this.authenticate(() => authApi.register(payload))
     },
     // 启动/刷新时用 httpOnly Cookie 恢复会话；离线时保留本地缓存资料
-    async restore() {
+    async restore({ reportUnavailable = false } = {}) {
       localStorage.removeItem(LEGACY_KEY) // 清理旧版本遗留的 token
       try {
         const data = await authApi.refresh()
@@ -92,42 +116,28 @@ export const useAuthStore = defineStore('auth', {
         return true
       } catch (error) {
         this.accessToken = ''
-        // 明确失效不能把缓存昵称当登录凭证；断网才保留已有账号的离线入口。
-        if (error.status && error.status < 500) this.clear()
+        if (isSessionRejected(error)) this.clear()
+        else if (reportUnavailable) throw error
         return false
       }
     },
     // 用 refresh Cookie 换新 access，成功返回 true
-    async tryRefresh() {
+    async tryRefresh({ throwOnError = false } = {}) {
       if (!this.user) return false
-      const owner = this.user.id,
-        avatarRevision = this.avatarRevision
-      const pending = refreshRequests.get(this)
-      if (pending?.owner === owner) return pending.promise
-      const entry = { owner, promise: null }
-      entry.promise = (async () => {
-        try {
-          const data = await authApi.refresh()
-          if (this.user?.id !== owner) return false
-          // Cookie 可能已在另一标签页切换账号；必须先核对身份，再接受凭证。
-          if (data.user?.id !== owner) {
-            this.clear()
-            return false
-          }
-          this.accessToken = data.access_token
-          this.mergeServerUser(data.user, avatarRevision)
-          this.persist()
-          return true
-        } catch (e) {
-          // 限流与网络错误可以重试；只有明确的认证失效才登出。
-          if (this.user?.id === owner && [401, 403].includes(e.status)) this.clear()
-          return false
-        } finally {
-          if (refreshRequests.get(this) === entry) refreshRequests.delete(this)
-        }
-      })()
-      refreshRequests.set(this, entry)
-      return entry.promise
+      const owner = this.user.id
+      let entry = refreshRequests.get(this)
+      if (entry?.owner !== owner) {
+        entry = { owner, promise: renewAccess(this, owner) }
+        refreshRequests.set(this, entry)
+      }
+      try {
+        return await entry.promise
+      } catch (error) {
+        if (throwOnError) throw error
+        return false
+      } finally {
+        if (refreshRequests.get(this) === entry) refreshRequests.delete(this)
+      }
     },
     updateAvatar(key) {
       if (!this.user) return

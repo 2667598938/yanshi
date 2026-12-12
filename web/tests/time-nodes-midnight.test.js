@@ -57,6 +57,15 @@ it('跨北京时间午夜刷新倒计时与今日专注，首页只展示选中�
   })
   try {
     await flushPromises()
+    function expectPrimaryHome() {
+      expect(home.element.firstElementChild.getAttribute('aria-label')).toBe('校园风景轮播')
+      const tasks = home.get('section[aria-label="今日任务"]')
+      expect(tasks.get('h2').text()).toBe('今日任务')
+      expect(tasks.get('a[to="/tasks"]').text()).toContain('全部')
+      expect(tasks.element.closest('details:not([open]),[hidden],[inert]')).toBeNull()
+      expect(tasks.isVisible()).toBe(true)
+    }
+    expectPrimaryHome()
     const nodes = home.getComponent(TimeNodesHome)
     expect(nodes.get('strong').text()).toBe('还有 1 天')
     expect(home.get('.today-overview').get('strong').text()).toBe('25')
@@ -68,9 +77,7 @@ it('跨北京时间午夜刷新倒计时与今日专注，首页只展示选中�
     expect(home.get('.exam-strip').text()).toContain('还有 0 天')
     expect(home.get('.today-overview').get('strong').text()).toBe('0')
     expect(home.get('.home-week').text()).toContain('近 7 天专注')
-    await home.get('.home-greeting button').trigger('click')
-    expect(home.find('.home-dream-school').exists()).toBe(false)
-    expect(home.get('.home-week').exists()).toBe(true)
+    expectPrimaryHome()
   } finally {
     home.unmount()
     clock.stop()

@@ -1,6 +1,7 @@
 """运营驾驶舱：真实待办、收入汇总与近期业务活动。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -8,10 +9,9 @@ def h(token):
 
 
 def member(client, ah, email):
-    created = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": email, "nickname": "驾驶舱用户", "password": "Friend2028"},
+    created = synthetic_member(
+        client,
+        {"email": email, "nickname": "驾驶舱用户", "password": "Friend2028"},
     )
     assert created.status_code == 200, created.text
     return h(login(client, email, "Friend2028")["access_token"])

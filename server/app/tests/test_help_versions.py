@@ -5,6 +5,7 @@ from io import BytesIO
 from PIL import Image
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -78,10 +79,9 @@ def test_help_markdown_revisions_and_feedback_ops(client):
     assert restored.json()["data"]["version"] == 3
     assert restored.json()["data"]["content"] == "# 步骤\n\n- 打开订单\n- 上传凭证"
 
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "help-user@test.com", "nickname": "帮助用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "help-user@test.com", "nickname": "帮助用户", "password": "Friend2028"},
     )
     mh = h(login(client, "help-user@test.com", "Friend2028")["access_token"])
     client.post(

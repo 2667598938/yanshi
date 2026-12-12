@@ -1,5 +1,6 @@
 // 轻量 Markdown 渲染：先全量转义，再生成受控标签，避免 XSS
 import katex from 'katex'
+import 'katex/dist/katex.min.css'
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 
 function escapeHtml(text) {

@@ -1,12 +1,16 @@
 """动态帖子与二级评论。"""
 
-from fastapi import APIRouter, Depends, Request
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
-from ..deps import audit, get_current_user, get_db, require_enabled_feature
+from ..deps import audit, get_admin, get_current_user, get_db, require_enabled_feature
 from ..errors import ApiError, ok
 from ..models import Comment, Post, User
+from ..models.community import PostReport
 from ..schemas.community import CommentInput, PostInput, PostUpdate
 from ..serializers import iso
 from ..services.messages import create_message
@@ -140,13 +144,22 @@ def edit_post(
 
 
 @router.get("/posts/{pid}")
-def get_post(pid: int, user=Depends(get_current_user), db=Depends(get_db)):
+def get_post(pid: int, request: Request, user=Depends(get_current_user), db=Depends(get_db)):
     row = db.get(Post, pid)
     if not row or row.deleted_at:
         raise ApiError(404, 40401, "帖子不存在或已删除")
     author = db.get(User, row.user_id)
     counts = _comment_counts(db, [pid])
-    return ok(post_dict(row, author, counts.get(pid, 0), user))
+    data = post_dict(row, author, counts.get(pid, 0), user)
+    if (
+        row.user_id != user.id
+        and "post_report_intake" in request.app.state.settings.enabled_features
+    ):
+        existing = db.scalar(
+            select(PostReport).where(PostReport.reporter_id == user.id, PostReport.post_id == pid)
+        )
+        data["report_intake"] = {"receipt": existing.id if existing else None}
+    return ok(data)
 
 
 @router.post("/posts")
@@ -357,3 +370,59 @@ def delete_comment(
     audit(db, request, "comment.delete", user_id=user.id, detail=str(cid))
     db.commit()
     return ok()
+
+
+class ReportInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: Literal["spam", "harassment", "privacy", "other"]
+
+
+@router.post(
+    "/posts/{pid}/reports", dependencies=[Depends(require_enabled_feature("post_report_intake"))]
+)
+def report_post(pid: int, body: ReportInput, user=Depends(get_current_user), db=Depends(get_db)):
+    # Current post visibility matches get_post; lock the live object until intake commits.
+    post = db.scalar(
+        select(Post).where(Post.id == pid, Post.deleted_at.is_(None)).with_for_update()
+    )
+    if post is None or post.user_id == user.id:
+        raise ApiError(404, 40401, "无可举报的动态")
+    lookup = select(PostReport).where(PostReport.reporter_id == user.id, PostReport.post_id == pid)
+    row = db.scalar(lookup)
+    if row is None:
+        row = PostReport(
+            reporter_id=user.id, post_id=pid, reason=body.reason, rule_version="intake-v1"
+        )
+        db.add(row)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            row = db.scalar(lookup)
+            if row is None:
+                raise
+    return ok({"receipt": row.id, "status": "pending"})
+
+
+@router.get(
+    "/admin/post-reports", dependencies=[Depends(require_enabled_feature("post_report_intake"))]
+)
+def pending_reports(after: int = Query(0, ge=0), admin=Depends(get_admin), db=Depends(get_db)):
+    rows = db.scalars(
+        select(PostReport).where(PostReport.id > after).order_by(PostReport.id).limit(26)
+    ).all()
+    return ok(
+        {
+            "items": [
+                {
+                    "receipt": row.id,
+                    "post_id": row.post_id,
+                    "reason": row.reason,
+                    "rule_version": row.rule_version,
+                    "created_at": iso(row.created_at),
+                }
+                for row in rows[:25]
+            ],
+            "next": rows[24].id if len(rows) > 25 else None,
+        }
+    )

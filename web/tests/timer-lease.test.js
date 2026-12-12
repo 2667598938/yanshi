@@ -85,3 +85,17 @@ it('游客库中的计时即使遇到未清除的认证缓存，也不会操作�
   expect(timerApi.start).not.toHaveBeenCalled()
   expect(timerApi.release).not.toHaveBeenCalled()
 })
+
+it('新客户端只在当前快照保留代次，完成时带回代次而不写入学习事实', async () => {
+  timerApi.start.mockResolvedValue({ generation: 'server-generation' })
+  timerApi.release.mockResolvedValue({})
+  expect(await timer.start({ subjectId: 'math' })).toBe(true)
+  expect(timerApi.start.mock.calls[0][0].claim_id).toMatch(/^[a-f0-9-]{36}$/)
+  expect(JSON.parse(localStorage.getItem(currentKey())).leaseGeneration).toBe('server-generation')
+  const saved = await timer.finish(false)
+  expect(timerApi.release).toHaveBeenCalledWith(
+    expect.objectContaining({ generation: 'server-generation' }),
+  )
+  expect(saved).not.toHaveProperty('leaseGeneration')
+  expect(saved).not.toHaveProperty('leaseClaimId')
+})

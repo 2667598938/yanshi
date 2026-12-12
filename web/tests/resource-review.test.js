@@ -41,3 +41,41 @@ it('审核提交当前版本，驳回需要原因，成功后刷新队列', asyn
   })
   expect(adminApi.resourceQueue).toHaveBeenCalledTimes(2)
 })
+const button = (text) => wrapper.findAll('button').find((b) => b.text() === text)
+it('读取失败不是空队列，可重试到真实空结果', async () => {
+  adminApi.resourceQueue
+    .mockRejectedValueOnce(new Error('503'))
+    .mockResolvedValueOnce({ items: [], next: null })
+  wrapper = mount(ResourceReviewView)
+  await flushPromises()
+  expect(wrapper.find('.empty').exists()).toBe(false)
+  await button('重试').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('.empty').exists()).toBe(true)
+})
+it('切换后立即移除旧操作，迟到响应不覆盖失败的当前队列', async () => {
+  let resolve
+  adminApi.resourceQueue
+    .mockResolvedValueOnce({
+      items: [{ id: 3, title: '合成待审', review_status: 'pending' }],
+      next: null,
+    })
+    .mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          resolve = r
+        }),
+    )
+    .mockRejectedValueOnce(new Error('503'))
+  wrapper = mount(ResourceReviewView)
+  await flushPromises()
+  await button('已通过').trigger('click')
+  expect(button('通过并公开')).toBeUndefined()
+  await button('已驳回').trigger('click')
+  await flushPromises()
+  resolve({ items: [{ id: 5, title: '过时结果' }], next: null })
+  await flushPromises()
+  expect(wrapper.get('[role=alert]').text()).toContain('读取失败')
+  expect(wrapper.text()).not.toContain('过时结果')
+  expect(wrapper.find('.empty').exists()).toBe(false)
+})
