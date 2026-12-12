@@ -1170,7 +1170,7 @@ def test_relay_preview_route_persists_partial_events_and_never_debits_wire_usage
 
     from pydantic import SecretStr
 
-    client, _, member, _, uid, model_id, sessions = wallet
+    client, admin, member, _, uid, model_id, sessions = wallet
     connection_id, _ = enable_free_ai(wallet, token_limit=10_000, budget_minor=50)
     settings = client.app.state.settings
     settings.ai_relay_preview_connection_id = connection_id
@@ -1229,6 +1229,14 @@ def test_relay_preview_route_persists_partial_events_and_never_debits_wire_usage
     assert receipt["debited_units"] == 0
     assert receipt["usage_verification"] == "pending"
     assert receipt["input_tokens"] is None and receipt["output_tokens"] is None
+    report = data(
+        client.get(f"{ADMIN}/wallet/reconciliation/runs/{receipt['run_id']}", headers=admin)
+    )
+    member_receipt = data(client.get(f"{AI}/runs/{receipt['run_id']}/receipt", headers=member))
+    assert member_receipt == receipt
+    assert report["state"] == "succeeded"  # Answer delivery, not a supplier usage receipt.
+    assert report["provider_usage_quality"] == "unknown"
+    assert report["supplier_cost_minor"] is None and report["usage_verification"] == "pending"
     assert balance(wallet) == before
     assert events(send(wallet, "preview", "preview test", **args))[-1]["receipt"] == receipt
     assert len(calls) == 1

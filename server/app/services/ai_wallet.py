@@ -246,16 +246,25 @@ def reconcile_run(db, run_id):
         raise ApiError(404, 40401, "生成记录不存在")
     run, held, debited, outstanding, reservation, statement = row
     expected_outstanding = run.quoted_max if run.state == "reserved" else 0
+    member_receipt = receipt(run)
+    # Answer delivery, verified token counts, and supplier cost are three separate facts.
+    exact_usage = (
+        run.state == "succeeded"
+        and run.dispatched_at is not None
+        and member_receipt.get("usage_verification") != "pending"
+        and type(run.input_tokens) is int
+        and run.input_tokens >= 0
+        and type(run.output_tokens) is int
+        and run.output_tokens >= 0
+        and bool(run.policy.get("requested_provider_model") and run.served_model)
+        and _model_matches(run.policy["requested_provider_model"], run.served_model)
+    )
     return {
-        **receipt(run),
+        **member_receipt,
         "user_id": run.user_id,
         "model_id": run.model_id,
         "provider_usage_quality": (
-            "exact"
-            if run.state == "succeeded"
-            else "unknown"
-            if run.dispatched_at
-            else "not_dispatched"
+            "exact" if exact_usage else "unknown" if run.dispatched_at else "not_dispatched"
         ),
         "supplier_cost_minor": statement.amount_minor if statement else None,
         **(
