@@ -149,3 +149,28 @@ def test_qq_email_registration_password_and_code_login(client):
     )
     assert rejected.status_code == 400
     assert "QQ 邮箱" in rejected.text
+
+
+def test_private_password_email_policy_matches_login_without_registration_changes(client):
+    settings = client.app.state.settings
+    settings.auth_password_only = True
+    for email, numeric, blocked in [
+        ("legacy@example.com", True, True),
+        ("alias@qq.com", True, True),
+        ("alias2@qq.com", False, False),
+        ("12345678@qq.com", True, False),
+    ]:
+        settings.environment = "test"
+        settings.auth_qq_numeric_only = numeric
+        synthetic_member(client, {"email": email, "nickname": "合成会员", "password": "Member2028"})
+        credentials = {"email": email, "password": "Member2028"}
+        auth = login(client, email, "Member2028")
+        headers = {"Authorization": "Bearer " + auth["access_token"]}
+        assert "password_email_policy_blocked" not in auth["user"]
+        assert client.get("/api/v1/auth/me", headers=headers).json()["data"]["password_email_policy_blocked"] is False
+        settings.environment = "production"  # policy variant of this isolated fixture only
+        own = client.get("/api/v1/auth/me", headers=headers).json()["data"]
+        assert own["password_email_policy_blocked"] is blocked
+        assert own["id"] == auth["user"]["id"]
+        assert client.get("/api/v1/config/public").json()["data"]["registration_open"] is False
+        assert client.post("/api/v1/auth/login", json=credentials).status_code == (400 if blocked else 200)

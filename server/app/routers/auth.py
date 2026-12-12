@@ -39,18 +39,26 @@ CODE_TTL = 300  # 验证码 5 分钟有效
 CODE_MAX_ATTEMPTS = 5  # 输错 5 次作废
 
 
-def ensure_email_domain(request: Request, email: str) -> None:
-    """按配置限制邮箱域名（一期为 QQ 邮箱；留空则不限制）。"""
-    settings = request.app.state.settings
+def email_domain_rejection(settings, email: str) -> str | None:
     allowed = settings.effective_auth_email_domains
     if allowed and email.rsplit("@", 1)[-1].lower() not in allowed:
-        raise ApiError(400, 40001, "请使用 QQ 邮箱（@qq.com）" if allowed == {"qq.com"} else "请使用本站支持的邮箱域名")
+        return "请使用 QQ 邮箱（@qq.com）" if allowed == {"qq.com"} else "请使用本站支持的邮箱域名"
     if (
         allowed == {"qq.com"}
-        and request.app.state.settings.auth_qq_numeric_only
+        and settings.auth_qq_numeric_only
         and not re.fullmatch(r"[1-9]\d{4,10}@qq\.com", email.lower())
     ):
-        raise ApiError(400, 40001, "请使用QQ数字邮箱，暂不支持邮箱别名")
+        return "请使用QQ数字邮箱，暂不支持邮箱别名"
+    return None
+
+
+def password_email_rejection(settings, email: str) -> str | None:
+    return email_domain_rejection(settings, email) if settings.environment == "production" else None
+
+
+def ensure_email_domain(request: Request, email: str) -> None:
+    if reason := email_domain_rejection(request.app.state.settings, email):
+        raise ApiError(400, 40001, reason)
 
 
 def verify_code(store, key: str, code: str) -> bool:
@@ -323,8 +331,8 @@ def login(body: LoginInput, request: Request, response: Response, db=Depends(get
     store = request.app.state.transient
     now = clock(request)
     email = body.email
-    if request.app.state.settings.environment == "production":
-        ensure_email_domain(request, email)
+    if reason := password_email_rejection(request.app.state.settings, email):
+        raise ApiError(400, 40001, reason)
     user = db.scalar(select(User).where(User.email == email, User.status != "deleted"))
     akey, ipkey = "login-account:" + digest(email), "login-ip:" + request.client.host
     ua = request.headers.get("user-agent", "")
@@ -498,7 +506,11 @@ def logout(
 
 @router.get("/auth/me")
 def me(request: Request, user=Depends(get_current_user)):
-    return ok(user_payload(user, request.app.state.settings))
+    settings = request.app.state.settings
+    result = user_payload(user, settings)
+    if user.email:
+        result["password_email_policy_blocked"] = password_email_rejection(settings, user.email) is not None
+    return ok(result)
 
 
 @router.put("/users/me")

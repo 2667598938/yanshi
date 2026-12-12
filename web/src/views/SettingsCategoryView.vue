@@ -332,11 +332,29 @@ async function logout() {
   router.replace('/login')
 }
 
-async function switchAccount() {
-  if (await askConfirm('退出当前账号并返回登录页？未同步的学习数据会保留在当前账号的本机存储。'))
+const checkingExit = ref(false)
+async function requestExit(switching = false) {
+  if (checkingExit.value) return
+  const owner = auth.user?.id, path = router.currentRoute?.value.fullPath
+  const same = () => auth.user?.id === owner && router.currentRoute?.value.fullPath === path
+  if (!owner) return
+  checkingExit.value = true
+  try {
+    let me, timeout
+    try {
+      me = await Promise.race([authApi.me(), new Promise(resolve => { timeout = setTimeout(resolve, 1500) })])
+    } catch { /* Unknown is not a policy denial. */ }
+    finally { clearTimeout(timeout) }
+    if (!same()) return
+    const blocked = me?.id === owner && me?.password_email_policy_blocked === true
+    if (blocked || switching) {
+      const note = blocked ? '按当前邮箱登录规则，退出后不能用这个邮箱和密码重新登录。仍要退出吗？' :
+        '退出当前账号并返回登录页？未同步的学习数据会保留在当前账号的本机存储。'
+      if (!(await askConfirm(note)) || !same()) return
+    }
     await logout()
+  } finally { checkingExit.value = false }
 }
-
 function openLegal(doc) {
   router.push({ path: '/disclaimer', query: { doc } })
 }
@@ -708,7 +726,7 @@ function closeAndManageSchools() {
           <button class="row" @click="router.push('/ai/settings')">
             <span class="row-label">AI 设置与本人密钥</span><ChevronRight :size="17" />
           </button>
-          <button type="button" class="row" @click="switchAccount">
+          <button type="button" class="row" :disabled="checkingExit" @click="requestExit(true)">
             <span class="row-ic c-gray"><LogOut :size="18" /></span
             ><span class="row-label">切换账号</span><ChevronRight :size="17" />
           </button>
@@ -793,7 +811,7 @@ function closeAndManageSchools() {
             <span class="row-label">清空本地记录</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
-          <button type="button" class="row danger" @click="logout">
+          <button type="button" class="row danger" :disabled="checkingExit" @click="requestExit()">
             <span class="row-ic c-gray"><LogOut :size="18" /></span>
             <span class="row-label">退出登录</span>
             <ChevronRight :size="17" class="row-arrow" />
