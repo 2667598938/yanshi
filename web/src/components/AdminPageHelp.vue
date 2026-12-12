@@ -7,6 +7,7 @@ function open() {
 }
 function close() { panel.value.close() }
 function restore() { if (trigger.value?.isConnected) trigger.value.focus({ preventScroll: true }) }
+defineExpose({ focusTrigger: restore })
 </script>
 <template>
   <button ref="trigger" type="button" class="btn btn-outline btn-sm help-trigger"

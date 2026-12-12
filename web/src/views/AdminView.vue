@@ -1,4 +1,5 @@
 <script setup>
+import AdminFirstGuide from '../components/AdminFirstGuide.vue'
 import AdminPageHelp from '../components/AdminPageHelp.vue'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -410,13 +411,13 @@ async function toggleAnnouncement(row) {
     <template v-else>
     <section class="work-queue" aria-labelledby="admin-queue-title">
       <div><h1 id="admin-queue-title">待办中心</h1><p>先处理资料审核与客服工单，再查看运营数据。</p></div>
-      <AdminPageHelp v-if="overviewState === 'ready'" title="待办中心"><p>点「资料待审」进入待审核列表，点「客服未结束」查看尚未结束的工单。</p><p>「未提供」不是零；新增与活跃数据在下方的运营概览。</p></AdminPageHelp>
       <nav v-if="overviewState === 'ready'" aria-label="优先待办">
         <router-link to="/admin/resources"><span>资料待审</span><b>{{ overview.resource_pending ?? '未提供' }}</b></router-link>
         <router-link to="/admin/support?status=unfinished"><span>客服未结束</span><b>{{ overview.support_open ?? '未提供' }}</b></router-link>
       </nav>
       <p v-else-if="overviewState === 'error'" role="alert">待办数据未能加载。<button @click="loadAll">重新读取</button></p>
       <p v-else role="status">正在读取待办…</p>
+      <AdminFirstGuide v-if="overviewState === 'ready' && auth.isAdmin && auth.user?.id" :key="auth.user.id" :account-id="auth.user.id"><p>点「资料待审」进入待审核列表，点「客服未结束」查看尚未结束的工单。</p><p>「未提供」不是零；新增与活跃数据在下方的运营概览。</p></AdminFirstGuide>
       <p>异常订单：暂无单独统计，不计作零单。</p>
     </section>
     <div class="admin-group-caption">快捷入口</div>
