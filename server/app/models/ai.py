@@ -231,6 +231,7 @@ class AIWalletRun(Base):
     request_key = Column(String(80), nullable=False)
     request_hash = Column(String(64), nullable=False)
     policy = Column(JSON, nullable=False)
+    stream_outcome = Column(JSON(none_as_null=True), nullable=True)
     allocation = Column(JSON, nullable=False)
     quoted_max = Column(BigInteger, nullable=False)
     debited = Column(BigInteger, nullable=False, default=0)

@@ -145,6 +145,8 @@ def upstream(tmp_path, monkeypatch):
         def do_POST(self):
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             seen.append((self.path, dict(self.headers), payload))
+            if payload.get("stream") and controls.get("synthetic_stream"):
+                return controls["synthetic_stream"](self, payload)
             if controls["hold"]:
                 arrived.set()
                 resume.wait(timeout=controls.get("hold_seconds", 10))

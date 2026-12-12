@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 
 from ..deps import get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
+from ..services.ai_wallet_admitted_stream import binding_for
 from ..models import Config, User
 from ..models.ai import (
     AIPlatformAttempt,
@@ -92,7 +93,7 @@ def create_wallet_quote(
     db=Depends(get_db),
 ):
     request.app.state.transient.limit(f"ai-wallet-quote:{user.id}", 20, 60)
-    return ok(ai_wallet.create_quote(db, user.id, body))
+    return ok(ai_wallet.create_quote(db, user.id, body, stream_binding=binding_for(request.app)))
 
 
 @catalog_router.post("/runs")
@@ -116,10 +117,15 @@ def create_platform_run(
             body,
             idempotency_key or body_key or str(uuid4()),
             str(body.quote_id) if body.quote_id else None,
+            stream_binding=binding_for(request.app),
         )
     except Exception:
         db.rollback()
         raise
+    if run.policy.get("admitted_stream_tag"):
+        from ..services.ai_wallet_observer import observe
+
+        return observe(request, run, provider, call)
     return ai_wallet_stream.stream_run(request.app.state.session_factory, run, provider, call)
 
 

@@ -429,7 +429,7 @@ def _preview_policy(db, policy, relay):
     }
 
 
-def create_quote(db, user_id, body, *, fork_id=None):
+def create_quote(db, user_id, body, *, fork_id=None, stream_binding=None):
     _fork_guard(db, fork_id)
     _validate_text(body)
     lock_wallet(db, user_id)
@@ -445,6 +445,8 @@ def create_quote(db, user_id, body, *, fork_id=None):
         policy = _preview_policy(db, policy, _relay_for(db, user_id, model))
     if body.scene != "general":
         policy = {**policy, "scene_prompt_version": ai_scene_context.SCENE_PROMPT_VERSION}
+    if stream_binding and not fork_id and not policy.get("free_ai") and not policy.get("relay_preview") and stream_binding.matches(db,user_id,model.id):
+        policy={**policy,"admitted_stream_tag":stream_binding.tag}
     quote = AIWalletQuote(
         id=str(uuid4()),
         user_id=user_id,
@@ -469,7 +471,7 @@ def create_quote(db, user_id, body, *, fork_id=None):
     }
 
 
-def begin_run(db, user, body, request_key, quote_id=None, *, fork_id=None):
+def begin_run(db, user, body, request_key, quote_id=None, *, fork_id=None, stream_binding=None):
     _fork_guard(db, fork_id)
     if fork_id is not None and not quote_id:
         raise ApiError(409, 40923, "分支需要已核对的报价")
@@ -487,7 +489,7 @@ def begin_run(db, user, body, request_key, quote_id=None, *, fork_id=None):
             quote_id and quote_id != previous.policy.get("quote_id")
         ):
             raise ApiError(409, 40922, "请求键已用于另一条消息或报价")
-        if previous.state == "reserved":
+        if previous.state == "reserved" and not previous.policy.get("admitted_stream_tag"):
             raise ApiError(409, 40922, "该请求正在处理，请勿重复提交")
         db.commit()
         return previous, None, None
@@ -502,7 +504,8 @@ def begin_run(db, user, body, request_key, quote_id=None, *, fork_id=None):
         if quote is None or quote.user_id != user.id:
             raise ApiError(404, 40421, "报价不存在")
         if (
-            quote.run_id is not None
+            (quote.policy.get("admitted_stream_tag") and (not stream_binding or stream_binding.tag!=quote.policy["admitted_stream_tag"] or not stream_binding.matches(db,user.id,model.id)))
+            or quote.run_id is not None
             or quote.expires_at <= at
             or quote.model_id != model.id
             or bool(quote.policy.get("free_ai")) != free
@@ -576,7 +579,7 @@ def begin_run(db, user, body, request_key, quote_id=None, *, fork_id=None):
     return run, provider, (model.provider_model_id, messages)
 
 
-def claim_dispatch(db, user_id, run_id):
+def claim_dispatch(db, user_id, run_id, *, stream_binding=None):
     lock_wallet(db, user_id)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
     at = utcnow()
@@ -585,6 +588,12 @@ def claim_dispatch(db, user_id, run_id):
     if run.state != "reserved" or run.dispatched_at is not None or run.expires_at <= at:
         db.commit()
         return None
+    if run.policy.get("admitted_stream_tag"):
+        from .ai_wallet_admitted_stream import active
+        ai_model_governance.lock_configuration(db)
+        if not active(db,stream_binding,run):return None
+        try: _eligible_model(db,user_id,run.model_id)
+        except ApiError: return None
     if fork_id := run.policy.get("fork_id"):
         fork_convo = db.scalar(
             select(AIConversation)
@@ -639,7 +648,10 @@ def claim_dispatch(db, user_id, run_id):
     return run
 
 
-def finish(db, user_id, run_id, *, reason=None, result=None):
+def finish(
+    db, user_id, run_id, *, reason=None, result=None, stream_binding=None,
+    delivery_evidence=None,
+):
     lock_wallet(db, user_id)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
     if run is None or run.user_id != user_id:
@@ -674,6 +686,22 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         content, inputs, outputs, truncated, served_model = result
         run.input_tokens, run.output_tokens = inputs, outputs
         run.served_model = served_model
+    admitted = bool(run.policy.get("admitted_stream_tag"))
+    # These are transport facts only. They are not proof that a person read
+    # an answer. Missing evidence is never silently interpreted as delivery.
+    prior_delivery = (run.stream_outcome or {}).get("delivery_evidence")
+    delivery = (
+        delivery_evidence if delivery_evidence in {"server_sent_complete", "server_sent_partial"}
+        else "server_sent_partial" if prior_delivery == "server_sent_partial" else "unconfirmed"
+    )
+    if result and not reason and admitted:
+        # Capability evidence must still match the actual selected route and
+        # usage source at settlement, under the same configuration/wallet locks.
+        from .ai_wallet_admitted_stream import active
+
+        ai_model_governance.lock_configuration(db)
+        if not active(db, stream_binding, run):
+            reason = "usage_unverified"
     if result and not reason and not run.policy.get("relay_preview"):
         requested = run.policy.get("requested_provider_model")
         if not requested or not served_model or not _model_matches(requested, served_model):
@@ -694,7 +722,26 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         ):
             reason = "usage_unverified"
         else:
-            run.debited = _credit_cost(run.policy, inputs, outputs)
+            if not admitted or delivery == "server_sent_complete":
+                run.debited = _credit_cost(run.policy, inputs, outputs)
+
+    if admitted:
+        execution = "completed" if result is not None else {
+            "canceled": "unknown_after_cancel",
+            "provider_incomplete": "incomplete",
+            "model_unverified": "model_unverified",
+            "expired": "deadline",
+            "provider_timeout": "deadline",
+        }.get(reason, "unknown" if run.dispatched_at else "not_dispatched")
+        verified = result is not None and not reason
+        run.stream_outcome = {
+            "execution_status": execution,
+            "delivery_evidence": delivery,
+            "billing_status": (
+                "settled" if verified and delivery == "server_sent_complete" else "not_debited"
+            ),
+            "usage_verification": "verified" if verified else "pending",
+        }
 
     remaining = run.debited
     for entry in run.allocation:
@@ -809,6 +856,16 @@ def receipt(run):
             {"usage_verification": "pending"}
             if run.policy.get("relay_preview")
             or run.reason in {"model_unverified", "usage_unverified"}
+            or (run.policy.get("admitted_stream_tag") and run.dispatched_at and run.state != "succeeded")
+            else {}
+        ),
+        **(
+            {
+                key: run.stream_outcome[key]
+                for key in ("execution_status", "delivery_evidence", "billing_status", "usage_verification")
+                if key in run.stream_outcome
+            }
+            if run.stream_outcome
             else {}
         ),
         **({"billing_mode": "free"} if run.policy.get("free_ai") else {}),
