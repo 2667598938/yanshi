@@ -720,8 +720,8 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <template v-else>
-        <div v-if="loadError" class="sync-bar">
-          <span>同步失败：{{ loadError }}</span>
+        <div v-if="loadError" class="sync-bar" role="status">
+          <span>刷新失败，成员状态和留言尚未更新。</span>
           <button @click="retryLoad">重试</button>
         </div>
         <!-- 房间头卡 -->
@@ -747,7 +747,7 @@ onBeforeUnmount(() => {
           <div class="room-stat">
             <div>
               <div class="rs-num tnum">{{ onlineCount }}</div>
-              <div class="rs-label">在线（含暂离）</div>
+              <div class="rs-label">{{ loadError ? '上次同步在线（含暂离）' : '在线（含暂离）' }}</div>
             </div>
             <div class="rs-line"></div>
             <div>
