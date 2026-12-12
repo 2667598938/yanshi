@@ -315,14 +315,26 @@ async function removeInvite(id) {
   }
 }
 
+const changingMember = ref(null)
 async function toggleBan(m) {
+  if (changingMember.value !== null || !['active', 'banned'].includes(m.status)) return
+  changingMember.value = m.id
   const next = m.status === 'banned' ? 'active' : 'banned'
   try {
-    const row = await adminApi.updateMember(m.id, { status: next })
+    const label = next === 'banned' ? '封禁' : '恢复'
+    const effect = next === 'banned' ? '该成员会被强制下线，且不能重新登录。' : '该成员可重新登录，原登录会话不会恢复。'
+    const note = await askInput(`${label}「${m.nickname}」（成员 #${m.id}）？${effect}`, {
+      danger: next === 'banned', confirmLabel: `确认${label}`, placeholder: '操作原因（选填，最多 300 字）',
+    })
+    if (note === null) return
+    if (note.length > 300) return toast('原因超过 300 字，未更改账号状态')
+    const row = await adminApi.updateMember(m.id, { status: next, ...(note ? { note } : {}) })
     Object.assign(m, row)
     toast(next === 'banned' ? '已封禁并强制下线' : '已恢复')
   } catch (e) {
     toast(e.message)
+  } finally {
+    changingMember.value = null
   }
 }
 
@@ -574,7 +586,9 @@ async function toggleAnnouncement(row) {
           </div>
           <div class="member-actions">
             <button class="mini" title="会员调整" @click="openVip(m)"><Crown :size="15" /></button>
-            <button v-if="m.role !== 'admin'" class="mini" title="封禁/恢复" @click="toggleBan(m)">
+            <button v-if="m.role !== 'admin' && ['active', 'banned'].includes(m.status)" class="mini"
+              :aria-disabled="changingMember !== null"
+              :title="m.status === 'banned' ? '恢复成员账号' : '封禁成员账号'" @click="toggleBan(m)">
               <Ban :size="15" />
             </button>
           </div>
