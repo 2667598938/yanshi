@@ -408,7 +408,9 @@ def list_user_tickets(db, user_id, limit=50):
 
 def list_admin_tickets(db, status=None, assignee=None, current_admin_id=None, limit=100):
     query = select(SupportTicket).order_by(SupportTicket.id.desc()).limit(limit)
-    if status:
+    if status == "unfinished":
+        query = query.where(SupportTicket.status.in_(OPEN_STATUSES))
+    elif status:
         if status not in STATUSES:
             raise ApiError(400, 40001, "未知工单状态")
         query = query.where(SupportTicket.status == status)

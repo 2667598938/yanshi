@@ -125,7 +125,7 @@ onMounted(load)
             </div>
             <ChevronRight :size="18" />
           </button>
-          <button class="queue" @click="router.push('/admin/support')">
+          <button class="queue" @click="router.push({ path: '/admin/support', query: { status: 'unfinished' } })">
             <LifeBuoy :size="20" />
             <div>
               <strong>{{ supportTotal }}</strong><span

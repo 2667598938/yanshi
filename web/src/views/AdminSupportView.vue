@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Clock, LifeBuoy, Send, Star } from 'lucide-vue-next'
 import { adminSupportApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
@@ -8,11 +8,19 @@ import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
+const route = useRoute()
 const { toast } = useToast()
 const loading = ref(true)
 const tickets = ref([])
 const ticket = ref(null)
-const filter = ref('')
+const filter = computed({
+  get: () => {
+    const status = route.query.status
+    return typeof status === 'string' && (status === 'unfinished' || Object.hasOwn(STATUS, status))
+      ? status : ''
+  },
+  set: (status) => router.replace({ query: { ...route.query, status: status || undefined } }),
+})
 const assignee = ref('')
 const agents = ref([])
 const reply = ref('')
@@ -45,14 +53,20 @@ const CATEGORY = {
 const statusOptions = computed(() => Object.entries(STATUS))
 const ASSIGN_SOURCE = { auto: '自动派单', reply: '回复认领', manual: '人工分配' }
 
+let listRequest = 0
 async function load() {
+  const request = ++listRequest
   loading.value = true
   try {
-    tickets.value = await adminSupportApi.list(filter.value, assignee.value)
+    const result = await adminSupportApi.list(filter.value, assignee.value)
+    if (request === listRequest) tickets.value = result
   } catch (e) {
-    toast(e.message)
+    if (request === listRequest) {
+      tickets.value = []
+      toast(e.message)
+    }
   } finally {
-    loading.value = false
+    if (request === listRequest) loading.value = false
   }
 }
 
@@ -164,6 +178,7 @@ function fmtDate(value) {
   return value ? new Date(value).toLocaleString() : ''
 }
 
+watch(filter, load)
 onMounted(async () => {
   await Promise.all([load(), loadAgents(), loadShift()])
 })
@@ -353,8 +368,9 @@ onMounted(async () => {
 
       <template v-else>
         <div class="filter">
-          <select v-model="filter" @change="load">
+          <select v-model="filter" aria-label="工单状态">
             <option value="">全部状态</option>
+            <option value="unfinished">未结束</option>
             <option v-for="[key, label] in statusOptions" :key="key" :value="key">
               {{ label }}
             </option>

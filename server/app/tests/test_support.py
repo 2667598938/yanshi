@@ -224,3 +224,22 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
         },
     )
     assert bad.status_code == 403
+
+
+def test_unfinished_queue_filters_before_limit(client):
+    from app.models import SupportTicket, User
+
+    ah = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    with client.app.state.session_factory() as db:
+        owner = db.query(User).filter_by(email="admin@test.com").one()
+        states = ["open", "processing", "waiting_user"] + ["resolved", "closed"] * 51
+        for i, status in enumerate(states):
+            db.add(SupportTicket(ticket_no=f"QUEUE{i}", user_id=owner.id, subject=status,
+                                 description="合成队列", status=status))
+        db.commit()
+    url = "/api/v1/admin/support/tickets"
+    active = client.get(url, headers=ah, params={"status": "unfinished"})
+    assert active.status_code == 200
+    assert [row["status"] for row in active.json()["data"]] == ["waiting_user", "processing", "open"]
+    assert len(client.get(url, headers=ah).json()["data"]) == 100
+    assert client.get(url, headers=ah, params={"status": "unknown"}).status_code == 400

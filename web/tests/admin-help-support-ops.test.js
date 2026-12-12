@@ -7,7 +7,7 @@ import AdminSupportView from '../src/views/AdminSupportView.vue'
 import { adminHelpApi, adminSupportApi } from '../src/api'
 
 const toast = vi.hoisted(() => vi.fn())
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useRoute: () => ({ query: {} }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
 vi.mock('../src/api', () => ({
   adminHelpApi: {
