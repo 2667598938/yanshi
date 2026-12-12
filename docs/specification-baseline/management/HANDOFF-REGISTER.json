@@ -1277,6 +1277,77 @@
           "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e",
           "4C-LEARN-013": "b2959abf7d47d07dc93c8bf9f2879da830404f5b"
         }
+      },
+      {
+        "date": "2026-12-13",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "6970443baafede0d4c587f039f95dbd838bf9c7d",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第六批整理。把 #236 站内刷新与 AI 历史遗漏的复测步骤及用例放入开发文档。保留第五批验收原件。",
+        "file_paths": [
+          "docs/development/README.md",
+          "docs/development/next.md",
+          "docs/development/regression-2026-12-12.md",
+          "docs/development/replay-236/README.md",
+          "docs/development/replay-236/navigation-rejection.js",
+          "docs/development/replay-236/scan_window.py"
+        ],
+        "sha256": {
+          "docs/development/README.md": "d434dc4b705e06d6d5717346b753e4afdd44e2368ce90bc3ef9b1a8564bf226a",
+          "docs/development/next.md": "7a6df8341f59354fcb680f2ab9189b909fef2b147468f152f7744db66418a8c2",
+          "docs/development/regression-2026-12-12.md": "3e4896bced148a4be5cbf2e6cbc70414bc96996fb023aad859c105745d69bf2e",
+          "docs/development/replay-236/README.md": "4a3be539a947c27a023d69bddfe451446bc8a3399ba4e3511393166acc0e9ba8",
+          "docs/development/replay-236/navigation-rejection.js": "d66f5ee65ebda15f3b30f7f1cca3d8d06370117c9c1d09d495e5c91ef86455b7",
+          "docs/development/replay-236/scan_window.py": "92a982506e33d98d7cc030fa99739540002d90e4f89287d9c8bdef4836aafc68"
+        },
+        "diff": "开发导航、接入顺序和回归记录链接到 replay-236。用例仅复制到 #236 临时副本运行。未改业务、依赖、迁移或 CI。交接自身不计摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery",
+          "cd server && python -m pytest -q -s app/tests/test_scan_window.py app/tests/test_ai_history_coverage.py",
+          "cd web && ./node_modules/.bin/vitest run tests/navigation-rejection.test.js tests/auth-restore.test.js"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "runtime_results": "379 份 Markdown、1086 个本地链接及 27 个归档目标无错误，工具测试 60 项通过。与主线、#231、#232、#236 分别试合通过。末两项是 #236 的隔离复现，命令及预期见 docs/development/replay-236/README.md。Python 3.12.16 下 7 过 3 失败，成功轮/失败轮 1/32、5/28、5/29 均省略旧问答且未报告原因。Node 24.24.0 下 6 过 1 失败，站内 403 保留身份及缓存。原有 9 项均通过。未作业务修复。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "按 #235 新提交核对 CI 与增量独立审查。#236 的站内会话、历史提示、错题升级仍需业务处理。#234 旧券、#197 游客记录与三条迁移线单独验收。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e"
+        },
+        "prior_review": {
+          "sha": "6970443baafede0d4c587f039f95dbd838bf9c7d",
+          "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6313865419",
+          "result": "第五批整理范围独立验收通过，同账号 COMMENTED，仅覆盖该提交。"
+        }
       }
     ],
     "queue_review": {
