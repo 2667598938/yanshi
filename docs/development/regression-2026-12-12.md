@@ -83,6 +83,8 @@ python -m pytest -q app/tests/test_order_coupons.py app/tests/test_room_transfer
 
 ### 仍能复现的游客问题
 
+2026-12-13 补充了[三版复测命令](replay-197/README.md#复测命令)。下表首行的“恢复”指 store 刚载入时读到旧 ID。继续执行 [resumeOnLoad](replay-197/README.md#计时交接) 后，已结算的旧快照被清理，第二轮仍无法找回。另见[中止一次后的导入结果](replay-197/README.md#旧记录导入)。
+
 在本机 Vite 页面通过应用的 Pinia store 和原生 IndexedDB 回放 [#197](https://github.com/2667598938/yanshi/issues/197)，Chromium 158.0.8127.0，每组使用独立浏览器上下文。仅验证存储和状态逻辑，没有改动路由。
 
 | 步骤 | 观察结果 |

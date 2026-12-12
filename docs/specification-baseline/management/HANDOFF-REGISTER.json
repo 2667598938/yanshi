@@ -1422,6 +1422,89 @@
           "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6313865419",
           "result": "第五批整理范围独立验收通过，同账号 COMMENTED，仅覆盖该提交。"
         }
+      },
+      {
+        "date": "2026-12-13",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "5c2c320f03ee787ce315e315defa36a45ab56201",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第八批整理。为 #197 增加可执行的游客计时双标签、启动恢复和旧记录事务中止回放。",
+        "file_paths": [
+          "docs/development/README.md",
+          "docs/development/next.md",
+          "docs/development/regression-2026-12-12.md",
+          "docs/development/replay-197/README.md",
+          "docs/development/replay-197/build.mjs",
+          "docs/development/replay-197/entry.js",
+          "docs/development/replay-197/run.py"
+        ],
+        "sha256": {
+          "docs/development/README.md": "3ba6befdb888b6f53768ef38a64feb2925c9609f7a000686bf233261a6180000",
+          "docs/development/next.md": "2b9d739f48780fabecadbd4114e18664621aa81fe27b2529af4f1b1333aa33bb",
+          "docs/development/regression-2026-12-12.md": "45c0602f20f68de4a0be2f44f95d1cce75680017ac16de1c7a19fa6839b9c283",
+          "docs/development/replay-197/README.md": "850340dcf9263a1eb797da51d51c0b3d79ca3beb1b43502905b5ac9cd19750c5",
+          "docs/development/replay-197/build.mjs": "639c162902802ffcba9f4ff3a6cdadafa1f9a6d0d15db57372c3174322af6f43",
+          "docs/development/replay-197/entry.js": "a04f0d525a1cc94b52fd393e43f8c9704a59a1a629e81f3947ff9adbfacf81a7",
+          "docs/development/replay-197/run.py": "391545259a2d71261a08b520709279fbed55dce0d9af9bab39ec13be6cafc723"
+        },
+        "diff": "开发导航、开发顺序和原始复测链接到 replay-197，区分首次读入旧 ID 和启动恢复完成后的空计时。用例在独立 Git 归档的 web 中运行。业务代码、锁文件、迁移和 CI 保持原样。交接自身不计摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery",
+          "./node_modules/.bin/prettier --check replay-197/entry.js replay-197/build.mjs",
+          "python replay-197/run.py --chromium /tmp/chromium",
+          "./node_modules/.bin/vitest run --maxWorkers=3 tests/guest-timer-two-tabs.test.js tests/timer-lease.test.js tests/timer-lost-ownership.test.js tests/timer.test.js",
+          "python replay-197/run.py --chromium /tmp/chromium",
+          "./node_modules/.bin/vitest run --maxWorkers=3 tests/guest-timer-two-tabs.test.js tests/timer-lease.test.js tests/timer-lost-ownership.test.js tests/timer.test.js",
+          "python replay-197/run.py --chromium /tmp/chromium",
+          "./node_modules/.bin/vitest run --maxWorkers=3 tests/guest-timer-two-tabs.test.js tests/timer-lease.test.js tests/timer-lost-ownership.test.js tests/timer.test.js"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          3,
+          0,
+          3,
+          0
+        ],
+        "runtime_results": "工具 60 项通过，381 份 Markdown、1105 个本地链接、27 个归档目标无错误。与 main、#231、#232、#236 分别试合通过。格式检查在主线临时 web 副本。末三组依次为 main、#230、#236 独立副本，Node 24.24.0、Python 3.12.16、Playwright 1.62.0、Chromium 158.0.8127.0，按 docs/development/replay-197/README.md 复测。原有 Vitest 各 16、16、18 项通过。各版浏览器退出 3，5 项通过、4 项复现 #197。旧页暂停、恢复、直接保存后第二轮丢失，首次导入中止后两次重开仍为零条。原持有者正常暂停恢复、旧页结束、并发开始、接管和正常导入都通过。第七批 CI 已通过，独立审查记录仅覆盖第五批。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "按 #235 实际 SHA 核对 CI 和第六至八批增量审查。正式修复后复验 #197 九项浏览器路径与 #234 两类订单。#236 站内会话、历史提示与三条迁移仍需业务验收。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e"
+        },
+        "prior_review": {
+          "sha": "6970443baafede0d4c587f039f95dbd838bf9c7d",
+          "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6313865419",
+          "result": "第五批整理范围独立验收通过，同账号 COMMENTED，仅覆盖该提交。"
+        }
       }
     ],
     "queue_review": {

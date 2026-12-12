@@ -7,7 +7,7 @@
 | 启动与定位 | [本机开发](local.md) · [代码入口](modules.md) | 按页面找到接口、存储与测试 |
 | 领取工作 | [开发顺序](next.md) · [交接台账](../specification-baseline/management/HANDOFF-REGISTER.json) | 核对最新主线、在途 PR 和实际任务 |
 | 核对累计修复 | [#236 接入前检查](recovery-2026-12-12.md) · [265 个文件](recovery-paths-2026-12-12.csv) | 筛选同名路径与冲突，复查三条迁移和候选修复 |
-| 重放故障 | [订单、登录和学习记录](regression-2026-12-12.md) | 运行 [#234 旧券升级与下单](replay-234/README.md)，对照 [#197 游客计时与导入](regression-2026-12-12.md#仍能复现的游客问题) |
+| 重放故障 | [订单、登录和学习记录](regression-2026-12-12.md) | 运行 [#234 旧券升级与下单](replay-234/README.md)和 [#197 游客计时与导入](replay-197/README.md) |
 | 复测 #236 新发现 | [两组隔离用例](replay-236/README.md) | 区分启动与[站内刷新](replay-236/README.md#站内刷新)，核对[AI 旧轮遗漏](replay-236/README.md#ai-历史扫描)和实际派发 |
 | 排查错题同步 | [旧基线、主线与 #236 代码对照](../history/learning-sync.md) | 从[日期转换和入队](../history/learning-sync.md#旧错题转换和上传)查到[双设备冲突](../history/learning-sync.md#服务端冲突和恢复)，按[两版命令](../history/learning-sync.md#复测命令)验证 |
 | 处理多人留下的代码 | [全站改版与 AI 集成检查](integration-2026-12-12.md) | 先做[多分支迁移检查](recovery-2026-12-12.md#一次检查多条迁移线)，再复现 [#230 日志测试](integration-2026-12-12.md#230-日志测试顺序) |
