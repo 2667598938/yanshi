@@ -130,7 +130,7 @@ export const routes = [
     path: '/overview',
     name: 'overview',
     component: () => import('../views/OverviewBoardView.vue'),
-    meta: { title: '全功能总览板', requiresAuth: true },
+    meta: { title: '全功能总览板', requiresAuth: true, navigation: 'home' },
   },
   {
     path: '/me/:category(learning|content|account|group|data)',
@@ -148,7 +148,7 @@ export const routes = [
     path: '/activities',
     name: 'activities',
     component: () => import('../views/ActivitiesView.vue'),
-    meta: { title: '活动中心', requiresAuth: true },
+    meta: { title: '活动中心', requiresAuth: true, navigation: 'me' },
   },
   {
     path: '/rewards',
