@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -140,6 +140,14 @@ class Settings(BaseSettings):
     ai_isolated_wallet_enabled: bool = False
     # 可选。用户目录的默认模型；未配置或该模型不可用时，依次取后台设置的默认模型、目录中的第一个模型。
     ai_isolated_wallet_model_id: str = ""
+    ai_relay_preview_generation_timeout_seconds: int = Field(default=180, ge=1, le=600)
+    ai_relay_preview_connection_id: str = ""
+    ai_relay_preview_user_id: int = Field(default=0, ge=0)
+    ai_relay_preview_base_url: str = ""
+    ai_relay_preview_api_key: SecretStr = SecretStr("")
+    ai_relay_preview_read_timeout_seconds: int = Field(default=30, ge=1, le=180)
+    ai_relay_preview_max_output: int = Field(default=2000, ge=1, le=4096)
+    # 对话计量开关。开启后，后台已上架并授权的文本模型都可以由用户选择；未上架或未授权的模型不能使用。
     ai_isolated_free_enabled: bool = False
     ai_probe_daily_limit: int = Field(default=0, ge=0, le=1000)
     ai_probe_daily_budget_minor: int = Field(default=0, ge=0, le=1_000_000_000)

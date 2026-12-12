@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import UTC, datetime, timedelta, timezone
 from threading import Barrier
@@ -27,7 +28,7 @@ from app.models.ai import (
 )
 from app.schemas.ai import AIPlatformChatInput
 from app.seed import seed
-from app.services import ai_wallet
+from app.services import ai_providers, ai_wallet
 from app.services.ai_providers import Provider, ProviderError
 from app.services.security import hash_password
 from app.time import utcnow
@@ -1138,3 +1139,122 @@ def test_continuation_preserves_complete_turn_across_failed_history(wallet, upst
         == receipt
     )
     assert len(upstream[0]) == 1
+
+
+def test_relay_preview_route_persists_partial_events_and_never_debits_wire_usage(
+    wallet, upstream, monkeypatch
+):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+
+    from pydantic import SecretStr
+
+    client, _, member, _, uid, model_id, sessions = wallet
+    connection_id, _ = enable_free_ai(wallet, token_limit=10_000, budget_minor=50)
+    settings = client.app.state.settings
+    settings.ai_relay_preview_connection_id = connection_id
+    settings.ai_relay_preview_user_id = uid
+    settings.ai_relay_preview_api_key = SecretStr("fake-preview-key")
+    calls = []
+
+    test_tls_context = ai_providers.ssl.create_default_context()
+    monkeypatch.setattr(ai_providers.ssl, "create_default_context", lambda **_: test_tls_context)
+
+    class SimulatedNewAPI(BaseHTTPRequestHandler):
+        def do_POST(self):
+            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            calls.append((self.path, payload))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("X-Oneapi-Request-Id", "mock-newapi-req")
+            self.end_headers()
+
+            def emit(row):
+                body = json.dumps({"model": "fixture-chat", **row}, ensure_ascii=False)
+                self.wfile.write(("data: " + body + "\n\n").encode())
+                self.wfile.flush()
+
+            for word in ["研", "时", "好"]:
+                emit({"choices": [{"index": 0, "delta": {"content": word}, "finish_reason": None}]})
+                time.sleep(0.03)
+            emit({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
+            emit({"choices": [], "usage": {"prompt_tokens": 40, "completion_tokens": 2}})
+            self.wfile.write(b"data: [DONE]\n\n")
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), SimulatedNewAPI) as mock:
+        thread = Thread(target=mock.serve_forever, daemon=True)
+        thread.start()
+        try:
+            settings.ai_relay_preview_base_url = f"http://127.0.0.1:{mock.server_port}/v1"
+            quote = data(
+                client.post(
+                    AI + "/quotes",
+                    headers=member,
+                    json={"model_id": model_id, "content": "preview test"},
+                )
+            )
+            before = balance(wallet)
+            args = {"quote_id": quote["quote_id"]}
+            streamed = events(send(wallet, "preview", "preview test", **args))
+        finally:
+            mock.shutdown()
+            thread.join(timeout=3)
+    assert [row["type"] for row in streamed] == ["status", "delta", "delta", "delta", "done"]
+    assert [row["text"] for row in streamed[1:4]] == ["研", "时", "好"]
+    receipt = streamed[-1]["receipt"]
+    assert receipt["debited_units"] == 0
+    assert receipt["usage_verification"] == "pending"
+    assert receipt["input_tokens"] is None and receipt["output_tokens"] is None
+    assert balance(wallet) == before
+    assert events(send(wallet, "preview", "preview test", **args))[-1]["receipt"] == receipt
+    assert len(calls) == 1
+    path, payload = calls[0]
+    assert path == "/v1/chat/completions"
+    assert payload["model"] == "fixture-chat" and payload["max_tokens"] == 2000
+    assert payload["messages"] == [{"role": "user", "content": "preview test"}]
+    assert upstream[0] == []
+    with sessions() as db:
+        reservation = db.get(AIFreeReservation, receipt["run_id"])
+        assert reservation.provider_request_id == "mock-newapi-req"
+        assert reservation.state == "awaiting_statement" and reservation.actual_tokens is None
+
+
+def test_relay_preview_does_not_send_when_grant_revoked_before_worker(
+    wallet, upstream, monkeypatch
+):
+    from pydantic import SecretStr
+
+    from app.services import ai_relay_preview
+
+    client, admin, _, _, uid, model_id, _ = wallet
+    connection_id, _ = enable_free_ai(wallet, token_limit=10_000, budget_minor=50)
+    settings = client.app.state.settings
+    settings.ai_relay_preview_connection_id = connection_id
+    settings.ai_relay_preview_user_id = uid
+    settings.ai_relay_preview_base_url = "https://relay.example.test/v1"
+    settings.ai_relay_preview_api_key = SecretStr("fake-preview-key")
+    original = ai_wallet.claim_dispatch
+    reached = []
+
+    def claim(db, user_id, run_id, **kw):
+        data(
+            client.put(
+                f"{ADMIN}/models/{model_id}/grants/{uid}",
+                headers=admin,
+                json={"allowed": False},
+            )
+        )
+        reached.append(True)
+        return original(db, user_id, run_id, **kw)
+
+    def should_not_call(*args, **kwargs):
+        pytest.fail("revoked preview must not dispatch")
+
+    monkeypatch.setattr(ai_wallet, "claim_dispatch", claim)
+    monkeypatch.setattr(ai_relay_preview.RelayPreview, "stream_text", should_not_call)
+    receipt = events(send(wallet, "preview-revoked"))[-1]["receipt"]
+    assert reached == [True] and receipt["state"] == "interrupted"
+    assert receipt["debited_units"] == 0 and upstream[0] == []

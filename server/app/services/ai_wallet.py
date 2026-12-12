@@ -20,13 +20,15 @@ from ..models.ai import (
     AIWalletRun,
 )
 from ..time import utcnow
-from . import ai_free_budget, ai_model_governance, ai_platform_connections
+from . import ai_free_budget, ai_model_governance, ai_platform_connections, ai_relay_preview
+from .ai_providers import ProviderError
 from .ai_stream import assistant_message_state
 
 # This version uses synthetic credits only. It is unreachable in production.
 POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
 QUOTE_LIFETIME = timedelta(minutes=2)
 TERMINAL_REASONS = {
+    "provider_model_mismatch": "模型标识不一致，本次未扣额度",
     "provider_failed": "AI 服务异常，请稍后重试",
     "provider_timeout": "模型服务响应超时，本次未扣额度",
     "provider_incomplete": "模型服务未完整返回，本次未扣额度",
@@ -388,6 +390,26 @@ def _maximum(policy):
     return _credit_cost(policy, policy["input_max"], policy["max_output"])
 
 
+def _relay_for(db, user_id, model):
+    settings = db.info["settings"]
+    if not ai_relay_preview.preview_selected(settings, model.connection_id):
+        return None
+    try:
+        return ai_relay_preview.make_preview(settings, user_id)
+    except (ProviderError, ValueError):
+        raise ApiError(503, 50321, "模型中转试运行不可用") from None
+
+
+def _preview_policy(db, policy, relay):
+    if relay is None:
+        return policy
+    return {
+        **policy,
+        "relay_preview": True,
+        "max_output": db.info["settings"].ai_relay_preview_max_output,
+    }
+
+
 def create_quote(db, user_id, body):
     _validate_text(body)
     lock_wallet(db, user_id)
@@ -395,6 +417,7 @@ def create_quote(db, user_id, body):
     model = _eligible_model(db, user_id, str(body.model_id))
     _, messages, size = _prepare_context(db, user_id, body, at)
     policy = _policy_for_model(model, size, db.info["settings"].ai_isolated_free_enabled)
+    policy = _preview_policy(db, policy, _relay_for(db, user_id, model))
     quote = AIWalletQuote(
         id=str(uuid4()),
         user_id=user_id,
@@ -442,6 +465,7 @@ def begin_run(db, user, body, request_key, quote_id=None):
     at = utcnow()
     convo, messages, size = _prepare_context(db, user.id, body, at)
     free = db.info["settings"].ai_isolated_free_enabled
+    relay = _relay_for(db, user.id, model)
     quote = db.get(AIWalletQuote, quote_id) if quote_id else None
     if quote_id:
         if quote is None or quote.user_id != user.id:
@@ -451,12 +475,17 @@ def begin_run(db, user, body, request_key, quote_id=None):
             or quote.expires_at <= at
             or quote.model_id != model.id
             or bool(quote.policy.get("free_ai")) != free
+            or bool(quote.policy.get("relay_preview")) != bool(relay)
+            or (
+                relay
+                and quote.policy["max_output"] != db.info["settings"].ai_relay_preview_max_output
+            )
             or quote.request_hash != fingerprint
             or quote.context_hash != _context_hash(messages)
         ):
             raise ApiError(409, 40923, "报价已失效，请重新获取报价")
     connection = ai_platform_connections.get_connection(db, model.connection_id)
-    provider = ai_platform_connections.open_provider(connection, db.info["settings"])
+    provider = relay or ai_platform_connections.open_provider(connection, db.info["settings"])
     if convo is None:
         convo = AIConversation(user_id=user.id, scene=body.scene, title=body.content[:20])
         db.add(convo)
@@ -464,6 +493,12 @@ def begin_run(db, user, body, request_key, quote_id=None):
     policy = (
         {**quote.policy, "quote_id": quote.id} if quote else _policy_for_model(model, size, free)
     )
+    if relay:
+        policy = {
+            **_preview_policy(db, policy, relay),
+            "relay_connection_revision": connection.revision,
+            "relay_model_revision": model.revision,
+        }
     run = AIWalletRun(
         id=str(uuid4()),
         user_id=user.id,
@@ -509,6 +544,31 @@ def claim_dispatch(db, user_id, run_id):
     if run.policy.get("free_ai") and not ai_free_budget.can_dispatch(db, run, at):
         db.commit()
         return None
+    if run.policy.get("relay_preview"):
+        # Re-check permission and configuration when the worker actually claims the request.
+        ai_model_governance.lock_configuration(db)
+        try:
+            model = _eligible_model(db, user_id, run.model_id)
+            connection = ai_platform_connections.get_connection(db, model.connection_id)
+            if (
+                not _relay_for(db, user_id, model)
+                or connection.revision != run.policy["relay_connection_revision"]
+                or model.revision != run.policy["relay_model_revision"]
+            ):
+                db.commit()
+                return None
+        except ApiError:
+            db.commit()
+            return None
+        msg = db.get(AIMessage, run.message_id)
+        convo = db.get(AIConversation, msg.conversation_id) if msg else None
+        if not convo or convo.request_token != run.id:
+            db.commit()
+            return None
+        run.expires_at = at + timedelta(
+            seconds=db.info["settings"].ai_relay_preview_generation_timeout_seconds + 30
+        )
+        convo.busy_until = run.expires_at
     run.dispatched_at = at
     db.commit()
     return run
@@ -535,7 +595,10 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         content, inputs, outputs, truncated, served_model = result
         run.input_tokens, run.output_tokens = inputs, outputs
         run.served_model = served_model
-    if not reason:
+    if not reason and run.policy.get("relay_preview"):
+        if not run.policy.get("free_ai") or result is None or not content:
+            reason = "usage_unverified"
+    elif not reason:
         if (
             result is None
             or not content
@@ -655,6 +718,7 @@ def receipt(run):
         # The model the upstream names in its reply; it can differ from the requested one.
         "served_model": run.served_model,
         "policy_version": run.policy["version"],
+        **({"usage_verification": "pending"} if run.policy.get("relay_preview") else {}),
         **({"billing_mode": "free"} if run.policy.get("free_ai") else {}),
         **({"quote_id": run.policy["quote_id"]} if "quote_id" in run.policy else {}),
     }

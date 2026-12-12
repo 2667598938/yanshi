@@ -19,6 +19,10 @@ class WalletStreamResponse(StreamingResponse):
 
 
 def stream_run(sessions, run, provider, call):
+    if provider is not None and run.policy.get("relay_preview"):
+        from .ai_relay_stream import preview_stream
+
+        return preview_stream(sessions, run, provider, call)
     run_id, user_id = run.id, run.user_id
 
     def finish(reason=None, result=None):
