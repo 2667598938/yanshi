@@ -29,6 +29,7 @@ from ..models import (
     MarketingCampaign,
     MarketingClaim,
     Notice,
+    Resource,
     Room,
     RoomMember,
     RoomMessage,
@@ -289,6 +290,11 @@ def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
             "manual_orders": int(manual_total),
             "manual_awaiting": int(manual_awaiting),
             "support_open": int(support_open),
+            "resource_pending": db.scalar(
+                select(func.count(Resource.id)).where(
+                    Resource.deleted_at.is_(None), Resource.review_status == "pending"
+                )
+            ) or 0,
             "ai_requests_today": int(ai_requests),
             "ai_tokens_today": int(ai_tokens),
             "room_member_count": room_member_count,

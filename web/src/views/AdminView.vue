@@ -31,6 +31,7 @@ const { toast } = useToast()
 const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
 
 const overview = ref(null)
+const overviewState = ref('loading')
 const members = ref([])
 const invites = ref([])
 const announcements = ref([])
@@ -105,6 +106,7 @@ function fmtSec(sec) {
 }
 
 async function loadAll() {
+  overviewState.value = 'loading'
   try {
     const [ov, ms, inv, ans] = await Promise.all([
       adminApi.overview(),
@@ -112,11 +114,14 @@ async function loadAll() {
       adminApi.invites(),
       adminApi.announcements(),
     ])
+    overviewState.value = 'ready'
     overview.value = ov
     members.value = ms
     invites.value = inv
     announcements.value = ans
   } catch (e) {
+    overview.value = null
+    overviewState.value = e.status === 403 ? 'denied' : 'error'
     toast(e.message)
   }
 }
@@ -388,6 +393,18 @@ async function toggleAnnouncement(row) {
       </button>
       <div class="nav-title">后台管理</div>
     </div>
+    <p v-if="overviewState === 'denied'" role="alert">当前账号无权查看后台工作台。</p>
+    <template v-else>
+    <section class="work-queue" aria-labelledby="admin-queue-title">
+      <div><h1 id="admin-queue-title">待办中心</h1><p>先处理资料审核与客服工单，再查看运营数据。</p></div>
+      <nav v-if="overviewState === 'ready'" aria-label="优先待办">
+        <router-link to="/admin/resources"><span>资料待审</span><b>{{ overview.resource_pending ?? '未提供' }}</b></router-link>
+        <router-link to="/admin/support?status=unfinished"><span>客服未结束</span><b>{{ overview.support_open ?? '未提供' }}</b></router-link>
+      </nav>
+      <p v-else-if="overviewState === 'error'" role="alert">待办数据未能加载。<button @click="loadAll">重新读取</button></p>
+      <p v-else role="status">正在读取待办…</p>
+      <p>异常订单：暂无单独统计，不计作零单。</p>
+    </section>
     <div class="admin-group-caption">快捷入口</div>
     <nav class="admin-subnav" aria-label="后台功能">
       <router-link class="btn btn-ghost btn-sm" to="/rooms">一起学与入房审批</router-link
@@ -413,7 +430,7 @@ async function toggleAnnouncement(row) {
     </p>
 
     <div class="page">
-      <!-- 概览 -->
+      <details v-if="overview" class="overview-fold"><summary>运营概览 · 新增、活跃与使用情况</summary>
       <div v-if="overview" class="ov-grid">
         <div class="ov">
           <div class="ov-n tnum">{{ overview.member_count }}</div>
@@ -478,6 +495,7 @@ async function toggleAnnouncement(row) {
         统计全部未解散房间的有效成员关系（旧待重新邀请成员不计），同一人在不同房间分别计次。在线人数按90秒有效心跳去重，并遵守小组共享与隐私权限。
       </p>
 
+      </details>
       <div class="admin-group-caption">本页分类</div>
       <div class="tabs" aria-label="管理分类">
         <button :class="{ on: tab === 'invite' }" @click="switchTab('invite')">邀请码</button>
@@ -840,10 +858,17 @@ async function toggleAnnouncement(row) {
         </template>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
+.work-queue{margin:12px auto;padding:16px;width:min(100% - 24px,1080px);box-sizing:border-box;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.work-queue h1{margin:0;font-size:1.35rem}.work-queue p{margin:5px 0;color:var(--muted);font-size:.85rem}
+.work-queue nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.work-queue a{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
+.work-queue b{font-variant-numeric:tabular-nums}.overview-fold summary{cursor:pointer;padding:12px 0;font-weight:650}.work-queue a:focus-visible,.overview-fold summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
 .nav {
   display: flex;
   align-items: center;
@@ -1226,6 +1251,12 @@ async function toggleAnnouncement(row) {
 </style>
 
 <style scoped>
+.work-queue{margin:12px auto;padding:16px;width:min(100% - 24px,1080px);box-sizing:border-box;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.work-queue h1{margin:0;font-size:1.35rem}.work-queue p{margin:5px 0;color:var(--muted);font-size:.85rem}
+.work-queue nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.work-queue a{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
+.work-queue b{font-variant-numeric:tabular-nums}.overview-fold summary{cursor:pointer;padding:12px 0;font-weight:650}.work-queue a:focus-visible,.overview-fold summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
 .ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 .ub-studio .ov-grid{gap:10px;}.ub-studio .ov{border:1px solid var(--line);border-radius:13px;background:var(--card,#fff);}.ub-studio .ov-n{font-variant-numeric:tabular-nums;font-weight:650;letter-spacing:-.035em;}.ub-studio .admin-list-tools{gap:8px;flex-wrap:wrap;}.ub-studio :is(.member-row,.invite-row){padding-block:13px;gap:10px;}.ub-studio :is(.member-main,.invite-main){min-width:0;}.ub-studio :is(.member-name,.invite-code){overflow-wrap:anywhere;}.ub-studio .member-actions{flex-wrap:wrap;gap:6px;}.ub-studio .req-card{border:1px solid var(--line);border-radius:13px;}
 </style>
