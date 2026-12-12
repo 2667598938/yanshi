@@ -44,11 +44,23 @@ describe('AiModelPicker', () => {
 
   it('只用明确的验证字段标注能力；仅声明或没有验证信息时不暗示可用', async () => {
     const models = [
-      { id: 'mixed', name: '混合', capabilities: ['text','vision','tools'], verified_capabilities: ['text'] },
-      { id: 'checked', name: '已验', capabilities: ['text','vision','tools'], verified_capabilities: ['text','vision','tools'] },
-      { id: 'legacy', name: '旧数据', capabilities: ['vision','tools'] },
+      {
+        id: 'mixed',
+        name: '混合',
+        capabilities: ['text', 'vision', 'tools'],
+        verified_capabilities: ['text'],
+      },
+      {
+        id: 'checked',
+        name: '已验',
+        capabilities: ['text', 'vision', 'tools'],
+        verified_capabilities: ['text', 'vision', 'tools'],
+      },
+      { id: 'legacy', name: '旧数据', capabilities: ['vision', 'tools'] },
     ]
-    const wrapper = mount(AiModelPicker, { props: { models, modelValue: 'mixed', autoOption: false } })
+    const wrapper = mount(AiModelPicker, {
+      props: { models, modelValue: 'mixed', autoOption: false },
+    })
     expect(wrapper.get('.ai-ctrl-trigger').text()).not.toContain('视觉')
     await wrapper.get('.ai-ctrl-trigger').trigger('click')
     const [mixed, verified, legacy] = wrapper.findAll('[role="option"]')

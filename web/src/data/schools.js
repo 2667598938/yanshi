@@ -164,20 +164,35 @@ export const SCHOOLS = [
 
 // This preview is opt-in. It is not public-release clearance for these photographs.
 if (import.meta.env.VITE_STAGING_CAMPUS_PHOTOS === '1') {
-  const files = import.meta.glob('../assets/staging-campus/*.jpg', { eager: true, import: 'default' })
+  const files = import.meta.glob('../assets/staging-campus/*.jpg', {
+    eager: true,
+    import: 'default',
+  })
   for (const row of SCHOOLS) {
     const image = files[`../assets/staging-campus/${row.key}.jpg`]
-    if (image && credits[row.key]) Object.assign(row, { view: image, assetsPending: false, photoCredit: credits[row.key] })
+    if (image && credits[row.key])
+      Object.assign(row, { view: image, assetsPending: false, photoCredit: credits[row.key] })
   }
 }
 
 export function resolveCampusPhotos(row, local = {}) {
-  const uploaded = [...new Set((row.album_keys || []).filter(key => key && key !== row.logo_key && key !== local.logo))]
-  const fallback = !local.assetsPending && local.view && local.view !== local.logo ? [local.view] : []
+  const uploaded = [
+    ...new Set(
+      (row.album_keys || []).filter((key) => key && key !== row.logo_key && key !== local.logo),
+    ),
+  ]
+  const fallback =
+    !local.assetsPending && local.view && local.view !== local.logo ? [local.view] : []
   const album = uploaded.length ? uploaded : fallback
   // The API flag is an inventory hint, not an image. Never show a real-image badge without a usable source.
-  return { album, view: album[0] || local.view || '', hasRealAlbum: uploaded.length > 0,
-    serverAssetsPending: row.assets_pending ?? null, assetsPending: !album.length, photosPending: !album.length }
+  return {
+    album,
+    view: album[0] || local.view || '',
+    hasRealAlbum: uploaded.length > 0,
+    serverAssetsPending: row.assets_pending ?? null,
+    assetsPending: !album.length,
+    photosPending: !album.length,
+  }
 }
 
 export const SCHOOL_MAP = Object.fromEntries(SCHOOLS.map((s) => [s.key, s]))
