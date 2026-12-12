@@ -182,7 +182,7 @@ class Settings(BaseSettings):
         前端就不会展示点开即 403 的按钮。OAuth 回调要 id+secret 两件，
         只配 id 的不算可用；手机号按 sms_usable（与 send_sms 同判定）；
         email 与未知渠道保持原有行为。"""
-        if self.auth_password_only:
+        if self.environment == "production" or self.auth_password_only:
             return ["email"]
         gates = {
             "github": bool(self.github_client_id and self.github_client_secret),
