@@ -135,8 +135,15 @@ def can_dispatch(db, run, at):
     if entry is None or entry.day != at.date().isoformat():
         return False
     try:
-        _policies(db, run.user_id, entry.connection_id, run.model_id)
+        _, budgets = _policies(db, run.user_id, entry.connection_id, run.model_id)
     except ApiError:
+        return False
+    # The pending hold authorizes exactly one supplier-cost envelope. An edited
+    # currency or per-call ceiling must be reserved anew, never converted here.
+    if (
+        any(policy["currency"] != entry.currency for policy in budgets)
+        or budgets[-1].get("max_request_minor") != entry.cost_ceiling_minor
+    ):
         return False
     return not _overrun(db, at)
 
