@@ -2,7 +2,7 @@
 
 [开发导航](README.md) · [原始盘点](inventory-2026-12-12.md) · [累计修复](recovery-2026-12-12.md) · [检查脚本](../../tools/check_inventory.py)
 
-接手时先用 `refs` 查远端变化，再用 `paths` 验证历史清单，或用 [`reviews` 复核八段审阅分支](review-followup-2026-12-13.md#从第五段继续)。三项都不会改写清单、工作区、暂存区和分支指向。
+接手时先用 `refs` 查远端变化，再用 `paths` 验证历史清单，或用 [`reviews` 复核十段审阅分支](review-guest-mobile-2026-12-13.md#接入顺序)。三项都不会改写清单、工作区、暂存区和分支指向。
 
 ## 当前分支和开放 PR
 
@@ -19,7 +19,7 @@ gh api --paginate 'repos/2667598938/yanshi/pulls?state=open&per_page=100' \
 python tools/check_inventory.py refs --heads "$snapshot/heads" --pulls "$snapshot/pulls.json"
 ```
 
-- 对照范围包含[原 204 个分支](branches-2026-12-12.csv)、[#236 的固定版本](recovery-2026-12-12.md#本次增量)、#235、[前五段](review-2026-12-13.md)和[第六至八段](review-followup-2026-12-13.md)。#235 默认与执行时的本地 `HEAD` 比较。在其他分支上复核时加 `--organization-ref` 和独立确认的整理提交号。主线合入后保留原始快照，下一次盘点另行标注基线。
+- 对照范围包含[原 204 个分支](branches-2026-12-12.csv)、[#236 的固定版本](recovery-2026-12-12.md#本次增量)、#235、[前五段](review-2026-12-13.md)、[第六至八段](review-followup-2026-12-13.md)和[第九、十段](review-guest-mobile-2026-12-13.md)。#235 默认与执行时的本地 `HEAD` 比较。在其他分支上复核时加 `--organization-ref` 和独立确认的整理提交号。主线合入后保留原始快照，下一次盘点另行标注基线。
 - PR 按编号比较来源仓库、来源分支、提交号、目标分支和草稿状态。原快照中 #230、#231、#232 以及后来加入的 #235 为非草稿。新增或缺少的 PR 需到 GitHub 核对，缺少可能是合并、关闭或导出不完整。脚本不判断合并结论。
 - `head disagrees` 表示 PR 来源提交与同期分支列表不一致，先重新采集两份数据。`recheck target` 表示目标已变化或缺失。例如 #207 来源分支移动时，#208 自身提交未动也要复查。目标版本取自分支列表，避免把较早的 PR 基准提交误当成当前分支尖端。
 

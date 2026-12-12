@@ -1,0 +1,168 @@
+path,guest-migration_change,guest-migration_conflicts,mobile-fit_change,mobile-fit_conflicts
+README.md,,235,,235
+deploy/aliyun/README.md,,230,,230
+deploy/aliyun/deploy.sh,,230,,230
+docs/specification-baseline/management/ENGINEERING-ACCEPTANCE-CANDIDATE.md,,236,,236
+docs/specification-baseline/management/HANDOFF-REGISTER.json,,230,,230
+server/app/config.py,,230,,230
+server/app/routers/auth.py,,236,,236
+server/app/routers/events.py,,230,,230
+server/app/routers/marketing.py,,230,,230
+server/app/routers/notice.py,,230,,230
+server/app/routers/operations.py,,230,,230
+server/app/routers/support.py,,230,,230
+server/app/schemas/ai.py,,232,,232
+server/app/services/ai_providers.py,,232,,232
+server/app/services/ai_relay_preview.py,,236,,236
+server/app/services/ai_wallet.py,,230 231 232 236,,230 231 232 236
+server/app/services/ai_wallet_stream.py,,232,,232
+server/app/services/coupon.py,,230,,230
+server/app/services/help.py,,236,,236
+server/app/services/maintenance.py,,230,,230
+server/app/services/marketing.py,,230,,230
+server/app/services/notices.py,,230,,230
+server/app/services/operations.py,,230 236,,230 236
+server/app/services/segments.py,,230,,230
+server/app/services/support.py,,230,,230
+server/app/services/sync.py,,230,,230
+server/app/tests/test_account_ai.py,,236,,236
+server/app/tests/test_ai_isolated_wallet.py,,230 231 232,,230 231 232
+server/app/tests/test_ai_platform_gateway.py,,232,,232
+server/app/tests/test_entitlements_jobs.py,,236,,236
+server/app/tests/test_onboarding_register.py,,236,,236
+server/app/tests/test_operations.py,,230,,230
+server/app/tests/test_ordinary_wallet_recovery.py,modified,,,
+server/app/tests/test_registration_consent.py,,236,,236
+server/scripts/cleanup_dev.py,,230,,230
+web/public/previews/ai-neural.html,,236,,236
+web/src/App.vue,,230,,230
+web/src/api/index.js,,236,,236
+web/src/assets/styles/ai-neural.css,,236,,236
+web/src/assets/styles/auth-redesign.css,,230,,230
+web/src/assets/styles/home-campus-redesign.css,,230,,230
+web/src/assets/styles/home-redesign.css,,230 236,,230 236
+web/src/assets/styles/motion.css,,230,,230
+web/src/assets/styles/unbound-release.css,,230,,230
+web/src/components/AdminFirstGuide.vue,,236,,236
+web/src/components/AdminNav.vue,,230,,230
+web/src/components/AdminPageHelp.vue,,236,,236
+web/src/components/AiSources.vue,,236,,236
+web/src/components/CampusAlbum.vue,,230,,230
+web/src/components/ClearStudyRecordsDialog.vue,,236,,236
+web/src/components/ConfirmDialog.vue,,230,,230
+web/src/components/ConflictDialog.vue,,230 236,,230 236
+web/src/components/DesktopNav.vue,,230 236,,230 236
+web/src/components/LoginBrandScene.vue,,230,,230
+web/src/components/NoticePopup.vue,,236,,236
+web/src/components/PageSearch.vue,,230 236,,230 236
+web/src/components/PendingPostReports.vue,,236,,236
+web/src/components/PostReportAction.vue,,236,,236
+web/src/components/SchoolHero.vue,,230 236,,230 236
+web/src/components/TabBar.vue,,230,,230
+web/src/components/TaskDayLoad.vue,,230,,230
+web/src/components/TaskWeekPlanner.vue,,230,,230
+web/src/components/WorkspaceSection.vue,,230,modified,230
+web/src/components/unbound/FocusCelebration.vue,,230,,230
+web/src/components/unbound/FocusRecordSync.vue,,230,,230
+web/src/components/unbound/UnboundFluidVisual.vue,,230,,230
+web/src/components/unbound/approvedFluidRenderer.mjs,,230,,230
+web/src/components/unbound/finishMotion.mjs,,230,,230
+web/src/components/unbound/recordSyncState.mjs,,230,,230
+web/src/composables/useTimerOwnership.js,,236,,236
+web/src/db/index.js,modified,,,
+web/src/main.js,,230 236,,230 236
+web/src/router/index.js,,236,,236
+web/src/router/primaryKeyboard.js,,236,,236
+web/src/stores/appearance.js,,230,,230
+web/src/stores/auth.js,,236,,236
+web/src/stores/mistakes.js,,230,,230
+web/src/stores/timer.js,,236,,236
+web/src/sync/engine.js,,230,,230
+web/src/views/ActivitiesView.vue,,230,,230
+web/src/views/AdminAppearanceView.vue,,230,,230
+web/src/views/AdminCockpitView.vue,,230 236,,230 236
+web/src/views/AdminCommerceView.vue,,230,,230
+web/src/views/AdminContactsView.vue,,230,,230
+web/src/views/AdminHelpView.vue,,230 236,,230 236
+web/src/views/AdminManualOrdersView.vue,,230 236,,230 236
+web/src/views/AdminMarketingView.vue,,230,,230
+web/src/views/AdminNoticesView.vue,,230,,230
+web/src/views/AdminOperationsView.vue,,230 236,,230 236
+web/src/views/AdminSegmentsView.vue,,230,,230
+web/src/views/AdminSupportView.vue,,230 236,,230 236
+web/src/views/AdminView.vue,,230 236,,230 236
+web/src/views/AiView.vue,,230 231 232 236,,230 231 232 236
+web/src/views/ClozeView.vue,,230,,230
+web/src/views/DisclaimerView.vue,,230 236,,230 236
+web/src/views/DreamWallView.vue,,230 236,,230 236
+web/src/views/EmailJobsView.vue,,230,,230
+web/src/views/FocusView.vue,,230,,230
+web/src/views/HelpCenterView.vue,,230 236,modified,230 236
+web/src/views/HomeView.vue,,230 236,,230 236
+web/src/views/ManualOrderDetailView.vue,,230 236,,230 236
+web/src/views/ManualOrdersView.vue,,230,,230
+web/src/views/MeView.vue,,230 236,,230 236
+web/src/views/MessagesView.vue,,230,,230
+web/src/views/MistakeEditView.vue,,230 236,,230 236
+web/src/views/MistakesView.vue,,230 236,,230 236
+web/src/views/NotFoundView.vue,,236,,236
+web/src/views/OnboardingView.vue,,230,,230
+web/src/views/OrdersView.vue,,230,,230
+web/src/views/PapersView.vue,,230,,230
+web/src/views/PostDetailView.vue,,230 236,,230 236
+web/src/views/PostsView.vue,,230,,230
+web/src/views/ResourceDetailView.vue,,230,,230
+web/src/views/ResourceReviewView.vue,,230 236,,230 236
+web/src/views/ResourcesView.vue,,230 236,,230 236
+web/src/views/RetestView.vue,,230,,230
+web/src/views/RewardsView.vue,,230,,230
+web/src/views/RoomView.vue,,230 236,,230 236
+web/src/views/RoomsView.vue,,230 236,,230 236
+web/src/views/SchoolAdminView.vue,,230,,230
+web/src/views/SettingsCategoryView.vue,,230 236,,230 236
+web/src/views/StatsView.vue,,230 236,,230 236
+web/src/views/StudySpacesView.vue,,230,,230
+web/src/views/SupportView.vue,,230,,230
+web/src/views/TasksView.vue,,230,,230
+web/src/views/TimeNodesView.vue,,230 236,,230 236
+web/src/views/VipView.vue,,230,,230
+web/src/views/admin-ai/UsagePanel.vue,,230,,230
+web/src/views/admin-ai/admin-ai.css,,230,,230
+web/src/views/auth/AuthView.vue,,230 236,,230 236
+web/tests/admin-crud-w3.test.js,,230 236,,230 236
+web/tests/admin-desktop.test.js,,236,,236
+web/tests/admin-first-guide.test.js,,236,,236
+web/tests/admin-help-support-ops.test.js,,236,,236
+web/tests/admin-manual-order-navigation.test.js,,236,,236
+web/tests/admin-page-help.test.js,,236,,236
+web/tests/ai-sources.test.js,,236,,236
+web/tests/ai-view.test.js,,231 236,,231 236
+web/tests/approved-fluid-renderer.test.js,,230,,230
+web/tests/auth-layout.test.js,,230,,230
+web/tests/auth-view.test.js,,230 236,,230 236
+web/tests/clear-study-records-dialog.test.js,,236,,236
+web/tests/dream-wall.test.js,,230 236,,230 236
+web/tests/finish-motion.node.mjs,,230,,230
+web/tests/help-search-state.test.js,,236,modified,236
+web/tests/legacy-guest-migration.test.js,added,,,
+web/tests/manual-order-receipt.test.js,,236,,236
+web/tests/messages-pagination.test.js,,230,,230
+web/tests/notice-popup.test.js,,236,,236
+web/tests/onboarding-view.test.js,,236,,236
+web/tests/orders-list-range.test.js,,236,,236
+web/tests/orders-payment-availability.test.js,,230,,230
+web/tests/p4-study-together.test.js,,236,,236
+web/tests/page-search-edit-shortcut.test.js,,236,,236
+web/tests/post-owner-version.test.js,,236,,236
+web/tests/post-report-intake.test.js,,236,,236
+web/tests/primary-keyboard.test.js,,236,,236
+web/tests/public-legal-reader.test.js,,236,,236
+web/tests/record-sync.node.mjs,,230,,230
+web/tests/responsive-shell.test.js,,,modified,
+web/tests/room-lifecycle.test.js,,236,,236
+web/tests/room-text-after-media-denial.test.js,,230 236,,230 236
+web/tests/school-hero.test.js,,236,,236
+web/tests/settings-onboarding-entry.test.js,,236,,236
+web/tests/startup-entry.test.js,,236,,236
+web/tests/task-focus-local-roundtrip.test.js,,236,,236
+web/tests/time-nodes-delete.test.js,,236,,236

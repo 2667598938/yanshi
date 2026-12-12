@@ -63,6 +63,9 @@ window.probe = {
   timer,
   state,
   migrate,
+  async receipt() {
+    return (await db.syncMeta.get('guest:legacy-sessions:v1'))?.value?.ids ?? null
+  },
   snapshot,
   async boot() {
     await initDb()

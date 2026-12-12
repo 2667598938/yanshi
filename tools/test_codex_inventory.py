@@ -36,7 +36,7 @@ class RefTests(unittest.TestCase):
         return list(inventory.ref_changes(self.heads, self.prs, OID))
 
     def test_complete_baseline_and_separate_organization_tip(self):
-        self.assertEqual((len(self.heads), len(self.prs)), (214, 29))
+        self.assertEqual((len(self.heads), len(self.prs)), (216, 29))
         self.assertEqual(self.changes(), [])
         self.heads[inventory.ORG] = "2" * 40
         self.assertTrue(any("PR 235: head disagrees" in line for line in self.changes()))
@@ -58,6 +58,20 @@ class RefTests(unittest.TestCase):
             [9, 109, 4, 7, 1, 83],
             [10, 109, 4, 7, 1, 85],
         ])
+
+    def test_guest_mobile_stages_retain_exact_focus_conflicts(self):
+        counts = self.snapshot_counts(inventory.GUEST_MOBILE_STAGES, inventory.GUEST_MOBILE_CSV, 167, 160)
+        self.assertEqual(counts, [[3, 109, 4, 7, 1, 85], [4, 109, 4, 7, 1, 85]])
+
+        def conflicts(sheet, stages, stage):
+            fields = [s + suffix for s in stages for suffix in ("_change", "_conflicts")]
+            index = fields.index(stage + "_conflicts")
+            return {path: values[index] for path, values in inventory.review_rows(sheet, fields)
+                    if values[index]}
+
+        focus = conflicts(inventory.FOLLOWUP_CSV, inventory.FOLLOWUP_STAGES, "focus-session")
+        for stage in inventory.GUEST_MOBILE_STAGES:
+            self.assertEqual(conflicts(inventory.GUEST_MOBILE_CSV, inventory.GUEST_MOBILE_STAGES, stage), focus)
 
     def snapshot_counts(self, stages, path, total, inherited):
         fields = [s + suffix for s in stages for suffix in ("_change", "_conflicts")]

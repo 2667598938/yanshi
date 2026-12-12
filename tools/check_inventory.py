@@ -33,9 +33,15 @@ FOLLOWUP_STAGES = {
     "focus-session": "c0bfff9c425a4fc28d894793a5123146b6ca59f6",
 }
 FOLLOWUP_CSV = DOCS / "review-followup-2026-12-13.csv"
+GUEST_MOBILE_STAGES = {
+    "guest-migration": "4b9cb1d56879118e3831b8e754716f356a27a7b2",
+    "mobile-fit": "0fb4da41a97b8a457e907e0101f81b5b0265f262",
+}
+GUEST_MOBILE_CSV = DOCS / "review-guest-mobile-2026-12-13.csv"
 REVIEW_BATCHES = (
     (REVIEW_STAGES, REVIEW_CSV, REVIEW_ORG),
     (FOLLOWUP_STAGES, FOLLOWUP_CSV, "5b0c64c35ed5cf01db398edac2c64f52e4d6ceb7"),
+    (GUEST_MOBILE_STAGES, GUEST_MOBILE_CSV, "74c8b99872217d71523c4276ac10c1b25856ee64"),
 )
 REVIEW_HEADS = {
     f"review/yanshi-{name}-20261212": oid
