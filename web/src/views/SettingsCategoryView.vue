@@ -40,14 +40,14 @@ import { useNotificationsStore } from '../stores/notifications'
 import { SCHOOL_MAP } from '../data/schools'
 import { fmtDate } from '../utils/time'
 import { FIGURES, FIGURE_MAP } from '../data/figures'
-import { db, currentKey } from '../db'
+import { db, currentKey, localAccountScope } from '../db'
 import {
   syncNow,
   enqueueDelete,
   pauseSyncForAccountSwitch,
   resumeSyncAfterAccountSwitch,
 } from '../sync/engine'
-import { buildBackup } from '../utils/backup'
+import { exportScopedBackup } from '../utils/backup'
 import { inspectBackup, restoreBackup } from '../utils/restore'
 import { fmtMinutes, todayKey } from '../utils/date'
 import { authApi, publicApi, attachmentApi, messageApi } from '../api'
@@ -354,17 +354,22 @@ async function openLegal(tab) {
 
 async function exportBackup() {
   try {
-    const payload = await buildBackup(db, JSON.parse(localStorage.getItem('yanshi:app') || '{}'))
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `研时个人学习备份_${todayKey()}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast('已导出个人学习备份（不含全站数据库、图片二进制与管理员配置）')
-  } catch {
-    toast('导出失败，图片可能无法读取，请重试')
+    await exportScopedBackup(localAccountScope(), (payload) => {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `研时个人学习备份_${todayKey()}.json`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    })
+    toast('个人学习备份已生成：包含本机题图和解析图，云端图片仅保存引用')
+  } catch (e) {
+    toast(
+      e?.message?.includes('账号已切换')
+        ? '账号已切换，未生成下载，请在当前账号重试'
+        : '导出失败，未生成下载，请重试',
+    )
   }
 }
 
