@@ -120,6 +120,17 @@ def test_synthetic_stream(wallet,upstream,case):
                     assert receipt["reason"]==(None if case=="unobserved" else "usage_unverified")
                     assert receipt["usage_verification"]==("verified" if case=="unobserved" else "pending")
                     assert receipt["output_tokens"]==(1680 if case=="unobserved" else None)
+                    with sessions() as db:
+                        message_id = db.get(AIWalletRun, previous["run_id"]).message_id
+                        conversation_id = db.get(AIMessage, message_id).conversation_id
+                    history = data(client.get(f"{AI}/conversations/{conversation_id}", headers=member))
+                    answer = next(m for m in history["messages"] if m["id"] == message_id)
+                    assert answer["stream_outcome"] == {
+                        key: receipt[key] for key in (
+                            "execution_status", "delivery_evidence", "billing_status", "usage_verification"
+                        )
+                    }
+                    assert answer["terminal_reason"] == receipt["reason"]
                     replay=events(client.post(AI+"/runs",headers=headers,json=q))
                     assert "".join(e["text"] for e in replay if e["type"]=="delta")=="word "*1680
                     assert replay[-1]["receipt"]==receipt and receipt["debited_units"]==0 and len(seen)==1

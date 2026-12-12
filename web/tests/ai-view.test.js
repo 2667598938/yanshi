@@ -2777,3 +2777,77 @@ it.each(['succeeded', 'interrupted', 'streaming'])(
     expect(aiPlatform.quote).not.toHaveBeenCalled()
   },
 )
+
+const pendingOutcome = {
+  execution_status: 'completed',
+  delivery_evidence: 'server_sent_partial',
+  billing_status: 'not_debited',
+  usage_verification: 'pending',
+}
+
+it('已生成但用量待核：实时收据不诱导重试，也不回填已发送的问题', async () => {
+  isolatedCatalog()
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'delta', text: '完整回答' })
+    onEvent({
+      type: 'error',
+      state: 'failed',
+      message_id: 41,
+      run_id: 'pending',
+      receipt: {
+        ...pendingOutcome,
+        delivery_evidence: 'server_sent_complete',
+        run_id: 'pending',
+        state: 'failed',
+        reason: 'usage_unverified',
+        debited_units: 0,
+      },
+    })
+  })
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('检验用量')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.find('.receipt-card').exists()).toBe(true))
+  await flushPromises()
+  expect(wrapper.get('.receipt-card').text()).toContain('用量待核')
+  expect(wrapper.text()).toContain('本次未扣研时额度')
+  expect(wrapper.find('.retry-row-actions').exists()).toBe(false)
+  expect(wrapper.find('.answer.err').exists()).toBe(false)
+  expect(draft.element.value).toBe('')
+  expect(aiPlatform.chatStream).toHaveBeenCalledOnce()
+})
+
+it.each([
+  ['completed', 'usage_unverified', '回答已生成，用量待核', false],
+  ['completed', 'model_unverified', '无法核实实际应答模型', false],
+  ['incomplete', 'provider_incomplete', '回复中断，可重试', true],
+  [null, null, '回复中断，可重试', true],
+])('钱包历史按执行证据区分待核和断流：%s/%s', async (execution, reason, label, retry) => {
+  isolatedCatalog()
+  const session = { id: 93, title: '钱包历史', scene: 'general' }
+  aiApi.conversations.mockResolvedValue([session])
+  aiApi.conversation.mockResolvedValue({
+    ...session,
+    messages: [
+      { id: 17, role: 'user', content: '本机测试' },
+      {
+        id: 18,
+        role: 'assistant',
+        state: 'failed',
+        failed: true,
+        run_id: 'history-run',
+        content: '测试回答',
+        terminal_reason: reason,
+        stream_outcome: execution ? { ...pendingOutcome, execution_status: execution } : undefined,
+      },
+    ],
+  })
+  await render({ consent: false })
+  await openHistoryItem(session.title)
+  expect(wrapper.text()).toContain(label)
+  expect(wrapper.find('.retry-row-actions').exists()).toBe(retry)
+  expect(wrapper.find('.answer.err').exists()).toBe(retry)
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  expect(aiPlatform.receipt).not.toHaveBeenCalled()
+})

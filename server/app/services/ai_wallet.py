@@ -285,12 +285,31 @@ def reconcile_run(db, run_id):
     }
 
 
+def _public_stream_outcome(run):
+    # History and the receipt must agree without copying private settlement data.
+    outcome = run.stream_outcome or {}
+    return {
+        key: outcome[key]
+        for key in ("execution_status", "delivery_evidence", "billing_status", "usage_verification")
+        if key in outcome
+    }
+
+
 def _trace(run, reason=None):
+    outcome = _public_stream_outcome(run)
     return json.dumps(
         {
             "run_id": run.id,
             "state": "waiting_first_token" if run.state == "reserved" else run.state,
             "reason": TERMINAL_REASONS.get(reason),
+            **(
+                {
+                    "stream_outcome": outcome,
+                    "terminal_reason": reason if reason in TERMINAL_REASONS else None,
+                }
+                if outcome
+                else {}
+            ),
             "interrupted": run.state in {"failed", "interrupted", "canceled"},
             "aborted": run.state == "canceled",
             "failed": run.state == "failed",
@@ -859,15 +878,7 @@ def receipt(run):
             or (run.policy.get("admitted_stream_tag") and run.dispatched_at and run.state != "succeeded")
             else {}
         ),
-        **(
-            {
-                key: run.stream_outcome[key]
-                for key in ("execution_status", "delivery_evidence", "billing_status", "usage_verification")
-                if key in run.stream_outcome
-            }
-            if run.stream_outcome
-            else {}
-        ),
+        **_public_stream_outcome(run),
         **({"billing_mode": "free"} if run.policy.get("free_ai") else {}),
         **({"quote_id": run.policy["quote_id"]} if "quote_id" in run.policy else {}),
     }

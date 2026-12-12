@@ -840,9 +840,26 @@ async function cancelRun({ messageId, runId }) {
     if (alive && account.isCurrent()) toast('已停止读取，服务端停止状态暂未确认。')
   }
 }
+// A failed settlement check isn't necessarily a failed generation. Never
+// infer completion from translated errors, partial output, or a zero debit.
+function pendingUsageReason(m) {
+  if (!m.runId || !m.failed || m.aborted || m.truncated || !m.content?.trim()) return ''
+  const outcome = m.receipt ?? m.streamOutcome
+  if (
+    !outcome ||
+    (m.receipt && (m.receipt.run_id !== m.runId || m.receipt.debited_units !== 0)) ||
+    outcome.execution_status !== 'completed' ||
+    outcome.billing_status !== 'not_debited' ||
+    outcome.usage_verification !== 'pending'
+  )
+    return ''
+  const reason = m.receipt ? m.receipt.reason : m.terminalReason
+  return ['usage_unverified', 'model_unverified'].includes(reason) ? reason : ''
+}
+
 // Retry appends a new attempt, matching persistent history after reload.
 async function retry(m) {
-  if (sending.value || historyPending.value) return
+  if (sending.value || historyPending.value || pendingUsageReason(m)) return
   if (m.walletReplay && isolatedText.value) {
     return send({
       content: m.walletReplay.content,
@@ -1401,7 +1418,7 @@ async function send(attempt) {
       const stoppedBeforeDispatch = (declinedCoverage || reply.aborted) && !requestDispatched
       if (
         draftSend &&
-        (reply.failed || stoppedBeforeDispatch) &&
+        ((reply.failed && !pendingUsageReason(reply)) || stoppedBeforeDispatch) &&
         !input.value &&
         !attachments.value.length &&
         !documents.value.length
@@ -1574,6 +1591,8 @@ function historyMessages(rows, truncatedIds = [], stoppedIds = []) {
       state: m.state,
       historyActive,
       runId: m.run_id,
+      streamOutcome: m.stream_outcome,
+      terminalReason: m.terminal_reason,
       failed:
         !aborted && !truncated && (m.failed || m.state === 'failed' || m.state === 'interrupted'),
       aborted,
@@ -2229,7 +2248,7 @@ async function importTasks() {
               class="bubble"
               :class="{
                 answer: m.role === 'assistant',
-                err: m.failed,
+                err: m.failed && !pendingUsageReason(m),
                 muted: m.aborted,
                 delivering: m.streaming && visualState === 'delivering',
               }"
@@ -2255,8 +2274,14 @@ async function importTasks() {
                 刷新状态
               </button>
             </div>
+            <div v-if="pendingUsageReason(m)" class="msg-usage" role="status">
+              <span v-if="pendingUsageReason(m) === 'model_unverified'"
+                >无法核实实际应答模型，用量待核，本次未扣研时额度。</span
+              >
+              <span v-else>回答已生成，用量待核，本次未扣研时额度。</span>
+            </div>
             <div
-              v-if="m.failed || m.aborted || m.truncated"
+              v-else-if="m.failed || m.aborted || m.truncated"
               class="msg-usage retry-row"
               :class="m.truncated ? 'is-truncated' : m.aborted ? 'is-stopped' : 'is-failed'"
               :role="m.failed ? 'alert' : 'status'"
@@ -2421,7 +2446,8 @@ async function importTasks() {
             </div>
             <div v-if="m.receipt" class="msg-usage receipt-card" aria-label="用量收据">
               <span class="receipt-badge" :class="{ free: m.receipt.billing_mode === 'free' }">
-                <span v-if="m.receipt.billing_mode === 'free'">本次免费</span>
+                <span v-if="pendingUsageReason(m)">用量待核 · 本次未扣研时额度</span>
+                <span v-else-if="m.receipt.billing_mode === 'free'">本次免费</span>
                 <span v-else>{{
                   m.receipt.debited_units == null
                     ? '研时额度待结算'
@@ -2430,6 +2456,14 @@ async function importTasks() {
               </span>
               <details class="ai-receipt-details">
                 <summary>供应商明细</summary>
+                <div
+                  v-if="
+                    m.receipt.execution_status === 'completed' &&
+                    ['server_sent_partial', 'unconfirmed'].includes(m.receipt.delivery_evidence)
+                  "
+                >
+                  原连接未确认完整送达。
+                </div>
                 <div
                   v-if="
                     m.receipt.state === 'succeeded' &&
