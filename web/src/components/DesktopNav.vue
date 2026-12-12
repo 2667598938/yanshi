@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import InfinityMark from './InfinityMark.vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { enterPrimaryPage } from '../router/primaryKeyboard'
 import { useAppearanceStore } from '../stores/appearance'
 import { Compass, Search, ShieldCheck } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
@@ -14,6 +15,7 @@ import { activeNavigation, desktopLinks } from '../router/navigation'
 
 defineEmits(['search'])
 const route = useRoute()
+const router = useRouter()
 const appearance = useAppearanceStore()
 const auth = useAuthStore()
 const notifications = useNotificationsStore()
@@ -57,6 +59,7 @@ onMounted(() => {
         v-for="link in desktopLinks"
         :key="link.id"
         :to="link.to"
+      @keydown.enter="enterPrimaryPage($event, router, link.to)"
         class="desktop-link"
         :class="{ active: active === link.id }"
         :aria-current="active === link.id ? 'page' : undefined"
