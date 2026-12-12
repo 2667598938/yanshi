@@ -376,7 +376,12 @@ class Provider:
     def _served_model(self, requested, response):
         """Return the model the upstream names in its reply. A different name is recorded, not refused."""
         served = response.get("model")
-        if not isinstance(served, str) or not served.strip() or self.key in served:
+        if (
+            not isinstance(served, str)
+            or not served.strip()
+            or len(served.strip()) > 200
+            or self.key in served
+        ):
             return None
         if not _model_matches(requested, served):
             _LOGGER.warning(

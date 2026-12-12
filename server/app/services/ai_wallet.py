@@ -27,7 +27,7 @@ from . import (
     ai_relay_preview,
     ai_scene_context,
 )
-from .ai_providers import ProviderError
+from .ai_providers import ProviderError, _model_matches
 from .ai_stream import assistant_message_state
 
 # This version uses synthetic credits only. It is unreachable in production.
@@ -38,6 +38,7 @@ TERMINAL_REASONS = {
     "provider_failed": "AI 服务异常，请稍后重试",
     "provider_timeout": "模型服务响应超时，本次未扣额度",
     "provider_incomplete": "模型服务未完整返回，本次未扣额度",
+    "model_unverified": "无法核实实际应答模型，本次未扣额度，供应方用量待核",
     "usage_unverified": "无法核实模型用量，本次未扣额度",
     "canceled": "用户已停止生成",
     "interrupted": "生成连接已中断",
@@ -515,6 +516,7 @@ def begin_run(db, user, body, request_key, quote_id=None):
             "relay_connection_revision": connection.revision,
             "relay_model_revision": model.revision,
         }
+    policy = {**policy, "requested_provider_model": model.provider_model_id}
     run = AIWalletRun(
         id=str(uuid4()),
         user_id=user.id,
@@ -611,6 +613,12 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         content, inputs, outputs, truncated, served_model = result
         run.input_tokens, run.output_tokens = inputs, outputs
         run.served_model = served_model
+    if result and not reason and not run.policy.get("relay_preview"):
+        requested = run.policy.get("requested_provider_model")
+        if not requested or not served_model or not _model_matches(requested, served_model):
+            reason = "model_unverified"
+            # Counts for a different/unidentified model are not settlement evidence.
+            run.input_tokens = run.output_tokens = None
     if not reason and run.policy.get("relay_preview"):
         if not run.policy.get("free_ai") or result is None or not content:
             reason = "usage_unverified"
@@ -734,7 +742,12 @@ def receipt(run):
         # The model the upstream names in its reply; it can differ from the requested one.
         "served_model": run.served_model,
         "policy_version": run.policy["version"],
-        **({"usage_verification": "pending"} if run.policy.get("relay_preview") else {}),
+        **(
+            {"usage_verification": "pending"}
+            if run.policy.get("relay_preview")
+            or run.reason in {"model_unverified", "usage_unverified"}
+            else {}
+        ),
         **({"billing_mode": "free"} if run.policy.get("free_ai") else {}),
         **({"quote_id": run.policy["quote_id"]} if "quote_id" in run.policy else {}),
     }

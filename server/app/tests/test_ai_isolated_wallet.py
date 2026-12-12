@@ -125,6 +125,7 @@ def wallet(wallet_database, tmp_path, upstream):
             )
         )
         upstream[2]["finish_reason"] = "stop"
+        upstream[2]["reply_model"] = "fixture-chat"
         yield client, admin, member, other, uid, model_id, sessions
     app.state.engine.dispose()
 
@@ -887,28 +888,42 @@ def test_wallet_replays_sanitized_provider_failure_without_debit(wallet, monkeyp
     assert len(calls) == 1
 
 
-def test_wallet_records_the_model_the_reply_names_without_refusing(wallet, upstream):
-    client, _, member, _, _, _, _ = wallet
+@pytest.mark.parametrize("identity", ["another-vendor-model", None])
+def test_wallet_unverified_model_never_delivers_or_debits(wallet, upstream, identity):
+    client, admin, _, _, _, _, _ = wallet
     grant(wallet, 500)
-    upstream[2]["reply_model"] = "another-vendor-model"
-    result = events(send(wallet, "mismatch"))[-1]
-    # The reply is delivered and charged as usual; the model the upstream named is kept on the receipt.
-    assert result["type"] == "done" and result["reply"] == "OK"
-    assert result["receipt"]["reason"] is None and result["receipt"]["debited_units"] == 13
-    assert result["receipt"]["served_model"] == "another-vendor-model"
-    assert balance(wallet)["available"] == 487 and balance(wallet)["reserved"] == 0
-    replay = events(send(wallet, "mismatch"))[-1]
-    assert replay["receipt"] == result["receipt"]
-    history = data(client.get(f"{AI}/conversations/{result['conversation_id']}", headers=member))[
-        "messages"
-    ]
-    assert [item["served_model"] for item in history if item["role"] == "assistant"] == [
-        "another-vendor-model"
-    ]
-    upstream[2]["reply_model"] = "fixture-chat-20260101"
-    result = events(send(wallet, "snapshot"))[-1]
-    assert result["type"] == "done" and result["receipt"]["served_model"] == "fixture-chat-20260101"
-    assert balance(wallet)["available"] == 474 and balance(wallet)["reserved"] == 0
+    upstream[2]["reply_model"] = identity
+    first = events(send(wallet, "identity"))
+    assert [e["type"] for e in first] == ["status", "error"]
+    receipt = first[-1]["receipt"]
+    assert receipt["reason"] == "model_unverified" and receipt["usage_verification"] == "pending"
+    assert receipt["debited_units"] == 0 and receipt["served_model"] == identity
+    assert balance(wallet)["available"] == 500 and balance(wallet)["reserved"] == 0
+    report = data(
+        client.get(f"{ADMIN}/wallet/reconciliation/runs/{receipt['run_id']}", headers=admin)
+    )
+    assert report["provider_usage_quality"] == "unknown" and report["supplier_cost_minor"] is None
+    assert events(send(wallet, "identity"))[-1]["receipt"] == receipt and len(upstream[0]) == 1
+
+
+def test_free_identity_conflict_holds_supplier_budget_until_statement(wallet, upstream):
+    *_, sessions = wallet
+    enable_free_ai(wallet)
+    upstream[2]["reply_model"] = "unrelated-model"
+    receipt = events(send(wallet, "held-identity"))[-1]["receipt"]
+    with sessions() as db:
+        hold = db.get(AIFreeReservation, receipt["run_id"])
+        assert hold.state == "awaiting_statement" and hold.actual_tokens is None
+        assert hold.token_ceiling > 0 and hold.provider_request_id
+
+
+@pytest.mark.parametrize("identity", ["fixture-chat", "fixture-chat-20260101"])
+def test_wallet_recognized_model_and_snapshot_still_settle(wallet, upstream, identity):
+    grant(wallet, 500)
+    upstream[2]["reply_model"] = identity
+    result = events(send(wallet, "recognized"))[-1]
+    assert result["type"] == "done" and result["receipt"]["served_model"] == identity
+    assert result["receipt"]["debited_units"] == 13
 
 
 def test_wallet_delivered_truncation_settles_verified_usage_and_survives_replay(wallet, upstream):
