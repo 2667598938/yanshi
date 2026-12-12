@@ -80,6 +80,11 @@ const failedPhoto = ref(false)
 let photoId = 0
 const photoLayers = computed(() => [shownPhoto.value, loadingPhoto.value].filter(Boolean))
 const albumManualPaused = ref(false)
+const reducedMotion = ref(false)
+let motionPreference
+function syncMotionPreference() {
+  reducedMotion.value = Boolean(motionPreference?.matches)
+}
 // Demo imagery is labelled as such and never picks a target school for the user.
 const sampleScenery = [
   ...new Set(SCHOOLS.filter((row) => row.view && !row.assetsPending).map((row) => row.view)),
@@ -162,6 +167,9 @@ const nextNode = computed(
       .sort((a, b) => a.days - b.days)[0] || null,
 )
 onMounted(async () => {
+  motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  syncMotionPreference()
+  motionPreference?.addEventListener?.('change', syncMotionPreference)
   if (window.IntersectionObserver) {
     observer = new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting
@@ -178,7 +186,7 @@ onMounted(async () => {
     )
       return
     if (
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+      reducedMotion.value ||
       document.visibilityState !== 'visible'
     )
       return
@@ -189,6 +197,7 @@ onMounted(async () => {
   await nodes.load().catch(() => {})
 })
 onBeforeUnmount(() => {
+  motionPreference?.removeEventListener?.('change', syncMotionPreference)
   clearInterval(albumTimer)
   observer?.disconnect()
 })
@@ -387,10 +396,12 @@ async function selectDreamSchool(key) {
               <button
                 type="button"
                 class="album-nav"
-                :aria-pressed="albumManualPaused"
+                :disabled="reducedMotion"
+                :aria-label="reducedMotion ? '减少动效已启用，仅手动切换校园图' : undefined"
+                :aria-pressed="!reducedMotion ? albumManualPaused : undefined"
                 @click.stop="albumManualPaused = !albumManualPaused"
               >
-                {{ albumManualPaused ? '播放' : '暂停' }}
+                {{ reducedMotion ? '手动' : albumManualPaused ? '播放' : '暂停' }}
               </button>
               <span class="album-count"
                 >校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span
@@ -409,6 +420,7 @@ async function selectDreamSchool(key) {
                 type="button"
                 class="album-dot"
                 :class="{ on: i === albumIndex }"
+                :aria-current="i === albumIndex ? 'true' : undefined"
                 :aria-label="`查看第 ${i + 1} 张校园图`"
                 @click.stop="pickAlbum(i)"
               ></button>

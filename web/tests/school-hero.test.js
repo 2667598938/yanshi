@@ -187,3 +187,24 @@ it('缺照片的已选学校不使用纹章或其他校园图充作实景', asyn
   expect(wrapper.find('.hero-photo').exists()).toBe(false)
   expect(wrapper.find('[aria-label="下一张校园图"]').exists()).toBe(false)
 })
+
+it('跟随减少动效的实时变化，无虚假播放按钮，仍可手动切换', async () => {
+  const media = new EventTarget()
+  media.matches = true
+  const spy = vi.spyOn(window, 'matchMedia').mockReturnValue(media)
+  try {
+    setUser({id:1, target_school:'fudan'})
+    await render({banner:true})
+    const control = wrapper.get('[aria-label*="减少动效"]')
+    expect(control.element.disabled).toBe(true)
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(wrapper.get('.album-count').text()).toContain('1 / 2')
+    await wrapper.get('[aria-label="下一张校园图"]').trigger('click')
+    expect(wrapper.get('.album-count').text()).toContain('2 / 2')
+    media.matches = false
+    media.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(wrapper.find('[aria-label*="减少动效"]').exists()).toBe(false)
+    expect(control.element.disabled).toBe(false)
+  } finally { spy.mockRestore() }
+})
