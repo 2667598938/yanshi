@@ -4,8 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import NoticePopup from '../src/components/NoticePopup.vue'
 import { messageApi, noticeApi } from '../src/api'
 
-const push = vi.hoisted(() => vi.fn())
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+import { createMemoryHistory, createRouter } from 'vue-router'
+let router
+function mountPopup() {
+  return mount(NoticePopup, { attachTo: document.body, global: { plugins: [router] } })
+}
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 7 } }) }))
 vi.mock('../src/stores/liveEvents', () => ({ useLiveEventsStore: () => ({ noticesSeq: 0 }) }))
 vi.mock('../src/api', () => ({
@@ -36,14 +39,23 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-beforeEach(() => {
+beforeEach(async () => {
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['/', '/messages', '/other'].map((path) => ({
+      path,
+      component: { render: () => null },
+    })),
+  })
+  await router.push('/')
+
   messageApi.read.mockResolvedValue({})
 })
 
 describe('公告 popup', () => {
   it('展示后“稍后再说”上报已读，并用本地版本号防重复弹', async () => {
     noticeApi.active.mockResolvedValue([base])
-    wrapper = mount(NoticePopup, { attachTo: document.body })
+    wrapper = mountPopup()
     await flushPromises()
     expect(document.querySelector('.notice-popup h2')?.textContent).toContain('周三维护公告')
     const later = [...document.querySelectorAll('button')].find(
@@ -56,14 +68,14 @@ describe('公告 popup', () => {
     expect(localStorage.getItem('yanshi.notice-popup.7.1.1')).toBe('1')
 
     wrapper.unmount()
-    wrapper = mount(NoticePopup, { attachTo: document.body })
+    wrapper = mountPopup()
     await flushPromises()
     expect(document.querySelector('.notice-popup')).toBeNull()
   })
 
   it('强提醒不给关闭，只能跳详情', async () => {
     noticeApi.active.mockResolvedValue([{ ...base, force: true }])
-    wrapper = mount(NoticePopup, { attachTo: document.body })
+    wrapper = mountPopup()
     await flushPromises()
     expect(document.querySelector('.notice-popup-close')).toBeNull()
     expect(
@@ -74,7 +86,46 @@ describe('公告 popup', () => {
     )
     go.click()
     await flushPromises()
-    expect(push).toHaveBeenCalledWith('/messages')
+    expect(router.currentRoute.value.fullPath).toBe('/messages')
     expect(document.querySelector('.notice-popup')).toBeNull()
   })
+})
+
+it.each(['deny', 'redirect', 'throw'])('详情被阻止时不标已读；可聚焦重试：%s', async (mode) => {
+  const stop = router.beforeEach((to) => {
+    if (mode === 'deny') return false
+    if (mode === 'redirect') return to.path === '/messages' ? '/other' : true
+    throw new Error('fixture')
+  })
+  noticeApi.active.mockResolvedValue([base])
+  wrapper = mountPopup()
+  await flushPromises()
+  const button = document.querySelector('.notice-popup .primary')
+  button.click()
+  await flushPromises()
+  expect(messageApi.read).not.toHaveBeenCalled()
+  expect(document.querySelector('[role=alert]').textContent).toContain('未打开')
+  expect(document.activeElement).toBe(button)
+  expect(localStorage.getItem('yanshi.notice-popup.7.1.1')).toBeNull()
+  stop()
+  button.click()
+  await flushPromises()
+  expect(messageApi.read).toHaveBeenCalledTimes(1)
+  expect(document.querySelector('.notice-popup')).toBeNull()
+})
+it('详情到达但已读写入失败可在同一路由重试', async () => {
+  noticeApi.active.mockResolvedValue([base])
+  messageApi.read.mockRejectedValueOnce(new Error('fixture offline'))
+  wrapper = mountPopup()
+  await flushPromises()
+  const button = document.querySelector('.notice-popup .primary')
+  button.click()
+  await flushPromises()
+  expect(router.currentRoute.value.fullPath).toBe('/messages')
+  expect(document.querySelector('[role=alert]').textContent).toContain('已读状态未确认')
+  expect(localStorage.getItem('yanshi.notice-popup.7.1.1')).toBeNull()
+  button.click()
+  await flushPromises()
+  expect(messageApi.read).toHaveBeenCalledTimes(2)
+  expect(document.querySelector('.notice-popup')).toBeNull()
 })
