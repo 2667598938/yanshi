@@ -943,10 +943,10 @@ onBeforeUnmount(() => {
                 <div class="seat-state">
                   <span
                     class="state-dot"
-                    :class="{ live: seat.online && seat.presence?.status === 'focusing' }"
+                    :class="{ live: !loadError && seat.online && seat.presence?.status === 'focusing' }"
                     :style="{ background: presenceText(seat).color }"
                   ></span>
-                  {{ presenceText(seat).label }}
+                  {{ loadError ? '上次同步：' : '' }}{{ presenceText(seat).label }}
                 </div>
               </div>
               <div v-if="seat.today_sec != null" class="seat-min tnum">
