@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, CalendarClock, Pencil, Plus, Trash2, X, LayoutTemplate } from 'lucide-vue-next'
 import { useTimeNodesStore } from '../stores/timeNodes'
@@ -18,6 +18,8 @@ const { toast } = useToast()
 const editing = ref(null)
 const form = ref(null)
 const saving = ref(false)
+const dateInput = ref(null)
+const dateError = ref(false)
 const dateLabel = computed(() => {
   if (!form.value?.target_date) return ''
   try {
@@ -61,6 +63,7 @@ async function applyTemplate(tpl) {
 }
 
 function edit(row) {
+  dateError.value = false
   editing.value = row?.id || null
   form.value = row
     ? { ...row.value }
@@ -68,8 +71,15 @@ function edit(row) {
 }
 
 async function save() {
-  if (!form.value.node_name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(form.value.target_date)) {
+  if (!form.value.node_name.trim()) {
     return toast('请填写名称和有效日期')
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(form.value.target_date)) {
+    const previousFocus = document.activeElement
+    dateError.value = true
+    await nextTick()
+    if (document.activeElement === previousFocus) dateInput.value?.focus()
+    return
   }
   if (saving.value) return
   saving.value = true
@@ -227,10 +237,16 @@ async function saveMotto() {
           />
         </label>
         <label class="tn-field">
-          <span>日期</span>
-          <input v-model="form.target_date" type="date" class="input" />
+          <span id="tn-date-label">日期</span>
+          <input ref="dateInput" v-model="form.target_date" type="date" class="input"
+            aria-labelledby="tn-date-label"
+            :aria-invalid="dateError || undefined"
+            :aria-describedby="dateError ? 'tn-date-error' : undefined"
+            @input="dateError = false"
+          />
           <span v-if="dateLabel" class="date-hint">{{ dateLabel }}</span>
         </label>
+        <p v-if="dateError" id="tn-date-error">请选择有效日期</p>
         <div class="tn-switch-row">
           <span class="tn-switch-copy"
             ><strong id="tn-home-label">在首页展示</strong><small id="tn-home-hint">开启后，首页会按日期展示这个节点</small></span
