@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { activateAccount, activeAccountId, currentKey, db } from '../src/db'
 import { useSubjectsStore } from '../src/stores/subjects'
-import { useTimerStore } from '../src/stores/timer'
+import { useTimerStore, waitForTimerPersistence } from '../src/stores/timer'
 import FocusView from '../src/views/FocusView.vue'
 
 const localUserId = 723
@@ -19,7 +19,7 @@ async function mountFocusPage() {
   const timer = useTimerStore(pinia)
   mountedTimer = timer
   await Promise.all([useSubjectsStore(pinia).load(), timer.load()])
-  timer.resumeOnLoad()
+  await timer.resumeOnLoad()
 
   const router = createRouter({
     history: createMemoryHistory(),
@@ -73,6 +73,7 @@ it('暂停后重载可继续原专注，保存时扣除暂停且仅写一次', a
   await wrapper.get('#learning-content').setValue('继续推导积分题')
   const startedAt = Date.now()
   await wrapper.get('.start-btn').trigger('click')
+  await vi.waitFor(() => expect(initialTimer.current).not.toBeNull())
   await vi.waitFor(() => expect(wrapper.get('.active-controls .ctl-main').text()).toBe('暂停'))
   const sessionId = initialTimer.current.id
   expect(initialTimer.current).toMatchObject({ startedAt, mode: 'stopwatch' })
@@ -80,6 +81,7 @@ it('暂停后重载可继续原专注，保存时扣除暂停且仅写一次', a
   const pausedAt = startedAt + 120000
   await vi.advanceTimersByTimeAsync(pausedAt - Date.now())
   await wrapper.get('.active-controls .ctl-main').trigger('click')
+  await waitForTimerPersistence()
   expect(wrapper.get('.active-controls .ctl-main').text()).toBe('继续')
   expect(wrapper.get('.clock').text()).toBe('02:00')
   expect(JSON.parse(localStorage.getItem(currentKey()))).toMatchObject({
@@ -103,6 +105,7 @@ it('暂停后重载可继续原专注，保存时扣除暂停且仅写一次', a
   expect(await db.outbox.count()).toBe(0)
 
   await wrapper.get('.active-controls .ctl-main').trigger('click')
+  await waitForTimerPersistence()
   expect(wrapper.get('.active-controls .ctl-main').text()).toBe('暂停')
   expect(restoredTimer.current).toMatchObject({
     id: sessionId,

@@ -25,6 +25,7 @@ import FocusRecordSync from '../components/unbound/FocusRecordSync.vue'
 import FocusReviewModal from '../components/FocusReviewModal.vue'
 import MajorTrackSelect from '../components/MajorTrackSelect.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
+import { clockNow } from '../utils/clock'
 import { useTimerStore } from '../stores/timer'
 import { useAppStore } from '../stores/app'
 import { useSubjectsStore } from '../stores/subjects'
@@ -390,8 +391,11 @@ function toggle() {
   if (timer.isPaused) timer.resume()
   else timer.pause()
 }
+let confirmingRound
 function openConfirm() {
   if (finishing.value) return
+  confirmingRound = timer.current?.id
+  timer.now = clockNow()
   note.value = ''
   finishError.value = ''
   sheet.value = 'confirm'
@@ -401,11 +405,19 @@ function closeSheet() {
 }
 async function finishManually(abandon = false) {
   if (finishing.value) return
+  if (!confirmingRound || confirmingRound !== timer.current?.id) {
+    sheet.value = false
+    toast('计时已变化，请重新确认当前专注')
+    return
+  }
   finishing.value = true
   finishError.value = ''
   try {
     const session = abandon ? await timer.abort() : await timer.finish(false, note.value)
-    if (!session) return
+    if (!session) {
+      sheet.value = false
+      return
+    }
     if (abandon) {
       sheet.value = false
       toast(

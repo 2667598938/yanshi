@@ -58,7 +58,7 @@ it('纯网络故障仍支持离线计时，后续重叠由同步冲突处理', a
 it('已经失去主计时权的设备不能通过继续按钮恢复计时', async () => {
   timerApi.start.mockResolvedValue({})
   await timer.start({ subjectId: 'math' })
-  timer.pause()
+  await timer.pause()
   timer.leaseLost = true
   timer.resume()
   expect(timer.current.paused).toBe(true)
@@ -68,11 +68,11 @@ it('已经失去主计时权的设备不能通过继续按钮恢复计时', asyn
 it('失去主计时权刷新后仍保留状态，不能通过刷新再点继续绕过', async () => {
   timerApi.start.mockResolvedValue({})
   await timer.start({ subjectId: 'math' })
-  timer.pause()
+  await timer.pause()
   timer.current.leaseLost = true
-  timer.saveCurrent()
+  await timer.saveCurrent()
   timer.leaseLost = false
-  timer.resumeOnLoad()
+  await timer.resumeOnLoad()
   timer.resume()
   expect(timer.leaseLost).toBe(true)
   expect(timer.current.paused).toBe(true)

@@ -1,4 +1,6 @@
 import { focusDayPolicy, projectFocusDays, studyDayRows } from '../utils/focusDays'
+import { activeSnapshot, mirrorActive, sameSnapshot, writeActive } from './timerSnapshot'
+import { toast } from '../composables/useToast'
 import { timerApi } from '../api'
 import { http } from '../api/http'
 import { useAuthStore } from './auth'
@@ -259,8 +261,41 @@ export const useTimerStore = defineStore('timer', {
       }
     },
     saveCurrent() {
-      if (this.current) localStorage.setItem(currentKey(), JSON.stringify(this.current))
-      else localStorage.removeItem(currentKey())
+      const c = this.current
+      if (!c) return false
+      const key = currentKey()
+      if (activeAccountId() === null) {
+        if (!sameSnapshot(loadCurrent(key), c)) return false
+        localStorage.setItem(key, JSON.stringify(c))
+        return true
+      }
+      const scope = localAccountScope()
+      const claim = this.claimGeneration
+      const prior = JSON.parse(JSON.stringify(c))
+      c.localRevision = crypto.randomUUID()
+      const next = { ...prior, localRevision: c.localRevision }
+      const db = scope.db
+      pendingSave = db
+        .transaction('rw', db.syncMeta, db.sessions, async () => {
+          const saved = await activeSnapshot(db, () => loadCurrent(key))
+          if (!sameSnapshot(saved, prior) || (await db.sessions.get(c.id))) return false
+          scope.assertCurrent()
+          await writeActive(db, next)
+          return true
+        })
+        .then(async (ok) => {
+          if (ok) await mirrorActive(scope, key)
+          return ok
+        })
+        .catch(() => false)
+        .then(async (ok) => {
+          if (!ok && scope.isCurrent() && claim === this.claimGeneration && c === this.current) {
+            toast('计时状态已变化，本次操作未保存，正在重新读取')
+            await this.resumeOnLoad()
+          }
+          return ok
+        })
+      return pendingSave
     },
     saveCycle() {
       localStorage.setItem(
@@ -307,31 +342,40 @@ export const useTimerStore = defineStore('timer', {
       if (this.persisting) return
       const scope = localAccountScope()
       const key = currentKey()
-      const snapshot = loadCurrent(key)
       const claim = this.claimGeneration
-      this.current = snapshot
-      this.leaseLost = !!snapshot?.leaseLost
-      Object.assign(this, loadCycle())
-      this.now = clockNow()
-      if (snapshot) {
-        this.persisting = true
-        // A completed transaction can leave its active snapshot behind if the page closes.
-        const saved = await scope.db.sessions.get(snapshot.id).catch(() => null)
+      const guest = activeAccountId() === null
+      const db = scope.db
+      this.persisting = true
+      const fallback = () => loadCurrent(key)
+      try {
+        // A guest with no active snapshot restores the local break synchronously.
+        const { snapshot, saved } =
+          guest && !fallback()
+            ? { snapshot: null, saved: null }
+            : await db.transaction('rw', db.syncMeta, db.sessions, async () => {
+                const current = guest ? fallback() : await activeSnapshot(db, fallback)
+                const saved = current ? await db.sessions.get(current.id) : null
+                scope.assertCurrent()
+                if (saved && !guest) await writeActive(db, null)
+                return { snapshot: saved ? null : current, saved }
+              })
         if (!scope.isCurrent() || claim !== this.claimGeneration) return
-        this.persisting = false
-        const latest = loadCurrent(key)
-        if (latest?.id !== snapshot.id) return this.resumeOnLoad()
-        if (saved) {
-          clearSavedCurrent(key, snapshot.id)
-          this.current = null
-          this.leaseLost = false
-          if (!this.sessions.some((row) => row.id === saved.id)) this.sessions.push(saved)
-        } else {
-          this.current = latest
-          this.leaseLost = !!latest.leaseLost
-        }
+        if (!guest) await mirrorActive(scope, key)
+        else if (saved) clearSavedCurrent(key, saved.id)
+        if (!scope.isCurrent() || claim !== this.claimGeneration) return
+        this.current = snapshot
+        this.leaseLost = !!snapshot?.leaseLost
+        if (saved && !this.sessions.some((row) => row.id === saved.id)) this.sessions.push(saved)
+        Object.assign(this, loadCycle())
         this.now = clockNow()
+      } catch {
+        if (scope.isCurrent() && claim === this.claimGeneration)
+          toast('计时状态读取失败，请刷新后重试')
+        return
+      } finally {
+        if (claim === this.claimGeneration) this.persisting = false
       }
+      this.stopTicker()
       if (this.current) {
         this.ensureTicker()
         this.checkLimits() // 息屏/挂起恢复后立即校正
@@ -347,6 +391,9 @@ export const useTimerStore = defineStore('timer', {
         clearInterval(ticker)
         ticker = null
       }
+      this.current = null
+      this.rest = null
+      this.cycleCount = 0
       this.claimGeneration++
       this.claiming = false
       this.persisting = false
@@ -381,6 +428,8 @@ export const useTimerStore = defineStore('timer', {
       const claim = ++this.claimGeneration,
         owner = useAuthStore().user?.id
       const guest = activeAccountId() === null
+      const scope = localAccountScope()
+      const key = currentKey()
       try {
         const started = await withStartLock(async () => {
           // 拿到锁后复查：另一标签页可能在本页检查之后写入快照
@@ -438,10 +487,29 @@ export const useTimerStore = defineStore('timer', {
               }
             }
           }
+          if (!scope.isCurrent() || claim !== this.claimGeneration) return false
+          if (!guest) {
+            const db = scope.db
+            candidate.localRevision = crypto.randomUUID()
+            const started = await db.transaction('rw', db.syncMeta, db.sessions, async () => {
+              const previous = await activeSnapshot(db, () => loadCurrent(key))
+              if (
+                previous &&
+                clockNow() - previous.startedAt <= STALE_CURRENT_MS &&
+                !(await db.sessions.get(previous.id))
+              )
+                return false
+              scope.assertCurrent()
+              await writeActive(db, candidate)
+              return true
+            })
+            if (!started) return false
+            await mirrorActive(scope, key)
+            if (!scope.isCurrent() || claim !== this.claimGeneration) return false
+          } else localStorage.setItem(key, JSON.stringify(candidate))
           this.current = candidate
           this.leaseLost = false
           this.now = clockNow()
-          this.saveCurrent()
           this.ensureTicker()
           return true
         }).catch(() => {
@@ -460,7 +528,7 @@ export const useTimerStore = defineStore('timer', {
       if (this.current && !this.current.paused) {
         this.current.paused = true
         this.current.pausedAt = Math.trunc(clockNow())
-        this.saveCurrent()
+        return this.saveCurrent()
       }
     },
     resume() {
@@ -484,7 +552,7 @@ export const useTimerStore = defineStore('timer', {
         this.current.paused = false
         this.current.pausedAt = null
         this.now = clockNow()
-        this.saveCurrent()
+        return this.saveCurrent()
       }
     },
     // auto=true 到点自动完成；reason: completed | timeout | pause_timeout | abandoned
@@ -553,13 +621,31 @@ export const useTimerStore = defineStore('timer', {
         accountDb.outbox,
         accountDb.syncMeta,
         async () => {
+          if (!guest) {
+            const previous = await activeSnapshot(accountDb, () => loadCurrent(key))
+            if (!sameSnapshot(previous, c)) return false
+            scope.assertCurrent()
+            await writeActive(accountDb, null)
+            const original = await accountDb.sessions.get(c.id)
+            if (original) {
+              saved = original
+              return
+            }
+          }
           await accountDb.sessions.add(session)
           if (!scope.isCurrent()) throw new Error('账号已切换，请在原账号重新保存专注')
           if (!guest) await enqueueRecord('sessions', session)
         },
       )
       try {
-        await pendingSave
+        if ((await pendingSave) === false) {
+          if (sameRun()) {
+            this.persisting = false
+            toast('本次计时已在其他页面更新，请核对后再结束')
+            await this.resumeOnLoad()
+          }
+          return
+        }
       } catch (error) {
         // Resolve a concurrent save only when the original session exists in this account.
         saved =
@@ -577,7 +663,8 @@ export const useTimerStore = defineStore('timer', {
           throw error
         }
       }
-      clearSavedCurrent(key, c.id)
+      if (!guest) await mirrorActive(scope, key)
+      else clearSavedCurrent(key, c.id)
       if (!sameRun()) return saved
       if (loadCurrent(key)) {
         this.persisting = false
@@ -643,14 +730,22 @@ export const useTimerStore = defineStore('timer', {
       }
     },
     async clearAll() {
-      await db.sessions.clear()
+      const scope = localAccountScope(),
+        key = currentKey(),
+        guest = activeAccountId() === null
+      await scope.db.transaction('rw', scope.db.sessions, scope.db.syncMeta, async () => {
+        await scope.db.sessions.clear()
+        if (!guest) await writeActive(scope.db, null)
+      })
+      if (!guest) await mirrorActive(scope, key)
+      else localStorage.removeItem(key)
+      if (!scope.isCurrent()) return
       this.sessions = []
       this.current = null
       this.rest = null
       this.cycleCount = 0
       this.saveCycle()
       this.lastFinished = null
-      this.saveCurrent()
       this.stopTicker()
     },
   },

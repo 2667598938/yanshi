@@ -15,7 +15,7 @@ export async function afterLogin(userId) {
   await activateAccount(userId)
   if (adminOnly) {
     const { useTimerStore } = await import('../stores/timer')
-    useTimerStore().resetForAccount()
+    await useTimerStore().resetForAccount()
     const { resetSyncRuntime } = await import('./engine')
     resetSyncRuntime()
     return
@@ -58,7 +58,7 @@ async function reloadLocal() {
   ss.loaded = true
 
   const tm = t.useTimerStore()
-  tm.resetForAccount()
+  await tm.resetForAccount()
   tm.sessions = await db.sessions.toArray()
   tm.loaded = true
 

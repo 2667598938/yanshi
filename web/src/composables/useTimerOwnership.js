@@ -34,7 +34,7 @@ export function useTimerOwnership() {
             if (same()) {
               c.leaseGeneration = lease?.generation
               c.onlineLease = true
-              timer.saveCurrent()
+              await timer.saveCurrent()
             }
           } else {
             await timerApi.heartbeat({
@@ -51,7 +51,7 @@ export function useTimerOwnership() {
               c.paused = true
               c.pausedAt = Math.trunc(clockNow())
             }
-            timer.saveCurrent()
+            await timer.saveCurrent()
           }
         }
       }

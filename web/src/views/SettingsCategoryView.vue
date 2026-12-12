@@ -32,6 +32,7 @@ import {
   HardDrive,
   Archive,
 } from 'lucide-vue-next'
+import { writeActive } from '../stores/timerSnapshot'
 import { useTimerStore } from '../stores/timer'
 import { useAppStore } from '../stores/app'
 import { useAuthStore } from '../stores/auth'
@@ -426,6 +427,7 @@ async function clearData(deleteCloudRecords) {
             }
           }
         }
+        if (deleteCloudRecords) await writeActive(db, null)
         await db.syncMeta.delete('pullCursor')
       },
     )

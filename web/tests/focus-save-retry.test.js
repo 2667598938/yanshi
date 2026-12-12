@@ -62,6 +62,7 @@ it.each([
   })
   const errorHandler = await mountFocus()
   await wrapper.get('.start-btn').trigger('click')
+  await vi.waitFor(() => expect(timer.current).not.toBeNull())
   const sessionId = timer.current.id
   await vi.advanceTimersByTimeAsync(125000)
   await wrapper.get('.active-controls .ctl-end').trigger('click')
