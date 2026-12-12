@@ -782,6 +782,8 @@ function editDetail() {
   border-radius: 999px;
 }
 .dk-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin-top: 12px;
   font-size: 14px;
   color: var(--ink);
@@ -802,6 +804,7 @@ function editDetail() {
   margin-bottom: 4px;
 }
 .dk-text {
+  overflow-wrap: anywhere;
   font-size: 14px;
   color: var(--ink);
   line-height: 1.65;
