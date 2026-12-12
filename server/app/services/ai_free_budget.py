@@ -223,6 +223,16 @@ def summary(db, scope, target, policy, at):
         else (scope_filter == (int(target) if scope == "users" else target),)
     )
     row = db.execute(statement.where(*filters)).one()
+    # The daily allowance clock resets, but outstanding supplier statements do not.
+    # Aggregate only counts/day in the same scope, never mixed-currency totals or references.
+    older = db.execute(
+        select(func.count(), func.min(entry.day)).where(
+            entry.day < day,
+            entry.state == "awaiting_statement",
+            ~select(bill.id).where(bill.free_run_id == entry.run_id).exists(),
+            *filters,
+        )
+    ).one()
     comparable = currency is not None and not row.currency_mismatches
     return {
         "day": day,
@@ -232,6 +242,7 @@ def summary(db, scope, target, policy, at):
         "user_limits": policy if scope == "users" else None,
         "held_tokens": int(row.held_tokens),
         "awaiting_statement": row.awaiting_statement,
+        "prior_days_unmatched": {"count": older[0], "oldest_utc_day": older[1]},
         "held_minor": int(row.held_minor) if comparable else None,
         "currency": currency,
         "matched_statement_minor": int(row.actual_minor)

@@ -262,8 +262,17 @@ async function save() {
               <dt>剩余调用次数</dt>
               <dd>{{ number(remainingRequests) }}</dd>
             </template>
-            <dt>待匹配账单</dt>
+            <dt>今日待匹配账单</dt>
             <dd>{{ number(usage.awaiting_statement) }}</dd>
+            <template v-if="usage.prior_days_unmatched">
+              <dt>往日仍待对账</dt>
+              <dd>
+                {{ number(usage.prior_days_unmatched.count) }} 笔<span
+                  v-if="usage.prior_days_unmatched.oldest_utc_day"
+                  >（最早 {{ usage.prior_days_unmatched.oldest_utc_day }} UTC）</span
+                >
+              </dd>
+            </template>
             <template v-if="!isUser">
               <dt>已匹配实际金额</dt>
               <dd>{{ money(usage.matched_statement_minor, usage.currency, '待核') }}</dd>
