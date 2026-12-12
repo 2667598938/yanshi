@@ -417,3 +417,11 @@ it('协议版本冲突会清除勾选，重新读取之后必须由本人再次�
   await submit()
   expect(state.auth.emailLogin.mock.lastCall[0].document_set_id).toBe('b'.repeat(64))
 })
+
+it.each([true, false, undefined])('shows a registration domain hint only for a confirmed QQ-only rule (%s)', async (rule) => {
+  state.route.query = { mode: 'register' }
+  publicApi.config.mockResolvedValue({ registration_open: true, auth_password_only: false, qq_email_registration_only: rule })
+  await render()
+  expect(wrapper.find('#qq-registration-rule').exists()).toBe(rule === true)
+  expect(wrapper.get('#auth-email').attributes('aria-describedby')).toBe(rule === true ? 'qq-registration-rule' : undefined)
+})

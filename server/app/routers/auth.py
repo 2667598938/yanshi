@@ -42,10 +42,9 @@ CODE_MAX_ATTEMPTS = 5  # 输错 5 次作废
 def ensure_email_domain(request: Request, email: str) -> None:
     """按配置限制邮箱域名（一期为 QQ 邮箱；留空则不限制）。"""
     settings = request.app.state.settings
-    raw = "qq.com" if settings.environment == "production" else settings.auth_email_domains
-    allowed = {x.strip().lower() for x in raw.split(",") if x.strip()}
+    allowed = settings.effective_auth_email_domains
     if allowed and email.rsplit("@", 1)[-1].lower() not in allowed:
-        raise ApiError(400, 40001, "仅支持 QQ 邮箱登录")
+        raise ApiError(400, 40001, "请使用 QQ 邮箱（@qq.com）" if allowed == {"qq.com"} else "请使用本站支持的邮箱域名")
     if (
         allowed == {"qq.com"}
         and request.app.state.settings.auth_qq_numeric_only

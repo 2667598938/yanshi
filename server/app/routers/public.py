@@ -38,6 +38,7 @@ def public_config(request: Request, db=Depends(get_db)):
             "registration_open": mail_ready
             and not request.app.state.settings.auth_password_only
             and config_get(db, "registration_open", False),
+            "qq_email_registration_only": settings.effective_auth_email_domains == {"qq.com"},
             "auth_password_only": request.app.state.settings.auth_password_only,
             "enabled_auth_channels": request.app.state.settings.enabled_auth_channels,
             "features": request.app.state.settings.enabled_features,

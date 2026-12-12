@@ -31,6 +31,7 @@ const info = ref('')
 const codeSending = ref(false)
 const passwordVisible = ref(false)
 const registrationOpen = ref(null)
+const qqRegistrationOnly = ref(false)
 const configError = ref(false)
 let alive = true
 const redirectTarget = computed(() =>
@@ -392,6 +393,7 @@ async function loadPublicConfig() {
   try {
     const cfg = await publicApi.config()
     if (!alive) return
+    qqRegistrationOnly.value = cfg.qq_email_registration_only === true
     passwordOnly.value = cfg.auth_password_only !== false
     emailCodeAvailable.value = !passwordOnly.value && cfg.email_code_available === true
     passwordResetAvailable.value = cfg.password_reset_available !== false
@@ -520,7 +522,8 @@ function usePasswordLogin() {
                     required
                     :disabled="loading"
                     placeholder="请输入账号邮箱"
-                /></label>
+                    :aria-describedby="mode === 'register' && qqRegistrationOnly ? 'qq-registration-rule' : undefined"
+                /><small v-if="mode === 'register' && qqRegistrationOnly" id="qq-registration-rule" class="field-hint">注册请使用 QQ 邮箱（@qq.com）。</small></label>
                 <template v-if="mode === 'register'">
                   <label class="field" for="auth-nickname"
                     ><span>昵称</span

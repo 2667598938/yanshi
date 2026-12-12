@@ -191,6 +191,11 @@ class Settings(BaseSettings):
         return False
 
     @property
+    def effective_auth_email_domains(self) -> set[str]:
+        raw = "qq.com" if self.environment == "production" else self.auth_email_domains
+        return {x.strip().lower() for x in raw.split(",") if x.strip()}
+
+    @property
     def enabled_auth_channels(self) -> list:
         """只列出能真正完成一次登录的渠道：列了却没配凭证的渠道不出现，
         前端就不会展示点开即 403 的按钮。OAuth 回调要 id+secret 两件，
