@@ -185,7 +185,7 @@ def _get_manual_order(db, order_no, *, for_update=False):
     return row
 
 
-def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
+def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None, quotes=None):
     data = {
         "id": row.id,
         "order_no": row.order_no,
@@ -209,6 +209,11 @@ def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
+    if quotes is None and db is not None:
+        _, quotes = coupon.manual_quotes(db, [row])
+    data.update((quotes or {}).get(row.id, {}))
+    if data.get("discount_review"):
+        data["contacts"] = []
     if include_admin:
         if row.membership_refund_review:
             data["membership_refund_review"] = _review_message(row.membership_refund_review)
@@ -328,10 +333,30 @@ def _manual_audit(db, actor_id, order, action):
     db.add(Audit(actor_id=actor_id, user_id=actor_id, detail=order.order_no, action=action))
 
 
+def _discount_review(db, order, actor_id):
+    # One audit per order, under the existing order lock. Never copy evidence,
+    # change payment state, or signal successful fulfillment on this path.
+    action = "commerce.manual.discount_review"
+    if not db.scalar(select(Audit.id).where(Audit.action == action, Audit.detail == order.order_no)):
+        _manual_audit(db, actor_id, order, action)
+
+
+def _verify_discount(db, order, actor_id):
+    now, quotes = coupon.manual_quotes(db, [order], lock=True)
+    info = quotes.get(order.id, {})
+    if info.get("discount_review"):
+        _discount_review(db, order, actor_id)
+        db.commit()
+        raise ApiError(409, 40977, info["discount_review"], data=info)
+    return now
+
+
 def mark_contacted(db, user, order_no):
     order = _get_manual_order(db, order_no, for_update=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
+    if order.status in {"awaiting_contact", "awaiting_payment"}:
+        _verify_discount(db, order, user.id)
     if order.status == "awaiting_contact":
         order.status = "awaiting_payment"
         order.updated_at = utcnow()
@@ -361,6 +386,10 @@ def submit_proof(db, user, order_no, proof_keys, note):
     for row in rows:
         if row.uploader_id != user.id or row.biz_type != "proof" or row.deleted_at:
             raise ApiError(403, 40301, "无权使用该付款凭证")
+    # An expired quote must not discard evidence of an earlier offline payment.
+    _, quotes = coupon.manual_quotes(db, [order], lock=True)
+    if quotes.get(order.id, {}).get("discount_review"):
+        _discount_review(db, order, user.id)
     order.proof_keys = keys
     order.proof_note = note
     order.status = "awaiting_review"
@@ -439,7 +468,7 @@ def _locked_buyer(db, order):
     )
 
 
-def _fulfill_manual(db, order):
+def _fulfill_manual(db, order, actor_id):
     if order.status == "fulfilled":
         return
     if order.status != "confirmed":
@@ -447,6 +476,8 @@ def _fulfill_manual(db, order):
     user = _locked_buyer(db, order)
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
+    if coupon.discounted(order):
+        _verify_discount(db, order, actor_id)
     snapshot = order.product_snapshot or {}
     kind = snapshot.get("kind")
     if kind == "membership":
@@ -486,7 +517,7 @@ def _fulfill_manual(db, order):
         )
     else:
         raise ApiError(500, 50001, "商品类型配置错误")
-    coupon.consume(db, order.order_no)
+    coupon.consume_manual(db, order)
     if order.source == "manual" and order.amount_cents > 0:
         db.add(
             CommerceManualLedger(
@@ -505,15 +536,13 @@ def admin_transition(db, admin, order_no, action, note=""):
     if action == "fulfill":
         # Claim the confirmed row before reading the entitlement. The row write
         # stays in the same transaction as the grant and ledger inserts.
-        changes = {"reviewer_id": admin.id}
-        if note:
-            changes["review_note"] = note
+        # Claim without overwriting the earlier review if a discount needs reconciliation.
         claimed = db.scalar(
             update(CommerceManualOrder)
             .where(
                 CommerceManualOrder.order_no == order_no, CommerceManualOrder.status == "confirmed"
             )
-            .values(**changes)
+            .values(updated_at=CommerceManualOrder.updated_at)
             .returning(CommerceManualOrder.id)
             .execution_options(synchronize_session=False)
         )
@@ -528,16 +557,22 @@ def admin_transition(db, admin, order_no, action, note=""):
             if order.status == "fulfilled":
                 return order
             raise ApiError(409, 40901, "人工订单未确认收款，不能履约")
-        _fulfill_manual(db, order)
+        _fulfill_manual(db, order, admin.id)
+        order.reviewer_id = admin.id
+        if note:
+            order.review_note = note
         _manual_audit(db, admin.id, order, "admin.commerce.manual.fulfill")
         db.commit()
         return order
     order = _get_manual_order(db, order_no, for_update=True)
+    if action in {"close", "reject"} and order.status == "confirmed" and coupon.discounted(order):
+        raise ApiError(409, 40901, "已确认收款，不能关闭或驳回以释放折扣券，请核对原单")
     if action == "confirm":
         if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
             raise ApiError(409, 40901, "当前状态不能确认收款")
+        confirmed_at = _verify_discount(db, order, admin.id)
         order.status = "confirmed"
-        order.confirmed_at = utcnow()
+        order.confirmed_at = confirmed_at
         order.reviewer_id = admin.id
         order.review_note = note
     elif action == "reject":
@@ -724,7 +759,7 @@ def admin_gift(db, admin, user, sku, note="管理员赠送"):
     )
     db.add(order)
     db.flush()
-    _fulfill_manual(db, order)
+    _fulfill_manual(db, order, admin.id)
     _manual_audit(db, admin.id, order, "admin.commerce.manual.gift")
     db.commit()
     return order
@@ -734,7 +769,9 @@ def admin_list_manual_orders(db, status=None):
     query = select(CommerceManualOrder).order_by(CommerceManualOrder.id.desc())
     if status:
         query = query.where(CommerceManualOrder.status == status)
-    return [manual_order_payload(row, db, include_admin=True) for row in db.scalars(query).all()]
+    rows = db.scalars(query).all()
+    _, quotes = coupon.manual_quotes(db, rows)
+    return [manual_order_payload(row, db, include_admin=True, quotes=quotes) for row in rows]
 
 
 def user_manual_orders(db, user):
@@ -743,7 +780,8 @@ def user_manual_orders(db, user):
         .where(CommerceManualOrder.user_id == user.id)
         .order_by(CommerceManualOrder.id.desc())
     ).all()
-    return [manual_order_payload(row, db) for row in rows]
+    _, quotes = coupon.manual_quotes(db, rows)
+    return [manual_order_payload(row, db, quotes=quotes) for row in rows]
 
 
 def manual_finance_summary(db):

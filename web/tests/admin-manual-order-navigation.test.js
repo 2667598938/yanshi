@@ -142,3 +142,31 @@ it('切换订单丢弃上笔确认，迟到的待核结果不能写入下一笔'
   expect(view.get('.actions .danger').text()).toBe('核对会员退款')
   expect(adminCommerceApi.transitionManual).toHaveBeenCalledTimes(1)
 })
+
+it('优惠失效时不误报收款成功；确认后归属待核不允许发放', async () => {
+  adminCommerceApi.manualOrder.mockResolvedValueOnce({
+    ...orders[0],
+    status: 'awaiting_review',
+    discount_cents: 380,
+  })
+  adminCommerceApi.transitionManual.mockRejectedValueOnce(
+    Object.assign(new Error('待核'), { code: 40977, data: { discount_review: '待核' } }),
+  )
+  const router = await open(base + '/A')
+  await view.get('.actions .primary').trigger('click')
+  await flushPromises()
+  expect(view.get('[role=alert]').text()).toContain('不要重复收款')
+  expect(view.find('.actions .primary').exists()).toBe(false)
+  expect(view.get('.detail-head em').text()).toBe('待审核')
+  adminCommerceApi.manualOrder.mockResolvedValueOnce({
+    ...orders[1],
+    status: 'confirmed',
+    discount_cents: 380,
+    discount_review: '待核',
+  })
+  await router.push(base + '/B')
+  await flushPromises()
+  expect(view.get('[role=alert]').text()).toContain('优惠待核')
+  expect(view.find('.actions button').exists()).toBe(false)
+  expect(adminCommerceApi.transitionManual).toHaveBeenCalledTimes(1)
+})

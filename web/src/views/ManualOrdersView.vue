@@ -74,7 +74,10 @@ onBeforeUnmount(() => {
         >
           <div class="oi-head">
             <span class="mono">{{ item.order_no }}</span>
-            <em :class="item.status">{{ STATUS[item.status] || item.status }}</em>
+            <em :class="item.status"
+              >{{ STATUS[item.status] || item.status
+              }}{{ item.discount_review ? ' · 优惠待核' : '' }}</em
+            >
           </div>
           <div class="oi-title">{{ item.product.title }}</div>
           <div class="oi-foot">

@@ -151,3 +151,41 @@ it('没有可用官方联系时区分咨询、历史凭证和新转账', async (
   expect(commerceApi.submitManualProof).not.toHaveBeenCalled()
   w.unmount()
 })
+
+it('过期报价不再引导转账，但允许补交旧凭证', async () => {
+  commerceApi.manualOrder.mockResolvedValue({
+    ...row('one', 'awaiting_contact'),
+    discount_review: '优惠待核，请勿重复付款',
+    contacts: [{ name: '官方', channel: 'email', account: 'test@example.invalid', active: true }],
+  })
+  const w = mount(Detail)
+  await flushPromises()
+  expect(w.get('[role=alert]').text()).toContain('请勿重复付款')
+  expect(w.text()).not.toContain('再转账')
+  expect(w.text()).not.toContain('标记待付款')
+  expect(w.text()).toContain('补交已有凭证')
+  expect(w.find('input[type=file]').exists()).toBe(true)
+  expect(commerceApi.markManualContacted).not.toHaveBeenCalled()
+  w.unmount()
+})
+it('在页面停留超过锁定时间，隐藏付款提示，不自动提交', async () => {
+  vi.useFakeTimers()
+  try {
+    commerceApi.manualOrder.mockResolvedValue({
+      ...row('one', 'awaiting_contact'),
+      discount_locked_until: new Date(Date.now() + 2500).toISOString(),
+      contacts: [{ name: '官方', channel: 'email', account: 'test@example.invalid', active: true }],
+    })
+    const w = mount(Detail)
+    await flushPromises()
+    expect(w.text()).toContain('再转账')
+    await vi.advanceTimersByTimeAsync(2501)
+    expect(w.text()).not.toContain('再转账')
+    expect(w.get('[role=alert]').text()).toContain('优惠报价到期')
+    expect(w.find('input[type=file]').exists()).toBe(true)
+    expect(commerceApi.markManualContacted).not.toHaveBeenCalled()
+    w.unmount()
+  } finally {
+    vi.useRealTimers()
+  }
+})

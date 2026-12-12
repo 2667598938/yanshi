@@ -124,7 +124,12 @@ async function act(action) {
     toast('操作成功')
     await load()
   } catch (e) {
-    if (action === 'refund' && e.code === 40976 && e.data?.membership_refund_review) {
+    if (e.code === 40977 && e.data?.discount_review) {
+      if (request === detailRequest && selected.value?.order_no === orderNo) {
+        selected.value = { ...selected.value, discount_review: e.data.discount_review }
+      }
+      await load()
+    } else if (action === 'refund' && e.code === 40976 && e.data?.membership_refund_review) {
       if (request === detailRequest && selected.value?.order_no === orderNo) {
         selected.value = {
           ...selected.value,
@@ -200,7 +205,14 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           <div class="r1">
             <span class="mono">{{ item.order_no }}</span>
             <em :class="item.status"
-              >{{ STATUS[item.status] }}{{ item.membership_refund_review ? ' · 退款待核' : '' }}</em
+              >{{ STATUS[item.status]
+              }}{{
+                item.membership_refund_review
+                  ? ' · 退款待核'
+                  : item.discount_review
+                    ? ' · 优惠待核'
+                    : ''
+              }}</em
             >
           </div>
           <div class="r2">
@@ -249,6 +261,15 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           maxlength="500"
           placeholder="审核备注（驳回/关闭时建议填写原因）"
         />
+        <p v-if="selected.discount_review" class="refund-review" role="alert">
+          优惠待核：请核对原单、收款时间和优惠券归属。不要重复收款或直接按旧报价发放。原有凭证仍可查看。
+        </p>
+        <p v-else-if="selected.discount_locked_until" class="refund-review">
+          优惠报价保留至
+          {{
+            new Date(selected.discount_locked_until).toLocaleString()
+          }}（本地时间）。确认收款后继续为本单保留，发放权益时核销。
+        </p>
         <p v-if="selected.membership_refund_review" class="refund-review" role="alert">
           {{ selected.membership_refund_review }}
         </p>
@@ -260,6 +281,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         <div class="actions">
           <button
             v-if="
+              !selected.discount_review &&
               ['awaiting_contact', 'awaiting_payment', 'awaiting_review'].includes(selected.status)
             "
             class="primary"
@@ -269,7 +291,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             确认已收款
           </button>
           <button
-            v-if="selected.status === 'confirmed'"
+            v-if="selected.status === 'confirmed' && !selected.discount_review"
             class="primary"
             :disabled="busy"
             @click="act('fulfill')"
@@ -277,7 +299,10 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             开通/发放
           </button>
           <button
-            v-if="['awaiting_review', 'confirmed'].includes(selected.status)"
+            v-if="
+              ['awaiting_review', 'confirmed'].includes(selected.status) &&
+              !(selected.status === 'confirmed' && selected.discount_cents)
+            "
             class="ghost"
             :disabled="busy"
             @click="act('reject')"
@@ -285,7 +310,10 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             驳回
           </button>
           <button
-            v-if="!['fulfilled', 'refunded', 'closed'].includes(selected.status)"
+            v-if="
+              !['fulfilled', 'refunded', 'closed'].includes(selected.status) &&
+              !(selected.status === 'confirmed' && selected.discount_cents)
+            "
             class="ghost"
             :disabled="busy"
             @click="act('close')"

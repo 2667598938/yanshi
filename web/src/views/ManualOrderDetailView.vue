@@ -31,9 +31,39 @@ const STATUS = {
   refunding: '退款处理中',
   refunded: '已退款',
 }
+// Hide payment instructions locally at the quote boundary, even with the
+// page left open. Only the server can approve a discount.
+const elapsed = ref(false)
+let quoteTimer
+function clearQuoteTimer() {
+  clearTimeout(quoteTimer)
+}
+watch(
+  order,
+  (row) => {
+    clearQuoteTimer()
+    elapsed.value = false
+    if (!row?.discount_locked_until) return
+    const remaining = Date.parse(row.discount_locked_until) - Date.now()
+    if (!(remaining > 0)) elapsed.value = true
+    else
+      quoteTimer = setTimeout(() => {
+        elapsed.value = true
+      }, remaining)
+  },
+  { flush: 'sync' },
+)
+onBeforeUnmount(clearQuoteTimer)
+const discountReview = computed(
+  () =>
+    order.value?.discount_review ||
+    (elapsed.value
+      ? '优惠报价到期，请勿转账或重复付款。已有付款凭证可以补交，联系官方客服核对原单。'
+      : ''),
+)
 // Use only the contacts supplied for this order, never an unrelated placement.
 const orderContacts = computed(() =>
-  (order.value?.contacts || []).filter(
+  (discountReview.value ? [] : order.value?.contacts || []).filter(
     (item) =>
       item &&
       item.active !== false &&
@@ -42,7 +72,9 @@ const orderContacts = computed(() =>
           (item.channel !== 'custom' || /^https?:\/\//i.test(item.account.trim())))),
   ),
 )
-const canMarkContacted = computed(() => order.value?.status === 'awaiting_contact')
+const canMarkContacted = computed(
+  () => !discountReview.value && order.value?.status === 'awaiting_contact',
+)
 const canSubmit = computed(
   () => order.value && ['awaiting_contact', 'awaiting_payment'].includes(order.value.status),
 )
@@ -120,7 +152,11 @@ async function action(call, message) {
     toast(message)
     if (!canSubmit.value) clearProof()
   } catch (e) {
-    if (token === generation) toast(e.message)
+    if (token !== generation) return
+    if (e.code === 40977 && e.data?.discount_review) {
+      order.value = { ...order.value, discount_review: e.data.discount_review, contacts: [] }
+    }
+    toast(e.message)
   } finally {
     if (generation === token) busy.value = false
   }
@@ -205,7 +241,14 @@ onBeforeUnmount(() => {
           <div v-if="order.review_note" class="row">
             <span class="label">管理员备注</span><span>{{ order.review_note }}</span>
           </div>
-          <p v-if="canSubmit && orderContacts.length" class="hint">
+          <p v-if="!discountReview && order.discount_locked_until" class="hint">
+            报价保留至
+            {{
+              new Date(order.discount_locked_until).toLocaleString()
+            }}（本地时间），以管理员确认收款的时间为准。提交凭证不会延长报价。
+          </p>
+          <p v-if="discountReview" class="hint" role="alert">{{ discountReview }}</p>
+          <p v-else-if="canSubmit && orderContacts.length" class="hint">
             人工购买不会自动扣款。请通过下方官方联系方式联系管理员，确认付款方式后再转账；
             管理员确认实际收款后才会开通。付款截图仅作审核材料。
           </p>
@@ -318,7 +361,7 @@ onBeforeUnmount(() => {
           <button class="ghost" :disabled="busy" @click="cancelOrder">取消这笔人工订单</button>
         </div>
 
-        <div v-if="order.status === 'awaiting_review'" class="wait-card">
+        <div v-if="!discountReview && order.status === 'awaiting_review'" class="wait-card">
           <Clock3 :size="18" />已提交，等待管理员确认实际收款。
         </div>
       </template>
