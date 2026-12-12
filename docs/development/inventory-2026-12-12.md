@@ -2,7 +2,7 @@
 
 [开发导航](README.md) · [开发顺序](next.md) · [分支明细 CSV](branches-2026-12-12.csv) · [逐文件 CSV](pr-paths-2026-12-12.csv)
 
-本次补查见 [34 个待复核分支](review-2026-12-12.md)、[全站改版与 AI 集成检查](integration-2026-12-12.md)和 [Unbound 历史资料](../history/unbound.md)。下方统计仍对应整理分支建立前的固定版本。
+本次补查见 [34 个待复核分支](review-2026-12-12.md)、[全站改版与 AI 集成检查](integration-2026-12-12.md)和 [Unbound 历史资料](../history/unbound.md)。下方统计仍对应整理分支建立前的固定版本。新增 #235 和 #236 后的差异见[累计修复接入检查](recovery-2026-12-12.md)。
 
 盘点固定在整理分支建立前的 [main · 89aee4c7](https://github.com/2667598938/yanshi/commit/89aee4c75d0fcfc61aec987359e27d28b3112d67)。[PR #229](https://github.com/2667598938/yanshi/pull/229) 已合入。该提交的前端、后端、容器、队列检查及镜像构建通过，部署作业跳过。服务器运行版本需另查。
 

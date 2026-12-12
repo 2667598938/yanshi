@@ -4,7 +4,7 @@
 
 当前任务以[中央队列](FOUR-CODEX-QUEUE.json)的 single_writer 为准，候选及运行结果从[交接记录](HANDOFF-REGISTER.json)和 GitHub 的实际提交复核。开发从最新 main 建立独立分支，遵循[串行协议](../COLLABORATION-PROTOCOL.md#当前协作模式)与[集成决策](../../adr/0001-backlog-merge-policy.md)。
 
-[仓库盘点](../../development/inventory-2026-12-12.md)记录 #229 合入后的状态。[后续开发建议](../../development/next.md)从 #234 旧券结算和 #197 游客记录开始。接手前刷新分支、Issue 和 CI，按适用授权核对依赖。建议顺序不代表已领取或验收。
+[仓库盘点](../../development/inventory-2026-12-12.md)记录 #229 合入后的状态。[累计修复检查](../../development/recovery-2026-12-12.md)记录 #236 的候选行为和三条迁移。[后续开发建议](../../development/next.md)从 #234 旧券结算和 #197 游客记录开始。接手前刷新分支、Issue 和 CI，按适用授权核对依赖。建议顺序不代表已领取或验收。
 
 ## 2026-12-08 领取快照（历史）
 

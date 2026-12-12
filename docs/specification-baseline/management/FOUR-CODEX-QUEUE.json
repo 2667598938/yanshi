@@ -16,9 +16,9 @@
     "target_branch": "chore/yanshi-repository-organization-20261212",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "code_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "current_action": "复核 #235 最新候选的分支明细、迁移分叉、后台手册与故障回放，待独立审查。",
+    "current_action": "复核 #235 与 #236 的文档合并、迁移分叉及缺陷回放，独立审查以最新候选为准。",
     "next_task_id": null,
-    "next_action": "按 docs/development/next.md 先处理旧券和学习记录。合入第二条迁移前核对 #230 与 #231 的单头升级。",
+    "next_action": "先处理 #234 和 #197，复用 #236 中已有的修复。按 docs/development/next.md 核对三条迁移与 AI 实现。",
     "current_pr": 235
   },
   "branch_evidence": {
@@ -115,9 +115,11 @@
         "CONTRIBUTING.md",
         "docs/",
         "tools/check_docs.py",
-        "tools/test_codex_docs.py"
+        "tools/test_codex_docs.py",
+        "tools/check_integration.py",
+        "tools/test_codex_integration.py"
       ],
-      "next_action": "从 #235 获取最新候选 SHA 与 CI，核实迁移和冲突清单，独立审查按最新 SHA 记录。"
+      "next_action": "回读 #235 最新候选与 CI，独立复核整理范围。#236 单独审查，复查旧券、游客记录与组合迁移。"
     },
     {
       "id": "4C-GOV-001",

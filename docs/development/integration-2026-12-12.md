@@ -4,6 +4,8 @@
 
 2026-12-12 对照 [main · 89aee4c7](https://github.com/2667598938/yanshi/commit/89aee4c75d0fcfc61aec987359e27d28b3112d67)、[#230 · 82329dec](https://github.com/2667598938/yanshi/commit/82329decb6ee7ae238042fa256ab4f87926cc8eb)、[#231 · e213deff](https://github.com/2667598938/yanshi/commit/e213deff30a1def3612bed34a6605f02fb3816a1) 与 [#232 · 740a93f6](https://github.com/2667598938/yanshi/commit/740a93f65554d3aea78f3887fbdc5ba7150bc407)。以下只在隔离目录比对文件和迁移图，未合并分支或更改数据库。
 
+> 本页记录 #236 出现之前的结果。接入累计修复时请同时看[三个迁移头与五组升级试验](recovery-2026-12-12.md#三个迁移头如何处理)，以及[同名改动与冲突清单](recovery-paths-2026-12-12.csv)。
+
 ## 先处理迁移分叉
 
 **直接同时带入 #230 和 #231 的两份新增迁移，现有单头升级命令将无法选择目标。** [邀请码提示脱敏](https://github.com/2667598938/yanshi/blob/82329decb6ee7ae238042fa256ab4f87926cc8eb/server/alembic/versions/f7a1c9e2b3d4_invite_hint_masking.py)和 [AI 会话分支](https://github.com/2667598938/yanshi/blob/e213deff30a1def3612bed34a6605f02fb3816a1/server/alembic/versions/51db6b2c73a8_ai_conversation_branches.py) 都声明 `down_revision = "e3f4a5b6c7d8"`，它们改动不同文件，普通文本合并不会提示这处问题。

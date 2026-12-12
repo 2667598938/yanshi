@@ -67,6 +67,7 @@ class InventorySnapshotTests(unittest.TestCase):
 
         cls.branches = rows("branches")
         cls.paths = rows("pr-paths")
+        cls.recovery = rows("recovery-paths")
 
     def test_branch_targets_and_review_entries(self):
         review = (self.folder / "review-2026-12-12.md").read_text(encoding="utf-8")
@@ -119,6 +120,38 @@ class InventorySnapshotTests(unittest.TestCase):
                     self.assertEqual(target, "docs/operations/" + path.split("/")[-1])
                     self.assertTrue((ROOT / target).is_file())
         self.assertEqual((len(seen), len(main)), (713, 430))
+
+    def test_recovery_snapshot_and_overlap_with_prior_prs(self):
+        known = {}
+        for row in self.paths:
+            known.setdefault(row["path"], {})[row["pr"]] = row["main_blob"]
+        seen, conflicts = set(), Counter()
+        overlapping = unique_conflicts = 0
+        for row in self.recovery:
+            path, before, after = row["path"], row["main_blob"], row["pr_236_blob"]
+            with self.subTest(path=path):
+                self.assertNotIn(path, seen)
+                seen.add(path)
+                self.assertRegex(after, r"^[0-9a-f]{40}$")
+                self.assertNotEqual(before, after)
+                if before:
+                    self.assertRegex(before, r"^[0-9a-f]{40}$")
+                self.assertEqual(row["change"], "modified" if before else "added")
+                prior = known.get(path, {})
+                self.assertEqual(row["other_prs"].split(), sorted(prior))
+                self.assertTrue(all(oid == before for oid in prior.values()))
+                overlapping += bool(prior)
+                affected = row["conflicts_with"].split()
+                self.assertEqual(affected, sorted(set(affected) & prior.keys()))
+                conflicts.update(affected)
+                unique_conflicts += bool(affected)
+                target = row["path_after_organization"]
+                if target:
+                    self.assertEqual(target, path.replace("docs/", "docs/operations/", 1))
+                    self.assertTrue((ROOT / target).is_file())
+        self.assertEqual((len(seen), overlapping, unique_conflicts), (265, 98, 60))
+        self.assertEqual(conflicts, {"228": 11, "230": 55, "231": 3, "232": 7})
+        self.assertEqual(sum(bool(row["path_after_organization"]) for row in self.recovery), 3)
 
     def test_three_way_results(self):
         counts = Counter()

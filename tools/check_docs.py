@@ -43,7 +43,7 @@ def local_links(source: str):
                 yield number, unquote(url.path)
 
 
-def check(files: set[str], documents: dict[str, str]):
+def check(files: set[str], documents: dict[str, str], *, require_archive_index=True):
     targets = files | {str(d) for f in files for d in PurePosixPath(f).parents}
     errors = []
     count = 0
@@ -61,8 +61,9 @@ def check(files: set[str], documents: dict[str, str]):
                 errors.append(f"{page}:{line}: missing {path} (resolved to {target})")
             links.add(target)
 
-    for target in sorted(remapped - outbound.get(ARCHIVE_INDEX, set())):
-        errors.append(f"{ARCHIVE_INDEX}: missing original package link to {target}")
+    if require_archive_index:
+        for target in sorted(remapped - outbound.get(ARCHIVE_INDEX, set())):
+            errors.append(f"{ARCHIVE_INDEX}: missing original package link to {target}")
     for folder in SECTIONS:
         index = f"{folder}/README.md"
         pages = {

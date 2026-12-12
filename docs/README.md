@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 在本机启动项目 | [安装与启动](development/local.md) | [前端](../web/README.md) · [后端](../server/README.md) · [CI 实际命令](../.github/workflows/ci.yml) |
 | 选择下一项工作 | [开发导航](development/README.md) · [开发顺序](development/next.md) | [缺陷回放](development/regression-2026-12-12.md) · [提交约定](../CONTRIBUTING.md) |
-| 整合在途分支 | [分支及 PR 盘点](development/inventory-2026-12-12.md) | [全站与 AI 集成检查](development/integration-2026-12-12.md) · [设计与验收资料](history/unbound.md) |
+| 整合在途分支 | [累计修复接入检查](development/recovery-2026-12-12.md) · [原始盘点](development/inventory-2026-12-12.md) | [全站与 AI 集成检查](development/integration-2026-12-12.md) · [设计与验收资料](history/unbound.md) |
 | 修改业务 | [代码入口](development/modules.md) | [产品规则](product/README.md) · [功能验收清单](acceptance-checklist.md) |
 | 查产品决策与合同 | [工程索引](specification-baseline/ENGINEERING-INDEX.md) | [决策记录](specification-baseline/spec/16-decision-log.md) · [交付矩阵](specification-baseline/management/DELIVERY-CROSSWALK.md) |
 | 接手任务或复核 | [开发入口](../AGENTS.md) | [单执行者协议](specification-baseline/COLLABORATION-PROTOCOL.md#当前协作模式) · [领取合同](specification-baseline/management/NEXT-TASK.md) · [交接记录](specification-baseline/management/HANDOFF-REGISTER.json) |

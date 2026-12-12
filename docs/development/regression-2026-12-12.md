@@ -2,6 +2,8 @@
 
 [开发导航](README.md) · [开发顺序](next.md) · [全站和 AI 集成](integration-2026-12-12.md)
 
+**新增证据见[累计修复候选复测](#累计修复候选复测)。** 下方主线结果与后续分支结果按提交分开记录。
+
 2026-12-12 在 [主线 89aee4c7](https://github.com/2667598938/yanshi/commit/89aee4c75d0fcfc61aec987359e27d28b3112d67) 做隔离复核。以下按实际验证层次交接。只使用临时 SQLite 和内存中的合成数据，未访问生产账号和支付渠道。
 
 ## 旧券与人工订单
@@ -41,3 +43,47 @@ Node.js 22.17.0 使用 VM 模块载入主线源码。用内存存储、简化的
 在 [#230 固定候选](https://github.com/2667598938/yanshi/tree/82329decb6ee7ae238042fa256ab4f87926cc8eb) 回读相关源码后，仍能看到缺比例的 500 分支、游客失败后写完成标记、启动刷新清理 429 和错题先保存再入队的顺序。后台人工订单页的改动以样式为主。该判断只涉及这些位置，未在该候选运行上述测试。
 
 旧交接的 `ee662df` 尚未定位到可复核的 Git 对象。接手时按行为逐项验证，保留已有可用修复和原始证据。
+
+## 累计修复候选复测
+
+本节只对应 [#236 · 9a89aa82](https://github.com/2667598938/yanshi/commit/9a89aa829fca8bf29982ea04f6562b4abd1bd34e)。该分支仍为草稿。上面的主线复现保留作对照。[文件重叠与迁移检查](recovery-2026-12-12.md)单列。
+
+### 已有候选修复
+
+| 复查对象 | 已有改动 | 集成后要再查 |
+| --- | --- | --- |
+| [启动限流](https://github.com/2667598938/yanshi/commit/0ba3137147c4628ffa1c9a23137c329bcef93594) | 429 保留缓存身份，可重试。401 和 403 清理身份 | 换号后迟到的刷新响应和离线重启 |
+| [旧错题](https://github.com/2667598938/yanshi/commit/80bbe56ec6856ac97c1052980899922522698f37) | 在写事务中重读、改日期和入队。失败可回滚，重新打开只入队一次 | 更早版本已转换日期却丢失队列的记录，需对照云端版本 |
+| [后台人工订单](https://github.com/2667598938/yanshi/commit/9a89aa829fca8bf29982ea04f6562b4abd1bd34e) | 订单号和筛选进入地址，刷新、前进、后退及延迟响应有回归 | 无权限、不存在的订单和跨账号访问 |
+
+从候选归档单独安装锁定依赖。Node 24.24.0 下两份 Node 测试共 5 项通过，以下 7 个 Vitest 文件共 29 项通过。在 Python 3.12 下，以下 5 个后端文件共 16 项通过。测试中的双标签用例覆盖第二次启动和清除过期快照，未覆盖旧标签随后写回。
+
+```bash
+cd web
+npm exec -- vitest run --maxWorkers=3 tests/auth-restore.test.js tests/auth-switch.test.js tests/sync.test.js tests/mistake-legacy-outbox-roundtrip.test.js tests/admin-manual-order-navigation.test.js tests/guest-timer-two-tabs.test.js tests/ai-demo.test.js
+cd ../server
+python -m pytest -q app/tests/test_order_coupons.py app/tests/test_room_transfer_candidate.py app/tests/test_room_transfer_readback.py app/tests/test_ai_history_forks.py app/tests/test_migration_consistency.py
+```
+
+### 仍能复现的旧券问题
+
+用 [旧版 b45d4146](https://github.com/2667598938/yanshi/commit/b45d41461066a55b39070834ddd1bcc3e39f40c5) 通过 FastAPI 测试客户端在独立 SQLite 发行两张折扣券并由合成会员领取。另建人工、沙箱各一笔无券订单。升级到 #236 时沿用同一组临时测试密钥，执行 Alembic 升级、模型差异与外键检查，随后用原账号重新登录。
+
+| 数据 | 人工订单 | 沙箱订单 |
+| --- | --- | --- |
+| 原无券订单 | 应付 1,900 分，抵扣 0 | 应付 1,900 分，抵扣 0 |
+| 旧券 `days=1`、`units=1`，缺 `percent_off` | HTTP 500，业务码 50001 | HTTP 500，业务码 50001 |
+| 旧券 `percent_off=20` | 应付 1,520 分，抵扣 380 分 | 应付 1,520 分，抵扣 380 分 |
+
+失败请求前后订单总数不变，缺比例的券始终显示 `active`。正常折扣券在每次取消后恢复 `active`，两类账本和支付记录均为零行。未调用商户。[#234](https://github.com/2667598938/yanshi/issues/234) 仍需同时覆盖券列表、人工和在线下单。
+
+### 仍能复现的游客问题
+
+在本机 Vite 页面通过应用的 Pinia store 和原生 IndexedDB 回放 [#197](https://github.com/2667598938/yanshi/issues/197)，Chromium 158.0.8127.0，每组使用独立浏览器上下文。仅验证存储和状态逻辑，没有改动路由。
+
+| 步骤 | 观察结果 |
+| --- | --- |
+| A 启动，B 打开并恢复同一 ID。A 结束第一轮并启动第二轮，确认共享快照已切到新 ID。B 暂停旧计时，关闭 A 后重开 | 恢复了第一轮的旧 ID，第二轮被覆盖。数据库中已有一条第一轮记录，待同步队列为空 |
+| A 启动后直接关闭，B 恢复并结束 | 保持原 ID，保存一条记录，待同步队列为空 |
+| 本机旧数据放一条 900 秒记录，仅在首次写入 `sessions` 时中止原生事务，重新打开两次 | 第一次报 `BulkError`，完成标记已为 1。三轮均导入零条，源记录仍在 |
+| 同一旧记录，无故障，重复打开两次 | 三轮始终只有一条 900 秒记录。两组的待同步队列均为空 |
