@@ -810,11 +810,24 @@ function stopGeneration() {
   cancelRun(run)
 }
 
+// Local reading and the server run have separate outcomes; never infer provider billing.
+const lastWalletStop = ref(null)
+function walletStopState(runId) {
+  return runId && lastWalletStop.value?.runId === runId ? lastWalletStop.value.state : null
+}
 async function cancelRun({ messageId, runId }) {
   const pending = pendingWallet.value
+  const current = () =>
+    alive && account.isCurrent() && pending?.runId === runId &&
+    pendingWallet.value?.runId === runId &&
+    pendingWallet.value.request.requestId === pending.request.requestId
+  if (current()) lastWalletStop.value = { runId, state: 'unconfirmed' }
   try {
     const result = await aiPlatform.cancel(messageId, runId)
-    if (account.isCurrent() && result?.state === 'canceled' && pending?.runId === runId) {
+    if (!current() || result?.run_id !== runId || result.message_id !== messageId) return
+    if (result.state === 'interrupted' || result.state === 'canceled')
+      lastWalletStop.value = { runId, state: result.state }
+    if (result.state === 'canceled') {
       await clearPendingWallet(pending.request)
     }
   } catch {
@@ -2147,7 +2160,11 @@ async function importTasks() {
                   m.truncated
                     ? '回复已达到模型输出上限'
                     : m.aborted
-                      ? '已停止生成'
+                      ? walletStopState(m.runId) === 'interrupted'
+                        ? '已停止接收，服务端已记录中断'
+                        : walletStopState(m.runId) === 'unconfirmed'
+                          ? '已停止接收，服务端状态未确认'
+                          : '已停止生成'
                       : '回复中断，可重试'
                 }}</strong>
                 <span v-if="m.error" class="retry-state-detail">{{ m.error }}</span>
@@ -2355,7 +2372,11 @@ async function importTasks() {
             walletRecovering
               ? '正在恢复上一条请求…'
               : walletRecoveryError ||
-                (pendingWallet.stopRequested
+                (walletStopState(pendingWallet.runId) === 'interrupted'
+                  ? '服务端已记录中断，可核对本次请求记录'
+                  : walletStopState(pendingWallet.runId) === 'unconfirmed'
+                    ? '已停止接收，服务端状态未确认'
+                    : pendingWallet.stopRequested
                   ? '已停止生成，服务端状态未确认'
                   : '上一条请求的结果还未确认')
           }}</span>

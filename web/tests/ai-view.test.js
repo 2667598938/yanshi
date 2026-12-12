@@ -2554,3 +2554,34 @@ it('专心阅读是可逆的视图状态，保留草稿且不跨对话继承', a
   expect(wrapper.get('.reading-toggle').attributes('aria-pressed')).toBe('false')
   expect(aiApi.chatStream).not.toHaveBeenCalled()
 })
+
+it.each(['interrupted', 'mismatch', 'rejected'])(
+  '停止时区分本机接收与同一次服务端回执：%s',
+  async (kind) => {
+    isolatedCatalog()
+    aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent, { signal }) => {
+      onEvent({ type: 'status', message_id: 72, run_id: 'synthetic-run' })
+      onEvent({ type: 'delta', text: '保留合成部分回复' })
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    })
+    if (kind === 'rejected') aiPlatform.cancel.mockRejectedValueOnce(new Error('离线'))
+    else
+      aiPlatform.cancel.mockResolvedValueOnce({
+        state: 'interrupted',
+        run_id: kind === 'mismatch' ? 'different-run' : 'synthetic-run',
+        message_id: 72,
+      })
+    await render({ consent: false })
+    await wrapper.get('.composer textarea').setValue('请回答合成问题')
+    await wrapper.get('.send-btn').trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('.answer').text()).toBe('保留合成部分回复▍'))
+    await wrapper.get('.send-btn.stop').trigger('click')
+    await vi.waitFor(() => {
+      const label = kind === 'interrupted' ? '服务端已记录中断' : '服务端状态未确认'
+      expect(wrapper.get('.retry-row').text()).toContain(label)
+      expect(wrapper.get('.wallet-recovery').text()).toContain(label)
+    })
+    expect(wrapper.get('.answer').text()).toBe('保留合成部分回复')
+    expect(aiPlatform.chatStream).toHaveBeenCalledTimes(1)
+  },
+)
