@@ -210,7 +210,7 @@ onBeforeUnmount(() => {
             管理员确认实际收款后才会开通。付款截图仅作审核材料。
           </p>
           <p v-else-if="canSubmit" class="hint">
-            当前未配置可用官方联系方式，请不要转账；可联系客服核实订单。
+            当前未配置可用官方联系方式，请不要转账。客服工单仅用于咨询这笔订单，不是付款渠道。
           </p>
           <p v-else-if="order.status === 'confirmed'" class="hint">
             管理员已确认收款，正在等待发放权益。无需再次付款。
@@ -245,15 +245,15 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="canMarkContacted" class="card contact-card">
-          <p class="hint">已联系管理员并确认付款方式后，可标记为待付款，再上传付款凭证。</p>
+          <p class="hint">{{ orderContacts.length ? '已联系管理员并确认付款方式后，可标记为待付款，再上传付款凭证。' : '只有此前已通过官方渠道联系并核实过本单，才使用下方标记；尚未联系请保持当前状态。' }}</p>
           <button class="ghost" :disabled="busy" @click="markContacted">
-            我已联系管理员，标记待付款
+            {{ orderContacts.length ? '我已联系管理员，标记待付款' : '我此前已核实联系，仅更新联系状态' }}
           </button>
         </div>
 
         <div v-if="canSubmit" class="card">
           <div class="section-title"><Upload :size="17" />提交付款凭证</div>
-          <p class="hint">上传转账截图并填写说明；提交后进入待审核，不会自动开通。</p>
+          <p class="hint">{{ orderContacts.length ? '上传转账截图并填写说明；提交后进入待审核，不会自动开通。' : '仅供此前已付款的订单补交已有凭证；没有付款请不要操作。提交凭证不会自动开通。' }}</p>
           <div class="proof-grid">
             <div v-for="(src, i) in proofPreview" :key="src" class="proof-item">
               <img :src="src" alt="付款凭证" />

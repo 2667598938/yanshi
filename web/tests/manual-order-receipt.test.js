@@ -136,3 +136,18 @@ it.each([
     w.unmount()
   },
 )
+
+it('没有可用官方联系时区分咨询、历史凭证和新转账', async () => {
+  commerceApi.manualOrder.mockResolvedValue(row('one', 'awaiting_contact'))
+  const w = mount(Detail)
+  await flushPromises()
+  expect(w.text()).toContain('客服工单仅用于咨询这笔订单，不是付款渠道')
+  expect(w.text()).toContain('仅供此前已付款的订单补交已有凭证')
+  expect(w.text()).not.toContain('上传转账截图并填写说明')
+  expect(btn(w, '我此前已核实联系，仅更新联系状态')).toBeTruthy()
+  await btn(w, '联系客服').trigger('click')
+  expect(push).toHaveBeenCalledWith('/support')
+  expect(commerceApi.markManualContacted).not.toHaveBeenCalled()
+  expect(commerceApi.submitManualProof).not.toHaveBeenCalled()
+  w.unmount()
+})
