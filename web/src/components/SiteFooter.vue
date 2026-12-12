@@ -9,7 +9,7 @@ const ICP_NUMBER = '豫ICP备2026056816号'
 // 公安联网备案：审核通过后把号码填入 MPS_NUMBER（留空则不显示）
 const MPS_URL = 'https://beian.mps.gov.cn/'
 const MPS_NUMBER = '豫公网安备41162702000343号'
-const policeIcon = `${import.meta.env.BASE_URL}police-beian.png`
+const policeIcon = `${import.meta.env.BASE_URL}police-beian.webp`
 </script>
 
 <template>

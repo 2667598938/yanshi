@@ -207,8 +207,8 @@ def _eligible(db, row, user):
             return False, "仅限新注册用户"
     if row.audience == "user" and user.id not in set(int(x) for x in (row.audience_value or [])):
         return False, "当前账号不在活动范围"
-    if row.audience == "segment" and user.id not in segment_service.resolve_codes(
-        db, row.audience_value
+    if row.audience == "segment" and not segment_service.matches_codes_for_member(
+        db, user, row.audience_value
     ):
         return False, "当前账号不在活动范围"
     condition = (row.config or {}).get("condition") or {}
@@ -727,6 +727,17 @@ def review_claim(db, claim, decision, note, actor_id):
     user = db.get(User, claim.user_id)
     if not user:
         raise ApiError(404, 40401, "用户不存在")
+    # Pending approval is not authority to substitute different reward terms.
+    snapshot = claim.reward_snapshot
+    if (
+        not isinstance(snapshot, dict)
+        or snapshot.get("type") != campaign.reward_type
+        or not isinstance(snapshot.get("value"), dict)
+        or snapshot["value"] != campaign.reward_value
+        or "valid_days" not in snapshot
+        or snapshot["valid_days"] != campaign.reward_valid_days
+    ):
+        raise ApiError(409, 40901, "领取时的奖励与当前配置无法核对，保留待核，未发放。")
     _grant_reward(db, campaign, claim, user)
     claim.status = "granted"
     claim.note = note[:500]

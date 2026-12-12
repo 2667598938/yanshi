@@ -1,3 +1,4 @@
+import credits from './campus-photo-credits.json'
 // 七所梦校配置：校徽、校园雪景、主题色、校训
 // 第二批扩充到十二所：新增 5 所的校徽暂用纹章占位（与北航同款做法）。
 // 原因：4 张 JPG 校徽（南理工/齐大/中南/东南）因 GitHub 连接器只传 UTF-8 文本、
@@ -160,6 +161,24 @@ export const SCHOOLS = [
     assetsPending: true,
   },
 ]
+
+// This preview is opt-in. It is not public-release clearance for these photographs.
+if (import.meta.env.VITE_STAGING_CAMPUS_PHOTOS === '1') {
+  const files = import.meta.glob('../assets/staging-campus/*.jpg', { eager: true, import: 'default' })
+  for (const row of SCHOOLS) {
+    const image = files[`../assets/staging-campus/${row.key}.jpg`]
+    if (image && credits[row.key]) Object.assign(row, { view: image, assetsPending: false, photoCredit: credits[row.key] })
+  }
+}
+
+export function resolveCampusPhotos(row, local = {}) {
+  const uploaded = [...new Set((row.album_keys || []).filter(key => key && key !== row.logo_key && key !== local.logo))]
+  const fallback = !local.assetsPending && local.view && local.view !== local.logo ? [local.view] : []
+  const album = uploaded.length ? uploaded : fallback
+  // The API flag is an inventory hint, not an image. Never show a real-image badge without a usable source.
+  return { album, view: album[0] || local.view || '', hasRealAlbum: uploaded.length > 0,
+    serverAssetsPending: row.assets_pending ?? null, assetsPending: !album.length, photosPending: !album.length }
+}
 
 export const SCHOOL_MAP = Object.fromEntries(SCHOOLS.map((s) => [s.key, s]))
 

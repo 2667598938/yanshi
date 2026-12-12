@@ -118,6 +118,8 @@ with sessions() as db:
 if [[ $needs_seed == yes ]]; then
   compose_run api python -m app.seed --quiet
 fi
+# Existing sites may predate explicit provisioning; seed only this catalog.
+compose_run api python -m app.reward_catalog_seed --apply
 compose up -d --force-recreate --wait --wait-timeout 180 api web
 curl --noproxy 127.0.0.1 --max-time 10 --fail --silent --show-error http://127.0.0.1:18080/health/ready
 for path in /health/version /version.json; do

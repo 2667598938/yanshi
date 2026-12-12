@@ -47,6 +47,8 @@ compose run --rm --no-deps api python -m alembic upgrade head
 if [[ $first_release == true ]]; then
   compose run --rm --no-deps api python -m app.seed --quiet
 fi
+# Existing sites may predate explicit provisioning; seed only this catalog.
+compose run --rm --no-deps api python -m app.reward_catalog_seed --apply
 compose up -d --force-recreate --wait --wait-timeout 120 api web
 curl --fail --silent --show-error http://127.0.0.1:18080/health/ready
 if [[ -f /etc/yanshi/release.env ]]; then

@@ -23,14 +23,14 @@ describe('AiModelPicker', () => {
     {
       id: 'm-1',
       name: 'Yanshi Pro',
-      capabilities: ['text', 'vision', 'tools', 'reasoning'],
+      verified_capabilities: ['text', 'vision', 'tools', 'reasoning'],
       description: '综合答疑与识图分析',
       available: true,
     },
     {
       id: 'm-2',
       name: 'Yanshi Fast',
-      capabilities: ['text'],
+      verified_capabilities: ['text'],
       available: true,
     },
     {
@@ -41,6 +41,23 @@ describe('AiModelPicker', () => {
       unavailable_reason: '未获得使用授权',
     },
   ]
+
+  it('只用明确的验证字段标注能力；仅声明或没有验证信息时不暗示可用', async () => {
+    const models = [
+      { id: 'mixed', name: '混合', capabilities: ['text','vision','tools'], verified_capabilities: ['text'] },
+      { id: 'checked', name: '已验', capabilities: ['text','vision','tools'], verified_capabilities: ['text','vision','tools'] },
+      { id: 'legacy', name: '旧数据', capabilities: ['vision','tools'] },
+    ]
+    const wrapper = mount(AiModelPicker, { props: { models, modelValue: 'mixed', autoOption: false } })
+    expect(wrapper.get('.ai-ctrl-trigger').text()).not.toContain('视觉')
+    await wrapper.get('.ai-ctrl-trigger').trigger('click')
+    const [mixed, verified, legacy] = wrapper.findAll('[role="option"]')
+    expect(mixed.text()).not.toMatch(/图片理解|学习工具/)
+    expect(verified.text()).toContain('图片理解')
+    expect(verified.text()).toContain('学习工具')
+    expect(legacy.text()).toContain('能力待核验')
+    expect(legacy.text()).not.toMatch(/图片理解|学习工具/)
+  })
 
   it('展示当前模型、自动选择、真实能力与清晰选中态', async () => {
     const wrapper = mount(AiModelPicker, {

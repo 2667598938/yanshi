@@ -110,7 +110,7 @@ def _audience_ok(db, row, user):
     if row.audience == "user":
         return user.id in _int_values(row.audience_value)
     if row.audience == "segment":
-        return user.id in segment_service.resolve_codes(db, row.audience_value)
+        return segment_service.matches_codes_for_member(db, user, row.audience_value)
     return True
 
 

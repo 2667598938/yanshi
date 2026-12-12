@@ -3,7 +3,7 @@
 import re
 from datetime import timedelta
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import func, select
 
 from ..errors import ApiError
 from ..models import AIUsageDaily, CommerceManualOrder, SupportTicket, User
@@ -66,34 +66,27 @@ def validate_rules(rules):
     return clean
 
 
-def _facts(db):
+def _facts(db, *, member_id=None):
+    def scoped(query, column):
+        return query if member_id is None else query.where(column == member_id)
+
     now = utcnow()
-    ai_requests = dict(
-        db.execute(
-            select(
-                AIUsageDaily.user_id, func.coalesce(func.sum(AIUsageDaily.requests), 0)
-            ).group_by(AIUsageDaily.user_id)
-        ).all()
+    ai = select(AIUsageDaily.user_id, func.sum(AIUsageDaily.requests)).group_by(AIUsageDaily.user_id)
+    tokens = (
+        select(AIWalletBucket.user_id, func.sum(AIWalletBucket.available - AIWalletBucket.reserved))
+        .where(AIWalletBucket.expires_at > now)
+        .group_by(AIWalletBucket.user_id)
     )
-    token_balance = dict(
-        db.execute(
-            select(
-                AIWalletBucket.user_id,
-                func.coalesce(func.sum(AIWalletBucket.available - AIWalletBucket.reserved), 0),
-            )
-            .where(AIWalletBucket.expires_at > now)
-            .group_by(AIWalletBucket.user_id)
-        ).all()
+    orders = select(CommerceManualOrder.user_id).where(
+        CommerceManualOrder.status.in_(["confirmed", "fulfilled"])
+    ).distinct()
+    tickets = select(SupportTicket.user_id).distinct()
+    return (
+        dict(db.execute(scoped(ai, AIUsageDaily.user_id)).all()),
+        dict(db.execute(scoped(tokens, AIWalletBucket.user_id)).all()),
+        set(db.scalars(scoped(orders, CommerceManualOrder.user_id))),
+        set(db.scalars(scoped(tickets, SupportTicket.user_id))),
     )
-    purchased = set(
-        db.scalars(
-            select(distinct(CommerceManualOrder.user_id)).where(
-                CommerceManualOrder.status.in_(["confirmed", "fulfilled"])
-            )
-        ).all()
-    )
-    supported = set(db.scalars(select(distinct(SupportTicket.user_id))).all())
-    return ai_requests, token_balance, purchased, supported
 
 
 def _vip_state(user, now):
@@ -137,16 +130,22 @@ def _matches(user, rules, facts, now):
     return True
 
 
-def members_for_rules(db, rules, limit=10000):
+MAX_CANDIDATES = 10000
+
+
+def members_for_rules(db, rules, limit=None):
+    limit = MAX_CANDIDATES if limit is None else min(limit, MAX_CANDIDATES)
     clean = validate_rules(rules)
     now = utcnow()
-    facts = _facts(db)
     users = db.scalars(
         select(User)
         .where(User.status == "active", User.role == "member")
         .order_by(User.id)
-        .limit(limit)
+        .limit(limit + 1)
     ).all()
+    if len(users) > limit:
+        raise ApiError(409, 40901, "分群候选人数超过当前核算上限，无法确认完整范围。")
+    facts = _facts(db)
     return [user for user in users if _matches(user, clean, facts, now)]
 
 
@@ -191,12 +190,11 @@ def create_segment(db, body, actor_id):
         enabled=int(body.enabled),
         updated_by=actor_id,
     )
+    count = len(members_for_rules(db, rules)) if row.enabled else 0
     db.add(row)
     db.commit()
     db.refresh(row)
-    return segment_payload(
-        row, len(members_for_rules(db, rules) if row.enabled else 0) if row.enabled else 0
-    )
+    return segment_payload(row, count)
 
 
 def patch_segment(db, row, body, actor_id):
@@ -212,6 +210,8 @@ def patch_segment(db, row, body, actor_id):
             raise ApiError(409, 40901, "分群标识已存在")
     if "rules" in values:
         values["rules"] = validate_rules(values["rules"])
+    count = (len(members_for_rules(db, values.get("rules", row.rules or {})))
+             if values.get("enabled", row.enabled) else 0)
     for key, value in values.items():
         setattr(row, key, value)
     row.version += 1
@@ -219,7 +219,6 @@ def patch_segment(db, row, body, actor_id):
     row.updated_at = utcnow()
     db.commit()
     db.refresh(row)
-    count = len(members_for_rules(db, row.rules or {})) if row.enabled else 0
     return segment_payload(row, count)
 
 
@@ -248,8 +247,25 @@ def resolve_codes(db, codes):
     return found
 
 
+def matches_codes_for_member(db, user, codes):
+    """A member feed evaluates its authenticated user, never an audience sample."""
+    if user.role != "member" or user.status != "active":
+        return False
+    clean = {s.strip().lower() for s in codes or [] if isinstance(s, str) and s.strip()}
+    if not clean:
+        return False
+    rows = db.scalars(
+        select(UserSegment).where(UserSegment.code.in_(clean), UserSegment.enabled.is_(True))
+    ).all()
+    if not rows:
+        return False
+    now = utcnow()
+    facts = _facts(db, member_id=user.id)
+    return any(_matches(user, validate_rules(row.rules or {}), facts, now) for row in rows)
+
+
 def member_profiles(db, row, offset=0, limit=100):
-    users = members_for_rules(db, row.rules or {}, limit=10000)
+    users = members_for_rules(db, row.rules or {})
     total = len(users)
     page = users[offset : offset + limit]
     now = utcnow()

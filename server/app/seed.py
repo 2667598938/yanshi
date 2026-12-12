@@ -6,6 +6,7 @@ from sqlalchemy import select
 from .config import Settings
 from .database import make_database
 from .models import Config, OfficialEvent, School, User
+from .reward_catalog_seed import ensure_default_rewards
 from .services.commerce import seed_products
 from .services.security import hash_password
 from .time import utcnow
@@ -31,6 +32,7 @@ def seed(db, settings: Settings, echo=print):
             )
 
     seed_products(db, settings)
+    ensure_default_rewards(db)
 
     if db.scalar(select(OfficialEvent.id).limit(1)) is None:
         events = [

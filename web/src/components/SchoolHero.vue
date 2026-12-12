@@ -1,9 +1,10 @@
 <script setup>
 import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import CampusPhotoCredit from './CampusPhotoCredit.vue'
 import BlobImage from './BlobImage.vue'
 import { useSchoolsStore } from '../stores/schools'
 import { MapPin, ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { SCHOOL_MAP, SCHOOLS } from '../data/schools'
+import { SCHOOL_MAP, SCHOOLS, resolveCampusPhotos } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
 import { useClockStore } from '../stores/clock'
 import { useTimeNodesStore } from '../stores/timeNodes'
@@ -51,9 +52,7 @@ function mergeSchools(rows) {
       name: row.name,
       short: row.short,
       logo: row.logo_key || local.logo,
-      view: row.album_keys?.[0] || local.view,
-      album: row.album_keys?.length ? row.album_keys : local.assetsPending ? [] : [local.view],
-      hasRealAlbum: Boolean(row.album_keys?.length),
+      ...resolveCampusPhotos(row, local),
     }
   })
 }
@@ -489,6 +488,7 @@ async function selectDreamSchool(key) {
       </div>
     </div>
     <div v-if="banner" ref="bannerActions" class="campus-actions-below"></div>
+    <CampusPhotoCredit :source="shownPhoto?.source" />
   </div>
 </template>
 

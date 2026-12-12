@@ -11,6 +11,7 @@ import {
   Quote,
   X,
 } from 'lucide-vue-next'
+import CampusPhotoCredit from './CampusPhotoCredit.vue'
 import BlobImage from './BlobImage.vue'
 
 const props = defineProps({
@@ -222,6 +223,7 @@ function cancel(event) {
           照片暂时无法读取
           <button type="button" @click="retry">重试</button>
         </div>
+        <CampusPhotoCredit :source="image" />
         <footer v-if="image">
           <div v-if="count > 1" class="campus-pages">
             <button type="button" aria-label="上一张照片" @click="pick(index - 1)">

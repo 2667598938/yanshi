@@ -275,22 +275,6 @@ def delete_paper(score_id: int, user=Depends(get_current_user), db=Depends(get_d
 
 # ---------------------------------------------------------------- 星光与奖励商店
 
-DEFAULT_REWARDS = [
-    ("看一集喜欢的剧", 50),
-    ("喝一杯奶茶", 80),
-    ("休息半天不学习", 150),
-    ("买一本想要的书", 200),
-    ("吃一顿大餐", 300),
-]
-
-
-def _ensure_default_rewards(db):
-    if db.scalar(select(Reward.id).where(Reward.user_id.is_(None)).limit(1)) is None:
-        for title, cost in DEFAULT_REWARDS:
-            db.add(Reward(user_id=None, title=title, cost=cost))
-        db.flush()
-
-
 def _reward_payload(row):
     return {
         "id": row.id,
@@ -330,15 +314,14 @@ def get_stars(user=Depends(get_current_user), db=Depends(get_db)):
 
 @router.get("/rewards")
 def list_rewards(user=Depends(get_current_user), db=Depends(get_db)):
-    with account_write(db, user.id):
-        _ensure_default_rewards(db)
-        db.commit()
     rows = db.scalars(
         select(Reward)
         .where((Reward.user_id.is_(None)) | (Reward.user_id == user.id))
         .order_by(Reward.user_id.is_not(None), Reward.id)
         .limit(200)
     ).all()
+    if not any(row.user_id is None for row in rows):
+        raise ApiError(503, 50301, "奖励目录尚未准备好，请稍后重试。")
     return ok([_reward_payload(r) for r in rows])
 
 

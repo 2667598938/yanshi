@@ -44,11 +44,9 @@ const triggerEl = ref(null)
 
 const normalizedModels = computed(() =>
   (props.models || []).map((item) => {
-    const rawCaps = Array.isArray(item.capabilities)
-      ? item.capabilities
-      : Array.isArray(item.verified_capabilities)
-        ? item.verified_capabilities
-        : []
+    // Generic picker inputs may contain supplier declarations rather than verified results.
+    const verified = Array.isArray(item.verified_capabilities)
+    const rawCaps = verified ? item.verified_capabilities : []
     const capabilities = [
       ...new Set(
         rawCaps.map((c) => String(c || '').toLowerCase()).filter((c) => CAPABILITY_META[c]),
@@ -60,6 +58,7 @@ const normalizedModels = computed(() =>
       item.available !== false && item.disabled !== true && !reason && !statusBlocked
     return {
       ...item,
+      verified,
       capabilities,
       available,
       unavailableReason: reason || statusBlocked || (!available ? '当前不可用' : ''),
@@ -262,6 +261,8 @@ onBeforeUnmount(() => {
                 {{ CAPABILITY_META[cap].label }}
               </span>
             </div>
+
+            <div v-if="!m.verified" class="ai-model-desc">能力待核验</div>
 
             <div v-if="!m.available" class="ai-model-reason" role="note">
               <AlertCircle :size="12" aria-hidden="true" />

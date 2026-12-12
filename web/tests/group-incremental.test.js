@@ -142,3 +142,20 @@ it('减少动态偏好下文案静态显示', async () => {
   expect(wrapper.get('.bullet').text()).toBe('管理员的寄语')
   window.matchMedia = original
 })
+
+it('离开梦校墙会卸载私人编辑器；新账号没有上一账号未保存的寄语', async () => {
+  const options = { global: { stubs: { teleport: true } } }
+  wrapper = mount(SchoolBullets, options)
+  await flushPromises()
+  await wrapper.get('.bullet-edit').trigger('click')
+  await wrapper.get('.bullet-sheet textarea').setValue('甲未保存的合成寄语')
+  wrapper.unmount()
+  state.auth.user = { id: 2 }
+  state.settings.value.bulletText = '乙自己的既有寄语'
+  wrapper = mount(SchoolBullets, options)
+  await flushPromises()
+  expect(wrapper.find('.bullet-sheet').exists()).toBe(false)
+  await wrapper.get('.bullet-edit').trigger('click')
+  expect(wrapper.get('.bullet-sheet textarea').element.value).toBe('乙自己的既有寄语')
+  expect(state.settings.save).not.toHaveBeenCalled()
+})

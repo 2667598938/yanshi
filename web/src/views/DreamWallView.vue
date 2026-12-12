@@ -6,7 +6,7 @@ import BlobImage from '../components/BlobImage.vue'
 import CampusAlbum from '../components/CampusAlbum.vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, MapPin, ChevronRight, Upload } from 'lucide-vue-next'
-import { SCHOOL_MAP } from '../data/schools'
+import { resolveCampusPhotos, SCHOOL_MAP } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
 import { schoolApi, attachmentApi } from '../api'
 import { localAccountScope } from '../db'
@@ -112,14 +112,6 @@ function merge(rows) {
       motto: '',
       city: '',
     }
-    const uploaded = (row.album_keys || []).filter(
-      (key) => key && key !== row.logo_key && key !== local.logo,
-    )
-    const album = uploaded.length
-      ? uploaded
-      : !local.assetsPending && local.view
-        ? [local.view]
-        : []
     return {
       ...local,
       ...row.info,
@@ -127,9 +119,7 @@ function merge(rows) {
       name: row.name,
       short: row.short,
       logo: row.logo_key || local.logo,
-      view: album[0] || local.view,
-      album,
-      photosPending: album.length === 0,
+      ...resolveCampusPhotos(row, local),
     }
   })
 }
