@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   ChevronRight,
@@ -53,6 +53,7 @@ import { fmtMinutes, todayKey } from '../utils/date'
 import { authApi, publicApi, attachmentApi, messageApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
 import BlobImage from '../components/BlobImage.vue'
+import ClearStudyRecordsDialog from '../components/ClearStudyRecordsDialog.vue'
 import ProfileCard from '../components/ProfileCard.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
 import { useToast } from '../composables/useToast'
@@ -96,6 +97,9 @@ async function toggleBullets() {
 const { toast } = useToast()
 
 const sheetType = ref(null)
+watch([() => route.fullPath, () => auth.user?.id], () => {
+  if (sheetType.value === 'clear') sheetType.value = null
+})
 const nickDraft = ref(app.nickname)
 const signatureDraft = ref('')
 const figureDraft = ref('figure-1')
@@ -112,7 +116,7 @@ const backupInput = ref(null)
 const restorePreview = ref(null)
 const overwriteBackup = ref(false)
 const restoring = ref(false)
-const deleteCloudRecords = ref(false)
+
 const savingSheet = ref(false)
 
 async function readBackup(event) {
@@ -241,7 +245,6 @@ const goals = [
 ]
 
 function open(type) {
-  if (type === 'clear') deleteCloudRecords.value = false
   if (type === 'nickname' || type === 'profile') {
     nickDraft.value = auth.user?.nickname || app.nickname
     signatureDraft.value = auth.user?.signature || ''
@@ -410,7 +413,8 @@ async function reclaimImages() {
   }
 }
 
-async function clearData() {
+async function clearData(deleteCloudRecords) {
+  close()
   await pauseSyncForAccountSwitch()
   try {
     await db.transaction(
@@ -423,7 +427,7 @@ async function clearData() {
       async () => {
         for (const table of ['sessions', 'tasks', 'mistakes']) {
           for (const row of await db[table].toArray()) {
-            if (deleteCloudRecords.value) await enqueueDelete(table, row.id)
+            if (deleteCloudRecords) await enqueueDelete(table, row.id)
             else {
               const pending = await db.outbox.where('recordId').equals(row.id).first()
               const conflict = await db.syncMeta.get(`conflict:${row.id}`)
@@ -434,16 +438,15 @@ async function clearData() {
         await db.syncMeta.delete('pullCursor')
       },
     )
-    if (deleteCloudRecords.value) {
+    if (deleteCloudRecords) {
       timer.current = null
       timer.rest = null
       timer.saveCycle()
       timer.stopTicker()
       localStorage.removeItem(currentKey())
     }
-    close()
     toast(
-      deleteCloudRecords.value
+      deleteCloudRecords
         ? '学习记录已删除，联网后同步删除'
         : '已清除已同步缓存，未同步内容保留',
     )
@@ -822,7 +825,8 @@ function closeAndManageSchools() {
     </div>
 
     <!-- 弹层 -->
-    <div v-if="sheetType" class="mask" @click.self="close">
+    <ClearStudyRecordsDialog v-if="sheetType === 'clear' && category === 'data'" @cancel="close" @confirm="clearData" />
+    <div v-else-if="sheetType && sheetType !== 'clear'" class="mask" @click.self="close">
       <div class="sheet">
         <template v-if="sheetType === 'profile'">
           <div class="sheet-title">编辑资料</div>
@@ -963,20 +967,7 @@ function closeAndManageSchools() {
           <button class="btn btn-ghost btn-block mt8" @click="close">关闭</button>
         </template>
 
-        <template v-else-if="sheetType === 'clear'">
-          <div class="sheet-title">清空本地记录？</div>
-          <div class="sheet-sub">
-            此处只处理本机已有的专注、任务和错题。默认仅清除已同步缓存，未同步记录或冲突记录会保留。
-          </div>
-          <label
-            ><input v-model="deleteCloudRecords" type="checkbox" />
-            同时将这些记录的删除同步到云端，其他设备同步后也会移除。请先备份。</label
-          >
-          <button class="btn btn-danger btn-block" @click="clearData">
-            <Trash2 :size="17" />确认清空
-          </button>
-          <button class="btn btn-ghost btn-block mt8" @click="close">取消</button>
-        </template>
+
       </div>
     </div>
 
