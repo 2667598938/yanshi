@@ -1,16 +1,17 @@
 // @vitest-environment happy-dom
+import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import NoticePopup from '../src/components/NoticePopup.vue'
 import { messageApi, noticeApi } from '../src/api'
 
 import { createMemoryHistory, createRouter } from 'vue-router'
-let router
+let router, authState, eventState
 function mountPopup() {
   return mount(NoticePopup, { attachTo: document.body, global: { plugins: [router] } })
 }
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 7 } }) }))
-vi.mock('../src/stores/liveEvents', () => ({ useLiveEventsStore: () => ({ noticesSeq: 0 }) }))
+vi.mock('../src/stores/auth', () => ({ useAuthStore: () => authState }))
+vi.mock('../src/stores/liveEvents', () => ({ useLiveEventsStore: () => eventState }))
 vi.mock('../src/api', () => ({
   noticeApi: { active: vi.fn() },
   messageApi: { read: vi.fn() },
@@ -40,9 +41,11 @@ afterEach(() => {
 })
 
 beforeEach(async () => {
+  authState=reactive({isLoggedIn:true,user:{id:7,onboarding_state:'done'}})
+  eventState=reactive({noticesSeq:0})
   router = createRouter({
     history: createMemoryHistory(),
-    routes: ['/', '/messages', '/other'].map((path) => ({
+    routes: ['/', '/messages', '/other', '/onboarding'].map((path) => ({
       path,
       component: { render: () => null },
     })),
@@ -148,4 +151,44 @@ it('当前 Markdown 公告继续支持公式，不因加载而标记已读', asy
   await vi.waitFor(() => expect(document.querySelector('.notice-popup-body .katex')).not.toBeNull())
   expect(document.querySelector('.notice-popup-body strong').textContent).toBe('公式')
   expect(messageApi.read).not.toHaveBeenCalled()
+})
+
+it('keeps a forced notice pending during mandatory onboarding, then offers it without a dismiss button', async () => {
+  authState.user.onboarding_state=null
+  await router.push('/onboarding')
+  noticeApi.active.mockResolvedValue([{ ...base, force:true }]); wrapper=mountPopup()
+  await flushPromises()
+  expect(document.querySelector('.notice-popup')).toBeNull()
+  expect(messageApi.read).not.toHaveBeenCalled()
+  authState.user.onboarding_state='skipped'
+  await router.push('/')
+  await flushPromises()
+  expect(document.querySelector('.notice-popup .primary')).not.toBeNull()
+  expect(document.querySelector('.notice-popup-close')).toBeNull()
+  expect(messageApi.read).not.toHaveBeenCalled()
+})
+it('accepts the read acknowledgment for a refreshed copy of the exact same notice version and message', async () => {
+  noticeApi.active.mockImplementation(async()=>[{...base}])
+  let done; messageApi.read.mockImplementationOnce(()=>new Promise(resolve=>{done=resolve}))
+  wrapper=mountPopup(); await flushPromises()
+  document.querySelector('.notice-popup .primary').click(); await flushPromises()
+  eventState.noticesSeq++; await flushPromises(); done({}); await flushPromises()
+  expect(document.querySelector('.notice-popup')).toBeNull()
+  expect(messageApi.read).toHaveBeenCalledTimes(1)
+})
+it.each(['version', 'message', 'notice', 'account'])('does not dismiss a changed %s from an older acknowledgment', async change => {
+  let next = {...base}, done
+  noticeApi.active.mockImplementation(async()=>[{...next}])
+  messageApi.read.mockImplementationOnce(()=>new Promise(resolve=>{done=resolve}))
+  wrapper=mountPopup(); await flushPromises()
+  document.querySelector('.notice-popup .primary').click(); await flushPromises()
+  if(change === 'account') authState.user.id=8
+  if(change === 'version') next.version++
+  if(change === 'message') next.message_id++
+  if(change === 'notice') next.id++
+  eventState.noticesSeq++; await flushPromises()
+  done({}); await flushPromises()
+  expect(document.querySelector('.notice-popup .primary')).not.toBeNull()
+  expect(localStorage.getItem('yanshi.notice-popup.7.1.1')).toBeNull()
+  expect(messageApi.read).toHaveBeenCalledTimes(1)
 })

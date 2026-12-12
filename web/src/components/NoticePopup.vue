@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
 import { X } from 'lucide-vue-next'
+import { authorizeRoute } from '../router/access'
 import { messageApi, noticeApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { useLiveEventsStore } from '../stores/liveEvents'
@@ -32,13 +33,18 @@ function remember(item) {
 }
 const current = computed(() => {
   const rows = items.value.filter((item) => !seen(item))
-  return rows.sort(
+  const first = rows.sort(
     (a, b) =>
       Number(b.force) - Number(a.force) ||
       Number(b.pinned) - Number(a.pinned) ||
       Number(b.priority || 0) - Number(a.priority || 0) ||
       Number(b.id) - Number(a.id),
   )[0]
+  if (first?.force && router.currentRoute.value.path === '/onboarding') {
+    const target = router.resolve(first.link || '/messages')
+    if (target.path !== '/onboarding' && authorizeRoute(target, auth)?.path === '/onboarding') return null
+  }
+  return first
 })
 // Cache only the formatter, never HTML from a previous item or account.
 const formatter = shallowRef(null)
@@ -114,7 +120,9 @@ async function go() {
   const item = current.value
   if (!item || busy.value) return
   const owner = auth.user?.id
-  const same = () => owner === auth.user?.id && current.value === item
+  // Live refresh may replace the same row object while its read acknowledgment is in flight.
+  const same = () => owner === auth.user?.id && current.value?.id === item.id &&
+    current.value.version === item.version && current.value.message_id === item.message_id
   busy.value = true
   errorText.value = ''
   let arrived = false
