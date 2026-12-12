@@ -13,6 +13,7 @@ from sqlalchemy import select
 from ..deps import audit, get_current_user, get_db
 from ..errors import ApiError, ok
 from ..models import LearningRecord, SessionFact, TimerLease
+from ..models.session import TimerLeaseObservation
 from ..schemas.session import MIN_START_MS
 from ..serializers import iso
 from ..services.session_records import display_record
@@ -121,9 +122,12 @@ def start(
         row.device_id = body.device_id
         row.started_at = body.started_at
         generation = detail.get("generation") if live else (str(uuid4()) if claim_id else None)
-        row.detail = json.dumps(
-            {"label": body.label, "claim_id": claim_id, "generation": generation}
-        )
+        if not live:
+            detail = (
+                {"first_ms": int(now.replace(tzinfo=UTC).timestamp() * 1000)} if generation else {}
+            )
+        detail.update(label=body.label, claim_id=claim_id, generation=generation)
+        row.detail = json.dumps(detail)
         row.expires_at = now + timedelta(seconds=120)
         db.commit()
         return ok({**lease_payload(row), **({"generation": generation} if generation else {})})
@@ -138,9 +142,14 @@ def heartbeat(body: MutationInput, user=Depends(get_current_user), db=Depends(ge
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if not row or row.expires_at <= utcnow() or not owns(row, body):
+        now = utcnow()
+        if not row or row.expires_at <= now or not owns(row, body):
             raise ApiError(409, 40920, "主计时租约已失效，请查看当前设备状态")
-        row.expires_at = utcnow() + timedelta(seconds=120)
+        detail = json.loads(row.detail)
+        if detail.get("generation") and detail.get("first_ms") is not None:
+            detail["last_ms"] = int(now.replace(tzinfo=UTC).timestamp() * 1000)
+            row.detail = json.dumps(detail)
+        row.expires_at = now + timedelta(seconds=120)
         db.commit()
         return ok(lease_payload(row))
 
@@ -155,7 +164,32 @@ def release(body: MutationInput, user=Depends(get_current_user), db=Depends(get_
             .execution_options(populate_existing=True)
         )
         if row and owns(row, body):
-            row.expires_at = utcnow()
+            now = utcnow()
+            detail = json.loads(row.detail)
+            first, last = detail.get("first_ms"), detail.get("last_ms")
+            released = int(now.replace(tzinfo=UTC).timestamp() * 1000)
+            # Only fresh, fenced, server-observed leases. Legacy/expired releases remain harmless.
+            if (
+                row.expires_at > now
+                and body.generation
+                and first is not None
+                and last is not None
+                and first < last <= released
+                and released - first <= 10800000
+            ):
+                key = (user.id, row.session_id, str(body.generation))
+                if not db.get(TimerLeaseObservation, key):
+                    db.add(
+                        TimerLeaseObservation(
+                            user_id=user.id,
+                            session_id=row.session_id,
+                            generation=str(body.generation),
+                            first_ms=first,
+                            last_ms=last,
+                            released_ms=released,
+                        )
+                    )
+            row.expires_at = now
         db.commit()
         return ok()
 
