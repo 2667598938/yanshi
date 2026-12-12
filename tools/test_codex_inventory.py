@@ -36,10 +36,35 @@ class RefTests(unittest.TestCase):
         return list(inventory.ref_changes(self.heads, self.prs, OID))
 
     def test_complete_baseline_and_separate_organization_tip(self):
-        self.assertEqual((len(self.heads), len(self.prs)), (209, 29))
+        self.assertEqual((len(self.heads), len(self.prs)), (211, 29))
         self.assertEqual(self.changes(), [])
         self.heads[inventory.ORG] = "2" * 40
         self.assertTrue(any("PR 235: head disagrees" in line for line in self.changes()))
+
+    def test_review_snapshot_counts_without_git_history(self):
+        stages = list(inventory.REVIEW_STAGES)
+        fields = [s + suffix for s in stages for suffix in ("_change", "_conflicts")]
+        rows = inventory.unique(inventory.review_rows(inventory.REVIEW_CSV, fields))
+        self.assertEqual(len(rows), 378)
+        # #230 diverged before main. Keep conflict-only paths in the index.
+        self.assertEqual(sum(not any(row[::2]) for row in rows.values()), 8)
+        self.assertTrue(all(any(row) for row in rows.values()))
+        counts = []
+        for i in range(0, len(fields), 2):
+            changes = [row[i] for row in rows.values() if row[i]]
+            self.assertLessEqual(set(changes), {"added", "modified", "removed"})
+            conflicts = [row[i + 1].split() for row in rows.values()]
+            targets = ["230", "231", "232", "235", "236"]
+            for nums in conflicts:
+                self.assertEqual(nums, [n for n in targets if n in nums])
+            counts.append([len(changes), *(sum(n in nums for nums in conflicts) for n in targets)])
+        self.assertEqual(counts, [
+            [339, 105, 4, 7, 1, 75],
+            [25, 107, 4, 7, 1, 75],
+            [8, 107, 4, 7, 1, 75],
+            [14, 107, 4, 7, 1, 75],
+            [12, 107, 4, 7, 1, 79],
+        ])
 
     def test_changed_parent_in_stack_and_missing_and_added_branch(self):
         parent = self.prs[207][1]
@@ -163,6 +188,27 @@ class HistoryTests(unittest.TestCase):
         self.assertTrue(any("only-main" in line for line in changes))
         self.assertEqual([line for line in changes if "conflict" in line],
                          ["PR 228 + 236: new conflict in Git=False, CSV=True"])
+
+    def test_review_chain_keeps_inherited_conflicts_and_files_outside_the_delta(self):
+        (self.root / "extra").write_text("next")
+        later = self.commit()
+        stages = {"first": self.head, "second": later}
+        # The target diverged before the first review. Even a comparison
+        # starting at self.head must keep its older conflicts.
+        matrix = inventory.review_matrix(self.base, stages, {236: self.target}, self.root)
+        self.assertEqual(matrix["extra"], {"second_change": "added", "second_conflicts": ""})
+        self.assertEqual(matrix["说明 书.md"]["first_conflicts"], "236")
+        self.assertEqual(matrix["说明 书.md"]["second_change"], "")
+        self.assertEqual(matrix["说明 书.md"]["second_conflicts"], "236")
+        with self.assertRaisesRegex(ValueError, "strict descendant"):
+            inventory.review_matrix(self.target, stages, {}, self.root)
+
+    def test_review_csv_rejects_truncated_rows_and_ambiguous_columns(self):
+        path = self.root / "matrix.csv"
+        for content in ("path,a,a\nx,,", "path,a\nx", "path,a\nx,,", "path,a\n,added"):
+            path.write_text(content)
+            with self.subTest(content=content), self.assertRaises(ValueError):
+                list(inventory.review_rows(path, ["a"]))
 
     def test_shallow_side_history_cannot_be_silently_ignored(self):
         self.git("switch", "-q", "--orphan", "side")

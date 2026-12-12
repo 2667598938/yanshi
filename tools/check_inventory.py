@@ -16,11 +16,18 @@ REPO = "2667598938/yanshi"
 ORG = "chore/yanshi-repository-organization-20261212"
 RECOVERY = "fix/local-candidate-recovery"
 RECOVERY_SHA = "9a89aa829fca8bf29982ea04f6562b4abd1bd34e"
-REVIEW_HEADS = {
-    "review/yanshi-dev-20261212": "f778c5caa5facbd83a087724938d2beb121bf4ac",
-    "review/yanshi-extras-20261212": "f07604e28388bbe982323073aac00fa799fd7544",
-    "review/yanshi-ai-receipt-20261212": "0722af9b0fe23b54ffb787926a3d9858e15ddaad",
+# Ordered stages. The #235 comparison target is historical so later #235
+# commits cannot retroactively change the conflict evidence.
+REVIEW_ORG = "b5875164a893849f9ea4aff225399e3ad0331de1"
+REVIEW_STAGES = {
+    "dev": "f778c5caa5facbd83a087724938d2beb121bf4ac",
+    "extras": "f07604e28388bbe982323073aac00fa799fd7544",
+    "ai-receipt": "0722af9b0fe23b54ffb787926a3d9858e15ddaad",
+    "proof-privacy": "a8a4c23aab5ad4319a29e9134788130eb2d61f24",
+    "qq-registration": "8589308188324fb6b6bba083d3d15eeec86091f7",
 }
+REVIEW_HEADS = {f"review/yanshi-{name}-20261212": oid for name, oid in REVIEW_STAGES.items()}
+REVIEW_CSV = DOCS / "review-paths-2026-12-13.csv"
 CONFLICT_PRS = (228, 230, 231, 232)
 
 
@@ -205,10 +212,53 @@ def verify_paths(root=ROOT):
             yield f"PR {num} + 236: {path} conflict in Git={path in overlap}, CSV={path in marked}"
 
 
+def review_matrix(base, stages, targets, root=ROOT):
+    """Per-stage deltas, but full pairwise conflicts (even outside the delta)."""
+    result = {}
+    for name, head in stages.items():
+        ancestor, changes = changed_paths(base, head, root)
+        if ancestor != base or head == base:
+            raise ValueError(f"{name}: expected a strict descendant of {base}")
+        conflicts = {}
+        for num, other in sorted(targets.items()):
+            for path in conflict_paths(head, other, root):
+                conflicts.setdefault(path, []).append(str(num))
+        for path in changes.keys() | conflicts.keys():
+            row = result.setdefault(path, {})
+            row[name + "_change"] = changes.get(path, "")
+            row[name + "_conflicts"] = " ".join(conflicts.get(path, []))
+        base = head
+    return result
+
+
+def review_rows(path, fields):
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f, strict=True)
+        if reader.fieldnames != ["path", *fields]:
+            raise ValueError("unexpected review CSV columns")
+        for row in reader:
+            if None in row or None in row.values() or not row["path"]:
+                raise ValueError(f"malformed review CSV row {reader.line_num}")
+            yield row["path"], tuple(row[field] for field in fields)
+
+
+def verify_reviews(root=ROOT):
+    heads, pulls = baseline()
+    targets = {n: heads[pulls[n][0]] for n in (230, 231, 232, 236)}
+    targets[235] = REVIEW_ORG
+    fields = [name + suffix for name in REVIEW_STAGES for suffix in ("_change", "_conflicts")]
+    expected = unique(review_rows(REVIEW_CSV, fields))
+    rows = review_matrix(heads["main"], REVIEW_STAGES, targets, root)
+    actual = {path: tuple(row.get(field, "") for field in fields) for path, row in rows.items()}
+    print(f"{len(REVIEW_STAGES)} stages, {len(targets)} targets, {len(actual)} paths")
+    yield from differences("review", expected, actual)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
     commands.add_parser("paths", help="recompute historical paths and conflicts locally")
+    commands.add_parser("reviews", help="verify review branch deltas and pairwise conflicts")
     refs = commands.add_parser("refs", help="compare branches and optionally open PRs")
     refs.add_argument("--heads", type=Path, help="saved git ls-remote --heads origin output")
     refs.add_argument("--pulls", type=Path, help="GitHub REST open pulls JSON, all pages")
@@ -217,6 +267,8 @@ def main(argv=None):
     try:
         if args.mode == "paths":
             changes = list(verify_paths())
+        elif args.mode == "reviews":
+            changes = list(verify_reviews())
         else:
             text = args.heads.read_text("utf-8-sig") if args.heads else git("ls-remote", "--heads", "origin")
             heads = read_heads(text)
