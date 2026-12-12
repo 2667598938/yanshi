@@ -6,7 +6,7 @@ from sqlalchemy import event, select
 from sqlalchemy.exc import IntegrityError
 from test_operations import h, login, member, setup_contact
 
-from app.models import User
+from app.models import Audit, User
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.services import operations
 
@@ -83,6 +83,14 @@ def test_competing_manual_fulfillments_commit_one_grant_and_preserve_reviewer_no
             ("membership", "credit", saved.product_snapshot["days"]),
         ]
         assert saved.review_note in {"winner-1", "winner-2"}
+        assert (
+            db.query(Audit).filter_by(action="admin.commerce.manual.fulfill", detail=no).count()
+            == 1
+        )
+        assert (
+            db.query(Audit).filter_by(action="admin.commerce.manual.confirm", detail=no).count()
+            == 1
+        )
         assert saved.status == "fulfilled"
         until = db.get(User, saved.user_id).vip_until
         assert (

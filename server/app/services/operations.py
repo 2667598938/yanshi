@@ -173,8 +173,12 @@ def set_contact_active(db, contact_id, active):
     return row
 
 
-def _get_manual_order(db, order_no):
-    row = db.scalar(select(CommerceManualOrder).where(CommerceManualOrder.order_no == order_no))
+def _get_manual_order(db, order_no, *, for_update=False):
+    query = select(CommerceManualOrder).where(CommerceManualOrder.order_no == order_no)
+    if for_update:
+        _write(db)
+        query = query.with_for_update().execution_options(populate_existing=True)
+    row = db.scalar(query)
     if row is None:
         raise ApiError(404, 40401, "人工订单不存在")
     return row
@@ -316,13 +320,19 @@ def create_manual_order(
     return row
 
 
+def _manual_audit(db, actor_id, order, action):
+    # Order reference only: never copy proof keys, free text or payment details.
+    db.add(Audit(actor_id=actor_id, user_id=actor_id, detail=order.order_no, action=action))
+
+
 def mark_contacted(db, user, order_no):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, for_update=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status == "awaiting_contact":
         order.status = "awaiting_payment"
         order.updated_at = utcnow()
+        _manual_audit(db, user.id, order, "commerce.manual.contacted")
         db.commit()
     elif order.status != "awaiting_payment":
         raise ApiError(409, 40901, "当前状态不能标记待付款")
@@ -332,7 +342,7 @@ def mark_contacted(db, user, order_no):
 def submit_proof(db, user, order_no, proof_keys, note):
     from ..models import Attachment
 
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, for_update=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status not in {"awaiting_contact", "awaiting_payment"}:
@@ -352,12 +362,13 @@ def submit_proof(db, user, order_no, proof_keys, note):
     order.proof_note = note
     order.status = "awaiting_review"
     order.updated_at = utcnow()
+    _manual_audit(db, user.id, order, "commerce.manual.proof")
     db.commit()
     return order
 
 
 def cancel_manual_order(db, user, order_no):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, for_update=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
@@ -365,6 +376,7 @@ def cancel_manual_order(db, user, order_no):
     order.status = "cancelled"
     order.cancelled_at = utcnow()
     coupon.release(db, order.order_no)
+    _manual_audit(db, user.id, order, "commerce.manual.cancel")
     db.commit()
     return order
 
@@ -461,7 +473,6 @@ def _fulfill_manual(db, order):
         )
     order.status = "fulfilled"
     order.fulfilled_at = utcnow()
-    db.commit()
 
 
 def admin_transition(db, admin, order_no, action, note=""):
@@ -492,8 +503,10 @@ def admin_transition(db, admin, order_no, action, note=""):
                 return order
             raise ApiError(409, 40901, "人工订单未确认收款，不能履约")
         _fulfill_manual(db, order)
+        _manual_audit(db, admin.id, order, "admin.commerce.manual.fulfill")
+        db.commit()
         return order
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, for_update=True)
     if action == "confirm":
         if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
             raise ApiError(409, 40901, "当前状态不能确认收款")
@@ -520,6 +533,7 @@ def admin_transition(db, admin, order_no, action, note=""):
         _refund_manual(db, admin, order, note)
     else:
         raise ApiError(400, 40001, "未知操作")
+    _manual_audit(db, admin.id, order, f"admin.commerce.manual.{action}")
     db.commit()
     return order
 
@@ -622,6 +636,8 @@ def admin_gift(db, admin, user, sku, note="管理员赠送"):
     db.add(order)
     db.flush()
     _fulfill_manual(db, order)
+    _manual_audit(db, admin.id, order, "admin.commerce.manual.gift")
+    db.commit()
     return order
 
 
