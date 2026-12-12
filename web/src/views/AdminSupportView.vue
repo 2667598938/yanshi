@@ -239,7 +239,7 @@ onMounted(async () => {
           </div>
         </div>
       </div>
-      <div v-if="loading" class="empty">读取工单中…</div>
+      <div v-if="loading && !ticket" class="empty">读取工单中…</div>
 
       <template v-else-if="ticket">
         <button class="link" @click="ticket = null">← 返回工单列表</button>
