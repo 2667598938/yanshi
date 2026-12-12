@@ -84,3 +84,61 @@ it('慢到的 A 详情不能替换当前 B，返回列表时收起操作面板',
   await flushPromises()
   expect(view.find('.detail').exists()).toBe(false)
 })
+
+function fulfilled(order_no) {
+  return {
+    order_no,
+    status: 'fulfilled',
+    source: 'manual',
+    amount_cents: 1900,
+    product: { kind: 'membership', title: '月卡' },
+  }
+}
+it('人工会员退款显式确认；待核保留已履约且不出现重复操作', async () => {
+  const reason = '本单会员期限已结束，已登记待核。未修改会员权益或现金账。'
+  adminCommerceApi.manualOrder.mockResolvedValueOnce(fulfilled('A'))
+  adminCommerceApi.transitionManual.mockRejectedValueOnce(
+    Object.assign(new Error(reason), { code: 40976, data: { membership_refund_review: reason } }),
+  )
+  adminCommerceApi.manualOrders.mockResolvedValue([
+    { ...fulfilled('A'), membership_refund_review: reason },
+  ])
+  await open(base + '/A')
+  await view.get('.actions .danger').trigger('click')
+  expect(adminCommerceApi.transitionManual).not.toHaveBeenCalled()
+  expect(view.get('.refund-review').text()).toContain('不会转账')
+  await view.get('.actions .ghost').trigger('click')
+  expect(view.find('.refund-review').exists()).toBe(false)
+  await view.get('.actions .danger').trigger('click')
+  await view.get('.actions .danger').trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.transitionManual).toHaveBeenCalledExactlyOnceWith('A', 'refund', '')
+  expect(view.get('.refund-review').text()).toBe(reason)
+  expect(view.get('.row em').text()).toContain('退款待核')
+  expect(view.get('.detail-head em').text()).toBe('已履约')
+  expect(view.find('.actions .danger').exists()).toBe(false)
+})
+it('切换订单丢弃上笔确认，迟到的待核结果不能写入下一笔', async () => {
+  const reason = '原单待核'
+  let fail
+  adminCommerceApi.manualOrder.mockImplementation(async (id) => fulfilled(id))
+  adminCommerceApi.transitionManual.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        fail = reject
+      }),
+  )
+  const router = await open(base + '/A')
+  await view.get('.actions .danger').trigger('click')
+  await view.get('.actions .danger').trigger('click')
+  await router.push(base + '/B')
+  await flushPromises()
+  fail(
+    Object.assign(new Error(reason), { code: 40976, data: { membership_refund_review: reason } }),
+  )
+  await flushPromises()
+  expect(view.get('.detail-head strong').text()).toBe('B')
+  expect(view.find('.refund-review').exists()).toBe(false)
+  expect(view.get('.actions .danger').text()).toBe('核对会员退款')
+  expect(adminCommerceApi.transitionManual).toHaveBeenCalledTimes(1)
+})

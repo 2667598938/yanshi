@@ -956,8 +956,15 @@ def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, mon
     command.upgrade(config, previous)
     engine = create_engine(url)
     with Session(engine) as db:
-        db.add(User(id=1, email="legacy@example.com", nickname="Legacy", password_hash="fixture"))
-        db.flush()
+        # Seed only the historical schema. Today's User mapping includes
+        # columns not yet present at this revision.
+        db.execute(
+            text(
+                "INSERT INTO users (id, email, nickname, password_hash, role, status, created_at) "
+                "VALUES (1, :email, 'Legacy', 'fixture', 'member', 'active', CURRENT_TIMESTAMP)"
+            ),
+            {"email": "legacy@example.com"},
+        )
         db.add_all(
             [
                 AIConversation(id=1, user_id=1, title="Existing history"),
@@ -1004,6 +1011,9 @@ def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, mon
     command.upgrade(config, "head")
     assert "ai_platform_models" in inspect(engine).get_table_names()
     with engine.connect() as db:
+        assert db.execute(
+            text("SELECT manual_vip_fingerprint FROM users WHERE id = 1")
+        ).one() == (None,)
         assert (
             json.loads(
                 db.scalar(text("SELECT usage_details FROM ai_platform_attempts WHERE id = 1"))

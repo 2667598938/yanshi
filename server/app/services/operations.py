@@ -20,6 +20,7 @@ from ..time import utcnow
 from . import coupon
 from .billing import is_vip
 from .commerce import payment_mode, product_payload
+from .transient import digest
 
 CONTACT_PLACEMENTS = {"vip", "token", "support", "me", "activity", "all"}
 CONTACT_AUDIENCES = {"all", "user", "vip"}
@@ -209,6 +210,8 @@ def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
     if include_admin:
+        if row.membership_refund_review:
+            data["membership_refund_review"] = _review_message(row.membership_refund_review)
         user = db.get(User, row.user_id) if db is not None else None
         data["user"] = (
             {"id": user.id, "email": user.email, "nickname": user.nickname} if user else None
@@ -418,12 +421,30 @@ def _grant_manual_token(db, order, snapshot):
     return grant_key
 
 
+def _membership_fingerprint(order):
+    # An attribution marker, not a credential. Dates alone cannot distinguish
+    # two grants with the same end date.
+    return digest(
+        f"manual-vip:{order.user_id}:{order.id}:{order.order_no}:{order.amount_cents}:"
+        f"{order.membership_start.isoformat()}:{order.membership_end.isoformat()}"
+    )
+
+
+def _locked_buyer(db, order):
+    return db.scalar(
+        select(User)
+        .where(User.id == order.user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
 def _fulfill_manual(db, order):
     if order.status == "fulfilled":
         return
     if order.status != "confirmed":
         raise ApiError(409, 40901, "人工订单未确认收款，不能履约")
-    user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
+    user = _locked_buyer(db, order)
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
     snapshot = order.product_snapshot or {}
@@ -432,8 +453,13 @@ def _fulfill_manual(db, order):
         days = int(snapshot.get("days") or 0)
         if days <= 0:
             raise ApiError(500, 50001, "会员商品天数配置错误")
-        base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
+        now = utcnow()
+        base = user.vip_until if user.vip_until and user.vip_until > now else now
         user.vip_until = base + timedelta(days=days)
+        if order.source == "manual" and not user.vip_permanent:
+            order.membership_start = base
+            order.membership_end = user.vip_until
+            user.manual_vip_fingerprint = _membership_fingerprint(order)
         # A fixed-term credit must never revoke a separate legacy permanent grant.
         user.vip_expiry_notified_until = None
         db.add(
@@ -538,22 +564,85 @@ def admin_transition(db, admin, order_no, action, note=""):
     return order
 
 
+def _review_message(reason):
+    why = {
+        "expired": "本单会员期限已结束",
+        "unknown": "本单缺少独立的会员发放记录",
+        "changed": "会员权益已发生变更，无法单独收回本单",
+        "ledger": "本单入账记录需核对",
+    }.get(reason, "本单会员权益需核对")
+    return f"{why}，已登记待核。未修改会员权益或现金账。若已在线下退款，请核对原单，勿重复退款。"
+
+
+def _membership_review_reason(db, order, user, days, now):
+    start, end = order.membership_start, order.membership_end
+    if (
+        not start
+        or not end
+        or not order.confirmed_at
+        or not order.fulfilled_at
+        or not 0 < days <= 999999999
+        or order.confirmed_at > order.fulfilled_at
+        or order.fulfilled_at > now
+        or end <= start
+    ):
+        return "unknown"
+    if end <= now:
+        return "expired"
+    if (
+        user.vip_permanent
+        or user.vip_until != end
+        or end - start != timedelta(days=days)
+        or user.manual_vip_fingerprint != _membership_fingerprint(order)
+    ):
+        return "changed"
+    entries = db.scalars(
+        select(CommerceManualLedger).where(CommerceManualLedger.order_id == order.id)
+    ).all()
+    if order.amount_cents <= 0 or len(entries) != 2 or {
+        (e.account, e.direction, e.amount_cents, e.units) for e in entries
+    } != {
+        ("cash", "credit", order.amount_cents, 0),
+        ("membership", "credit", order.amount_cents, days),
+    }:
+        return "ledger"
+    return None
+
+
+def _defer_membership_refund(db, admin, order, reason):
+    # The locked order remains fulfilled. Record one review marker and one audit,
+    # never a payment, refund ledger entry, transfer or member notification.
+    message = _review_message(reason)
+    if not order.membership_refund_review:
+        order.membership_refund_review = reason
+        _manual_audit(db, admin.id, order, f"admin.commerce.manual.refund_review.{reason}")
+        db.commit()
+    raise ApiError(409, 40976, message, data={"membership_refund_review": message})
+
+
 def _refund_manual(db, admin, order, note):
     if order.status != "fulfilled":
         raise ApiError(409, 40901, "只有已履约人工订单可退款")
     if order.source != "manual":
         raise ApiError(409, 40901, "赠送订单不能按营业收入退款")
-    user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
+    user = _locked_buyer(db, order)
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
     snapshot = order.product_snapshot or {}
     kind = snapshot.get("kind")
     if kind == "membership":
-        days = int(snapshot.get("days") or 0)
-        if days <= 0:
-            raise ApiError(500, 50001, "会员商品天数配置错误")
-        if user.vip_until:
-            user.vip_until = max(utcnow(), user.vip_until - timedelta(days=days))
+        days = snapshot.get("days")
+        if not isinstance(days, int) or isinstance(days, bool):
+            days = 0
+        now = utcnow()
+        reason = order.membership_refund_review or _membership_review_reason(
+            db, order, user, days, now
+        )
+        if reason:
+            _defer_membership_refund(db, admin, order, reason)
+        # Revoke only this remaining term. Retain an earlier prepaid term if
+        # this order was a future extension, and never restore an older marker.
+        user.vip_until = max(now, order.membership_start)
         db.add(
             CommerceManualLedger(
                 order_id=order.id,
@@ -561,7 +650,7 @@ def _refund_manual(db, admin, order, note):
                 direction="debit",
                 amount_cents=order.amount_cents,
                 units=days,
-                memo=f"人工退款收回会员 {days} 天",
+                memo=f"冲正原单会员入账 {days} 天，仅收回剩余权益",
             )
         )
     elif kind == "token":

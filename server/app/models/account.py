@@ -7,7 +7,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from sqlalchemy.orm import synonym
+from sqlalchemy.orm import synonym, validates
 
 from ..database import Base
 from ..time import utcnow
@@ -49,6 +49,8 @@ class User(Base):
     vip_until = Column(DateTime)
     vip_permanent = Column(Boolean, nullable=False, default=False, server_default="0")
     vip_expiry_notified_until = Column(DateTime)
+    manual_vip_fingerprint = Column(String(64), nullable=True)
+
     ai_context_turns = Column(Integer, nullable=False, default=10, server_default="10")
 
     token_version = Column(Integer, nullable=False, default=0, server_default="0")
@@ -57,6 +59,13 @@ class User(Base):
     delete_requested_at = Column(DateTime)
     created_at = Column(DateTime, default=now, nullable=False)
     deleted_at = Column(DateTime)
+
+    @validates("vip_until", "vip_permanent")
+    def invalidate_manual_vip_source(self, key, value):
+        # Every ORM grant or adjustment supersedes the previous source, including
+        # an administrator setting a date back to the original value.
+        self.manual_vip_fingerprint = None
+        return value
 
 
 class RefreshToken(Base):

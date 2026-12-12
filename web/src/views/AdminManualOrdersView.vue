@@ -16,6 +16,7 @@ const products = ref([])
 const selected = ref(null)
 const note = ref('')
 const busy = ref(false)
+const refundConfirmation = ref('')
 const gift = ref({ user_id: '', sku: '', note: '管理员赠送' })
 
 const STATUS = {
@@ -75,6 +76,7 @@ async function loadDetail() {
   const request = ++detailRequest
   const orderNo = route.params.orderNo
   selected.value = null
+  refundConfirmation.value = ''
   note.value = ''
   if (!orderNo) return
   try {
@@ -102,6 +104,13 @@ function select(item) {
 async function act(action) {
   const orderNo = route.params.orderNo
   if (busy.value || !selected.value || selected.value.order_no !== orderNo) return
+  if (action === 'refund' && selected.value.product?.kind === 'membership') {
+    if (selected.value.membership_refund_review) return
+    if (refundConfirmation.value !== orderNo) {
+      refundConfirmation.value = orderNo
+      return
+    }
+  }
   const request = detailRequest
   busy.value = true
   try {
@@ -111,10 +120,22 @@ async function act(action) {
       selected.value = updated
       note.value = ''
     } else if (route.params.orderNo === orderNo) await loadDetail()
+    refundConfirmation.value = ''
     toast('操作成功')
     await load()
   } catch (e) {
-    toast(e.message)
+    if (action === 'refund' && e.code === 40976 && e.data?.membership_refund_review) {
+      if (request === detailRequest && selected.value?.order_no === orderNo) {
+        selected.value = {
+          ...selected.value,
+          membership_refund_review: e.data.membership_refund_review,
+        }
+        refundConfirmation.value = ''
+      }
+      await load()
+    } else {
+      toast(e.message)
+    }
   } finally {
     busy.value = false
   }
@@ -178,7 +199,9 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         >
           <div class="r1">
             <span class="mono">{{ item.order_no }}</span>
-            <em :class="item.status">{{ STATUS[item.status] }}</em>
+            <em :class="item.status"
+              >{{ STATUS[item.status] }}{{ item.membership_refund_review ? ' · 退款待核' : '' }}</em
+            >
           </div>
           <div class="r2">
             <span>{{ item.user?.nickname || item.user?.email || '用户' }}</span>
@@ -226,6 +249,14 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           maxlength="500"
           placeholder="审核备注（驳回/关闭时建议填写原因）"
         />
+        <p v-if="selected.membership_refund_review" class="refund-review" role="alert">
+          {{ selected.membership_refund_review }}
+        </p>
+        <p v-else-if="refundConfirmation === selected.order_no" class="refund-review" role="status">
+          请核对原单 {{ selected.order_no }} 和线下全额退款结果（{{
+            fmt(selected.amount_cents)
+          }}）。此操作不会转账；确认后将登记退款并收回本单剩余权益。归属不明时只登记待核。
+        </p>
         <div class="actions">
           <button
             v-if="
@@ -262,12 +293,30 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             关闭
           </button>
           <button
-            v-if="selected.status === 'fulfilled'"
+            v-if="
+              selected.status === 'fulfilled' &&
+              selected.source !== 'gift' &&
+              !selected.membership_refund_review
+            "
             class="danger"
             :disabled="busy"
             @click="act('refund')"
           >
-            退款并收回
+            {{
+              selected.product.kind === 'membership'
+                ? refundConfirmation === selected.order_no
+                  ? '确认登记全额退款'
+                  : '核对会员退款'
+                : '退款并收回'
+            }}
+          </button>
+          <button
+            v-if="refundConfirmation === selected.order_no && !selected.membership_refund_review"
+            class="ghost"
+            :disabled="busy"
+            @click="refundConfirmation = ''"
+          >
+            取消
           </button>
         </div>
         <p class="hint">确认收款是财务事实，不是凭截图自动判定；赠送订单金额为 0，不计收入。</p>
@@ -479,6 +528,11 @@ textarea {
   background: #fef2f2;
   color: #b91c1c;
   border-color: #fecaca;
+}
+.refund-review {
+  margin: 12px 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .hint {
   font-size: 12px;
