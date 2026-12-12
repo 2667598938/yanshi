@@ -1,5 +1,7 @@
 import { localAccountScope } from './index'
 export const IMAGE_CACHE_LIMIT = 100 * 1024 * 1024
+// 现行服务端键为 proof/<上传者>/<文件名>；历史无前缀键由业务组件显式标记。
+export const isProofKey = (key) => typeof key === 'string' && key.startsWith('proof/')
 const pending = new WeakMap()
 let persistenceRequested = false
 export async function requestPersistentStorage() {
@@ -17,7 +19,8 @@ export async function cacheImage(
   scope = localAccountScope(),
   limit = IMAGE_CACHE_LIMIT,
 ) {
-  if (!scope.isCurrent() || !key || !(blob instanceof Blob) || blob.size > limit) return
+  if (isProofKey(key) || !scope.isCurrent() || !key || !(blob instanceof Blob) || blob.size > limit)
+    return
   try {
     await scope.db.transaction('rw', scope.db.imageCache, async () => {
       if (!scope.isCurrent()) return
@@ -40,6 +43,11 @@ export async function cacheImage(
 }
 export async function resolveCachedImage(key, download) {
   const scope = localAccountScope()
+  if (isProofKey(key)) {
+    if (!scope.isCurrent()) return null
+    const blob = await download()
+    return scope.isCurrent() ? blob : null
+  }
   try {
     const row = await scope.db.imageCache.get(key)
     if (!scope.isCurrent()) return null

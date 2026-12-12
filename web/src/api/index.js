@@ -112,7 +112,7 @@ export const attachmentApi = {
     fd.append('file', file)
     const scope = localAccountScope()
     return http.post('/attachments/image', fd, { query: { biz } }).then(async (result) => {
-      await cacheImage(result.key, file, scope)
+      if (biz !== 'proof' && result.biz_type !== 'proof') await cacheImage(result.key, file, scope)
       return result
     })
   },

@@ -65,7 +65,7 @@ async function remove(key) {
     </label>
     <div v-if="modelValue.length" class="previews">
       <span v-for="key in modelValue" :key="key" class="preview">
-        <BlobImage :src="key" alt="待提交附件" />
+        <BlobImage proof :src="key" alt="待提交附件" />
         <button type="button" aria-label="移除附件" :disabled="disabled" @click="remove(key)">
           <X :size="12" />
         </button>

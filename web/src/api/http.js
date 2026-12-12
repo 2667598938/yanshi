@@ -274,11 +274,14 @@ export const http = {
 }
 
 // 带鉴权拉取二进制（图片附件 view 接口需要 Authorization 头，<img> 标签无法带 token）
-export async function fetchBlob(url) {
+export async function fetchBlob(url, { proof = false } = {}) {
   const authStore = useAuthStore()
   const owner = authStore.user?.id
   const doFetch = (token) =>
-    fetch(url, { headers: token ? { Authorization: 'Bearer ' + token } : {} })
+    fetch(url, {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      ...(proof ? { cache: 'no-store', redirect: 'error' } : {}),
+    })
   let res = await doFetch(authStore.accessToken)
   accountGuard(authStore, owner)
   // access 过期：复用全局刷新一次后重试，避免令牌过期瞬间图片被误判为加载失败

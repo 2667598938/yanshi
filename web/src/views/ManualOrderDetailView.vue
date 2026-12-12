@@ -295,6 +295,7 @@ onBeforeUnmount(() => {
           <div class="section-title"><ClipboardCheck :size="17" />已提交凭证</div>
           <div class="proof-grid">
             <BlobImage
+              proof
               v-for="key in order.proof_keys"
               :key="key"
               :src="key"

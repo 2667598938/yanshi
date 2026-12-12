@@ -199,6 +199,7 @@ watch(
           <p class="desc">{{ ticket.description }}</p>
           <div v-if="ticket.attachments?.length" class="attachments">
             <BlobImage
+              proof
               v-for="item in ticket.attachments"
               :key="item.key"
               :src="item.key"
@@ -220,6 +221,7 @@ watch(
             <div class="message-body">{{ m.body }}</div>
             <div v-if="m.attachments?.length" class="message-attachments">
               <BlobImage
+                proof
                 v-for="item in m.attachments"
                 :key="item.key"
                 :src="item.key"

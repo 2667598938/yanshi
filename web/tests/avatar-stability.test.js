@@ -7,7 +7,10 @@ const state = vi.hoisted(() => ({ auth: null, resolve: vi.fn() }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => state.auth }))
 vi.mock('../src/api', () => ({ attachmentApi: { viewUrl: (key) => key } }))
 vi.mock('../src/api/http', () => ({ fetchBlob: vi.fn() }))
-vi.mock('../src/db/imageCache', () => ({ resolveCachedImage: state.resolve }))
+vi.mock('../src/db/imageCache', async (importOriginal) => ({
+  ...(await importOriginal()),
+  resolveCachedImage: state.resolve,
+}))
 it('修改昵称不会重新加载或回退同一账号的已上传头像', async () => {
   state.auth = reactive({ user: { id: 8, nickname: '旧昵称' } })
   state.resolve.mockResolvedValue(new Blob(['avatar']))

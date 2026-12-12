@@ -212,6 +212,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         <div v-if="selected.proof_keys?.length" class="proof-label">已提交付款凭证</div>
         <div v-if="selected.proof_keys?.length" class="proofs">
           <BlobImage
+            proof
             v-for="key in selected.proof_keys"
             :key="key"
             :src="key"

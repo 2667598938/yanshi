@@ -106,7 +106,7 @@ def view(key: str, request: Request, user: User = Depends(get_current_user), db=
         return FileResponse(
             path, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"}
         )
-    if row.biz_type in {"mistake", "ai"}:
+    if row.biz_type in {"mistake", "ai", "proof"}:
         return Response(
             storage.read_private(key),
             media_type="image/jpeg",
