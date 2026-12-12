@@ -13,7 +13,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 
 from ..errors import ApiError
-from ..models import CommerceProduct, User
+from ..models import Audit, CommerceProduct, User
 from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
 from ..time import utcnow
@@ -243,7 +243,16 @@ def _purchase_limit_ok(db, product, user):
     return int(count or 0) < product.purchase_limit_per_user
 
 
-def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupon_code=""):
+def create_manual_order(
+    db, settings, user, sku, idempotency_key, note="", coupon_code="", *, ip="", user_agent=""
+):
+    # Serialize the lookup, purchase limit, coupon lock, order and audit for *one*
+    # buyer. The DB lock also works across independent API workers. SQLite has
+    # no row locks, so acquire its write transaction before the first lookup.
+    _write(db)
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    note = note.strip()
+    coupon_code = coupon_code.strip().upper()
     mode = payment_mode(db, settings)
     if mode != "manual":
         raise ApiError(403, 40301, "人工购买当前未开放")
@@ -254,8 +263,12 @@ def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupo
         )
     )
     if existing is not None:
-        if existing.product_snapshot.get("sku") != sku:
-            raise ApiError(409, 40901, "幂等键已用于另一件商品")
+        if (
+            existing.product_snapshot.get("sku") != sku
+            or (existing.buyer_note or "").strip() != note
+            or (existing.coupon_code or "").strip().upper() != coupon_code
+        ):
+            raise ApiError(409, 40901, "幂等键已用于不同的人工订单请求")
         return existing
     product = _product_for_order(db, sku)
     if not _audience_ok(db, product, user):
@@ -288,6 +301,16 @@ def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupo
     db.add(row)
     if locked_coupon is not None:
         coupon.lock(db, locked_coupon, row.order_no, coupon.MANUAL_LOCK_MINUTES)
+    db.add(
+        Audit(
+            actor_id=user.id,
+            user_id=user.id,
+            action="commerce.manual.create",
+            detail=row.order_no,
+            ip=ip[:64],
+            user_agent=user_agent[:300],
+        )
+    )
     db.commit()
     db.refresh(row)
     return row

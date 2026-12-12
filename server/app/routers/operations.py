@@ -53,8 +53,9 @@ def create_manual_order(
         body.idempotency_key,
         body.note,
         body.coupon_code,
+        ip=request.client.host if request.client else "",
+        user_agent=request.headers.get("user-agent", ""),
     )
-    audit(db, request, "commerce.manual.create", user.id, detail=row.order_no)
     return ok(operations.manual_order_payload(row, db, proof_urls=_proof_urls(db, row.proof_keys)))
 
 
