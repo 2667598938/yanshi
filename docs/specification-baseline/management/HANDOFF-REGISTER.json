@@ -443,12 +443,58 @@
     "audit_status"
   ],
   "current_checkpoint": {
-    "date": "2026-12-07",
-    "main_sha": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
-    "authorization": "AUTH-OWNER-FULL-20261206",
+    "date": "2026-12-12",
+    "main_sha": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+    "authorization": "AUTH-OWNER-SINGLE-20261207",
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
     "references": [
+      {
+        "date": "2026-12-12",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "code_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "梳理项目入口、文档目录、分支和待修问题，核验路径及候选差异",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "file_paths": [
+          "docs/development/next.md",
+          "docs/development/inventory-2026-12-12.md",
+          "docs/development/branches-2026-12-12.csv",
+          "docs/history/source-links.md",
+          "tools/check_docs.py",
+          "tools/test_codex_docs.py"
+        ],
+        "sha256": {
+          "docs/development/next.md": "bbabdc6355ef7bff00a1a316161a5b1097febf2df8ccec876967f415d37be817",
+          "docs/development/inventory-2026-12-12.md": "f1dd23f4e481d71037e0610efa7ec25c0c0103919d589fe83fb0e65fe791b363",
+          "docs/development/branches-2026-12-12.csv": "60d86780bf0d3b096e1f029baa0bca8d2ce4a79de9feb8ac9238275c10706bef",
+          "docs/history/source-links.md": "dac9709467589b50a70c26618e6f3c2bd898df8c20568adaa6300528bd37c0db",
+          "tools/check_docs.py": "1f13e0c99acbc27188bc650370849dd0f14779b7cc47c47d1a6b1b08460925f5",
+          "tools/test_codex_docs.py": "ef2886eed1f62cc6da8926fde5cd21226f8ad38ea75d4aaf064a3a1848937756"
+        },
+        "diff": "36 份文档分类，更新入口、任务与交接，新增文档路径检查和分支清单。完整差异见本分支与 code_base_ref 的对比。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "node --test web/tests/finish-motion.node.mjs web/tests/record-sync.node.mjs",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runtime_results": "工具测试 33 项、Node 5 项。未在本地执行全量应用测试、真实服务调用或部署。",
+        "audit_status": "pending",
+        "next_action": "按 docs/development/next.md 复查 #234 和 #197，核对授权与主线后再领取。"
+      },
       {
         "date": "2026-12-09",
         "task_id": "aliyun-unbound-integration",

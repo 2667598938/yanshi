@@ -1,6 +1,6 @@
 {
   "schema_version": "four-codex-queue/1.0",
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "repository": "2667598938/yanshi",
   "queue_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
   "authorization_record": "AUTH-OWNER-SINGLE-20261207",
@@ -10,18 +10,16 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "4C-GOV-001",
-    "scope": "保存真实远端候选及运行证据，维护中央队列",
-    "workspace": "/workspace/yanshi-governance",
-    "target_branch": "docs/single-agent-cutover-20261207",
-    "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "current_action": "回读 #168 和 #169 的候选、CI 与独立审查，保留与 #167 的组合验证。",
-    "next_task_id": "4C-COLLAB-AI-008",
-    "next_action": "先核实 DEPLOY_ENABLED 或生产发布前置条件，再接续已独立复验的 #130 集成。",
-    "identity_source_pr": 32,
-    "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 144
+    "task_id": "REPO-ORG-20261212",
+    "scope": "梳理项目入口、文档目录、分支和待修问题，核验路径及候选差异",
+    "workspace": ".",
+    "target_branch": "chore/yanshi-repository-organization-20261212",
+    "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+    "code_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+    "current_action": "按整理分支的实际候选复核链接、归档与分支盘点，等待独立审查。",
+    "next_task_id": null,
+    "next_action": "按 docs/development/next.md 复查 #234 和 #197，核对授权与主线后再领取。",
+    "current_pr": null
   },
   "branch_evidence": {
     "observed_heads": {
@@ -93,6 +91,34 @@
     }
   },
   "tasks": [
+    {
+      "id": "REPO-ORG-20261212",
+      "owner": "codex-current",
+      "reviewer": null,
+      "title": "梳理项目入口、文档目录、分支和待修问题，核验路径及候选差异",
+      "scope": "仓库整理与开发规划，保留现有业务实现、历史候选和审计证据。",
+      "depends_on": [],
+      "target_branch": "chore/yanshi-repository-organization-20261212",
+      "base_branch": "main",
+      "pr": null,
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "status": "review",
+      "dev_status": "pending_review",
+      "audit_status": "pending",
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "runtime_status": "not_run",
+      "workspace": ".",
+      "write_paths": [
+        "README.md",
+        "CONTRIBUTING.md",
+        "docs/",
+        "tools/check_docs.py",
+        "tools/test_codex_docs.py"
+      ],
+      "next_action": "按整理分支的实际候选复核链接、归档与分支盘点，等待独立审查。"
+    },
     {
       "id": "4C-GOV-001",
       "owner": "codex-1",

@@ -1,0 +1,23 @@
+# 历史资料
+
+[返回文档导航](../README.md) · [后续开发](../development/next.md) · [原件链接对照](source-links.md)
+
+这些资料解释当时的设计和验证环境。判断现在可用的功能时，核对目标提交、运行配置和验收记录。
+
+## 设计与交互
+
+- [早期产品与架构](../design-2026-10-25/) · [产品改版清单](redesign-product-v1.md) · [历史实现状态](../implementation-status.md)
+- [品牌开场与登录准入](brand-opening-and-admission-2026-10-28.md) · [登录布局](login-layout-2026-10-28.md) · [像素版登录](pixel-login-2026-10-28.md)
+- [AI 阅读空间与旧品牌](neural-ai-and-brand-2026-10-28.md) · [桌面同步修复](desktop-sync-repair-2026-10-28.md) · [截图](../screenshots/)
+
+## 复查与验收
+
+- [阶段零验收](phase0-acceptance.md) · [10 月 26 日全局检查](global-audit-2026-10-26.md) · [同期自查](self-audit-2026-10-26.md)
+- [10 月 29 日功能检查](functional-qa-2026-10-29.md) · [连续操作与异常](deep-review-2026-10-29.md) · [学生流程](student-workflow-repair-2026-10-29.md)
+- [10 月 30 日安全与功能复查](security-review-2026-10-30.md)
+
+## 协作与原件
+
+- [原四人分工证据](../four-codex/) · [AI 专项记录](../ai-sprint/) · [2026-12-08 对账](../specification-baseline/management/RECONCILIATION-2026-12-08.md)
+- [审阅包原件](../specification-baseline/review-archives/) · [规范证据](../specification-baseline/evidence/) · [交接台账](../specification-baseline/management/HANDOFF-REGISTER.json)
+- [整理前的根说明](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/README.md)可按提交回读。
