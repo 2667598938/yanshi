@@ -315,3 +315,18 @@ class AIHistoryForkPair(Base):
     position = Column(Integer, primary_key=True)
     question_id = Column(ForeignKey("ai_messages.id", ondelete="CASCADE"), nullable=False)
     answer_id = Column(ForeignKey("ai_messages.id", ondelete="CASCADE"), nullable=False)
+
+
+class AIHistoryForkTurn(Base):
+    """Branch-owned run message pair, never visible to linear legacy message queries."""
+
+    __tablename__ = "ai_history_fork_turns"
+    id = Column(Integer, primary_key=True)
+    run_id = Column(
+        ForeignKey("ai_wallet_runs.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    fork_id = Column(
+        ForeignKey("ai_history_forks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    question = Column(Text, nullable=False)
+    answer = Column(Text, nullable=True)

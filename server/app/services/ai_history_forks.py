@@ -3,7 +3,8 @@
 Reference only existing complete turns (no duplicated conversation text); a late
 root completion cannot enter a saved list of message IDs. The database cascades
 disposal of dangling pointer rows, never keeps a copy of a deleted message.
-No fork writer, public route, sharing, quote, dispatch, or billing activation.
+Fork-owned completions are stored separately by a test-only, free wallet path.
+No public route, live provider dispatch, sharing, or commercial activation.
 """
 
 from uuid import uuid4
@@ -11,7 +12,14 @@ from uuid import uuid4
 from sqlalchemy import select
 
 from ..errors import ApiError
-from ..models.ai import AIConversation, AIHistoryFork, AIHistoryForkPair, AIMessage
+from ..models.ai import (
+    AIConversation,
+    AIHistoryFork,
+    AIHistoryForkPair,
+    AIHistoryForkTurn,
+    AIMessage,
+    AIWalletRun,
+)
 from .ai_history_turns import bounded_complete_turns
 
 
@@ -58,7 +66,30 @@ def _read_pairs(db, user_id, conversation_id, fork_id):
 
 
 def read_fork(db, user_id, conversation_id, fork_id):
-    return [(q.content, a.content) for q, a in _read_pairs(db, user_id, conversation_id, fork_id)]
+    inherited = [
+        (q.content, a.content) for q, a in _read_pairs(db, user_id, conversation_id, fork_id)
+    ]
+    local = db.execute(
+        select(AIHistoryForkTurn.question, AIHistoryForkTurn.answer)
+        .join(AIWalletRun, AIWalletRun.id == AIHistoryForkTurn.run_id)
+        .where(
+            AIHistoryForkTurn.fork_id == fork_id,
+            AIWalletRun.user_id == user_id,
+            AIWalletRun.state == "succeeded",
+            AIHistoryForkTurn.answer.is_not(None),
+            AIWalletRun.reason.is_(None),
+        )
+        .order_by(AIHistoryForkTurn.id.desc())
+        .limit(4)
+    ).all()
+    output = []
+    size = 0
+    for q, a in reversed((inherited + list(reversed(local)))[-4:]):
+        size += len(q.encode()) + len(a.encode()) + 128
+        if size > 16384:
+            break
+        output.insert(0, (q, a))
+    return output
 
 
 def fork_at(db, user_id, conversation_id, answer_id, *, parent_id=None):

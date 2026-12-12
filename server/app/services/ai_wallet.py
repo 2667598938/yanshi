@@ -12,6 +12,8 @@ from ..errors import ApiError
 from ..models import AIConversation, AIMessage, User
 from ..models.ai import (
     AIFreeReservation,
+    AIHistoryFork,
+    AIHistoryForkTurn,
     AIPlatformModel,
     AIPlatformStatementEntry,
     AIWalletBucket,
@@ -22,6 +24,7 @@ from ..models.ai import (
 from ..time import utcnow
 from . import (
     ai_free_budget,
+    ai_history_forks,
     ai_model_governance,
     ai_platform_connections,
     ai_relay_preview,
@@ -294,7 +297,17 @@ def _validate_text(body):
         raise ApiError(400, 40022, "隔离验收仅支持普通文本")
 
 
-def _request_hash(body):
+def _fork_guard(db, fork_id):
+    settings = db.info.get("settings")
+    if fork_id is not None and (
+        settings is None or settings.environment != "test" or not settings.ai_isolated_free_enabled
+    ):
+        raise ApiError(404, 40401, "分支未开放")
+
+
+def _request_hash(body, fork_id=None):
+    if fork_id is not None:
+        return _context_hash(["internal-fork-v1", fork_id, _request_hash(body)])
     return hashlib.sha256(
         body.model_dump_json(exclude={"request_id", "quote_id"}).encode()
     ).hexdigest()
@@ -312,7 +325,7 @@ def _eligible_model(db, user_id, model_id):
     return db.get(AIPlatformModel, model_id)
 
 
-def _prepare_context(db, user_id, body, at):
+def _prepare_context(db, user_id, body, at, *, fork_id=None):
     convo, history = None, []
     if body.conversation_id is not None:
         convo = db.get(AIConversation, body.conversation_id)
@@ -320,14 +333,18 @@ def _prepare_context(db, user_id, body, at):
             raise ApiError(404, 40401, "对话不存在")
         if convo.busy_until and convo.busy_until > at:
             raise ApiError(409, 40901, "该对话仍在生成回答")
-        history = list(
-            db.scalars(
-                select(AIMessage)
-                .where(
-                    AIMessage.conversation_id == convo.id,
+        history = (
+            []
+            if fork_id is not None
+            else list(
+                db.scalars(
+                    select(AIMessage)
+                    .where(
+                        AIMessage.conversation_id == convo.id,
+                    )
+                    .order_by(AIMessage.id.desc())
+                    .limit(64)  # Bound the scan even when many recent attempts failed.
                 )
-                .order_by(AIMessage.id.desc())
-                .limit(64)  # Bound the scan even when many recent attempts failed.
             )
         )
     messages = [{"role": "user", "content": body.content}]
@@ -335,6 +352,14 @@ def _prepare_context(db, user_id, body, at):
     head_size = len(body.content.encode()) + 128
     pairs, history_size = bounded_complete_turns(history)
     messages[:0] = [{"role": item.role, "content": item.content} for pair in pairs for item in pair]
+    if fork_id is not None:
+        fork_pairs = ai_history_forks.read_fork(db, user_id, body.conversation_id, fork_id)
+        messages[:0] = [
+            {"role": role, "content": content}
+            for q, a in fork_pairs
+            for role, content in (("user", q), ("assistant", a))
+        ]
+        history_size = sum(len(q.encode()) + len(a.encode()) + 128 for q, a in fork_pairs)
     system = ai_scene_context.wallet_scene_instruction(body.scene)
     if system is not None:
         messages.insert(0, {"role": "system", "content": system})
@@ -393,21 +418,25 @@ def _preview_policy(db, policy, relay):
     }
 
 
-def create_quote(db, user_id, body):
+def create_quote(db, user_id, body, *, fork_id=None):
+    _fork_guard(db, fork_id)
     _validate_text(body)
     lock_wallet(db, user_id)
     at = utcnow()
     model = _eligible_model(db, user_id, str(body.model_id))
-    _, messages, size = _prepare_context(db, user_id, body, at)
+    _, messages, size = _prepare_context(db, user_id, body, at, fork_id=fork_id)
     policy = _policy_for_model(model, size, db.info["settings"].ai_isolated_free_enabled)
-    policy = _preview_policy(db, policy, _relay_for(db, user_id, model))
+    if fork_id is not None:
+        policy = {**policy, "fork_id": fork_id}
+    else:
+        policy = _preview_policy(db, policy, _relay_for(db, user_id, model))
     if body.scene != "general":
         policy = {**policy, "scene_prompt_version": ai_scene_context.SCENE_PROMPT_VERSION}
     quote = AIWalletQuote(
         id=str(uuid4()),
         user_id=user_id,
         model_id=model.id,
-        request_hash=_request_hash(body),
+        request_hash=_request_hash(body, fork_id),
         context_hash=_context_hash(messages),
         policy=policy,
         units=_maximum(policy),
@@ -426,10 +455,13 @@ def create_quote(db, user_id, body):
     }
 
 
-def begin_run(db, user, body, request_key, quote_id=None):
+def begin_run(db, user, body, request_key, quote_id=None, *, fork_id=None):
+    _fork_guard(db, fork_id)
+    if fork_id is not None and not quote_id:
+        raise ApiError(409, 40923, "分支需要已核对的报价")
     _validate_text(body)
     lock_wallet(db, user.id)
-    fingerprint = _request_hash(body)
+    fingerprint = _request_hash(body, fork_id)
     previous = db.scalar(
         select(AIWalletRun).where(
             AIWalletRun.user_id == user.id,
@@ -448,9 +480,9 @@ def begin_run(db, user, body, request_key, quote_id=None):
 
     model = _eligible_model(db, user.id, str(body.model_id))
     at = utcnow()
-    convo, messages, size = _prepare_context(db, user.id, body, at)
+    convo, messages, size = _prepare_context(db, user.id, body, at, fork_id=fork_id)
     free = db.info["settings"].ai_isolated_free_enabled
-    relay = _relay_for(db, user.id, model)
+    relay = None if fork_id is not None else _relay_for(db, user.id, model)
     quote = db.get(AIWalletQuote, quote_id) if quote_id else None
     if quote_id:
         if quote is None or quote.user_id != user.id:
@@ -470,7 +502,11 @@ def begin_run(db, user, body, request_key, quote_id=None):
         ):
             raise ApiError(409, 40923, "报价已失效，请重新获取报价")
     connection = ai_platform_connections.get_connection(db, model.connection_id)
-    provider = relay or ai_platform_connections.open_provider(connection, db.info["settings"])
+    provider = (
+        None
+        if fork_id is not None
+        else (relay or ai_platform_connections.open_provider(connection, db.info["settings"]))
+    )
     if convo is None:
         convo = AIConversation(user_id=user.id, scene=body.scene, title=body.content[:20])
         db.add(convo)
@@ -510,6 +546,10 @@ def begin_run(db, user, body, request_key, quote_id=None):
     convo.request_token = run.id
     convo.busy_until = run.expires_at
     convo.updated_at = at
+    if fork_id is not None:
+        db.add(AIHistoryForkTurn(run_id=run.id, fork_id=fork_id, question=body.content))
+        db.commit()
+        return run, None, (model.provider_model_id, messages)
     db.add(AIMessage(conversation_id=convo.id, role="user", content=body.content))
     db.flush()
     reply = AIMessage(
@@ -526,9 +566,32 @@ def claim_dispatch(db, user_id, run_id):
     lock_wallet(db, user_id)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
     at = utcnow()
+    if run is None or run.user_id != user_id:
+        raise ApiError(404, 40401, "生成记录不存在")
     if run.state != "reserved" or run.dispatched_at is not None or run.expires_at <= at:
         db.commit()
         return None
+    if fork_id := run.policy.get("fork_id"):
+        fork_convo = db.scalar(
+            select(AIConversation)
+            .join(AIHistoryFork, AIHistoryFork.conversation_id == AIConversation.id)
+            .join(AIHistoryForkTurn, AIHistoryForkTurn.fork_id == AIHistoryFork.id)
+            .where(
+                AIHistoryForkTurn.run_id == run.id,
+                AIHistoryFork.id == fork_id,
+                AIConversation.user_id == user_id,
+            )
+        )
+        try:
+            _fork_guard(db, fork_id)
+            _eligible_model(db, user_id, run.model_id)
+            if not fork_convo or fork_convo.request_token != run.id:
+                db.commit()
+                return None
+            ai_history_forks.read_fork(db, user_id, fork_convo.id, fork_id)
+        except ApiError:
+            db.commit()
+            return None
     if run.policy.get("free_ai") and not ai_free_budget.can_dispatch(db, run, at):
         db.commit()
         return None
@@ -573,6 +636,20 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
     at = utcnow()
     message = db.get(AIMessage, run.message_id) if run.message_id else None
     convo = db.get(AIConversation, message.conversation_id) if message else None
+    turn = None
+    if fork_id := run.policy.get("fork_id"):
+        turn = db.scalar(
+            select(AIHistoryForkTurn).where(
+                AIHistoryForkTurn.run_id == run.id, AIHistoryForkTurn.fork_id == fork_id
+            )
+        )
+        convo = db.scalar(
+            select(AIConversation)
+            .join(AIHistoryFork, AIHistoryFork.conversation_id == AIConversation.id)
+            .where(AIHistoryFork.id == fork_id, AIConversation.user_id == user_id)
+        )
+        if turn is None or (result is not None and run.dispatched_at is None):
+            reason = "interrupted"
     if run.expires_at <= at:
         reason = "expired"
     elif not convo or convo.request_token != run.id:
@@ -637,6 +714,8 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         message.prompt_tokens, message.completion_tokens = run.input_tokens, run.output_tokens
         if run.state == "succeeded":
             message.content = content
+    if turn is not None and run.state == "succeeded":
+        turn.answer = content
     if convo and convo.request_token == run.id:
         convo.request_token = None
         convo.busy_until = None
