@@ -8,6 +8,8 @@ import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
 import OperationContacts from '../components/OperationContacts.vue'
 import { useToast } from '../composables/useToast'
 
+// Intent is scoped to this mounted draft; no support text is written to browser storage.
+let draftIntent = null
 const route = useRoute()
 const router = useRouter()
 const { toast } = useToast()
@@ -61,12 +63,21 @@ async function submit() {
     toast('请填写标题和至少 4 个字的描述')
     return
   }
+  if (busy.value) return
+  const body = { ...form.value, attachment_keys: [...attachmentKeys.value] }
+  const fingerprint = JSON.stringify(body)
+  if (!draftIntent || draftIntent.fingerprint !== fingerprint) {
+    draftIntent = { fingerprint, id: crypto.randomUUID() }
+  }
   busy.value = true
   try {
     const created = await supportApi.create({
-      ...form.value,
-      attachment_keys: attachmentKeys.value,
+      ...body,
+      client_intent: draftIntent.id,
     })
+    draftIntent = null
+    form.value = { category: 'other', subject: '', description: '' }
+    attachmentKeys.value = []
     toast(`工单已提交：${created.ticket_no}`)
     router.push(`/support/${created.ticket_no}`)
   } catch (e) {

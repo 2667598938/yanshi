@@ -8,6 +8,7 @@ from .account import Strict
 
 
 class TicketInput(Strict):
+    client_intent: str | None = Field(default=None, pattern=r"^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$", max_length=36)
     category: Literal["account", "learning", "ai", "payment", "membership", "other"] = "other"
     subject: str = Field(min_length=2, max_length=120)
     description: str = Field(min_length=4, max_length=2000)
