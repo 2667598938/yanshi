@@ -129,3 +129,23 @@ it('详情到达但已读写入失败可在同一路由重试', async () => {
   expect(messageApi.read).toHaveBeenCalledTimes(2)
   expect(document.querySelector('.notice-popup')).toBeNull()
 })
+
+it('纯文本中的标记不渲染，也不标记已读', async () => {
+  noticeApi.active.mockResolvedValue([{ ...base, id: 332, content: '<b>合成文本</b>' }])
+  wrapper = mountPopup()
+  await flushPromises()
+  const body = document.querySelector('.notice-popup-body')
+  expect(body.textContent.trim()).toBe('<b>合成文本</b>')
+  expect(body.querySelector('b')).toBeNull()
+  expect(messageApi.read).not.toHaveBeenCalled()
+})
+
+it('当前 Markdown 公告继续支持公式，不因加载而标记已读', async () => {
+  noticeApi.active.mockResolvedValue([
+    { ...base, id: 333, content_format: 'markdown', content: '**公式** $x^2$' },
+  ])
+  wrapper = mountPopup()
+  await vi.waitFor(() => expect(document.querySelector('.notice-popup-body .katex')).not.toBeNull())
+  expect(document.querySelector('.notice-popup-body strong').textContent).toBe('公式')
+  expect(messageApi.read).not.toHaveBeenCalled()
+})

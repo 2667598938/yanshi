@@ -1,11 +1,10 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
 import { X } from 'lucide-vue-next'
 import { messageApi, noticeApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { useLiveEventsStore } from '../stores/liveEvents'
-import { renderMarkdown } from '../utils/markdown'
 
 const auth = useAuthStore()
 const live = useLiveEventsStore()
@@ -41,11 +40,39 @@ const current = computed(() => {
       Number(b.id) - Number(a.id),
   )[0]
 })
+// Cache only the formatter, never HTML from a previous item or account.
+const formatter = shallowRef(null)
+const formatFailed = ref(false)
+const formatRetry = ref(0)
+watch(
+  [
+    () => current.value?.content_format,
+    () => current.value?.id,
+    () => current.value?.version,
+    () => auth.user?.id,
+    formatRetry,
+  ],
+  async ([format], _, onCleanup) => {
+    let currentRequest = true
+    onCleanup(() => {
+      currentRequest = false
+    })
+    formatFailed.value = false
+    if (format !== 'markdown' || formatter.value) return
+    try {
+      const { renderMarkdown } = await import('../utils/markdown')
+      if (currentRequest) formatter.value = renderMarkdown
+    } catch {
+      if (currentRequest) formatFailed.value = true
+    }
+  },
+  { immediate: true },
+)
 const bodyHtml = computed(() => {
   const item = current.value
   if (!item) return ''
   if (item.content_format === 'html') return item.content
-  if (item.content_format === 'markdown') return renderMarkdown(item.content)
+  if (item.content_format === 'markdown') return formatter.value?.(item.content) || ''
   return ''
 })
 
@@ -150,6 +177,13 @@ watch(() => [auth.user?.id, live.noticesSeq], load)
         <p v-else class="notice-popup-body">
           {{ current.content_text || current.content }}
         </p>
+        <button
+          v-if="current.content_format === 'markdown' && formatFailed"
+          type="button"
+          @click="formatRetry++"
+        >
+          重试排版
+        </button>
         <p v-if="errorText" role="alert">{{ errorText }}</p>
         <div class="notice-popup-actions">
           <button v-if="!current.force" class="ghost" :disabled="busy" @click="close()">
