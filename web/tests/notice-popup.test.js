@@ -192,3 +192,15 @@ it.each(['version', 'message', 'notice', 'account'])('does not dismiss a changed
   expect(localStorage.getItem('yanshi.notice-popup.7.1.1')).toBeNull()
   expect(messageApi.read).toHaveBeenCalledTimes(1)
 })
+
+it('未知公告目标不算抵达，也不离开当前页面', async () => {
+  router.addRoute({path:'/:pathMatch(.*)*',name:'not-found',component:{render:()=>null}})
+  noticeApi.active.mockResolvedValue([{...base,link:'/missing-fixture'}])
+  wrapper=mountPopup()
+  await flushPromises()
+  document.querySelector('.notice-popup .primary').click()
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe('/')
+  expect(document.querySelector('[role=alert]').textContent).toContain('未打开')
+  expect(messageApi.read).not.toHaveBeenCalled()
+})

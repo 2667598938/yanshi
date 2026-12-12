@@ -422,7 +422,7 @@ export const routes = [
     component: () => import('../views/LearningSettingsView.vue'),
     meta: { title: '专注与休息设置', hideTabbar: true, navigation: 'focus' },
   },
-  { path: '/:pathMatch(.*)*', redirect: '/' },
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { title: '找不到这个页面', hideTabbar: true } },
 ]
 
 const router = createRouter({

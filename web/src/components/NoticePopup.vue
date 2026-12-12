@@ -128,6 +128,10 @@ async function go() {
   let arrived = false
   try {
     const target = router.resolve(item.link || '/messages')
+    if (target.name === 'not-found') {
+      errorText.value = '未打开公告详情，请重试。'
+      return
+    }
     const failure = await router.push(target.fullPath)
     if (!same()) return
     if (
