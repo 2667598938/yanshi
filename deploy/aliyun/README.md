@@ -201,6 +201,7 @@ sudo env YANSHI_CONFIRM_DEPLOY=YES /usr/local/sbin/yanshi-deploy \
 - `/api/v1/commerce/products` 的 `payment_mode=manual`、`purchasable=false`。
 - 上传头像，确认文件落在 `yanshi-data` 卷而不是容器临时层。
 - 页脚 ICP、HTTPS、HSTS、`/health/ready` 正常。
+- 每日备份在独立临时目录试恢复 SQLite 和本地附件，校验通过后才轮换旧包。失败时保留原有备份并检查磁盘余量；待核的 `.zip.unverified` 不能作为恢复点。此校验不覆盖云端对象或异地备份。
 - 备份定时器：
 
 ```bash

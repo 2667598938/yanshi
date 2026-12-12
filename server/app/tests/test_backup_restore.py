@@ -1,4 +1,5 @@
 import json
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -79,26 +80,30 @@ def test_backup_reports_missing_or_truncated_registered_local_objects(
     assert not list(backup_dir.glob("yanshi-backup-*.zip"))
 
 
-def test_release_backup_checks_recovery_before_pruning(client, tmp_path, monkeypatch):
+@pytest.mark.parametrize("entrypoint", ["deploy.sh", "backup.sh"])
+def test_release_backup_checks_recovery_before_pruning(client, tmp_path, monkeypatch, entrypoint):
     settings = client.app.state.settings
     monkeypatch.setenv("DATABASE_URL", settings.database_url)
     monkeypatch.setenv("IMAGE_DIRECTORY", str(settings.image_directory))
     monkeypatch.setenv("IMAGE_STORAGE", "local")
     server = Path(__file__).resolve().parents[2]
     output = tmp_path / "backups"
-    command = [
-        sys.executable,
-        "scripts/backup.py",
-        "--output",
-        str(output),
-        "--keep",
-        "1",
-        "--verify-restore",
+    # Exercise only the SQLite CLI; never invoke Docker or the host scripts.
+    script = (server.parent / "deploy" / "aliyun" / entrypoint).read_text()
+    [line] = [
+        line.strip()
+        for line in script.splitlines()
+        if line.strip().startswith("python scripts/backup.py ")
     ]
+    args = shlex.split(line)[1:]
+    assert args[args.index("--output") + 1] == "/backup"
+    assert args[args.index("--keep") + 1] == "14"
+    args[args.index("--output") + 1] = str(output)
+    args[args.index("--keep") + 1] = "1"
+    command = [sys.executable, *args]
 
     result = subprocess.run(command, cwd=server, capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stderr
-    assert "隔离恢复校验通过" in result.stdout
     [verified] = output.glob("yanshi-backup-*.zip")
     assert verify_and_restore(verified)["objects_included"]
     assert sorted(output.iterdir()) == [verified]
@@ -112,6 +117,7 @@ def test_release_backup_checks_recovery_before_pruning(client, tmp_path, monkeyp
 
     rejected = subprocess.run(command, cwd=server, capture_output=True, text=True, timeout=10)
     assert rejected.returncode == 1
+    assert "隔离恢复校验通过" in result.stdout
     assert "数据库外键校验失败" in rejected.stderr
     assert list(output.glob("yanshi-backup-*.zip")) == [verified]
     [unverified] = output.glob("yanshi-backup-*.zip.unverified")

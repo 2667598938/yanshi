@@ -11,5 +11,5 @@ exec 9>/var/lock/yanshi-deploy.lock
 flock -w 120 9
 docker compose --env-file /etc/yanshi/release.env -p yanshi -f /opt/yanshi/compose.yaml \
   run --rm --no-deps -v /var/backups/yanshi:/backup api \
-  python scripts/backup.py --output /backup --keep 14
+  python scripts/backup.py --output /backup --keep 14 --verify-restore
 # 本脚本只生成服务器本地备份；请另行配置 OSS/异地下载和监控。
