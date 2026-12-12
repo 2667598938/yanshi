@@ -73,6 +73,8 @@ def stream_run(sessions, run, provider, call):
                         )
                     except ProviderError as error:
                         reason = {
+                            "upstream_rate_limited": "provider_rate_limited",
+                            "upstream_unavailable": "provider_unavailable",
                             "upstream_timeout": "provider_timeout",
                             "upstream_incomplete": "provider_incomplete",
                         }.get(str(error), "provider_failed")

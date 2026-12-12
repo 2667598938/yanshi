@@ -38,6 +38,8 @@ POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "m
 QUOTE_LIFETIME = timedelta(minutes=2)
 TERMINAL_REASONS = {
     "provider_model_mismatch": "模型标识不一致，本次未扣额度",
+    "provider_rate_limited": "模型服务暂时限流，本次未扣研时额度",
+    "provider_unavailable": "模型服务暂不可用，本次未扣研时额度",
     "provider_failed": "AI 服务异常，请稍后重试",
     "provider_timeout": "模型服务响应超时，本次未扣额度",
     "provider_incomplete": "模型服务未完整返回，本次未扣额度",

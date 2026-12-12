@@ -5,16 +5,25 @@ from test_ai_isolated_wallet import enable_free_ai, events, send, wallet, wallet
 from test_ai_platform_gateway import ADMIN, AI, data, upstream
 
 
-@pytest.mark.parametrize("http_status", [429, 503])
+@pytest.mark.parametrize("http_status", [403, 429, 503])
 def test_error_reference_reconciles_without_answer_or_user_charge(wallet, upstream, http_status):
     client, admin, member, _, _, _, _ = wallet
     cid, _ = enable_free_ai(wallet)
     ref = f"safe-fixture-{http_status}"
-    upstream[2].update(reject=True, reject_status=http_status, reject_reference=ref)
+    upstream[2].update(
+        reject=True,
+        reject_status=http_status,
+        reject_reference=ref,
+        reject_code="insufficient_user_quota",
+    )
     result = events(send(wallet, "not-success"))
     assert [event["type"] for event in result] == ["status", "error"]
     receipt = result[-1]["receipt"]
     assert receipt["state"] == "failed" and receipt["debited_units"] == 0
+    reason = "provider_rate_limited" if http_status == 429 else "provider_unavailable"
+    assert receipt["reason"] == reason
+    assert "模型服务" in result[-1]["message"] and "未扣" in result[-1]["message"]
+    assert "insufficient_user_quota" not in str(result)
     assert ref not in str(result)
     path = f"{ADMIN}/wallet/reconciliation/runs/{receipt['run_id']}"
     before = data(client.get(path, headers=admin))

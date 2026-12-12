@@ -150,7 +150,12 @@ def upstream(tmp_path, monkeypatch):
                 resume.wait(timeout=controls.get("hold_seconds", 10))
             if controls["reject"]:
                 self.reply(
-                    {"error": {"message": self.headers.get("authorization")}},
+                    {
+                        "error": {
+                            "message": self.headers.get("authorization"),
+                            "code": controls.get("reject_code"),
+                        }
+                    },
                     controls.get("reject_status", 400),
                     request_id=controls.get("reject_reference", KEY),
                 )

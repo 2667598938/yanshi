@@ -201,6 +201,7 @@ def request_json(
     timeout=_TIMEOUT,
     proxy_url="",
     on_request_id=None,
+    generation=False,
 ):
     url = urlsplit(normalize_base_url(base_url))
     deadline = time.monotonic() + timeout
@@ -219,6 +220,15 @@ def request_json(
             if request_id and on_request_id is not None:
                 on_request_id(request_id)
             if response.status != 200:
+                # Status belongs to the upstream service, never the member wallet.
+                # Do not inspect or relay its potentially sensitive error body.
+                if generation:
+                    if response.status == 429:
+                        raise ProviderError("upstream_rate_limited")
+                    if response.status in {408, 504}:
+                        raise ProviderError("upstream_timeout")
+                    if response.status in {401, 402, 403} or 500 <= response.status <= 599:
+                        raise ProviderError("upstream_unavailable")
                 raise ProviderError("upstream_http_error")
             buffer = bytearray()
             while not response.isclosed() and len(buffer) <= _MAX_RESPONSE:
@@ -413,6 +423,7 @@ class Provider:
             self.headers,
             payload,
             timeout=_COMPLETION_TIMEOUT,
+            generation=True,
             proxy_url=self.proxy_url,
             on_request_id=save_reference if on_request_id is not None else None,
         )
