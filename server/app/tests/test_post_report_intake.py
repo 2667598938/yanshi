@@ -43,3 +43,20 @@ def test_flagged_post_intake_and_minimal_pending_queue(client):
         "created_at",
     }
     assert items[0]["receipt"] == first["receipt"] and items[0]["post_id"] == post["id"]
+
+
+def test_candidate_intake_flag_does_not_activate_outside_preview(client):
+    settings = client.app.state.settings
+    settings.features = "text_room,post_report_intake"
+    for env in ("production", "unrecognized"):
+        settings.environment = env
+        assert settings.enabled_features == ["text_room"]
+        public = client.get("/api/v1/config/public").json()["data"]
+        assert public["features"] == ["text_room"]
+        # Both registered paths remain closed, including before any write or queue lookup.
+        assert (
+            client.post("/api/v1/posts/1/reports", json={"reason": "other"}).json()["code"] == 40310
+        )
+        assert client.get("/api/v1/admin/post-reports").json()["code"] == 40310
+    settings.environment = "staging"
+    assert settings.enabled_features == ["text_room", "post_report_intake"]

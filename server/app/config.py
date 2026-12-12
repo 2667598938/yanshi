@@ -167,7 +167,11 @@ class Settings(BaseSettings):
 
     @property
     def enabled_features(self):
-        return [x.strip() for x in self.features.split(",") if x.strip()]
+        flags = [x.strip() for x in self.features.split(",") if x.strip()]
+        # Intake is a staging-only workflow, not an approved public moderation service.
+        if self.environment not in {"development", "test", "staging"}:
+            flags = [flag for flag in flags if flag != "post_report_intake"]
+        return flags
 
     @property
     def ai_enabled(self):
