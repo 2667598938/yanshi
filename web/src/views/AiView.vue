@@ -2334,6 +2334,16 @@ async function importTasks() {
               </span>
               <details class="ai-receipt-details">
                 <summary>供应商明细</summary>
+                <div
+                  v-if="
+                    m.receipt.state === 'succeeded' &&
+                    !m.receipt.reason &&
+                    typeof m.receipt.served_model === 'string' &&
+                    m.receipt.served_model.trim()
+                  "
+                >
+                  上游回报模型：{{ m.receipt.served_model }}
+                </div>
                 <div>
                   供应商用量：输入 {{ m.receipt.input_tokens ?? '未报告' }}，输出
                   {{ m.receipt.output_tokens ?? '未报告' }} Token

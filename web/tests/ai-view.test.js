@@ -2005,6 +2005,27 @@ it.each([
   await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"] > span').text()).toBe(label))
 })
 
+it.each([
+  [{ state: 'succeeded', served_model: '<b>model-a</b>' }, true],
+  [{ state: 'succeeded', served_model: null }, false],
+  [{ state: 'failed', reason: 'model_unverified', served_model: 'other' }, false],
+])('用量收据只按成功当次的上游回报展示模型文字', async (receipt, visible) => {
+  isolatedCatalog()
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'done', message_id: 41, run_id: 'wallet-run', receipt })
+  })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('核对本次模型')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.find('.receipt-card').exists()).toBe(true))
+  const details = wrapper.get('.receipt-card details')
+  expect(details.text().includes('上游回报模型')).toBe(visible)
+  if (visible) {
+    expect(details.text()).toContain('<b>model-a</b>')
+    expect(details.find('b').exists()).toBe(false)
+  }
+})
+
 it('隔离免费报价和收据明确标记免费，隐藏钱包余额并单独展示供应商明细', async () => {
   isolatedCatalog()
   aiPlatform.quote.mockResolvedValueOnce({
