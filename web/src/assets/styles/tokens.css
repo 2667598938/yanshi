@@ -1,4 +1,7 @@
 :root {
+  --study-hit: 44px;
+  --study-focus: var(--primary, #0f766e);
+  --study-column-gap: clamp(16px, 2vw, 28px);
   --font-caption: 12px;
   --font-body: 14px;
   --font-card: 16px;

@@ -76,7 +76,7 @@ beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
   vi.useFakeTimers()
-  vi.setSystemTime(new Date('2026-10-27T12:00:00'))
+  vi.setSystemTime(new Date('2026-10-27T12:00:00+08:00'))
   schoolApi.list.mockResolvedValue(ROWS)
   db.kv.get.mockResolvedValue(undefined)
   db.kv.put.mockResolvedValue(undefined)
@@ -142,4 +142,13 @@ it('没选梦校时不自动轮播，先引导选梦校', async () => {
   await vi.advanceTimersByTimeAsync(5000)
   await flushPromises()
   expect(wrapper.get('.campus-photo').attributes('src')).toBe('fu-1')
+})
+
+it.each([
+  ['2026-10-27T23:59:59.999+08:00', 10],
+  ['2026-10-28T00:00:00.000+08:00', 9],
+])('梦校倒计时以 UTC+8 自然日换日：%s', async (instant, days) => {
+  vi.setSystemTime(new Date(instant))
+  await render()
+  expect(wrapper.get('.wh-countdown').text()).toContain(`还有 ${days} 天`)
 })

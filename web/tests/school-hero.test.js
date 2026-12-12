@@ -62,8 +62,8 @@ function setUser(user) {
   useAuthStore().user = user
 }
 
-async function render() {
-  wrapper = mount(SchoolHero, { global: { plugins: [pinia] } })
+async function render(props = {}) {
+  wrapper = mount(SchoolHero, { props, global: { plugins: [pinia] } })
   await flushPromises()
   await flushPromises()
 }
@@ -153,4 +153,37 @@ it('没选梦校时可直接选择并确认，保存到本人资料', async () =
   await flushPromises()
   expect(mocks.save).toHaveBeenCalledWith({ target_school: 'tsinghua' })
   expect(wrapper.get('.hero-bg').attributes('src')).toBe('ts-1')
+})
+
+it('置顶横幅在未选梦校时标注示例，可切换照片但不设置个人梦校', async () => {
+  setUser({ id: 1, target_school: '', exam_date: null })
+  mocks.save.mockClear()
+  await render({ compact: true, banner: true })
+  expect(wrapper.text()).toContain('校园风景示例')
+  expect(wrapper.get('.hero').text()).not.toContain('选你的梦校')
+  expect(wrapper.get('.campus-actions-below').text()).toContain('选你的梦校')
+  await wrapper.get('.campus-pick-link').trigger('click')
+  expect(wrapper.get('.campus-actions-below select').exists()).toBe(true)
+  const first = wrapper.get('.hero-bg').attributes('src')
+  await wrapper.get('[aria-label="下一张校园图"]').trigger('click')
+  expect(wrapper.get('.hero-bg').attributes('src')).not.toBe(first)
+  expect(wrapper.get('.album-count').text()).toContain('校园图 2 /')
+  expect(mocks.save).not.toHaveBeenCalled()
+})
+
+it('缺照片的已选学校不使用纹章或其他校园图充作实景', async () => {
+  schoolApi.list.mockResolvedValue([
+    {
+      key: 'local',
+      name: '合成院校',
+      logo_key: 'crest',
+      album_keys: [],
+      info: { assetsPending: true },
+    },
+  ])
+  setUser({ id: 1, target_school: 'local' })
+  await render({ compact: true, banner: true })
+  expect(wrapper.text()).toContain('暂无校园照片')
+  expect(wrapper.find('.hero-photo').exists()).toBe(false)
+  expect(wrapper.find('[aria-label="下一张校园图"]').exists()).toBe(false)
 })

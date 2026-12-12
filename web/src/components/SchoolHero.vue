@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import BlobImage from './BlobImage.vue'
 import { useSchoolsStore } from '../stores/schools'
 import { MapPin, ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { SCHOOL_MAP } from '../data/schools'
+import { SCHOOL_MAP, SCHOOLS } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
 import { useClockStore } from '../stores/clock'
 import { useTimeNodesStore } from '../stores/timeNodes'
@@ -22,7 +22,11 @@ const nodes = useTimeNodesStore()
 const router = useRouter()
 const profile = useProfileStore()
 const { toast } = useToast()
-defineProps({ compact: Boolean, admission: { type: Object, default: null } })
+const props = defineProps({
+  compact: Boolean,
+  banner: Boolean,
+  admission: { type: Object, default: null },
+})
 const choosing = ref(false)
 const switching = ref(false)
 const schoolPicker = ref(null)
@@ -47,7 +51,8 @@ function mergeSchools(rows) {
       short: row.short,
       logo: row.logo_key || local.logo,
       view: row.album_keys?.[0] || local.view,
-      album: row.album_keys?.length ? row.album_keys : [local.view],
+      album: row.album_keys?.length ? row.album_keys : local.assetsPending ? [] : [local.view],
+      hasRealAlbum: Boolean(row.album_keys?.length),
     }
   })
 }
@@ -66,6 +71,7 @@ let albumTimer
 let albumManualAt = 0
 const albumPaused = ref(false)
 const hero = ref(null)
+const bannerActions = ref(null)
 let observer
 let onScreen = true
 const shownPhoto = ref(null)
@@ -74,8 +80,13 @@ const failedPhoto = ref(false)
 let photoId = 0
 const photoLayers = computed(() => [shownPhoto.value, loadingPhoto.value].filter(Boolean))
 const albumManualPaused = ref(false)
+// Demo imagery is labelled as such and never picks a target school for the user.
+const sampleScenery = [
+  ...new Set(SCHOOLS.filter((row) => row.view && !row.assetsPending).map((row) => row.view)),
+]
 const albumImages = computed(() => {
-  if (!school.value) return []
+  if (!school.value) return props.banner ? sampleScenery : []
+  if (school.value.assetsPending && !school.value.hasRealAlbum) return []
   const list = (school.value.album || []).filter((key) => key && key !== school.value.logo)
   return list.length
     ? [...new Set(list)]
@@ -83,7 +94,7 @@ const albumImages = computed(() => {
       ? [school.value.view]
       : []
 })
-const campusImage = computed(() => albumImages.value[albumIndex.value] || school.value?.view || '')
+const campusImage = computed(() => albumImages.value[albumIndex.value] || '')
 function requestPhoto() {
   const source = campusImage.value
   if (!source || shownPhoto.value?.source === source || loadingPhoto.value?.source === source)
@@ -217,96 +228,122 @@ async function selectDreamSchool(key) {
 
 <template>
   <div
-    ref="hero"
-    class="hero"
-    :class="{ 'hero-compact': compact, 'hero-choosing': choosing }"
-    :style="{ '--sc': school?.color || '#312e81' }"
-    @mouseenter="albumPaused = true"
-    @mouseleave="albumPaused = false"
+    class="campus-presentation"
+    @focusin="banner && $event.target?.matches(':focus-visible') && (albumManualPaused = true)"
   >
-    <TransitionGroup
-      :key="`${auth.user?.id || ''}:${school?.key || ''}`"
-      tag="div"
-      name="hero-photo"
-      class="hero-photos"
-      aria-hidden="true"
+    <div
+      ref="hero"
+      class="hero"
+      :class="{ 'hero-compact': compact, 'hero-choosing': choosing, 'hero-campus-banner': banner }"
+      :style="{ '--sc': school?.color || '#312e81' }"
+      @mouseenter="albumPaused = true"
+      @mouseleave="albumPaused = false"
     >
-      <div
-        v-for="photo in photoLayers"
-        :key="photo.id"
-        class="hero-photo"
-        :class="{ 'is-shown': photo.id === shownPhoto?.id }"
+      <TransitionGroup
+        :key="`${auth.user?.id || ''}:${school?.key || ''}`"
+        tag="div"
+        name="hero-photo"
+        class="hero-photos"
+        aria-hidden="true"
       >
-        <BlobImage
-          class="hero-bg"
-          :src="photo.source"
-          alt=""
-          @load="completePhoto(photo.id, true)"
-          @error="completePhoto(photo.id, false)"
-        />
-      </div>
-    </TransitionGroup>
-    <div class="hero-veil"></div>
+        <div
+          v-for="photo in photoLayers"
+          :key="photo.id"
+          class="hero-photo"
+          :class="{ 'is-shown': photo.id === shownPhoto?.id }"
+        >
+          <BlobImage
+            class="hero-bg"
+            :src="photo.source"
+            alt=""
+            @load="completePhoto(photo.id, true)"
+            @error="completePhoto(photo.id, false)"
+          />
+        </div>
+      </TransitionGroup>
+      <div class="hero-veil"></div>
+      <span v-if="banner && school && !albumImages.length" class="campus-empty-note"
+        >暂无校园照片</span
+      >
+      <span v-else-if="banner && failedPhoto" class="campus-empty-note">照片暂未加载</span>
 
-    <div class="hero-inner">
-      <template v-if="school">
-        <div class="hero-top">
-          <BlobImage class="seal" :src="school.logo" :alt="school.name + '校徽'" />
-          <div class="school-meta">
+      <div class="hero-inner">
+        <template v-if="school">
+          <div class="hero-top">
+            <BlobImage class="seal" :src="school.logo" :alt="school.name + '校徽'" />
+            <div class="school-meta">
+              <button
+                class="school-name"
+                style="background: transparent; border: none; color: inherit"
+                @click="goDreamWall(school.key)"
+              >
+                {{ school.name }} · 查看相册
+              </button>
+              <div class="school-motto">
+                {{ school.motto
+                }}<template v-if="compact && school.city"> · {{ school.city }}</template>
+              </div>
+              <div class="school-city">
+                <MapPin :size="11" :stroke-width="2.4" />
+                <span>{{ school.city }}</span>
+              </div>
+            </div>
+            <span v-if="!compact" class="dream-tag">我的梦校</span>
+            <span
+              v-if="school.assetsPending && !school.hasRealAlbum"
+              class="pending-tag"
+              title="该校校园风景照尚未补齐，此处不会把纹章作为校园实景"
+              >照片待补</span
+            >
+          </div>
+
+          <div v-if="!banner && (examDate || nextNode || compact)" class="hero-countdown">
+            <div v-if="examDate" class="hero-count-main">
+              <span>考研初试 · {{ examDate }}</span
+              ><strong class="tnum"
+                >{{ examDays < 0 ? '已过去' : '还有' }} {{ Math.abs(examDays) }} 天</strong
+              >
+            </div>
+            <div v-if="nextNode" class="hero-count-next">
+              <span>{{ nextNode.value.node_name }} · {{ nextNode.value.target_date }}</span
+              ><strong class="tnum">还有 {{ Math.abs(nextNode.days) }} 天</strong>
+            </div>
+            <router-link v-if="compact" class="hero-node-link" to="/settings/time-nodes"
+              >考试节点</router-link
+            >
+            <router-link
+              v-if="compact && admission?.target_total != null"
+              class="hero-node-link hero-score"
+              to="/admission"
+            >
+              目标 {{ admission.target_total }} 分<template v-if="admission.initial_total != null">
+                · 初试 {{ admission.initial_total }} 分</template
+              >
+            </router-link>
+          </div>
+
+          <div v-if="!banner" class="hero-bullets"><SchoolBullets /></div>
+        </template>
+        <template v-else>
+          <div class="hero-empty">
+            <div class="hero-empty-title">{{ banner ? '校园风景示例' : '还没有选定梦校' }}</div>
+            <p>
+              {{
+                banner ? '选定梦校后展示对应相册' : '先选一个目标学校，首页和梦校墙都会围着它转。'
+              }}
+            </p>
             <button
-              class="school-name"
-              style="background: transparent; border: none; color: inherit"
-              @click="goDreamWall(school.key)"
+              v-if="!banner && !choosing"
+              class="btn btn-primary pick-dream-btn"
+              @click="openSchoolPicker"
             >
-              {{ school.name }} · 查看相册
+              选你的梦校
             </button>
-            <div class="school-motto">
-              {{ school.motto
-              }}<template v-if="compact && school.city"> · {{ school.city }}</template>
-            </div>
-            <div class="school-city">
-              <MapPin :size="11" :stroke-width="2.4" />
-              <span>{{ school.city }}</span>
-            </div>
           </div>
-          <span v-if="!compact" class="dream-tag">我的梦校</span>
-          <span
-            v-if="school.assetsPending"
-            class="pending-tag"
-            title="该校校园风景照尚未补齐，当前为纹章占位图"
-            >照片待补</span
-          >
-        </div>
-
-        <div v-if="examDate || nextNode || compact" class="hero-countdown">
-          <div v-if="examDate" class="hero-count-main">
-            <span>考研初试 · {{ examDate }}</span
-            ><strong class="tnum"
-              >{{ examDays < 0 ? '已过去' : '还有' }} {{ Math.abs(examDays) }} 天</strong
-            >
-          </div>
-          <div v-if="nextNode" class="hero-count-next">
-            <span>{{ nextNode.value.node_name }} · {{ nextNode.value.target_date }}</span
-            ><strong class="tnum">还有 {{ Math.abs(nextNode.days) }} 天</strong>
-          </div>
-          <router-link v-if="compact" class="hero-node-link" to="/settings/time-nodes"
-            >考试节点</router-link
-          >
-          <router-link
-            v-if="compact && admission?.target_total != null"
-            class="hero-node-link hero-score"
-            to="/admission"
-          >
-            目标 {{ admission.target_total }} 分<template v-if="admission.initial_total != null">
-              · 初试 {{ admission.initial_total }} 分</template
-            >
-          </router-link>
-        </div>
-
-        <div class="hero-bullets"><SchoolBullets /></div>
-        <div class="hero-foot">
+        </template>
+        <div v-if="school || banner" class="hero-foot">
           <div
-            v-if="schools.length"
+            v-if="school && !banner && schools.length"
             class="hero-school-pills no-scrollbar"
             aria-label="梦校快捷切换"
           >
@@ -347,7 +384,14 @@ async function selectDreamSchool(key) {
               >
                 <ChevronLeft :size="14" />
               </button>
-              <button type="button" class="album-nav" :aria-pressed="albumManualPaused" @click.stop="albumManualPaused = !albumManualPaused">{{ albumManualPaused ? '播放' : '暂停' }}</button>
+              <button
+                type="button"
+                class="album-nav"
+                :aria-pressed="albumManualPaused"
+                @click.stop="albumManualPaused = !albumManualPaused"
+              >
+                {{ albumManualPaused ? '播放' : '暂停' }}
+              </button>
               <span class="album-count"
                 >校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span
               >
@@ -371,59 +415,61 @@ async function selectDreamSchool(key) {
             </div>
           </div>
         </div>
-      </template>
-      <template v-else>
-        <div class="hero-empty">
-          <div class="hero-empty-title">还没有选定梦校</div>
-          <p>先选一个目标学校，首页和梦校墙都会围着它转。</p>
-          <button v-if="!choosing" class="btn btn-primary pick-dream-btn" @click="openSchoolPicker">
-            选你的梦校
-          </button>
-        </div>
-      </template>
-      <div class="hero-dream-actions">
-        <button
-          v-if="school && !choosing"
-          type="button"
-          aria-label="切换梦校"
-          @click="openSchoolPicker"
-        >
-          {{ compact ? '切换' : '切换梦校' }}
-        </button>
-        <form
-          v-if="choosing"
-          class="hero-dream-picker"
-          @submit.prevent="selectDreamSchool()"
-          @keydown.esc="!switching && (choosing = false)"
-        >
-          <select
-            ref="schoolPicker"
-            v-model="candidateSchool"
-            aria-label="选择梦校"
-            :disabled="switching"
-          >
-            <option value="" disabled>选择梦校</option>
-            <option v-for="option in schools" :key="option.key" :value="option.key">
-              {{ option.name }}
-            </option>
-          </select>
-          <button
-            type="submit"
-            :disabled="switching || !candidateSchool || candidateSchool === dreamKey"
-          >
-            设为梦校
-          </button>
-          <button type="button" :disabled="switching" @click="choosing = false">取消</button>
-        </form>
-        <button
-          type="button"
-          aria-label="新增梦校"
-          @click="router.push({ path: '/schools/manage', query: { new: '1' } })"
-        >
-          {{ compact ? '+ 自定义' : '新增梦校' }}
-        </button>
+        <Teleport :to="bannerActions" :disabled="!banner || !bannerActions">
+          <div class="hero-dream-actions" :class="{ 'campus-actions-primary': banner }">
+            <button
+              v-if="banner && !school && !choosing"
+              type="button"
+              class="campus-pick-link"
+              @click="openSchoolPicker"
+            >
+              选你的梦校
+            </button>
+            <button
+              v-if="school && !choosing"
+              type="button"
+              aria-label="切换梦校"
+              @click="openSchoolPicker"
+            >
+              {{ compact && !banner ? '切换' : '切换梦校' }}
+            </button>
+            <form
+              v-if="choosing"
+              class="hero-dream-picker"
+              @submit.prevent="selectDreamSchool()"
+              @keydown.esc="!switching && (choosing = false)"
+            >
+              <select
+                ref="schoolPicker"
+                v-model="candidateSchool"
+                aria-label="选择梦校"
+                :disabled="switching"
+              >
+                <option value="" disabled>选择梦校</option>
+                <option v-for="option in schools" :key="option.key" :value="option.key">
+                  {{ option.name }}
+                </option>
+              </select>
+              <button
+                type="submit"
+                :disabled="switching || !candidateSchool || candidateSchool === dreamKey"
+              >
+                设为梦校
+              </button>
+              <button type="button" :disabled="switching" @click="choosing = false">取消</button>
+            </form>
+            <button
+              type="button"
+              aria-label="新增梦校"
+              @click="router.push({ path: '/schools/manage', query: { new: '1' } })"
+            >
+              {{ compact ? '+ 自定义' : '新增梦校' }}
+            </button>
+          </div>
+        </Teleport>
       </div>
     </div>
+    <div v-if="banner" ref="bannerActions" class="campus-actions-below"></div>
   </div>
 </template>
 
@@ -881,3 +927,110 @@ async function selectDreamSchool(key) {
 </style>
 
 <style scoped src="../assets/styles/home-campus-redesign.css"></style>
+
+<style scoped>
+.hero.hero-campus-banner {
+  min-height: 0;
+}
+.hero-compact.hero-campus-banner .hero-inner {
+  min-height: 185px;
+  padding: 14px 18px;
+  grid-template-areas: 'school actions' '. .' 'album album';
+  grid-template-rows: auto minmax(12px, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+.hero-compact.hero-campus-banner.hero-choosing .hero-inner {
+  grid-template-areas: 'school school' 'actions actions' 'album album';
+  grid-template-rows: auto auto auto;
+}
+.hero-campus-banner .hero-empty {
+  padding: 0;
+  text-align: left;
+}
+.hero-campus-banner .hero-empty p {
+  margin: 4px 0 8px;
+}
+.hero-campus-banner .hero-dream-actions {
+  margin-top: 0;
+}
+.hero-campus-banner .album-dots {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.hero-campus-banner .album-nav {
+  min-width: 38px;
+  min-height: 34px;
+}
+@media (max-width: 720px) {
+  .hero-compact.hero-campus-banner .hero-inner {
+    min-height: 145px;
+    padding: 10px 12px;
+  }
+  .hero-campus-banner .album-dot {
+    display: none;
+  }
+  .hero-campus-banner .hero-top .seal {
+    width: 32px;
+    height: 32px;
+  }
+}
+</style>
+
+<style scoped>
+.campus-actions-below .campus-actions-primary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 3px 6px 0;
+}
+.campus-actions-below .campus-actions-primary > button {
+  padding: 0 4px;
+  min-height: 32px;
+  color: var(--primary, #4f46e5);
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  backdrop-filter: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.campus-actions-below .hero-dream-picker :is(button, select) {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--card);
+}
+</style>
+
+<style scoped>
+.campus-empty-note {
+  position: absolute;
+  inset: auto auto 25% 16px;
+  z-index: 2;
+  background: #18232f;
+  color: #fff;
+  border-radius: 8px;
+  padding: 4px 10px;
+}
+.hero-compact.hero-campus-banner .hero-inner {
+  min-height: clamp(168px, 20vw, 248px);
+}
+.campus-actions-below .campus-actions-primary > button,
+.hero-campus-banner .album-nav {
+  min-height: var(--study-hit, 44px);
+  min-width: 44px;
+}
+.campus-presentation :is(button, select):focus-visible {
+  outline: 3px solid var(--study-focus, #0f766e);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-photo,
+  .hero-photos * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+</style>
