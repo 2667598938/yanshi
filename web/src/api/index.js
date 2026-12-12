@@ -333,9 +333,12 @@ export const adminCommerceApi = {
   disableContact: (id) => http.del(`/admin/operation/contacts/${id}`),
   manualOrders: (status = '') =>
     http.get('/admin/commerce/manual-orders', { query: status ? { status } : {} }),
-  manualOrder: (orderNo) => http.get(`/admin/commerce/manual-orders/${orderNo}`),
+  manualOrder: (orderNo) => http.get(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}`),
   transitionManual: (orderNo, action, note = '') =>
-    http.post(`/admin/commerce/manual-orders/${orderNo}/transition`, { action, note }),
+    http.post(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}/transition`, {
+      action,
+      note,
+    }),
   giftManual: (body) => http.post('/admin/commerce/manual-orders/gift', body),
   config: () => http.get('/admin/commerce/config'),
   setConfig: (paymentMode) => http.put('/admin/commerce/config', { payment_mode: paymentMode }),
