@@ -1258,3 +1258,48 @@ def test_relay_preview_does_not_send_when_grant_revoked_before_worker(
     receipt = events(send(wallet, "preview-revoked"))[-1]["receipt"]
     assert reached == [True] and receipt["state"] == "interrupted"
     assert receipt["debited_units"] == 0 and upstream[0] == []
+
+
+def test_long_cjk_quote_equals_dispatch_and_preserves_independent_history(wallet, upstream):
+    import hashlib
+
+    client, _, member, _, _, model_id, sessions = wallet
+    grant(wallet, 100000)
+    cid = data(
+        client.post(
+            AI + "/conversations", headers=member, json={"title": "复盘", "scene": "review"}
+        )
+    )["id"]
+    with sessions.begin() as db:
+        for role, content, trace in [
+            ("user", "上次问题", {}),
+            ("assistant", "有效答复", {}),
+            ("user", "失败问题", {}),
+            ("assistant", "无效残片", {"state": "failed"}),
+            ("user", "孤立问题", {}),
+        ]:
+            db.add(
+                AIMessage(
+                    conversation_id=cid, role=role, content=content, tool_trace=json.dumps(trace)
+                )
+            )
+    body = {"model_id": model_id, "scene": "review", "conversation_id": cid, "content": "研" * 8000}
+    oversized = {**body, "content": "研" * 8193}
+    assert client.post(AI + "/quotes", headers=member, json=oversized).status_code == 400
+    assert send(wallet, "oversize", **oversized).status_code == 400
+    assert not upstream[0]
+    quote = data(client.post(AI + "/quotes", headers=member, json=body))
+    terminal = events(send(wallet, "long", quote_id=quote["quote_id"], **body))[-1]["receipt"]
+    replay = events(send(wallet, "long", quote_id=quote["quote_id"], **body))[-1]["receipt"]
+    assert terminal == replay and len(upstream[0]) == 1
+    messages = upstream[0][0][2]["messages"]
+    assert [m["content"] for m in messages if m["role"] in ("user", "assistant")] == [
+        "上次问题",
+        "有效答复",
+        body["content"],
+    ]
+    with sessions() as db:
+        assert (
+            db.get(AIWalletQuote, quote["quote_id"]).context_hash
+            == hashlib.sha256(json.dumps(messages, ensure_ascii=False).encode()).hexdigest()
+        )

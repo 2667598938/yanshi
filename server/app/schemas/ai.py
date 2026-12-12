@@ -12,6 +12,9 @@ from pydantic import (
     model_validator,
 )
 
+# Unicode code points. Attachments and mistake records have independent limits.
+MAX_CHAT_CHARACTERS = 8192
+
 Scene = Literal["general", "kaoyan", "essay", "plan", "review", "interview"]
 Provider = Literal[
     "deepseek",
@@ -31,7 +34,7 @@ class ChatInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     scene: Scene = "general"
-    content: str = Field(min_length=1, max_length=4000)
+    content: str = Field(min_length=1, max_length=MAX_CHAT_CHARACTERS)
     conversation_id: int | None = None
     image_keys: list[str] = Field(default_factory=list, max_length=4)
     use_tools: bool = False
@@ -252,7 +255,7 @@ class AIPlatformChatInput(PlatformInput):
     model_id: UUID4
     request_id: UUID4 | None = None
     scene: Scene = "general"
-    content: str | None = Field(default=None, min_length=1, max_length=4000)
+    content: str | None = Field(default=None, min_length=1, max_length=MAX_CHAT_CHARACTERS)
     conversation_id: int | None = None
     image_keys: list[str] = Field(default_factory=list, max_length=4)
     use_tools: bool = False

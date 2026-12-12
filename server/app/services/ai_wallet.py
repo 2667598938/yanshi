@@ -324,7 +324,9 @@ def _prepare_context(db, user_id, body, at):
             )
         )
     messages = [{"role": "user", "content": body.content}]
-    size = len(body.content.encode()) + 128
+    # Reserve space for the whole question independently from the complete-turn history budget.
+    head_size = len(body.content.encode()) + 128
+    history_size = 0
     # Work backwards in adjacent question/answer pairs. Never splice an orphan
     # into a different turn or let one interrupted attempt hide earlier successes.
     answer = None
@@ -349,14 +351,14 @@ def _prepare_context(db, user_id, body, at):
         ):
             continue
         extra = len(row.content.encode()) + len(previous.content.encode()) + 128
-        if size + extra > 16384:
+        if history_size + extra > 16384:
             break
-        size += extra
+        history_size += extra
         messages[:0] = [{"role": item.role, "content": item.content} for item in (row, previous)]
         turns += 1
         if turns == 4:
             break
-    return convo, messages, size
+    return convo, messages, head_size + history_size
 
 
 def _policy_for_model(model, input_max, free=False):

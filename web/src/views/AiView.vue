@@ -92,6 +92,9 @@ const scene = ref(router.currentRoute?.value?.query?.scene === 'interview' ? 'in
 const conversationId = ref(null)
 const conversationTitle = ref('')
 const messages = ref([])
+const CHAT_LIMIT = 8192
+const exceedsChatLimit = (value) =>
+  value.length > CHAT_LIMIT && (value.length > CHAT_LIMIT * 2 || [...value].length > CHAT_LIMIT)
 const input = ref('')
 const sending = ref(false)
 const showHistory = ref(false)
@@ -583,8 +586,8 @@ async function readDocument(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file || readingFile.value || sending.value || !account.isCurrent()) return
-  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > 16000) {
-    toast('请选择 16 KB 以内的 TXT、Markdown 或 CSV 文件')
+  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > 32768) {
+    toast('请选择 32 KiB 以内的 TXT、Markdown 或 CSV 文件')
     return
   }
   const generation = conversationGeneration
@@ -605,8 +608,8 @@ async function readDocument(event) {
 
 function appendDraft(text) {
   const draft = [input.value.trimEnd(), text].filter(Boolean).join('\n\n')
-  if (draft.length > 4000) {
-    toast('附件转入文字后超过 4,000 字符，请先缩短草稿')
+  if (exceedsChatLimit(draft)) {
+    toast('附件转入文字后超过 8,192 字符，请先缩短草稿')
     return false
   }
   input.value = draft
@@ -688,7 +691,7 @@ async function dictate() {
       const draft = [input.value.trimEnd(), event.results[0][0].transcript]
         .filter(Boolean)
         .join(' ')
-      if (draft.length > 4000) return toast('语音转写与当前草稿合计超过 4,000 字符')
+      if (exceedsChatLimit(draft)) return toast('语音转写与当前草稿合计超过 8,192 字符')
       input.value = draft
     }
     session.onerror = () => {
@@ -1064,6 +1067,7 @@ async function send(attempt) {
     !account.isCurrent()
   )
     return
+  if (exceedsChatLimit(content)) return toast('每条问题最多 8,192 个字符，草稿已保留')
   if (walletRecovering.value || (pendingWalletBlocksSend.value && !attempt?.walletRequest))
     return toast('请先恢复当前会话的上一条请求')
   if (files.length && !canUseDocuments.value)
@@ -2523,7 +2527,6 @@ async function importTasks() {
                 : undefined
             "
             placeholder="输入你的问题…"
-            maxlength="4000"
             rows="1"
             :readonly="loadingConversation"
             @focus="!sending && (visualState = 'listening')"

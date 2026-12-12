@@ -2458,3 +2458,20 @@ it.each(
     expect(wrapper.get('.retry-row').text()).toContain('继续回答')
   expect(aiPlatform.chatStream).not.toHaveBeenCalled()
 })
+
+it('长问不静默截断：8k中文完整发出，超过8192个字符时保留草稿、不调用模型', async () => {
+  await render()
+  const editor = wrapper.get('.composer textarea')
+  const oversize = '研'.repeat(8193)
+  await editor.setValue(oversize)
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(editor.element.value).toBe(oversize)
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+  const question = '研'.repeat(7999) + '😀'
+  await editor.setValue(question)
+  aiApi.chatStream.mockResolvedValueOnce(undefined)
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(aiApi.chatStream.mock.calls[0][0].content).toBe(question)
+})
