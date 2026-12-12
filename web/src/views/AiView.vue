@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, onMounted, onBeforeUnmount, nextTick, computed, watch } from 'vue'
+import AiSources from '../components/AiSources.vue'
 import { useRouter } from 'vue-router'
 import {
   Sparkles,
@@ -2372,17 +2373,7 @@ async function importTasks() {
                 >；任务草稿 {{ m.suggested_tasks?.length || 0 }} 项待确认，未写入任务清单</template
               >
             </div>
-            <details v-if="m.sources?.length" class="ai-sources">
-              <summary>参考资料 {{ m.sources.length }} 条</summary>
-              <a
-                v-for="source in m.sources"
-                :key="source.url"
-                :href="source.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                >{{ source.title || '查看来源' }}</a
-              >
-            </details>
+            <AiSources v-if="m.sources?.length" :sources="m.sources" />
             <div
               v-if="m.role === 'assistant' && m.content && !m.streaming && !m.failed && !m.aborted"
               class="msg-actions"
