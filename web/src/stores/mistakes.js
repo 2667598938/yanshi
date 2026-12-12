@@ -122,47 +122,58 @@ export const useMistakesStore = defineStore('mistakes', {
       const m = this.list.find((x) => x.id === id)
       if (!m) return
       const now = Date.now()
-      // A due review advances at most once. Free practice remains available in
-      // the detail view; it cannot compress spaced repetition into eight taps.
-      if (m.mastered || (m.nextReviewAt && m.nextReviewAt > now)) return { advanced: false }
-      const history = [
-        ...(m.history || []),
-        {
-          date: todayKey(),
-          remembered,
-          at: now,
-          fromStage: m.stage,
-          intervalMinutes: REVIEW_INTERVALS[m.stage],
-        },
-      ]
-      let stage = m.stage || 0
-      let mastered = 0
-      let nextReviewAt
-      if (remembered) {
-        stage = stage + 1
-        if (stage >= REVIEW_INTERVALS.length) {
-          mastered = 1
-          nextReviewAt = null
-        } else {
-          nextReviewAt = scheduleAt(stage, now)
-        }
-      } else {
-        stage = Math.max(0, stage - 1)
-        nextReviewAt = scheduleAt(stage, now)
-      }
-      const patch = toPlain({ stage, mastered, nextReviewAt, history })
+      // Bind confirmation to the occurrence shown, then derive the write and
+      // its sync draft from the same durable snapshot, never from a stale tab.
+      const expected = [m.stage, m.nextReviewAt, m._rev, m.updatedAt]
+      let saved
       let advanced = false
-      await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
-        const current = await db.mistakes.get(id)
-        if (!current || current.mastered || (current.nextReviewAt && current.nextReviewAt > now))
-          return
-        if (current.stage !== m.stage) return
-        await db.mistakes.update(id, patch)
-        await enqueueRecord('mistakes', { ...toPlain(m), ...patch })
-        advanced = true
-      })
+      await scope.db.transaction(
+        'rw',
+        scope.db.mistakes,
+        scope.db.outbox,
+        scope.db.syncMeta,
+        async () => {
+          scope.assertCurrent()
+          saved = await scope.db.mistakes.get(id)
+          if (!saved || saved.mastered || (saved.nextReviewAt && saved.nextReviewAt > now)) return
+          if (
+            [saved.stage, saved.nextReviewAt, saved._rev, saved.updatedAt].some(
+              (v, i) => v !== expected[i],
+            )
+          )
+            return
+          const fromStage = saved.stage || 0
+          const stage = remembered ? fromStage + 1 : Math.max(0, fromStage - 1)
+          const mastered = Number(stage >= REVIEW_INTERVALS.length)
+          saved = {
+            ...saved,
+            stage,
+            mastered,
+            nextReviewAt: mastered ? null : scheduleAt(stage, now),
+            history: [
+              ...(saved.history || []),
+              {
+                date: todayKey(),
+                remembered,
+                at: now,
+                fromStage,
+                intervalMinutes: REVIEW_INTERVALS[fromStage],
+              },
+            ],
+            updatedAt: now,
+          }
+          await scope.db.mistakes.put(saved)
+          scope.assertCurrent()
+          await enqueueRecord('mistakes', saved)
+          advanced = true
+        },
+      )
       scope.assertCurrent()
-      if (advanced) Object.assign(m, patch)
+      const index = this.list.findIndex((row) => row.id === id)
+      if (index >= 0) {
+        if (saved) this.list[index] = saved
+        else this.list.splice(index, 1)
+      }
       return { advanced }
     },
     // 某日期新增错题数（仪表盘用）
