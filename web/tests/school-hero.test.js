@@ -62,8 +62,8 @@ function setUser(user) {
   useAuthStore().user = user
 }
 
-async function render(props = {}) {
-  wrapper = mount(SchoolHero, { props, global: { plugins: [pinia] } })
+async function render(props = {}, attachTo) {
+  wrapper = mount(SchoolHero, { props, attachTo, global: { plugins: [pinia] } })
   await flushPromises()
   await flushPromises()
 }
@@ -153,6 +153,21 @@ it('没选梦校时可直接选择并确认，保存到本人资料', async () =
   await flushPromises()
   expect(mocks.save).toHaveBeenCalledWith({ target_school: 'tsinghua' })
   expect(wrapper.get('.hero-bg').attributes('src')).toBe('ts-1')
+})
+
+it.each(['escape', 'cancel'])('首页选校 %s 返回打开按钮且不保存', async (action) => {
+  setUser({ id: 5, target_school: '' })
+  await render({ compact: true, banner: true }, document.body)
+  const trigger = () => wrapper.get('.campus-pick-link')
+  await trigger().trigger('click')
+  await flushPromises()
+  const picker = wrapper.get('.hero-dream-picker')
+  expect(document.activeElement).toBe(picker.get('select').element)
+  if (action === 'escape') await picker.trigger('keydown', { key: 'Escape' })
+  else await picker.get('button[type="button"]').trigger('click')
+  await flushPromises()
+  expect(document.activeElement).toBe(trigger().element)
+  expect(mocks.save).not.toHaveBeenCalled()
 })
 
 it('置顶横幅在未选梦校时标注示例，可切换照片但不设置个人梦校', async () => {

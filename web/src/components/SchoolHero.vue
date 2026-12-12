@@ -30,6 +30,7 @@ const props = defineProps({
 const choosing = ref(false)
 const switching = ref(false)
 const schoolPicker = ref(null)
+const pickerTrigger = ref(null)
 const candidateSchool = ref('')
 // 只认用户自己选定的梦校：target_school 为空 = 还没选，不默认展示别人的学校。
 const dreamKey = computed(() => auth.user?.target_school || '')
@@ -219,6 +220,13 @@ async function openSchoolPicker() {
   schoolPicker.value?.focus()
 }
 
+async function cancelSchoolPicker() {
+  if (switching.value) return
+  choosing.value = false
+  await nextTick()
+  pickerTrigger.value?.focus({ preventScroll: true })
+}
+
 async function selectDreamSchool(key) {
   const target = typeof key === 'string' ? key : candidateSchool.value
   if (!target || target === dreamKey.value || switching.value) return
@@ -344,6 +352,7 @@ async function selectDreamSchool(key) {
             <button
               v-if="!banner && !choosing"
               class="btn btn-primary pick-dream-btn"
+              ref="pickerTrigger"
               @click="openSchoolPicker"
             >
               选你的梦校
@@ -433,6 +442,7 @@ async function selectDreamSchool(key) {
               v-if="banner && !school && !choosing"
               type="button"
               class="campus-pick-link"
+              ref="pickerTrigger"
               @click="openSchoolPicker"
             >
               选你的梦校
@@ -441,6 +451,7 @@ async function selectDreamSchool(key) {
               v-if="school && !choosing"
               type="button"
               aria-label="切换梦校"
+              ref="pickerTrigger"
               @click="openSchoolPicker"
             >
               {{ compact && !banner ? '切换' : '切换梦校' }}
@@ -449,7 +460,7 @@ async function selectDreamSchool(key) {
               v-if="choosing"
               class="hero-dream-picker"
               @submit.prevent="selectDreamSchool()"
-              @keydown.esc="!switching && (choosing = false)"
+              @keydown.esc.prevent="cancelSchoolPicker"
             >
               <select
                 ref="schoolPicker"
@@ -468,7 +479,7 @@ async function selectDreamSchool(key) {
               >
                 设为梦校
               </button>
-              <button type="button" :disabled="switching" @click="choosing = false">取消</button>
+              <button type="button" :disabled="switching" @click="cancelSchoolPicker">取消</button>
             </form>
             <button
               type="button"
