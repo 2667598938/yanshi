@@ -20,7 +20,7 @@ git rev-parse HEAD
 | 目录 | 命令 | 检查内容 |
 | --- | --- | --- |
 | 根目录 | `python tools/codex_queue.py --owner codex-current` | 当前串行任务与依赖 |
-| 根目录 | `python tools/check_docs.py` | 已跟踪 Markdown 的本地行内文件链接、分组索引、CSV 入口与归档链接对照 |
+| 根目录 | `python tools/check_docs.py` | 本地文件、章节、源码行号、分组索引、CSV 入口与归档链接对照 |
 | 根目录 | `python tools/check_integration.py HEAD origin/main` | 试合两个本地提交，检查冲突、文档及迁移头。跨分支对照时替换第二个提交，见[复查说明](docs/development/recovery-2026-12-12.md#复查任意两个提交) |
 | 根目录 | `python tools/check_integration.py --migrations-only HEAD` | 只读迁移脚本，不执行应用或连接数据库。可追加多个提交，见[三分支示例](docs/development/recovery-2026-12-12.md#一次检查多条迁移线) |
 | 根目录 | `python -m unittest discover -s tools -p "test_*.py"` | 仓库工具测试，含分支、PR 文件与冲突统计的一致性 |
@@ -31,7 +31,9 @@ git rev-parse HEAD
 
 改动模型时附迁移，验证旧库升级与回退。修复问题时先补复现用例，新增行为附正常与异常路径。格式检查沿用后端 `ruff format --check .`、`ruff check .` 与前端 `npm run format:check`。避免与目标无关的全仓格式化。实际 CI 范围见[工作流](.github/workflows/ci.yml)。
 
-新建文档按[目录说明](docs/README.md)归类，并先暂存新增和改名文件。检查器按 Git 路径区分大小写，不请求外站，不校验页内锚点。原件摘要和存档材料保持原样。
+新建文档按[目录说明](docs/README.md)归类，并先暂存新增和改名文件。检查器按 Git 路径区分大小写，统计包括同页跳转的本地行内链接，忽略行内代码和围栏代码块。检查范围包括以 `#` 开头的 Markdown 标题、重复标题的数字后缀、显式链接锚点和 `#L6`、`#L6-L12` 等行号。双分支试合时检查合成树里的内容。
+
+检查器不会请求外站。行号在文件范围内仍可能指向其他代码。引用特定版本时，使用完整提交号和对应代码范围，核对函数名。原件摘要和存档材料保持原样，修正入口可参照[错题与同步代码对照](docs/history/learning-sync.md)。
 
 处理旧分支时先看[开发导航](docs/development/README.md)。按日期保存的清单用于回溯当时的主线和候选，后续合并前再取真实提交和共同祖先。多条数据库迁移即使文件名不同，也要在同一候选上核对 `python -m alembic heads` 与升级目标。
 

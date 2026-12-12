@@ -20,6 +20,7 @@
 
 ## 协作与原件
 
+- [错题与同步代码对照](learning-sync.md)按原预检、主线和 #236 定位 17 处读写与回归入口，附[两版测试命令](learning-sync.md#复测命令)。
 - [原四人分工证据](../four-codex/) · [AI 专项记录](../ai-sprint/) · [2026-12-08 对账](../specification-baseline/management/RECONCILIATION-2026-12-08.md)
 - [审阅包原件](../specification-baseline/review-archives/) · [规范证据](../specification-baseline/evidence/) · [交接台账](../specification-baseline/management/HANDOFF-REGISTER.json)
 - [整理前的根说明](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/README.md)可按提交回读。

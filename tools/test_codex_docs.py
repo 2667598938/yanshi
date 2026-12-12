@@ -5,20 +5,79 @@ import re
 import unittest
 from collections import Counter
 
-from check_docs import ARCHIVE_INDEX, BASELINE, ROOT, audit, check
+from check_docs import ARCHIVE_INDEX, BASELINE, ROOT, audit, check, heading_ids
 
 
 class DocumentationTests(unittest.TestCase):
     def test_relative_files_directories_fragments_and_code(self):
         docs = {
+            "README.md": "# Setup\n",
             "docs/guide.md": (
+                "## Heading\n"
                 "[home](../README.md#setup) ![icon](art/a%20b.png)\n"
                 "[dir](art/) [ref](#heading) [outside](https://example.org)\n"
                 "`[literal](absent)`\n~~~md\n[example](absent)\n~~~\n"
             )
         }
-        errors, count, _ = check(set(docs) | {"README.md", "docs/art/a b.png"}, docs)
-        self.assertEqual((errors, count), ([], 3))
+        errors, count, _ = check(set(docs) | {"docs/art/a b.png"}, docs)
+        self.assertEqual((errors, count), ([], 4))
+
+    def test_same_page_and_cross_page_missing_headings_include_source_line(self):
+        docs = {
+            "index.md": "[one](#old)\n[two](guide.md#old)\n[ok](guide.md#new)",
+            "guide.md": "## New",
+        }
+        errors, count, _ = check(set(docs), docs)
+        self.assertEqual(count, 3)
+        self.assertEqual(len(errors), 2)
+        self.assertIn("index.md:1: index.md#old", errors[0])
+        self.assertIn("index.md:2: guide.md#old", errors[1])
+
+    def test_chinese_punctuation_duplicate_headings_and_encoded_fragments(self):
+        docs = {
+            "guide.md": (
+                "## #230 日志测试顺序\n## #230 日志测试顺序\n"
+                "## [API](https://example.org) 与 `sync_id` ###\n"
+                "[one](#230-日志测试顺序) [two](#230-日志测试顺序-1)\n"
+                "[three](#api-%E4%B8%8E-sync_id)\n"
+            )
+        }
+        self.assertEqual(check(set(docs), docs), ([], 3, 0))
+        self.assertEqual(heading_ids("# A\n# A-1\n# A\n# A"), {"a", "a-1", "a-2", "a-3"})
+
+    def test_fenced_examples_are_not_headings_or_explicit_anchors(self):
+        source = (
+            '~~~md\n# example\n<a id="hidden"></a>\n~~~\n'
+            '`<a name="inline"></a>`\n<a name="valid"></a>\n'
+            '````md\n```\n## still fenced\n````\n# Real\n'
+        )
+        self.assertEqual(heading_ids(source), {"real", "valid"})
+
+    def test_line_ranges_come_from_the_target_and_are_cached(self):
+        docs = {
+            "index.md": "[one](code.py#L1) [two](code.py#L1-L2) [bad](code.py#L3)\n"
+                        "[reverse](#L2-L1) [zero](index.md#L0) [self](#L2)",
+        }
+        reads = []
+
+        def length(path):
+            reads.append(path)
+            return 2
+
+        errors, count, _ = check(set(docs) | {"code.py"}, docs, line_count=length)
+        self.assertEqual(reads, ["code.py"])
+        self.assertEqual(count, 6)
+        self.assertEqual(len(errors), 3)
+        for ref, error in zip(("code.py#L3", "index.md#L2-L1", "index.md#L0"), errors):
+            self.assertIn(f"{ref}: invalid line range (file length: 2)", error)
+
+    def test_fragment_cannot_satisfy_an_index_entry_or_mask_a_missing_file(self):
+        docs = {"docs/product/README.md": "# A\n[x](#a)\n[y](missing.md#heading)",
+                "docs/product/a.md": "# A"}
+        errors, _, _ = check(set(docs), docs)
+        self.assertEqual(len(errors), 2)
+        self.assertIn("missing missing.md", errors[0])
+        self.assertIn("missing entry for docs/product/a.md", errors[1])
 
     def test_case_and_directory_escape(self):
         docs = {"docs/page.md": "[x](../readme.md)\n[y](../../README.md)"}
@@ -152,6 +211,29 @@ class InventorySnapshotTests(unittest.TestCase):
         self.assertEqual((len(seen), overlapping, unique_conflicts), (265, 98, 60))
         self.assertEqual(conflicts, {"228": 11, "230": 55, "231": 3, "232": 7})
         self.assertEqual(sum(bool(row["path_after_organization"]) for row in self.recovery), 3)
+
+    def test_learning_sync_guide_covers_original_references_and_only_changed_candidates(self):
+        original = ROOT / "docs/four-codex/codex-3/4C-LEARN-013-review-migration-preflight.md"
+        guide = (ROOT / "docs/history/learning-sync.md").read_text(encoding="utf-8")
+        refs = re.findall(r"\]\(\.\./\.\./\.\./((?:server|web)/[^#]+)#L(\d+)\)",
+                          original.read_text(encoding="utf-8"))
+        changed = {row["path"] for row in self.recovery}
+        base = next(row["head_sha"] for row in self.branches if row["status"] == "main")
+        versions = ["b2959abf7d47d07dc93c8bf9f2879da830404f5b", base,
+                    "9a89aa829fca8bf29982ea04f6562b4abd1bd34e"]
+        covered = []
+        for row in guide.splitlines():
+            links = re.findall(r"/blob/([0-9a-f]{40})/([^#]+)#L(\d+)-L(\d+)\)", row)
+            if not links:
+                continue
+            path = links[0][1]
+            self.assertEqual([item[0] for item in links], versions if path in changed else versions[:2])
+            for _, target, start, end in links:
+                self.assertEqual(target, path)
+                self.assertTrue(1 <= int(start) <= int(end))
+            covered.append((path, row.split("|")[2].strip()))
+        self.assertEqual(len(refs), 17)
+        self.assertCountEqual(covered, refs)
 
     def test_three_way_results(self):
         counts = Counter()

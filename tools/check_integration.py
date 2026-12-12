@@ -170,7 +170,12 @@ def preview(left: str, right: str, root: Path = ROOT):
             subprocess.check_output(["git", "ls-tree", commit, "--", ARCHIVE_INDEX], cwd=root)
             for commit in commits
         )
-        broken, links, _ = check(files, docs, require_archive_index=indexed)
+        def line_count(path: str) -> int:
+            # The working tree can be unrelated to either input. Read only referenced blobs.
+            contents = subprocess.check_output(["git", "cat-file", "blob", f"{tree}:{path}"], cwd=root)
+            return len(contents.splitlines())
+
+        broken, links, _ = check(files, docs, require_archive_index=indexed, line_count=line_count)
         if not indexed:
             summary.append("both inputs predate the archive index")
         errors.extend(broken)

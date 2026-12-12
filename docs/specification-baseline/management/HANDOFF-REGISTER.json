@@ -1207,6 +1207,76 @@
           "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
           "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e"
         }
+      },
+      {
+        "date": "2026-12-12",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "4f5ae2464cb27f565035a4cae0e1be3c5968a6b4",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第五批仓库整理。检查本地章节与源码行号，补旧版错题同步代码对照。保留 4C-LEARN-013 原件。",
+        "file_paths": [
+          "CONTRIBUTING.md",
+          "docs/development/README.md",
+          "docs/development/modules.md",
+          "docs/history/README.md",
+          "docs/history/learning-sync.md",
+          "tools/check_docs.py",
+          "tools/check_integration.py",
+          "tools/test_codex_docs.py",
+          "tools/test_codex_integration.py"
+        ],
+        "sha256": {
+          "CONTRIBUTING.md": "44e9cb1a025284b4edb201e14f528d0d05317a30770d6a38cf8ebf9cd205c7d2",
+          "docs/development/README.md": "ffa77f8f3a543481d19acc23f7c716d4e61d46925d158d1e71cc272523053790",
+          "docs/development/modules.md": "833f4af05be5b5665fb1f35303f3e676d94fcb6c5da2eb9cb802b6f7cfa6e29f",
+          "docs/history/README.md": "6b9be30acec1994069aaa63aa718bcf07adc233e625cd00763932eb4d4d23617",
+          "docs/history/learning-sync.md": "4a8298501cada2c594dafdf913adf0ebfda34253ef03f2af46472d06baf3e3fd",
+          "tools/check_docs.py": "09cdb08104b8e49b31ee83940229a4142595add23b14637811663722c7e6374f",
+          "tools/check_integration.py": "9595ede965c7a1a0a782899ea828b92b70d7720333909e8c014db699cb03839c",
+          "tools/test_codex_docs.py": "f61c835d0f8ab223a57145323f22265f8004db2567de59dd00c63dee0edaf299",
+          "tools/test_codex_integration.py": "6b996f0210e6abeb37c14327dc90e0ba7fa9371743f781e854e483bf03218ad8"
+        },
+        "diff": "工作区和双分支试合检查 Markdown 章节、显式锚点与引用行号范围。原预检的 17 处代码入口逐项映射到固定的旧基线、主线和 #236。开发导航补充 #234、#197 和错题排查入口。交接自身不计入摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runtime_results": "工具 60 项通过。378 份 Markdown，1070 个本地链接（含同页 4 个），其中 47 处章节、37 处行号，27 个归档目标，零错误。另按 Git 对象核对新对照的 42 处固定代码行链接。与 main、#231、#232、#236 分别双向试合通过。独立副本按 docs/history/learning-sync.md 分组回放，Node 24.24.0、Python 3.12.16，主线 Vitest 25+28 项、pytest 9 项通过，#236 Vitest 31+32 项、pytest 9 项通过。未修改业务代码。第四批 4f5ae246 四项 CI 已通过，本批另按 PR 的候选 SHA 核实。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "核对 #235 远端候选的 CI 与独立审查。新问题优先看 docs/development/README.md 中 #234 与 #197 的复测入口。保留原始快照，接入业务分支时检查代码位置和用例集是否变化。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "228": "53f13f47cbf98fa842e156ca7e20c92200030ff4",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e",
+          "4C-LEARN-013": "b2959abf7d47d07dc93c8bf9f2879da830404f5b"
+        }
       }
     ],
     "queue_review": {

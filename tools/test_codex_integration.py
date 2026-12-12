@@ -102,6 +102,18 @@ class IntegrationTests(unittest.TestCase):
         _, errors = preview(deleted, link, self.root)
         self.assertIn("missing 说明 文档.md", errors[0])
 
+    def test_renamed_section_and_shorter_file_in_preview_use_merged_contents(self):
+        shared = self.commit({"guide.md": "## Old\n", "src.txt": "first\nsecond\n"})
+        left = self.commit({"guide.md": "## New\n", "src.txt": "first"})
+        self.git("switch", "-q", "--detach", shared)
+        right = self.commit({"index.md": "[topic](guide.md#old) [source](src.txt#L2)"})
+        # Both links resolve in the current checkout, but break in the merged tree.
+        _, errors = preview(left, right, self.root)
+        self.assertEqual(len(errors), 2)
+        self.assertIn("guide.md#old: missing heading", errors[0])
+        self.assertIn("src.txt#L2: invalid line range (file length: 1)", errors[1])
+        self.assertEqual((self.root / "src.txt").read_text(), "first\nsecond\n")
+
     def test_three_independent_heads_ignore_other_conflicts_and_input_order(self):
         second = self.commit({VERSIONS + "b.py": migration("b", "v1"), "说明 文档.md": "right"})
         self.git("switch", "-q", "--detach", self.base)

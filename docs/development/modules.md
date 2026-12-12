@@ -17,6 +17,7 @@
 
 ## 容易混淆的入口
 
+- 错题预检原文里的相对行号取自历史版本。查找保存、冲突裁决和版本比对时，使用[错题与同步代码对照](../history/learning-sync.md)里的固定提交。游客导入另查[双标签和重试回放](regression-2026-12-12.md#仍能复现的游客问题)。
 - `/ai/settings` 已重定向到 `/ai`。[设置页](../../web/src/views/SettingsCategoryView.vue)仍有“AI 设置与本人密钥”文案。复查时分别验证用户入口、旧链接和管理端权限。保留原有兼容实现，清理前先查调用方和迁移需求。
 - [身份验收工程](../../rebuild/r1-01a/)与主应用有不同的运行入口。主应用问题先从 `server/app` 与 `web/src` 复现。
 - [发布工作流](../../.github/workflows/release-azure.yml)和[测试工作流](../../.github/workflows/ci.yml)仍引用 [Azure 目录](../../deploy/azure/)。部署目标与构建文件位置分开核对。
