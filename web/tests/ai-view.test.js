@@ -2585,3 +2585,23 @@ it.each(['interrupted', 'mismatch', 'rejected'])(
     expect(aiPlatform.chatStream).toHaveBeenCalledTimes(1)
   },
 )
+
+it.each(['matching','wrong run','wrong conversation'])('live task preview reads the saved reply only: %s', async mode => {
+  const run='saved-run'
+  aiApi.chatStream.mockImplementationOnce(async (_body,cb)=>{
+    cb({type:'delta',text:'建议\n```yanshi_tasks\n{}\n```'})
+    cb({type:'done',message_id:701,conversation_id:41,run_id:run,receipt:{state:'succeeded',run_id:run}})
+  })
+  aiApi.conversation.mockResolvedValue({id: mode==='wrong conversation'?99:41,messages:[
+    {id:701,role:'assistant',state:'succeeded',run_id:mode==='wrong run'?'different':run,
+     suggested_tasks:[{title:'只读服务端建议',estimated_min:10}],task_source:'code_block',task_import:{state:'not_imported'}}
+  ]})
+  await render()
+  await wrapper.get('.composer textarea').setValue('为我提议计划')
+  await wrapper.get('.send-btn').trigger('click');await flushPromises()
+  await wrapper.findAll('button').find(x=>x.text()==='预览已保存的任务草稿').trigger('click');await flushPromises()
+  expect(wrapper.find('.import-task-editor').exists()).toBe(mode==='matching')
+  if(mode==='matching')expect(wrapper.get('.import-task-editor input[maxlength="200"]').element.value).toBe('只读服务端建议')
+  expect(aiApi.importTasks).not.toHaveBeenCalled()
+  expect(aiApi.chatStream).toHaveBeenCalledTimes(1)
+})

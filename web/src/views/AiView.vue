@@ -1791,6 +1791,37 @@ watch(useLearningRecords, (allowed) => {
     contextWarning.value = ''
   } else if (scene.value === 'review' && canUseTools.value) useTools.value = true
 })
+// A code-fence label is only a hint to offer a read, never a source of task fields.
+function mayReadSavedTasks(m) {
+  return m.role === 'assistant' && m.id && m.runId && m.receipt?.state === 'succeeded' &&
+    m.receipt.run_id === m.runId && !m.streaming && !m.truncated && !m.failed && !m.aborted &&
+    !m.suggested_tasks?.length && /(?:^|\n)```yanshi_tasks[ \t]*\r?\n/.test(m.content || '')
+}
+const readingSavedTasks = ref(null)
+async function previewSavedTasks(message) {
+  if (readingSavedTasks.value || sending.value || !mayReadSavedTasks(message)) return
+  const id = conversationId.value, generation = conversationGeneration, run = message.runId
+  const same = () => alive && account.isCurrent() && generation === conversationGeneration &&
+    id === conversationId.value && messages.value.includes(message) && !sending.value
+  readingSavedTasks.value = message.id
+  try {
+    const data = await aiApi.conversation(id)
+    if (!same()) return
+    const saved = data?.id === id && data.messages?.find(m => m.id === message.id &&
+      m.run_id === run && m.role === 'assistant' && m.state === 'succeeded' && !m.truncated)
+    if (!saved || !Array.isArray(saved.suggested_tasks) || !saved.suggested_tasks.length)
+      return toast('这条回复没有可预览的已保存任务草稿。')
+    message.task_import = saved.task_import
+    if (saved.task_import?.state !== 'not_imported') return toast('此草稿当前不可再次导入。')
+    message.suggested_tasks = saved.suggested_tasks
+    message.task_source = saved.task_source
+    previewTasks(message)
+  } catch (e) {
+    if (same()) toast(e.message || '读取任务草稿失败，请重试')
+  } finally {
+    readingSavedTasks.value = null
+  }
+}
 function previewTasks(message) {
   taskSelection.value = message.suggested_tasks.map((_, i) => i)
   taskEdits.value = message.suggested_tasks.map((task, index) => {
@@ -2285,7 +2316,10 @@ async function importTasks() {
               "
               class="msg-usage"
             >
-              <button class="act-btn" :disabled="sending" @click="regenerateTasks(m)">
+              <button v-if="mayReadSavedTasks(m)" class="act-btn" :disabled="sending || !!readingSavedTasks" @click="previewSavedTasks(m)">
+                预览已保存的任务草稿
+              </button>
+              <button v-else class="act-btn" :disabled="sending" @click="regenerateTasks(m)">
                 将建议转为练习任务
               </button>
             </div>
