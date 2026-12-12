@@ -2309,7 +2309,8 @@ body:has(.ai-assistant) .site-footer {
   display: grid;
   gap: 2px;
   width: min(calc(100vw - 24px), 336px);
-  max-height: min(460px, calc(var(--ai-visible-height, 100dvh) - 150px));
+  max-width: var(--ai-menu-width, 100vw);
+  max-height: min(460px, var(--ai-menu-room, 100dvh), calc(var(--ai-visible-height, 100dvh) - 150px));
   overflow: auto;
   overscroll-behavior: contain;
   padding: 8px;
@@ -2798,8 +2799,8 @@ body:has(.ai-assistant) .site-footer {
   .ai-assistant .model-popover {
     left: 0;
     width: calc(100vw - 24px);
-    max-width: 374px;
-    max-height: min(360px, calc(var(--ai-visible-height, 100dvh) - 180px));
+    max-width: min(374px, var(--ai-menu-width, 100vw));
+    max-height: min(360px, var(--ai-menu-room, 100dvh), calc(var(--ai-visible-height, 100dvh) - 180px));
   }
   .ai-assistant .ai-options {
     gap: 5px;

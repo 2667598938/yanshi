@@ -1191,12 +1191,19 @@ it('平台适配器未确认关闭学习记录时不会发出请求', async () =
 it('键盘关闭附件和模型菜单时恢复各自触发器焦点，菜单关闭时 Escape 不抢焦点', async () => {
   wrapper = mount(AiView, { attachTo: document.body })
   await flushPromises()
+  vi.spyOn(wrapper.get('.composer-controls').element, 'getBoundingClientRect')
+    .mockReturnValue({ left: 26, top: 220, width: 200 })
   for (const [selector, id] of [
     ['.attachment-trigger', 'ai-attachment-menu'],
     ['.model-trigger', 'ai-model-menu'],
   ]) {
     const trigger = wrapper.get(selector)
     await trigger.trigger('click')
+    await flushPromises()
+    const vp = window.visualViewport
+    expect(wrapper.element.style.getPropertyValue('--ai-menu-width')).toBe(
+      Math.floor((vp?.offsetLeft || 0) + (vp?.width || window.innerWidth) - 26 - 8) + 'px',
+    )
     const firstOption = wrapper.get('#' + id + ' button:not([disabled])')
     firstOption.element.focus()
     expect(trigger.element.nextElementSibling.id).toBe(id)

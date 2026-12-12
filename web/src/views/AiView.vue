@@ -293,8 +293,21 @@ function saveModel(id, key = conversationId.value ?? 'new') {
     db.kv.put({ key: 'ai:model-choices', value: { ...modelChoices.value } }).catch(() => {})
 }
 
+const menuRoom = ref(null)
+const menuWidth = ref(null)
+function measureMenuRoom() {
+  if (!menu.value) return
+  const trigger = menu.value === 'model' ? modelButton.value : attachmentButton.value
+  const box = trigger?.closest('.composer-controls')?.getBoundingClientRect()
+  if (!box || !box.width) return
+  const vv = window.visualViewport
+  menuRoom.value = Math.max(1, Math.floor(box.top - (vv?.offsetTop || 0) - 18))
+  const right = (vv?.offsetLeft || 0) + (vv?.width || window.innerWidth)
+  menuWidth.value = Math.max(1, Math.floor(right - box.left - 8))
+}
 function toggleMenu(name) {
   menu.value = menu.value === name ? null : name
+  if (menu.value) nextTick(measureMenuRoom)
   if (menu.value === 'model') loadCatalog()
 }
 function refreshModelCatalog() {
@@ -474,6 +487,7 @@ function viewportChanged() {
   visibleHeight.value = viewport?.height || window.innerHeight
   viewportTop.value = viewport?.offsetTop || 0
   keyboardOpen.value = window.innerHeight - visibleHeight.value > 140
+  if (menu.value) nextTick(measureMenuRoom)
 }
 const stateLabel = computed(
   () =>
@@ -1850,6 +1864,8 @@ async function importTasks() {
     :style="{
       '--ai-visible-height': visibleHeight + 'px',
       '--ai-viewport-top': viewportTop + 'px',
+      '--ai-menu-room': menuRoom ? menuRoom + 'px' : undefined,
+      '--ai-menu-width': menuWidth ? menuWidth + 'px' : undefined,
       '--ai-bottom-gap': keyboardOpen ? '0px' : undefined,
     }"
   >
