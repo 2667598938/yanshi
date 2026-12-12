@@ -13,23 +13,30 @@ function scheduleAt(stage, base = Date.now()) {
   return base + REVIEW_INTERVALS[Math.min(stage, REVIEW_INTERVALS.length - 1)] * 60000
 }
 
-// 旧版按「天」+ 日期字符串存复习计划，载入时迁移为毫秒时间戳与 8 节点阶段
-async function migrateRows(rows, scope) {
-  let changed = false
-  for (const row of rows) {
-    if (typeof row.nextReviewAt !== 'string') continue
-    const dueMs = new Date(`${row.nextReviewAt}T00:00:00`).getTime()
-    row.stage = row.mastered
-      ? REVIEW_INTERVALS.length
-      : OLD_TO_NEW_STAGE[Math.min(Math.max(row.stage || 0, 0), 5)]
-    row.nextReviewAt = row.mastered ? null : Number.isFinite(dueMs) ? dueMs : Date.now()
-    changed = true
+// 旧版按「天」+ 日期字符串存复习计划。常规读取不占写锁。
+async function loadRows(scope) {
+  const { mistakes, outbox, syncMeta } = scope.db
+  const rows = await mistakes.toArray()
+  if (!scope.isCurrent() || !rows.some((row) => typeof row.nextReviewAt === 'string')) return rows
+
+  return scope.db.transaction('rw', mistakes, outbox, syncMeta, async () => {
+    // 等待写锁时其他页面可能已复习、迁移或删除错题。
+    const current = await mistakes.toArray()
+    for (const row of current) {
+      if (typeof row.nextReviewAt !== 'string') continue
+      scope.assertCurrent()
+      const dueMs = new Date(`${row.nextReviewAt}T00:00:00`).getTime()
+      row.stage = row.mastered
+        ? REVIEW_INTERVALS.length
+        : OLD_TO_NEW_STAGE[Math.min(Math.max(row.stage || 0, 0), 5)]
+      row.nextReviewAt = row.mastered ? null : Number.isFinite(dueMs) ? dueMs : Date.now()
+      await mistakes.put(row)
+      scope.assertCurrent()
+      await enqueueRecord('mistakes', row)
+    }
     scope.assertCurrent()
-    await scope.db.mistakes.put(row)
-    scope.assertCurrent()
-    await enqueueRecord('mistakes', row)
-  }
-  return changed
+    return current
+  })
 }
 
 export const useMistakesStore = defineStore('mistakes', {
@@ -58,10 +65,7 @@ export const useMistakesStore = defineStore('mistakes', {
     async load(force = false) {
       const scope = localAccountScope()
       if (this.loaded && !force) return
-      const rows = await scope.db.mistakes.toArray()
-      if (!scope.isCurrent()) return
-      // 迁移持久化完成后再交给 Pinia，避免把响应式 Proxy 写入 IndexedDB。
-      await migrateRows(rows, scope)
+      const rows = await loadRows(scope)
       if (!scope.isCurrent()) return
       this.list = rows
       this.loaded = true

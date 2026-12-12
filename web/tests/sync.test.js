@@ -114,6 +114,66 @@ it('云端拉取旧错题后实际刷新路径完成迁移并按当前 revision 
   expect(pending.expectedRevision).toBe(4)
 })
 
+it('旧错题迁移入队中断后保留旧格式，重开数据库后恰好入队一次', async () => {
+  const legacy = {
+    id: 'legacy-interrupted',
+    nextReviewAt: '2020-01-01',
+    stage: 1,
+    mastered: 0,
+    _rev: 7,
+    history: [{ remembered: false }],
+  }
+  await db.mistakes.put(legacy)
+  const abort = () => {
+    throw new Error('outbox interrupted')
+  }
+  const store = useMistakesStore()
+  db.outbox.hook('creating', abort)
+  try {
+    await expect(store.load()).rejects.toThrow('outbox interrupted')
+  } finally {
+    db.outbox.hook('creating').unsubscribe(abort)
+  }
+  db.close()
+  await db.open()
+  expect(await db.mistakes.get(legacy.id)).toEqual(legacy)
+  expect(await db.outbox.count()).toBe(0)
+  expect(store.loaded).toBe(false)
+  await Promise.all([store.load(), store.load(true)])
+  const migrated = await db.mistakes.get(legacy.id)
+  expect(migrated).toMatchObject({ ...legacy, stage: 4, nextReviewAt: expect.any(Number) })
+  const queued = await db.outbox.toArray()
+  expect(queued).toMatchObject([
+    { recordId: legacy.id, expectedRevision: 7, record: { stage: 4, history: legacy.history } },
+  ])
+  await store.load(true)
+  expect(await db.outbox.toArray()).toEqual(queued)
+})
+
+it('迁移排队期间另一页已删除或更新的错题不会被旧快照覆盖', async () => {
+  const old = { stage: 0, mastered: 0, nextReviewAt: '2020-01-01', _rev: 4 }
+  await db.mistakes.bulkPut([
+    { ...old, id: 'removed' },
+    { ...old, id: 'edited' },
+  ])
+  const edited = { ...old, id: 'edited', stage: 5, nextReviewAt: 12345, _rev: 5 }
+  const read = db.mistakes.toArray.bind(db.mistakes)
+  const snapshot = vi.spyOn(db.mistakes, 'toArray').mockImplementationOnce(async () => {
+    const rows = await read()
+    await db.mistakes.delete('removed')
+    await db.mistakes.put(edited)
+    return rows
+  })
+  try {
+    await useMistakesStore().load(true)
+  } finally {
+    snapshot.mockRestore()
+  }
+  expect(await db.mistakes.toArray()).toEqual([edited])
+  expect(useMistakesStore().list).toEqual([edited])
+  expect(await db.outbox.count()).toBe(0)
+})
+
 it('实际错题 store 保存后原子入队，题图和解析图补传完成再同步', async () => {
   const row = await useMistakesStore().add(
     reactive({

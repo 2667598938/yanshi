@@ -64,10 +64,11 @@ function stripLocal(row, type) {
 }
 
 async function upsertOutbox(recordId, type, expectedRevision, record, resolving = false) {
+  const { outbox, syncMeta } = Dexie.currentTransaction?.db ?? db
   const clean = record ? plain(record) : null
   const held = syncState.pendingConflicts.find((item) => item.id === recordId)
   if (held && !resolving) {
-    await db.syncMeta.put({
+    await syncMeta.put({
       key: `conflict:${recordId}`,
       value: { ...plain(held), localRecord: clean },
     })
@@ -78,12 +79,12 @@ async function upsertOutbox(recordId, type, expectedRevision, record, resolving 
     else update()
     return
   }
-  const existing = await db.outbox.where('recordId').equals(recordId).first()
+  const existing = await outbox.where('recordId').equals(recordId).first()
   const version = uid('change-')
   if (existing) {
-    await db.outbox.update(existing.id, { record: clean, expectedRevision, version })
+    await outbox.update(existing.id, { record: clean, expectedRevision, version })
   } else {
-    await db.outbox.add({
+    await outbox.add({
       recordId,
       type,
       expectedRevision,
