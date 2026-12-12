@@ -150,7 +150,9 @@ def upstream(tmp_path, monkeypatch):
                 resume.wait(timeout=controls.get("hold_seconds", 10))
             if controls["reject"]:
                 self.reply(
-                    {"error": {"message": self.headers.get("authorization")}}, 400, request_id=KEY
+                    {"error": {"message": self.headers.get("authorization")}},
+                    controls.get("reject_status", 400),
+                    request_id=controls.get("reject_reference", KEY),
                 )
             elif self.path == "/anthropic/messages":
                 self.reply(
