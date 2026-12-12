@@ -789,7 +789,7 @@ function openCustomPlan() {
             <span>今日分钟</span>
           </div>
           <div class="fs-item">
-            <b class="tnum">{{ timer.todaySessions.length }}</b>
+            <b class="tnum">{{ timer.todayEndedSessions.length }}</b>
             <span>今日次数</span>
           </div>
           <div class="fs-item">

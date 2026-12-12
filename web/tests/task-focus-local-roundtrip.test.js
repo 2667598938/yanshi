@@ -89,7 +89,10 @@ it('从 B 入口结束 A 的专注时，结果只允许显式完成 A，下次�
   const { original, next, timer } = await openSwitchedTaskResult()
   const saved = await db.sessions.toArray()
   expect(saved).toHaveLength(1)
-  expect(saved[0]).toMatchObject({ taskId: original.id, actualSec: elapsedSeconds })
+  expect(saved[0]).toMatchObject({
+    taskId: original.id, actualSec: elapsedSeconds,
+    focusDay: { version: 1, zone: 'Asia/Shanghai', boundary: '00:00' }, pauseIntervals: [],
+  })
   expect(await db.tasks.get(original.id)).toEqual(original)
   expect(await db.tasks.get(next.id)).toEqual(next)
 

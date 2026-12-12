@@ -17,6 +17,7 @@ import {
   Target,
   ListChecks,
 } from 'lucide-vue-next'
+import { projectFocusDays } from '../utils/focusDays'
 import Heatmap from '../components/Heatmap.vue'
 import StatsTrend from '../components/StatsTrend.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
@@ -57,7 +58,7 @@ const clock = useClockStore()
 const appearance = useAppearanceStore()
 const { toast } = useToast()
 
-const rows = computed(() => timer.effectiveSessions)
+const rows = computed(() => timer.studyDayRows)
 const today = computed(() => clock.today)
 const thisMonday = computed(() => weekStartKey(today.value))
 const isEmpty = computed(() => timer.totalMin === 0)
@@ -245,7 +246,12 @@ function next() {
 // 选中当天详情
 const selRows = computed(() => heatRows.value.filter((s) => s.date === selected.value))
 const selMin = computed(() => Math.round(selRows.value.reduce((a, s) => a + s.actualSec / 60, 0)))
-const selCount = computed(() => selRows.value.length)
+const selCount = computed(
+  () =>
+    filterSessions(timer.effectiveSessions, { subjectId: heatSub.value || undefined }).filter(
+      (row) => projectFocusDays(row).completion === selected.value,
+    ).length,
+)
 const selDetail = computed(() => breakdownBySubject(selRows.value))
 const selMistakes = computed(() => mistakes.byDate[selected.value] || [])
 const dueTasks = computed(() => tasks.list.filter((t) => t.dueDate === selected.value))
@@ -298,14 +304,16 @@ function exportCsv() {
   // 导出范围：当前科目筛选下的全部有效计时；年/月/周定位只影响热力图展示。
   const subjectsById = subjects.byId
   const csv = buildSessionsCsv(
-    heatRows.value,
+    filterSessions(timer.effectiveSessions, { subjectId: heatSub.value || undefined }),
     (s) => (Object.hasOwn(subjectsById, s.subjectId) ? subjectsById[s.subjectId].name : '未分类'),
     (s) =>
       Object.hasOwn(ACTIVITY_MAP, s.activityType) ? ACTIVITY_MAP[s.activityType].name : '未标注',
   )
   const suffix = heatSub.value ? subjects.byId[heatSub.value]?.name || '所选科目' : '全部'
   downloadFile(csv, `研时学习记录_${suffix}.csv`, 'text/csv')
-  toast(`已导出 ${heatRows.value.length} 条（当前科目筛选，全部日期）`)
+  toast(
+    `已导出 ${filterSessions(timer.effectiveSessions, { subjectId: heatSub.value || undefined }).length} 条（当前科目筛选，全部日期）`,
+  )
 }
 </script>
 
@@ -718,6 +726,7 @@ function exportCsv() {
       <!-- 统计口径说明书：本页每个数字的定义都在这里 -->
       <details id="stats-glossary" class="card stats-glossary">
         <summary class="glossary-summary">统计口径说明</summary>
+        <p>新计时按开始时记录的学习日规则分摊有效时长，次数只记在结束日。旧记录或区间证据不足仍按原归属日展示，不推算跨日暂停。</p>
         <dl>
           <div v-for="[term, def] in glossaryEntries" :key="term" class="glossary-row">
             <dt>{{ term }}</dt>
