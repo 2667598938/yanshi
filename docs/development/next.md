@@ -25,9 +25,9 @@
 
 ## 3　拆开改版与跨模块修复
 
-- [#230](https://github.com/2667598938/yanshi/pull/230) 先复现日志测试失败，分别提取账号隔离与同步、交易与配置、页面动效三组变更。从新主线逐组核差，避免把已修过的 `coupon.py`、`db/index.js` 和 AI 文件回退。每组跑相关回归和完整 CI，再处理下一组。
+- [#230](https://github.com/2667598938/yanshi/pull/230) 已[复现日志用例的顺序依赖](integration-2026-12-12.md#230-日志测试顺序)。先隔离迁移测试的日志设置并在业务候选上重跑，再分别提取账号隔离与同步、交易与配置、页面动效三组变更。从新主线逐组核差，避免把已修过的 `coupon.py`、`db/index.js` 和 AI 文件回退。每组跑相关回归和完整 CI，再处理下一组。
 - [#206–#228 的对照表](inventory-2026-12-12.md)用于找遗漏。主页、登录、专注、学习空间、日历、AI 与后台按实际路由验证，覆盖手机、桌面、浅深色、减少动效和断网恢复。完成证据对应后再决定哪些草稿可归档。
-- [#233](https://github.com/2667598938/yanshi/pull/233) 的整理版见[后台手册](../operations/admin-development-operations-handbook.md)。拟议权限单独评审，避免将原稿再次放回 `docs/` 根层。
+- [#233](https://github.com/2667598938/yanshi/pull/233) 的整理版见[后台手册](../operations/admin-development-operations-handbook.md)。[试合发现原稿有 12 处链接依赖旧位置](integration-2026-12-12.md#整理分支与其他开放-pr)。拟议权限单独评审，避免将原稿再次放回 `docs/` 根层。
 
 ## 4　补产品场景与发布证据
 
