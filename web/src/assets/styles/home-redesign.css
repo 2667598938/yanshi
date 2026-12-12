@@ -39,10 +39,10 @@
 @keyframes uh-arrive { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
 @media(max-width:1000px){ .unbound-home-r1 .unbound-hero-grid { grid-template-columns:minmax(0,1fr) minmax(190px,.4fr); gap:14px; } .unbound-home-r1 .exam-strip { padding:18px; } }
 @media(max-width:720px){ .unbound-home-r1 .unbound-hero-grid { grid-template-columns:minmax(0,1fr); } .unbound-home-r1 .home-dream-school,.unbound-home-r1 .focus-card,.unbound-home-r1 .exam-strip { grid-column:1; grid-row:auto; } .unbound-home-r1 .unbound-hero-grid:not(:has(.home-dream-school)) .focus-card {grid-row:auto;} .unbound-home-r1 .start-focus { width:100%; min-height:58px; } .unbound-home-r1 .exam-strip-link { gap:7px; } .unbound-home-r1 .today-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(prefers-color-scheme:dark){ .home-layout.unbound-home-r1 { --uh-ink:#edf4ff;--uh-sub:#aebed4;--uh-border:#33445b;--uh-surface:#172338;--uh-soft:#253951;--uh-blue:#8bb7ff; } }
+@media(prefers-color-scheme:dark){ .home-layout.unbound-home-r1 { background-color:var(--uh-surface);--uh-ink:#edf4ff;--uh-sub:#aebed4;--uh-border:#33445b;--uh-surface:#172338;--uh-soft:#253951;--uh-blue:#8bb7ff; } }
 /* Explicit project theme must win over system preference when present. */
-:global([data-theme='dark']) .home-layout.unbound-home-r1 { --uh-ink:#edf4ff;--uh-sub:#aebed4;--uh-border:#33445b;--uh-surface:#172338;--uh-soft:#253951;--uh-blue:#8bb7ff; }
-:global([data-theme='light']) .home-layout.unbound-home-r1 { --uh-ink:#17263c;--uh-sub:#596b82;--uh-border:#dce5ef;--uh-surface:#fff;--uh-soft:#edf4fd;--uh-blue:#2866ce; }
+:global([data-theme='dark']) .home-layout.unbound-home-r1 { background-color:var(--uh-surface);--uh-ink:#edf4ff;--uh-sub:#aebed4;--uh-border:#33445b;--uh-surface:#172338;--uh-soft:#253951;--uh-blue:#8bb7ff; }
+:global([data-theme='light']) .home-layout.unbound-home-r1 { background-color:transparent;--uh-ink:#17263c;--uh-sub:#596b82;--uh-border:#dce5ef;--uh-surface:#fff;--uh-soft:#edf4fd;--uh-blue:#2866ce; }
 @media(prefers-reduced-motion:reduce){ .unbound-home-r1 *, .unbound-home-r1 *::before,.unbound-home-r1 *::after { animation:none!important; transition:none!important; } }
 
 /* R1 current-main adaptation: keep the real today card and notice order. */
