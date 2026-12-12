@@ -53,12 +53,17 @@ def context(request: Request, response: Response, db=Depends(get_db)):
     return session, principal
 
 
+def allows_action(db, principal, action):
+    return (
+        action in ACTIONS.get(principal.role, ())
+        and db.get(OwnerActionGrant, (principal.id, action)) is not None
+    )
+
+
 def require_action(action):
     def check(pair=Depends(context), db=Depends(get_db)):
         session, principal = pair
-        if action not in ACTIONS.get(principal.role, ()) or not db.get(
-            OwnerActionGrant, (principal.id, action)
-        ):
+        if not allows_action(db, principal, action):
             raise ApiError(403, 40301, "后台动作未授权")
         return session, principal
 
@@ -66,12 +71,18 @@ def require_action(action):
 
 
 @router.get("/session")
-def me(pair=Depends(require_action("session.read"))):
+def me(pair=Depends(require_action("session.read")), db=Depends(get_db)):
     session, principal = pair
     return ok(
         {
             "principal_id": principal.id,
             "role": principal.role,
+            # A display snapshot only; each operation still enforces its own guard.
+            "effective_actions": [
+                action
+                for action in ("session.count_self", "session.read")
+                if allows_action(db, principal, action)
+            ],
             "expires_at": session.expires_at.isoformat() + "Z",
         }
     )

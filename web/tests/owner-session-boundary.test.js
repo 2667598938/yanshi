@@ -16,3 +16,8 @@ it('会员凭据不能发送；后台拒绝不借用会员令牌、续期或重�
     headers: { Authorization: 'Bearer ' + token },
   })
 })
+it('旧会话响应保持原样，不根据角色推测动作', async () => {
+  const old = { principal_id: 'fixture', role: 'operator', expires_at: '2030-01-01T00:00:00Z' }
+  const send = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: old }) })
+  expect(await ownerSessionClient('ow1_' + 'x'.repeat(43), send).read()).toEqual(old)
+})

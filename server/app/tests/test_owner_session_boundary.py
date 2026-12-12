@@ -76,6 +76,8 @@ def test_dual_audiences_action_floor_and_logout(preview):
     assert (
         reply.json()["data"]["principal_id"] == pid and reply.headers["cache-control"] == "no-store"
     )
+    assert reply.json()["data"]["effective_actions"] == ["session.read"]
+    assert reply.json()["data"]["role"] == "observer" and reply.json()["data"]["expires_at"]
     assert c.get("/api/v1/owner/sessions/count", headers=own).status_code == 403
     assert c.delete("/api/v1/owner/session", headers=own).status_code == 200
     assert c.get("/api/v1/owner/session", headers=own).status_code == 401
@@ -96,6 +98,10 @@ def test_next_request_observes_separate_db_transaction(preview, change, code):
     assert c.get("/api/v1/owner/sessions/count", headers=own).json()["data"] == {
         "registered_sessions": 1
     }
+    assert c.get("/api/v1/owner/session", headers=own).json()["data"]["effective_actions"] == [
+        "session.count_self",
+        "session.read",
+    ]
     with c.app.state.session_factory.begin() as db:
         if change == "revoke_action":
             db.delete(db.get(OwnerActionGrant, (pid, "session.count_self")))
@@ -105,6 +111,13 @@ def test_next_request_observes_separate_db_transaction(preview, change, code):
             db.get(OwnerPrincipal, pid).auth_epoch += 1
         if change == "expire":
             db.get(OwnerSession, key).expires_at = utcnow() - timedelta(seconds=1)
+    summary = c.get("/api/v1/owner/session", headers=own)
+    if change == "revoke_action":
+        assert summary.status_code == 200 and summary.json()["data"]["effective_actions"] == [
+            "session.read"
+        ]
+    else:
+        assert summary.status_code == 401 and "effective_actions" not in summary.text
     assert c.get("/api/v1/owner/sessions/count", headers=own).status_code == code
 
 
