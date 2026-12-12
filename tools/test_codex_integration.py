@@ -1,11 +1,13 @@
 """Test integration checks using a tiny local repo. No remote refs or application required."""
 
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from check_integration import VERSIONS, migration_heads, preview
+from check_integration import VERSIONS, migration_heads, preview, preview_migrations
 
 
 def migration(revision, parent):
@@ -99,6 +101,76 @@ class IntegrationTests(unittest.TestCase):
         link = self.commit({"README.md": "[doc](说明%20文档.md)"})
         _, errors = preview(deleted, link, self.root)
         self.assertIn("missing 说明 文档.md", errors[0])
+
+    def test_three_independent_heads_ignore_other_conflicts_and_input_order(self):
+        second = self.commit({VERSIONS + "b.py": migration("b", "v1"), "说明 文档.md": "right"})
+        self.git("switch", "-q", "--detach", self.base)
+        third = self.commit({VERSIONS + "c.py": migration("c", "v1") + "raise RuntimeError()\n"})
+        (self.root / "untracked.md").write_text("leave alone")
+        status = self.git("status", "--porcelain")
+        for refs in ([self.left, second, third], [third, self.left, second]):
+            summary, errors = preview_migrations(refs, self.root)
+            self.assertEqual(summary[-1], "combined: 4 migrations, heads: a, b, c")
+            self.assertIn(f"common ancestor: {self.base}", summary)
+            self.assertEqual(errors, ["expected one migration head, got 3"])
+        self.assertEqual(self.git("rev-parse", "HEAD"), third)
+        self.assertEqual(self.git("status", "--porcelain"), status)
+
+    def test_shared_additions_and_one_sided_edits_preserve_a_join(self):
+        right = self.commit({
+            VERSIONS + "a.py": migration("a", "v1"),
+            VERSIONS + "v1.py": migration("v1", None) + "# historical edit\n",
+            VERSIONS + "b.py": migration("b", "v1"),
+            VERSIONS + "join.py": migration("join", ("a", "b")),
+        })
+        summary, errors = preview_migrations([right, self.left, self.base], self.root)
+        self.assertEqual((summary[-1], errors), ("combined: 4 migrations, heads: join", []))
+
+    def test_different_edits_of_one_script_require_review(self):
+        right = self.commit({VERSIONS + "a.py": migration("a", "v1") + "# different SQL\n"})
+        summary, errors = preview_migrations([self.left, right], self.root)
+        self.assertEqual(errors, ["conflicting migration edits: " + VERSIONS + "a.py"])
+        self.assertIn("skipped", summary[-1])
+
+    def test_deleted_script_is_not_silently_restored(self):
+        self.git("mv", VERSIONS + "v1.py", VERSIONS + "renamed.py")
+        right = self.commit({})
+        _, errors = preview_migrations([self.left, right], self.root)
+        self.assertEqual(errors, ["migration removed or renamed, review manually: " + VERSIONS + "v1.py"])
+
+    def test_distinct_paths_cannot_introduce_the_same_revision(self):
+        right = self.commit({VERSIONS + "other.py": migration("a", "v1")})
+        with self.assertRaisesRegex(ValueError, "duplicate revision a"):
+            preview_migrations([self.left, right], self.root)
+
+    def test_symlink_is_not_a_migration_script(self):
+        path = VERSIONS + "v1.py"
+        blob = self.git("rev-parse", self.base + ":" + path)
+        self.git("update-index", "--cacheinfo", f"120000,{blob},{path}")
+        tree = self.git("write-tree")
+        head = self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                        "commit-tree", tree, "-p", self.base, "-m", "link")
+        with self.assertRaisesRegex(ValueError, "regular migration file"):
+            preview_migrations([head], self.root)
+
+    def test_migration_cli_requires_opt_in_and_uses_distinct_exit_codes(self):
+        tools = self.root / "tools"
+        tools.mkdir()
+        for filename in ("check_docs.py", "check_integration.py"):
+            shutil.copyfile(Path(__file__).with_name(filename), tools / filename)
+        script = tools / "check_integration.py"
+        right = self.commit({VERSIONS + "b.py": migration("b", "v1")})
+
+        def cli(*args):
+            return subprocess.run([sys.executable, script, *args], cwd=self.root,
+                                  capture_output=True, text=True)
+
+        self.assertEqual(cli("--migrations-only", self.left).returncode, 0)
+        fork = cli("--migrations-only", self.left, right, self.base)
+        self.assertEqual(fork.returncode, 1)
+        self.assertIn("heads: a, b", fork.stdout)
+        self.assertEqual(cli(self.left, right, self.base).returncode, 2)
+        self.assertEqual(cli("--migrations-only", "missing-ref").returncode, 2)
 
 
 if __name__ == "__main__":

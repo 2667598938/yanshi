@@ -22,6 +22,7 @@ git rev-parse HEAD
 | 根目录 | `python tools/codex_queue.py --owner codex-current` | 当前串行任务与依赖 |
 | 根目录 | `python tools/check_docs.py` | 已跟踪 Markdown 的本地行内文件链接、分组索引、CSV 入口与归档链接对照 |
 | 根目录 | `python tools/check_integration.py HEAD origin/main` | 试合两个本地提交，检查冲突、文档及迁移头。跨分支对照时替换第二个提交，见[复查说明](docs/development/recovery-2026-12-12.md#复查任意两个提交) |
+| 根目录 | `python tools/check_integration.py --migrations-only HEAD` | 只读迁移脚本，不执行应用或连接数据库。可追加多个提交，见[三分支示例](docs/development/recovery-2026-12-12.md#一次检查多条迁移线) |
 | 根目录 | `python -m unittest discover -s tools -p "test_*.py"` | 仓库工具测试，含分支、PR 文件与冲突统计的一致性 |
 | `server/` | `python -m alembic upgrade head`，再运行 `python -m alembic check` | 仅在独立测试库验证迁移与模型一致性 |
 | `server/` | `python -m pytest -q` | 后端测试 |

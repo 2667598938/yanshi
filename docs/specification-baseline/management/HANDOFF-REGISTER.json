@@ -1138,6 +1138,75 @@
           "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
           "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e"
         }
+      },
+      {
+        "date": "2026-12-12",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "1e8fb07560cf61325495a01415d78be9d5cbdd43",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第四批仓库整理。补齐 #230 日志顺序对照、PostgreSQL 升级与恢复记录，增加多提交迁移检查。原始交接和业务分支保留。",
+        "file_paths": [
+          "CONTRIBUTING.md",
+          "docs/development/README.md",
+          "docs/development/integration-2026-12-12.md",
+          "docs/development/next.md",
+          "docs/development/recovery-2026-12-12.md",
+          "tools/check_integration.py",
+          "tools/test_codex_integration.py"
+        ],
+        "sha256": {
+          "CONTRIBUTING.md": "b7d9a3c09fe118860dfa1fe6d7efd811d4d45471977593f610678284471a8c65",
+          "docs/development/README.md": "817586f5715edb910d4aa5cacafebe9eb252126599477010f516716cb37afa2d",
+          "docs/development/integration-2026-12-12.md": "d5d2d4a188105a245d0ffde9e12544ca39c9bb524be09e2458f6f7103f868668",
+          "docs/development/next.md": "1c9dd1907e6375304e081b38b071762e11353a8b2599a3221affbe488492ccb3",
+          "docs/development/recovery-2026-12-12.md": "865d63960abb5235adee89b29cebf206493669c7f1b1fe1ab9906ea96eb1dc5d",
+          "tools/check_integration.py": "ac5638aae483b92d5c7dd1007991a7a91d20e26ed295fcfda4749a0005efc144",
+          "tools/test_codex_integration.py": "ad75151b8350f1bb7dfa6da978548161dab1b98cd7822a20d67e546fc07c499c"
+        },
+        "diff": "新增 --migrations-only 模式，按共同祖先对照多条迁移线。单独列出日志回放的三种配置和五种数据库起点。同步开发与贡献入口。交接文件自身不列入摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py --migrations-only HEAD",
+          "python tools/check_integration.py --migrations-only 82329de e213def 9a89aa8",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runtime_results": "53 项工具测试通过。377 份 Markdown、1048 个本地链接、27 个归档目标无错误。三分支检查预期退出 1，69 份脚本有 3 个头。六种顺序均与隔离升级所用的全部脚本一致。与 main、#231、#232、#236 分别试合通过。#230 的 11 项按序回放在原版和只隔离两处配置时均有 1 项失败，临时隔离四处配置后 11 项全过。完整套件及 PostgreSQL 五组升级和恢复结果沿用第三批的隔离实验，未合入业务修复。原候选 1e8fb075 的四项 CI 通过，新候选按实际 SHA 复核。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "核实 #235 最新 CI 与独立审查。后续按变更增量复查，若无新证据无需刷新历史快照。#234、#197 仍开放。业务接入需在实际候选重跑日志、迁移和恢复验证。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "228": "53f13f47cbf98fa842e156ca7e20c92200030ff4",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e"
+        }
       }
     ],
     "queue_review": {

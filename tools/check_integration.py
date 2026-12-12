@@ -1,4 +1,4 @@
-"""Preview a pair of local commits without touching branches, the index or the worktree."""
+"""Preview a local merge or inspect Alembic histories without checking out code."""
 
 from __future__ import annotations
 
@@ -56,9 +56,10 @@ def migration_heads(sources: dict[str, str]) -> list[str]:
     return sorted(graph.keys() - referenced)
 
 
-def read_tree(root: Path, tree: str):
+def read_tree(root: Path, tree: str, *, migrations_only: bool = False):
     """Read only Markdown and migration blobs from Git, preserving exact file names."""
-    listing = subprocess.check_output(["git", "ls-tree", "-rz", tree], cwd=root)
+    paths = ["--", VERSIONS] if migrations_only else []
+    listing = subprocess.check_output(["git", "ls-tree", "-rz", tree, *paths], cwd=root)
     files, blobs = set(), {}
     for entry in listing.rstrip(b"\0").split(b"\0"):
         if not entry:
@@ -66,7 +67,11 @@ def read_tree(root: Path, tree: str):
         meta, raw_path = entry.split(b"\t", 1)
         path = raw_path.decode()
         files.add(path)
-        if path.lower().endswith(".md") or (path.startswith(VERSIONS) and path.endswith(".py")):
+        if path.startswith(VERSIONS) and path.endswith(".py"):
+            if meta.split()[0] not in {b"100644", b"100755"}:
+                raise ValueError(f"{path}: expected a regular migration file")
+            blobs[path] = meta.split()[2]
+        elif not migrations_only and path.lower().endswith(".md"):
             blobs[path] = meta.split()[2]
     data = subprocess.check_output(
         ["git", "cat-file", "--batch"], cwd=root, input=b"".join(oid + b"\n" for oid in blobs.values())
@@ -87,13 +92,64 @@ def read_tree(root: Path, tree: str):
     return files, docs, migrations
 
 
-def preview(left: str, right: str, root: Path = ROOT):
-    commits = [
+def resolve_commits(root: Path, refs: list[str]) -> list[str]:
+    return [
         subprocess.check_output(
             ["git", "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], cwd=root
         ).decode().strip()
-        for ref in (left, right)
+        for ref in refs
     ]
+
+
+def report_heads(migrations: dict[str, str]) -> tuple[str, list[str]]:
+    heads = migration_heads(migrations)
+    summary = f"{len(migrations)} migrations, heads: {', '.join(heads) or 'none'}"
+    errors = [] if len(heads) == 1 else [f"expected one migration head, got {len(heads)}"]
+    return summary, errors
+
+
+def preview_migrations(refs: list[str], root: Path = ROOT):
+    """Overlay script changes relative to one common base, never picking a conflict winner."""
+    if not refs:
+        raise ValueError("specify at least one commit")
+    commits = resolve_commits(root, refs)
+    summary, snapshots = [], []
+    for commit in commits:
+        _, _, scripts = read_tree(root, commit, migrations_only=True)
+        result, errors = report_heads(scripts)
+        summary.append(f"{commit}: {result}")
+        if len(commits) == 1:
+            return summary, errors
+        snapshots.append(scripts)
+
+    bases = subprocess.check_output(
+        ["git", "merge-base", "--all", "--octopus", *commits], cwd=root
+    ).decode().splitlines()
+    if len(bases) != 1:
+        raise ValueError("a unique common ancestor is required for a migration comparison")
+    summary.append(f"common ancestor: {bases[0]}")
+    _, _, base = read_tree(root, bases[0], migrations_only=True)
+    # Compare each input to the same base. An unchanged copy must not undo a peer's edit.
+    combined = base.copy()
+    conflicts = []
+    for path in sorted(set(base).union(*snapshots)):
+        changes = {scripts.get(path) for scripts in snapshots}
+        changes.discard(base.get(path))
+        if None in changes:
+            conflicts.append(f"migration removed or renamed, review manually: {path}")
+        elif len(changes) > 1:
+            conflicts.append(f"conflicting migration edits: {path}")
+        elif changes:
+            combined[path] = changes.pop()
+    if conflicts:
+        summary.append("combined migration check skipped due to ambiguous paths")
+        return summary, conflicts
+    result, errors = report_heads(combined)
+    return [*summary, f"combined: {result}"], errors
+
+
+def preview(left: str, right: str, root: Path = ROOT):
+    commits = resolve_commits(root, [left, right])
     result = subprocess.run(
         ["git", "merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", *commits],
         cwd=root, stdout=subprocess.PIPE,
@@ -122,20 +178,27 @@ def preview(left: str, right: str, root: Path = ROOT):
     if any(path.startswith(VERSIONS) for path in conflicts):
         summary.append("migration check skipped due to migration conflicts")
     else:
-        heads = migration_heads(migrations)
-        summary.append(f"{len(migrations)} migrations, heads: {', '.join(heads) or 'none'}")
-        if len(heads) != 1:
-            errors.append(f"expected one migration head, got {len(heads)}")
+        result, problems = report_heads(migrations)
+        summary.append(result)
+        errors.extend(problems)
     return summary, errors
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("left")
-    parser.add_argument("right")
+    parser.add_argument(
+        "--migrations-only", action="store_true",
+        help="inspect migration scripts from one or more commits, ignoring other files",
+    )
+    parser.add_argument("refs", metavar="REF", nargs="+")
     args = parser.parse_args()
+    if not args.migrations_only and len(args.refs) != 2:
+        parser.error("use exactly two commits for a merge preview, or pass --migrations-only")
     try:
-        summary, errors = preview(args.left, args.right)
+        if args.migrations_only:
+            summary, errors = preview_migrations(args.refs)
+        else:
+            summary, errors = preview(*args.refs)
     except (OSError, ValueError, SyntaxError, subprocess.CalledProcessError) as exc:
         print(f"Cannot check integration: {exc}", file=sys.stderr)
         return 2

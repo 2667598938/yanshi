@@ -2,9 +2,9 @@
 
 [开发导航](README.md) · [开发顺序](next.md) · [逐文件清单](pr-paths-2026-12-12.csv) · [历史设计和验收](../history/unbound.md)
 
-2026-12-12 对照 [main · 89aee4c7](https://github.com/2667598938/yanshi/commit/89aee4c75d0fcfc61aec987359e27d28b3112d67)、[#230 · 82329dec](https://github.com/2667598938/yanshi/commit/82329decb6ee7ae238042fa256ab4f87926cc8eb)、[#231 · e213deff](https://github.com/2667598938/yanshi/commit/e213deff30a1def3612bed34a6605f02fb3816a1) 与 [#232 · 740a93f6](https://github.com/2667598938/yanshi/commit/740a93f65554d3aea78f3887fbdc5ba7150bc407)。以下只在隔离目录比对文件和迁移图，未合并分支或更改数据库。
+2026-12-12 对照 [main · 89aee4c7](https://github.com/2667598938/yanshi/commit/89aee4c75d0fcfc61aec987359e27d28b3112d67)、[#230 · 82329dec](https://github.com/2667598938/yanshi/commit/82329decb6ee7ae238042fa256ab4f87926cc8eb)、[#231 · e213deff](https://github.com/2667598938/yanshi/commit/e213deff30a1def3612bed34a6605f02fb3816a1) 与 [#232 · 740a93f6](https://github.com/2667598938/yanshi/commit/740a93f65554d3aea78f3887fbdc5ba7150bc407)。静态试合在本地进行，运行测试使用临时数据库，原分支未改动。
 
-> 本页记录 #236 出现之前的结果。接入累计修复时请同时看[三个迁移头与五组升级试验](recovery-2026-12-12.md#三个迁移头如何处理)，以及[同名改动与冲突清单](recovery-paths-2026-12-12.csv)。
+> 本页前半部分保留 #236 出现前的双分支分析。接手时先看[三分支迁移检查](recovery-2026-12-12.md#三个迁移头如何处理)、[同名改动与冲突清单](recovery-paths-2026-12-12.csv)和 [#230 日志复现](#230-日志测试顺序)。
 
 ## 先处理迁移分叉
 
@@ -19,7 +19,7 @@
 
 复核方法为保留主线的全部迁移脚本，按组合覆盖候选变更，逐组调用 `ScriptDirectory.get_heads()` 和 `get_current_head()`。#230 同时改了三份既有迁移，需逐份检查升级过的库与空库最终是否一致。#232 没有迁移变更。
 
-[主线 CI](../../.github/workflows/ci.yml) 和 [阿里云脚本](../../deploy/aliyun/deploy.sh) 都执行 `alembic upgrade head`。接入第二条迁移时，应保留两条历史，核对独立性后增加合并迁移。先在隔离环境分别从空库、原主线、只应用 #230 和只应用 #231 的数据库升级，核对 `alembic heads` 只返回一项，再查模型差异、原会话读取和邀请码兼容性。以上是待执行的运行验证。
+[主线 CI](../../.github/workflows/ci.yml) 和 [阿里云脚本](../../deploy/aliyun/deploy.sh) 都执行 `alembic upgrade head`。接入第二条迁移时，应保留两条历史，核对独立性后增加合并迁移。先在隔离环境分别从空库、原主线、只应用 #230 和只应用 #231 的数据库升级，核对 `alembic heads` 只返回一项，再查模型差异、原会话读取和邀请码兼容性。双分支的多头失败已在[隔离复核记录](https://github.com/2667598938/yanshi/pull/235)中确认。正式候选的升级与回退仍需复验。
 
 ## #230 有哪些文件要手工处理
 
@@ -79,12 +79,33 @@
 
 ### #230 日志测试顺序
 
-在 [82329dec](https://github.com/2667598938/yanshi/commit/82329decb6ee7ae238042fa256ab4f87926cc8eb) 的隔离副本复查了原用例。Python 3.12、SQLite、锁定依赖。先单独运行清理测试，再在新进程中先跑迁移、后跑同步。
+**在同一个 pytest 进程中先执行迁移，可能使后面的同步清理测试收不到日志。** [同步测试](https://github.com/2667598938/yanshi/blob/82329decb6ee7ae238042fa256ab4f87926cc8eb/server/app/tests/test_sse_session_sync_fixes.py#L156)单跑通过。先跑迁移时，删除 7 条操作和 6 条变更的断言仍通过，但 `caplog.text` 为空，缺少 `pruned`。若测试通过 `alembic.ini` 初始化配置，[迁移环境](https://github.com/2667598938/yanshi/blob/82329decb6ee7ae238042fa256ab4f87926cc8eb/server/alembic/env.py#L12)会在当前进程加载日志设置。复核中 `yanshi.sync.disabled` 变为真。
+
+在 [#230 的 82329dec](https://github.com/2667598938/yanshi/commit/82329decb6ee7ae238042fa256ab4f87926cc8eb) 临时副本中使用 Python 3.12、锁定依赖和临时 SQLite。三个文件共四处加载配置。
+
+| 测试文件 | 位置与影响 |
+| --- | --- |
+| [迁移一致性](https://github.com/2667598938/yanshi/blob/82329decb6ee7ae238042fa256ab4f87926cc8eb/server/app/tests/test_migration_consistency.py#L18) | 第 18、84 行各一次。只改这里，原先两份文件合跑的 8 项通过，但完整套件仍失败 |
+| [AI 网关](https://github.com/2667598938/yanshi/blob/82329decb6ee7ae238042fa256ab4f87926cc8eb/server/app/tests/test_ai_platform_gateway.py#L942) | 会话和密钥迁移测试也会重设日志 |
+| [部署配置](https://github.com/2667598938/yanshi/blob/82329decb6ee7ae238042fa256ab4f87926cc8eb/server/app/tests/test_config_deploy_hardening.py#L186) | 两条坏数据迁移测试共用一个初始化函数 |
+
+在 `server/` 内分别启动新进程。第二条命令把五条迁移测试和六条同步相关测试放在同一进程，执行顺序不能拆开。
 
 ```bash
-cd server
 python -m pytest -q app/tests/test_sse_session_sync_fixes.py::test_sync_log_prune_and_full_resync_signal
-python -m pytest -q app/tests/test_migration_consistency.py app/tests/test_sse_session_sync_fixes.py
+python -m pytest -q \
+  app/tests/test_ai_platform_gateway.py::test_migration_keeps_existing_conversations_and_encrypted_keys \
+  app/tests/test_config_deploy_hardening.py::test_migration_survives_bad_json_bodies \
+  app/tests/test_config_deploy_hardening.py::test_migration_dedupes_duplicate_school_keys \
+  app/tests/test_migration_consistency.py \
+  app/tests/test_sse_session_sync_fixes.py
+python -m pytest -q
 ```
 
-单测通过。按上述顺序合跑得到 7 项通过、1 项失败。删除计数已通过，`caplog.text` 为空，未捕获 `pruned`。在另一份临时副本中，把迁移测试的两处 `Config(str(server / "alembic.ini"))` 换成 `Config()`，保留显式脚本目录和临时数据库地址，同序 8 项全部通过。该对照避开了 [env.py](https://github.com/2667598938/yanshi/blob/82329decb6ee7ae238042fa256ab4f87926cc8eb/server/alembic/env.py#L12) 在测试进程加载日志配置的行为，原日志、水位、过期游标全量重拉与正常增量断言均保留。正式修复需在业务候选上完成并复验。
+| 隔离副本 | 11 项按序回放 | 完整后端测试 |
+| --- | --- | --- |
+| 原始 #230 | 10 通过，1 失败 | [原 CI](https://github.com/2667598938/yanshi/runs/148869880498) 649 通过，1 失败，1 跳过 |
+| 只隔离迁移一致性文件中的两处配置 | 10 通过，1 失败 | 649 通过，1 失败，1 跳过 |
+| 隔离三个文件中的全部四处配置 | 11 通过 | 650 通过，1 跳过 |
+
+对照仅将四处传入 `alembic.ini` 的初始化换为 `Config()`，保留各处的 `script_location`、临时数据库地址和全部断言。逐项对比了 326 个服务端文件，只有上表三份测试文件变化。正式修复仍需在业务候选上提交并复验，保留日志、清理计数、水位、旧游标全量重拉和正常增量行为。
