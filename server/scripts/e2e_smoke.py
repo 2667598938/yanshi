@@ -73,9 +73,9 @@ def main():
         admin_token = d["access_token"]
         admin_auth(admin_token)
         check("管理员登录", bool(d["user"]))
-        before_registration = must(http.get("/admin/config", headers=ah), "读取后台配置")[
-            "values"
-        ]["registration_open"]
+        before_registration = must(http.get("/admin/config", headers=ah), "读取后台配置")["values"][
+            "registration_open"
+        ]
 
         # 2a. 清理上次异常可能残留的 e2e 成员 / 邀请码
         for m in must(http.get("/admin/members", headers=ah), "成员列表"):
@@ -116,6 +116,9 @@ def main():
                     "nickname": "冒烟研友",
                     "invite_code": invite_code,
                     "accepted_terms": True,
+                    "document_set_id": must(http.get("/legal"), "读取测试协议版本")[
+                        "document_set_id"
+                    ],
                 },
             ),
             "注册",

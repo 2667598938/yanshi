@@ -29,6 +29,8 @@ _SPECIAL_V6 = tuple(
     map(ipaddress.ip_network, ("64:ff9b::/96", "64:ff9b:1::/48", "2001::/32", "2002::/16"))
 )
 _TIMEOUT = 12
+# Bounded buffered generation within the ordinary wallet run's 60s reservation.
+_COMPLETION_TIMEOUT = 45
 _MAX_RESPONSE = 2 * 1024 * 1024
 _MAX_CATALOG = 10000
 
@@ -199,12 +201,13 @@ def request_json(
     timeout=_TIMEOUT,
     proxy_url="",
     on_request_id=None,
+    generation=False,
 ):
     url = urlsplit(normalize_base_url(base_url))
     deadline = time.monotonic() + timeout
     client = PinnedHTTPSConnection(
         url.hostname,
-        timeout=timeout,
+        timeout=min(_TIMEOUT, timeout),
         context=ssl.create_default_context(),
         proxy=_proxy_address(proxy_url),
     )
@@ -217,6 +220,15 @@ def request_json(
             if request_id and on_request_id is not None:
                 on_request_id(request_id)
             if response.status != 200:
+                # Status belongs to the upstream service, never the member wallet.
+                # Do not inspect or relay its potentially sensitive error body.
+                if generation:
+                    if response.status == 429:
+                        raise ProviderError("upstream_rate_limited")
+                    if response.status in {408, 504}:
+                        raise ProviderError("upstream_timeout")
+                    if response.status in {401, 402, 403} or 500 <= response.status <= 599:
+                        raise ProviderError("upstream_unavailable")
                 raise ProviderError("upstream_http_error")
             buffer = bytearray()
             while not response.isclosed() and len(buffer) <= _MAX_RESPONSE:
@@ -374,7 +386,12 @@ class Provider:
     def _served_model(self, requested, response):
         """Return the model the upstream names in its reply. A different name is recorded, not refused."""
         served = response.get("model")
-        if not isinstance(served, str) or not served.strip() or self.key in served:
+        if (
+            not isinstance(served, str)
+            or not served.strip()
+            or len(served.strip()) > 200
+            or self.key in served
+        ):
             return None
         if not _model_matches(requested, served):
             _LOGGER.warning(
@@ -405,6 +422,8 @@ class Provider:
             endpoint,
             self.headers,
             payload,
+            timeout=_COMPLETION_TIMEOUT,
+            generation=True,
             proxy_url=self.proxy_url,
             on_request_id=save_reference if on_request_id is not None else None,
         )

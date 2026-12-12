@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -10,8 +10,14 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
-    environment: str = "development"  # development | test | production
+    environment: Literal["development", "test", "staging", "production"] = "development"
     database_url: str = "sqlite:///" + (BASE_DIR / "data" / "dev.sqlite").as_posix()
+
+    owner_session_preview: bool = False
+
+    @property
+    def owner_preview_available(self):
+        return self.owner_session_preview and self.environment in {"test", "development", "staging"}
 
     # JWT
     jwt_secret: str = ""
@@ -140,6 +146,14 @@ class Settings(BaseSettings):
     ai_isolated_wallet_enabled: bool = False
     # 可选。用户目录的默认模型；未配置或该模型不可用时，依次取后台设置的默认模型、目录中的第一个模型。
     ai_isolated_wallet_model_id: str = ""
+    ai_relay_preview_generation_timeout_seconds: int = Field(default=180, ge=1, le=600)
+    ai_relay_preview_connection_id: str = ""
+    ai_relay_preview_user_id: int = Field(default=0, ge=0)
+    ai_relay_preview_base_url: str = ""
+    ai_relay_preview_api_key: SecretStr = SecretStr("")
+    ai_relay_preview_read_timeout_seconds: int = Field(default=30, ge=1, le=180)
+    ai_relay_preview_max_output: int = Field(default=2000, ge=1, le=4096)
+    # 对话计量开关。开启后，后台已上架并授权的文本模型都可以由用户选择；未上架或未授权的模型不能使用。
     ai_isolated_free_enabled: bool = False
     ai_probe_daily_limit: int = Field(default=0, ge=0, le=1000)
     ai_probe_daily_budget_minor: int = Field(default=0, ge=0, le=1_000_000_000)
@@ -153,7 +167,11 @@ class Settings(BaseSettings):
 
     @property
     def enabled_features(self):
-        return [x.strip() for x in self.features.split(",") if x.strip()]
+        flags = [x.strip() for x in self.features.split(",") if x.strip()]
+        # Intake is a staging-only workflow, not an approved public moderation service.
+        if self.environment not in {"development", "test", "staging"}:
+            flags = [flag for flag in flags if flag != "post_report_intake"]
+        return flags
 
     @property
     def ai_enabled(self):
@@ -177,12 +195,17 @@ class Settings(BaseSettings):
         return False
 
     @property
+    def effective_auth_email_domains(self) -> set[str]:
+        raw = "qq.com" if self.environment == "production" else self.auth_email_domains
+        return {x.strip().lower() for x in raw.split(",") if x.strip()}
+
+    @property
     def enabled_auth_channels(self) -> list:
         """只列出能真正完成一次登录的渠道：列了却没配凭证的渠道不出现，
         前端就不会展示点开即 403 的按钮。OAuth 回调要 id+secret 两件，
         只配 id 的不算可用；手机号按 sms_usable（与 send_sms 同判定）；
         email 与未知渠道保持原有行为。"""
-        if self.auth_password_only:
+        if self.environment == "production" or self.auth_password_only:
             return ["email"]
         gates = {
             "github": bool(self.github_client_id and self.github_client_secret),

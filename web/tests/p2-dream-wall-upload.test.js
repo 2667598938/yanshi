@@ -66,7 +66,7 @@ beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
   vi.useFakeTimers()
-  vi.setSystemTime(new Date('2026-10-27T12:00:00'))
+  vi.setSystemTime(new Date('2026-10-27T12:00:00+08:00'))
   db.kv.get.mockResolvedValue(undefined)
   db.kv.put.mockResolvedValue(undefined)
   schoolApi.list.mockReset().mockResolvedValue(ROWS)

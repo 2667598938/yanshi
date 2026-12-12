@@ -1,6 +1,7 @@
 """客服工单：用户-客服闭环、内部备注隔离与关闭后禁止回复。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -10,10 +11,9 @@ def h(token):
 def test_ticket_lifecycle_and_internal_note_isolation(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "ticket@test.com", "nickname": "工单用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "ticket@test.com", "nickname": "工单用户", "password": "Friend2028"},
     )
     mh = h(login(client, "ticket@test.com", "Friend2028")["access_token"])
 
@@ -45,10 +45,9 @@ def test_ticket_lifecycle_and_internal_note_isolation(client):
         == 403
     )
 
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "ticket-other@test.com", "nickname": "他人", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "ticket-other@test.com", "nickname": "他人", "password": "Friend2028"},
     )
     oh = h(login(client, "ticket-other@test.com", "Friend2028")["access_token"])
     assert (
@@ -110,10 +109,9 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
 
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "ticket-img@test.com", "nickname": "附图用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "ticket-img@test.com", "nickname": "附图用户", "password": "Friend2028"},
     )
     mh = h(login(client, "ticket-img@test.com", "Friend2028")["access_token"])
     image = BytesIO()
@@ -208,10 +206,9 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
     ]
     assert all(item["body"] != "内部：核对这张后台凭证。" for item in user_view["messages"])
 
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "ticket-img-other@test.com", "nickname": "旁人", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "ticket-img-other@test.com", "nickname": "旁人", "password": "Friend2028"},
     )
     oh = h(login(client, "ticket-img-other@test.com", "Friend2028")["access_token"])
     assert client.get(f"/api/v1/attachments/view?key={key}", headers=oh).status_code == 404
@@ -227,3 +224,22 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
         },
     )
     assert bad.status_code == 403
+
+
+def test_unfinished_queue_filters_before_limit(client):
+    from app.models import SupportTicket, User
+
+    ah = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    with client.app.state.session_factory() as db:
+        owner = db.query(User).filter_by(email="admin@test.com").one()
+        states = ["open", "processing", "waiting_user"] + ["resolved", "closed"] * 51
+        for i, status in enumerate(states):
+            db.add(SupportTicket(ticket_no=f"QUEUE{i}", user_id=owner.id, subject=status,
+                                 description="合成队列", status=status))
+        db.commit()
+    url = "/api/v1/admin/support/tickets"
+    active = client.get(url, headers=ah, params={"status": "unfinished"})
+    assert active.status_code == 200
+    assert [row["status"] for row in active.json()["data"]] == ["waiting_user", "processing", "open"]
+    assert len(client.get(url, headers=ah).json()["data"]) == 100
+    assert client.get(url, headers=ah, params={"status": "unknown"}).status_code == 400

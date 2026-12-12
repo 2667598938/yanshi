@@ -4,6 +4,7 @@ from datetime import UTC, timedelta
 
 from sqlalchemy import func, select
 
+from ..database import begin_development_transaction
 from ..errors import ApiError
 from ..models import Message, Notice, User
 from ..time import utcnow
@@ -24,6 +25,19 @@ KINDS = {
     "custom",
 }
 PLACEMENTS = {"top", "home", "message", "popup"}
+
+
+def for_update(db, notice_id):
+    # Protect the domain version, recipient fanout and audit as one transition.
+    if (
+        db.get_bind().dialect.name == "sqlite"
+        and not db.connection().connection.driver_connection.in_transaction
+    ):
+        begin_development_transaction(db)
+    row = db.scalar(select(Notice).where(Notice.id == notice_id).with_for_update())
+    if row is None:
+        raise ApiError(404, 40401, "公告不存在")
+    return row
 
 
 def _naive(value):
@@ -191,8 +205,7 @@ def create(db, body, actor_id):
     values["placements"] = list(values["placements"] or [])
     row = Notice(**values, status="draft", created_by=actor_id)
     db.add(row)
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return payload(row, admin=True)
 
 
@@ -220,8 +233,7 @@ def patch(db, row, body):
         setattr(row, key, value)
     row.version += 1
     row.updated_at = utcnow()
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return payload(row, admin=True)
 
 
@@ -259,8 +271,7 @@ def publish(db, row):
                 )
             )
             sent += 1
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return payload(row, admin=True), sent
 
 
@@ -268,8 +279,7 @@ def revoke(db, row):
     row.status = "revoked"
     row.version += 1
     row.updated_at = utcnow()
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return payload(row, admin=True)
 
 

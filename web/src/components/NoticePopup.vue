@@ -1,11 +1,11 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
 import { X } from 'lucide-vue-next'
+import { authorizeRoute } from '../router/access'
 import { messageApi, noticeApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { useLiveEventsStore } from '../stores/liveEvents'
-import { renderMarkdown } from '../utils/markdown'
 
 const auth = useAuthStore()
 const live = useLiveEventsStore()
@@ -33,19 +33,52 @@ function remember(item) {
 }
 const current = computed(() => {
   const rows = items.value.filter((item) => !seen(item))
-  return rows.sort(
+  const first = rows.sort(
     (a, b) =>
       Number(b.force) - Number(a.force) ||
       Number(b.pinned) - Number(a.pinned) ||
       Number(b.priority || 0) - Number(a.priority || 0) ||
       Number(b.id) - Number(a.id),
   )[0]
+  if (first?.force && router.currentRoute.value.path === '/onboarding') {
+    const target = router.resolve(first.link || '/messages')
+    if (target.path !== '/onboarding' && authorizeRoute(target, auth)?.path === '/onboarding') return null
+  }
+  return first
 })
+// Cache only the formatter, never HTML from a previous item or account.
+const formatter = shallowRef(null)
+const formatFailed = ref(false)
+const formatRetry = ref(0)
+watch(
+  [
+    () => current.value?.content_format,
+    () => current.value?.id,
+    () => current.value?.version,
+    () => auth.user?.id,
+    formatRetry,
+  ],
+  async ([format], _, onCleanup) => {
+    let currentRequest = true
+    onCleanup(() => {
+      currentRequest = false
+    })
+    formatFailed.value = false
+    if (format !== 'markdown' || formatter.value) return
+    try {
+      const { renderMarkdown } = await import('../utils/markdown')
+      if (currentRequest) formatter.value = renderMarkdown
+    } catch {
+      if (currentRequest) formatFailed.value = true
+    }
+  },
+  { immediate: true },
+)
 const bodyHtml = computed(() => {
   const item = current.value
   if (!item) return ''
   if (item.content_format === 'html') return item.content
-  if (item.content_format === 'markdown') return renderMarkdown(item.content)
+  if (item.content_format === 'markdown') return formatter.value?.(item.content) || ''
   return ''
 })
 
@@ -74,20 +107,56 @@ async function close() {
     busy.value = false
   }
 }
+const goButton = ref(null)
+const errorText = ref('')
+watch(
+  () => current.value?.id,
+  () => {
+    errorText.value = ''
+  },
+)
+
 async function go() {
   const item = current.value
   if (!item || busy.value) return
+  const owner = auth.user?.id
+  // Live refresh may replace the same row object while its read acknowledgment is in flight.
+  const same = () => owner === auth.user?.id && current.value?.id === item.id &&
+    current.value.version === item.version && current.value.message_id === item.message_id
   busy.value = true
+  errorText.value = ''
+  let arrived = false
   try {
+    const target = router.resolve(item.link || '/messages')
+    if (target.name === 'not-found') {
+      errorText.value = '未打开公告详情，请重试。'
+      return
+    }
+    const failure = await router.push(target.fullPath)
+    if (!same()) return
+    if (
+      (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) ||
+      router.currentRoute.value.fullPath !== target.fullPath
+    ) {
+      errorText.value = '未打开公告详情，请重试。'
+      return
+    }
+    arrived = true
     if (item.message_id && !item.is_read) await messageApi.read(item.message_id)
-  } catch {
-    /* 已读上报失败不阻断跳转 */
-  } finally {
+    if (!same()) return
     remember(item)
-    const link = item.link || '/messages'
     items.value = items.value.filter((row) => row.id !== item.id)
+  } catch {
+    if (same())
+      errorText.value = arrived
+        ? '详情已打开，已读状态未确认，请重试。'
+        : '未打开公告详情，请重试。'
+  } finally {
     busy.value = false
-    router.push(link)
+    if (same() && errorText.value) {
+      await nextTick()
+      goButton.value?.focus()
+    }
   }
 }
 onMounted(load)
@@ -120,11 +189,19 @@ watch(() => [auth.user?.id, live.noticesSeq], load)
         <p v-else class="notice-popup-body">
           {{ current.content_text || current.content }}
         </p>
+        <button
+          v-if="current.content_format === 'markdown' && formatFailed"
+          type="button"
+          @click="formatRetry++"
+        >
+          重试排版
+        </button>
+        <p v-if="errorText" role="alert">{{ errorText }}</p>
         <div class="notice-popup-actions">
           <button v-if="!current.force" class="ghost" :disabled="busy" @click="close()">
             稍后再说
           </button>
-          <button class="primary" :disabled="busy" @click="go">
+          <button ref="goButton" class="primary" :disabled="busy" @click="go">
             {{ current.button_label || '查看详情' }}
           </button>
         </div>

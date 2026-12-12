@@ -9,6 +9,7 @@ import { getActivePinia } from 'pinia'
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   back: vi.fn(),
   toast: vi.fn(),
   saveProfile: vi.fn(),
@@ -16,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   auth: { user: { id: 1, nickname: '研友', exam_date: '2027-12-25' } },
 }))
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: mocks.push, back: mocks.back }),
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace, back: mocks.back }),
   useRoute: () => ({ query: mocks.query }),
 }))
 vi.mock('../src/api', () => ({
@@ -91,6 +92,7 @@ describe('P2 错题：只做文字记录', () => {
     await wrapper.get('button.btn-tomato').trigger('click')
     await flushPromises()
     expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('题干'))
+    expect(mocks.replace).not.toHaveBeenCalled()
     expect(mocks.push).not.toHaveBeenCalled()
     expect(await db.mistakes.toArray()).toHaveLength(0)
   })

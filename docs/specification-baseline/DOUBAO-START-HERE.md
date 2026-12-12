@@ -2,7 +2,7 @@
 
 > 当前执行按[单执行者研发协议](COLLABORATION-PROTOCOL.md#当前协作模式)。下文保留历史分工、工程门禁及原始交接记录。
 
-> **2026-12-06 四人开发入口。** 当前分工和派单见[协作手册](management/FOUR-CODEX.md)。下文记录原 C2 流程。实施与远端操作的权限按[C2.2 授权台账](management/AUTHORIZATION-LEDGER.json)执行，具体任务仍须核验正式合同、技术依赖和验收证据。
+当前开工与恢复遵守[单执行者研发入口](../../AGENTS.md)，以唯一写权和最新交接为准。[四人分工](management/FOUR-CODEX.md)只保留历史追踪，不授并行写权。实施范围另核[授权台账](management/AUTHORIZATION-LEDGER.json)、[下项领取合同](management/NEXT-TASK.md)和本次具名交接。
 
 先读 [统一工程规范总索引](ENGINEERING-INDEX.md) 与 [当前入库状态](review-archives/unified-inventory-20261202/import-status.json)。同时阅读 [三方协作协议 C2](COLLABORATION-PROTOCOL.md)。本入口不是新实施授权。不要将旧版 README 的运行命令当作重建指令。
 

@@ -61,6 +61,13 @@ function onClose() {
 function onShortcut(event) {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && pages.value.length) {
+    // Search is a navigation shortcut, not a command inside a form or rich-text editor.
+    if (
+      event.composedPath().some((el) =>
+        el instanceof HTMLElement &&
+        (el.matches('input, textarea, select, [role="textbox"]') || el.isContentEditable),
+      )
+    ) return
     if (!dialog.value?.open && anotherModalIsOpen()) return
     event.preventDefault()
     void open()

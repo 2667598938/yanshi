@@ -3,6 +3,7 @@
 from app.models import UserAIKey
 from app.tests.ai_history_fixtures import historical_key
 from app.tests.conftest import login, read_latest_code
+from app.tests.member_fixtures import synthetic_member
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
 
@@ -20,7 +21,13 @@ def test_code_login_auto_register(client):
     code = read_latest_code(client.app.state.settings.mail_directory)
 
     r = client.post(
-        "/api/v1/auth/email-login", json={"email": email, "code": code, "accepted_terms": True}
+        "/api/v1/auth/email-login",
+        json={
+            "email": email,
+            "code": code,
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
     )
     assert r.status_code == 200, r.text
     data = r.json()["data"]
@@ -39,7 +46,12 @@ def test_code_login_auto_register(client):
     code2 = read_latest_code(client.app.state.settings.mail_directory)
     again = client.post(
         "/api/v1/auth/email-login",
-        json={"email": admin_email, "code": code2, "accepted_terms": True},
+        json={
+            "email": admin_email,
+            "code": code2,
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
     )
     assert again.status_code == 200, again.text
     assert again.json()["data"]["registered"] is False
@@ -57,6 +69,7 @@ def test_register_without_invite_and_profile(client):
             "password": "Friend2028",
             "nickname": "自由注册",
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert r.status_code == 200, r.text
@@ -104,10 +117,9 @@ def test_error_type_crud(client):
 def test_new_personal_key_is_blocked_and_historical_key_stays_encrypted(client):
     admin = login(client, **ADMIN)
     ah = h(admin["access_token"])
-    m = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "byok@test.com", "nickname": "BYOK", "password": "Friend2028"},
+    m = synthetic_member(
+        client,
+        {"email": "byok@test.com", "nickname": "BYOK", "password": "Friend2028"},
     ).json()["data"]
     member = login(client, "byok@test.com", "Friend2028")
     mh = h(member["access_token"])

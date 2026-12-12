@@ -71,9 +71,10 @@ async function uploadDreamImages(event) {
     uploading.value = false
   }
 }
-const image = computed(
-  () => active.value?.album?.[albumIndex.value % active.value.album.length] || active.value?.view,
-)
+const image = computed(() => {
+  const photos = active.value?.album || []
+  return photos.length ? photos[albumIndex.value % photos.length] : ''
+})
 let interval
 let alive = true
 let lastManual = 0
@@ -111,6 +112,8 @@ function merge(rows) {
       motto: '',
       city: '',
     }
+    const uploaded = (row.album_keys || []).filter((key) => key && key !== row.logo_key && key !== local.logo)
+    const album = uploaded.length ? uploaded : !local.assetsPending && local.view ? [local.view] : []
     return {
       ...local,
       ...row.info,
@@ -118,8 +121,9 @@ function merge(rows) {
       name: row.name,
       short: row.short,
       logo: row.logo_key || local.logo,
-      view: row.album_keys?.[0] || local.view,
-      album: row.album_keys?.length ? row.album_keys : [local.view],
+      view: album[0] || local.view,
+      album,
+      photosPending: album.length === 0,
     }
   })
 }
@@ -246,12 +250,12 @@ onBeforeUnmount(() => {
           aria-haspopup="dialog"
           @click="pickSchool(s, $event.currentTarget)"
         >
-          <BlobImage class="sc-view" :src="s.view" :alt="s.name" />
+          <BlobImage class="sc-view" :src="s.view" alt="" />
           <span v-if="s.key === dreamKey" class="dream-badge">我的梦校</span>
           <span
-            v-if="s.assetsPending"
+            v-if="s.photosPending"
             class="pending-badge"
-            title="该校校园风景照尚未补齐，当前为纹章占位图"
+            title="相册暂无可用校园照片"
             >照片待补</span
           >
           <div class="sc-body">

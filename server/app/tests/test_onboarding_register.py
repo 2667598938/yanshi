@@ -27,6 +27,7 @@ def _register(client, email):
             "password": "Friend2028",
             "nickname": "新研友",
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert r.status_code == 200, r.text
@@ -60,7 +61,13 @@ def test_email_login_auto_register_exam_fields_null(client):
     )
     code = read_latest_code(client.app.state.settings.mail_directory)
     r = client.post(
-        "/api/v1/auth/email-login", json={"email": email, "code": code, "accepted_terms": True}
+        "/api/v1/auth/email-login",
+        json={
+            "email": email,
+            "code": code,
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
     )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["registered"] is True

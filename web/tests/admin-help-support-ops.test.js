@@ -7,7 +7,7 @@ import AdminSupportView from '../src/views/AdminSupportView.vue'
 import { adminHelpApi, adminSupportApi } from '../src/api'
 
 const toast = vi.hoisted(() => vi.fn())
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useRoute: () => ({ query: {} }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
 vi.mock('../src/api', () => ({
   adminHelpApi: {
@@ -118,6 +118,27 @@ beforeEach(() => {
 })
 
 describe('后台帮助运营增强', () => {
+  it('刷新后台列表不卸载已打开工单的状态控件', async () => {
+    wrapper = mount(AdminSupportView, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.get('.ticket-row').trigger('click')
+    await flushPromises()
+    const status = wrapper.get('.controls select').element
+    status.focus()
+    let resolveList
+    adminSupportApi.list.mockImplementationOnce(() => new Promise(resolve => { resolveList = resolve }))
+    adminSupportApi.update.mockResolvedValueOnce({ ...ticket, status: 'closed' })
+    await wrapper.get('.controls select').setValue('closed')
+    await flushPromises()
+    try {
+      expect(wrapper.get('.controls select').element).toBe(status)
+      expect(document.activeElement).toBe(status)
+    } finally {
+      resolveList([ticket])
+      await flushPromises()
+    }
+  })
+
   it('勾选反馈后可批量处置', async () => {
     wrapper = mount(AdminHelpView)
     await flushPromises()

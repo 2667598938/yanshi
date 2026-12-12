@@ -244,7 +244,7 @@ export const adminHelpApi = {
   categories: () => http.get('/admin/help/categories'),
   createCategory: (body) => http.post('/admin/help/categories', body),
   patchCategory: (id, body) => http.patch(`/admin/help/categories/${id}`, body),
-  articles: () => http.get('/admin/help/articles'),
+  articles: (query = {}) => http.get('/admin/help/articles', { query }),
   article: (id) => http.get(`/admin/help/articles/${id}`),
   createArticle: (body) => http.post('/admin/help/articles', body),
   patchArticle: (id, body) => http.patch(`/admin/help/articles/${id}`, body),
@@ -301,6 +301,7 @@ export const adminSegmentApi = {
 
 export const adminCockpitApi = {
   get: () => http.get('/admin/cockpit'),
+  reports: (after = 0) => http.get('/admin/post-reports', { query: { after } }),
 }
 
 export const adminNoticeApi = {
@@ -332,9 +333,12 @@ export const adminCommerceApi = {
   disableContact: (id) => http.del(`/admin/operation/contacts/${id}`),
   manualOrders: (status = '') =>
     http.get('/admin/commerce/manual-orders', { query: status ? { status } : {} }),
-  manualOrder: (orderNo) => http.get(`/admin/commerce/manual-orders/${orderNo}`),
+  manualOrder: (orderNo) => http.get(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}`),
   transitionManual: (orderNo, action, note = '') =>
-    http.post(`/admin/commerce/manual-orders/${orderNo}/transition`, { action, note }),
+    http.post(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}/transition`, {
+      action,
+      note,
+    }),
   giftManual: (body) => http.post('/admin/commerce/manual-orders/gift', body),
   config: () => http.get('/admin/commerce/config'),
   setConfig: (paymentMode) => http.put('/admin/commerce/config', { payment_mode: paymentMode }),
@@ -395,6 +399,7 @@ export const resourceApi = {
 }
 
 export const postApi = {
+  report: (id, reason) => http.post('/posts/' + id + '/reports', { reason }),
   mirror: (afterId = 0) => http.get('/posts/mirror', { query: { after_id: afterId } }),
   update: (id, content, revision) =>
     http.put(`/posts/${id}`, { content, expected_revision: revision }),
@@ -442,10 +447,7 @@ export const adminApi = {
   retryEmail: (id) => http.post(`/admin/email-jobs/${id}/retry`, {}),
   overview: () => http.get('/admin/overview'),
   members: () => http.get('/admin/members'),
-  createMember: (body) => http.post('/admin/members', body),
   updateMember: (id, body) => http.put(`/admin/members/${id}`, body),
-  resetMemberPassword: (id, new_password) =>
-    http.post(`/admin/members/${id}/reset-password`, { new_password }),
   deleteMember: (id) => http.del(`/admin/members/${id}`),
   requests: (status = 'pending') => http.get('/admin/requests', { query: { status } }),
   reviewRequest: (id, body) => http.post(`/admin/requests/${id}/review`, body),

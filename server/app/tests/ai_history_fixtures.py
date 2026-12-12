@@ -5,16 +5,15 @@ import pytest
 from app.models import AIMessage, UserAIKey
 from app.services.ai_key import encrypt, mask
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 @pytest.fixture
 def history_owner(client):
-    admin = login(client, "admin@test.com", "Admin2028")
     email = "history-owner@example.com"
-    response = client.post(
-        "/api/v1/admin/members",
-        headers={"Authorization": f"Bearer {admin['access_token']}"},
-        json={
+    response = synthetic_member(
+        client,
+        {
             "email": email,
             "nickname": "历史记录所有者",
             "password": "Fixture2028",

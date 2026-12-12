@@ -1,6 +1,7 @@
 """定向公告：发布、目标人群、站内送达、已读统计与撤回。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -8,10 +9,9 @@ def h(token):
 
 
 def member(client, ah, email, nickname="公告用户"):
-    created = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": email, "nickname": nickname, "password": "Friend2028"},
+    created = synthetic_member(
+        client,
+        {"email": email, "nickname": nickname, "password": "Friend2028"},
     )
     assert created.status_code == 200, created.text
     return login(client, email, "Friend2028")

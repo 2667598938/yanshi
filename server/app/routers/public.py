@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from ..deps import get_db
 from ..errors import ok
-from ..legal_text import DISCLAIMER, LEGAL_VERSION, PRIVACY, TERMS
+from ..legal_text import legal_manifest
 from ..models import Announcement, Config
 from ..serializers import iso
 
@@ -38,6 +38,7 @@ def public_config(request: Request, db=Depends(get_db)):
             "registration_open": mail_ready
             and not request.app.state.settings.auth_password_only
             and config_get(db, "registration_open", False),
+            "qq_email_registration_only": settings.effective_auth_email_domains == {"qq.com"},
             "auth_password_only": request.app.state.settings.auth_password_only,
             "enabled_auth_channels": request.app.state.settings.enabled_auth_channels,
             "features": request.app.state.settings.enabled_features,
@@ -47,9 +48,7 @@ def public_config(request: Request, db=Depends(get_db)):
 
 @router.get("/legal")
 def legal():
-    return ok(
-        {"version": LEGAL_VERSION, "terms": TERMS, "privacy": PRIVACY, "disclaimer": DISCLAIMER}
-    )
+    return ok(legal_manifest())
 
 
 @router.get("/announcements")

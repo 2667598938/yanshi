@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from app.tests.conftest import login, read_latest_code
+from app.tests.member_fixtures import synthetic_member
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
 CN = timezone(timedelta(hours=8))
@@ -29,6 +30,7 @@ def register_friend(client, admin_headers, email, name, password="Friend2028"):
             "nickname": name,
             "invite_code": invite,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert r.status_code == 200, r.text
@@ -234,13 +236,12 @@ def test_account_limit_is_separate_from_room_membership(client):
     client.app.state.settings.account_max_users = 4  # 显式小规模账号上限，与房间席位分别校验。
     admin = login(client, **ADMIN)
     ah = auth_header(admin["access_token"])
-    # 已有管理员 1 人，再注册 1 人 + 管理员建 2 人 = 4 人
+    # 已有管理员、1个自助注册用户、2个预置历史用户，共4人
     register_friend(client, ah, "c1@test.com", "成员一")
     for i in range(2):
-        r = client.post(
-            "/api/v1/admin/members",
-            headers=ah,
-            json={
+        r = synthetic_member(
+            client,
+            {
                 "email": f"c{i + 2}@test.com",
                 "nickname": f"成员{i + 2}",
                 "password": "Member2028",
@@ -250,19 +251,28 @@ def test_account_limit_is_separate_from_room_membership(client):
     state = client.get("/api/v1/room", headers=ah).json()["data"]
     assert state["room"]["member_count"] == 2  # Admin-created accounts do not join automatically.
     # 第 5 人不允许
+    from app.services.transient import digest
+
+    email = "c5@test.com"
+    client.app.state.transient.set("register-code:" + digest(email), digest("661211"), 300)
     r = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "c5@test.com", "nickname": "第五人", "password": "Member2028"},
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "nickname": "第五人",
+            "password": "Member2028",
+            "code": "661211",
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
     )
-    assert r.status_code == 403
+    assert r.status_code == 403 and "名额" in r.json()["message"]
 
 
 def _admin_create_member(client, ah, email, name):
-    r = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": email, "nickname": name, "password": "Member2028"},
+    r = synthetic_member(
+        client,
+        {"email": email, "nickname": name, "password": "Member2028"},
     )
     assert r.status_code == 200, r.text
     uid = r.json()["data"]["id"]

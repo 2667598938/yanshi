@@ -61,13 +61,20 @@ const workspace = computed(() => workspaces[route.meta.workspace])
   flex: 1;
   display: grid;
   place-items: center;
-  min-height: 44px;
+  min-height: var(--study-hit, 44px);
   padding: 0 5px;
   border-radius: 9px;
   color: var(--sub);
   text-align: center;
   text-decoration: none;
-  white-space: nowrap;
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-tab:focus-visible {
+  outline: 3px solid var(--study-focus);
+  outline-offset: 1px;
 }
 
 .workspace-tab:hover {
@@ -76,8 +83,8 @@ const workspace = computed(() => workspaces[route.meta.workspace])
 }
 
 .workspace-tab[aria-current='page'] {
-  background: #fff;
-  color: #4338ca;
+  background: var(--card);
+  color: var(--primary);
   font-weight: 700;
   box-shadow: 0 2px 8px rgba(17, 24, 39, 0.08);
 }

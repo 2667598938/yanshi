@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Check } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
@@ -55,21 +55,31 @@ async function save(patch) {
     saving.value = false
   }
 }
-async function next() {
+const stepHeading = ref(null)
+async function next(event) {
+  const trigger = event.currentTarget
+  const startedHere = document.activeElement === trigger
+  async function advance(to) {
+    const active = document.activeElement
+    const follow = startedHere && (active === trigger || active === document.body)
+    step.value = to
+    await nextTick()
+    if (follow && document.activeElement === document.body) stepHeading.value?.focus()
+  }
   if (step.value === 1) {
     if (!validExamDate(examDate.value)) {
       toast('日期格式不对，请选一个有效日期')
       return
     }
     if (!(await save({ exam_date: examDate.value }))) return
-    step.value = 2
+    await advance(2)
   } else if (step.value === 2) {
     if (!selectedSchool.value) {
       toast('先选一个梦校，或点右上角跳过')
       return
     }
     if (!(await save({ target_school: selectedSchool.value }))) return
-    step.value = 3
+    await advance(3)
   } else if (step.value === 3) {
     const goal = Number(dailyGoal.value)
     if (!Number.isInteger(goal) || goal < 1 || goal > 1440) {
@@ -77,7 +87,7 @@ async function next() {
       return
     }
     if (!(await save({ daily_goal_min: goal }))) return
-    step.value = 4
+    await advance(4)
   }
 }
 async function addSubject() {
@@ -139,7 +149,7 @@ onMounted(() => {
     </section>
 
     <section v-else-if="step === 2" class="card ob-step ob-step-2">
-      <h1>你的梦校是哪所？</h1>
+      <h1 ref="stepHeading" tabindex="-1">你的梦校是哪所？</h1>
       <p class="ob-hint">首页和梦校墙都会围着它转；以后可以在梦校墙里换。</p>
       <input
         v-model="schoolQuery"
@@ -171,7 +181,7 @@ onMounted(() => {
     </section>
 
     <section v-else-if="step === 3" class="card ob-step ob-step-3">
-      <h1>科目和每日目标</h1>
+      <h1 ref="stepHeading" tabindex="-1">科目和每日目标</h1>
       <p class="ob-hint">先加一个最常学的科目；每天想专注多久，默认 300 分钟（5 小时）。</p>
       <div class="ob-two-col">
         <div class="ob-field">
@@ -215,7 +225,7 @@ onMounted(() => {
     </section>
 
     <section v-else class="card ob-step ob-step-4">
-      <h1>研时能帮你什么</h1>
+      <h1 ref="stepHeading" tabindex="-1">研时能帮你什么</h1>
       <ul class="ob-features">
         <li><strong>专注</strong>：番茄钟一键开始，25 分钟一段，攒下今天的专注时长。</li>
         <li><strong>任务</strong>：每天列三件小事，做完打勾，进度看得见。</li>

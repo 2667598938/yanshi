@@ -1,3 +1,4 @@
+import { focusDayPolicy, projectFocusDays, studyDayRows } from '../utils/focusDays'
 import { timerApi } from '../api'
 import { http } from '../api/http'
 import { useAuthStore } from './auth'
@@ -155,13 +156,21 @@ export const useTimerStore = defineStore('timer', {
         if (row.taskId) result[row.taskId] = (result[row.taskId] || 0) + row.actualSec
       return result
     },
+    studyDayRows() {
+      return studyDayRows(this.effectiveSessions)
+    },
     todaySessions() {
       const today = useClockStore().today
-      return this.effectiveSessions.filter((x) => x.date === today)
+      return this.studyDayRows.filter((x) => x.date === today)
+    },
+    todayEndedSessions() {
+      return this.effectiveSessions.filter(
+        (x) => projectFocusDays(x).completion === useClockStore().today,
+      )
     },
     todayDone() {
       const today = useClockStore().today
-      return this.doneSessions.filter((x) => x.date === today)
+      return this.doneSessions.filter((x) => projectFocusDays(x).completion === today)
     },
     todayMin() {
       return this.todaySessions.reduce((a, x) => a + x.actualSec / 60, 0)
@@ -179,12 +188,15 @@ export const useTimerStore = defineStore('timer', {
       return this.effectiveSessions.reduce((m, x) => Math.max(m, x.actualSec || 0), 0)
     },
     streak() {
-      return calcStreak(new Set(this.doneSessions.map((x) => x.date)), useClockStore().today)
+      return calcStreak(
+        new Set(this.doneSessions.map((x) => projectFocusDays(x).completion)),
+        useClockStore().today,
+      )
     },
     last30() {
       const days = lastNDays(30, useClockStore().today)
       const map = Object.fromEntries(days.map((d) => [d, 0]))
-      this.effectiveSessions.forEach((x) => {
+      this.studyDayRows.forEach((x) => {
         if (x.date in map) map[x.date] += x.actualSec / 60
       })
       return days.map((d) => ({ date: d, min: Math.round(map[d]) }))
@@ -197,7 +209,7 @@ export const useTimerStore = defineStore('timer', {
       return m
     },
     activeDaySet() {
-      return new Set(this.effectiveSessions.map((x) => x.date))
+      return new Set(this.studyDayRows.map((x) => x.date))
     },
   },
 
@@ -392,11 +404,14 @@ export const useTimerStore = defineStore('timer', {
             plannedMin: mode === 'stopwatch' ? 0 : plannedMin,
             startedAt: Math.trunc(clockNow()),
             deviceId: presenceDeviceId(),
+            focusDay: focusDayPolicy(),
+            pauseIntervals: [],
             pauseAccum: 0,
             maxPauseMs: 0,
             pausedAt: null,
             paused: false,
           }
+          if (!guest) candidate.leaseClaimId = crypto.randomUUID()
           if (candidate.startedAt < 1767225600000) {
             this.startError = '本机时间异常，请联网校准后开始计时'
             return false
@@ -405,6 +420,7 @@ export const useTimerStore = defineStore('timer', {
             try {
               const lease = await timerApi.start({
                 session_id: candidate.id,
+                claim_id: candidate.leaseClaimId,
                 device_id: candidate.deviceId,
                 started_at: candidate.startedAt,
                 label: candidate.learningContent,
@@ -412,6 +428,7 @@ export const useTimerStore = defineStore('timer', {
               if (claim !== this.claimGeneration || owner !== useAuthStore().user?.id) return false
               this.remoteLease = lease
               candidate.onlineLease = true
+              candidate.leaseGeneration = lease?.generation
             } catch (e) {
               if (claim !== this.claimGeneration || owner !== useAuthStore().user?.id) return false
               if (e.status) {
@@ -442,7 +459,7 @@ export const useTimerStore = defineStore('timer', {
     pause() {
       if (this.current && !this.current.paused) {
         this.current.paused = true
-        this.current.pausedAt = clockNow()
+        this.current.pausedAt = Math.trunc(clockNow())
         this.saveCurrent()
       }
     },
@@ -452,8 +469,16 @@ export const useTimerStore = defineStore('timer', {
         return false
       }
       if (this.current && this.current.paused) {
-        const pauseMs = Math.max(0, clockNow() - this.current.pausedAt)
+        const pauseMs = Math.max(0, Math.trunc(clockNow()) - this.current.pausedAt)
         if (pauseMs >= MAX_PAUSE_MS) return this.finish(false, '', 'pause_timeout')
+        if (Array.isArray(this.current.pauseIntervals)) {
+          if (this.current.pauseIntervals.length < 256)
+            this.current.pauseIntervals.push([
+              this.current.pausedAt,
+              this.current.pausedAt + pauseMs,
+            ])
+          else this.current.pauseIntervals = null
+        }
         this.current.pauseAccum += pauseMs
         this.current.maxPauseMs = Math.max(this.current.maxPauseMs || 0, pauseMs)
         this.current.paused = false
@@ -478,10 +503,8 @@ export const useTimerStore = defineStore('timer', {
       // Stop the in-memory timer now, but keep its persisted snapshot until commit.
       this.current = null
       this.stopTicker()
-      const rawSec = Math.max(
-        0,
-        Math.floor(((c.paused ? c.pausedAt : clockNow()) - c.startedAt - c.pauseAccum) / 1000),
-      )
+      const stoppedAt = Math.trunc(c.paused ? c.pausedAt : clockNow())
+      const rawSec = Math.max(0, Math.floor((stoppedAt - c.startedAt - c.pauseAccum) / 1000))
       let actualSec = rawSec
       if (auto && c.mode === 'timer') actualSec = c.plannedMin * 60
       // 规则：真实时长封顶 180 分钟；超时/暂停超时/放弃均记为 quit
@@ -491,9 +514,7 @@ export const useTimerStore = defineStore('timer', {
       const endedAt =
         auto && c.mode === 'timer'
           ? c.startedAt + (c.pauseAccum || 0) + actualSec * 1000
-          : c.paused
-            ? c.pausedAt
-            : clockNow()
+          : stoppedAt
       const session = {
         id: c.id,
         ...(guest && c.source === 'guest_local' ? { source: c.source } : {}),
@@ -508,13 +529,19 @@ export const useTimerStore = defineStore('timer', {
         status,
         end_reason: reason,
         startedAt: c.startedAt,
-        endedAt,
+        endedAt: Math.trunc(endedAt),
+        ...(c.focusDay
+          ? {
+              focusDay: { ...c.focusDay },
+              pauseIntervals: c.pauseIntervals?.map((pair) => [...pair]) ?? null,
+            }
+          : {}),
         pauseAccum: c.pauseAccum || 0, // 毫秒，累计已恢复的暂停，用于时长扣减
         maxPauseMs: Math.max(
           c.maxPauseMs || 0,
           c.paused ? Math.max(0, clockNow() - c.pausedAt) : 0,
         ),
-        date: dayKey(new Date(c.startedAt)), // 跨零点按开始时刻归日
+        date: dayKey(new Date(c.startedAt)), // 原始开始日供旧报表/导出；个人新口径另做按日投影
         note: (note || '').trim(),
         createdAt: endedAt,
       }
@@ -568,7 +595,12 @@ export const useTimerStore = defineStore('timer', {
       }
       if (!guest && c.deviceId && useAuthStore().isLoggedIn) {
         await timerApi
-          .release({ session_id: c.id, device_id: c.deviceId, started_at: Math.trunc(c.startedAt) })
+          .release({
+            session_id: c.id,
+            device_id: c.deviceId,
+            started_at: Math.trunc(c.startedAt),
+            ...(c.leaseGeneration ? { generation: c.leaseGeneration } : {}),
+          })
           .catch(() => {})
       }
       if (!sameRun()) return saved

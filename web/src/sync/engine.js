@@ -5,7 +5,7 @@
 import { reactive } from 'vue'
 import Dexie from 'dexie'
 import { calibrateClock } from '../utils/clock'
-import { db, uid } from '../db'
+import { db, uid, localAccountScope } from '../db'
 import { syncApi } from '../api'
 import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
@@ -63,11 +63,12 @@ function stripLocal(row, type) {
   return clean
 }
 
-async function upsertOutbox(recordId, type, expectedRevision, record) {
+async function upsertOutbox(recordId, type, expectedRevision, record, resolving = false) {
+  const { outbox, syncMeta } = Dexie.currentTransaction?.db ?? db
   const clean = record ? plain(record) : null
   const held = syncState.pendingConflicts.find((item) => item.id === recordId)
-  if (held) {
-    await db.syncMeta.put({
+  if (held && !resolving) {
+    await syncMeta.put({
       key: `conflict:${recordId}`,
       value: { ...plain(held), localRecord: clean },
     })
@@ -78,12 +79,12 @@ async function upsertOutbox(recordId, type, expectedRevision, record) {
     else update()
     return
   }
-  const existing = await db.outbox.where('recordId').equals(recordId).first()
+  const existing = await outbox.where('recordId').equals(recordId).first()
   const version = uid('change-')
   if (existing) {
-    await db.outbox.update(existing.id, { record: clean, expectedRevision, version })
+    await outbox.update(existing.id, { record: clean, expectedRevision, version })
   } else {
-    await db.outbox.add({
+    await outbox.add({
       recordId,
       type,
       expectedRevision,
@@ -189,38 +190,38 @@ export async function resolveConflict(id, choice) {
   if (!['local', 'cloud'].includes(choice)) throw new Error('无效的冲突处理方式')
   const idx = syncState.pendingConflicts.findIndex((c) => c.id === id)
   if (idx < 0) return
-  const c = plain(syncState.pendingConflicts[idx])
-  heldIds.delete(id)
-  syncState.pendingConflicts.splice(idx, 1)
-  try {
-    await db.transaction(
-      'rw',
-      ...SYNCABLE_TABLES.map((table) => db[table]),
-      db.outbox,
-      db.syncMeta,
-      async () => {
-        if (choice === 'local') {
-          await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
-          if (c.localRecord) {
-            await upsertOutbox(c.id, c.type, c.serverRevision, c.localRecord)
-          } else {
-            // 本地删除：以服务端最新 revision 重新入队删除墓碑
-            await upsertOutbox(c.id, c.type, c.serverRevision, null)
-          }
+  const entry = syncState.pendingConflicts[idx]
+  const c = plain(entry)
+  const scope = localAccountScope()
+  await db.transaction(
+    'rw',
+    ...SYNCABLE_TABLES.map((table) => db[table]),
+    db.outbox,
+    db.syncMeta,
+    async () => {
+      if (choice === 'local') {
+        await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
+        if (c.localRecord) {
+          await upsertOutbox(c.id, c.type, c.serverRevision, c.localRecord, true)
         } else {
-          await applyServerRecord(c.id, c.serverRevision, c.serverRecord)
-          const old = await db.outbox.where('recordId').equals(id).first()
-          if (old) await db.outbox.delete(old.id)
+          // 本地删除：以服务端最新 revision 重新入队删除墓碑
+          await upsertOutbox(c.id, c.type, c.serverRevision, null, true)
         }
-        await db.syncMeta.delete(`conflict:${id}`)
-        await db.syncMeta.delete('pullCursor')
-      },
-    )
-  } catch (error) {
-    heldIds.add(id)
-    syncState.pendingConflicts.push(c)
-    throw error
-  }
+      } else {
+        await applyServerRecord(c.id, c.serverRevision, c.serverRecord)
+        const old = await db.outbox.where('recordId').equals(id).first()
+        if (old) await db.outbox.delete(old.id)
+      }
+      await db.syncMeta.delete(`conflict:${id}`)
+      await db.syncMeta.delete('pullCursor')
+    },
+  )
+  // Removing the card is a receipt for the durable local transaction, not a cloud write.
+  if (!scope.isCurrent()) return
+  const current = syncState.pendingConflicts.indexOf(entry)
+  if (current < 0) return
+  heldIds.delete(id)
+  syncState.pendingConflicts.splice(current, 1)
   await reloadStores()
   scheduleSync()
 }
@@ -484,6 +485,32 @@ export function resumeSyncAfterAccountSwitch() {
 
 export async function waitForSync() {
   await syncCompletion
+}
+
+// A successful syncNow means one synchronization pass, not that all task writes reached the server.
+export async function prepareTaskRollover() {
+  const scope = localAccountScope()
+  const conflicts = () =>
+    scope.db.syncMeta
+      .where('key')
+      .startsWith('conflict:')
+      .filter((row) => row.value?.type === 'task')
+      .count()
+  await waitForSync()
+  for (let pass = 0; pass < 10; pass++) {
+    scope.assertCurrent()
+    if (await conflicts()) throw new Error('有任务同步冲突，请先处理冲突再顺延')
+    const before = await scope.db.outbox.count()
+    scope.assertCurrent()
+    if (!(await syncNow())) throw new Error('今日任务尚未同步，请联网后再顺延')
+    scope.assertCurrent()
+    if (await conflicts()) throw new Error('有任务同步冲突，请先处理冲突再顺延')
+    const remaining = await scope.db.outbox.where('type').equals('task').count()
+    scope.assertCurrent()
+    if (!remaining) return
+    if ((await scope.db.outbox.count()) >= before) break
+  }
+  throw new Error('仍有本地任务待同步，保留了原修改，请稍后重试顺延')
 }
 
 export async function syncNow() {

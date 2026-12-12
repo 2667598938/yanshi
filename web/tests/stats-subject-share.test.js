@@ -116,3 +116,8 @@ it('全部有效专注都未分类时仍显示科目占比', async () => {
   expect(wrapper.get('.dd-sum').text()).toBe('0 分钟 · 0 次专注')
   expect(wrapper.get('.dd-empty').text()).toBe('这一天没有专注记录')
 })
+
+it('a positive sub-minute weekly personal total is not labeled zero', async () => {
+  await openStats([{ id: 'short-personal', actualSec: 15, status: 'quit' }])
+  expect(wrapper.get('#stats-overview .tri-num').text()).toBe('不足 1 分钟')
+})

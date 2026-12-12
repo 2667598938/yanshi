@@ -14,7 +14,7 @@ function routerFor(auth) {
 }
 const privateRoutes = routes
   .flatMap((route) => route.children || [route])
-  .filter((route) => !PUBLIC_PAGES.has(route.path) && !route.redirect)
+  .filter((route) => route.name !== 'not-found' && !PUBLIC_PAGES.has(route.path) && !route.redirect)
 it.each(privateRoutes.map((route) => [route.path]))(
   '未登录直接输入 %s 也必须回登录页',
   async (path) => {
@@ -100,4 +100,13 @@ it('已有数据的老用户与已跳过/已完成的不强制走引导', async 
   const doneRouter = routerFor(done)
   await doneRouter.push('/')
   expect(doneRouter.currentRoute.value.path).toBe('/')
+})
+
+it.each([false, true])('只有未匹配的地址进入缺页视图，登录状态 %s', async (loggedIn) => {
+  const router = routerFor({ isLoggedIn: loggedIn, isAdmin: false })
+  await router.push('/missing-synthetic-page?source=fixture')
+  expect(router.currentRoute.value.name).toBe('not-found')
+  expect(router.currentRoute.value.fullPath).toBe('/missing-synthetic-page?source=fixture')
+  await router.push('/admin')
+  expect(router.currentRoute.value.path).toBe(loggedIn ? '/me' : '/login')
 })

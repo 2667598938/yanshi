@@ -108,3 +108,26 @@ it('V5备份恢复个人时间节点并同步，旧备份隐私字段不会覆�
   })
   expect((await db.kv.get('profile')).value).not.toHaveProperty('privacy_mode')
 })
+
+it('当前导出的 v5 能在本机按原规则检查，不泄露设备级标识且保留时长标记', async () => {
+  const { buildBackup } = await import('../src/utils/backup')
+  await db.sessions.put({
+    id: 'synthetic-focus',
+    actualSec: 0,
+    conflict_flag: true,
+    conflict_duration_sec: 120,
+    deviceId: 'fixture-device',
+    focusDay: { version: 1, zone: 'Asia/Shanghai', boundary: '00:00' },
+    pauseIntervals: [],
+  })
+  const file = JSON.parse(JSON.stringify(await buildBackup(db)))
+  expect(inspectBackup(file).sessions).toBe(1)
+  expect(file.sessions[0]).toMatchObject({
+    actualSec: 0,
+    conflict_flag: true,
+    conflict_duration_sec: 120,
+    focusDay: { version: 1, zone: 'Asia/Shanghai', boundary: '00:00' },
+    pauseIntervals: [],
+  })
+  expect(file.sessions[0]).not.toHaveProperty('deviceId')
+})

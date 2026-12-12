@@ -10,6 +10,7 @@ from app.services.persistent_transient import PersistentTransientStore
 from app.services.sms import send_sms
 from app.services.transient import digest
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 from app.tests.test_admin import ADMIN, h, make_member
 
 
@@ -182,18 +183,23 @@ def test_room_type_closed_open_authorized_and_all_api_gates(client):
 def test_account_capacity_is_independent_from_room_and_diagnostics_redacted(client):
     ah = h(login(client, **ADMIN)["access_token"])
     client.app.state.settings.account_max_users = 1
-    assert (
-        client.post(
-            "/api/v1/admin/members",
-            headers=ah,
-            json={
-                "email": "extra@test.com",
-                "nickname": "extra",
-                "password": "Friend2028",
-            },
-        ).status_code
-        == 403
+    # Exercise actual self-registration admission (not the permanently closed admin POST).
+    from app.services.transient import digest
+
+    email = "extra@test.com"
+    client.app.state.transient.set("register-code:" + digest(email), digest("728593"), 300)
+    denied = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "nickname": "extra",
+            "password": "Friend2028",
+            "code": "728593",
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
     )
+    assert denied.status_code == 403 and "名额" in denied.json()["message"]
     client.app.state.settings.account_max_users = 0
     for i in range(5):
         make_member(client, ah, f"extra{i}@test.com")

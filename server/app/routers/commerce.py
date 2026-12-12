@@ -163,7 +163,8 @@ def admin_config(request: Request, db=Depends(get_db), admin=Depends(get_admin))
         {
             "payment_mode": mode,
             "sandbox_allowed": settings.environment != "production",
-            "online_enabled": settings.commerce_online_enabled,
+            "online_enabled": settings.environment != "production"
+            and settings.commerce_online_enabled,
             "wechat_configured": bool(
                 settings.wechat_pay_mch_id
                 and settings.wechat_pay_app_id
@@ -185,8 +186,11 @@ def admin_config(request: Request, db=Depends(get_db), admin=Depends(get_admin))
 def admin_set_config(
     body: CommerceConfigInput, request: Request, db=Depends(get_db), admin=Depends(get_admin)
 ):
-    if body.payment_mode == "sandbox" and request.app.state.settings.environment == "production":
-        raise ApiError(403, 40301, "生产环境禁止沙箱支付")
+    if request.app.state.settings.environment == "production" and body.payment_mode not in {
+        "manual",
+        "disabled",
+    }:
+        raise ApiError(403, 40301, "当前阶段仅允许人工支付或关闭交易")
     commerce.set_payment_mode(db, body.payment_mode, admin.id)
     audit(db, request, "commerce.config", admin.id, detail=body.payment_mode)
     db.commit()

@@ -1191,12 +1191,19 @@ it('平台适配器未确认关闭学习记录时不会发出请求', async () =
 it('键盘关闭附件和模型菜单时恢复各自触发器焦点，菜单关闭时 Escape 不抢焦点', async () => {
   wrapper = mount(AiView, { attachTo: document.body })
   await flushPromises()
+  vi.spyOn(wrapper.get('.composer-controls').element, 'getBoundingClientRect')
+    .mockReturnValue({ left: 26, top: 220, width: 200 })
   for (const [selector, id] of [
     ['.attachment-trigger', 'ai-attachment-menu'],
     ['.model-trigger', 'ai-model-menu'],
   ]) {
     const trigger = wrapper.get(selector)
     await trigger.trigger('click')
+    await flushPromises()
+    const vp = window.visualViewport
+    expect(wrapper.element.style.getPropertyValue('--ai-menu-width')).toBe(
+      Math.floor((vp?.offsetLeft || 0) + (vp?.width || window.innerWidth) - 26 - 8) + 'px',
+    )
     const firstOption = wrapper.get('#' + id + ' button:not([disabled])')
     firstOption.element.focus()
     expect(trigger.element.nextElementSibling.id).toBe(id)
@@ -1998,6 +2005,27 @@ it.each([
   await vi.waitFor(() => expect(wrapper.get('[aria-label="用量收据"] > span').text()).toBe(label))
 })
 
+it.each([
+  [{ state: 'succeeded', served_model: '<b>model-a</b>' }, true],
+  [{ state: 'succeeded', served_model: null }, false],
+  [{ state: 'failed', reason: 'model_unverified', served_model: 'other' }, false],
+])('用量收据只按成功当次的上游回报展示模型文字', async (receipt, visible) => {
+  isolatedCatalog()
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({ type: 'done', message_id: 41, run_id: 'wallet-run', receipt })
+  })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('核对本次模型')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(wrapper.find('.receipt-card').exists()).toBe(true))
+  const details = wrapper.get('.receipt-card details')
+  expect(details.text().includes('上游回报模型')).toBe(visible)
+  if (visible) {
+    expect(details.text()).toContain('<b>model-a</b>')
+    expect(details.find('b').exists()).toBe(false)
+  }
+})
+
 it('隔离免费报价和收据明确标记免费，隐藏钱包余额并单独展示供应商明细', async () => {
   isolatedCatalog()
   aiPlatform.quote.mockResolvedValueOnce({
@@ -2456,5 +2484,207 @@ it.each(
   expect(wrapper.text()).not.toContain('恢复请求')
   if (terminal.truncated || terminal.state === 'truncated')
     expect(wrapper.get('.retry-row').text()).toContain('继续回答')
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
+
+it('长问不静默截断：8k中文完整发出，超过8192个字符时保留草稿、不调用模型', async () => {
+  await render()
+  const editor = wrapper.get('.composer textarea')
+  const oversize = '研'.repeat(8193)
+  await editor.setValue(oversize)
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(editor.element.value).toBe(oversize)
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+  const question = '研'.repeat(7999) + '😀'
+  await editor.setValue(question)
+  aiApi.chatStream.mockResolvedValueOnce(undefined)
+  await wrapper.get('.send-btn').trigger('click')
+  await flushPromises()
+  expect(aiApi.chatStream.mock.calls[0][0].content).toBe(question)
+})
+
+it('文本附件仍在读取时回车不发送残缺问题，读取完成后仅一次提交来源文本', async () => {
+  isolatedCatalog()
+  await render({consent:false})
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('请根据记录作答')
+  const file = new File(['合成观测值：23'], 'sample.txt')
+  let complete
+  Object.defineProperty(file, 'text', {value: () => new Promise(resolve => { complete = resolve })})
+  const picker = wrapper.get('input[accept=".txt,.md,.csv"]')
+  Object.defineProperty(picker.element, 'files', {configurable:true,value:[file]})
+  await picker.trigger('change')
+  expect(wrapper.get('.send-btn').attributes('disabled')).toBeDefined()
+  await draft.trigger('keydown', {key:'Enter'})
+  await flushPromises()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  expect(draft.element.value).toBe('请根据记录作答')
+  complete('合成观测值：23')
+  await flushPromises()
+  const expected = '请根据记录作答\n\n文件：sample.txt\n合成观测值：23'
+  expect(draft.element.value).toBe(expected)
+  aiPlatform.chatStream.mockImplementationOnce(async (body,onEvent)=>{
+    onEvent({type:'delta',text:body.content.includes('合成观测值：23')?'sample.txt：23':'无资料'})
+    onEvent({type:'done'})
+  })
+  await draft.trigger('keydown', {key:'Enter'})
+  await flushPromises()
+  expect(aiPlatform.quote).toHaveBeenCalledTimes(1)
+  expect(aiPlatform.quote.mock.calls[0][0].content).toBe(expected)
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledTimes(1))
+  expect(aiPlatform.chatStream.mock.calls[0][0].content).toBe(expected)
+  expect(wrapper.get('.answer').text()).toContain('sample.txt：23')
+  expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
+})
+
+it('本地文字读取失败不报价、不上传，保留草稿并说明文件未附上', async () => {
+  isolatedCatalog()
+  await render({consent:false})
+  const draft=wrapper.get('.composer textarea')
+  await draft.setValue('原草稿')
+  const file=new File(['fixture'],'local.md')
+  Object.defineProperty(file,'text',{value:async()=>{throw new Error('synthetic local read')}})
+  await selectFiles('input[accept=".txt,.md,.csv"]',[file])
+  expect(draft.element.value).toBe('原草稿')
+  expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('未附入正文'))
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  expect(aiPlatform.documentChat).not.toHaveBeenCalled()
+})
+
+it('专心阅读是可逆的视图状态，保留草稿且不跨对话继承', async () => {
+  const sessions = [{ id: 70, title: '合成阅读甲' }, { id: 71, title: '合成阅读乙' }]
+  aiApi.conversations.mockResolvedValue(sessions)
+  aiApi.conversation.mockImplementation(async (id) => ({
+    ...sessions.find(item => item.id === id),
+    messages: [{ id: id + 20, role: 'assistant', content: '合成阅读正文' }],
+  }))
+  await render()
+  await openHistoryItem('合成阅读甲')
+  await wrapper.get('.composer textarea').setValue('未发的草稿')
+  const toggle = wrapper.get('.reading-toggle')
+  await toggle.trigger('click')
+  expect(toggle.attributes('aria-pressed')).toBe('true')
+  expect(wrapper.get('.composer textarea').element.value).toBe('未发的草稿')
+  await toggle.trigger('click')
+  expect(toggle.attributes('aria-pressed')).toBe('false')
+  await toggle.trigger('click')
+  await openHistoryItem('合成阅读乙')
+  expect(wrapper.get('.reading-toggle').attributes('aria-pressed')).toBe('false')
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+})
+
+it.each(['interrupted', 'mismatch', 'rejected'])(
+  '停止时区分本机接收与同一次服务端回执：%s',
+  async (kind) => {
+    isolatedCatalog()
+    aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent, { signal }) => {
+      onEvent({ type: 'status', message_id: 72, run_id: 'synthetic-run' })
+      onEvent({ type: 'delta', text: '保留合成部分回复' })
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+    })
+    if (kind === 'rejected') aiPlatform.cancel.mockRejectedValueOnce(new Error('离线'))
+    else
+      aiPlatform.cancel.mockResolvedValueOnce({
+        state: 'interrupted',
+        run_id: kind === 'mismatch' ? 'different-run' : 'synthetic-run',
+        message_id: 72,
+      })
+    await render({ consent: false })
+    await wrapper.get('.composer textarea').setValue('请回答合成问题')
+    await wrapper.get('.send-btn').trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('.answer').text()).toBe('保留合成部分回复▍'))
+    await wrapper.get('.send-btn.stop').trigger('click')
+    await vi.waitFor(() => {
+      const label = kind === 'interrupted' ? '服务端已记录中断' : '服务端状态未确认'
+      expect(wrapper.get('.retry-row').text()).toContain(label)
+      expect(wrapper.get('.wallet-recovery').text()).toContain(label)
+    })
+    expect(wrapper.get('.answer').text()).toBe('保留合成部分回复')
+    expect(aiPlatform.chatStream).toHaveBeenCalledTimes(1)
+  },
+)
+
+it.each(['matching','wrong run','wrong conversation'])('live task preview reads the saved reply only: %s', async mode => {
+  const run='saved-run'
+  aiApi.chatStream.mockImplementationOnce(async (_body,cb)=>{
+    cb({type:'delta',text:'建议\n```yanshi_tasks\n{}\n```'})
+    cb({type:'done',message_id:701,conversation_id:41,run_id:run,receipt:{state:'succeeded',run_id:run}})
+  })
+  aiApi.conversation.mockResolvedValue({id: mode==='wrong conversation'?99:41,messages:[
+    {id:701,role:'assistant',state:'succeeded',run_id:mode==='wrong run'?'different':run,
+     suggested_tasks:[{title:'只读服务端建议',estimated_min:10}],task_source:'code_block',task_import:{state:'not_imported'}}
+  ]})
+  await render()
+  await wrapper.get('.composer textarea').setValue('为我提议计划')
+  await wrapper.get('.send-btn').trigger('click');await flushPromises()
+  await wrapper.findAll('button').find(x=>x.text()==='预览已保存的任务草稿').trigger('click');await flushPromises()
+  expect(wrapper.find('.import-task-editor').exists()).toBe(mode==='matching')
+  if(mode==='matching')expect(wrapper.get('.import-task-editor input[maxlength="200"]').element.value).toBe('只读服务端建议')
+  expect(aiApi.importTasks).not.toHaveBeenCalled()
+  expect(aiApi.chatStream).toHaveBeenCalledTimes(1)
+})
+
+it('连续附入 Markdown 和 CSV 后，报价和发送都保留首行代码缩进', async () => {
+  isolatedCatalog()
+  await render({ consent: false })
+  const editor = wrapper.get('.composer textarea')
+  await editor.setValue('比较记录')
+  for (const [name, text] of [['algebra.md', '    y = 2x'], ['steps.csv', 'A,3']]) {
+    await selectFiles('input[accept=".txt,.md,.csv"]', [new File([text], name)])
+  }
+  const expected = '比较记录\n\n文件：algebra.md\n    y = 2x\n\n文件：steps.csv\nA,3'
+  expect(editor.element.value).toBe(expected)
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledTimes(1))
+  expect(aiPlatform.quote.mock.calls[0][0].content).toBe(expected)
+  expect(aiPlatform.chatStream.mock.calls[0][0].content).toBe(expected)
+})
+
+it('报价及首段前只报告等待，收到回答片段才报告正在输出', async () => {
+  isolatedCatalog()
+  let acceptQuote, finishStream
+  aiPlatform.quote.mockImplementationOnce(() => new Promise(resolve => { acceptQuote = resolve }))
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, emit) => {
+    emit({ type: 'delta', text: '合成答案首段' })
+    await new Promise(resolve => { finishStream = resolve })
+    emit({ type: 'done' })
+  })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('合成问题')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(acceptQuote).toBeTypeOf('function'))
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  expect(wrapper.get('.thinking-row').text()).toContain('正在等待回答')
+  expect(wrapper.get('.composer-state').text()).toBe('等待回答')
+  acceptQuote({ quote_id: 'fixture', model_id: isolatedModel.id })
+  await vi.waitFor(() => expect(wrapper.get('.thinking-row').text()).toContain('正在输出回答'))
+  finishStream()
+  await vi.waitFor(() => expect(wrapper.find('.thinking-row').exists()).toBe(false))
+})
+
+it('报价确证历史未带入时先返回补充，保留已附入的文本且不派发或二次报价', async () => {
+  isolatedCatalog()
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('请参考资料')
+  const file = new File(['  合成练习'], 'sample.md')
+  Object.defineProperty(file, 'text', { value: async () => '  合成练习' })
+  await selectFiles('input[accept=".txt,.md,.csv"]', [file])
+  const expected = '请参考资料\n\n文件：sample.md\n  合成练习'
+  expect(draft.element.value).toBe(expected)
+  aiPlatform.quote.mockResolvedValueOnce({
+    quote_id: 'coverage-only', model_id: isolatedModel.id,
+    history_coverage: { included_turns: 0, omitted_by: 'byte_limit' },
+  })
+  mocks.askConfirm.mockResolvedValueOnce(false)
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(draft.element.value).toBe(expected))
+  expect(mocks.askConfirm).toHaveBeenCalledWith(
+    expect.stringContaining('本次未带入之前的问答'), { confirmLabel: '继续发送', cancelLabel: '返回补充' },
+  )
+  expect(aiPlatform.quote).toHaveBeenCalledTimes(1)
   expect(aiPlatform.chatStream).not.toHaveBeenCalled()
 })

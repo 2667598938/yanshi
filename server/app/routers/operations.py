@@ -53,8 +53,9 @@ def create_manual_order(
         body.idempotency_key,
         body.note,
         body.coupon_code,
+        ip=request.client.host if request.client else "",
+        user_agent=request.headers.get("user-agent", ""),
     )
-    audit(db, request, "commerce.manual.create", user.id, detail=row.order_no)
     return ok(operations.manual_order_payload(row, db, proof_urls=_proof_urls(db, row.proof_keys)))
 
 
@@ -80,7 +81,6 @@ def mark_contacted(
     db=Depends(get_db),
 ):
     row = operations.mark_contacted(db, user, order_no)
-    audit(db, request, "commerce.manual.contacted", user.id, detail=order_no)
     return ok(operations.manual_order_payload(row, db))
 
 
@@ -93,7 +93,6 @@ def submit_proof(
     db=Depends(get_db),
 ):
     row = operations.submit_proof(db, user, order_no, body.proof_keys, body.note)
-    audit(db, request, "commerce.manual.proof", user.id, detail=order_no)
     return ok(operations.manual_order_payload(row, db, proof_urls=_proof_urls(db, row.proof_keys)))
 
 
@@ -105,7 +104,6 @@ def cancel_manual_order(
     db=Depends(get_db),
 ):
     row = operations.cancel_manual_order(db, user, order_no)
-    audit(db, request, "commerce.manual.cancel", user.id, detail=order_no)
     return ok(operations.manual_order_payload(row, db))
 
 
@@ -182,13 +180,6 @@ def admin_manual_transition(
     admin=Depends(get_admin),
 ):
     row = operations.admin_transition(db, admin, order_no, body.action, body.note)
-    audit(
-        db,
-        request,
-        f"admin.commerce.manual.{body.action}",
-        admin.id,
-        detail=order_no,
-    )
     return ok(
         operations.manual_order_payload(
             row, db, include_admin=True, proof_urls=_proof_urls(db, row.proof_keys)
@@ -207,5 +198,4 @@ def admin_manual_gift(
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
     row = operations.admin_gift(db, admin, user, body.sku, body.note)
-    audit(db, request, "admin.commerce.manual.gift", admin.id, detail=row.order_no)
     return ok(operations.manual_order_payload(row, db, include_admin=True))

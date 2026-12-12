@@ -301,6 +301,7 @@ def test_user_isolation(client):
             "nickname": "研友",
             "invite_code": invite,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     ).json()["data"]
     fh = {"Authorization": "Bearer " + reg["access_token"]}
@@ -316,3 +317,26 @@ def test_user_isolation(client):
     )
     assert r.status_code == 200
     assert r.json()["data"]["changed"][0]["revision"] == 1
+
+
+def test_personal_focus_day_evidence_roundtrips_without_splitting_session_facts(client):
+    h = headers(client)
+    # 2026-10-29 23:50:00 through 00:20:00 Asia/Shanghai.
+    start = 1793289000000
+    minute = 60_000
+    key = "midnight-evidence"
+    record = session(key, start, start + 30 * minute, paused=10 * minute)
+    record.update(
+        focusDay={"version": 1, "zone": "Asia/Shanghai", "boundary": "00:00"},
+        pauseIntervals=[[start + 5 * minute, start + 15 * minute]],
+    )
+    response = send(client, h, op_id(), [{"id": key, "expectedRevision": 0, "record": record}])
+    assert response.status_code == 200, response.text
+    snapshot = client.get("/api/v1/sync/records", headers=h).json()["data"]["records"]
+    rows = [row for row in snapshot if row["id"] == key]
+    assert len(rows) == 1
+    normalized = rows[0]["record"]
+    assert normalized["actualSec"] == 1200
+    assert normalized["date"] == "2026-10-29"
+    assert normalized["focusDay"] == record["focusDay"]
+    assert normalized["pauseIntervals"] == record["pauseIntervals"]

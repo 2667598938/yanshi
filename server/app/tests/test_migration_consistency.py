@@ -156,3 +156,34 @@ def test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_con
         assert db.execute(text("PRAGMA foreign_key_check")).all() == []
     command.check(config)
     engine.dispose()
+
+
+def test_isolated_owner_migration_preserves_existing_identity_on_downgrade(tmp_path, monkeypatch):
+    import pytest
+
+    from app.models.owner import OwnerPrincipal
+
+    server = Path(__file__).resolve().parents[2]
+    url = "sqlite:///" + (tmp_path / "owner-migration.sqlite").as_posix()
+    monkeypatch.setenv("DATABASE_URL", url)
+    cfg = Config(str(server / "alembic.ini"))
+    cfg.set_main_option("script_location", str(server / "alembic"))
+    command.upgrade(cfg, "head")
+    engine, sessions = make_database(url)
+    with sessions.begin() as db:
+        assert db.scalar(select(OwnerPrincipal.id)) is None
+        db.add(
+            OwnerPrincipal(
+                id="test",
+                issuer="fixture",
+                subject="fixture-only",
+                role="observer",
+                active=False,
+                auth_epoch=1,
+            )
+        )
+    with pytest.raises(RuntimeError, match="retain schema"):
+        command.downgrade(cfg, "e3f4a5b6c7d8")
+    with sessions() as db:
+        assert db.get(OwnerPrincipal, "test") is not None
+    engine.dispose()

@@ -25,6 +25,7 @@ class SupportTicket(Base):
     __tablename__ = "support_tickets"
     __table_args__ = (
         UniqueConstraint("ticket_no", name="uq_support_ticket_no"),
+        Index("uq_support_user_intent", "user_id", "client_intent", unique=True),
         CheckConstraint(
             "category IN ('account', 'learning', 'ai', 'payment', 'membership', 'other')",
             name="ck_support_ticket_category",
@@ -49,6 +50,7 @@ class SupportTicket(Base):
     )
 
     id = Column(Integer, primary_key=True)
+    client_intent = Column(String(36), nullable=True)
     ticket_no = Column(String(32), nullable=False, index=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     category = Column(String(16), nullable=False, default="other", server_default="other")

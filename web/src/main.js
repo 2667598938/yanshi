@@ -13,8 +13,7 @@ import './assets/styles/tokens.css'
 import './assets/styles/motion.css'
 import './assets/styles/typography.css'
 import './assets/styles/unbound-release.css'
-import 'katex/dist/katex.min.css'
-import { useAuthStore } from './stores/auth'
+import { isSessionRejected, useAuthStore } from './stores/auth'
 import { useTimerStore } from './stores/timer'
 import { afterLogin, afterLogout } from './sync/account'
 import { useProfileStore } from './stores/profile'
@@ -80,20 +79,18 @@ async function mountApplication() {
 async function boot() {
   await auth.restore().catch(() => {})
   if (auth.user) {
-    await afterLogin(auth.user.id)
-    try {
-      await auth.fetchMe()
-      if (!auth.isSuperAdmin) await useProfileStore().load(true)
-    } catch (e) {
-      // access 确实失效：清理登录态；纯离线/网络错误则保留缓存用户
-      if (e.status && e.status < 500) {
-        auth.clear()
-        await afterLogout()
+    const owner = auth.user.id
+    await afterLogin(owner)
+    if (auth.user?.id === owner && auth.accessToken) {
+      try {
+        await auth.fetchMe()
+        if (!auth.isSuperAdmin) await useProfileStore().load(true)
+      } catch (error) {
+        if (auth.user?.id === owner && isSessionRejected(error)) auth.clear()
       }
     }
-  } else {
-    await afterLogout()
   }
+  if (!auth.user) await afterLogout()
   if (!auth.isSuperAdmin) useTimerStore().resumeOnLoad()
   void requestPersistentStorage()
   await mountApplication()

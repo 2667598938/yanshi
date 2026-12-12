@@ -1,4 +1,5 @@
 <script setup>
+import RoomManageDialog from '../components/RoomManageDialog.vue'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -719,8 +720,8 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <template v-else>
-        <div v-if="loadError" class="sync-bar">
-          <span>同步失败：{{ loadError }}</span>
+        <div v-if="loadError" class="sync-bar" role="status">
+          <span>刷新失败，成员状态和留言尚未更新。</span>
           <button @click="retryLoad">重试</button>
         </div>
         <!-- 房间头卡 -->
@@ -746,7 +747,7 @@ onBeforeUnmount(() => {
           <div class="room-stat">
             <div>
               <div class="rs-num tnum">{{ onlineCount }}</div>
-              <div class="rs-label">在线（含暂离）</div>
+              <div class="rs-label">{{ loadError ? '上次同步在线（含暂离）' : '在线（含暂离）' }}</div>
             </div>
             <div class="rs-line"></div>
             <div>
@@ -942,10 +943,10 @@ onBeforeUnmount(() => {
                 <div class="seat-state">
                   <span
                     class="state-dot"
-                    :class="{ live: seat.online && seat.presence?.status === 'focusing' }"
+                    :class="{ live: !loadError && seat.online && seat.presence?.status === 'focusing' }"
                     :style="{ background: presenceText(seat).color }"
                   ></span>
-                  {{ presenceText(seat).label }}
+                  {{ loadError ? '上次同步：' : '' }}{{ presenceText(seat).label }}
                 </div>
               </div>
               <div v-if="seat.today_sec != null" class="seat-min tnum">
@@ -1109,10 +1110,9 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 房主管理 -->
-    <div v-if="showManage" class="mask" @click.self="showManage = false">
-      <div class="sheet room-manage-sheet">
+    <RoomManageDialog v-if="showManage" class="sheet room-manage-sheet"
+      :label="isOwner ? '房间管理' : '房间设置'" :busy="manageSaving" @dismiss="showManage = false">
         <div class="manage-content">
-          <div class="sheet-title">{{ isOwner ? '房间管理' : '房间设置' }}</div>
           <p v-if="room?.code">房间码 {{ room.code }}</p>
           <button
             v-if="room?.code"
@@ -1283,8 +1283,7 @@ onBeforeUnmount(() => {
             取消
           </button>
         </div>
-      </div>
-    </div>
+    </RoomManageDialog>
 
     <!-- 目标弹层 -->
     <div v-if="showGoal" class="mask" @click.self="showGoal = false">

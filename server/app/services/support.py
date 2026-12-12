@@ -3,6 +3,7 @@
 import secrets
 from datetime import timedelta
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func, or_, select, update
 
 from ..errors import ApiError
@@ -111,10 +112,12 @@ def create_ticket(
     attachment_ids=None,
     attachment_keys=None,
     auto_dispatch=False,
+    client_intent=None,
 ):
     ids = _resolve_attachment_ids(db, user, attachment_ids, attachment_keys)
     row = SupportTicket(
         ticket_no=_ticket_no(),
+        client_intent=client_intent,
         user_id=user.id,
         category=category,
         subject=subject,
@@ -122,7 +125,23 @@ def create_ticket(
         attachment_ids=ids,
     )
     db.add(row)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        if not client_intent:
+            raise
+        existing = db.scalar(select(SupportTicket).where(
+            SupportTicket.user_id == user.id, SupportTicket.client_intent == client_intent
+        ))
+        if existing is None:
+            raise
+        if (existing.category, existing.subject, existing.description, sorted(existing.attachment_ids or [])) != (
+            category, subject, description, sorted(ids)
+        ):
+            raise ApiError(409, 40901, "本次提交内容已改变，请以新工单提交")
+        existing._intent_replayed = True
+        return existing
     if auto_dispatch:
         auto_assign_ticket(db, row)
     db.commit()
@@ -408,7 +427,9 @@ def list_user_tickets(db, user_id, limit=50):
 
 def list_admin_tickets(db, status=None, assignee=None, current_admin_id=None, limit=100):
     query = select(SupportTicket).order_by(SupportTicket.id.desc()).limit(limit)
-    if status:
+    if status == "unfinished":
+        query = query.where(SupportTicket.status.in_(OPEN_STATUSES))
+    elif status:
         if status not in STATUSES:
             raise ApiError(400, 40001, "未知工单状态")
         query = query.where(SupportTicket.status == status)

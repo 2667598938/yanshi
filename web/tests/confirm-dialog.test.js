@@ -70,3 +70,31 @@ it('askInput：输入不足 minLength 时不关闭、不返回', async () => {
   await expect(pending).resolves.toBeNull()
   wrapper.unmount()
 })
+
+it('队列确认：取消为初始焦点，同一按钮的重复点击不得确认下一项', async () => {
+  const opener = document.createElement('button')
+  document.body.append(opener)
+  opener.focus()
+  const wrapper = mount(ConfirmDialog, { attachTo: document.body })
+  try {
+    const first = askConfirm('第一项')
+    const second = askConfirm('第二项')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="confirm-cancel"]').element)
+    const ok = wrapper.get('[data-testid="confirm-ok"]').element
+    ok.click()
+    ok.click()
+    await expect(first).resolves.toBe(true)
+    await flushPromises()
+    expect(confirmState.message).toBe('第二项')
+    expect(confirmState.visible).toBe(true)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="confirm-cancel"]').element)
+    await wrapper.get('dialog').trigger('cancel')
+    await expect(second).resolves.toBe(false)
+    await flushPromises()
+    expect(document.activeElement).toBe(opener)
+  } finally {
+    wrapper.unmount()
+    opener.remove()
+  }
+})

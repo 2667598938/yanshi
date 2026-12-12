@@ -6,6 +6,7 @@ import { postApi } from '../api'
 import { queuePostEdit, queuePostDelete, cachedPosts } from '../sync/community'
 import { scheduleSync } from '../sync/engine'
 import { fmtShort } from '../utils/time'
+import PostReportAction from '../components/PostReportAction.vue'
 import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
 import { askConfirm, askInput } from '../composables/useConfirm'
@@ -22,18 +23,25 @@ const loading = ref(true)
 const input = ref('')
 const replyTo = ref(null)
 const sending = ref(false)
+const needsRefresh = ref(false)
 const editing = ref(false)
 const editText = ref('')
 async function saveEdit() {
   if (!editText.value.trim()) return toast('请填写内容')
   try {
-    await queuePostEdit(post.value, editText.value)
-    post.value.content = editText.value.trim()
-    post.value.pending = true
+    if (navigator.onLine && !post.value.pending) {
+      post.value = await postApi.update(post.value.id, editText.value.trim(), post.value.revision)
+      toast('已保存')
+    } else {
+      await queuePostEdit(post.value, editText.value)
+      post.value.content = editText.value.trim()
+      post.value.pending = true
+      scheduleSync(0)
+      toast('修改已保存在本机，联网后同步')
+    }
     editing.value = false
-    scheduleSync(0)
-    toast('修改已保存在本机，联网后同步')
   } catch (e) {
+    if (e.status === 409) needsRefresh.value = true
     toast(e.message)
   }
 }
@@ -52,10 +60,11 @@ async function load() {
     const cached = (await cachedPosts()).find((x) => x.id === p.id)
     post.value = cached?.pending ? { ...p, ...cached } : p
     comments.value = cs
+    needsRefresh.value = false
   } catch (e) {
     const cached = !e.status ? (await cachedPosts()).find((p) => p.id === id.value) : null
     if (cached) {
-      post.value = cached
+      post.value = { ...cached, report_intake: null }
       toast('离线中，显示本机帖子')
     } else {
       toast(e.message)
@@ -115,13 +124,23 @@ async function removePost() {
   }
   if (!(await askConfirm('删除这条动态？', { danger: true }))) return
   try {
-    if (post.value.mine) {
+    if (post.value.mine && !navigator.onLine) {
       await queuePostDelete(post.value)
       scheduleSync(0)
-    } else await postApi.remove(id.value, reason, post.value?.revision)
+      post.value.pending = true
+      toast('删除请求已保存在本机，联网后同步')
+      return
+    }
+    if (post.value.pending) {
+      scheduleSync(0)
+      needsRefresh.value = true
+      return toast('请先刷新确认已同步的版本，再决定是否删除')
+    }
+    await postApi.remove(id.value, reason, post.value?.revision)
     toast('已删除')
     router.replace('/posts')
   } catch (e) {
+    if (e.status === 409) needsRefresh.value = true
     toast(e.message)
   }
 }
@@ -138,7 +157,7 @@ function startEditing() {
     <div class="nav">
       <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">动态详情</div>
-      <button v-if="post?.can_delete" class="del-btn" @click="removePost">
+      <button v-if="post?.can_delete" :disabled="needsRefresh" class="del-btn" @click="removePost">
         <Trash2 :size="17" />
       </button>
     </div>
@@ -155,6 +174,10 @@ function startEditing() {
             </div>
           </div>
           <div class="p-content">{{ post.content }}</div>
+          <div v-if="needsRefresh" role="status">请刷新查看最新版本，再确认操作。
+            <button class="btn btn-outline" @click="load">刷新动态</button>
+          </div>
+          <PostReportAction v-if="!post.mine && post.report_intake" :key="post.id" :post-id="post.id" :intake="post.report_intake" />
           <div v-if="post.pending" class="p-time">本机修改待同步</div>
           <button
             v-if="post.mine && !editing"

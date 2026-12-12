@@ -5,6 +5,7 @@ from app.models import UserAIKey
 from app.services.ai_context import account_context
 from app.tests.ai_history_fixtures import historical_key, history_owner
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 from app.tests.test_ai import friend
 from app.tests.test_current_workflows import admin, me
 from app.tests.test_group_v1 import push
@@ -82,7 +83,7 @@ def test_ai_summary_prioritizes_recent_accomplishments_and_balances_lists(client
         assert len(json.dumps(limited, ensure_ascii=False, separators=(",", ":")).encode()) <= 1040
 
 
-def test_configured_defaults_reach_admin_created_accounts_and_personal_nodes(client):
+def test_legacy_preprovisioned_account_keeps_personal_nodes(client):
     ah = admin(client)
     assert (
         client.put(
@@ -90,10 +91,9 @@ def test_configured_defaults_reach_admin_created_accounts_and_personal_nodes(cli
         ).status_code
         == 200
     )
-    created = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "defaults@test.com", "nickname": "默认值同学", "password": "Defaults2028"},
+    created = synthetic_member(
+        client,
+        {"email": "defaults@test.com", "nickname": "默认值同学", "password": "Defaults2028"},
     )
     assert created.status_code == 200, created.text
     session = login(client, "defaults@test.com", "Defaults2028")

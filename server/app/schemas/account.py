@@ -50,6 +50,7 @@ class RegisterInput(Strict):
     nickname: str = Field(min_length=2, max_length=40)
     invite_code: str = Field(default="", max_length=32)
     accepted_terms: bool = False
+    document_set_id: str = Field(default="", max_length=64)
 
     _email = field_validator("email")(email_value)
     _password = field_validator("password")(password_value)
@@ -60,6 +61,7 @@ class EmailLoginInput(Strict):
     code: str = Field(pattern=r"^\d{6}$")
     nickname: str = Field(default="", max_length=40)
     accepted_terms: bool = False
+    document_set_id: str = Field(default="", max_length=64)
     remember: bool = True
 
     _email = field_validator("email")(email_value)
@@ -146,15 +148,6 @@ class ResetVerifyInput(Strict):
     _password = field_validator("password")(password_value)
 
 
-class AdminCreateMember(Strict):
-    email: str = Field(max_length=254)
-    nickname: str = Field(min_length=2, max_length=40)
-    password: str = Field(min_length=8, max_length=64)
-
-    _email = field_validator("email")(email_value)
-    _password = field_validator("password")(password_value)
-
-
 class InviteCreate(Strict):
     kind: Literal["register_only", "vip_only"] | None = None
 
@@ -194,12 +187,6 @@ class AdminMemberUpdate(Strict):
     vip_days: int | None = Field(default=None, ge=1, le=3650)
     vip_until: datetime | None = None
     note: str | None = Field(default=None, max_length=300)
-
-
-class AdminResetPassword(Strict):
-    new_password: str = Field(min_length=8, max_length=64)
-
-    _new = field_validator("new_password")(password_value)
 
 
 class AnnouncementInput(Strict):

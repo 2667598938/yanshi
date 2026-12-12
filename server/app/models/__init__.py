@@ -12,6 +12,7 @@ from .commerce import (
     CommerceRefund,
 )
 from .community import Comment, Inspiration, Post
+from .consent import RegistrationConsent
 from .content import Resource, ResourceFavorite, ResourceLike
 from .group import StudyGroup, StudyGroupMember, TimeNode
 from .help import (
@@ -29,6 +30,7 @@ from .operations import (
     CommerceManualOrder,
     OperationContact,
 )
+from .owner import OwnerActionGrant, OwnerPrincipal, OwnerSession
 from .room import Room, RoomGoal, RoomJoinApply, RoomMember, RoomMessage, RoomPresence
 from .segments import UserSegment
 from .session import SessionFact, TimerLease
@@ -109,11 +111,15 @@ __all__ = [
     "Message",
     "Notice",
     "OfficialEvent",
+    "OwnerActionGrant",
+    "OwnerPrincipal",
+    "OwnerSession",
     "PaperScore",
     "Post",
     "QuickTaskSlot",
     "Redemption",
     "RefreshToken",
+    "RegistrationConsent",
     "Resource",
     "ResourceFavorite",
     "ResourceLike",

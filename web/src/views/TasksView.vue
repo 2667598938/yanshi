@@ -219,7 +219,9 @@ async function remove(id) {
       <ChevronLeft :size="20" />
     </button>
     <div>
-      <div class="nav-title">{{ guest ? '游客任务' : '任务计划' }}</div>
+      <component :is="guest ? 'h1' : 'h2'" class="nav-title">
+        {{ guest ? '游客任务' : '任务计划' }}
+      </component>
       <div class="nav-sub">
         {{ guest ? '任务保存在此浏览器。登录后仍保留在游客空间。' : '用验收标准检验，不只看时长' }}
       </div>

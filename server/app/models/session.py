@@ -38,3 +38,19 @@ class TimerLease(Base):
     started_at = Column(BigInteger, nullable=False)
     detail = Column(Text, nullable=False, default="{}")
     expires_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class TimerLeaseObservation(Base):
+    """Closed lease observation metadata, not proof of study or a rewards eligibility record."""
+
+    __tablename__ = "timer_lease_observations"
+    __table_args__ = (
+        CheckConstraint("first_ms < last_ms AND last_ms <= released_ms", name="ck_timer_obs_order"),
+        CheckConstraint("released_ms - first_ms <= 10800000", name="ck_timer_obs_span"),
+    )
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    session_id = Column(String(100), primary_key=True)
+    generation = Column(String(36), primary_key=True)
+    first_ms = Column(BigInteger, nullable=False)
+    last_ms = Column(BigInteger, nullable=False)
+    released_ms = Column(BigInteger, nullable=False)

@@ -1,6 +1,6 @@
 # 研时（yanshi）
 
-四个 Codex 共同开发请从[四人分工与开工指令](docs/specification-baseline/management/FOUR-CODEX.md)进入。[首轮任务队列](docs/specification-baseline/management/FOUR-CODEX-QUEUE.json)列出每人的负责人、输入提交、可写范围和验收条件。
+当前开工与恢复遵守[单执行者研发入口](AGENTS.md)，以唯一写权和最新交接为准。[四人分工](docs/specification-baseline/management/FOUR-CODEX.md)只保留历史追踪，不授并行写权。
 
 > **重建工程入口（2026-12-02）**：[统一工程规范总索引](docs/specification-baseline/ENGINEERING-INDEX.md) · [豆包唯一开发入口](docs/specification-baseline/DOUBAO-START-HERE.md)。以下旧项目说明保留为既有实现资料，不代表新规范已实现；R1-01A/B 原始成果已归档，远端全量回读及历史资产处置见总索引；缺失合同不得自行补写或实施。
 
@@ -145,7 +145,16 @@ npm test
 npm run build
 ```
 
-- 后端测试使用临时 SQLite 与 mock AI，不会访问真实网络。
+- 常规后端回归使用合成资料；部分集成测试会使用本机 TCP、临时数据库或另配的本机 NewAPI。只跑下面的离线小集，不需要真实邮箱、API 密钥、生产配置或启动服务。
+- **离线复核**（全新本地检出，从仓库根目录开始）：先记录 `git rev-parse HEAD`，再执行：
+  ```sh
+  cd web
+  npm ci --offline --ignore-scripts --no-audit --no-fund
+  node scripts/build-neural-demo.mjs
+  git diff --exit-code -- public/previews/ai-neural.html
+  npm exec --offline -- vitest run tests/ai-demo.test.js
+  ```
+  需要当前平台与锁文件匹配的 npm 缓存；缓存不完整应报告未验证，不自动联网重装。请勿在正在维护的依赖目录运行 `npm ci`。这只验证单文件演示及其确定性生成，不代替全量构建、真实模型调用、QQ 邮件送达或部署签收。
 - 前端回归测试使用 Vitest + fake-indexeddb，覆盖实际 Dexie 库、Pinia store、账号切换、图片补传与备份序列化。
 - CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）在 push / PR 到 `main`、`dev` 时执行：后端迁移可执行性 + 全量 pytest；前端 `npm ci` + `npm test` + `npm run build`。
 - 较早修复的数据兼容与人工验收记录见 [历史修复说明](docs/phase0-acceptance.md)，当前规则以本文链接的统一验收清单为准。

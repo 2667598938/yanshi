@@ -32,8 +32,10 @@ def create_ticket(
         body.attachment_ids,
         body.attachment_keys,
         auto_dispatch=request.app.state.settings.support_auto_dispatch,
+        client_intent=body.client_intent,
     )
-    audit(db, request, "support.ticket.create", user.id, detail=row.ticket_no)
+    if not getattr(row, "_intent_replayed", False):
+        audit(db, request, "support.ticket.create", user.id, detail=row.ticket_no)
     return ok(support.ticket_payload(db, row))
 
 

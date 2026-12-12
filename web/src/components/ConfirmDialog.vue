@@ -1,61 +1,120 @@
 <script setup>
-import { onMounted, onBeforeUnmount } from 'vue'
+import { ref, watchPostEffect, onBeforeUnmount } from 'vue'
 import { confirmState, confirmOk, confirmCancel } from '../composables/useConfirm'
 
-function onKey(e) {
-  if (e.key === 'Escape') confirmCancel()
-  if (e.key === 'Enter' && confirmState.kind !== 'input') confirmOk()
+const dialog = ref(null)
+const cancel = ref(null)
+let opener = null
+let shown = 0
+
+function close() {
+  if (!shown) return
+  shown = 0
+  if (dialog.value?.open) dialog.value.close()
+  if (opener?.isConnected) opener.focus({ preventScroll: true })
+  opener = null
 }
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+
+watchPostEffect(() => {
+  const el = dialog.value
+  if (!el) return
+  if (!confirmState.visible) return close()
+  if (shown === confirmState.requestId) return
+  if (!shown) opener = document.activeElement
+  shown = confirmState.requestId
+  if (!el.open) el.showModal()
+  cancel.value?.focus()
+})
+onBeforeUnmount(close)
+function dismiss(e) {
+  if (e.detail > 1 || shown !== confirmState.requestId) return
+  confirmCancel()
+}
+function accept(e) {
+  if (e.detail > 1 || shown !== confirmState.requestId) return
+  confirmOk()
+}
+function submitInput(e) {
+  if (e.isComposing || e.keyCode === 229) return
+  e.preventDefault()
+  if (!e.repeat && shown === confirmState.requestId) confirmOk()
+}
+function backdrop(e) {
+  if (e.target !== dialog.value) return
+  const box = dialog.value.getBoundingClientRect()
+  if (
+    e.clientX < box.left ||
+    e.clientX > box.right ||
+    e.clientY < box.top ||
+    e.clientY > box.bottom
+  )
+    confirmCancel()
+}
 </script>
 
 <template>
-  <div v-if="confirmState.visible" class="cf-mask" @click.self="confirmCancel">
-    <div class="cf-card" role="dialog" aria-modal="true">
-      <div class="cf-title">{{ confirmState.message }}</div>
+  <dialog
+    ref="dialog"
+    class="cf-card"
+    aria-labelledby="confirm-dialog-title"
+    @cancel.prevent="confirmCancel"
+    @click="backdrop"
+    @keydown.enter="$event.repeat && $event.preventDefault()"
+  >
+    <div v-if="confirmState.visible" :key="confirmState.requestId">
+      <div id="confirm-dialog-title" class="cf-title">{{ confirmState.message }}</div>
       <div v-if="confirmState.kind === 'input'" class="cf-input-wrap">
         <input
           v-model="confirmState.inputValue"
           data-testid="confirm-input"
           class="input"
           :placeholder="confirmState.inputPlaceholder"
-          @keyup.enter="confirmOk"
+          aria-labelledby="confirm-dialog-title"
+          :aria-invalid="!!confirmState.error"
+          :aria-describedby="confirmState.error ? 'confirm-dialog-error' : undefined"
+          @keydown.enter="submitInput"
         />
-        <p v-if="confirmState.error" class="cf-error">{{ confirmState.error }}</p>
+        <p v-if="confirmState.error" id="confirm-dialog-error" class="cf-error" role="alert">
+          {{ confirmState.error }}
+        </p>
       </div>
       <div class="cf-actions">
-        <button class="cf-btn cancel" data-testid="confirm-cancel" @click="confirmCancel">
+        <button
+          ref="cancel"
+          type="button"
+          class="cf-btn cancel"
+          data-testid="confirm-cancel"
+          @click="dismiss"
+        >
           {{ confirmState.cancelLabel }}
         </button>
         <button
+          type="button"
           class="cf-btn ok"
           :class="{ danger: confirmState.danger }"
           data-testid="confirm-ok"
-          @click="confirmOk"
+          @click="accept"
         >
           {{ confirmState.confirmLabel }}
         </button>
       </div>
     </div>
-  </div>
+  </dialog>
 </template>
 
 <style scoped>
-.cf-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
+.cf-card::backdrop {
   background: rgba(21, 36, 60, 0.42);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
   backdrop-filter: blur(2px);
 }
 .cf-card {
-  width: 100%;
+  width: calc(100% - 40px);
   max-width: 420px;
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  box-sizing: border-box;
+  color: var(--ink);
+  border: 1px solid var(--line);
   background: var(--card);
   border-radius: var(--radius);
   box-shadow: 0 12px 36px rgba(22, 41, 77, 0.22);

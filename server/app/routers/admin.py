@@ -29,6 +29,7 @@ from ..models import (
     MarketingCampaign,
     MarketingClaim,
     Notice,
+    Resource,
     Room,
     RoomMember,
     RoomMessage,
@@ -36,11 +37,10 @@ from ..models import (
     SupportTicket,
     User,
 )
+from ..models.community import PostReport
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..schemas.account import (
-    AdminCreateMember,
     AdminMemberUpdate,
-    AdminResetPassword,
     AnnouncementInput,
     AnnouncementUpdate,
     FeatureRequestReview,
@@ -54,7 +54,7 @@ from ..services.group import shared_user_ids
 from ..services.messages import create_message
 from ..services.presence import WINDOW
 from ..services.profile import profile_write
-from ..services.security import hash_password, new_invite_code
+from ..services.security import new_invite_code
 from ..services.support import OPEN_STATUSES
 from ..services.sync import sync_write_lock
 from ..services.transient import digest
@@ -291,6 +291,12 @@ def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
             "manual_orders": int(manual_total),
             "manual_awaiting": int(manual_awaiting),
             "support_open": int(support_open),
+            "resource_pending": db.scalar(
+                select(func.count(Resource.id)).where(
+                    Resource.deleted_at.is_(None), Resource.review_status == "pending"
+                )
+            )
+            or 0,
             "ai_requests_today": int(ai_requests),
             "ai_tokens_today": int(ai_tokens),
             "room_member_count": room_member_count,
@@ -312,7 +318,7 @@ def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
 
 # ---------------------------------------------------------------- 运营驾驶舱
 @router.get("/cockpit")
-def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
+def cockpit(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
     now = utcnow()
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     month = now - timedelta(days=30)
@@ -365,9 +371,11 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
         for row in support_rows
         if row.closed_at is not None
     ]
-    support_unresponded = sum(
-        1 for row in support_rows if row.status in OPEN_STATUSES and row.first_response_at is None
-    )
+    support_unresponded = db.scalar(
+        select(func.count(SupportTicket.id)).where(
+            SupportTicket.status.in_(OPEN_STATUSES), SupportTicket.first_response_at.is_(None)
+        )
+    ) or 0
     support_low_ratings = (
         db.scalar(
             select(func.count(SupportTicket.id))
@@ -449,7 +457,7 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
             {
                 "kind": "support",
                 "title": f"客服工单 {row.ticket_no}",
-                "detail": row.subject,
+                "detail": row.status,
                 "at": iso(row.created_at),
                 "link": "/admin/support",
             }
@@ -522,6 +530,13 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
                     "draft": int(notices_draft),
                     "published": int(notices_published),
                 },
+                **(
+                    {"post_reports": db.scalar(select(func.count(PostReport.id))) or 0}
+                    if {"post", "post_report_intake"}.issubset(
+                        request.app.state.settings.enabled_features
+                    )
+                    else {}
+                ),
                 "help": {
                     "articles": int(help_articles),
                     "draft": int(help_draft),
@@ -546,26 +561,8 @@ def list_members(db=Depends(get_db)):
 
 
 @router.post("/members")
-def create_member(body: AdminCreateMember, request: Request, db=Depends(get_db)):
-    if db.scalar(select(User).where(User.email == body.email)):
-        raise ApiError(409, 40901, "该邮箱已被使用")
-    from ..services.admission import check_capacity
-
-    check_capacity(db, request.app.state.settings)
-    user = User(
-        email=body.email,
-        nickname=body.nickname,
-        password_hash=hash_password(body.password),
-        role="member",
-        exam_year=config_get(db, "exam_year", 2028),
-        exam_date=config_get(db, "exam_date", "2027-12-25"),
-    )
-    db.add(user)
-    db.flush()
-    audit(db, request, "admin.create_member", user_id=user.id, detail=body.email)
-    db.commit()
-    db.refresh(user)
-    return ok(member_dict(user))
+def create_member():
+    raise ApiError(403, 40301, "不支持代建账号或代设密码，请由本人通过注册入口设置密码")
 
 
 def _get_member(db, uid):
@@ -702,13 +699,8 @@ def update_member(uid: int, body: AdminMemberUpdate, request: Request, db=Depend
 
 
 @router.post("/members/{uid}/reset-password")
-def reset_member_password(uid: int, body: AdminResetPassword, request: Request, db=Depends(get_db)):
-    user = _get_member(db, uid)
-    user.password_hash = hash_password(body.new_password)
-    user.token_version += 1  # 旧 token 全部失效
-    audit(db, request, "admin.reset_password", user_id=uid)
-    db.commit()
-    return ok()
+def reset_member_password(uid: int):
+    raise ApiError(403, 40301, "管理员不能代设密码，请由本人在登录页找回密码")
 
 
 @router.delete("/members/{uid}")
@@ -1118,7 +1110,7 @@ def update_config(
     body: ConfigInput, request: Request, db=Depends(get_db), admin=Depends(get_admin)
 ):
     if request.app.state.settings.auth_password_only and body.registration_open is True:
-        raise ApiError(403, 40301, "内测期间仅支持账号密码登录，账号请由管理员创建")
+        raise ApiError(403, 40301, "内测期间仅支持账号密码登录，暂不开放新账号注册")
     settings = request.app.state.settings
     if (
         settings.environment == "production"

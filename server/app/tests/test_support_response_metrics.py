@@ -1,6 +1,7 @@
 """客服首次响应和解决时长：内部备注不计入，重开保留首响。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -10,10 +11,9 @@ def h(token):
 def test_support_first_response_and_resolution_metrics(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "sla@test.com", "nickname": "时长用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "sla@test.com", "nickname": "时长用户", "password": "Friend2028"},
     )
     mh = h(login(client, "sla@test.com", "Friend2028")["access_token"])
     ticket = client.post(

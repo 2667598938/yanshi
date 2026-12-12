@@ -77,6 +77,8 @@ def deliver_email_jobs(session_factory, settings, limit=20):
         ).all()
         db.commit()
     for job_id in ids:
+        # A long batch must not backdate the next job's lease to the initial scan.
+        claim_time = utcnow()
         lease = secrets.token_hex(16)
         with session_factory() as db:
             claimed = db.execute(
@@ -84,13 +86,13 @@ def deliver_email_jobs(session_factory, settings, limit=20):
                 .where(
                     EmailJob.id == job_id,
                     EmailJob.status.in_(["pending", "retry"]),
-                    EmailJob.next_attempt_at <= now,
+                    EmailJob.next_attempt_at <= claim_time,
                     EmailJob.attempts < 5,
                 )
                 .values(
                     status="sending",
                     lease_token=lease,
-                    locked_at=now,
+                    locked_at=claim_time,
                     attempts=EmailJob.attempts + 1,
                 )
             ).rowcount

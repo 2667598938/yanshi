@@ -78,3 +78,17 @@ it('移动端六项导航和桌面侧栏均将 AI 作为独立一级入口', () 
   })
   expect(activeNavigation({ path: '/ai/settings', meta: {} })).toBe('ai')
 })
+
+it.each([375, 1440])('%ipx 输入栏主操作在发送、停止时均保留完整触控面积', (width) => {
+  renderSceneBar(width)
+  host.className = 'ai-wrap ai-assistant'
+  host.innerHTML =
+    '<div class="composer-controls"><button class="composer-control attachment-trigger">附件</button><button class="composer-control model-trigger">当前模型</button><button class="send-btn">发送</button></div>'
+  for (const button of host.querySelectorAll('button')) {
+    expect(getComputedStyle(button).minWidth).toBe('44px')
+    expect(getComputedStyle(button).minHeight).toBe('44px')
+  }
+  const send = host.querySelector('.send-btn')
+  send.classList.add('stop')
+  expect(getComputedStyle(send).minHeight).toBe('44px')
+})

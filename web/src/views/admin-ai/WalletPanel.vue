@@ -61,16 +61,40 @@ function move(step) {
   return run(() => fetchBuckets(selectedUser.value, cursors.value[destination - 1], destination))
 }
 
+const runUuid = /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i
+const copyableRun = ref('')
+const copyResult = ref('')
+async function copyRun() {
+  const id = copyableRun.value
+  if (!id) return
+  try {
+    await navigator.clipboard.writeText(id)
+    if (copyableRun.value === id) copyResult.value = '已复制生成记录 ID。'
+  } catch {
+    if (copyableRun.value === id) copyResult.value = '无法复制，请手动选择生成记录 ID。'
+  }
+}
+
 async function searchRun() {
   const id = runId.value.trim()
   clear()
   receipt.value = null
-  if (!/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(id)) {
+  copyableRun.value = ''
+  copyResult.value = ''
+  if (!runUuid.test(id)) {
     error.value = '请输入有效的生成记录 ID。'
     return
   }
   await run(async () => {
     receipt.value = await aiAdminApi.walletRun(id)
+    const returned = receipt.value?.run_id
+    if (
+      typeof returned === 'string' &&
+      returned.length === 36 &&
+      runUuid.test(returned) &&
+      returned.toLowerCase() === id.toLowerCase()
+    )
+      copyableRun.value = returned
   })
 }
 
@@ -226,7 +250,13 @@ async function submitGrant() {
 
     <dl v-if="receipt" class="ai-details">
       <dt>生成记录 ID</dt>
-      <dd>{{ receipt.run_id }}</dd>
+      <dd>
+        {{ receipt.run_id }}
+        <button v-if="copyableRun" type="button" class="btn btn-outline btn-sm" @click="copyRun">
+          复制生成记录 ID
+        </button>
+        <span role="status">{{ copyResult }}</span>
+      </dd>
       <dt>用户 ID</dt>
       <dd>{{ receipt.user_id }}</dd>
       <dt>模型 ID</dt>

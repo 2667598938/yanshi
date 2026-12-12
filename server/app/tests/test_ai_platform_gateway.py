@@ -147,10 +147,17 @@ def upstream(tmp_path, monkeypatch):
             seen.append((self.path, dict(self.headers), payload))
             if controls["hold"]:
                 arrived.set()
-                resume.wait(timeout=10)
+                resume.wait(timeout=controls.get("hold_seconds", 10))
             if controls["reject"]:
                 self.reply(
-                    {"error": {"message": self.headers.get("authorization")}}, 400, request_id=KEY
+                    {
+                        "error": {
+                            "message": self.headers.get("authorization"),
+                            "code": controls.get("reject_code"),
+                        }
+                    },
+                    controls.get("reject_status", 400),
+                    request_id=controls.get("reject_reference", KEY),
                 )
             elif self.path == "/anthropic/messages":
                 self.reply(
