@@ -281,3 +281,23 @@ it('移动端底部留白不被无底栏规则压回 34px，日期提示不被�
     '.app-main.no-tab .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }',
   )
 })
+
+it.each(['blocked', 'throw'])(
+  '本机已收录但导航失败后重试只返回列表，不再次收录 (%s)',
+  async (failure) => {
+    await activateAccount(811)
+    render()
+    await contentInput().setValue('合成错题')
+    if (failure === 'blocked')
+      mocks.replace.mockResolvedValueOnce(new Error('fixture navigation blocked'))
+    else mocks.replace.mockRejectedValueOnce(new Error('fixture navigation failed'))
+    await saveButton().trigger('click')
+    await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledTimes(1))
+    await flushPromises()
+    expect(await db.mistakes.count()).toBe(1)
+    await saveButton().trigger('click')
+    await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledTimes(2))
+    expect(await db.mistakes.count()).toBe(1)
+    expect(enqueueRecord).toHaveBeenCalledTimes(1)
+  },
+)

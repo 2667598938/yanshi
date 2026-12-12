@@ -40,6 +40,7 @@ const sessionId = ref(null)
 const tagInput = ref('')
 const customReasons = ref([])
 const saving = ref(false)
+const committed = ref(false)
 
 const reasonOptions = computed(() => {
   const rows = MISTAKE_REASONS.map((r) => ({ value: r.id, name: r.name }))
@@ -136,8 +137,22 @@ function applyExtraction(extraction) {
   fReason.value = extraction.reason
 }
 
+async function returnToList() {
+  try {
+    if (!(await router.replace('/mistakes'))) return
+  } catch {
+    // Navigating does not participate in the completed IndexedDB transaction.
+  }
+  toast('已保存到本机，未能返回错题本。可重试返回，不用再次收录。')
+}
+
 async function save() {
   if (saving.value) return
+  if (committed.value) {
+    saving.value = true
+    try { await returnToList() } finally { saving.value = false }
+    return
+  }
   // P2：纯文字记录，不再支持上传新图片；题干必填。
   if (!fContent.value.trim()) {
     toast('请先写下题干或笔记')
@@ -171,7 +186,8 @@ async function save() {
       toast(`已收录，将在 ${intervalLabel(REVIEW_INTERVALS[0])}后提醒复习`)
     }
     // A saved form is no longer a draft. Back should return to the study activity.
-    await router.replace('/mistakes')
+    committed.value = true
+    await returnToList()
   } catch (error) {
     console.error('错题保存失败', error)
     toast('保存失败，请重试；填写的内容仍保留在当前页')
@@ -191,7 +207,11 @@ async function save() {
     </div>
   </div>
 
-  <div class="page">
+  <div v-if="committed" class="page">
+    <p role="status">已保存到本机。</p>
+    <button class="btn btn-tomato btn-block" :disabled="saving" @click="save">返回错题本</button>
+  </div>
+  <div v-else class="page">
     <p class="field-hint">
       错题以纯文字记录。AI 截图识别需启用支持图片的模型，此前已上传的图片仍可查看。<router-link
         to="/disclaimer"
