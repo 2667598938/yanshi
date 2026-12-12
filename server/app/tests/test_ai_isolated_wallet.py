@@ -1084,14 +1084,18 @@ def test_user_chooses_among_open_models_and_each_debits_its_own_price(wallet, up
             json={"model_id": model_id, "content": "ok", **fields},
         )
 
+    upstream[2]["reply_model"] = "fixture-chat-priced"
     priced = events(post(member, priced_id, "priced"))[-1]["receipt"]
+    assert upstream[0][-1][2]["model"] == priced["served_model"] == "fixture-chat-priced"
     assert priced["debited_units"] == 2 * priced["input_tokens"]
     # 没有单独定价的模型按默认标准扣额度：输入与输出各 1 个单位。
+    upstream[2]["reply_model"] = "fixture-chat"
     plain_turn = events(post(member, first, "plain"))[-1]
     assert plain_turn["receipt"]["debited_units"] == (
         plain_turn["receipt"]["input_tokens"] + plain_turn["receipt"]["output_tokens"]
     )
     # 同一个对话里可以换用另一个模型。
+    upstream[2]["reply_model"] = "fixture-chat-priced"
     switched = events(
         post(member, priced_id, "switched", conversation_id=plain_turn["conversation_id"])
     )[-1]["receipt"]
