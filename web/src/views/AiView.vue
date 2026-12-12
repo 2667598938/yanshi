@@ -90,6 +90,8 @@ const scenes = ref([
 ])
 const scene = ref(router.currentRoute?.value?.query?.scene === 'interview' ? 'interview' : 'kaoyan')
 const conversationId = ref(null)
+const readingToolsHidden = ref(false)
+watch(conversationId, () => { readingToolsHidden.value = false })
 const conversationTitle = ref('')
 const messages = ref([])
 const CHAT_LIMIT = 8192
@@ -1861,7 +1863,7 @@ async function importTasks() {
     :class="[
       'theme-' + theme,
       'state-' + visualState,
-      { 'keyboard-open': keyboardOpen, 'reduce-motion': reducedMotion },
+      { 'reading-tools-hidden': readingToolsHidden, 'keyboard-open': keyboardOpen, 'reduce-motion': reducedMotion },
     ]"
     :style="{
       '--ai-visible-height': visibleHeight + 'px',
@@ -1917,6 +1919,10 @@ async function importTasks() {
     <div class="ai-workspace" :inert="showHistory">
       <div class="nav ai-nav">
         <div class="nav-brand">
+          <button v-if="messages.length && !quickPanel" type="button" class="reading-toggle"
+            :aria-pressed="readingToolsHidden" @click="readingToolsHidden = !readingToolsHidden">
+            {{ readingToolsHidden ? '显示工具栏' : '专心阅读' }}
+          </button>
           <span class="ai-brand-icon" aria-hidden="true"><Sparkles :size="22" /></span>
           <div class="nav-copy">
             <h1 class="nav-title">{{ appearance.config.brand_name }} AI</h1>

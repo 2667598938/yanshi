@@ -2532,3 +2532,25 @@ it('本地文字读取失败不报价、不上传，保留草稿并说明文件�
   expect(aiPlatform.chatStream).not.toHaveBeenCalled()
   expect(aiPlatform.documentChat).not.toHaveBeenCalled()
 })
+
+it('专心阅读是可逆的视图状态，保留草稿且不跨对话继承', async () => {
+  const sessions = [{ id: 70, title: '合成阅读甲' }, { id: 71, title: '合成阅读乙' }]
+  aiApi.conversations.mockResolvedValue(sessions)
+  aiApi.conversation.mockImplementation(async (id) => ({
+    ...sessions.find(item => item.id === id),
+    messages: [{ id: id + 20, role: 'assistant', content: '合成阅读正文' }],
+  }))
+  await render()
+  await openHistoryItem('合成阅读甲')
+  await wrapper.get('.composer textarea').setValue('未发的草稿')
+  const toggle = wrapper.get('.reading-toggle')
+  await toggle.trigger('click')
+  expect(toggle.attributes('aria-pressed')).toBe('true')
+  expect(wrapper.get('.composer textarea').element.value).toBe('未发的草稿')
+  await toggle.trigger('click')
+  expect(toggle.attributes('aria-pressed')).toBe('false')
+  await toggle.trigger('click')
+  await openHistoryItem('合成阅读乙')
+  expect(wrapper.get('.reading-toggle').attributes('aria-pressed')).toBe('false')
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+})
