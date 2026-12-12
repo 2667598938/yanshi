@@ -31,6 +31,17 @@ const STATUS = {
   refunding: '退款处理中',
   refunded: '已退款',
 }
+// Use only the contacts supplied for this order, never an unrelated placement.
+const orderContacts = computed(() =>
+  (order.value?.contacts || []).filter(
+    (item) =>
+      item &&
+      item.active !== false &&
+      (item.qr_key?.trim() ||
+        (item.account?.trim() &&
+          (item.channel !== 'custom' || /^https?:\/\//i.test(item.account.trim())))),
+  ),
+)
 const canMarkContacted = computed(() => order.value?.status === 'awaiting_contact')
 const canSubmit = computed(
   () => order.value && ['awaiting_contact', 'awaiting_payment'].includes(order.value.status),
@@ -194,9 +205,12 @@ onBeforeUnmount(() => {
           <div v-if="order.review_note" class="row">
             <span class="label">管理员备注</span><span>{{ order.review_note }}</span>
           </div>
-          <p v-if="canSubmit" class="hint">
+          <p v-if="canSubmit && orderContacts.length" class="hint">
             人工购买不会自动扣款。请通过下方官方联系方式联系管理员，确认付款方式后再转账；
             管理员确认实际收款后才会开通。付款截图仅作审核材料。
+          </p>
+          <p v-else-if="canSubmit" class="hint">
+            当前未配置可用官方联系方式，请不要转账；可联系客服核实订单。
           </p>
           <p v-else-if="order.status === 'confirmed'" class="hint">
             管理员已确认收款，正在等待发放权益。无需再次付款。
@@ -213,7 +227,13 @@ onBeforeUnmount(() => {
           >
             {{ order.product.kind === 'token' ? '查看 AI 额度' : '查看会员权益' }}
           </button>
-          <button v-if="!canSubmit" class="ghost" @click="router.push('/support')">联系客服</button>
+          <button
+            v-if="!canSubmit || !orderContacts.length"
+            class="ghost"
+            @click="router.push('/support')"
+          >
+            联系客服
+          </button>
           <button
             v-if="['awaiting_review', 'confirmed', 'refunding'].includes(order.status)"
             class="ghost"
@@ -270,8 +290,8 @@ onBeforeUnmount(() => {
         </div>
 
         <OperationContacts
-          v-if="order.contacts?.length"
-          :items="order.contacts"
+          v-if="orderContacts.length"
+          :items="orderContacts"
           :placement="placement"
           title="官方联系方式"
           compact

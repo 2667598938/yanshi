@@ -64,7 +64,8 @@ it('retries GET only on the same order; wrong-id replies never render', async ()
     await flushPromises()
   }
   expect(commerceApi.manualOrder.mock.calls).toEqual([['one'], ['one'], ['one']])
-  expect(w.text()).toContain('再转账')
+  expect(w.text()).toContain('请不要转账')
+  expect(w.get('.mono').text()).toBe('one')
   expect(commerceApi.cancelManualOrder).not.toHaveBeenCalled()
   w.unmount()
 })
@@ -107,3 +108,31 @@ it('does not attach an in-flight proof upload to a different order', async () =>
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic')
   w.unmount()
 })
+
+it.each([
+  [[], false],
+  [[{ name: '测试空配置' }, { active: false, account: 'hidden' }], false],
+  [[{ name: '测试联系', channel: 'email', account: 'test@example.invalid', active: true }], true],
+])(
+  'only points to an official contact when an actionable order contact exists',
+  async (contacts, available) => {
+    commerceApi.manualOrder.mockResolvedValue({ ...row('one', 'awaiting_contact'), contacts })
+    const w = mount(Detail)
+    await flushPromises()
+    expect(w.get('.mono').text()).toBe('one')
+    expect(w.text()).toContain('¥1.00')
+    expect(w.text()).toContain('待联系')
+    expect(w.text().includes('通过下方官方联系方式')).toBe(available)
+    expect(w.text().includes('请不要转账')).toBe(!available)
+    if (!available) {
+      await btn(w, '联系客服').trigger('click')
+      expect(push).toHaveBeenCalledWith('/support')
+      expect(w.text()).not.toContain('hidden')
+    } else {
+      expect(w.text()).toContain('test@example.invalid')
+    }
+    expect(commerceApi.markManualContacted).not.toHaveBeenCalled()
+    expect(commerceApi.submitManualProof).not.toHaveBeenCalled()
+    w.unmount()
+  },
+)
