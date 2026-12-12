@@ -63,10 +63,10 @@ function stripLocal(row, type) {
   return clean
 }
 
-async function upsertOutbox(recordId, type, expectedRevision, record) {
+async function upsertOutbox(recordId, type, expectedRevision, record, resolving = false) {
   const clean = record ? plain(record) : null
   const held = syncState.pendingConflicts.find((item) => item.id === recordId)
-  if (held) {
+  if (held && !resolving) {
     await db.syncMeta.put({
       key: `conflict:${recordId}`,
       value: { ...plain(held), localRecord: clean },
@@ -189,38 +189,38 @@ export async function resolveConflict(id, choice) {
   if (!['local', 'cloud'].includes(choice)) throw new Error('无效的冲突处理方式')
   const idx = syncState.pendingConflicts.findIndex((c) => c.id === id)
   if (idx < 0) return
-  const c = plain(syncState.pendingConflicts[idx])
-  heldIds.delete(id)
-  syncState.pendingConflicts.splice(idx, 1)
-  try {
-    await db.transaction(
-      'rw',
-      ...SYNCABLE_TABLES.map((table) => db[table]),
-      db.outbox,
-      db.syncMeta,
-      async () => {
-        if (choice === 'local') {
-          await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
-          if (c.localRecord) {
-            await upsertOutbox(c.id, c.type, c.serverRevision, c.localRecord)
-          } else {
-            // 本地删除：以服务端最新 revision 重新入队删除墓碑
-            await upsertOutbox(c.id, c.type, c.serverRevision, null)
-          }
+  const entry = syncState.pendingConflicts[idx]
+  const c = plain(entry)
+  const scope = localAccountScope()
+  await db.transaction(
+    'rw',
+    ...SYNCABLE_TABLES.map((table) => db[table]),
+    db.outbox,
+    db.syncMeta,
+    async () => {
+      if (choice === 'local') {
+        await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
+        if (c.localRecord) {
+          await upsertOutbox(c.id, c.type, c.serverRevision, c.localRecord, true)
         } else {
-          await applyServerRecord(c.id, c.serverRevision, c.serverRecord)
-          const old = await db.outbox.where('recordId').equals(id).first()
-          if (old) await db.outbox.delete(old.id)
+          // 本地删除：以服务端最新 revision 重新入队删除墓碑
+          await upsertOutbox(c.id, c.type, c.serverRevision, null, true)
         }
-        await db.syncMeta.delete(`conflict:${id}`)
-        await db.syncMeta.delete('pullCursor')
-      },
-    )
-  } catch (error) {
-    heldIds.add(id)
-    syncState.pendingConflicts.push(c)
-    throw error
-  }
+      } else {
+        await applyServerRecord(c.id, c.serverRevision, c.serverRecord)
+        const old = await db.outbox.where('recordId').equals(id).first()
+        if (old) await db.outbox.delete(old.id)
+      }
+      await db.syncMeta.delete(`conflict:${id}`)
+      await db.syncMeta.delete('pullCursor')
+    },
+  )
+  // Removing the card is a receipt for the durable local transaction, not a cloud write.
+  if (!scope.isCurrent()) return
+  const current = syncState.pendingConflicts.indexOf(entry)
+  if (current < 0) return
+  heldIds.delete(id)
+  syncState.pendingConflicts.splice(current, 1)
   await reloadStores()
   scheduleSync()
 }
