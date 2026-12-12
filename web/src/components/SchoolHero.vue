@@ -279,7 +279,7 @@ async function selectDreamSchool(key) {
       <div class="hero-inner">
         <template v-if="school">
           <div class="hero-top">
-            <BlobImage class="seal" :src="school.logo" :alt="school.name + '校徽'" />
+            <BlobImage class="seal" :src="school.logo" alt="" />
             <div class="school-meta">
               <button
                 class="school-name"

@@ -152,3 +152,19 @@ it.each([
   await render()
   expect(wrapper.get('.wh-countdown').text()).toContain(`还有 ${days} 天`)
 })
+
+it.each([['njust', []], ['qqu', []], ['csu', []], ['seu', []], ['buaa', []], ['njust', ['logo-only']]])('缺实景的 %s 不把纹章或校徽当成第一张照片', async (key, album_keys) => {
+  schoolApi.list.mockResolvedValue([{key,name:'合成院校',short:'合成',logo_key:'logo-only',album_keys}])
+  await render()
+  expect(wrapper.get('.school-card').text()).toContain('照片待补')
+  await openSheet('合成院校')
+  expect(wrapper.text()).toContain('相册暂无照片')
+  expect(wrapper.find('.campus-photo').exists()).toBe(false)
+  expect(wrapper.find('[aria-label="全屏查看"]').exists()).toBe(false)
+})
+it('原本缺图的学校添加相册后不再标为待补', async () => {
+  schoolApi.list.mockResolvedValue([{key:'njust',name:'合成院校',short:'合成',album_keys:['own-campus']}])
+  await render(); expect(wrapper.find('.pending-badge').exists()).toBe(false)
+  await openSheet('合成院校')
+  expect(wrapper.get('.campus-photo').attributes('src')).toBe('own-campus')
+})
