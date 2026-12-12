@@ -57,6 +57,8 @@ class RegisterInput(Strict):
 
 
 class EmailLoginInput(Strict):
+    # 新客户端显式带上，旧版严格校验的服务端会拒绝而非误走旧版自动建号。
+    registration_mode: Literal["confirm_only"] = "confirm_only"
     email: str = Field(max_length=254)
     code: str = Field(pattern=r"^\d{6}$")
     nickname: str = Field(default="", max_length=40)
@@ -65,6 +67,20 @@ class EmailLoginInput(Strict):
     remember: bool = True
 
     _email = field_validator("email")(email_value)
+
+
+class EmailRegistrationIntent(Strict):
+    email: str = Field(max_length=254)
+    intent_ticket: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+
+    _email = field_validator("email")(email_value)
+
+
+class EmailRegistrationConfirm(EmailRegistrationIntent):
+    confirm_registration: bool = Field(strict=True)
+    accepted_terms: bool = Field(strict=True)
+    document_set_id: str = Field(pattern=r"^[a-f0-9]{64}$")
+    remember: bool = Field(default=True, strict=True)
 
 
 class LoginInput(Strict):

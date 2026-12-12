@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   auth: {
     login: vi.fn(),
     emailLogin: vi.fn(),
+    confirmEmailRegistration: vi.fn(),
     register: vi.fn(),
     phoneLogin: vi.fn(),
     exchangeOAuth: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('../src/sync/engine', () => ({ initSyncForUser: vi.fn() }))
 vi.mock('../src/api', () => ({
   authApi: {
     sendCode: vi.fn(),
+    cancelEmailRegistration: vi.fn(),
     resetPassword: vi.fn(),
     phoneSendCode: vi.fn(),
     oauthAuthorize: vi.fn(),
@@ -204,6 +206,7 @@ it('验证码登录必须手动同意协议，确认后传给原账号接口', a
   await wrapper.get('#auth-agree').setValue(true)
   await submit()
   expect(state.auth.emailLogin).toHaveBeenCalledExactlyOnceWith({
+    registration_mode: 'confirm_only',
     email: 'user@example.com',
     code: '123456',
     accepted_terms: true,
@@ -434,3 +437,67 @@ it.each([true, false, undefined])(
     )
   },
 )
+
+const ticket = 'x'.repeat(43)
+async function pendingRegistration() {
+  publicApi.config.mockResolvedValue({
+    auth_password_only: false,
+    email_code_available: true,
+    registration_open: true,
+    enabled_auth_channels: ['email', 'wechat'],
+  })
+  state.auth.emailLogin.mockRejectedValueOnce(
+    Object.assign(new Error('先确认'), { code: 40973, data: { intent_ticket: ticket } }),
+  )
+  await render()
+  await wrapper.get('#auth-email').setValue('FIRST@example.com')
+  await wrapper.get('#auth-email-code').setValue('123456')
+  await wrapper.get('#auth-agree').setValue(true)
+  await submit()
+  expect(state.replace).not.toHaveBeenCalled()
+  expect(wrapper.get('#auth-agree').element.checked).toBe(false)
+  expect(wrapper.find('#auth-email-code').exists()).toBe(false)
+  expect(wrapper.find('.tp-btn').exists()).toBe(false)
+  expect(wrapper.text()).toContain('不会继承')
+  expect(wrapper.text()).not.toContain(ticket)
+}
+it('验证码通过后仍需单独选择注册和重新同意', async () => {
+  await pendingRegistration()
+  await submit()
+  expect(state.auth.confirmEmailRegistration).not.toHaveBeenCalled()
+  await wrapper.get('#auth-agree').setValue(true)
+  await submit()
+  expect(state.auth.confirmEmailRegistration).toHaveBeenCalledExactlyOnceWith({
+    email: 'first@example.com',
+    intent_ticket: ticket,
+    confirm_registration: true,
+    accepted_terms: true,
+    document_set_id: 'a'.repeat(64),
+    remember: true,
+  })
+  expect(state.replace).toHaveBeenCalledWith('/rooms/1')
+})
+it('取消意向后停留在登录页，清除验证码与勾选', async () => {
+  await pendingRegistration()
+  await click('取消注册，返回登录')
+  expect(authApi.cancelEmailRegistration).toHaveBeenCalledExactlyOnceWith({
+    email: 'first@example.com',
+    intent_ticket: ticket,
+  })
+  expect(wrapper.get('#auth-email-code').element.value).toBe('')
+  expect(wrapper.get('#auth-agree').element.checked).toBe(false)
+  expect(state.auth.confirmEmailRegistration).not.toHaveBeenCalled()
+  expect(state.replace).not.toHaveBeenCalled()
+})
+it.each([40901, 40972, 40974, 40975])('失效/已消费的意向不能继续提交：%i', async (code) => {
+  await pendingRegistration()
+  state.auth.confirmEmailRegistration.mockRejectedValueOnce(
+    Object.assign(new Error('重新验证'), { code }),
+  )
+  await wrapper.get('#auth-agree').setValue(true)
+  await submit()
+  expect(wrapper.get('#auth-email-code').element.value).toBe('')
+  expect(wrapper.get('#auth-agree').element.checked).toBe(false)
+  expect(wrapper.get('[role=alert]').text()).toContain('重新验证')
+  expect(state.replace).not.toHaveBeenCalled()
+})

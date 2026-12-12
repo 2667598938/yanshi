@@ -12,7 +12,7 @@ def h(token):
     return {"Authorization": "Bearer " + token}
 
 
-def test_code_login_auto_register(client):
+def test_code_login_confirm_register(client):
     email = "newbie@test.com"
     assert (
         client.post("/api/v1/auth/email-code", json={"email": email, "scene": "login"}).status_code
@@ -25,6 +25,18 @@ def test_code_login_auto_register(client):
         json={
             "email": email,
             "code": code,
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
+    )
+    assert r.status_code == 409 and r.json()["code"] == 40973
+    assert "set-cookie" not in r.headers
+    r = client.post(
+        "/api/v1/auth/email-registration/confirm",
+        json={
+            "email": email,
+            "intent_ticket": r.json()["data"]["intent_ticket"],
+            "confirm_registration": True,
             "accepted_terms": True,
             "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },

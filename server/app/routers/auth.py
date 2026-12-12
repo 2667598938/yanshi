@@ -1,12 +1,15 @@
+import json
 import logging
 import re
 import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
+from ..database import begin_development_transaction
 from ..deps import audit, clock, decode, get_current_user, get_db
 from ..errors import ApiError, ok
 from ..legal_text import legal_manifest
@@ -15,6 +18,8 @@ from ..schemas.account import (
     ChangePasswordInput,
     EmailCodeInput,
     EmailLoginInput,
+    EmailRegistrationConfirm,
+    EmailRegistrationIntent,
     LoginInput,
     ProfileUpdate,
     RegisterInput,
@@ -238,7 +243,7 @@ def register(body: RegisterInput, request: Request, response: Response, db=Depen
     return ok(result)
 
 
-# ----------------------------- 验证码登录 / 自动注册 -----------------------------
+# ----------------------------- 验证码登录 / 本人确认首次注册 -----------------------------
 
 
 @router.post("/auth/email-login")
@@ -253,40 +258,110 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
     if not verify_code(store, "login-code:" + digest(body.email), body.code):
         raise ApiError(400, 40001, "验证码错误或过期")
 
-    now = clock(request)
-    ua = request.headers.get("user-agent", "")
     user = db.scalar(select(User).where(User.email == body.email, User.status != "deleted"))
-    registered = False
-    if user is None:
-        if not config_get(db, "registration_open", False):
-            raise ApiError(403, 40301, "注册已关闭，请等待开放注册")
-        policy = require_current_policy(body)
-        nickname = body.nickname.strip() or body.email.split("@")[0][:20] or "研友"
-        if len(nickname) < 2:
-            nickname = "研友"
-        from ..services.admission import check_capacity
+    if user is not None:
+        return finish_email_login(body, request, response, db, user, clock(request))
 
-        check_capacity(db, request.app.state.settings)
-        user = User(
-            email=body.email,
-            nickname=nickname,
-            password_hash=hash_password(secrets.token_urlsafe(18)),
-            daily_goal_min=300,
-            # 同上：新用户 exam_date / exam_year 留空，等引导里用户自己设。
-            exam_year=None,
-            exam_date=None,
+    if not config_get(db, "registration_open", False):
+        raise ApiError(403, 40301, "注册已关闭，请等待开放注册")
+    policy = require_current_policy(body)
+    ticket = secrets.token_urlsafe(32)
+    state = {
+        "email_hash": digest(body.email),
+        "policy": policy["document_set_id"],
+        "nickname": body.nickname.strip(),
+    }
+    store.set(intent_key(ticket), json.dumps(state), CODE_TTL)
+    # 非成功响应：旧客户端不得把待登记视为登录成功，更不能切换本地账号。
+    return JSONResponse(
+        status_code=409,
+        headers={"Cache-Control": "private, no-store"},
+        content={
+            "code": 40973,
+            "message": "邮箱已验证，尚未创建账号。请确认是否注册，旧版页面请刷新。",
+            "data": {"intent_ticket": ticket, "expires_in": CODE_TTL},
+        },
+    )
+
+
+def intent_key(ticket):
+    return "email-registration:" + digest(ticket)
+
+
+def locked_intent(body, request, db):
+    begin_development_transaction(db)
+    row, value = request.app.state.transient.locked_value(db, intent_key(body.intent_ticket))
+    state = json.loads(value) if value else None
+    if not state or not secrets.compare_digest(state["email_hash"], digest(body.email)):
+        raise ApiError(409, 40975, "注册确认已失效，请重新获取验证码")
+    return row, state
+
+
+@router.post("/auth/email-registration/cancel")
+def cancel_email_registration(body: EmailRegistrationIntent, request: Request, db=Depends(get_db)):
+    request.app.state.transient.limit("cancel-registration-ip:" + request.client.host, 30, 3600)
+    row, state = locked_intent(body, request, db)
+    if "receipt" in state:
+        raise ApiError(409, 40974, "注册已完成，请用此邮箱登录")
+    db.delete(row)
+    db.commit()
+    return ok({"cancelled": True})
+
+
+@router.post("/auth/email-registration/confirm")
+def confirm_email_registration(
+    body: EmailRegistrationConfirm, request: Request, response: Response, db=Depends(get_db)
+):
+    from ..services.admission import check_capacity
+
+    settings = request.app.state.settings
+    if settings.auth_password_only:
+        raise ApiError(403, 40301, "内测期间仅支持账号密码登录")
+    ensure_email_domain(request, body.email)
+    if not body.confirm_registration:
+        raise ApiError(400, 40001, "请先确认创建新账号")
+    store = request.app.state.transient
+    store.limit("register-ip:" + request.client.host, 10, 3600)
+    row, state = locked_intent(body, request, db)
+    policy = require_current_policy(body)
+    if state["policy"] != policy["document_set_id"]:
+        raise ApiError(409, 40972, "协议已更新，请重新验证邮箱并阅读协议")
+    if "receipt" in state:
+        # 重放只给原回执。不能用同一意向再签发一次会话，也不暴露账号资料。
+        raise ApiError(
+            409, 40974, "注册已完成，请用此邮箱登录", data={"receipt": state["receipt"]}
         )
-        try:
-            db.add(user)
-            db.flush()
-        except IntegrityError:
-            raise ApiError(409, 40901, "该邮箱已注册") from None
-        # 同上：INSERT 时的 None 会被列默认值覆盖，flush 后显式置空才写 NULL。
-        user.exam_date = None
-        user.exam_year = None
+    if not config_get(db, "registration_open", False):
+        raise ApiError(403, 40301, "注册已关闭，请等待开放注册")
+    if db.scalar(select(User.id).where(User.email == body.email)):
+        raise ApiError(409, 40901, "邮箱状态已变化，请返回登录")
+    check_capacity(db, settings)
+    now = clock(request)
+    nickname = state["nickname"] or body.email.split("@")[0][:20]
+    user = User(
+        email=body.email,
+        nickname=nickname if len(nickname) >= 2 else "研友",
+        password_hash=hash_password(secrets.token_urlsafe(18)),
+        daily_goal_min=300,
+    )
+    db.add(user)
+    try:
         db.flush()
-        add_policy_receipts(db, user, policy, now)
-        registered = True
+    except IntegrityError:
+        raise ApiError(409, 40901, "邮箱状态已变化，请返回登录") from None
+    # INSERT 后再置空，避免列默认值把未选择的考试日期写实。
+    user.exam_date = None
+    user.exam_year = None
+    db.flush()
+    add_policy_receipts(db, user, policy, now)
+    state["receipt"] = secrets.token_hex(16)
+    del state["nickname"]
+    store.replace_locked_value(row, json.dumps(state))
+    return finish_email_login(body, request, response, db, user, now, state["receipt"])
+
+
+def finish_email_login(body, request, response, db, user, now, receipt=None):
+    ua = request.headers.get("user-agent", "")
     if user.status in ("banned", "deleted"):
         db.add(
             LoginLog(
@@ -315,12 +390,14 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
         request,
         "auth.email_login",
         user_id=user.id,
-        detail="register" if registered else "login",
+        detail="register receipt_sha256=" + digest(receipt) if receipt else "login",
     )
-    db.commit()
+    response.headers["Cache-Control"] = "private, no-store"
     result = issue_session(request, db, user, response, now, remember=body.remember)
     db.commit()
-    return ok({**result, "registered": registered})
+    if receipt:
+        result["receipt"] = receipt
+    return ok({**result, "registered": bool(receipt)})
 
 
 # ----------------------------- 登录 -----------------------------

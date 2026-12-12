@@ -34,6 +34,34 @@ const registrationOpen = ref(null)
 const qqRegistrationOnly = ref(false)
 const configError = ref(false)
 let alive = true
+// 登录与首次注册是两个动作。短时意向只存当前页面内存，绝不写入 URL 或本地库。
+let registrationIntent = null
+const registrationHeading = ref(null)
+function clearRegistration() {
+  if (!registrationIntent) return
+  registrationIntent = null
+  form.accepted = false
+  form.code = ''
+  mode.value = 'login'
+}
+
+async function cancelRegistration() {
+  if (loading.value || !registrationIntent) return
+  const intent = registrationIntent
+  clearRegistration()
+  loading.value = true
+  error.value = ''
+  info.value = ''
+  try {
+    await authApi.cancelEmailRegistration(intent)
+    info.value = '已取消注册。再次验证请重新获取验证码。'
+  } catch (e) {
+    error.value =
+      e.code === 40974 ? e.message : '已退出确认。若曾提交注册，请重新验证邮箱查看结果。'
+  } finally {
+    loading.value = false
+  }
+}
 const redirectTarget = computed(() =>
   typeof route.query.redirect === 'string' &&
   route.query.redirect.startsWith('/') &&
@@ -188,6 +216,8 @@ function startCountdown() {
 }
 onUnmounted(() => {
   alive = false
+  window.removeEventListener('pagehide', clearRegistration)
+  clearRegistration()
   clearInterval(timer)
 })
 
@@ -239,6 +269,7 @@ async function submit() {
           return
         }
         await auth.emailLogin({
+          registration_mode: 'confirm_only',
           email: form.email.trim().toLowerCase(),
           code: form.code,
           accepted_terms: true,
@@ -248,6 +279,19 @@ async function submit() {
       } else {
         await auth.login(form.email.trim().toLowerCase(), form.password, form.remember)
       }
+    } else if (mode.value === 'confirm') {
+      if (!registrationIntent || !form.accepted || !legal.value?.document_set_id) {
+        error.value = '创建新账号前，请重新阅读并同意协议'
+        return
+      }
+      await auth.confirmEmailRegistration({
+        ...registrationIntent,
+        confirm_registration: true,
+        accepted_terms: true,
+        document_set_id: legal.value.document_set_id,
+        remember: form.remember,
+      })
+      clearRegistration()
     } else if (mode.value === 'register') {
       if (registrationOpen.value !== true) {
         error.value = '注册暂未开放，请等待开放注册'
@@ -287,7 +331,30 @@ async function submit() {
     await initSyncForUser()
     router.replace(redirectTarget.value)
   } catch (e) {
+    if (!alive) return
+    if (
+      isCodeLogin.value &&
+      e.code === 40973 &&
+      registrationOpen.value === true &&
+      /^[A-Za-z0-9_-]{43}$/.test(e.data?.intent_ticket)
+    ) {
+      registrationIntent = {
+        email: form.email.trim().toLowerCase(),
+        intent_ticket: e.data.intent_ticket,
+      }
+      form.code = ''
+      form.accepted = false
+      mode.value = 'confirm'
+      await nextTick()
+      registrationHeading.value?.focus()
+      return
+    }
     error.value = e.message
+    if (
+      mode.value === 'confirm' &&
+      ([40901, 40972, 40974, 40975].includes(e.code) || e.status === 403)
+    )
+      clearRegistration()
     if (e.code === 40972) {
       form.accepted = false
       legal.value = null
@@ -320,6 +387,7 @@ const isPasswordField = computed(
 const showAgree = computed(
   () =>
     mode.value === 'register' ||
+    mode.value === 'confirm' ||
     mode.value === 'phone' ||
     isCodeLogin.value ||
     (mode.value === 'login' &&
@@ -328,18 +396,24 @@ const showAgree = computed(
 const submitLabel = computed(() => {
   if (mode.value === 'login') return isCodeLogin.value ? '验证并登录' : '登录'
   if (mode.value === 'phone') return '验证手机号并登录'
+  if (mode.value === 'confirm') return '确认创建新账号'
   return mode.value === 'register' ? '创建账号' : '重置密码'
 })
 const heading = computed(
   () =>
-    ({ login: '欢迎回来', register: '创建学习账号', forgot: '找回密码', phone: '手机号登录' })[
-      mode.value
-    ],
+    ({
+      login: '欢迎回来',
+      confirm: '要创建新账号吗？',
+      register: '创建学习账号',
+      forgot: '找回密码',
+      phone: '手机号登录',
+    })[mode.value],
 )
 const description = computed(
   () =>
     ({
       login: '登录后继续你的学习计划。',
+      confirm: '邮箱已验证，尚未注册。请在 5 分钟内确认。',
       register: '创建账号，把学习计划和每次进步留下来。',
       forgot: '使用账号邮箱验证身份，设置新的密码。',
       phone: '使用已开通的手机号渠道验证身份。',
@@ -347,7 +421,7 @@ const description = computed(
 )
 const codeLoginHint = computed(() =>
   registrationOpen.value === true
-    ? '未注册邮箱验证后可创建账号。'
+    ? '首次使用需另行确认注册，验证邮箱不会自动建号。'
     : registrationOpen.value === false
       ? '仅限已有账号登录。'
       : '使用已有账号的邮箱接收验证码。',
@@ -419,6 +493,7 @@ async function loadPublicConfig() {
   }
 }
 onMounted(async () => {
+  window.addEventListener('pagehide', clearRegistration)
   void loadLegal()
   await loadPublicConfig()
   if (route.query.oauth_ticket) {
@@ -451,11 +526,15 @@ function usePasswordLogin() {
           </div>
           <div class="auth-card">
             <header class="form-heading">
-              <h1 id="auth-heading">{{ heading }}</h1>
+              <h1 id="auth-heading" ref="registrationHeading" tabindex="-1">{{ heading }}</h1>
               <p>{{ description }}</p>
             </header>
             <p v-if="configLoading" class="admission-note" role="status">正在确认登录方式…</p>
-            <div v-if="registrationOpen === true" class="tabs" aria-label="账号入口">
+            <div
+              v-if="registrationOpen === true && mode !== 'confirm'"
+              class="tabs"
+              aria-label="账号入口"
+            >
               <button
                 type="button"
                 :disabled="loading"
@@ -508,7 +587,13 @@ function usePasswordLogin() {
               </button>
             </div>
             <form v-else class="form" :aria-busy="loading" @submit.prevent="submit">
-              <template v-if="mode !== 'phone'">
+              <template v-if="mode === 'confirm'">
+                <p class="info" role="status">已验证邮箱：{{ form.email }}</p>
+                <p class="admission-note">
+                  新账号不会继承旧账号的学习记录或会员权益。已有账号请取消注册，使用原账号登录。若原登录方式已停用，请先联系管理员核实迁移方式，切勿提供密码或验证码。
+                </p>
+              </template>
+              <template v-else-if="mode !== 'phone'">
                 <label class="field" for="auth-email"
                   ><span>邮箱</span
                   ><input
@@ -714,7 +799,7 @@ function usePasswordLogin() {
               <button v-else-if="showAgree && !legalBusy" type="button" @click="loadLegal">
                 重试读取协议版本
               </button>
-              <label v-if="mode === 'login'" class="remember-row">
+              <label v-if="mode === 'login' || mode === 'confirm'" class="remember-row">
                 <input
                   id="auth-remember"
                   v-model="form.remember"
@@ -724,9 +809,25 @@ function usePasswordLogin() {
                 <span>在此设备保持登录<small>30 天内免登录</small></span>
               </label>
               <p v-if="error" class="error" role="alert">{{ error }}</p>
+              <p v-if="error && qqRegistrationOnly && mode !== 'confirm'" class="login-hint">
+                原账号使用非 QQ
+                邮箱或第三方登录？若无法登录，请先联系管理员核实迁移方式。注册新号不会转移原有资料和权益。
+                <router-link to="/disclaimer?doc=privacy" target="_blank" rel="noopener"
+                  >查看隐私政策与联系方式</router-link
+                >
+              </p>
               <p v-if="info" class="info" role="status">{{ info }}</p>
               <button class="primary-btn" type="submit" :disabled="loading">
                 {{ loading ? '请稍候…' : submitLabel }}<ArrowUpRight v-if="!loading" :size="18" />
+              </button>
+              <button
+                v-if="mode === 'confirm'"
+                type="button"
+                class="forgot-btn"
+                :disabled="loading"
+                @click="cancelRegistration"
+              >
+                <ArrowLeft :size="14" />取消注册，返回登录
               </button>
               <button
                 v-if="mode === 'login' && passwordResetAvailable"
@@ -786,7 +887,10 @@ function usePasswordLogin() {
               </button>
             </div>
 
-            <div v-if="availableProviders.length && mode !== 'forgot'" class="third-party">
+            <div
+              v-if="availableProviders.length && mode !== 'forgot' && mode !== 'confirm'"
+              class="third-party"
+            >
               <div class="tp-divider"><span>快捷登录通道</span></div>
               <div class="tp-buttons">
                 <button

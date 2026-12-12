@@ -96,6 +96,9 @@ export const useAuthStore = defineStore('auth', {
     async emailLogin(payload) {
       return this.authenticate(() => authApi.emailLogin(payload))
     },
+    async confirmEmailRegistration(payload) {
+      return this.authenticate(() => authApi.confirmEmailRegistration(payload))
+    },
     async exchangeOAuth(ticket) {
       return this.authenticate(() => authApi.oauthExchange(ticket))
     },

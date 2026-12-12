@@ -13,7 +13,18 @@ def submit(client, path, email, **body):
     client.app.state.transient.set(scene + "-code:" + digest(email), digest("982712"), 300)
     if scene == "register":
         body.update(nickname="合成会员", password="Synthetic2026")
-    return client.post("/api/v1/auth/" + path, json={"email": email, "code": "982712", **body})
+    result = client.post("/api/v1/auth/" + path, json={"email": email, "code": "982712", **body})
+    if result.status_code == 409 and result.json()["code"] == 40973:
+        return client.post(
+            "/api/v1/auth/email-registration/confirm",
+            json={
+                "email": email,
+                "intent_ticket": result.json()["data"]["intent_ticket"],
+                "confirm_registration": True,
+                **body,
+            },
+        )
+    return result
 
 
 @pytest.mark.parametrize("path", ["register", "email-login"])

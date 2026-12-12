@@ -44,10 +44,7 @@ class PersistentTransientStore:
         )
 
     def _get(self, db, key):
-        row = self._row(db, key)
-        if not row or row.expires_at <= time.time():
-            return None
-        return ai_key.decrypt(self.secret, row.value_cipher, key)
+        return self.locked_value(db, key)[1]
 
     def _set(self, db, key, value, ttl):
         row = self._row(db, key)
@@ -57,6 +54,16 @@ class PersistentTransientStore:
         row.value_cipher = ai_key.encrypt(self.secret, str(value), key)
         row.expires_at = time.time() + ttl
         db.flush()
+
+    def locked_value(self, db, key):
+        """调用方已开启写事务。读取加锁的短期记录，可同事务消费且不重置到期时间。"""
+        row = self._row(db, key)
+        if not row or row.expires_at <= time.time():
+            return None, None
+        return row, ai_key.decrypt(self.secret, row.value_cipher, key)
+
+    def replace_locked_value(self, row, value):
+        row.value_cipher = ai_key.encrypt(self.secret, str(value), row.state_key)
 
     def get(self, key):
         with self.transaction() as db:

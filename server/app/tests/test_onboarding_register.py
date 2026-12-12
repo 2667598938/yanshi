@@ -53,7 +53,7 @@ def test_register_new_user_exam_fields_null(client):
         assert user.exam_year is None
 
 
-def test_email_login_auto_register_exam_fields_null(client):
+def test_email_login_confirm_register_exam_fields_null(client):
     email = "onboard-code@test.com"
     assert (
         client.post("/api/v1/auth/email-code", json={"email": email, "scene": "login"}).status_code
@@ -65,6 +65,18 @@ def test_email_login_auto_register_exam_fields_null(client):
         json={
             "email": email,
             "code": code,
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
+    )
+    assert r.status_code == 409 and r.json()["code"] == 40973
+    assert "set-cookie" not in r.headers
+    r = client.post(
+        "/api/v1/auth/email-registration/confirm",
+        json={
+            "email": email,
+            "intent_ticket": r.json()["data"]["intent_ticket"],
+            "confirm_registration": True,
             "accepted_terms": True,
             "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },

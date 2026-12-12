@@ -23,6 +23,12 @@ export const authApi = {
     http.post('/auth/email-code', { email, scene }, { auth: false }),
   emailLogin: (body) =>
     sessionCookieRequest(() => http.post('/auth/email-login', body, { auth: false })),
+  confirmEmailRegistration: (body) =>
+    sessionCookieRequest(() =>
+      http.post('/auth/email-registration/confirm', body, { auth: false }),
+    ),
+  cancelEmailRegistration: (body) =>
+    http.post('/auth/email-registration/cancel', body, { auth: false }),
   oauthAuthorize: (provider, accepted = false) =>
     http.get(`/auth/oauth/${provider}/authorize`, {
       auth: false,
