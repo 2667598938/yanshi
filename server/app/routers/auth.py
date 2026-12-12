@@ -9,7 +9,8 @@ from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, clock, decode, get_current_user, get_db
 from ..errors import ApiError, ok
-from ..models import Invite, LoginLog, RefreshToken, User
+from ..legal_text import legal_manifest
+from ..models import Invite, LoginLog, RefreshToken, RegistrationConsent, User
 from ..schemas.account import (
     ChangePasswordInput,
     EmailCodeInput,
@@ -118,14 +119,38 @@ def email_code(body: EmailCodeInput, request: Request, background: BackgroundTas
 # ----------------------------- 注册 -----------------------------
 
 
+def require_current_policy(body):
+    if not body.accepted_terms:
+        raise ApiError(400, 40001, "请先同意用户协议与隐私政策")
+    policy = legal_manifest()
+    if body.document_set_id != policy["document_set_id"]:
+        raise ApiError(
+            409, 40972, "协议版本未确认或已更新，请重新阅读后勾选；如验证码已用，请重新获取"
+        )
+    return policy
+
+
+def add_policy_receipts(db, user, policy, now):
+    for key, doc in policy["documents"].items():
+        db.add(
+            RegistrationConsent(
+                user_id=user.id,
+                document_key=key,
+                document_version=doc["version"],
+                content_sha256=doc["sha256"],
+                document_set_id=policy["document_set_id"],
+                accepted_at=now,
+            )
+        )
+
+
 @router.post("/auth/register")
 def register(body: RegisterInput, request: Request, response: Response, db=Depends(get_db)):
     if request.app.state.settings.auth_password_only:
         raise ApiError(403, 40301, "内测期间请等待开放注册")
     if not config_get(db, "registration_open", False):
         raise ApiError(403, 40301, "注册已关闭，请等待开放注册")
-    if not body.accepted_terms:
-        raise ApiError(400, 40001, "请先同意用户协议与隐私政策")
+    policy = require_current_policy(body)
     ensure_email_domain(request, body.email)
 
     store = request.app.state.transient
@@ -174,6 +199,7 @@ def register(body: RegisterInput, request: Request, response: Response, db=Depen
     user.exam_date = None
     user.exam_year = None
     db.flush()
+    add_policy_receipts(db, user, policy, now)
     if invite:
         claimed = db.execute(
             update(Invite)
@@ -227,8 +253,7 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
     if user is None:
         if not config_get(db, "registration_open", False):
             raise ApiError(403, 40301, "注册已关闭，请等待开放注册")
-        if not body.accepted_terms:
-            raise ApiError(400, 40001, "请先同意用户协议与隐私政策")
+        policy = require_current_policy(body)
         nickname = body.nickname.strip() or body.email.split("@")[0][:20] or "研友"
         if len(nickname) < 2:
             nickname = "研友"
@@ -253,6 +278,7 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
         user.exam_date = None
         user.exam_year = None
         db.flush()
+        add_policy_receipts(db, user, policy, now)
         registered = True
     if user.status in ("banned", "deleted"):
         db.add(

@@ -50,6 +50,7 @@ class RegisterInput(Strict):
     nickname: str = Field(min_length=2, max_length=40)
     invite_code: str = Field(default="", max_length=32)
     accepted_terms: bool = False
+    document_set_id: str = Field(default="", max_length=64)
 
     _email = field_validator("email")(email_value)
     _password = field_validator("password")(password_value)
@@ -60,6 +61,7 @@ class EmailLoginInput(Strict):
     code: str = Field(pattern=r"^\d{6}$")
     nickname: str = Field(default="", max_length=40)
     accepted_terms: bool = False
+    document_set_id: str = Field(default="", max_length=64)
     remember: bool = True
 
     _email = field_validator("email")(email_value)

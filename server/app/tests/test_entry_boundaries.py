@@ -50,6 +50,7 @@ def test_closed_registration_rejects_even_valid_invite(client):
             "nickname": "待注册同学",
             "invite_code": invite,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert response.status_code == 403

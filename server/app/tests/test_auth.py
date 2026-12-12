@@ -46,6 +46,7 @@ def test_full_register_login_refresh_flow(client):
             "nickname": "研友一号",
             "invite_code": invite,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert resp.status_code == 200, resp.text
@@ -97,6 +98,7 @@ def test_full_register_login_refresh_flow(client):
             "nickname": "研友二号",
             "invite_code": invite,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert resp.status_code == 400
@@ -130,7 +132,12 @@ def test_registration_does_not_reveal_existing_email_before_code_verification(cl
     existing_code = read_latest_code(client.app.state.settings.mail_directory)
 
     endpoint = "/api/v1/auth/register"
-    payload = {"password": "Friend2028", "nickname": "测试账号", "accepted_terms": True}
+    payload = {
+        "password": "Friend2028",
+        "nickname": "测试账号",
+        "accepted_terms": True,
+        "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+    }
     rejected = []
     for email, code in ((new_email, new_code), (ADMIN["email"], existing_code)):
         wrong_code = "000001" if code == "000000" else "000000"
@@ -287,6 +294,7 @@ def test_email_code_five_minutes_and_attempt_limit(client):
                 "password": "Friend2028",
                 "nickname": "验证码测试",
                 "accepted_terms": True,
+                "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
             },
         )
         assert r.status_code == 400
@@ -298,6 +306,7 @@ def test_email_code_five_minutes_and_attempt_limit(client):
             "password": "Friend2028",
             "nickname": "验证码测试",
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert r.status_code == 400

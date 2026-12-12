@@ -301,6 +301,7 @@ def test_user_isolation(client):
             "nickname": "研友",
             "invite_code": invite,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     ).json()["data"]
     fh = {"Authorization": "Bearer " + reg["access_token"]}

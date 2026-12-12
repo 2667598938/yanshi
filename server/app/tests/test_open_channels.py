@@ -196,6 +196,7 @@ def test_account_capacity_is_independent_from_room_and_diagnostics_redacted(clie
             "password": "Friend2028",
             "code": "728593",
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert denied.status_code == 403 and "名额" in denied.json()["message"]

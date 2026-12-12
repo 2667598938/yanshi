@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from ..deps import get_db
 from ..errors import ok
-from ..legal_text import DISCLAIMER, LEGAL_VERSION, PRIVACY, TERMS
+from ..legal_text import legal_manifest
 from ..models import Announcement, Config
 from ..serializers import iso
 
@@ -47,9 +47,7 @@ def public_config(request: Request, db=Depends(get_db)):
 
 @router.get("/legal")
 def legal():
-    return ok(
-        {"version": LEGAL_VERSION, "terms": TERMS, "privacy": PRIVACY, "disclaimer": DISCLAIMER}
-    )
+    return ok(legal_manifest())
 
 
 @router.get("/announcements")

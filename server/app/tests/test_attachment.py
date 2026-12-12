@@ -33,6 +33,7 @@ def register_friend(client, headers, email, name):
             "nickname": name,
             "invite_code": invite,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert r.status_code == 200, r.text

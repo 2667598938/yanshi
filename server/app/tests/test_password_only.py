@@ -30,7 +30,12 @@ def test_beta_blocks_all_other_login_paths_even_existing_codes(client):
         ("/auth/email-code", {"email": "new@test.com", "scene": "register"}),
         (
             "/auth/email-login",
-            {"email": "admin@test.com", "code": "123456", "accepted_terms": True},
+            {
+                "email": "admin@test.com",
+                "code": "123456",
+                "accepted_terms": True,
+                "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+            },
         ),
         (
             "/auth/register",
@@ -40,6 +45,7 @@ def test_beta_blocks_all_other_login_paths_even_existing_codes(client):
                 "nickname": "新同学",
                 "code": "123456",
                 "accepted_terms": True,
+                "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
             },
         ),
         ("/auth/phone/send-code", {"phone": "13800138000"}),
@@ -112,6 +118,7 @@ def test_qq_email_registration_password_and_code_login(client):
             "nickname": "QQ新同学",
             "code": code,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert registered.status_code == 200, registered.text
@@ -127,7 +134,12 @@ def test_qq_email_registration_password_and_code_login(client):
     code = read_latest_code(settings.mail_directory)
     code_login = client.post(
         "/api/v1/auth/email-login",
-        json={"email": "qq-code@qq.com", "code": code, "accepted_terms": True},
+        json={
+            "email": "qq-code@qq.com",
+            "code": code,
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
     )
     assert code_login.status_code == 200, code_login.text
     assert code_login.json()["data"]["user"]["email"] == "qq-code@qq.com"

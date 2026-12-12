@@ -30,6 +30,7 @@ def register_friend(client, admin_headers, email, name, password="Friend2028"):
             "nickname": name,
             "invite_code": invite,
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert r.status_code == 200, r.text
@@ -262,6 +263,7 @@ def test_account_limit_is_separate_from_room_membership(client):
             "password": "Member2028",
             "code": "661211",
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert r.status_code == 403 and "名额" in r.json()["message"]

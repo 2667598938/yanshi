@@ -56,6 +56,7 @@ def test_stage_auth_direct_routes(client):
         "password": "SampleFixture7",
         "code": "728593",
         "accepted_terms": True,
+        "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
     }
     assert client.post("/api/v1/auth/register", json=register).status_code == 200
     assert login(client, email, "SampleFixture7")["access_token"]

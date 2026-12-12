@@ -12,6 +12,7 @@ from .commerce import (
     CommerceRefund,
 )
 from .community import Comment, Inspiration, Post
+from .consent import RegistrationConsent
 from .content import Resource, ResourceFavorite, ResourceLike
 from .group import StudyGroup, StudyGroupMember, TimeNode
 from .help import (
@@ -118,6 +119,7 @@ __all__ = [
     "QuickTaskSlot",
     "Redemption",
     "RefreshToken",
+    "RegistrationConsent",
     "Resource",
     "ResourceFavorite",
     "ResourceLike",

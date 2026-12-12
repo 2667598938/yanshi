@@ -21,7 +21,13 @@ def test_code_login_auto_register(client):
     code = read_latest_code(client.app.state.settings.mail_directory)
 
     r = client.post(
-        "/api/v1/auth/email-login", json={"email": email, "code": code, "accepted_terms": True}
+        "/api/v1/auth/email-login",
+        json={
+            "email": email,
+            "code": code,
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
     )
     assert r.status_code == 200, r.text
     data = r.json()["data"]
@@ -40,7 +46,12 @@ def test_code_login_auto_register(client):
     code2 = read_latest_code(client.app.state.settings.mail_directory)
     again = client.post(
         "/api/v1/auth/email-login",
-        json={"email": admin_email, "code": code2, "accepted_terms": True},
+        json={
+            "email": admin_email,
+            "code": code2,
+            "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
+        },
     )
     assert again.status_code == 200, again.text
     assert again.json()["data"]["registered"] is False
@@ -58,6 +69,7 @@ def test_register_without_invite_and_profile(client):
             "password": "Friend2028",
             "nickname": "自由注册",
             "accepted_terms": True,
+            "document_set_id": client.get("/api/v1/legal").json()["data"]["document_set_id"],
         },
     )
     assert r.status_code == 200, r.text
