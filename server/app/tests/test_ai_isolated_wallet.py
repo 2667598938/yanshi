@@ -890,11 +890,13 @@ def test_wallet_replays_sanitized_provider_failure_without_debit(wallet, monkeyp
 
 @pytest.mark.parametrize("identity", ["another-vendor-model", None])
 def test_wallet_unverified_model_never_delivers_or_debits(wallet, upstream, identity):
-    client, admin, _, _, _, _, _ = wallet
+    client, admin, member, _, _, _, _ = wallet
     grant(wallet, 500)
     upstream[2]["reply_model"] = identity
     first = events(send(wallet, "identity"))
     assert [e["type"] for e in first] == ["status", "error"]
+    stored = data(client.get(f"{AI}/conversations/{first[0]['conversation_id']}", headers=member))
+    assert [m["content"] for m in stored["messages"] if m["role"] == "assistant"] == [""]
     receipt = first[-1]["receipt"]
     assert receipt["reason"] == "model_unverified" and receipt["usage_verification"] == "pending"
     assert receipt["debited_units"] == 0 and receipt["served_model"] == identity
