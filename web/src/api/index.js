@@ -301,6 +301,7 @@ export const adminSegmentApi = {
 
 export const adminCockpitApi = {
   get: () => http.get('/admin/cockpit'),
+  reports: (after = 0) => http.get('/admin/post-reports', { query: { after } }),
 }
 
 export const adminNoticeApi = {
@@ -395,6 +396,7 @@ export const resourceApi = {
 }
 
 export const postApi = {
+  report: (id, reason) => http.post('/posts/' + id + '/reports', { reason }),
   mirror: (afterId = 0) => http.get('/posts/mirror', { query: { after_id: afterId } }),
   update: (id, content, revision) =>
     http.put(`/posts/${id}`, { content, expected_revision: revision }),

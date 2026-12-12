@@ -37,6 +37,7 @@ from ..models import (
     SupportTicket,
     User,
 )
+from ..models.community import PostReport
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..schemas.account import (
     AdminMemberUpdate,
@@ -294,7 +295,8 @@ def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
                 select(func.count(Resource.id)).where(
                     Resource.deleted_at.is_(None), Resource.review_status == "pending"
                 )
-            ) or 0,
+            )
+            or 0,
             "ai_requests_today": int(ai_requests),
             "ai_tokens_today": int(ai_tokens),
             "room_member_count": room_member_count,
@@ -316,7 +318,7 @@ def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
 
 # ---------------------------------------------------------------- 运营驾驶舱
 @router.get("/cockpit")
-def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
+def cockpit(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
     now = utcnow()
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     month = now - timedelta(days=30)
@@ -526,6 +528,13 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
                     "draft": int(notices_draft),
                     "published": int(notices_published),
                 },
+                **(
+                    {"post_reports": db.scalar(select(func.count(PostReport.id))) or 0}
+                    if {"post", "post_report_intake"}.issubset(
+                        request.app.state.settings.enabled_features
+                    )
+                    else {}
+                ),
                 "help": {
                     "articles": int(help_articles),
                     "draft": int(help_draft),

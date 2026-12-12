@@ -12,12 +12,14 @@ import {
   RefreshCw,
   Wallet,
 } from 'lucide-vue-next'
+import PendingPostReports from '../components/PendingPostReports.vue'
 import { adminCockpitApi } from '../api'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
 const { toast } = useToast()
 const data = ref(null)
+const reportsOpen = ref(false)
 const loading = ref(true)
 
 const STATUS = {
@@ -116,6 +118,7 @@ onMounted(load)
       <div v-if="loading" class="empty">读取中…</div>
       <template v-else-if="data">
         <section class="queues">
+          <button v-if="data.queues.post_reports != null" class="queue" :aria-expanded="reportsOpen" @click="reportsOpen = !reportsOpen"><ClipboardList :size="20" /><div><strong>{{ data.queues.post_reports }}</strong><span>动态举报待审</span></div></button>
           <button class="queue urgent" @click="router.push('/admin/manual-orders')">
             <Wallet :size="20" />
             <div>
@@ -169,6 +172,7 @@ onMounted(load)
           </button>
         </section>
 
+        <PendingPostReports v-if="data.queues.post_reports != null && reportsOpen" />
         <section class="money card">
           <div class="card-head">
             <Wallet :size="18" /><strong>人工实收</strong><span>不含赠送与在线支付</span>

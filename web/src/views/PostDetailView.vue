@@ -6,6 +6,7 @@ import { postApi } from '../api'
 import { queuePostEdit, queuePostDelete, cachedPosts } from '../sync/community'
 import { scheduleSync } from '../sync/engine'
 import { fmtShort } from '../utils/time'
+import PostReportAction from '../components/PostReportAction.vue'
 import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
 import { askConfirm, askInput } from '../composables/useConfirm'
@@ -55,7 +56,7 @@ async function load() {
   } catch (e) {
     const cached = !e.status ? (await cachedPosts()).find((p) => p.id === id.value) : null
     if (cached) {
-      post.value = cached
+      post.value = { ...cached, report_intake: null }
       toast('离线中，显示本机帖子')
     } else {
       toast(e.message)
@@ -155,6 +156,7 @@ function startEditing() {
             </div>
           </div>
           <div class="p-content">{{ post.content }}</div>
+          <PostReportAction v-if="!post.mine && post.report_intake" :key="post.id" :post-id="post.id" :intake="post.report_intake" />
           <div v-if="post.pending" class="p-time">本机修改待同步</div>
           <button
             v-if="post.mine && !editing"
