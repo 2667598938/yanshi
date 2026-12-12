@@ -244,7 +244,7 @@ export const adminHelpApi = {
   categories: () => http.get('/admin/help/categories'),
   createCategory: (body) => http.post('/admin/help/categories', body),
   patchCategory: (id, body) => http.patch(`/admin/help/categories/${id}`, body),
-  articles: () => http.get('/admin/help/articles'),
+  articles: (query = {}) => http.get('/admin/help/articles', { query }),
   article: (id) => http.get(`/admin/help/articles/${id}`),
   createArticle: (body) => http.post('/admin/help/articles', body),
   patchArticle: (id, body) => http.patch(`/admin/help/articles/${id}`, body),
