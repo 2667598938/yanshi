@@ -13,6 +13,8 @@ const categories = ref([])
 const articles = ref([])
 const article = ref(null)
 const loading = ref(true)
+const searchFailed = ref(false)
+let searchVersion = 0
 const q = ref('')
 const category = ref('')
 const feedbackBusy = ref(false)
@@ -29,16 +31,20 @@ async function loadCategories() {
   categories.value = await helpApi.categories()
 }
 async function search() {
+  const version = ++searchVersion
+  article.value = null
+  searchFailed.value = false
   loading.value = true
   try {
-    articles.value = await helpApi.articles({
+    const rows = await helpApi.articles({
       category: category.value,
       q: q.value.trim(),
     })
-  } catch (e) {
-    toast(e.message)
+    if (version === searchVersion) articles.value = rows
+  } catch {
+    if (version === searchVersion) searchFailed.value = true
   } finally {
-    loading.value = false
+    if (version === searchVersion) loading.value = false
   }
 }
 async function open(slug) {
@@ -78,7 +84,7 @@ onMounted(async () => {
 <template>
   <div class="ub-r2">
     <div class="nav">
-      <button class="icon" @click="router.push('/support')"><ArrowLeft :size="20" /></button>
+      <button class="icon" aria-label="返回客服中心" @click="router.push('/support')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">帮助中心</div>
       <span class="icon-placeholder" />
     </div>
@@ -94,6 +100,7 @@ onMounted(async () => {
         <Search :size="17" />
         <input
           v-model="q"
+          aria-label="搜索帮助文章"
           placeholder="搜索问题，例如：人工订单、Token、退款"
           @keyup.enter="search"
         />
@@ -146,7 +153,7 @@ onMounted(async () => {
       </div>
 
       <template v-else>
-        <div v-if="!q && featured.length" class="featured">
+        <div v-if="!loading && !searchFailed && !q && featured.length" class="featured">
           <h3>常见问题</h3>
           <button
             v-for="item in featured"
@@ -159,8 +166,12 @@ onMounted(async () => {
           </button>
         </div>
         <div v-if="loading" class="empty">读取中…</div>
+        <div v-else-if="searchFailed" class="empty" role="alert">
+          帮助文章暂时无法读取。<button class="link" @click="search">重试搜索</button>
+        </div>
         <div v-else-if="!articles.length" class="empty">
-          没有找到相关文章，可以换个关键词或提交工单。
+          没有找到相关文章，可以换个关键词。
+          <button class="link" @click="router.push('/support')">前往客服工单</button>
         </div>
         <div v-else class="list">
           <button v-for="item in articles" :key="item.id" class="row" @click="open(item.slug)">
