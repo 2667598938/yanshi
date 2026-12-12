@@ -106,9 +106,6 @@ const onboardingHint = computed(() => onboardingEntryHint(auth.user))
 const showOnboardingEntry = computed(() => shouldShowOnboardingEntry(auth.user))
 const uploading = ref(false)
 const fileInput = ref(null)
-const showLegal = ref(false)
-const legal = ref(null)
-const legalTab = ref('terms')
 const syncing = ref(false)
 const lastSyncAt = ref(0)
 const backupInput = ref(null)
@@ -340,16 +337,8 @@ async function switchAccount() {
     await logout()
 }
 
-async function openLegal(tab) {
-  legalTab.value = tab
-  if (!legal.value) {
-    try {
-      legal.value = await publicApi.legal()
-    } catch {
-      legal.value = { terms: '加载失败', privacy: '加载失败' }
-    }
-  }
-  showLegal.value = true
+function openLegal(doc) {
+  router.push({ path: '/disclaimer', query: { doc } })
 }
 
 async function exportBackup() {
@@ -973,26 +962,7 @@ function closeAndManageSchools() {
       </div>
     </div>
 
-    <!-- 协议 -->
-    <div v-if="showLegal" class="modal-mask" @click.self="showLegal = false">
-      <div class="modal">
-        <div class="modal-head">
-          <h3>
-            {{
-              legalTab === 'terms' ? '用户协议' : legalTab === 'privacy' ? '隐私政策' : '免责声明'
-            }}
-          </h3>
-          <button @click="showLegal = false">关闭</button>
-        </div>
-        <pre class="modal-body">{{
-          legalTab === 'terms'
-            ? legal?.terms
-            : legalTab === 'privacy'
-              ? legal?.privacy
-              : legal?.disclaimer
-        }}</pre>
-      </div>
-    </div>
+
   </div>
 </template>
 

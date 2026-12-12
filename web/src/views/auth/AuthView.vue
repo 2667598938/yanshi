@@ -763,6 +763,7 @@ function usePasswordLogin() {
             <p v-if="passwordOnly && !configLoading && !configError" class="admission-note">
               内测期间仅支持账号密码登录。
             </p>
+            <div class="agree"><router-link to="/disclaimer?doc=terms" target="_blank" rel="noopener">在新页查阅协议与版本</router-link></div>
             <div v-if="passwordOnly" class="agree">
               <button type="button" class="legal-link" @click="openLegal('terms')">用户协议</button
               ><button type="button" class="legal-link" @click="openLegal('privacy')">
