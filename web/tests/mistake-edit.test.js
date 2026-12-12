@@ -14,9 +14,9 @@ import { enqueueRecord } from '../src/sync/engine'
 import { readFileSync } from 'node:fs'
 import { todayKey, mdWeekLabel } from '../src/utils/date'
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), toast: vi.fn(), query: {} }))
+const mocks = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), toast: vi.fn(), query: {} }))
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: mocks.push, back: vi.fn() }),
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace, back: vi.fn() }),
   useRoute: () => ({ query: mocks.query }),
 }))
 vi.mock('../src/api', () => ({
@@ -79,7 +79,7 @@ it('点击收录保存文字内容与标签，不等待网络上传', async () =
     .find((button) => button.text() === '真题')
     .trigger('click')
   await saveButton().trigger('click')
-  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
+  await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/mistakes'))
   const [saved] = await db.mistakes.toArray()
   expect(saved).toMatchObject({ content: '纯文字错题001', tags: ['真题'] })
   expect(saved.images).toHaveLength(0)
@@ -105,7 +105,7 @@ it('保存中禁用按钮且重复点击只写一次', async () => {
   expect(add).toHaveBeenCalledTimes(1)
   complete({ id: 'once' })
   await flushPromises()
-  expect(mocks.push).toHaveBeenCalledTimes(1)
+  expect(mocks.replace).toHaveBeenCalledTimes(1)
 })
 
 it('保存报错后明确提示、保留输入并允许重试', async () => {
@@ -119,10 +119,10 @@ it('保存报错后明确提示、保留输入并允许重试', async () => {
   expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('保存失败'))
   expect(contentInput().element.value).toBe('失败后仍保留')
   expect(saveButton().attributes('disabled')).toBeUndefined()
-  expect(mocks.push).not.toHaveBeenCalled()
+  expect(mocks.replace).not.toHaveBeenCalled()
   add.mockRestore()
   await saveButton().trigger('click')
-  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
+  await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/mistakes'))
   expect(await db.mistakes.count()).toBe(1)
 })
 
@@ -146,7 +146,7 @@ it('编辑保存修改原记录，保留原图片 key，不可再传新图', asy
   await contentInput().setValue('修改后的错题')
   expect(saveButton().text()).toContain('保存修改')
   await saveButton().trigger('click')
-  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
+  await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/mistakes'))
   const saved = await db.mistakes.get(row.id)
   expect(saved.content).toBe('修改后的错题')
   expect(saved.images).toEqual(['mistake/existing-key'])
@@ -197,11 +197,11 @@ it.each([
   expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe('解析')
   expect(await db.mistakes.count()).toBe(0)
   expect(enqueueRecord).not.toHaveBeenCalled()
-  expect(mocks.push).not.toHaveBeenCalled()
+  expect(mocks.replace).not.toHaveBeenCalled()
 
   await math.trigger('click')
   await saveButton().trigger('click')
-  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
+  await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/mistakes'))
   const [saved] = await db.mistakes.toArray()
   expect(saved).toMatchObject({
     subjectId: 'math',
@@ -229,7 +229,7 @@ it('无活动科目时，预填草稿必须明确选择其他／未分类', asyn
   expect(other.classes()).not.toContain('active')
   await other.trigger('click')
   await saveButton().trigger('click')
-  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
+  await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/mistakes'))
   const [saved] = await db.mistakes.toArray()
   expect(saved).toMatchObject({ subjectId: 'other', content: '尚未分类的题干' })
   expect(enqueueRecord).toHaveBeenCalledTimes(1)
@@ -256,7 +256,7 @@ it('所属科目是色点胶囊：无裸 select，点胶囊切科目并随保存
   expect(pills[1].find('.dot').element.style.background).toMatch(/fff|255, 255, 255/)
   await contentInput().setValue('英语错题科目切换')
   await saveButton().trigger('click')
-  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
+  await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/mistakes'))
   const [saved] = await db.mistakes.toArray()
   expect(saved.subjectId).toBe('english')
 })

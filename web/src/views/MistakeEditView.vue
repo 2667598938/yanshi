@@ -170,7 +170,8 @@ async function save() {
       await mistakes.add(payload)
       toast(`已收录，将在 ${intervalLabel(REVIEW_INTERVALS[0])}后提醒复习`)
     }
-    await router.push('/mistakes')
+    // A saved form is no longer a draft. Back should return to the study activity.
+    await router.replace('/mistakes')
   } catch (error) {
     console.error('错题保存失败', error)
     toast('保存失败，请重试；填写的内容仍保留在当前页')
