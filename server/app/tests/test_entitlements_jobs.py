@@ -198,3 +198,37 @@ def test_rejection_requires_reason_and_concurrent_review_only_once(client):
             )
         )
     assert sorted(results) == [200, 400]
+
+
+def test_each_job_lease_starts_at_claim_not_batch_scan(client, monkeypatch):
+    """An overlapping routine maintenance tick must leave a newly claimed job alone."""
+    from app.services import maintenance
+
+    _, member, _ = setup_user(client)
+    factory, settings = client.app.state.session_factory, client.app.state.settings
+    clock = [utcnow()]
+    with factory() as db:
+        user = db.get(User, member["id"])
+        for n in range(2):
+            create_message(db, user, "system", f"fixture-{n}", "", email=True, settings=settings)
+        db.commit()
+    clock[0] += timedelta(seconds=1)
+    monkeypatch.setattr(maintenance, "utcnow", lambda: clock[0])
+    calls = []
+
+    def local_sink(*unused):
+        calls.append(None)
+        if len(calls) == 1:
+            clock[0] += timedelta(minutes=4)
+        elif len(calls) == 2:
+            with factory() as db:
+                active = db.scalar(select(EmailJob).where(EmailJob.status == "sending"))
+                assert active.sent_at is None
+            maintenance.deliver_email_jobs(factory, settings)
+
+    monkeypatch.setattr(maintenance, "deliver", local_sink)
+    maintenance.deliver_email_jobs(factory, settings)
+    with factory() as db:
+        jobs = db.scalars(select(EmailJob).order_by(EmailJob.id)).all()
+        assert [(job.status, job.attempts) for job in jobs] == [("sent", 1), ("sent", 1)]
+    assert len(calls) == 2
