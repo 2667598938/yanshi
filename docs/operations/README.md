@@ -2,6 +2,8 @@
 
 [返回文档导航](../README.md) · [定位代码](../development/modules.md) · [阿里云部署与恢复](../../deploy/aliyun/README.md)
 
+先查[后台开发与运营手册](admin-development-operations-handbook.md)，从 16 个后台页面定位操作说明、服务端代码和待验权限。按业务查阅时使用以下分类。
+
 ## 交易与权益
 
 | 任务 | 说明 |

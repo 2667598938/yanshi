@@ -16,10 +16,10 @@
     "target_branch": "chore/yanshi-repository-organization-20261212",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "code_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "current_action": "按整理分支的实际候选复核链接、归档与分支盘点，等待独立审查。",
+    "current_action": "复核 #235 最新候选的分支明细、迁移分叉、后台手册与故障回放，待独立审查。",
     "next_task_id": null,
-    "next_action": "按 docs/development/next.md 复查 #234 和 #197，核对授权与主线后再领取。",
-    "current_pr": null
+    "next_action": "按 docs/development/next.md 先处理旧券和学习记录。合入第二条迁移前核对 #230 与 #231 的单头升级。",
+    "current_pr": 235
   },
   "branch_evidence": {
     "observed_heads": {
@@ -100,7 +100,7 @@
       "depends_on": [],
       "target_branch": "chore/yanshi-repository-organization-20261212",
       "base_branch": "main",
-      "pr": null,
+      "pr": 235,
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "status": "review",
@@ -117,7 +117,7 @@
         "tools/check_docs.py",
         "tools/test_codex_docs.py"
       ],
-      "next_action": "按整理分支的实际候选复核链接、归档与分支盘点，等待独立审查。"
+      "next_action": "从 #235 获取最新候选 SHA 与 CI，核实迁移和冲突清单，独立审查按最新 SHA 记录。"
     },
     {
       "id": "4C-GOV-001",

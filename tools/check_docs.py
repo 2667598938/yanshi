@@ -18,7 +18,7 @@ PACKAGE_INDEXES = {
     f"{BASELINE}/review-archives/v2.7.15/README.md",
     f"{BASELINE}/spec/104-f3-v2.7.7-review.md",
 }
-SECTIONS = ("docs/operations", "docs/product", "docs/history")
+SECTIONS = ("docs/development", "docs/operations", "docs/product", "docs/history")
 LINK = re.compile(r'\]\(\s*(?:<([^>\n]+)>|((?:[^()\s]|\([^()\n]*\))+))(?:\s+["\'][^"\']*["\'])?\s*\)')
 INLINE = re.compile(r"(`+).*?\1")
 
@@ -65,7 +65,10 @@ def check(files: set[str], documents: dict[str, str]):
         errors.append(f"{ARCHIVE_INDEX}: missing original package link to {target}")
     for folder in SECTIONS:
         index = f"{folder}/README.md"
-        pages = {p for p in documents if posixpath.dirname(p) == folder}
+        pages = {
+            path for path in files
+            if posixpath.dirname(path) == folder and path.lower().endswith((".md", ".csv"))
+        }
         for page in sorted(pages - {index} - outbound.get(index, set())):
             errors.append(f"{index}: missing entry for {page}")
     return errors, count, len(remapped)

@@ -20,8 +20,8 @@ git rev-parse HEAD
 | 目录 | 命令 | 检查内容 |
 | --- | --- | --- |
 | 根目录 | `python tools/codex_queue.py --owner codex-current` | 当前串行任务与依赖 |
-| 根目录 | `python tools/check_docs.py` | 已跟踪 Markdown 的本地行内文件链接、分组索引、归档链接对照 |
-| 根目录 | `python -m unittest discover -s tools -p "test_*.py"` | 仓库工具测试 |
+| 根目录 | `python tools/check_docs.py` | 已跟踪 Markdown 的本地行内文件链接、分组索引、CSV 入口与归档链接对照 |
+| 根目录 | `python -m unittest discover -s tools -p "test_*.py"` | 仓库工具测试，含分支、PR 文件与冲突统计的一致性 |
 | `server/` | `python -m alembic upgrade head`，再运行 `python -m alembic check` | 仅在独立测试库验证迁移与模型一致性 |
 | `server/` | `python -m pytest -q` | 后端测试 |
 | `web/` | `npm test`，再运行 `npm run build` | Node 测试、Vitest 和生产构建 |
@@ -30,6 +30,8 @@ git rev-parse HEAD
 改动模型时附迁移，验证旧库升级与回退。修复问题时先补复现用例，新增行为附正常与异常路径。格式检查沿用后端 `ruff format --check .`、`ruff check .` 与前端 `npm run format:check`。避免与目标无关的全仓格式化。实际 CI 范围见[工作流](.github/workflows/ci.yml)。
 
 新建文档按[目录说明](docs/README.md)归类，并先暂存新增和改名文件。检查器按 Git 路径区分大小写，不请求外站，不校验页内锚点。原件摘要和存档材料保持原样。
+
+处理旧分支时先看[开发导航](docs/development/README.md)。按日期保存的清单用于回溯当时的主线和候选，后续合并前再取真实提交和共同祖先。多条数据库迁移即使文件名不同，也要在同一候选上核对 `python -m alembic heads` 与升级目标。
 
 ## 交付
 

@@ -1,6 +1,8 @@
 # 2026-12-12 仓库盘点
 
-[接下来怎么开发](next.md) · [分支明细 CSV](branches-2026-12-12.csv) · [模块地图](modules.md)
+[开发导航](README.md) · [开发顺序](next.md) · [分支明细 CSV](branches-2026-12-12.csv) · [逐文件 CSV](pr-paths-2026-12-12.csv)
+
+本次补查见 [34 个待复核分支](review-2026-12-12.md)、[全站改版与 AI 集成检查](integration-2026-12-12.md)和 [Unbound 历史资料](../history/unbound.md)。下方统计仍对应整理分支建立前的固定版本。
 
 盘点固定在整理分支建立前的 [main · 89aee4c7](https://github.com/2667598938/yanshi/commit/89aee4c75d0fcfc61aec987359e27d28b3112d67)。[PR #229](https://github.com/2667598938/yanshi/pull/229) 已合入。该提交的前端、后端、容器、队列检查及镜像构建通过，部署作业跳过。服务器运行版本需另查。
 
@@ -67,5 +69,5 @@
 - #206–#227 是一条连续的 22 个草稿 PR 链。缺位路径均在 `docs/unbound/`。#228 的 65 个变更路径中有 43 个内容一致，21 个存在差异，另有一份发布说明缺位。#229 已整合其中的业务改动。需对剩余差异和演示证据逐项复核，保留独立贡献。
 - #230 的 309 个路径中有 81 个与主线一致。它与 #231、#232 分别重叠 10、5 个文件。GitHub 判定与主线冲突。[后端运行日志](https://github.com/2667598938/yanshi/runs/148869880498)记录 649 通过、1 失败、1 跳过。`test_sync_log_prune_and_full_resync_signal` 已通过删除数量断言，在 `caplog.text` 为空时失败。先定位日志隔离和测试顺序，保留清理水位、过期客户端全量重拉的业务断言。
 - #231 与 #232 分别直接或经三次提交基于同一主线，各自检查通过。用 `git merge-file --stdout --diff3 <232> <main> <231>` 对两边 6 个同名变更逐一试合，未写回业务文件。`ai_wallet.py`、`AiView.vue`、`ai-view.test.js` 分别有 3、1、1 处文本冲突。`schemas/ai.py`、`services/ai_gateway.py` 与 `test_ai_isolated_wallet.py` 可自动合并，组合行为仍须实测。
-- #233 是运营手册草稿。合入时将该文件置于 `docs/operations/`，其 12 处相对引用所指目标都在该目录。#230 内 5 份运营说明也按文件名对到该目录。合并交接台账时保留各候选证据。
+- #233 原稿在根层 `docs/`，本次已按实现与拟议职责重新整理为[后台手册](../operations/admin-development-operations-handbook.md)。原 PR 仍保留。#230 内 5 份运营说明已逐项标注映射，整合时保留各候选的交接证据。
 - 旧交接提到的短提交号 `ee662df` 在本次 GitHub 提交查询中未找到。订单切换、限流恢复和旧错题同步需要回放场景，不能仅凭旧记录认定已经合入或遗失。

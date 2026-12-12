@@ -6,6 +6,8 @@
 
 ## 设计与交互
 
+[Unbound 设计与验收资料](unbound.md)收录首页、专注、学习空间、登录和 AI 的设计来源，以及 23 组按场景归类的交接证据。
+
 - [早期产品与架构](../design-2026-10-25/) · [产品改版清单](redesign-product-v1.md) · [历史实现状态](../implementation-status.md)
 - [品牌开场与登录准入](brand-opening-and-admission-2026-10-28.md) · [登录布局](login-layout-2026-10-28.md) · [像素版登录](pixel-login-2026-10-28.md)
 - [AI 阅读空间与旧品牌](neural-ai-and-brand-2026-10-28.md) · [桌面同步修复](desktop-sync-repair-2026-10-28.md) · [截图](../screenshots/)

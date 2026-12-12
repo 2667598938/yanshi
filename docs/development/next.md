@@ -2,7 +2,9 @@
 
 **先修旧券结算和跨标签数据问题，再集成 AI，最后分批接入全站改版。** 这是基于 [2026-12-12 主线盘点](inventory-2026-12-12.md)的建议顺序。接手时先复查 [开放问题](https://github.com/2667598938/yanshi/issues) 和 [候选 PR](https://github.com/2667598938/yanshi/pulls)，已修复的场景只补缺失证据。
 
-[代码入口](modules.md) · [本地启动](local.md) · [协作合同](../specification-baseline/management/NEXT-TASK.md) · [提交要求](../../CONTRIBUTING.md)
+[开发导航](README.md) · [代码入口](modules.md) · [本地启动](local.md) · [协作合同](../specification-baseline/management/NEXT-TASK.md) · [提交要求](../../CONTRIBUTING.md)
+
+复现步骤见[订单、登录和本地数据回放](regression-2026-12-12.md)。整合前先看[迁移分叉与冲突清单](integration-2026-12-12.md)。#230 和 #231 各自只有一个迁移头，直接放在一起会产生两个头。
 
 ## 1　先处理会影响订单或学习记录的缺陷
 
@@ -12,7 +14,7 @@
 | 1B　[游客计时与迁移 #197](https://github.com/2667598938/yanshi/issues/197) | [旧数据迁移](../../web/src/db/index.js)在捕获写入异常后仍设置完成标记。验证事务失败与重复导入，再查[计时器](../../web/src/stores/timer.js)的暂停、保存和清理是否只修改持有的会话。 | 用两个同源标签验证旧 ID 无法覆盖新 ID，关页后可正常接管。首次写入失败不标完成，连续重启只导入一次，游客记录不进入本人同步队列。 |
 | 1C　核清旧交接 | 定向复核[登录恢复](../../web/tests/auth-restore.test.js)、[错题迁移](../../web/tests/mistake-legacy-outbox-roundtrip.test.js)、后台人工订单。分别验证启动、后台刷新、切换账号。 | 限流或临时断网保留仍有效的身份，明确失效正常退出。旧错题中断后精准补入队列。订单 A 切 B 后刷新、前进、后退与筛选一致，无支付或账本变化。 |
 
-第一张卡建议从 `origin/main` 创建 `fix/legacy-discount-coupon`，用隔离 SQLite 和合成账号先运行 `python -m pytest -q app/tests/test_commerce.py app/tests/test_marketing.py`，再补缺比例的旧券用例。保留失败证据、修复结果和升级前后金额对照。该卡不接通商户。
+第一张卡建议从 `origin/main` 创建 `fix/legacy-discount-coupon`，在 `server/` 使用隔离 SQLite 和合成账号运行 `python -m pytest -q app/tests/test_order_coupons.py app/tests/test_commerce.py app/tests/test_marketing.py`。在优惠券用例中补缺比例的旧券场景。保留失败证据、修复结果和升级前后金额对照。该卡不接通商户。
 
 ## 2　按同一个候选版本验证 AI
 
@@ -25,7 +27,7 @@
 
 - [#230](https://github.com/2667598938/yanshi/pull/230) 先复现日志测试失败，分别提取账号隔离与同步、交易与配置、页面动效三组变更。从新主线逐组核差，避免把已修过的 `coupon.py`、`db/index.js` 和 AI 文件回退。每组跑相关回归和完整 CI，再处理下一组。
 - [#206–#228 的对照表](inventory-2026-12-12.md)用于找遗漏。主页、登录、专注、学习空间、日历、AI 与后台按实际路由验证，覆盖手机、桌面、浅深色、减少动效和断网恢复。完成证据对应后再决定哪些草稿可归档。
-- [#233](https://github.com/2667598938/yanshi/pull/233) 单独核定后台手册的角色、权限和操作范围，移入[运营目录](../operations/README.md)。将设计目标与已实现能力分列。
+- [#233](https://github.com/2667598938/yanshi/pull/233) 的整理版见[后台手册](../operations/admin-development-operations-handbook.md)。拟议权限单独评审，避免将原稿再次放回 `docs/` 根层。
 
 ## 4　补产品场景与发布证据
 

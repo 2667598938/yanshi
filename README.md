@@ -2,14 +2,15 @@
 
 面向备考者的学习工作台。前端用 Vue 3 和 IndexedDB 保存任务、专注记录和错题，再通过同步队列与 FastAPI 服务交换数据。用户端与运营后台共用同一套 Web 工程。
 
-**[本地启动](docs/development/local.md) · [开发顺序](docs/development/next.md) · [模块地图](docs/development/modules.md) · [运营手册](docs/operations/README.md) · [全部文档](docs/README.md)**
+**[本地启动](docs/development/local.md) · [开发导航](docs/development/README.md) · [模块地图](docs/development/modules.md) · [运营手册](docs/operations/README.md) · [全部文档](docs/README.md)**
 
 ## 从哪里开始
 
 | 目标 | 入口 |
 | --- | --- |
 | 跑起前后端 | [环境、初始化和启动](docs/development/local.md)，前端 `27341`，后端 `8000` |
-| 接手一个改动 | [贡献指南](CONTRIBUTING.md) · [当前任务与交接](AGENTS.md) · [分支和 PR 盘点](docs/development/inventory-2026-12-12.md) |
+| 接手一个改动 | [贡献指南](CONTRIBUTING.md) · [当前任务与交接](AGENTS.md) · [开发顺序](docs/development/next.md) |
+| 找分支和旧成果 | [分支与 PR 盘点](docs/development/inventory-2026-12-12.md) · [改版和 AI 集成](docs/development/integration-2026-12-12.md) · [Unbound 设计与验收](docs/history/unbound.md) |
 | 查需求与验证 | [产品规则](docs/product/README.md) · [正式决策](docs/specification-baseline/spec/16-decision-log.md) · [验收清单](docs/acceptance-checklist.md) |
 | 核对版本和发布 | [主线 CI](https://github.com/2667598938/yanshi/actions/workflows/ci.yml) · [阿里云 ECS 手册](deploy/aliyun/README.md) · [更新记录](CHANGELOG.md) |
 
