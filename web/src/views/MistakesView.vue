@@ -29,6 +29,7 @@ const { toast } = useToast()
 const filterSub = ref('')
 const detail = ref(null)
 const showAnswer = ref(false)
+const reviewNotice = ref(null)
 const reviewBusy = ref(false)
 const deleteBusy = ref(false)
 const aiImageChoice = ref(null)
@@ -113,7 +114,26 @@ async function sendAiDraft(m, images) {
   }
 }
 
+function showReviewResult(m, reason) {
+  if (detail.value !== m) return
+  if (reason === 'missing') {
+    detail.value = null
+    toast('这道错题已不在当前错题本中')
+    return
+  }
+  if (reason === 'changed' || reason === 'completed') {
+    reviewNotice.value = reason === 'changed' ? '这道错题已更新，本次未推进复习。' : '复习周期已完成，本次未重复记录。'
+    return
+  }
+  toast('本轮尚未到期，可先自由练习')
+}
+function showLatest() {
+  const latest = mistakes.list.find((x) => x.id === detail.value?.id)
+  if (latest) open(latest)
+  else showReviewResult(detail.value, 'missing')
+}
 function open(m) {
+  reviewNotice.value = null
   detail.value = m
   showAnswer.value = false
 }
@@ -125,14 +145,15 @@ async function remember() {
   reviewBusy.value = true
   let result
   try {
-    result = await mistakes.review(m.id, true)
+    result = await mistakes.review(m.id, true, m)
   } catch (e) {
     toast(e.message || '复习记录未保存')
     return
   } finally {
     reviewBusy.value = false
   }
-  if (!result?.advanced) return toast('本轮已确认或尚未到期，可自由练习；下次到期再推进节点')
+  if (detail.value !== m) return
+  if (!result?.advanced) return showReviewResult(m, result?.reason)
   detail.value = mistakes.list.find((x) => x.id === m.id) || null
   toast(willCompleteCycle ? '复习周期已完成' : `${next}后再复习，加油`)
 }
@@ -142,14 +163,15 @@ async function forget() {
   reviewBusy.value = true
   let result
   try {
-    result = await mistakes.review(m.id, false)
+    result = await mistakes.review(m.id, false, m)
   } catch (e) {
     toast(e.message || '复习记录未保存')
     return
   } finally {
     reviewBusy.value = false
   }
-  if (!result?.advanced) return toast('本轮尚未到期，可先自由练习')
+  if (detail.value !== m) return
+  if (!result?.advanced) return showReviewResult(m, result?.reason)
   detail.value = mistakes.list.find((x) => x.id === m.id) || null
   const next = detail.value ? nextLabel(detail.value) : null
   toast(next ? `已回退一个节点，${next}后再复习` : '已回退一个复习节点')
@@ -352,7 +374,11 @@ function editDetail() {
           />
         </div>
 
-        <div v-if="!detail.mastered" class="review-actions">
+        <div v-if="reviewNotice" role="status">
+          <p>{{ reviewNotice }}</p>
+          <button type="button" class="btn btn-ghost" @click="showLatest">查看最新内容</button>
+        </div>
+        <div v-else-if="!detail.mastered" class="review-actions">
           <p v-if="!isDue(detail)">未到下一轮复习时间，可随时自由练习，不推进排期节点。</p>
           <button
             class="btn btn-primary btn-block"

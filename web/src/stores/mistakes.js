@@ -117,16 +117,16 @@ export const useMistakesStore = defineStore('mistakes', {
       this.list = this.list.filter((x) => x.id !== id)
     },
     // 复习：记住进入下一节点；需巩固回退上一节点（不再重置到 0）
-    async review(id, remembered = true) {
+    async review(id, remembered = true, displayed = null) {
       const scope = localAccountScope()
-      const m = this.list.find((x) => x.id === id)
-      if (!m) return
+      const m = displayed || this.list.find((x) => x.id === id)
+      if (!m || m.id !== id) return { advanced: false, reason: 'missing' }
       const now = Date.now()
       // Bind confirmation to the occurrence shown, then derive the write and
       // its sync draft from the same durable snapshot, never from a stale tab.
       const expected = [m.stage, m.nextReviewAt, m._rev, m.updatedAt]
       let saved
-      let advanced = false
+      let reason = 'missing'
       await scope.db.transaction(
         'rw',
         scope.db.mistakes,
@@ -135,13 +135,23 @@ export const useMistakesStore = defineStore('mistakes', {
         async () => {
           scope.assertCurrent()
           saved = await scope.db.mistakes.get(id)
-          if (!saved || saved.mastered || (saved.nextReviewAt && saved.nextReviewAt > now)) return
+          if (!saved) return
+          if (saved.mastered) {
+            reason = 'completed'
+            return
+          }
           if (
             [saved.stage, saved.nextReviewAt, saved._rev, saved.updatedAt].some(
               (v, i) => v !== expected[i],
             )
-          )
+          ) {
+            reason = 'changed'
             return
+          }
+          if (saved.nextReviewAt && saved.nextReviewAt > now) {
+            reason = 'not_due'
+            return
+          }
           const fromStage = saved.stage || 0
           const stage = remembered ? fromStage + 1 : Math.max(0, fromStage - 1)
           const mastered = Number(stage >= REVIEW_INTERVALS.length)
@@ -165,7 +175,7 @@ export const useMistakesStore = defineStore('mistakes', {
           await scope.db.mistakes.put(saved)
           scope.assertCurrent()
           await enqueueRecord('mistakes', saved)
-          advanced = true
+          reason = 'advanced'
         },
       )
       scope.assertCurrent()
@@ -174,7 +184,7 @@ export const useMistakesStore = defineStore('mistakes', {
         if (saved) this.list[index] = saved
         else this.list.splice(index, 1)
       }
-      return { advanced }
+      return { advanced: reason === 'advanced', reason }
     },
     // 某日期新增错题数（仪表盘用）
     countByDateRange(startKey, endKey) {

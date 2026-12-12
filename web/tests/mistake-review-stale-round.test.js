@@ -36,3 +36,14 @@ it('滞后标签页不能确认已变更的轮次，也不能替换现有同步�
     record: { content: '已订正', history: saved.history, stage: 1 },
   })
 })
+
+it('缺失、已完成与未到期分别返回事实，不写复习记录', async () => {
+  await activateAccount(713)
+  const store = useMistakesStore()
+  expect(await store.review('absent')).toEqual({ advanced: false, reason: 'missing' })
+  const row = await store.add({ content: '未到期' })
+  expect(await store.review(row.id)).toEqual({ advanced: false, reason: 'not_due' })
+  await db.mistakes.update(row.id, { mastered: 1, nextReviewAt: null })
+  expect(await store.review(row.id)).toEqual({ advanced: false, reason: 'completed' })
+  expect((await db.mistakes.get(row.id)).history).toEqual([])
+})
