@@ -10,7 +10,7 @@
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from ..errors import ApiError
 from ..models import Audit, CommerceProduct, User
@@ -465,6 +465,34 @@ def _fulfill_manual(db, order):
 
 
 def admin_transition(db, admin, order_no, action, note=""):
+    if action == "fulfill":
+        # Claim the confirmed row before reading the entitlement. The row write
+        # stays in the same transaction as the grant and ledger inserts.
+        changes = {"reviewer_id": admin.id}
+        if note:
+            changes["review_note"] = note
+        claimed = db.scalar(
+            update(CommerceManualOrder)
+            .where(
+                CommerceManualOrder.order_no == order_no, CommerceManualOrder.status == "confirmed"
+            )
+            .values(**changes)
+            .returning(CommerceManualOrder.id)
+            .execution_options(synchronize_session=False)
+        )
+        order = db.scalar(
+            select(CommerceManualOrder)
+            .where(CommerceManualOrder.order_no == order_no)
+            .execution_options(populate_existing=True)
+        )
+        if order is None:
+            raise ApiError(404, 40401, "人工订单不存在")
+        if claimed is None:
+            if order.status == "fulfilled":
+                return order
+            raise ApiError(409, 40901, "人工订单未确认收款，不能履约")
+        _fulfill_manual(db, order)
+        return order
     order = _get_manual_order(db, order_no)
     if action == "confirm":
         if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
@@ -473,11 +501,6 @@ def admin_transition(db, admin, order_no, action, note=""):
         order.confirmed_at = utcnow()
         order.reviewer_id = admin.id
         order.review_note = note
-    elif action == "fulfill":
-        order.reviewer_id = admin.id
-        if note:
-            order.review_note = note
-        _fulfill_manual(db, order)
     elif action == "reject":
         if order.status not in {"awaiting_review", "confirmed"}:
             raise ApiError(409, 40901, "当前状态不能驳回")
