@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 
 from ..deps import get_db
 from ..errors import ApiError, ok
-from ..models.owner import OwnerActionGrant, OwnerPrincipal, OwnerSession
+from ..models.owner import OwnerActionGrant, OwnerPrincipal, OwnerSession, OwnerSessionAudit
 from ..time import utcnow
 
 router = APIRouter(prefix="/api/v1/owner", tags=["isolated-owner-preview"])
@@ -93,10 +93,19 @@ def count_own(pair=Depends(require_action("session.count_self")), db=Depends(get
 
 @router.delete("/session")
 def logout(pair=Depends(context), db=Depends(get_db)):
-    db.execute(
+    at = utcnow()
+    revoked = db.scalar(
         update(OwnerSession)
         .where(OwnerSession.digest == pair[0].digest, OwnerSession.revoked_at.is_(None))
-        .values(revoked_at=utcnow())
+        .values(revoked_at=at)
+        .returning(OwnerSession.principal_id)
+    )
+    if revoked is None:
+        raise ApiError(401, 40101, "需要独立后台身份验证")
+    db.add(
+        OwnerSessionAudit(
+            principal_id=revoked, action="session.logout", result="revoked", occurred_at=at
+        )
     )
     db.commit()
     return ok()

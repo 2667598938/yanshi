@@ -127,3 +127,42 @@ def test_production_factory_never_registers_preview_even_with_flag(tmp_path):
     app = create_app(cfg)
     assert "/api/v1/owner/session" not in app.openapi()["paths"]
     app.state.engine.dispose()
+
+
+def test_logout_and_minimal_owner_audit_are_atomic(preview):
+    from sqlalchemy import event, select
+    from sqlalchemy.exc import IntegrityError
+
+    from app.models.owner import OwnerSessionAudit
+
+    own, pid, key = create_session(preview)
+    sessions = preview.app.state.session_factory
+    path = "/api/v1/owner/session"
+
+    def reject_insert(*args):
+        raise IntegrityError("synthetic audit write failure", {}, RuntimeError())
+
+    event.listen(OwnerSessionAudit, "before_insert", reject_insert)
+    try:
+        with pytest.raises(IntegrityError):
+            preview.delete(path, headers=own)
+    finally:
+        event.remove(OwnerSessionAudit, "before_insert", reject_insert)
+    with sessions() as db:
+        assert db.get(OwnerSession, key).revoked_at is None
+        assert db.scalars(select(OwnerSessionAudit)).all() == []
+    assert preview.get(path, headers=own).status_code == 200
+    assert preview.delete(path, headers=own).status_code == 200
+    assert preview.delete(path, headers=own).status_code == 401
+    assert preview.get(path, headers=own).status_code == 401
+    with sessions() as db:
+        row = db.scalars(select(OwnerSessionAudit)).one()
+        assert set(row.__table__.columns.keys()) == {
+            "id",
+            "principal_id",
+            "action",
+            "result",
+            "occurred_at",
+        }
+        assert (row.principal_id, row.action, row.result) == (pid, "session.logout", "revoked")
+        assert row.occurred_at == db.get(OwnerSession, key).revoked_at
