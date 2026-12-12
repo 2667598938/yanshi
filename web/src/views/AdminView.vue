@@ -5,12 +5,10 @@ import {
   ArrowLeft,
   Copy,
   Plus,
-  UserPlus,
   Megaphone,
   Users,
   Trash2,
   Ban,
-  KeyRound,
   Crown,
   ClipboardCheck,
   Check,
@@ -91,10 +89,7 @@ watch(pageCount, (count) => {
 
 const sheet = ref(null)
 const inviteForm = ref({ remark: '', expires_days: '', vip_days: '' })
-const memberForm = ref({ email: '', nickname: '', password: '' })
 const announcementForm = ref('')
-const resetTarget = ref(null)
-const newPwd = ref('')
 const vipTarget = ref(null)
 const vipForm = ref({ action: 'grant', days: 30, until: '', note: '' })
 const reviewTarget = ref(null)
@@ -314,40 +309,12 @@ async function removeInvite(id) {
   }
 }
 
-async function createMember() {
-  const { email, nickname, password } = memberForm.value
-  if (!email || nickname.length < 2 || password.length < 8)
-    return toast('请完整填写，密码至少 8 位含字母数字')
-  try {
-    const row = await adminApi.createMember(memberForm.value)
-    members.value.push(row)
-    sheet.value = null
-    memberForm.value = { email: '', nickname: '', password: '' }
-    toast('已为 ' + row.nickname + ' 建号')
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
 async function toggleBan(m) {
   const next = m.status === 'banned' ? 'active' : 'banned'
   try {
     const row = await adminApi.updateMember(m.id, { status: next })
     Object.assign(m, row)
     toast(next === 'banned' ? '已封禁并强制下线' : '已恢复')
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
-async function submitReset() {
-  if (!resetTarget.value || newPwd.value.length < 8) return toast('新密码至少 8 位含字母数字')
-  try {
-    await adminApi.resetMemberPassword(resetTarget.value.id, newPwd.value)
-    toast('密码已重置')
-    sheet.value = null
-    resetTarget.value = null
-    newPwd.value = ''
   } catch (e) {
     toast(e.message)
   }
@@ -409,11 +376,6 @@ async function toggleAnnouncement(row) {
     toast(e.message)
     if (e.status === 409) await loadAll()
   }
-}
-function openReset(m) {
-  sheet.value = 'reset'
-  resetTarget.value = m
-  newPwd.value = ''
 }
 </script>
 
@@ -566,9 +528,9 @@ function openReset(m) {
 
       <!-- 成员 -->
       <div v-if="tab === 'member'" class="card">
-        <button class="btn btn-primary btn-block" @click="sheet = 'member'">
-          <UserPlus :size="16" />直接创建账号
-        </button>
+        <p class="member-sub">
+          账号由本人注册；忘记密码时，请本人在登录页选择“忘记密码”，使用绑定邮箱找回。请勿索取密码或验证码。
+        </p>
         <div v-if="!members.length" class="empty">还没有成员，先生成邀请码发给研友吧</div>
         <div v-for="m in pageRows" :key="m.id" class="member-row">
           <div class="member-main">
@@ -591,9 +553,6 @@ function openReset(m) {
           </div>
           <div class="member-actions">
             <button class="mini" title="会员调整" @click="openVip(m)"><Crown :size="15" /></button>
-            <button class="mini" title="重置密码" @click="openReset">
-              <KeyRound :size="15" />
-            </button>
             <button v-if="m.role !== 'admin'" class="mini" title="封禁/恢复" @click="toggleBan(m)">
               <Ban :size="15" />
             </button>
@@ -764,32 +723,6 @@ function openReset(m) {
               placeholder="如 30"
           /></label>
           <button class="btn btn-primary btn-block mt16" @click="createInvite">生成</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
-        </template>
-
-        <template v-else-if="sheet === 'member'">
-          <div class="sheet-title">直接创建账号</div>
-          <label class="sf"
-            ><span>邮箱</span><input v-model="memberForm.email" type="email" placeholder="研友邮箱"
-          /></label>
-          <label class="sf"
-            ><span>昵称</span
-            ><input v-model="memberForm.nickname" maxlength="40" placeholder="昵称"
-          /></label>
-          <label class="sf"
-            ><span>初始密码</span
-            ><input v-model="memberForm.password" placeholder="8-64 位含字母数字"
-          /></label>
-          <button class="btn btn-primary btn-block mt16" @click="createMember">创建</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
-        </template>
-
-        <template v-else-if="sheet === 'reset'">
-          <div class="sheet-title">重置「{{ resetTarget?.nickname }}」密码</div>
-          <label class="sf"
-            ><span>新密码</span><input v-model="newPwd" placeholder="8-64 位含字母数字"
-          /></label>
-          <button class="btn btn-primary btn-block mt16" @click="submitReset">确认重置</button>
           <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
         </template>
 

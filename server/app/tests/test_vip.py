@@ -1,6 +1,7 @@
 """运营体系：VIP 开通 / 功能申请 / 后台审批。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(t):
@@ -11,10 +12,9 @@ def test_vip_redeem_and_admin_adjust(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
 
-    m = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "vip1@test.com", "nickname": "会员甲", "password": "Friend2028"},
+    m = synthetic_member(
+        client,
+        {"email": "vip1@test.com", "nickname": "会员甲", "password": "Friend2028"},
     ).json()["data"]
     assert m["is_vip"] is False
 
@@ -73,15 +73,13 @@ def test_approved_feature_grants_and_revoke(client):
     """审批通过写授权表：资料完整链接/AI 立即生效，撤销后立即失效。"""
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    publisher = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "grant-pub@test.com", "nickname": "资料发布", "password": "Friend2028"},
+    publisher = synthetic_member(
+        client,
+        {"email": "grant-pub@test.com", "nickname": "资料发布", "password": "Friend2028"},
     ).json()["data"]
-    viewer = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "grant1@test.com", "nickname": "授权测试", "password": "Friend2028"},
+    viewer = synthetic_member(
+        client,
+        {"email": "grant1@test.com", "nickname": "授权测试", "password": "Friend2028"},
     ).json()["data"]
     # 发布者开通 VIP 才能发资料
     assert (
@@ -162,10 +160,9 @@ def test_approved_feature_grants_and_revoke(client):
 def test_feature_request_flow(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "req1@test.com", "nickname": "申请甲", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "req1@test.com", "nickname": "申请甲", "password": "Friend2028"},
     )
     member = login(client, "req1@test.com", "Friend2028")
     mh = h(member["access_token"])

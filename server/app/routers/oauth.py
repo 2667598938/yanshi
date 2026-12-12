@@ -96,7 +96,7 @@ def _get_or_create_user(
                 raise ApiError(409, 40901, "GitHub账号绑定已变化，请重新登录") from None
             return existing, False
     if not config_get(db, "registration_open", False):
-        raise ApiError(403, 40301, "注册已关闭，请联系管理员创建账号")
+        raise ApiError(403, 40301, "注册已关闭，请等待开放注册")
 
     if not accepted_terms:
         raise ApiError(400, 40001, "新账号请先同意用户协议与隐私政策")

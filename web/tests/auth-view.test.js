@@ -305,7 +305,7 @@ it('关闭注册时，地址栏mode=register也不出现注册表单或邀请码
   await render()
   expect(wrapper.find('#auth-nickname').exists()).toBe(false)
   expect(wrapper.find('.tabs').exists()).toBe(false)
-  expect(wrapper.get('.admission-note').text()).toContain('联系管理员创建')
+  expect(wrapper.get('.admission-note').text()).toContain('等待开放注册')
   expect(wrapper.text()).not.toContain('或使用注册邀请码')
 })
 it('公共配置失败时不开放注册，重试成功后才显示真实入口', async () => {

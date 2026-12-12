@@ -3,6 +3,7 @@
 from app.models import UserAIKey
 from app.tests.ai_history_fixtures import historical_key
 from app.tests.conftest import login, read_latest_code
+from app.tests.member_fixtures import synthetic_member
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
 
@@ -104,10 +105,9 @@ def test_error_type_crud(client):
 def test_new_personal_key_is_blocked_and_historical_key_stays_encrypted(client):
     admin = login(client, **ADMIN)
     ah = h(admin["access_token"])
-    m = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "byok@test.com", "nickname": "BYOK", "password": "Friend2028"},
+    m = synthetic_member(
+        client,
+        {"email": "byok@test.com", "nickname": "BYOK", "password": "Friend2028"},
     ).json()["data"]
     member = login(client, "byok@test.com", "Friend2028")
     mh = h(member["access_token"])

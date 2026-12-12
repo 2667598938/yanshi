@@ -1,4 +1,5 @@
 from app.tests.conftest import login, read_latest_code
+from app.tests.member_fixtures import synthetic_member
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
 
@@ -147,10 +148,9 @@ def test_registration_does_not_reveal_existing_email_before_code_verification(cl
 
 
 def _make_plain_member(client, ah, email, password="Friend2028", nickname="普通成员"):
-    r = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": email, "nickname": nickname, "password": password},
+    r = synthetic_member(
+        client,
+        {"email": email, "nickname": nickname, "password": password},
     )
     assert r.status_code == 200, r.text
     return login(client, email, password)

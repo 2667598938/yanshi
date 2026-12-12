@@ -1,6 +1,7 @@
 """客服工单：用户-客服闭环、内部备注隔离与关闭后禁止回复。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -10,10 +11,9 @@ def h(token):
 def test_ticket_lifecycle_and_internal_note_isolation(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "ticket@test.com", "nickname": "工单用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "ticket@test.com", "nickname": "工单用户", "password": "Friend2028"},
     )
     mh = h(login(client, "ticket@test.com", "Friend2028")["access_token"])
 
@@ -45,10 +45,9 @@ def test_ticket_lifecycle_and_internal_note_isolation(client):
         == 403
     )
 
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "ticket-other@test.com", "nickname": "他人", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "ticket-other@test.com", "nickname": "他人", "password": "Friend2028"},
     )
     oh = h(login(client, "ticket-other@test.com", "Friend2028")["access_token"])
     assert (
@@ -110,10 +109,9 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
 
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "ticket-img@test.com", "nickname": "附图用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "ticket-img@test.com", "nickname": "附图用户", "password": "Friend2028"},
     )
     mh = h(login(client, "ticket-img@test.com", "Friend2028")["access_token"])
     image = BytesIO()
@@ -208,10 +206,9 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
     ]
     assert all(item["body"] != "内部：核对这张后台凭证。" for item in user_view["messages"])
 
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "ticket-img-other@test.com", "nickname": "旁人", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "ticket-img-other@test.com", "nickname": "旁人", "password": "Friend2028"},
     )
     oh = h(login(client, "ticket-img-other@test.com", "Friend2028")["access_token"])
     assert client.get(f"/api/v1/attachments/view?key={key}", headers=oh).status_code == 404

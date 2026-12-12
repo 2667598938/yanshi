@@ -180,3 +180,18 @@ it('管理后台：公告发布框文案不再写“四名成员”，改为全�
   const ta = wrapper.find('.sheet textarea')
   expect(ta.attributes('placeholder')).toContain('全体成员可见')
 })
+
+it('成员管理仅说明本人找回，不能输入或指定他人的登入密码', async () => {
+  ;({ wrapper, router } = await mountWithRouter(AdminView, '/admin', {
+    BlobImage: true,
+    CopyFallback: true,
+  }))
+  await wrapper
+    .findAll('.tabs button')
+    .find((b) => b.text().includes('成员'))
+    .trigger('click')
+  expect(wrapper.text()).toContain('请本人在登录页选择“忘记密码”')
+  expect(wrapper.find('[title="重置密码"]').exists()).toBe(false)
+  expect(wrapper.find('input[type="password"]').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('直接创建账号')
+})

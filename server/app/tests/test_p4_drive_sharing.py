@@ -1,6 +1,7 @@
 """P4 回归：资料区是外链聚合——只存外部网盘链接字符串，不存文件本体。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
 
@@ -13,10 +14,9 @@ def test_resource_url_is_external_link_only_no_file_storage(client):
     """创建资料只接受 url 字符串；响应里没有任何文件/存储字段。"""
     admin = login(client, **ADMIN)
     ah = h(admin["access_token"])
-    member = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "drive1@test.com", "nickname": "资料甲", "password": "Friend2028"},
+    member = synthetic_member(
+        client,
+        {"email": "drive1@test.com", "nickname": "资料甲", "password": "Friend2028"},
     ).json()["data"]
     client.put(
         f"/api/v1/admin/members/{member['id']}",

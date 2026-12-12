@@ -1,6 +1,7 @@
 """帮助中心：分类、文章、发布、检索、阅读量与反馈。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -12,10 +13,9 @@ def admin_headers(client):
 
 
 def member(client, ah, email):
-    created = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": email, "nickname": "帮助中心用户", "password": "Friend2028"},
+    created = synthetic_member(
+        client,
+        {"email": email, "nickname": "帮助中心用户", "password": "Friend2028"},
     )
     assert created.status_code == 200, created.text
     return h(login(client, email, "Friend2028")["access_token"])

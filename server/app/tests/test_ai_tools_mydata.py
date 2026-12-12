@@ -31,6 +31,7 @@ from app.models import (
     User,
 )
 from app.services import ai_agent
+from app.tests.member_fixtures import synthetic_member
 from app.tests.test_ai import ADMIN, authorize_test_model, friend, h, login
 from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
 
@@ -41,12 +42,9 @@ def _uid(client, email):
 
 
 def _add_member(client, email, nickname):
-    admin = login(client, **ADMIN)
-    ah = h(admin["access_token"])
-    response = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": email, "nickname": nickname, "password": "Member2028"},
+    response = synthetic_member(
+        client,
+        {"email": email, "nickname": nickname, "password": "Member2028"},
     )
     assert response.status_code == 200, response.text
     return _uid(client, email)

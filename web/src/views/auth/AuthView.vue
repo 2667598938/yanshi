@@ -201,7 +201,7 @@ async function sendCode(scene) {
   error.value = ''
   info.value = ''
   if (scene === 'register' && registrationOpen.value !== true) {
-    error.value = '注册暂未开放，请联系管理员创建账号'
+    error.value = '注册暂未开放，请等待开放注册'
     return
   }
   if (scene === 'reset' && !passwordResetAvailable.value) return
@@ -255,7 +255,7 @@ async function submit() {
       }
     } else if (mode.value === 'register') {
       if (registrationOpen.value !== true) {
-        error.value = '注册暂未开放，请联系管理员创建账号'
+        error.value = '注册暂未开放，请等待开放注册'
         return
       }
       if (!form.accepted) {
@@ -301,7 +301,7 @@ function switchMode(m) {
   if (loading.value) return
   if (m === 'forgot' && !passwordResetAvailable.value) return
   if (m === 'register' && registrationOpen.value !== true) {
-    error.value = '注册暂未开放，请联系管理员创建账号'
+    error.value = '注册暂未开放，请等待开放注册'
     return
   }
   mode.value = m
@@ -739,7 +739,7 @@ function usePasswordLogin() {
             >
 
             <p v-if="registrationOpen === false" class="admission-note">
-              注册暂未开放，新账号请联系管理员创建。
+              注册暂未开放，请等待开放注册。
             </p>
             <p v-else-if="configError" class="admission-note">
               暂时无法确认登录方式与注册状态。已有账号仍可用邮箱密码登录。<button

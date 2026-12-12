@@ -1,6 +1,7 @@
 """多自习室：创建、公开/私密、房间码、成员上限与房主管理。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
 
@@ -10,10 +11,9 @@ def h(token):
 
 
 def make_member(client, ah, email, name):
-    r = client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": email, "nickname": name, "password": "Friend2028"},
+    r = synthetic_member(
+        client,
+        {"email": email, "nickname": name, "password": "Friend2028"},
     )
     assert r.status_code == 200, r.text
     return r.json()["data"]

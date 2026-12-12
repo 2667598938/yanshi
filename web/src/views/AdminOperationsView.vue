@@ -120,7 +120,7 @@ onMounted(load)
         <span class="switch-copy"
           ><strong>开放注册</strong
           ><small>{{
-            passwordOnly ? '内测仅账号密码，账号由管理员创建' : '仍受部署账号上限约束'
+            passwordOnly ? '内测仅账号密码，暂不开放新账号注册' : '仍受部署账号上限约束'
           }}</small></span
         ><button
           type="button"

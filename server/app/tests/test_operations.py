@@ -3,6 +3,7 @@
 from app.models import Attachment
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -10,10 +11,9 @@ def h(token):
 
 
 def member(client, admin_headers, email="manual@test.com"):
-    client.post(
-        "/api/v1/admin/members",
-        headers=admin_headers,
-        json={"email": email, "nickname": "人工买家", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": email, "nickname": "人工买家", "password": "Friend2028"},
     )
     return login(client, email, "Friend2028")
 

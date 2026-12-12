@@ -1,6 +1,7 @@
 """客服运营：自动派单、低分升级回访与绩效报表。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -10,10 +11,9 @@ def h(token):
 def test_auto_dispatch_low_rating_follow_up_and_report(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "ops@test.com", "nickname": "运营用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "ops@test.com", "nickname": "运营用户", "password": "Friend2028"},
     )
     mh = h(login(client, "ops@test.com", "Friend2028")["access_token"])
     # 开关默认关闭，不改变旧行为；显式开启后按负载派给唯一客服。

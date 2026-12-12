@@ -1,6 +1,7 @@
 """帮助文章反馈：后台可见、可处置，用户修改后重新打开。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -10,10 +11,9 @@ def h(token):
 def test_help_feedback_handling_reopens_on_user_edit(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "feedback@test.com", "nickname": "反馈用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "feedback@test.com", "nickname": "反馈用户", "password": "Friend2028"},
     )
     uh = h(login(client, "feedback@test.com", "Friend2028")["access_token"])
     category = client.post(
@@ -106,10 +106,9 @@ def test_help_feedback_handling_reopens_on_user_edit(client):
 def test_help_feedback_search_and_paging(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "feedback-page@test.com", "nickname": "分页读者", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "feedback-page@test.com", "nickname": "分页读者", "password": "Friend2028"},
     )
     uh = h(login(client, "feedback-page@test.com", "Friend2028")["access_token"])
     category = client.post(

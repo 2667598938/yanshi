@@ -38,9 +38,7 @@ from ..models import (
 )
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..schemas.account import (
-    AdminCreateMember,
     AdminMemberUpdate,
-    AdminResetPassword,
     AnnouncementInput,
     AnnouncementUpdate,
     FeatureRequestReview,
@@ -54,7 +52,7 @@ from ..services.group import shared_user_ids
 from ..services.messages import create_message
 from ..services.presence import WINDOW
 from ..services.profile import profile_write
-from ..services.security import hash_password, new_invite_code
+from ..services.security import new_invite_code
 from ..services.support import OPEN_STATUSES
 from ..services.sync import sync_write_lock
 from ..services.transient import digest
@@ -546,26 +544,8 @@ def list_members(db=Depends(get_db)):
 
 
 @router.post("/members")
-def create_member(body: AdminCreateMember, request: Request, db=Depends(get_db)):
-    if db.scalar(select(User).where(User.email == body.email)):
-        raise ApiError(409, 40901, "该邮箱已被使用")
-    from ..services.admission import check_capacity
-
-    check_capacity(db, request.app.state.settings)
-    user = User(
-        email=body.email,
-        nickname=body.nickname,
-        password_hash=hash_password(body.password),
-        role="member",
-        exam_year=config_get(db, "exam_year", 2028),
-        exam_date=config_get(db, "exam_date", "2027-12-25"),
-    )
-    db.add(user)
-    db.flush()
-    audit(db, request, "admin.create_member", user_id=user.id, detail=body.email)
-    db.commit()
-    db.refresh(user)
-    return ok(member_dict(user))
+def create_member():
+    raise ApiError(403, 40301, "不支持代建账号或代设密码，请由本人通过注册入口设置密码")
 
 
 def _get_member(db, uid):
@@ -702,13 +682,8 @@ def update_member(uid: int, body: AdminMemberUpdate, request: Request, db=Depend
 
 
 @router.post("/members/{uid}/reset-password")
-def reset_member_password(uid: int, body: AdminResetPassword, request: Request, db=Depends(get_db)):
-    user = _get_member(db, uid)
-    user.password_hash = hash_password(body.new_password)
-    user.token_version += 1  # 旧 token 全部失效
-    audit(db, request, "admin.reset_password", user_id=uid)
-    db.commit()
-    return ok()
+def reset_member_password(uid: int):
+    raise ApiError(403, 40301, "管理员不能代设密码，请由本人在登录页找回密码")
 
 
 @router.delete("/members/{uid}")
@@ -1118,7 +1093,7 @@ def update_config(
     body: ConfigInput, request: Request, db=Depends(get_db), admin=Depends(get_admin)
 ):
     if request.app.state.settings.auth_password_only and body.registration_open is True:
-        raise ApiError(403, 40301, "内测期间仅支持账号密码登录，账号请由管理员创建")
+        raise ApiError(403, 40301, "内测期间仅支持账号密码登录，暂不开放新账号注册")
     settings = request.app.state.settings
     if (
         settings.environment == "production"

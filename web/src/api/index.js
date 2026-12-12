@@ -442,10 +442,7 @@ export const adminApi = {
   retryEmail: (id) => http.post(`/admin/email-jobs/${id}/retry`, {}),
   overview: () => http.get('/admin/overview'),
   members: () => http.get('/admin/members'),
-  createMember: (body) => http.post('/admin/members', body),
   updateMember: (id, body) => http.put(`/admin/members/${id}`, body),
-  resetMemberPassword: (id, new_password) =>
-    http.post(`/admin/members/${id}/reset-password`, { new_password }),
   deleteMember: (id) => http.del(`/admin/members/${id}`),
   requests: (status = 'pending') => http.get('/admin/requests', { query: { status } }),
   reviewRequest: (id, body) => http.post(`/admin/requests/${id}/review`, body),

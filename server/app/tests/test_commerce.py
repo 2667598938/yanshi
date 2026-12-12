@@ -1,6 +1,7 @@
 """商业化核心：商品、订单、沙箱履约、幂等、退款与跨用户隔离。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -8,10 +9,9 @@ def h(token):
 
 
 def member(client, admin_headers, email="buyer@test.com"):
-    client.post(
-        "/api/v1/admin/members",
-        headers=admin_headers,
-        json={"email": email, "nickname": "购买者", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": email, "nickname": "购买者", "password": "Friend2028"},
     )
     return login(client, email, "Friend2028")
 

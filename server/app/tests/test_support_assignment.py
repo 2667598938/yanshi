@@ -1,6 +1,7 @@
 """客服分配：客服回复自动认领、我的/未分配筛选与解除分配。"""
 
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 
 
 def h(token):
@@ -12,10 +13,9 @@ def test_support_assignment_and_filters(client):
     ah = h(admin["access_token"])
     me = client.get("/api/v1/admin/members", headers=ah).json()["data"]
     admin_row = next(item for item in me if item["email"] == "admin@test.com")
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "assign@test.com", "nickname": "分配用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "assign@test.com", "nickname": "分配用户", "password": "Friend2028"},
     )
     mh = h(login(client, "assign@test.com", "Friend2028")["access_token"])
     ticket = client.post(

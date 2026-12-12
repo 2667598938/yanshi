@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from app.models import MarketingCoupon
 from app.tests.conftest import login
+from app.tests.member_fixtures import synthetic_member
 from app.time import utcnow
 
 
@@ -14,10 +15,9 @@ def h(token):
 
 
 def member(client, ah, email):
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": email, "nickname": "折扣用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": email, "nickname": "折扣用户", "password": "Friend2028"},
     )
     return login(client, email, "Friend2028")
 

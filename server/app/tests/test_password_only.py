@@ -3,6 +3,7 @@
 from app.config import Settings
 from app.services.transient import digest
 from app.tests.conftest import login, read_latest_code
+from app.tests.member_fixtures import synthetic_member
 
 
 def test_default_policy_is_qq_email_code_password_and_registration():
@@ -95,10 +96,9 @@ def test_qq_email_registration_password_and_code_login(client):
     settings.auth_email_domains = "qq.com"
     ah = {"Authorization": "Bearer " + login(client, "admin@test.com", "Admin2028")["access_token"]}
     client.put("/api/v1/admin/config", headers=ah, json={"registration_open": True})
-    client.post(
-        "/api/v1/admin/members",
-        headers=ah,
-        json={"email": "qq-code@qq.com", "nickname": "验证码老用户", "password": "Friend2028"},
+    synthetic_member(
+        client,
+        {"email": "qq-code@qq.com", "nickname": "验证码老用户", "password": "Friend2028"},
     )
     email = "qq-new@qq.com"
     sent = client.post("/api/v1/auth/email-code", json={"email": email, "scene": "register"})
