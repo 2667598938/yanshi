@@ -523,7 +523,7 @@ function closeAndManageSchools() {
           }}条、时间节点{{ restorePreview.counts.timeNodes }}条。
         </p>
         <p class="sheet-sub">
-          默认保留相同ID的现有记录；云端图片引用需要原账号和对应存储仍可访问。
+          将备份中的记录合并到本机，不会删除备份外的记录。默认跳过相同ID；云端图片仍须原账号有权访问原文件。
         </p>
         <label
           ><input v-model="overwriteBackup" type="checkbox" :disabled="restoring" />
@@ -924,7 +924,7 @@ function closeAndManageSchools() {
               >科目、专注记录、任务、错题、时间节点、个人资料与学习偏好；本机题图/解析图会一起打包，云端图片只保存引用。
             </p>
             <p>
-              <b>不包含：</b>AI 完整会话、API
+              <b>不包含：</b>支付订单或账单、AI 完整会话、API
               Key、梦校相册图片二进制、其他成员数据、社区全部内容、管理员配置、服务器数据库与全站图片。
             </p>
             <p class="about-h">整站备份</p>
@@ -966,11 +966,11 @@ function closeAndManageSchools() {
         <template v-else-if="sheetType === 'clear'">
           <div class="sheet-title">清空本地记录？</div>
           <div class="sheet-sub">
-            默认清除本机已同步缓存，保留未同步记录；联网后可重新拉取。勾选下方选项会删除所有设备上的学习记录，请先导出备份。
+            此处只处理本机已有的专注、任务和错题。默认仅清除已同步缓存，未同步记录或冲突记录会保留。
           </div>
           <label
             ><input v-model="deleteCloudRecords" type="checkbox" />
-            同时删除云端学习记录（所有设备）</label
+            同时将这些记录的删除同步到云端，其他设备同步后也会移除。请先备份。</label
           >
           <button class="btn btn-danger btn-block" @click="clearData">
             <Trash2 :size="17" />确认清空
