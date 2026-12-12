@@ -122,3 +122,14 @@ def test_stage_payment_closes_creation_retains_old_payment(client, monkeypatch):
     for _ in range(2):
         assert client.post(hook, content=b"fixture").status_code == 200
     assert client.get(f"{orders}/{n}", headers=h).json()["data"]["fulfillment_status"] == "done"
+
+
+def test_disabled_development_oauth_rejects_previously_issued_ticket(client):
+    settings = client.app.state.settings
+    assert settings.environment != "production" and not settings.auth_password_only
+    ticket = "synthetic-previous-ticket"
+    key = "oauth-ticket:" + digest(ticket)
+    client.app.state.transient.set(key, '{"access_token":"fixture"}', 120)
+    endpoint = "/api/v1/auth/oauth/exchange"
+    assert client.post(endpoint, json={"ticket": ticket}).status_code == 403
+    assert client.post(endpoint, json={"ticket": ticket}).status_code == 400

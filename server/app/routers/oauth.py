@@ -277,13 +277,17 @@ async def callback(
 
 @router.post("/oauth/exchange")
 def exchange_ticket(body: OAuthTicketInput, request: Request):
-    if not set(request.app.state.settings.enabled_auth_channels).intersection(PROVIDERS):
+    settings = request.app.state.settings
+    if settings.environment == "production" or settings.auth_password_only:
         raise ApiError(403, 40301, "第三方登录暂未开放")
     key = "oauth-ticket:" + digest(body.ticket)
     store = request.app.state.transient
     raw = store.consume(key)
     if not raw:
         raise ApiError(400, 40001, "登录票据无效或已过期")
+    # A ticket minted before channels were disabled must not open an old session.
+    if not set(settings.enabled_auth_channels).intersection(PROVIDERS):
+        raise ApiError(403, 40301, "第三方登录暂未开放")
     try:
         return ok(json.loads(raw))
     except ValueError:
