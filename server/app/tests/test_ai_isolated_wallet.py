@@ -1414,3 +1414,17 @@ def test_normal_completion_budget_expires_without_charge_or_retry(wallet, upstre
     assert result["receipt"]["debited_units"] == 0
     assert events(send(wallet, "normal-expired"))[-1]["type"] == "error"
     assert len(seen) == 1
+
+
+def test_local_text_excerpt_reaches_synthetic_upstream_as_plain_user_content(wallet, upstream):
+    """The integrated wallet accepts the browser's bounded plain-text projection, not a file."""
+    client, _, member, _, _, model_id, _ = wallet
+    grant(wallet, 10000)
+    content = "请根据记录作答\n\n文件：sample.txt\n合成观测值：23"
+    body = {"model_id": model_id, "content": content}
+    quote = data(client.post(AI + "/quotes", headers=member, json=body))
+    terminal = events(send(wallet, "local-text-proof", quote_id=quote["quote_id"], **body))[-1]
+    assert terminal["type"] == "done"
+    assert len(upstream[0]) == 1
+    captured = upstream[0][0][2]["messages"][-1]
+    assert captured == {"role": "user", "content": content}

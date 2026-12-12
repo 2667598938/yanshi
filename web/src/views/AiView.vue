@@ -119,6 +119,7 @@ const audioInput = ref(null)
 const documents = ref([])
 const transcribing = ref(false)
 const documentPending = ref(false)
+const MAX_TEXT_FILE_BYTES = 32 * 1024
 const MAX_MEDIA_BYTES = 8 * 1024 * 1024
 const OFFICE_TYPES = /\.(pdf|docx|pptx|xlsx)$/i
 const AUDIO_TYPES = /\.(wav|mp3|webm|m4a|mp4)$/i
@@ -600,7 +601,7 @@ async function readDocument(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file || readingFile.value || sending.value || !account.isCurrent()) return
-  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > 32768) {
+  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > MAX_TEXT_FILE_BYTES) {
     toast('请选择 32 KiB 以内的 TXT、Markdown 或 CSV 文件')
     return
   }
@@ -610,11 +611,11 @@ async function readDocument(event) {
     const text = (await file.text()).trim()
     if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
     if (!text || text.includes('\0') || text.includes('\uFFFD'))
-      return toast('请选择含有效 UTF-8 文本的文件')
+      return toast('文件未附入正文：请选择含有效 UTF-8 文本的文件，原草稿已保留')
     if (!appendDraft(`文件：${file.name}\n${text}`)) return
     nextTick(() => composerEl.value?.focus())
   } catch {
-    toast('文件读取失败，请重试')
+    toast('文件读取失败，未附入正文；原草稿已保留，请重试')
   } finally {
     readingFile.value = false
   }
@@ -1059,6 +1060,7 @@ async function recoverWalletRequest() {
 }
 
 async function send(attempt) {
+  if (readingFile.value) return toast('正在读取文本文件，请等内容加入草稿后再发送')
   const draftSend = !attempt
   const draftText = input.value
   const selected = attempt?.rows || [...attachments.value]
@@ -2598,7 +2600,7 @@ async function importTasks() {
               >
                 <span class="popover-icon-tile"><FileText :size="16" /></span>
                 <span class="popover-copy"
-                  ><strong>文件</strong><small>TXT、Markdown、CSV</small></span
+                  ><strong>文本转入草稿</strong><small>TXT、Markdown、CSV · 单个 {{ MAX_TEXT_FILE_BYTES / 1024 }} KiB 以内，合并后最多 {{ CHAT_LIMIT }} 字符</small></span
                 >
               </button>
               <button
@@ -2609,9 +2611,10 @@ async function importTasks() {
               >
                 <span class="popover-icon-tile"><FileText :size="16" /></span>
                 <span class="popover-copy"
-                  ><strong>文档</strong><small>PDF、Word、PPT、Excel</small></span
+                  ><strong>文档摘录</strong><small>PDF、DOCX、PPTX、XLSX · 最多 2 个，合计 {{ MAX_MEDIA_BYTES / 1048576 }} MiB</small></span
                 >
               </button>
+              <small v-if="isolatedText" class="popover-head">当前模型通道仅支持文本，不接收 PDF 或 Office 文档。</small>
               <button
                 v-if="canTranscribe"
                 type="button"
