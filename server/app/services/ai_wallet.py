@@ -20,7 +20,13 @@ from ..models.ai import (
     AIWalletRun,
 )
 from ..time import utcnow
-from . import ai_free_budget, ai_model_governance, ai_platform_connections, ai_relay_preview
+from . import (
+    ai_free_budget,
+    ai_model_governance,
+    ai_platform_connections,
+    ai_relay_preview,
+    ai_scene_context,
+)
 from .ai_providers import ProviderError
 from .ai_stream import assistant_message_state
 
@@ -358,6 +364,10 @@ def _prepare_context(db, user_id, body, at):
         turns += 1
         if turns == 4:
             break
+    system = ai_scene_context.wallet_scene_instruction(body.scene)
+    if system is not None:
+        messages.insert(0, {"role": "system", "content": system})
+        head_size += len(system.encode("utf-8")) + 128
     return convo, messages, head_size + history_size
 
 
@@ -420,6 +430,8 @@ def create_quote(db, user_id, body):
     _, messages, size = _prepare_context(db, user_id, body, at)
     policy = _policy_for_model(model, size, db.info["settings"].ai_isolated_free_enabled)
     policy = _preview_policy(db, policy, _relay_for(db, user_id, model))
+    if body.scene != "general":
+        policy = {**policy, "scene_prompt_version": ai_scene_context.SCENE_PROMPT_VERSION}
     quote = AIWalletQuote(
         id=str(uuid4()),
         user_id=user_id,
@@ -495,6 +507,8 @@ def begin_run(db, user, body, request_key, quote_id=None):
     policy = (
         {**quote.policy, "quote_id": quote.id} if quote else _policy_for_model(model, size, free)
     )
+    if body.scene != "general" and not quote:
+        policy = {**policy, "scene_prompt_version": ai_scene_context.SCENE_PROMPT_VERSION}
     if relay:
         policy = {
             **_preview_policy(db, policy, relay),

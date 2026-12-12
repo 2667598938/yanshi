@@ -168,7 +168,7 @@ def test_real_newapi_three_deltas_before_eof_and_deterministic_replay(
                 cfg.ai_relay_preview_user_id = uid
                 cfg.ai_relay_preview_base_url = url
                 cfg.ai_relay_preview_api_key = SecretStr(key)
-                body = {"model_id": mid, "content": "Synthetic stream only"}
+                body = {"model_id": mid, "content": "Synthetic stream only", "scene": "review"}
                 quote = data(client.post(AI + "/quotes", headers=member, json=body))
                 body["quote_id"] = quote["quote_id"]
                 headers = {**member, "Idempotency-Key": "once-only"}
@@ -205,6 +205,10 @@ def test_real_newapi_three_deltas_before_eof_and_deterministic_replay(
                                             receipt = event["receipt"]
                         assert chunks == ["prefix", "middle", "end"]
                         assert times[0] < milestones[2]
+                        actual_messages = calls[0]["messages"]
+                        assert [m["role"] for m in actual_messages] == ["system", "user"]
+                        assert "learning-scene-v1/review" in actual_messages[0]["content"]
+                        assert "学习复盘" in actual_messages[0]["content"]
                         assert (
                             receipt["debited_units"] == 0
                             and receipt["usage_verification"] == "pending"

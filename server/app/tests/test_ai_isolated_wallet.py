@@ -1303,3 +1303,67 @@ def test_long_cjk_quote_equals_dispatch_and_preserves_independent_history(wallet
             db.get(AIWalletQuote, quote["quote_id"]).context_hash
             == hashlib.sha256(json.dumps(messages, ensure_ascii=False).encode()).hexdigest()
         )
+
+
+@pytest.mark.parametrize(
+    ("scene", "required"), [("review", "学习复盘"), ("interview", "每轮只问一道题")]
+)
+def test_isolated_scene_quote_is_actual_dispatch_and_does_not_fetch_other_history(
+    wallet, upstream, scene, required
+):
+    import hashlib
+
+    client, _, member, other, _, model, sessions = wallet
+    grant(wallet, 100000)
+    path = AI + "/conversations"
+    foreign = data(client.post(path, headers=other, json={"scene": scene}))["id"]
+    own = data(client.post(path, headers=member, json={"scene": scene}))["id"]
+    with sessions.begin() as db:
+        for cid, role, value in [
+            (foreign, "user", "PRIVATE-FOREIGN"),
+            (foreign, "assistant", "SECRET-FOREIGN"),
+            (own, "user", "earlier"),
+            (own, "assistant", "complete"),
+        ]:
+            db.add(AIMessage(conversation_id=cid, role=role, content=value, tool_trace="{}"))
+    body = {"model_id": model, "scene": scene, "content": "研" * 8000, "conversation_id": own}
+    for invalid, code in [
+        ({**body, "scene": "future-scene"}, 400),
+        ({**body, "conversation_id": foreign}, 404),
+    ]:
+        assert client.post(AI + "/quotes", headers=member, json=invalid).status_code == code
+        assert send(wallet, "rejected", **invalid).status_code == code
+    assert not upstream[0]
+    q = data(client.post(AI + "/quotes", headers=member, json=body))
+    result = events(send(wallet, "scene-run", quote_id=q["quote_id"], **body))[-1]["receipt"]
+    assert (
+        events(send(wallet, "scene-run", quote_id=q["quote_id"], **body))[-1]["receipt"] == result
+    )
+    assert len(upstream[0]) == 1
+    wire = upstream[0][0][2]["messages"]
+    assert [m["role"] for m in wire] == ["system", "user", "assistant", "user"]
+    assert required in wire[0]["content"] and "learning-scene-v1" in wire[0]["content"]
+    assert [m["content"] for m in wire[1:]] == ["earlier", "complete", body["content"]]
+    assert "FOREIGN" not in str(wire)
+    with sessions() as db:
+        quote = db.get(AIWalletQuote, q["quote_id"])
+        assert quote.policy["scene_prompt_version"] == "learning-scene-v1"
+        assert (
+            quote.context_hash
+            == hashlib.sha256(json.dumps(wire, ensure_ascii=False).encode()).hexdigest()
+        )
+        assert quote.policy["input_max"] == sum(len(m["content"].encode()) for m in wire) + 3 * 128
+
+
+def test_wallet_scene_update_requires_fresh_quote_without_dispatch(wallet, upstream, monkeypatch):
+    from app.services import ai_scene_context
+
+    client, _, member, _, _, model, sessions = wallet
+    body = {"model_id": model, "scene": "interview", "content": "练习"}
+    quote = data(client.post(AI + "/quotes", headers=member, json=body))
+    monkeypatch.setattr(ai_scene_context, "SCENE_PROMPT_VERSION", "synthetic-next-version")
+    blocked = send(wallet, "unused", quote_id=quote["quote_id"], **body)
+    assert blocked.status_code == 409 and blocked.json()["code"] == 40923 and not upstream[0]
+    with sessions() as db:
+        assert db.get(AIWalletQuote, quote["quote_id"]).run_id is None
+        assert db.scalar(select(AIWalletRun.id)) is None
