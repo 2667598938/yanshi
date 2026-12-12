@@ -32,7 +32,7 @@ import { useAppearanceStore } from '../stores/appearance'
 import { useToast } from '../composables/useToast'
 import { useExamCountdown } from '../composables/useExamCountdown'
 import { fmtClock } from '../utils/date'
-import { syncNow, waitForSync } from '../sync/engine'
+import { syncNow, prepareTaskRollover } from '../sync/engine'
 const router = useRouter(),
   timer = useTimerStore(),
   tasks = useTasksStore(),
@@ -225,10 +225,7 @@ async function rollover() {
   if (rolloverBusy.value) return
   rolloverBusy.value = true
   try {
-    if (auth.isLoggedIn) {
-      await waitForSync()
-      if (!(await syncNow())) throw new Error('今日任务尚未同步，请联网后再顺延')
-    }
+    if (auth.isLoggedIn) await prepareTaskRollover()
     const d = await http.post('/v3/tasks/rollover', {})
     if (d.moved && auth.isLoggedIn) await syncNow()
     toast(d.moved ? `已结转 ${d.moved} 项未完成任务到明天` : '今日没有未完成任务需要结转')

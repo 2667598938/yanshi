@@ -231,3 +231,40 @@ it('新账号云端为空时默认科目仍会上传，保留AI可用科目目�
   expect((await db.subjects.get('math'))._rev).toBe(1)
   expect(await db.syncMeta.get('bootstrapDone')).toBeTruthy()
 })
+
+it('顺延之前等待201条本地任务按200+1发送，而不把首批成功误作全部确认', async () => {
+  const { prepareTaskRollover } = await import('../src/sync/engine')
+  await db.syncMeta.put({ key: 'bootstrapDone', value: true })
+  await db.outbox.bulkAdd(
+    Array.from({ length: 201 }, (_, i) => ({
+      recordId: 'T' + i,
+      type: 'task',
+      expectedRevision: 0,
+      version: 1,
+      createdAt: i,
+      record: { id: 'T' + i, type: 'task', title: 'fixture' },
+    })),
+  )
+  syncApi.commands.mockImplementation(async (_, changes) => ({
+    changed: changes.map((c) => ({ ...c, revision: 1 })),
+  }))
+  await prepareTaskRollover()
+  expect(syncApi.commands.mock.calls.map((c) => c[1].length)).toEqual([200, 1])
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('40902挂起的任务从outbox移除后仍阻止顺延，重试不擅自覆盖任务', async () => {
+  const { prepareTaskRollover } = await import('../src/sync/engine')
+  const task = { id: 'conflicted', title: '保留草稿' }
+  await db.syncMeta.put({ key: 'bootstrapDone', value: true })
+  await db.tasks.put(task)
+  await enqueueRecord('tasks', task)
+  syncApi.commands.mockRejectedValueOnce({
+    code: 40902,
+    data: { conflicts: [{ id: task.id, revision: 2, record: { ...task, title: '云端' } }] },
+  })
+  await expect(prepareTaskRollover()).rejects.toThrow('冲突')
+  await expect(prepareTaskRollover()).rejects.toThrow('冲突')
+  expect(syncApi.commands).toHaveBeenCalledTimes(1)
+  expect((await db.syncMeta.get('conflict:' + task.id)).value.localRecord.title).toBe('保留草稿')
+})

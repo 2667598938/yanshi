@@ -5,7 +5,7 @@
 import { reactive } from 'vue'
 import Dexie from 'dexie'
 import { calibrateClock } from '../utils/clock'
-import { db, uid } from '../db'
+import { db, uid, localAccountScope } from '../db'
 import { syncApi } from '../api'
 import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
@@ -484,6 +484,32 @@ export function resumeSyncAfterAccountSwitch() {
 
 export async function waitForSync() {
   await syncCompletion
+}
+
+// A successful syncNow means one synchronization pass, not that all task writes reached the server.
+export async function prepareTaskRollover() {
+  const scope = localAccountScope()
+  const conflicts = () =>
+    scope.db.syncMeta
+      .where('key')
+      .startsWith('conflict:')
+      .filter((row) => row.value?.type === 'task')
+      .count()
+  await waitForSync()
+  for (let pass = 0; pass < 10; pass++) {
+    scope.assertCurrent()
+    if (await conflicts()) throw new Error('有任务同步冲突，请先处理冲突再顺延')
+    const before = await scope.db.outbox.count()
+    scope.assertCurrent()
+    if (!(await syncNow())) throw new Error('今日任务尚未同步，请联网后再顺延')
+    scope.assertCurrent()
+    if (await conflicts()) throw new Error('有任务同步冲突，请先处理冲突再顺延')
+    const remaining = await scope.db.outbox.where('type').equals('task').count()
+    scope.assertCurrent()
+    if (!remaining) return
+    if ((await scope.db.outbox.count()) >= before) break
+  }
+  throw new Error('仍有本地任务待同步，保留了原修改，请稍后重试顺延')
 }
 
 export async function syncNow() {

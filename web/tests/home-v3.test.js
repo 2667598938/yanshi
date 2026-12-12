@@ -6,6 +6,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
+  prepare: vi.fn(),
   toast: vi.fn(),
   push: vi.fn(),
   save: vi.fn(),
@@ -45,7 +46,15 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
 }))
 vi.mock('../src/stores/auth', () => ({
-  useAuthStore: () => ({ user: { id: 1, nickname: '研友', exam_date: '2026-11-06' } }),
+  useAuthStore: () => ({
+    isLoggedIn: true,
+    user: { id: 1, nickname: '研友', exam_date: '2026-11-06' },
+  }),
+}))
+vi.mock('../src/sync/engine', async (importOriginal) => ({
+  ...(await importOriginal()),
+  prepareTaskRollover: state.prepare,
+  syncNow: vi.fn(),
 }))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: state.save }) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: state.toast }) }))
@@ -271,6 +280,15 @@ describe('W2 今日首页 v3 卡片', () => {
     await wrapper.find('button[aria-label="删除快捷任务 背单词"]').trigger('click')
     await flushPromises()
     expect(http.del).toHaveBeenCalledWith('/v3/quick-task-slots/1')
+  })
+
+  it('任务冲突时不发顺延命令，并保留可操作提示', async () => {
+    await renderHome()
+    state.prepare.mockRejectedValueOnce(new Error('有任务同步冲突，请先处理冲突再顺延'))
+    await wrapper.get('.task-heading-actions button').trigger('click')
+    await flushPromises()
+    expect(http.post).not.toHaveBeenCalledWith('/v3/tasks/rollover', {})
+    expect(state.toast).toHaveBeenCalledWith('有任务同步冲突，请先处理冲突再顺延')
   })
 
   it('任务结转：调用 POST /tasks/rollover 并提示结转项数', async () => {
