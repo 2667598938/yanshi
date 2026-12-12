@@ -1428,3 +1428,33 @@ def test_local_text_excerpt_reaches_synthetic_upstream_as_plain_user_content(wal
     assert len(upstream[0]) == 1
     captured = upstream[0][0][2]["messages"][-1]
     assert captured == {"role": "user", "content": content}
+
+
+def test_normal_queue_expiry_never_starts_supplier(wallet, upstream, monkeypatch):
+    """Advance only the synthetic queue clock, not the running supplier clock."""
+    from datetime import timedelta
+
+    import anyio
+
+    from app.services import ai_wallet_stream
+
+    grant(wallet, 500)
+    original_sync = anyio.to_thread.run_sync
+    real_now = ai_wallet.utcnow
+    waited = []
+
+    async def delay_worker(fn, *args, **kwargs):
+        # Only the ordinary stream's abandonable generation job; FastAPI also uses this pool.
+        if kwargs.get("abandon_on_cancel") is True and not waited:
+            waited.append(True)
+            monkeypatch.setattr(ai_wallet, "utcnow", lambda: real_now() + timedelta(seconds=61))
+        return await original_sync(fn, *args, **kwargs)
+
+    monkeypatch.setattr(ai_wallet_stream.anyio.to_thread, "run_sync", delay_worker)
+    first = events(send(wallet, "queue-expired"))[-1]
+    assert waited and not upstream[0]
+    assert first["type"] == "error" and first["receipt"]["reason"] == "expired"
+    assert first["receipt"]["debited_units"] == 0
+    assert balance(wallet)["reserved"] == 0
+    assert events(send(wallet, "queue-expired"))[-1]["receipt"] == first["receipt"]
+    assert not upstream[0]

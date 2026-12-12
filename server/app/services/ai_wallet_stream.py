@@ -51,36 +51,39 @@ def stream_run(sessions, run, provider, call):
                     message = db.get(AIMessage, run.message_id)
                     convo_id = message.conversation_id if message else None
                 yield event("status", state="waiting_first_token", conversation_id=convo_id)
-                with sessions() as db:
-                    dispatched = ai_wallet.claim_dispatch(db, user_id, run_id)
-                if dispatched is None:
-                    outcome = finish(reason="interrupted")
-                else:
-                    try:
-                        model, messages = call
-                        complete = provider.complete_text
-                        if run.policy.get("free_ai"):
-                            remember = partial(
-                                ai_free_budget.record_provider_reference, sessions, run_id
-                            )
-                            complete = partial(complete, on_request_id=remember)
-                        result = await anyio.to_thread.run_sync(
-                            complete,
-                            model,
-                            messages,
-                            run.policy["max_output"],
-                            abandon_on_cancel=True,
+                not_dispatched = object()
+
+                def generate():
+                    # The thread pool can queue work longer than a reservation lives.
+                    # Claim from a fresh transaction only after this worker is running.
+                    with sessions() as db:
+                        if ai_wallet.claim_dispatch(db, user_id, run_id) is None:
+                            return not_dispatched
+                    model, messages = call
+                    complete = provider.complete_text
+                    if run.policy.get("free_ai"):
+                        remember = partial(
+                            ai_free_budget.record_provider_reference, sessions, run_id
                         )
-                    except ProviderError as error:
-                        reason = {
-                            "upstream_rate_limited": "provider_rate_limited",
-                            "upstream_unavailable": "provider_unavailable",
-                            "upstream_timeout": "provider_timeout",
-                            "upstream_incomplete": "provider_incomplete",
-                        }.get(str(error), "provider_failed")
-                        outcome = finish(reason=reason)
-                    else:
-                        outcome = finish(result=result)
+                        complete = partial(complete, on_request_id=remember)
+                    return complete(model, messages, run.policy["max_output"])
+
+                try:
+                    result = await anyio.to_thread.run_sync(generate, abandon_on_cancel=True)
+                except ProviderError as error:
+                    reason = {
+                        "upstream_rate_limited": "provider_rate_limited",
+                        "upstream_unavailable": "provider_unavailable",
+                        "upstream_timeout": "provider_timeout",
+                        "upstream_incomplete": "provider_incomplete",
+                    }.get(str(error), "provider_failed")
+                    outcome = finish(reason=reason)
+                else:
+                    outcome = (
+                        finish(reason="interrupted")
+                        if result is not_dispatched
+                        else finish(result=result)
+                    )
             with sessions() as db:
                 message = db.get(AIMessage, outcome.message_id) if outcome.message_id else None
                 if outcome.state == "succeeded" and message:
