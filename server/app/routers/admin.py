@@ -457,7 +457,7 @@ def cockpit(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
             {
                 "kind": "support",
                 "title": f"客服工单 {row.ticket_no}",
-                "detail": row.subject,
+                "detail": row.status,
                 "at": iso(row.created_at),
                 "link": "/admin/support",
             }
