@@ -1,0 +1,31 @@
+# 开发导航
+
+[返回文档](../README.md) · [提交约定](../../CONTRIBUTING.md) · [当前任务](../../AGENTS.md)
+
+| 目标 | 打开 | 使用方式 |
+| --- | --- | --- |
+| 启动与定位 | [本机开发](local.md) · [代码入口](modules.md) | 按页面找到接口、存储与测试 |
+| 领取工作 | [开发顺序](next.md) · [交接台账](../specification-baseline/management/HANDOFF-REGISTER.json) | 核对最新主线、在途 PR 和实际任务 |
+| 核对分支和 PR | [复核命令与退出码](verify-inventory.md) | 先看[三个新增审阅分支](verify-inventory.md#三个新增审阅分支)、PR 改投和草稿状态，再核对[文件与冲突](verify-inventory.md#固定文件与冲突) |
+| 核对累计修复 | [#236 接入前检查](recovery-2026-12-12.md) · [265 个文件](recovery-paths-2026-12-12.csv) | 筛选同名路径与冲突，复查三条迁移和候选修复 |
+| 重放故障 | [订单、登录和学习记录](regression-2026-12-12.md) | 运行 [#234 旧券升级与下单](replay-234/README.md)和 [#197 游客计时与导入](replay-197/README.md) |
+| 复测 #236 新发现 | [两组隔离用例](replay-236/README.md) | 区分启动与[站内刷新](replay-236/README.md#站内刷新)，核对[AI 旧轮遗漏](replay-236/README.md#ai-历史扫描)和实际派发 |
+| 排查错题同步 | [旧基线、主线与 #236 代码对照](../history/learning-sync.md) | 从[日期转换和入队](../history/learning-sync.md#旧错题转换和上传)查到[双设备冲突](../history/learning-sync.md#服务端冲突和恢复)，按[两版命令](../history/learning-sync.md#复测命令)验证 |
+| 处理多人留下的代码 | [全站改版与 AI 集成检查](integration-2026-12-12.md) | 先做[多分支迁移检查](recovery-2026-12-12.md#一次检查多条迁移线)，再复现 [#230 日志测试](integration-2026-12-12.md#230-日志测试顺序) |
+| 找回旧成果 | [分支和 PR 总览](inventory-2026-12-12.md) · [34 个待复核分支](review-2026-12-12.md) | 从固定提交找历史代码、设计和验收资料 |
+
+## 2026-12-12 快照怎么查
+
+[分支清单](branches-2026-12-12.csv)记录本整理分支创建前的 **204 个分支**。后续新增整理分支 #235 和累计修复 #236，详见[本次增量](recovery-2026-12-12.md#本次增量)。历史清单固定到当时的主线，接手前刷新实际状态。
+
+[PR 逐文件清单](pr-paths-2026-12-12.csv)覆盖当时全部 **27 个开放 PR**，共 713 行，去重后 430 个路径。按原路径或 PR 号筛选。一行代表一个 PR 中的一条变动路径。相同路径可能出现在不同的候选中。
+
+| 字段 | 含义 |
+| --- | --- |
+| `pr`、`path`、`change` | PR 编号、当时路径和 GitHub 报告的变更类别。用 PR 编号在分支清单中找到完整提交号与目标分支 |
+| `vs_main` | `match` 同内容或双方均已删除，共 182 行。 `diff` 同路径不同内容，共 348 行。 `missing` 主线缺位，共 183 行 |
+| `pr_blob`、`main_blob` | 两侧文件的 Git 对象号。该侧无文件时留空。删除项按结果树核对 |
+| `path_after_organization` | 本次改了归档位置的运营手册，指出整合时应使用的目标路径。空值表示没有这项映射 |
+| `merge_230`、`conflict_blocks` | 仅 #230 记录试合结果。对双方都修改的存量文件记录冲突块数，0 表示能自动合并。其他情况留空 |
+
+例如，查 `web/src/views/AiView.vue` 可同时对照 #230、#231 和 #232 的版本。查旧版截图与运行证据可直接使用 [Unbound 场景索引](../history/unbound.md)。数据用于回溯，文件内容相同不保证功能通过验收。

@@ -1,0 +1,91 @@
+# 复核分支和 PR 清单
+
+[开发导航](README.md) · [原始盘点](inventory-2026-12-12.md) · [累计修复](recovery-2026-12-12.md) · [检查脚本](../../tools/check_inventory.py)
+
+接手时先用 `refs` 查远端变化，再用 `paths` 验证历史清单。前者决定哪些 PR 需要重新盘点，后者判断原有文件和冲突记录是否可信。两项都不会改写清单、工作区、暂存区和分支指向。
+
+## 当前分支和开放 PR
+
+在整理分支根目录运行。只查分支时执行 `python tools/check_inventory.py refs`。它直接调用 `git ls-remote --heads origin`，因此本地只跟踪少数分支也能比较全部可见分支。输出含 `PR metadata NOT checked` 时没有检查 PR 状态。
+
+一起查 PR 时，使用有仓库读取权限的 GitHub CLI 导出全部开放 PR。下面的 Bash 命令只保留检查需要的字段。两份导出可在本地离线重用，注意不要把旧结果当成当前状态。
+
+```bash
+snapshot=$(mktemp -d)
+git ls-remote --heads origin > "$snapshot/heads" &&
+gh api --paginate 'repos/2667598938/yanshi/pulls?state=open&per_page=100' \
+  --jq '[.[] | {number,state,draft,head:{ref:.head.ref,sha:.head.sha,repo:{full_name:.head.repo.full_name}},base:{ref:.base.ref,repo:{full_name:.base.repo.full_name}}}]' \
+  > "$snapshot/pulls.json" &&
+python tools/check_inventory.py refs --heads "$snapshot/heads" --pulls "$snapshot/pulls.json"
+```
+
+- 对照范围包含[原 204 个分支](branches-2026-12-12.csv)、[#236 的固定版本](recovery-2026-12-12.md#本次增量)、#235 和[三个新增审阅分支](#三个新增审阅分支)。#235 默认与执行时的本地 `HEAD` 比较。在其他分支上复核时加 `--organization-ref` 和独立确认的整理提交号。主线合入后保留原始快照，下一次盘点另行标注基线。
+- PR 按编号比较来源仓库、来源分支、提交号、目标分支和草稿状态。原快照中 #230、#231、#232 以及后来加入的 #235 为非草稿。新增或缺少的 PR 需到 GitHub 核对，缺少可能是合并、关闭或导出不完整。脚本不判断合并结论。
+- `head disagrees` 表示 PR 来源提交与同期分支列表不一致，先重新采集两份数据。`recheck target` 表示目标已变化或缺失。例如 #207 来源分支移动时，#208 自身提交未动也要复查。目标版本取自分支列表，避免把较早的 PR 基准提交误当成当前分支尖端。
+
+## 三个新增审阅分支
+
+2026-12-13 在 206 个已知分支之外发现以下三个分支，已纳入 `refs` 的对照范围。共 209 个分支，29 个开放 PR。未查到这三个尖端的开放 PR 或 Actions 运行记录。它们共用前面的提交，按下表从上往下审阅每段增量，避免把同一批改动合入多次。
+
+| 分支与固定提交 | 相对上一行的改动（首行相对 main） | 与 #230 / #231 / #232 / #236 分别试合的冲突路径数 |
+| --- | --- | --- |
+| [review/yanshi-dev-20261212](https://github.com/2667598938/yanshi/commit/f778c5caa5facbd83a087724938d2beb121bf4ac) | 2 个提交，339 条路径。先查账号、同步和订单，再看钱包流式输出、重连与结算。 | 105 / 4 / 7 / 75 |
+| [review/yanshi-extras-20261212](https://github.com/2667598938/yanshi/commit/f07604e28388bbe982323073aac00fa799fd7544) | 1 个提交，25 条路径。单独核对七组增量，包括部署脚本、页面和测试。 | 107 / 4 / 7 / 75 |
+| [review/yanshi-ai-receipt-20261212](https://github.com/2667598938/yanshi/commit/0722af9b0fe23b54ffb787926a3d9858e15ddaad) | 2 个提交，8 条路径。区分用量待核和断流，复核页面测试及格式调整。 | 107 / 4 / 7 / 75 |
+
+三者分别与 [#235 第八批](https://github.com/2667598938/yanshi/commit/2cf0ee506c4053da9a1742bfa7de57a01d967908)试合均只冲突于根目录 `README.md`。接入时保留整理后的导航和单执行者入口，逐项核对候选的模型授权说明、离线演示验证和管理员恢复说明。处理后再查链接。冲突数按每对提交独立计算，不能相加。
+
+- 三个版本的 `server/app/services/coupon.py`、`web/src/stores/timer.js` 和 `web/src/db/index.js` 与 #236 相同。其他文件仍可能影响行为，按 [#234 旧库](replay-234/README.md)和 [#197 双标签](replay-197/README.md)在最终候选上重跑。文件一致无法证明修复完成。
+- 相对 #236，三者的迁移目录只多 [f8c47a13e021](https://github.com/2667598938/yanshi/blob/0722af9b0fe23b54ffb787926a3d9858e15ddaad/server/alembic/versions/f8c47a13e021_wallet_stream_outcome.py)，承接 `e40b76fd213a`。新列已有非空记录时脚本会拒绝降级。选用这条线时先补合成数据的升级和恢复测试。此前的 [PostgreSQL 组合实验](recovery-2026-12-12.md#三个迁移头如何处理)未覆盖这个版本。
+
+在已取得以上固定提交的仓库中复核末段。前两条命令检查祖先关系，返回 0 表示后者已包含前者。最后两项预计均返回 1，分别列出与 #236 的 75 个冲突，以及四个候选叠加后的 70 个迁移和三个头 `51db6b2c73a8`、`f7a1c9e2b3d4`、`f8c47a13e021`。静态检查不执行数据库升级。
+
+```bash
+dev=f778c5caa5facbd83a087724938d2beb121bf4ac
+extras=f07604e28388bbe982323073aac00fa799fd7544
+receipt=0722af9b0fe23b54ffb787926a3d9858e15ddaad
+recovery=9a89aa829fca8bf29982ea04f6562b4abd1bd34e
+git merge-base --is-ancestor "$dev" "$extras"
+git merge-base --is-ancestor "$extras" "$receipt"
+git diff --no-renames --name-status "$extras" "$receipt"
+python tools/check_integration.py "$receipt" "$recovery"
+python tools/check_integration.py --migrations-only "$receipt" \
+  82329decb6ee7ae238042fa256ab4f87926cc8eb e213deff30a1def3612bed34a6605f02fb3816a1 "$recovery"
+```
+
+## 固定文件与冲突
+
+在有相关历史对象的检出中执行以下命令，无需访问 GitHub API。若只取了主线，先按[分支清单](branches-2026-12-12.csv)获取相关候选及其目标分支，另取 `fix/local-candidate-recovery`。远端已前进时仍要保留原提交对象。
+
+```bash
+python tools/check_inventory.py paths
+```
+
+脚本逐项重算[原 27 个 PR 的 713 条记录](pr-paths-2026-12-12.csv)和 [#236 的 265 条记录](recovery-paths-2026-12-12.csv)。#235 自身不属于这两份历史清单。改动类型按候选和其**当时目标分支的共同祖先**计算，重命名拆成删除与新增。两侧文件对象号分别取自固定主线和候选。例如 #208 相对 #207 计算改动，而 `main_blob` 仍取主线文件。
+
+2026-12-13 复核时，下面三个 PR 的共同祖先早于[固定主线 89aee4c7](https://github.com/2667598938/yanshi/commit/89aee4c75d0fcfc61aec987359e27d28b3112d67)。两种算法的统计用途不同。
+
+| PR | 共同祖先 | PR 引入的路径数 | 直接比较主线与候选的差异路径数 |
+| --- | --- | ---: | ---: |
+| [#206](https://github.com/2667598938/yanshi/pull/206) | [4bb15f9a](https://github.com/2667598938/yanshi/commit/4bb15f9aff7abf229f6b4b6b22a38c05c81e0188) | 28 | 270 |
+| [#228](https://github.com/2667598938/yanshi/pull/228) | [ece85801](https://github.com/2667598938/yanshi/commit/ece858010d78e327713c86dc09732d0ec9900be1) | 65 | 110 |
+| [#230](https://github.com/2667598938/yanshi/pull/230) | [c206e219](https://github.com/2667598938/yanshi/commit/c206e219f35026ea460ee77f0e3dd81d1520bc66) | 309 | 231 |
+
+以 #230 为例，第一条差异命令用于复核 PR 清单，第二条用于看两个版本还差哪些内容。直接比较会包含主线后来独有的修改，也会略去双方已改成相同内容的路径。
+
+```bash
+base=89aee4c75d0fcfc61aec987359e27d28b3112d67
+head=82329decb6ee7ae238042fa256ab4f87926cc8eb
+git diff --no-renames --name-only "$base...$head"
+git diff --no-renames --name-only "$base" "$head"
+```
+
+脚本还用 `git merge-tree --write-tree` 分别试合 #236 与 #228、#230、#231、#232，生成本地临时 Git 对象。输出中 `55 of 86` 表示与 #230 的全部 86 个冲突路径中，55 个属于 #236 的变更清单。其余 31 个不在该表的记录范围内。进一步检查合成文档和迁移头，见[试合检查](recovery-2026-12-12.md#复查任意两个提交)。
+
+## 退出码
+
+| 退出码 | 处理 |
+| --- | --- |
+| 0 | 所选范围与清单一致。实际候选仍需验证 CI、独立审查和业务行为。 |
+| 1 | 有差异。按输出核对分支、PR、文件或冲突标记，保留原始证据。差异条数可能包含同一改动影响的多个 PR。 |
+| 2 | 检查未完成。检查导出格式、重复记录、网络与 Git 历史。缺少共同祖先或比较区间有浅克隆截断时先补齐历史，有多个共同祖先时单独复核。 |
