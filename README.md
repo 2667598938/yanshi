@@ -1,6 +1,6 @@
 # 研时（yanshi）
 
-四个 Codex 共同开发请从[四人分工与开工指令](docs/specification-baseline/management/FOUR-CODEX.md)进入。[首轮任务队列](docs/specification-baseline/management/FOUR-CODEX-QUEUE.json)列出每人的负责人、输入提交、可写范围和验收条件。
+当前开工与恢复遵守[单执行者研发入口](AGENTS.md)，以唯一写权和最新交接为准。[四人分工](docs/specification-baseline/management/FOUR-CODEX.md)只保留历史追踪，不授并行写权。
 
 > **重建工程入口（2026-12-02）**：[统一工程规范总索引](docs/specification-baseline/ENGINEERING-INDEX.md) · [豆包唯一开发入口](docs/specification-baseline/DOUBAO-START-HERE.md)。以下旧项目说明保留为既有实现资料，不代表新规范已实现；R1-01A/B 原始成果已归档，远端全量回读及历史资产处置见总索引；缺失合同不得自行补写或实施。
 
