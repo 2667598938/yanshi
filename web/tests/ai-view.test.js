@@ -2642,3 +2642,25 @@ it('连续附入 Markdown 和 CSV 后，报价和发送都保留首行代码缩�
   expect(aiPlatform.quote.mock.calls[0][0].content).toBe(expected)
   expect(aiPlatform.chatStream.mock.calls[0][0].content).toBe(expected)
 })
+
+it('报价及首段前只报告等待，收到回答片段才报告正在输出', async () => {
+  isolatedCatalog()
+  let acceptQuote, finishStream
+  aiPlatform.quote.mockImplementationOnce(() => new Promise(resolve => { acceptQuote = resolve }))
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, emit) => {
+    emit({ type: 'delta', text: '合成答案首段' })
+    await new Promise(resolve => { finishStream = resolve })
+    emit({ type: 'done' })
+  })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('合成问题')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(acceptQuote).toBeTypeOf('function'))
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  expect(wrapper.get('.thinking-row').text()).toContain('正在等待回答')
+  expect(wrapper.get('.composer-state').text()).toBe('等待回答')
+  acceptQuote({ quote_id: 'fixture', model_id: isolatedModel.id })
+  await vi.waitFor(() => expect(wrapper.get('.thinking-row').text()).toContain('正在输出回答'))
+  finishStream()
+  await vi.waitFor(() => expect(wrapper.find('.thinking-row').exists()).toBe(false))
+})

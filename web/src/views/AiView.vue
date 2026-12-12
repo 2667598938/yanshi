@@ -498,7 +498,7 @@ const stateLabel = computed(
     ({
       idle: '准备好了',
       listening: '正在输入',
-      thinking: '正在思考',
+      thinking: '等待回答',
       delivering: '正在输出',
     })[visualState.value],
 )
@@ -2386,7 +2386,7 @@ async function importTasks() {
         </div>
         <div v-if="visualState === 'thinking'" class="thinking-row" role="status">
           <UnboundFluidVisual :mode="documentPending ? 7 : 2" compact />
-          {{ documentPending ? '正在处理文档请求…' : '正在整理思路…' }}
+          {{ documentPending ? '正在处理文档请求…' : '正在等待回答…' }}
         </div>
         <div v-else-if="visualState === 'delivering' && sending" class="thinking-row" role="status">
           <UnboundFluidVisual :mode="16" compact />正在输出回答…
