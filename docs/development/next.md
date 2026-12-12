@@ -10,11 +10,11 @@
 
 | 顺序 | 复现与修改位置 | 交付条件 |
 | --- | --- | --- |
-| 1A　[旧券结算 #234](https://github.com/2667598938/yanshi/issues/234) | 先补旧表单只有 days、units，缺少 percent_off 的回归。[报价服务](../../server/app/services/coupon.py)当前把空比例转成 0 并抛出 500。对照券列表、人工和在线下单共用校验，将无效历史券明确标为不可用并给运营处理入口。 | 无异常 500、无扣款或锁券副作用。19 元无券订单保持原价，明确减免 20% 时实付 15.20 元，取消后可再次使用。缺失比例不自动推断，补偿另行决策。 |
+| 1A　[旧券结算 #234](https://github.com/2667598938/yanshi/issues/234) | 先跑[旧库升级和下单重试](replay-234/README.md)，再补缺少 percent_off 的回归。[报价服务](../../server/app/services/coupon.py)当前把空比例转成 0 并抛出 500。对照券列表、人工和在线下单共用校验，将无效历史券明确标为不可用并给运营处理入口。 | 无异常 500、无扣款或锁券副作用。19 元无券订单保持原价，明确减免 20% 时实付 15.20 元，取消后可再次使用。缺失比例不自动推断，补偿另行决策。 |
 | 1B　[游客计时与迁移 #197](https://github.com/2667598938/yanshi/issues/197) | [旧数据迁移](../../web/src/db/index.js)在捕获写入异常后仍设置完成标记。验证事务失败与重复导入，再查[计时器](../../web/src/stores/timer.js)的暂停、保存和清理是否只修改持有的会话。 | 用两个同源标签验证旧 ID 无法覆盖新 ID，关页后可正常接管。首次写入失败不标完成，连续重启只导入一次，游客记录不进入本人同步队列。 |
 | 1C　复用已有修复 | 从 [#236 的三个提交](regression-2026-12-12.md#已有候选修复)核对已有依赖与测试。重点复核与 #230 有冲突的错题、同步引擎和订单详情，避免覆盖已验证的行为。 | 启动和[站内刷新](replay-236/README.md#站内刷新)分别测限流与明确拒绝，防止旧响应清掉新账号。区分首次中断与[升级前已丢队列](replay-236/README.md#同一候选的其他交接)，核对版本再补传。订单 A 切 B 后刷新、前进、后退与筛选一致，无支付或账本变化。 |
 
-第一张卡建议从 `origin/main` 创建 `fix/legacy-discount-coupon`，在 `server/` 使用隔离 SQLite 和合成账号运行 `python -m pytest -q app/tests/test_order_coupons.py app/tests/test_commerce.py app/tests/test_marketing.py`。在优惠券用例中补缺比例的旧券场景。保留失败证据、修复结果和升级前后金额对照。该卡不接通商户。
+第一张卡建议从 `origin/main` 创建 `fix/legacy-discount-coupon`，在 `server/` 使用隔离 SQLite 和合成账号运行 `python -m pytest -q app/tests/test_order_coupons.py app/tests/test_commerce.py app/tests/test_marketing.py`。在优惠券用例中补缺比例的旧券场景，提交后用 [单目标命令](replay-234/README.md#运行)复核原始旧库。保留失败证据、修复结果和升级前后金额对照。该卡不接通商户。
 
 ## 2　按同一个候选版本验证 AI
 

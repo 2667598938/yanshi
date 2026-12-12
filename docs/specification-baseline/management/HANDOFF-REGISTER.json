@@ -1348,6 +1348,80 @@
           "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6313865419",
           "result": "第五批整理范围独立验收通过，同账号 COMMENTED，仅覆盖该提交。"
         }
+      },
+      {
+        "date": "2026-12-13",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "443be7e2a0fe796401d632deb0b9faaa1470e10b",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第七批整理。提供 #234 旧库发券、升级和人工及沙箱下单重试的隔离复测入口。",
+        "file_paths": [
+          "docs/development/README.md",
+          "docs/development/next.md",
+          "docs/development/regression-2026-12-12.md",
+          "docs/development/replay-234/README.md",
+          "docs/development/replay-234/orders.py",
+          "docs/development/replay-234/run.py"
+        ],
+        "sha256": {
+          "docs/development/README.md": "5fbf58e0253a2c03c41d82e1e5d81c6bd798a80a8d8367ddf7035669bfff92b6",
+          "docs/development/next.md": "9e9fe816ec3b603b067b399ea8f19410ce6b02cf9f115d51173042aa1b086533",
+          "docs/development/regression-2026-12-12.md": "1a6e5a09974cbd3dc79fadd38939490ffbc497da80ed8a949e3f906d5ad8ced6",
+          "docs/development/replay-234/README.md": "f9b845d85afcb14e01b7567c406777baa93399716a6d9714b1532b738f392e1a",
+          "docs/development/replay-234/orders.py": "1e2fca214a46592c464328f1507afd821511bab829bcbaab1309b0d3551983c2",
+          "docs/development/replay-234/run.py": "f29c4033094bf035113f45010901251a3957439207cbde91b75898beb3508e8f"
+        },
+        "diff": "开发导航、开发顺序和原有复测指向 replay-234。脚本只读本地 Git 归档，独立生成测试密钥与临时 SQLite。未修改业务、依赖、正式迁移或工作流。交接自身不计摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery",
+          "python docs/development/replay-234/run.py",
+          "python docs/development/replay-234/run.py --candidate e213deff30a1def3612bed34a6605f02fb3816a1",
+          "cd server && python -m pytest -q app/tests/test_order_coupons.py app/tests/test_commerce.py app/tests/test_marketing.py"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          3,
+          0
+        ],
+        "runtime_results": "工具 60 项通过，380 份 Markdown、1095 个本地链接、27 个归档目标无错误。与 main、#231、#232、#236 分别试合通过。Python 3.12.16、Alembic 1.20.1。两项退出 3 均为 #234 隔离复现。旧库分别升级到 main、#230、#236，另起旧库升级到 #231。八组均返回 500 / 50001，重试一致，会员及后台均显示 active。原无券订单 1900 分，对照券实付 1520 分，重试不重复建单，取消后返券，支付及账本无新增。最后一项在主线隔离副本 14 项通过。第六批 CI 已通过，独立审查记录仅覆盖第五批。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "按 #235 最新候选复核 CI 与第六、七批增量审查。#234 正式修复后用 --candidate 复验两类订单，再核对用户提示和运营处置。#197 游客记录、#236 站内会话、AI 历史与三条迁移仍单独验收。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e",
+          "234-source": "b45d41461066a55b39070834ddd1bcc3e39f40c5"
+        },
+        "prior_review": {
+          "sha": "6970443baafede0d4c587f039f95dbd838bf9c7d",
+          "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6313865419",
+          "result": "第五批整理范围独立验收通过，同账号 COMMENTED，仅覆盖该提交。"
+        }
       }
     ],
     "queue_review": {

@@ -69,6 +69,8 @@ python -m pytest -q app/tests/test_order_coupons.py app/tests/test_room_transfer
 
 ### 仍能复现的旧券问题
 
+2026-12-13 已补入[可执行回放和四个固定版本的结果](replay-234/README.md)。下表保留首次在 #236 上的记录。
+
 用 [旧版 b45d4146](https://github.com/2667598938/yanshi/commit/b45d41461066a55b39070834ddd1bcc3e39f40c5) 通过 FastAPI 测试客户端在独立 SQLite 发行两张折扣券并由合成会员领取。另建人工、沙箱各一笔无券订单。升级到 #236 时沿用同一组临时测试密钥，执行 Alembic 升级、模型差异与外键检查，随后用原账号重新登录。
 
 | 数据 | 人工订单 | 沙箱订单 |
