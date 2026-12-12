@@ -241,7 +241,9 @@ def enable_free_ai(
         ({"aborted": True}, "canceled"),
     ],
 )
-def test_continue_history_uses_the_same_state_as_the_conversation_api(wallet, upstream, trace, state):
+def test_continue_history_uses_the_same_state_as_the_conversation_api(
+    wallet, upstream, trace, state
+):
     client, _, member, _, _, _, sessions = wallet
     enable_free_ai(wallet, token_limit=2000, budget_minor=20)
     path = "/api/v1/ai/conversations"
@@ -1098,3 +1100,41 @@ def test_user_chooses_among_open_models_and_each_debits_its_own_price(wallet, up
         )
     )
     assert data(client.get(AI + "/catalog", headers=member))["default_model_id"] == priced_id
+
+
+def test_continuation_preserves_complete_turn_across_failed_history(wallet, upstream):
+    client, _, member, _, _, model, sessions = wallet
+    enable_free_ai(wallet, token_limit=3000, budget_minor=30)
+    cid = data(client.post(AI + "/conversations", headers=member, json={"title": "续聊"}))["id"]
+    with sessions.begin() as db:
+        for role, value, trace in [
+            ("user", "基准问题", {}),
+            ("assistant", "可信回答", {}),
+            *[
+                (role, f"{value}{i}", trace)
+                for i in range(5)
+                for role, value, trace in [
+                    ("user", "失败问题", {}),
+                    ("assistant", "残片", {"state": "failed"}),
+                ]
+            ],
+            ("user", "没有回复的问题", {}),
+        ]:
+            db.add(
+                AIMessage(
+                    conversation_id=cid, role=role, content=value, tool_trace=json.dumps(trace)
+                )
+            )
+    body = {"content": "继续", "conversation_id": cid}
+    q = data(client.post(AI + "/quotes", headers=member, json={"model_id": model, **body}))
+    receipt = events(send(wallet, "continue-once", quote_id=q["quote_id"], **body))[-1]["receipt"]
+    assert upstream[0][0][2]["messages"] == [
+        {"role": "user", "content": "基准问题"},
+        {"role": "assistant", "content": "可信回答"},
+        {"role": "user", "content": "继续"},
+    ]
+    assert (
+        events(send(wallet, "continue-once", quote_id=q["quote_id"], **body))[-1]["receipt"]
+        == receipt
+    )
+    assert len(upstream[0]) == 1

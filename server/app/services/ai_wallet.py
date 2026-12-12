@@ -318,28 +318,42 @@ def _prepare_context(db, user_id, body, at):
                     AIMessage.conversation_id == convo.id,
                 )
                 .order_by(AIMessage.id.desc())
-                .limit(8)
+                .limit(64)  # Bound the scan even when many recent attempts failed.
             )
         )
     messages = [{"role": "user", "content": body.content}]
     size = len(body.content.encode()) + 128
-    # Bound replayed context and conservatively quote UTF-8 bytes plus framing.
+    # Work backwards in adjacent question/answer pairs. Never splice an orphan
+    # into a different turn or let one interrupted attempt hide earlier successes.
+    answer = None
+    turns = 0
     for row in history:
-        if (
-            row.role not in {"user", "assistant"}
-            or not row.content
-            or row.image_keys not in ("[]", None)
-        ):
-            break
         if row.role == "assistant":
-            trace = json.loads(row.tool_trace or "{}")
-            if assistant_message_state(trace) != "succeeded":
-                break
-        size += len(row.content.encode()) + 64
-        if size > 16384:
-            size -= len(row.content.encode()) + 64
+            answer = row
+            continue
+        previous, answer = answer, None
+        if row.role != "user" or previous is None:
+            continue
+        if any(not item.content or item.image_keys not in ("[]", None) for item in (row, previous)):
+            continue
+        try:
+            trace = json.loads(previous.tool_trace or "{}")
+        except (TypeError, ValueError):
+            continue
+        if (
+            not isinstance(trace, dict)
+            or assistant_message_state(trace) != "succeeded"
+            or trace.get("truncated")
+        ):
+            continue
+        extra = len(row.content.encode()) + len(previous.content.encode()) + 128
+        if size + extra > 16384:
             break
-        messages.insert(0, {"role": row.role, "content": row.content})
+        size += extra
+        messages[:0] = [{"role": item.role, "content": item.content} for item in (row, previous)]
+        turns += 1
+        if turns == 4:
+            break
     return convo, messages, size
 
 
