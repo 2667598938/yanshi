@@ -9,7 +9,10 @@ const workspace = computed(() => workspaces[route.meta.workspace])
 
 <template>
   <div class="workspace-section">
-    <header class="workspace-header">
+    <header
+      class="workspace-header"
+      :class="{ 'review-header': route.meta.workspace === 'review' }"
+    >
       <h1>{{ workspace.title }}</h1>
       <p v-if="workspace.sub" class="workspace-sub">{{ workspace.sub }}</p>
       <nav class="workspace-tabs" :aria-label="workspace.title">
@@ -100,6 +103,28 @@ const workspace = computed(() => workspaces[route.meta.workspace])
     flex: none;
     min-width: 100px;
     padding: 0 14px;
+  }
+}
+/* 按复盘导航的实际可用宽度排版，不改变三项伴学导航。 */
+.review-header {
+  container: review-tabs / inline-size;
+}
+
+/* 六个 100px 按钮、五处间隔及边框内边距，共 630px。 */
+@container review-tabs (width < 630px) {
+  .workspace-tabs {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .workspace-tab {
+    min-width: 0;
+    padding-inline: 2px;
+  }
+}
+@container review-tabs (width < 216px) {
+  .workspace-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

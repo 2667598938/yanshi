@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BookOpen, Search, ThumbsDown, ThumbsUp } from 'lucide-vue-next'
 import { helpApi } from '../api'
@@ -15,6 +15,7 @@ const article = ref(null)
 const loading = ref(true)
 const searchFailed = ref(false)
 let searchVersion = 0
+const searchHintId = useId()
 const q = ref('')
 const category = ref('')
 const feedbackBusy = ref(false)
@@ -105,11 +106,13 @@ onMounted(async () => {
         <input
           v-model="q"
           aria-label="搜索帮助文章"
-          placeholder="搜索问题，例如：人工订单、Token、退款"
+          :aria-describedby="searchHintId"
+          placeholder="输入关键词"
           @keyup.enter="search"
         />
         <button @click="search">搜索</button>
       </div>
+      <p :id="searchHintId" class="search-hint">例如：人工订单、Token、退款</p>
       <div class="cats">
         <button
           v-for="cat in categories"
@@ -266,6 +269,13 @@ onMounted(async () => {
   color: #fff;
   padding: 7px 12px;
   cursor: pointer;
+}
+.search-hint {
+  margin: 6px 0 0;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .cats {
   display: flex;

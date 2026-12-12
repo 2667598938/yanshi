@@ -97,6 +97,23 @@ it.each([1024, 1366, 1440, 1920])(
     expect(wrapper.get('.workspace-tabs a[href="/stats"]').attributes('aria-current')).toBe('page')
   },
 )
+it('375px 复盘导航保留全部入口，换行不改变键盘顺序与当前页', async () => {
+  await render(375)
+  const tabs = wrapper.findAll('.workspace-tabs a')
+  expect(tabs.map((link) => link.text())).toEqual([
+    '学习统计',
+    '任务计划',
+    '错题本',
+    '挖空背诵',
+    '真题套卷',
+    '二刷重测',
+  ])
+  expect(tabs.every((link) => link.element.tabIndex === 0)).toBe(true)
+  await tabs[2].trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.workspace-tabs [aria-current="page"]').text()).toBe('错题本')
+})
+
 it.each([360, 390, 430])('手机宽度 %ipx 隐藏侧栏，任务编辑仍能打开与取消', async (width) => {
   await render(width)
   expect(getComputedStyle(wrapper.get('.desktop-nav').element).display).toBe('none')
