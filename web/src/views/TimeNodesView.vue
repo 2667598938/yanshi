@@ -233,12 +233,14 @@ async function saveMotto() {
         </label>
         <div class="tn-switch-row">
           <span class="tn-switch-copy"
-            ><strong>在首页展示</strong><small>开启后，首页会按日期展示这个节点</small></span
+            ><strong id="tn-home-label">在首页展示</strong><small id="tn-home-hint">开启后，首页会按日期展示这个节点</small></span
           >
           <button
             type="button"
             class="switch"
             role="switch"
+            aria-labelledby="tn-home-label"
+            aria-describedby="tn-home-hint"
             :aria-checked="form.show_on_home"
             :class="{ on: form.show_on_home }"
             @click="form.show_on_home = !form.show_on_home"

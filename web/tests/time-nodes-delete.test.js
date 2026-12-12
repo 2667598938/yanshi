@@ -54,3 +54,16 @@ it('确认框点取消时不调 store.remove', async () => {
   expect(nodes.remove).not.toHaveBeenCalled()
   wrapper.unmount()
 })
+
+it('首页展示开关关联可见名称和说明，切换不会直接保存', async () => {
+  const wrapper = mount(TimeNodesView)
+  await flushPromises()
+  await wrapper.get('.tn-add').trigger('click')
+  const sw = wrapper.get('[role=switch]')
+  expect(wrapper.get('#' + sw.attributes('aria-labelledby')).text()).toBe('在首页展示')
+  expect(wrapper.get('#' + sw.attributes('aria-describedby')).text()).toContain('首页会按日期展示')
+  await sw.trigger('click')
+  expect(sw.attributes('aria-checked')).toBe('false')
+  expect(nodes.save).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
