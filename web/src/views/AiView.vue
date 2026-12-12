@@ -610,7 +610,8 @@ async function readDocument(event) {
   const generation = conversationGeneration
   readingFile.value = true
   try {
-    const text = (await file.text()).trim()
+    // Keep leading indentation: in Markdown it can distinguish code from prose.
+    const text = (await file.text()).trimEnd()
     if (!alive || !account.isCurrent() || generation !== conversationGeneration) return
     if (!text || text.includes('\0') || text.includes('\uFFFD'))
       return toast('文件未附入正文：请选择含有效 UTF-8 文本的文件，原草稿已保留')

@@ -2626,3 +2626,19 @@ it.each(['matching','wrong run','wrong conversation'])('live task preview reads 
   expect(aiApi.importTasks).not.toHaveBeenCalled()
   expect(aiApi.chatStream).toHaveBeenCalledTimes(1)
 })
+
+it('连续附入 Markdown 和 CSV 后，报价和发送都保留首行代码缩进', async () => {
+  isolatedCatalog()
+  await render({ consent: false })
+  const editor = wrapper.get('.composer textarea')
+  await editor.setValue('比较记录')
+  for (const [name, text] of [['algebra.md', '    y = 2x'], ['steps.csv', 'A,3']]) {
+    await selectFiles('input[accept=".txt,.md,.csv"]', [new File([text], name)])
+  }
+  const expected = '比较记录\n\n文件：algebra.md\n    y = 2x\n\n文件：steps.csv\nA,3'
+  expect(editor.element.value).toBe(expected)
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledTimes(1))
+  expect(aiPlatform.quote.mock.calls[0][0].content).toBe(expected)
+  expect(aiPlatform.chatStream.mock.calls[0][0].content).toBe(expected)
+})
