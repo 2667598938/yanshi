@@ -1150,6 +1150,8 @@ async function send(attempt) {
   documentPending.value = !!files.length
   const reply =
     attempt?.replayReply || reactive({ role: 'assistant', content: '', tools: [], sources: [] })
+  const previousReply = attempt?.replayReply ? { ...reply } : null
+  let declinedCoverage = false
   Object.assign(reply, {
     streaming: true,
     failed: false,
@@ -1262,6 +1264,25 @@ async function send(attempt) {
           signal.throwIfAborted()
           if (!alive || !account.isCurrent()) return
           if (quote) {
+            const coverage = quote.history_coverage
+            if (
+              ['byte_limit', 'turn_limit'].includes(coverage?.omitted_by) &&
+              Number.isInteger(coverage.included_turns) && coverage.included_turns >= 0
+            ) {
+              const kept = coverage.included_turns
+              const notice = kept
+                ? `报价检查时，本次仅带入最近 ${kept} 轮完整问答，部分旧问答未带入。`
+                : '报价检查时，本次未带入之前的问答。'
+              const proceed = await askConfirm(notice + ' 可以返回补充需要沿用的条件。', {
+                confirmLabel: '继续发送', cancelLabel: '返回补充',
+              })
+              signal.throwIfAborted()
+              if (!alive || !account.isCurrent()) return
+              if (!proceed) {
+                declinedCoverage = true
+                return
+              }
+            }
             if (Date.parse(quote.expires_at) <= Date.now()) {
               throw Object.assign(new Error(walletRejection[40923]), { status: 409, code: 40923 })
             }
@@ -1364,7 +1385,11 @@ async function send(attempt) {
           await db.kv.put({ key, value: [...new Set([...saved, reply.id])] })
         }).catch(() => {})
       }
-      const stoppedBeforeDispatch = reply.aborted && !requestDispatched
+      if (declinedCoverage) {
+        if (previousReply) Object.assign(reply, previousReply)
+        else messages.value = messages.value.filter((message) => message !== question && message !== reply)
+      }
+      const stoppedBeforeDispatch = (declinedCoverage || reply.aborted) && !requestDispatched
       if (
         draftSend &&
         (reply.failed || stoppedBeforeDispatch) &&

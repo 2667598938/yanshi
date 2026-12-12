@@ -336,7 +336,7 @@ def _eligible_model(db, user_id, model_id):
     return db.get(AIPlatformModel, model_id)
 
 
-def _prepare_context(db, user_id, body, at, *, fork_id=None):
+def _prepare_context(db, user_id, body, at, *, fork_id=None, coverage=None):
     convo, history = None, []
     if body.conversation_id is not None:
         convo = db.get(AIConversation, body.conversation_id)
@@ -361,7 +361,7 @@ def _prepare_context(db, user_id, body, at, *, fork_id=None):
     messages = [{"role": "user", "content": body.content}]
     # Reserve space for the whole question independently from the complete-turn history budget.
     head_size = len(body.content.encode()) + 128
-    pairs, history_size = bounded_complete_turns(history)
+    pairs, history_size = bounded_complete_turns(history, coverage=coverage)
     messages[:0] = [{"role": item.role, "content": item.content} for pair in pairs for item in pair]
     if fork_id is not None:
         fork_pairs = ai_history_forks.read_fork(db, user_id, body.conversation_id, fork_id)
@@ -435,7 +435,9 @@ def create_quote(db, user_id, body, *, fork_id=None):
     lock_wallet(db, user_id)
     at = utcnow()
     model = _eligible_model(db, user_id, str(body.model_id))
-    _, messages, size = _prepare_context(db, user_id, body, at, fork_id=fork_id)
+    # Only public root conversations use the bounded-history projection.
+    coverage = {"included_turns": 0, "omitted_by": None} if fork_id is None else None
+    _, messages, size = _prepare_context(db, user_id, body, at, fork_id=fork_id, coverage=coverage)
     policy = _policy_for_model(model, size, db.info["settings"].ai_isolated_free_enabled)
     if fork_id is not None:
         policy = {**policy, "fork_id": fork_id}
@@ -460,6 +462,7 @@ def create_quote(db, user_id, body, *, fork_id=None):
         "quote_id": quote.id,
         "model_id": model.id,
         "expires_at": quote.expires_at.isoformat() + "Z",
+        **({"history_coverage": coverage} if coverage is not None else {}),
         "maximum_units": quote.units,
         "available_units": available,
         "policy_version": policy["version"],

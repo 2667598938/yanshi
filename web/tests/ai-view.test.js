@@ -2664,3 +2664,27 @@ it('报价及首段前只报告等待，收到回答片段才报告正在输出'
   finishStream()
   await vi.waitFor(() => expect(wrapper.find('.thinking-row').exists()).toBe(false))
 })
+
+it('报价确证历史未带入时先返回补充，保留已附入的文本且不派发或二次报价', async () => {
+  isolatedCatalog()
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('请参考资料')
+  const file = new File(['  合成练习'], 'sample.md')
+  Object.defineProperty(file, 'text', { value: async () => '  合成练习' })
+  await selectFiles('input[accept=".txt,.md,.csv"]', [file])
+  const expected = '请参考资料\n\n文件：sample.md\n  合成练习'
+  expect(draft.element.value).toBe(expected)
+  aiPlatform.quote.mockResolvedValueOnce({
+    quote_id: 'coverage-only', model_id: isolatedModel.id,
+    history_coverage: { included_turns: 0, omitted_by: 'byte_limit' },
+  })
+  mocks.askConfirm.mockResolvedValueOnce(false)
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(draft.element.value).toBe(expected))
+  expect(mocks.askConfirm).toHaveBeenCalledWith(
+    expect.stringContaining('本次未带入之前的问答'), { confirmLabel: '继续发送', cancelLabel: '返回补充' },
+  )
+  expect(aiPlatform.quote).toHaveBeenCalledTimes(1)
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
