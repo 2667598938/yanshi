@@ -1367,3 +1367,29 @@ def test_wallet_scene_update_requires_fresh_quote_without_dispatch(wallet, upstr
     with sessions() as db:
         assert db.get(AIWalletQuote, quote["quote_id"]).run_id is None
         assert db.scalar(select(AIWalletRun.id)) is None
+
+
+def test_normal_completion_can_take_longer_than_catalog_budget(wallet, upstream):
+    # Real TLS fixture withholds headers beyond the 12s discovery/probe budget.
+    enable_free_ai(wallet)
+    seen, _, controls, *_ = upstream
+    controls.update(hold=True, hold_seconds=13)
+    result = events(send(wallet, "normal-slow-reply"))
+    assert result[-1]["type"] == "done", result[-1]
+    assert result[-1]["receipt"]["debited_units"] == 0
+    assert len(seen) == 1
+    assert events(send(wallet, "normal-slow-reply"))[-1]["type"] == "done"
+    assert len(seen) == 1
+
+
+def test_normal_completion_budget_expires_without_charge_or_retry(wallet, upstream, monkeypatch):
+    enable_free_ai(wallet)
+    seen, _, controls, *_ = upstream
+    monkeypatch.setattr(ai_providers, "_COMPLETION_TIMEOUT", 0.25)
+    controls.update(hold=True, hold_seconds=1)
+    result = events(send(wallet, "normal-expired"))[-1]
+    assert result["type"] == "error"
+    assert result["receipt"]["reason"] == "provider_timeout"
+    assert result["receipt"]["debited_units"] == 0
+    assert events(send(wallet, "normal-expired"))[-1]["type"] == "error"
+    assert len(seen) == 1

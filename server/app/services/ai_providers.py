@@ -29,6 +29,8 @@ _SPECIAL_V6 = tuple(
     map(ipaddress.ip_network, ("64:ff9b::/96", "64:ff9b:1::/48", "2001::/32", "2002::/16"))
 )
 _TIMEOUT = 12
+# Bounded buffered generation within the ordinary wallet run's 60s reservation.
+_COMPLETION_TIMEOUT = 45
 _MAX_RESPONSE = 2 * 1024 * 1024
 _MAX_CATALOG = 10000
 
@@ -204,7 +206,7 @@ def request_json(
     deadline = time.monotonic() + timeout
     client = PinnedHTTPSConnection(
         url.hostname,
-        timeout=timeout,
+        timeout=min(_TIMEOUT, timeout),
         context=ssl.create_default_context(),
         proxy=_proxy_address(proxy_url),
     )
@@ -405,6 +407,7 @@ class Provider:
             endpoint,
             self.headers,
             payload,
+            timeout=_COMPLETION_TIMEOUT,
             proxy_url=self.proxy_url,
             on_request_id=save_reference if on_request_id is not None else None,
         )
