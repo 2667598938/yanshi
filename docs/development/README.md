@@ -15,6 +15,7 @@
 | 接手前五段 | [五段接入顺序](review-2026-12-13.md) · [378 条路径](review-paths-2026-12-13.csv) | 复核付款凭证、邮箱注册与[钱包迁移回退](review-2026-12-13.md#钱包迁移回退边界) |
 | 核对累计修复 | [#236 接入前检查](recovery-2026-12-12.md) · [265 个文件](recovery-paths-2026-12-12.csv) | 筛选同名路径与冲突，复查三条迁移和候选修复 |
 | 重放故障 | [订单、登录和学习记录](regression-2026-12-12.md) | 运行 [#234 旧券升级与下单](replay-234/README.md)和 [#197 游客计时与导入](replay-197/README.md) |
+| 接手手工录分 | [五版录分与分页回放](replay-196/README.md) | 先核对游标接口和旧奖励，再接入套卷、二刷页面 |
 | 验证旧房主转让 | [旧库升级和双方回读](replay-236/room-transfer.md) · [共享说明](../room-sharing-2026-10-29.md) | 区分房主角色、共享同意和实际可见成员 |
 | 复测 #236 新发现 | [两组隔离用例](replay-236/README.md) | 区分启动与[站内刷新](replay-236/README.md#站内刷新)，核对[AI 旧轮遗漏](replay-236/README.md#ai-历史扫描)和实际派发 |
 | 排查错题同步 | [旧基线、主线与 #236 代码对照](../history/learning-sync.md) | 从[日期转换和入队](../history/learning-sync.md#旧错题转换和上传)查到[双设备冲突](../history/learning-sync.md#服务端冲突和恢复)，按[两版命令](../history/learning-sync.md#复测命令)验证 |
