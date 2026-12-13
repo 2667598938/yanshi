@@ -25,6 +25,8 @@ def pull(number, ref, oid, base, draft=True):
 class RefTests(unittest.TestCase):
     def setUp(self):
         self.heads, targets = inventory.baseline()
+        self.heads["feat/me-achievement-wall"] = "2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4"
+        targets[237] = ("feat/me-achievement-wall", "main")
         self.heads[inventory.ORG] = OID
         targets[235] = (inventory.ORG, "main")
         self.prs = {
@@ -36,10 +38,19 @@ class RefTests(unittest.TestCase):
         return list(inventory.ref_changes(self.heads, self.prs, OID))
 
     def test_complete_baseline_and_separate_organization_tip(self):
-        self.assertEqual((len(self.heads), len(self.prs)), (216, 29))
+        self.assertEqual((len(self.heads), len(self.prs)), (217, 30))
         self.assertEqual(self.changes(), [])
         self.heads[inventory.ORG] = "2" * 40
         self.assertTrue(any("PR 235: head disagrees" in line for line in self.changes()))
+
+    def test_achievement_increment_does_not_rewrite_path_snapshot(self):
+        heads, targets = inventory.baseline()
+        self.assertNotIn("feat/me-achievement-wall", heads)
+        self.assertNotIn(237, targets)
+        self.prs[237] = (*self.prs[237][:4], True)
+        self.assertEqual([line.split(":")[0] for line in self.changes()], ["PR 237"])
+        self.heads["feat/me-achievement-wall"] = "3" * 40
+        self.assertTrue(any("PR 237: head disagrees" in line for line in self.changes()))
 
     def test_review_snapshot_counts_without_git_history(self):
         counts = self.snapshot_counts(inventory.REVIEW_STAGES, inventory.REVIEW_CSV, 378, 8)

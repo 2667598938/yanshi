@@ -62,6 +62,12 @@ python tools/check_dependency_audit.py 19a9220 --log /tmp/yanshi-150838512663.lo
 | 1 | 有差异，逐项复核。报告清零、阈值改变、数量相同但公告替换也会触发。 |
 | 2 | 输入不可用，例如缺少提交、仅有安装摘要、重复审计步骤或缺失报告汇总。核对日志完整性和 npm 输出格式。 |
 
+## 收藏墙的依赖变化
+
+[#237 的 2dfcaeeb](https://github.com/2667598938/yanshi/commit/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4) 新增运行依赖 `matter-js@0.20.0`。前端声明和锁文件对象分别变为 `e43282e4` 和 `31b0cc81`，后端锁未变。[前端作业](https://github.com/2667598938/yanshi/actions/runs/49114655087/job/151082076359)检出合成提交 `b0876ee`（目标 `89aee4c7`），Node 22.23.5、npm 10.9.9，Vitest 788 项通过，1 项跳过。PR 说明另记启用浏览器后的自测，分别保留。
+
+沿用上节命令，替换为运行 `49114655087`、作业 `151082076359` 和提交 `2dfcaeeb`。检查器预期退出 1，输入文件有变化，报告仍为相同路径和公告的 5 项中等风险。接入时按新锁文件准备依赖，勿复用主线的安装目录。参见[试合和计时复验](verify-inventory.md#成就收藏墙增量)。
+
 ## 发布候选重新审计
 
 公告会更新。对拟发布的同一提交，在干净隔离环境按当时的工作流重跑。前端在 `web/` 执行 `npm ci`、`npm test`、`npm audit --audit-level=high --registry=https://registry.npmjs.org` 与 `npm run build`。后端在 `server/` 使用独立虚拟环境，按工作流安装带哈希的锁定依赖及 `pip-audit==2.10.1`，运行 `python -m pip_audit -r requirements.lock --progress-spinner off`。

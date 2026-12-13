@@ -23,6 +23,8 @@
 | 验证旧房主转让 | [旧库升级和双方回读](replay-236/room-transfer.md) · [共享说明](../room-sharing-2026-10-29.md) | 区分房主角色、共享同意和实际可见成员 |
 | 复测 #236 新发现 | [两组隔离用例](replay-236/README.md) | 区分启动与[站内刷新](replay-236/README.md#站内刷新)，核对[AI 旧轮遗漏](replay-236/README.md#ai-历史扫描)和实际派发 |
 | 排查错题同步 | [旧基线、主线与 #236 代码对照](../history/learning-sync.md) | 从[日期转换和入队](../history/learning-sync.md#旧错题转换和上传)查到[双设备冲突](../history/learning-sync.md#服务端冲突和恢复)，按[两版命令](../history/learning-sync.md#复测命令)验证 |
+| 接手 #237 收藏墙 | [新增分支与冲突](verify-inventory.md#成就收藏墙增量) · [锁文件变化](dependency-audit-2026-12-13.md#收藏墙的依赖变化) | 与 #230 一起核对个人名片，复查 #197 计时归属 |
+| 接入 AI 长消息 | [两份合同和五版对照](replay-ai/README.md) · [复测命令](replay-ai/README.md#复测命令) | 核对页面、模型目录、报价和运行上限，验证超限草稿与同键重试 |
 | 处理多人留下的代码 | [全站改版与 AI 集成检查](integration-2026-12-12.md) | 先做[多分支迁移检查](recovery-2026-12-12.md#一次检查多条迁移线)，再复现 [#230 日志测试](integration-2026-12-12.md#230-日志测试顺序) |
 | 找回旧成果 | [分支和 PR 总览](inventory-2026-12-12.md) · [34 个待复核分支](review-2026-12-12.md) | 从固定提交找历史代码、设计和验收资料 |
 

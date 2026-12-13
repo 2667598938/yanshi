@@ -138,6 +138,9 @@ def differences(label, expected, actual):
 
 def ref_changes(heads, pulls, organization_sha):
     expected, targets = baseline()
+    # Live comparison only. The historical path CSVs stop at #236.
+    expected["feat/me-achievement-wall"] = "2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4"
+    targets[237] = ("feat/me-achievement-wall", "main")
     expected[ORG] = sha(organization_sha)
     targets[235] = (ORG, "main")
     yield from differences("branch", expected, heads)
@@ -146,7 +149,7 @@ def ref_changes(heads, pulls, organization_sha):
     # A stacked PR's target is another branch. Use its advertised tip, not
     # the base SHA embedded in a PR response, which may be an older ancestor.
     planned = {
-        num: (REPO, branch, expected[branch], base, num not in (230, 231, 232, 235))
+        num: (REPO, branch, expected[branch], base, num not in (230, 231, 232, 235, 237))
         for num, (branch, base) in targets.items()
     }
     yield from differences("PR", planned, pulls)

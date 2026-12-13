@@ -19,9 +19,25 @@ gh api --paginate 'repos/2667598938/yanshi/pulls?state=open&per_page=100' \
 python tools/check_inventory.py refs --heads "$snapshot/heads" --pulls "$snapshot/pulls.json"
 ```
 
-- 对照范围包含[原 204 个分支](branches-2026-12-12.csv)、[#236 的固定版本](recovery-2026-12-12.md#本次增量)、#235、[前五段](review-2026-12-13.md)、[第六至八段](review-followup-2026-12-13.md)和[第九、十段](review-guest-mobile-2026-12-13.md)。#235 默认与执行时的本地 `HEAD` 比较。在其他分支上复核时加 `--organization-ref` 和独立确认的整理提交号。主线合入后保留原始快照，下一次盘点另行标注基线。
-- PR 按编号比较来源仓库、来源分支、提交号、目标分支和草稿状态。原快照中 #230、#231、#232 以及后来加入的 #235 为非草稿。新增或缺少的 PR 需到 GitHub 核对，缺少可能是合并、关闭或导出不完整。脚本不判断合并结论。
+- 对照范围包含[原 204 个分支](branches-2026-12-12.csv)、[#236 的固定版本](recovery-2026-12-12.md#本次增量)、#235、[前五段](review-2026-12-13.md)、[第六至八段](review-followup-2026-12-13.md)、[第九、十段](review-guest-mobile-2026-12-13.md)和[成就收藏墙](#成就收藏墙增量)。#235 默认与执行时的本地 `HEAD` 比较。在其他分支上复核时加 `--organization-ref` 和独立确认的整理提交号。主线合入后保留原始快照，下一次盘点另行标注基线。
+- PR 按编号比较来源仓库、来源分支、提交号、目标分支和草稿状态。原快照中 #230、#231、#232 以及后来加入的 #235、#237 为非草稿。新增或缺少的 PR 需到 GitHub 核对，缺少可能是合并、关闭或导出不完整。脚本不判断合并结论。
 - `head disagrees` 表示 PR 来源提交与同期分支列表不一致，先重新采集两份数据。`recheck target` 表示目标已变化或缺失。例如 #207 来源分支移动时，#208 自身提交未动也要复查。目标版本取自分支列表，避免把较早的 PR 基准提交误当成当前分支尖端。
+
+## 成就收藏墙增量
+
+2026-12-13 新增 [#237](https://github.com/2667598938/yanshi/pull/237)（`feat/me-achievement-wall` → `main`）。[2dfcaeeb](https://github.com/2667598938/yanshi/commit/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4) 直接基于 `89aee4c7`，仅改 11 个前端文件。纳入 `refs` 后比对 217 个分支、30 个开放 PR。原 `paths` 的 978 条记录和 `reviews` 的十段历史对照保持原范围。
+
+1. 先核对[新依赖和审计差异](dependency-audit-2026-12-13.md#收藏墙的依赖变化)。#237 与 #235、#236、十段审阅候选分别试合均无 Git 冲突。#236 和十段审阅候选都与它同时改了 `timer.js` 和 `MeView.vue`。保留[完整番茄计数](https://github.com/2667598938/yanshi/blob/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4/web/src/stores/timer.js#L175-L180)，再按 [#197 混版回放](replay-197/README.md#升级时保留旧标签)复查旧页、切换账号和重复结算，核对收藏墙记录归属。
+2. 接 #230 改版时，[个人名片插槽](https://github.com/2667598938/yanshi/blob/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4/web/src/components/ProfileCard.vue#L115)与[按账号挂载的页面](https://github.com/2667598938/yanshi/blob/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4/web/src/views/MeView.vue#L159-L161)一起处理。#230 与主线试合有 58 个冲突路径，换成 #237 后有 59 个，唯一新增的是 `web/src/components/ProfileCard.vue`，`MeView.vue` 已在原冲突中。提交前复跑 [收藏墙测试](https://github.com/2667598938/yanshi/blob/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4/web/tests/achievement-wall.test.js)，实体手机倾斜体验仍待验证。
+
+取得上述提交后在根目录运行。后两条试合均预期退出 1，分别比较输出中以 `conflict:` 开头的路径。试合仅核对源码冲突、文档和迁移，不执行组件测试。
+
+```sh
+git diff --name-status 89aee4c7 2dfcaeeb
+python tools/check_integration.py HEAD 2dfcaeeb
+python tools/check_integration.py 89aee4c7 82329dec
+python tools/check_integration.py 2dfcaeeb 82329dec
+```
 
 ## 检查固定提交链接
 
