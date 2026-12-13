@@ -35,7 +35,7 @@
 
 - [#196](https://github.com/2667598938/yanshi/issues/196) 按[五版录分对照](replay-196/README.md)先接入游标接口，再接入分页页面。仅换页面会在 200 条时加载失败。保留[二刷正向用例](https://github.com/2667598938/yanshi/issues/196#issuecomment-7660461782)，复验三刷、星光、分科统计和 401 条断线重试。另按[七版引导对照](replay-196/profile.md)找回 #151 与 #157 的专项测试。分别验证先读节点与先设日期、设备旧值与本人档案、梦校目录暂缺与恢复。
 - [#199](https://github.com/2667598938/yanshi/issues/199) 先复测[旧房主的共享状态](replay-236/room-transfer.md)。#236 的服务层接受转让后，未确认共享的原房主读取详情会返回 403。明确共享与转让各自的确认步骤，再补对外接口、房主发起、指定人确认、拒绝与取消，多端刷新保持一致。
-- [#27](https://github.com/2667598938/yanshi/issues/27) 的[第五段邮箱注册对照](https://github.com/2667598938/yanshi/issues/27#issuecomment-7660481543)确认注册后已有刷新会话，不能用于签收手动登录前零会话。
+- [#27](https://github.com/2667598938/yanshi/issues/27) 先查[身份专项四项缺口和构建入口](replay-27/README.md)。[第五段邮箱注册对照](https://github.com/2667598938/yanshi/issues/27#issuecomment-7660481543)确认注册后已有刷新会话，不能用于签收手动登录前零会话。
 - [#18–#21 研究交接](../history/research.md)从归档原件核验开始，再按恢复与绑定、Owner 独立身份、档案与偏好的顺序核对依赖。接手时先[复查 45 份 ZIP 与 47 份映射文件](../history/research.md#复查固定版本)，保留未闭合的历史缺口。
 - [五次 CI 的依赖审计对照](dependency-audit-2026-12-13.md)列出 #230、#231、#236 与 #235 两批共有的 5 项中等风险。先[核对锁文件和公告变化](dependency-audit-2026-12-13.md#比较新候选)，再对[发布候选重新审计](dependency-audit-2026-12-13.md#发布候选重新审计)。
 - 发布前核对[主线工作流](../../.github/workflows/ci.yml)的迁移、后端、前端、容器与备份恢复结果。部署后比对 API 与 Web 摘要、HTTPS、真实邮件送达和所启用的外部服务。支付、第三方登录、LiveKit 各自保留未验项。
