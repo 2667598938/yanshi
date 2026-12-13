@@ -172,8 +172,11 @@ export const useTimerStore = defineStore('timer', {
     totalMin() {
       return this.effectiveSessions.reduce((a, x) => a + x.actualSec / 60, 0)
     },
+    pomodoros() {
+      return this.doneSessions.filter(isCountedPomodoro)
+    },
     totalCount() {
-      return this.doneSessions.filter(isCountedPomodoro).length
+      return this.pomodoros.length
     },
     longestSec() {
       return this.effectiveSessions.reduce((m, x) => Math.max(m, x.actualSec || 0), 0)
