@@ -2,6 +2,8 @@
 
 [开发顺序](../next.md) · [问题 #197](https://github.com/2667598938/yanshi/issues/197) · [首次复测](../regression-2026-12-12.md#仍能复现的游客问题) · [原双标签证据](../../specification-baseline/evidence/20261208-guest-timer-two-tabs/README.md)
 
+**计时升级先跑[保留旧标签的回放](#升级时保留旧标签)。** 两个标签都更新后通过，不能说明升级前仍打开的页也安全。
+
 完整构建另见[公开入口与重试](#公开入口与重试)和[游客任务桌面布局](#游客任务桌面布局)。
 
 **[第九、十段](../review-guest-mobile-2026-12-13.md#游客跨版本回放)均通过单版本九项回放。** 旧版已错误写入完成标记时，升级后不会自动补回记录。请同时运行跨版本对照。
@@ -47,6 +49,50 @@ replay_guest 89aee4c75d0fcfc61aec987359e27d28b3112d67
 实测使用 Node 24.24.0、Vite 8.4.2、Python 3.12.16、Playwright 1.62.0 和 Chromium 158.0.8127.0。三个前端锁文件相同，本次复用了对应的已安装依赖和本机 Chromium。不同版本的 Vitest 用例集有差异。
 
 [构建脚本](build.mjs)把[应用入口探针](entry.js)与目标版本的 Pinia、计时 store 和数据库模块打包到内存。[浏览器脚本](run.py)使用独立上下文和同源标签，拦截页面和脚本请求并直接返回内容，其他请求被阻止。无需启动 API 或 Vite 服务。使用浏览器原生 Web Locks、localStorage 和 IndexedDB。本次覆盖本地状态逻辑，未验证公开游客路由或已登录账号的服务端行为。
+
+## 升级时保留旧标签
+
+[独立复验](https://github.com/2667598938/yanshi/issues/197#issuecomment-7668454427)在 Chromium 156 发现第七段旧页暂停可覆盖第二轮。[混版脚本](mixed.py)在 Chromium 158.0.8127.0 增加恢复、直接保存与结束，并补测主线和 #236 旧页。与下方单版本用例不同，**发起第一轮的 A 始终不刷新，接管、结算和开启第二轮的 B 使用目标版本**。
+
+| A 留在原版 | B 和重开所用版本 | A 暂停、恢复、直接保存（各自独立） | A 结束 | 每组退出码 |
+| --- | --- | --- | --- | --- |
+| 第七段 | 第八段、第十段 | 三项均写回第一轮，重开为空 | 保留第二轮 | 3 |
+| 主线、#236 | 第十段 | 三项均写回第一轮，重开为空 | 保留第二轮 | 3 |
+| 第八段 | 第八段、第十段 | 均保留第二轮 | 保留第二轮 | 0 |
+| 第十段 | 第十段 | 均保留第二轮 | 保留第二轮 | 0 |
+
+七组共 28 项，16 过、12 败。每项均只结算第一轮一次，游客待同步队列为空。恢复用例先让 A 暂停，B 恢复后再结算。A 仍持有第一轮时执行指定操作，检查共享快照，然后关闭两页并用目标版本重开。[第七段保存](https://github.com/2667598938/yanshi/blob/bf11453b745250df9af8fd2da0fd942212fa503d/web/src/stores/timer.js#L261-L264)直接写本机快照。[第十段保存](https://github.com/2667598938/yanshi/blob/0fb4da41a97b8a457e907e0101f81b5b0265f262/web/src/stores/timer.js#L263-L270)会检查快照，但不能约束旧页。重开时[已结算的第一轮被清除](https://github.com/2667598938/yanshi/blob/0fb4da41a97b8a457e907e0101f81b5b0265f262/web/src/stores/timer.js#L352-L366)，第二轮无法恢复。
+
+沿用上方虚拟环境和浏览器。准备下列提交，缺对象时用 `git fetch --no-tags origin <完整提交号>`。从整理分支根目录执行，实测五版锁一致，复用同一套依赖。脚本只在本机同源浏览器运行计时和存储模块。
+
+```bash
+(
+  set -eo pipefail
+  for ref in bf11453b745250df9af8fd2da0fd942212fa503d c0bfff9c425a4fc28d894793a5123146b6ca59f6 \
+    0fb4da41a97b8a457e907e0101f81b5b0265f262 89aee4c75d0fcfc61aec987359e27d28b3112d67 \
+    9a89aa829fca8bf29982ea04f6562b4abd1bd34e; do
+    dest="$work/${ref:0:8}"
+    mkdir "$dest"
+    git archive "$ref" web | tar -x -C "$dest"
+    cp -R docs/development/replay-197 "$dest/web/"
+    (cd "$dest/web" && npm ci)
+  done
+)
+mixed_timer() {
+  "$work/venv/bin/python" docs/development/replay-197/mixed.py "$work/$1/web" "$work/$2/web"
+}
+mixed_timer bf11453b c0bfff9c
+mixed_timer bf11453b 0fb4da41
+mixed_timer 89aee4c7 0fb4da41
+mixed_timer 9a89aa82 0fb4da41
+mixed_timer c0bfff9c c0bfff9c
+mixed_timer c0bfff9c 0fb4da41
+mixed_timer 0fb4da41 0fb4da41
+```
+
+逐行查看退出码，使用本机浏览器时在函数内的 Python 命令末尾加 `--chromium /绝对路径`。退出 3 表示存在失败，0 要求四次快照都未变、重开时内存与存储都指向第二轮且首轮仅一条游客记录、无待同步命令。若新版已主动同步旧页，脚本因旧状态不成立而中止，需另验接管过程。保留升级前未关页的测试，不能只测新版两个标签。
+
+[同一工单](https://github.com/2667598938/yanshi/issues/197#issuecomment-7668454427)另在第九段完整构建与本机 API 验证两次登录。两个账号均未上传游客记录，退出后原 900 秒记录和收据仍在。旧版误标后未导入、用户主动删除两种历史样本重开均为零条，不能据此统一补录。
 
 ## 计时交接
 

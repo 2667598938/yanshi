@@ -50,6 +50,8 @@ env -i HOME="$PWD" PATH="$PATH" ENVIRONMENT=test DATABASE_URL=sqlite:///:memory:
   .venv/bin/python -m pytest -q --tb=short app/tests/direct_room.py
 ```
 
+[两版独立复验](https://github.com/2667598938/yanshi/issues/199#issuecomment-7668522047)发现，双方确认整房共享后、接受转让前，就已互见入房前的任务与错题各一条。按[历史范围独立同意](../../specification-baseline/spec/46-r0-11-ux-governance.md#L42)应为零条。开启隐私后对方重读返回 404。退出一间房时，另一已确认共同房间仍能读取记录。退出最后一间后互不可见，本人记录保留。复测时分别记录房间、全部好友入口和本人详情，避免把历史范围问题归因于转让。
+
 ## 接手时分开验收
 
 - [主线](https://github.com/2667598938/yanshi/commit/89aee4c75d0fcfc61aec987359e27d28b3112d67)没有该转让服务。在独立导出的 server 中运行 `python -m pytest -q app/tests/test_rooms.py app/tests/test_room_seats.py app/tests/test_room_sharing.py app/tests/test_room_type_update.py app/tests/test_migration_consistency.py::test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_consent`，32 项通过，覆盖既有准入、共享、席位、类型与升级。

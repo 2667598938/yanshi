@@ -25,6 +25,8 @@ python tools/check_inventory.py refs --heads "$snapshot/heads" --pulls "$snapsho
 
 ## 按提交复核整理交接
 
+[第二十批独立审查](https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6318698757)覆盖 [a5d8c4e3](https://github.com/2667598938/yanshi/commit/a5d8c4e3b8d9c8bafb641d2f7112c819fa2e9bb1) 及之前的 21 个提交、175 条摘要。审查另从两棵树重建首批 93 条路径，报告的 `first-batch.tsv` SHA-256 为 `92e8dc2224b4d03d57a211f4b112b5338cae87342c504555a896a4acc9497f57`。原台账仍只登记首批 6 条。GitHub 状态为同账号 COMMENTED，后续增量另审。
+
 核对 [#235](https://github.com/2667598938/yanshi/pull/235) 时，先从 GitHub 确认候选的完整 SHA。使用带有[检查脚本](../../tools/check_handoff.py)的工作树，传入该 SHA。省略参数时检查本地 `HEAD`。下面用[第十六批](https://github.com/2667598938/yanshi/commit/cc48598b89872e7250a267ef8faecd234dfabc14)作为可重复的例子。
 
 ```bash
