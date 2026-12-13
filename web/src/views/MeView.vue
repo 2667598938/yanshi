@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import OperationContacts from '../components/OperationContacts.vue'
 import { useRouter } from 'vue-router'
 import ProfileCard from '../components/ProfileCard.vue'
+import AchievementWall from '../components/achievements/AchievementWall.vue'
 import { useAuthStore } from '../stores/auth'
 import { useTimerStore } from '../stores/timer'
 import { useNotificationsStore } from '../stores/notifications'
@@ -154,7 +155,11 @@ onMounted(() => timer.load?.().catch(() => {}))
 
     <div class="me-grid">
       <aside class="me-aside">
-        <ProfileCard :show-edit="false" @edit="editProfile" />
+        <ProfileCard :show-edit="false" @edit="editProfile">
+          <template #achievements>
+            <AchievementWall :key="auth.user?.id" />
+          </template>
+        </ProfileCard>
       </aside>
 
       <section class="me-main" aria-label="学习概览与设置">
@@ -267,10 +272,16 @@ onMounted(() => timer.load?.().catch(() => {}))
   background: var(--primary);
 }
 .me-heading h1 {
-  margin: 0;
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 12px 0 0;
   font-size: 28px;
   line-height: 36px;
   letter-spacing: -0.4px;
+}
+.me-heading .btn {
+  vertical-align: middle;
+  text-decoration: none;
 }
 .me-sub {
   margin: 5px 0 0;
@@ -327,6 +338,11 @@ onMounted(() => timer.load?.().catch(() => {}))
   min-width: 0;
   position: sticky;
   top: calc(var(--notice-h, 0px) + 24px);
+}
+@media (max-height: 740px) {
+  .me-aside {
+    position: static;
+  }
 }
 .me-main {
   min-width: 0;
@@ -669,15 +685,23 @@ onMounted(() => timer.load?.().catch(() => {}))
   }
   .me-header {
     align-items: center;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
+    gap: 6px;
   }
   .me-heading h1 {
-    font-size: 24px;
+    font-size: 22px;
     line-height: 30px;
+    margin-right: 8px;
   }
   .eyebrow {
-    font-size: 10px;
-    margin-bottom: 3px;
+    display: none;
+  }
+  .me-heading .btn {
+    padding-inline: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    font-size: 12px;
   }
   .me-sub {
     display: none;

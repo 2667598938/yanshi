@@ -70,43 +70,50 @@ onMounted(() => {
 })
 </script>
 <template>
-  <section class="profile-card" aria-label="个人名片">
+  <section
+    class="profile-card"
+    :class="{ 'with-wall': !!$slots.achievements }"
+    aria-label="个人名片"
+  >
     <div class="profile-orb orb-a" aria-hidden="true"></div>
     <div class="profile-orb orb-b" aria-hidden="true"></div>
-    <div class="profile-top">
-      <button
-        class="avatar-button"
-        :disabled="uploading"
-        aria-label="上传新头像"
-        @click="fileInput?.click()"
-      >
-        <BlobImage
-          class="profile-avatar"
-          :src="auth.user?.avatar_key || ''"
-          :fallback="school.logo"
-          :alt="auth.user?.nickname || '我的头像'"
-        />
-        <span class="camera"><Camera :size="14" /></span>
-      </button>
-      <div class="profile-meta">
-        <div class="name-row">
-          <strong>{{ auth.user?.nickname || app.nickname }}</strong>
-          <span v-if="auth.isVip" class="vip"><Crown :size="11" />VIP</span>
+    <div class="profile-cover">
+      <div class="profile-top">
+        <button
+          class="avatar-button"
+          :disabled="uploading"
+          aria-label="上传新头像"
+          @click="fileInput?.click()"
+        >
+          <BlobImage
+            class="profile-avatar"
+            :src="auth.user?.avatar_key || ''"
+            :fallback="school.logo"
+            :alt="auth.user?.nickname || '我的头像'"
+          />
+          <span class="camera"><Camera :size="14" /></span>
+        </button>
+        <div class="profile-meta">
+          <div class="name-row">
+            <strong>{{ auth.user?.nickname || app.nickname }}</strong>
+            <span v-if="auth.isVip" class="vip"><Crown :size="11" />VIP</span>
+          </div>
+          <p class="email-line">
+            <Mail :size="13" /><span>{{ auth.user?.email }}</span>
+          </p>
         </div>
-        <p class="email-line">
-          <Mail :size="13" /><span>{{ auth.user?.email }}</span>
-        </p>
+        <button
+          v-if="showEdit"
+          class="profile-edit"
+          aria-label="编辑昵称、签名与形象"
+          @click="$emit('edit')"
+        >
+          <Pencil :size="17" />
+        </button>
       </div>
-      <button
-        v-if="showEdit"
-        class="profile-edit"
-        aria-label="编辑昵称、签名与形象"
-        @click="$emit('edit')"
-      >
-        <Pencil :size="17" />
-      </button>
-    </div>
 
+      <slot name="achievements" />
+    </div>
     <p class="signature">
       {{
         uploading
@@ -425,5 +432,70 @@ onMounted(() => {
   .school-chip {
     margin-top: 10px;
   }
+}
+/* 个人中心的收藏墙与头像共用一张封面。设置页继续使用原名片。 */
+.profile-card.with-wall {
+  --gutter: 16px;
+  padding: 0 var(--gutter) var(--gutter);
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.with-wall .profile-orb {
+  display: none;
+}
+.with-wall .profile-cover {
+  margin: 0 calc(-1 * var(--gutter));
+  background:
+    radial-gradient(ellipse 80% 64% at 0% 0%, #dcf3d4, transparent 90%),
+    radial-gradient(ellipse 85% 70% at 100% 0%, #ffcddd, transparent 86%),
+    linear-gradient(160deg, #ffebd3, #f4eff9 52%, #edecf6);
+  color: #1e1b29;
+}
+.with-wall .profile-top {
+  position: relative;
+  padding: var(--gutter) var(--gutter) 0;
+  gap: 11px;
+}
+.with-wall .profile-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+.with-wall .camera {
+  width: 21px;
+  height: 21px;
+  border-color: #fff;
+}
+.with-wall .email-line {
+  margin-top: 1px;
+  color: #605661;
+}
+.with-wall .signature,
+.with-wall .school-chip small,
+.with-wall .goal-head,
+.with-wall .today-goal small,
+.with-wall .profile-stats span {
+  color: var(--sub);
+}
+.with-wall .school-chip,
+.with-wall .today-goal {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  border-color: transparent;
+}
+.with-wall .goal-head strong {
+  color: var(--ink);
+}
+.with-wall .goal-track {
+  background: var(--line);
+}
+.with-wall .goal-track span {
+  background: var(--primary-grad);
+}
+.with-wall .profile-stats,
+.with-wall .profile-stats > div + div {
+  border-color: var(--line);
 }
 </style>
