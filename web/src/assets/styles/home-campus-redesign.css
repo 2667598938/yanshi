@@ -6,9 +6,6 @@
   border-radius: 24px;
   box-shadow: none;
 }
-.hero-home-presentation.campus-preview {
-  background: #244f42 url('../campus/lakeside.webp') 54% 40% / cover no-repeat;
-}
 .hero-home-presentation .hero-veil {
   background:
     linear-gradient(90deg, #092820a3, transparent 68%),
@@ -23,19 +20,6 @@
   grid-template-areas: 'actions actions' 'school countdown' 'bullets album';
   grid-template-rows: 1fr auto auto;
 }
-.hero-home-presentation .hero-inner:has(.hero-empty) {
-  grid-template-areas: 'actions' 'school';
-  grid-template-columns: 1fr;
-  grid-template-rows: 1fr auto;
-}
-.hero-home-presentation .hero-empty {
-  grid-area: school;
-  align-items: flex-start;
-  text-align: left;
-  gap: 12px;
-  padding: 0;
-}
-.hero-home-presentation .hero-empty-title,
 .hero-home-presentation .school-name {
   font-size: clamp(27px, 3.2vw, 44px);
   line-height: 1.24;
@@ -56,19 +40,6 @@
   letter-spacing: 0;
   border-bottom: 1px solid;
   margin-left: 2px;
-}
-.hero-home-presentation .hero-empty p {
-  font-size: 15px;
-  color: white;
-}
-.hero-home-presentation .hero-empty .pick-dream-btn {
-  border-radius: 24px;
-  box-shadow: none;
-  background: #fffdf3;
-  color: #173f36;
-  padding: 0 20px;
-  font-size: 14px;
-  margin-top: 6px;
 }
 .hero-home-presentation .hero-dream-actions {
   grid-area: actions;
@@ -176,9 +147,6 @@
     gap: 10px;
   }
   .hero-home-presentation .school-motto,
-  .hero-home-presentation .hero-empty p {
-    font-size: 13px;
-  }
   .hero-home-presentation .hero-countdown {
     justify-content: start;
     gap: 5px;
@@ -188,12 +156,6 @@
   .hero-home-presentation .hero-node-link {
     font-size: 12px;
     padding-inline: 10px;
-  }
-  .hero-home-presentation .hero-inner:has(.hero-empty) {
-    min-height: 218px;
-  }
-  .hero-home-presentation .hero-empty {
-    gap: 6px;
   }
   .hero-home-presentation .hero-foot:empty,
   .hero-home-presentation .hero-foot:not(:has(button)) {
@@ -208,7 +170,86 @@
   .hero-home-presentation .hero-foot-row {
     justify-content: flex-start;
   }
-  .hero-home-presentation.campus-preview {
-    background-position: 61% center;
+}
+
+/* No picture is assigned while the user decides on a school. */
+.hero-home-presentation.hero-unset {
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  overflow: visible;
+}
+.hero-home-presentation.hero-unset .hero-veil {
+  display: none;
+}
+.hero-home-presentation.hero-unset .hero-inner {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  gap: 10px;
+  padding: 0 0 14px;
+}
+.hero-home-presentation.hero-unset .hero-empty {
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  align-items: flex-start;
+  flex: none;
+}
+.hero-home-presentation.hero-unset .pick-dream-btn {
+  font-size: 14px;
+  background: var(--primary);
+  color: white;
+  box-shadow: none;
+  margin: 0;
+}
+.hero-home-presentation.hero-unset .hero-dream-actions {
+  align-self: center;
+  justify-content: flex-start;
+  max-width: 100%;
+}
+.hero-home-presentation.hero-unset .hero-dream-picker {
+  background: var(--mint);
+}
+.hero-home-presentation.hero-unset .hero-dream-actions button {
+  color: var(--primary);
+  background: var(--card);
+  border-color: var(--line);
+}
+.hero-home-presentation.hero-no-photos .hero-inner {
+  min-height: 0;
+  padding-block: 20px;
+  grid-template-rows: auto auto auto;
+}
+.hero-home-presentation.hero-no-photos .school-name {
+  font-size: clamp(21px, 2vw, 30px);
+}
+.hero-home-presentation .album-dots .album-nav,
+.hero-home-presentation .album-nav.retry-photo {
+  width: auto;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.hero-home-presentation .album-count {
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #122f2b8a;
+  color: white;
+  white-space: nowrap;
+}
+@media (max-width: 780px) {
+  .hero-home-presentation.hero-no-photos .hero-inner {
+    grid-template-rows: repeat(5, auto);
+    gap: 8px;
+  }
+  .hero-home-presentation.hero-unset.hero-choosing .hero-dream-actions {
+    width: 100%;
+  }
+  .hero-home-presentation.hero-unset .hero-dream-picker {
+    flex: 1 0 100%;
   }
 }
