@@ -113,6 +113,7 @@ it('空墙不伪造数据，点按可查看解锁条件，任务与计时变化�
     global: { plugins: [getActivePinia()], stubs: { RouterLink: RouterLinkStub } },
   })
   expect(wrapper.findAll('[data-sticker]')).toHaveLength(16)
+  expect(wrapper.findAll('[data-confetti][aria-hidden=true]')).toHaveLength(6)
   expect(wrapper.get('.collection-strip').text()).toContain('0 / 16')
   expect(wrapper.find('.multiple').exists()).toBe(false)
   await wrapper.get('[data-sticker=tomato]').trigger('click')
@@ -141,15 +142,16 @@ it.each([
   [348, 182],
   [538, 234],
 ])('宽 %i 的碰撞区内，大贴纸带动小贴纸，释放后回落且数字朝上', (w, h) => {
-  const p = createPile(w, h, 16, 0)
+  const p = createPile(w, h, 16, 0, 6)
+  expect(p.bodies).toHaveLength(22)
   for (let t = 0; t < 120; t++) p.update()
-  const start = p.bodies.slice(1).map((b) => ({ ...b.position }))
+  const start = p.bodies.slice(1, 16).map((b) => ({ ...b.position }))
   for (let t = 0; t < 45; t++) p.update({ index: 0, x: w - 54, y: h - 54 })
   const large = p.bodies[0]
   expect(large.position.x).toBeGreaterThan(w * 0.6)
   expect(
     p.bodies
-      .slice(1)
+      .slice(1, 16)
       .some(({ position }, i) => Math.hypot(position.x - start[i].x, position.y - start[i].y) > 10),
   ).toBe(true)
   for (let t = 0; t < 45; t++) p.update({ index: 0, x: w - 55, y: 45 })

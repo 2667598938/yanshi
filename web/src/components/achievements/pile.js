@@ -5,7 +5,7 @@ const STEP = 1000 / 60
 const limit = (v, max) => Math.min(max, Math.max(-max, v))
 
 // One small local world per profile. Vue owns the buttons; only their transforms change per frame.
-export function createPile(width, height, count, hero) {
+export function createPile(width, height, count, hero, confetti = 0) {
   const engine = Engine.create({ positionIterations: 9 })
   engine.gravity.scale = 0.00135
   const r = Math.max(19, Math.min(width * 0.061, 30, Math.sqrt((width * height) / count) * 0.42))
@@ -20,9 +20,11 @@ export function createPile(width, height, count, hero) {
   let slot = 0
   const bodies = Array.from({ length: count }, (_, index) => {
     const featured = index === hero
-    const radius = featured ? big : r * (0.94 + 0.06 * Math.cos(index * 3))
-    const x = featured ? width / 2 : (((slot % columns) + 0.5) * width) / columns
-    const y = featured ? big : height - (Math.floor(slot / columns) * 2 + 1) * r
+    // Stagger the rows so the small stickers tumble into gaps instead of lining up.
+    const radius = featured ? big : Math.max(17, r * (0.98 + 0.12 * Math.cos(index * 3)))
+    const row = Math.floor(slot / columns)
+    const x = featured ? width / 2 : (((slot % columns) + 0.5 + (row % 2) * 0.38) * width) / columns
+    const y = featured ? big : height - (row * 2.2 + 1.28 + Math.sin(slot * 5) * 0.26) * r
     if (!featured) slot++
     const body = Bodies.circle(x, y, radius, {
       angle: featured ? 0 : Math.sin(index * 9) * 0.5,
@@ -33,7 +35,28 @@ export function createPile(width, height, count, hero) {
     if (featured) Body.setInertia(body, Infinity)
     return body
   })
+  // Decorative pieces share the same collision world but never intercept a tap.
+  for (let i = 0; i < confetti; i++) {
+    const x = (width * (i + 0.5)) / confetti
+    bodies.push(Bodies.circle(x, height * 0.43, 7, { restitution: 0.55, frictionAir: 0.03 }))
+  }
   Composite.add(engine.world, [...walls, ...bodies])
+
+  // A fast drag can squeeze a light piece through an edge in one solver step.
+  // Keep both the render and the next simulation step inside the play area.
+  function confine(body) {
+    const { position, velocity, circleRadius: radius } = body
+    const x = Math.max(radius, Math.min(width - radius, position.x))
+    const y = Math.max(radius, Math.min(height - radius, position.y))
+    const dx = x - position.x
+    const dy = y - position.y
+    if (Math.abs(dx) < 0.6 && Math.abs(dy) < 0.6) return
+    Body.setPosition(body, { x, y })
+    Body.setVelocity(body, {
+      x: dx * velocity.x < 0 ? 0 : velocity.x,
+      y: dy * velocity.y < 0 ? 0 : velocity.y,
+    })
+  }
 
   function update(held) {
     if (held) {
@@ -44,6 +67,7 @@ export function createPile(width, height, count, hero) {
       })
     }
     Engine.update(engine, STEP)
+    bodies.forEach(confine)
   }
 
   function toss(strength = 1) {
@@ -62,11 +86,13 @@ export function createPile(width, height, count, hero) {
 // cannot land a second time on the new backdrop.
 export function mountPile(stage, hero, animated) {
   const buttons = Array.from(stage.querySelectorAll('[data-sticker]'))
+  const pieces = [...buttons, ...stage.querySelectorAll('[data-confetti]')]
   let world,
     frame,
     last,
     carry,
     quiet,
+    steps,
     gesture,
     dragged = false
   let playing = animated
@@ -76,7 +102,7 @@ export function mountPile(stage, hero, animated) {
       const x = (position.x - circleRadius).toFixed(2)
       const y = (position.y - circleRadius).toFixed(2)
       const rotation = i === hero ? 0 : Math.sin(angle) * 0.76
-      buttons[i].style.transform =
+      pieces[i].style.transform =
         'translate3d(' + x + 'px,' + y + 'px,0) rotate(' + rotation + 'rad)'
     })
   }
@@ -93,19 +119,24 @@ export function mountPile(stage, hero, animated) {
     while (carry >= STEP) {
       world.update(dragged && gesture)
       carry -= STEP
-      const moving = world.bodies.some((b) => b.speed > 0.14 || b.angularSpeed > 0.022)
+      steps++
+      const moving = world.bodies.some(
+        (b, i) => i < buttons.length && (b.speed > 0.14 || b.angularSpeed > 0.022),
+      )
       quiet = moving ? 0 : quiet + 1
     }
     draw()
-    if (quiet < 18 || gesture) frame = requestAnimationFrame(tick)
+    // A wedged piece can keep vibrating. Bound idle work to five seconds per interaction.
+    if ((quiet < 18 && steps < 300) || gesture) frame = requestAnimationFrame(tick)
     else stop()
   }
 
   function wake() {
+    steps = 0
     quiet = 0
     if (!frame && playing && world) {
       if (firstPlay) {
-        world.toss(0.35)
+        world.toss(0.56)
         firstPlay = false
       }
       frame = requestAnimationFrame(tick)
@@ -127,9 +158,9 @@ export function mountPile(stage, hero, animated) {
     cancel()
     width = w
     height = h
-    world = createPile(w, h, buttons.length, hero)
+    world = createPile(w, h, buttons.length, hero, pieces.length - buttons.length)
     world.bodies.forEach((b, i) =>
-      buttons[i].style.setProperty('--diameter', 2 * b.circleRadius + 'px'),
+      pieces[i].style.setProperty('--diameter', 2 * b.circleRadius + 'px'),
     )
     // Render a settled, usable collection even with reduced motion or before intersection.
     for (let i = 0; i < 74; i++) world.update()

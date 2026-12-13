@@ -122,6 +122,7 @@ function endSwipe(e) {
           ×{{ item.count > 999 ? '999+' : item.count }}
         </b>
       </button>
+      <span v-for="n in 6" :key="n" data-confetti aria-hidden="true"></span>
     </div>
     <div class="collection-strip">
       <div>
@@ -227,13 +228,29 @@ function endSwipe(e) {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.sticker {
+.sticker,
+[data-confetti] {
   display: block;
   position: absolute;
   left: 0;
   top: 0;
   width: var(--diameter, 0);
   height: var(--diameter, 0);
+}
+[data-confetti] {
+  pointer-events: none;
+  background: #ffd857;
+  clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+}
+[data-confetti]:nth-of-type(3n + 2) {
+  background: #a9ec61;
+  clip-path: circle(37%);
+}
+[data-confetti]:nth-of-type(3n) {
+  background: #ff9ed5;
+  clip-path: inset(15% round 2px);
+}
+.sticker {
   padding: 0;
   border-radius: 50%;
   border: 0;
