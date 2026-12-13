@@ -21,6 +21,7 @@ git rev-parse HEAD
 | --- | --- | --- |
 | 根目录 | `python tools/codex_queue.py --owner codex-current` | 当前串行任务与依赖 |
 | 根目录 | `python tools/check_docs.py` | 本地文件、章节、源码行号、分组索引、CSV 入口与归档链接对照 |
+| 根目录 | `python tools/check_pinned_links.py` | [检查固定提交链接](docs/development/verify-inventory.md#检查固定提交链接)，需要本地历史对象，可附 PR 说明 |
 | 根目录 | `python tools/check_handoff.py HEAD` | 在 #235 整理分支[逐提交复核交接摘要](docs/development/verify-inventory.md#按提交复核整理交接)，需保留原始提交历史 |
 | 根目录 | `python tools/check_inventory.py refs` | 比较远端分支与清单，另可[核对开放 PR](docs/development/verify-inventory.md#当前分支和开放-pr) |
 | 根目录 | `python tools/check_inventory.py paths` | 从历史 Git 对象复核文件清单和 #236 的冲突标记，需相关提交历史 |

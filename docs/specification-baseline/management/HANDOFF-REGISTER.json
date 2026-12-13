@@ -2734,6 +2734,94 @@
           "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6318698757",
           "result": "同账号 COMMENTED，至第二十批的整理范围、清单、历史摘要通过。独立实验未解除产品和上线门禁。"
         }
+      },
+      {
+        "date": "2026-12-13",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "12f06be6140bd56a39b5b830491151b02631a850",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第二十二批整理。对固定提交的 GitHub 链接补离线检查，区分缺失历史对象与失效路径、行号或标题。",
+        "file_paths": [
+          "CONTRIBUTING.md",
+          "docs/development/README.md",
+          "docs/development/verify-inventory.md",
+          "tools/check_pinned_links.py",
+          "tools/test_codex_pinned_links.py"
+        ],
+        "sha256": {
+          "CONTRIBUTING.md": "656ea56cd693b66d83a0878c2e51dbf7acf20a7d8160fdb4409eb5b876d6476a",
+          "docs/development/README.md": "121e0d16419c53a8a82160c1b9f3bbe5fca3f75efcab25b306372bf5b69c561f",
+          "docs/development/verify-inventory.md": "25c8e5c1954c421ddb22613a866fbf9b212ca0b96e72e5ab3f972972ade05cd7",
+          "tools/check_pinned_links.py": "c91b95e65b1186d4f93ad270b6c3d6a63a781b8ad87318141eba04460d1cacc8",
+          "tools/test_codex_pinned_links.py": "276876d940d79878e2e0f62349c2ae372c6e198d7b66bcd6c6107c785e547ba4"
+        },
+        "diff": "新增固定链接检查工具与五项测试，在开发导航、贡献指南和清单复核页补入命令及退出码。保留旧证据与历史摘要，台账自身不计摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery",
+          "python tools/check_handoff.py HEAD",
+          "python tools/check_pinned_links.py --pr-body ../current_pr.md",
+          "GIT_ALTERNATE_OBJECT_DIRECTORIES=$(realpath ../verify.git/objects) python tools/check_pinned_links.py",
+          "GIT_ALTERNATE_OBJECT_DIRECTORIES=$(realpath ../verify.git/objects) python tools/check_pinned_links.py --pr-body ../current_pr.md"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        "runtime_results": "101 项工具测试通过，390 份 Markdown、1348 个本地链接、27 个归档目标无错误。分别试合 main、#231、#232、#236 通过。浅克隆连同第二十一批 PR 正文缺 37 个提交，退出 2。提供补齐对象的本地 Git 库后，文档 352 处固定引用涉及 107 个提交，连同该版 PR 说明共 483 处、117 个提交，均无错误。链接可达性不代替代码语义和业务验收。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "核对 #235 新候选和 CI，第二十一、二十二批待独立审查。PR 正文变化后取最新说明重查固定引用。跟进 #234 手输旧券、#197 混版和历史误标、三条迁移及依赖审计增量。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e",
+          "review/yanshi-dev-20261212": "f778c5caa5facbd83a087724938d2beb121bf4ac",
+          "review/yanshi-extras-20261212": "f07604e28388bbe982323073aac00fa799fd7544",
+          "review/yanshi-ai-receipt-20261212": "0722af9b0fe23b54ffb787926a3d9858e15ddaad",
+          "review/yanshi-proof-privacy-20261212": "a8a4c23aab5ad4319a29e9134788130eb2d61f24",
+          "review/yanshi-qq-registration-20261212": "8589308188324fb6b6bba083d3d15eeec86091f7",
+          "review/yanshi-manual-refund-20261212": "ce0173b891e9acc798feb57c6e3e65af7b1e99f2",
+          "review/yanshi-manual-coupon-20261212": "bf11453b745250df9af8fd2da0fd942212fa503d",
+          "review/yanshi-focus-session-20261212": "c0bfff9c425a4fc28d894793a5123146b6ca59f6",
+          "review/yanshi-guest-migration-20261212": "4b9cb1d56879118e3831b8e754716f356a27a7b2",
+          "review/yanshi-mobile-fit-20261212": "0fb4da41a97b8a457e907e0101f81b5b0265f262",
+          "165": "129c66bd031e1f71a7d07bf8a0d578f2ffc81d89",
+          "166": "0381e5cb59174fc815f26d2dd4e9c535c0906504",
+          "151": "f49fceea4462de5c6de270a5c29db95bc4cc07cd",
+          "157": "7192cedb682587079ab9f6fa95d113dfcd50b8df",
+          "172_merge": "4266e13f07094095e95f55a3fcb6c2b8f65ae507"
+        },
+        "prior_review": {
+          "sha": "a5d8c4e3b8d9c8bafb641d2f7112c819fa2e9bb1",
+          "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6318698757",
+          "result": "同账号 COMMENTED，至第二十批的整理范围、清单、历史摘要通过。独立实验未解除产品和上线门禁。"
+        }
       }
     ],
     "queue_review": {

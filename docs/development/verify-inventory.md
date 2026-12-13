@@ -23,6 +23,30 @@ python tools/check_inventory.py refs --heads "$snapshot/heads" --pulls "$snapsho
 - PR 按编号比较来源仓库、来源分支、提交号、目标分支和草稿状态。原快照中 #230、#231、#232 以及后来加入的 #235 为非草稿。新增或缺少的 PR 需到 GitHub 核对，缺少可能是合并、关闭或导出不完整。脚本不判断合并结论。
 - `head disagrees` 表示 PR 来源提交与同期分支列表不一致，先重新采集两份数据。`recheck target` 表示目标已变化或缺失。例如 #207 来源分支移动时，#208 自身提交未动也要复查。目标版本取自分支列表，避免把较早的 PR 基准提交误当成当前分支尖端。
 
+## 检查固定提交链接
+
+`python tools/check_docs.py` 验证本地相对链接。若文档引用其他分支的代码或历史证据，另跑[固定链接检查](../../tools/check_pinned_links.py)。例如同一文件在主线有 300 行，在被引用版本只有 200 行，指向后者第 250 行的链接会报错。
+
+```bash
+python tools/check_pinned_links.py
+```
+
+如需同时复核 [#235](https://github.com/2667598938/yanshi/pull/235) 的说明，可先用已登录的 GitHub CLI 保存正文。只有取正文这一步需要访问 GitHub。
+
+```bash
+snapshot=$(mktemp -d)
+gh pr view 235 --repo 2667598938/yanshi --json body --jq .body > "$snapshot/pr.md" &&
+  python tools/check_pinned_links.py --pr-body "$snapshot/pr.md"
+```
+
+| 退出码 | 如何处理 |
+| --- | --- |
+| 0 | 本地可解析全部受检链接。看输出中的链接和版本数量，确认覆盖了预期材料。 |
+| 1 | 按文件与行号定位，`<PR>` 代表 PR 正文。核对提交类型、文件与目录、大小写、行号或章节。历史原件保留，在可维护的入口补正。 |
+| 2 | 检查不完整。浅克隆可能缺少历史对象。对照 `unavailable revision` 后的完整 SHA 和来源，确认属于本仓库后按需运行 `git fetch --no-tags origin <完整SHA>`，再复查。若同时报告链接错误也要处理。读取文件或 Git 失败时先排除环境问题。 |
+
+工具从 Git 索引取得 Markdown 文件名，读取工作区正文，忽略行内代码和围栏示例。只检查本仓库指向 40 位提交号的 GitHub `commit`、`blob`、`tree` 行内链接。路径和行号取自对应提交，Markdown 章节使用与本地检查相同的规则。脚本不联网、不检出旧代码、不执行目标文件。分支名、短 SHA、Issue、审查评论、Actions 和外站需另查。行号存在也要人工确认所指逻辑。
+
 ## 按提交复核整理交接
 
 [第二十批独立审查](https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6318698757)覆盖 [a5d8c4e3](https://github.com/2667598938/yanshi/commit/a5d8c4e3b8d9c8bafb641d2f7112c819fa2e9bb1) 及之前的 21 个提交、175 条摘要。审查另从两棵树重建首批 93 条路径，报告的 `first-batch.tsv` SHA-256 为 `92e8dc2224b4d03d57a211f4b112b5338cae87342c504555a896a4acc9497f57`。原台账仍只登记首批 6 条。GitHub 状态为同账号 COMMENTED，后续增量另审。
