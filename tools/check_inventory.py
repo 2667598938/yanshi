@@ -139,7 +139,7 @@ def differences(label, expected, actual):
 def ref_changes(heads, pulls, organization_sha):
     expected, targets = baseline()
     # Live comparison only. The historical path CSVs stop at #236.
-    expected["feat/me-achievement-wall"] = "2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4"
+    expected["feat/me-achievement-wall"] = "caa509e921e071d6bf28f5706c5544162b1552a2"
     targets[237] = ("feat/me-achievement-wall", "main")
     expected[ORG] = sha(organization_sha)
     targets[235] = (ORG, "main")

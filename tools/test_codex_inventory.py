@@ -25,7 +25,7 @@ def pull(number, ref, oid, base, draft=True):
 class RefTests(unittest.TestCase):
     def setUp(self):
         self.heads, targets = inventory.baseline()
-        self.heads["feat/me-achievement-wall"] = "2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4"
+        self.heads["feat/me-achievement-wall"] = "caa509e921e071d6bf28f5706c5544162b1552a2"
         targets[237] = ("feat/me-achievement-wall", "main")
         self.heads[inventory.ORG] = OID
         targets[235] = (inventory.ORG, "main")

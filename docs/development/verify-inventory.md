@@ -27,6 +27,8 @@ python tools/check_inventory.py refs --heads "$snapshot/heads" --pulls "$snapsho
 
 2026-12-13 新增 [#237](https://github.com/2667598938/yanshi/pull/237)（`feat/me-achievement-wall` → `main`）。[2dfcaeeb](https://github.com/2667598938/yanshi/commit/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4) 直接基于 `89aee4c7`，仅改 11 个前端文件。纳入 `refs` 后比对 217 个分支、30 个开放 PR。原 `paths` 的 978 条记录和 `reviews` 的十段历史对照保持原范围。
 
+随后 `refs` 更新至 [caa509e9](https://github.com/2667598938/yanshi/commit/caa509e921e071d6bf28f5706c5544162b1552a2)。第二个提交仅修改收藏墙组件、物理效果与测试，未变更锁文件。以下命令也可将 `2dfcaeeb` 替换为 `caa509e9`，与 #230 的 59 个冲突路径相同。**[跨午夜试合](replay-237/README.md)发现 #236、第八段和第十段与收藏墙组合时，连续学习天数与明细存在差异。**
+
 1. 先核对[新依赖和审计差异](dependency-audit-2026-12-13.md#收藏墙的依赖变化)。#237 与 #235、#236、十段审阅候选分别试合均无 Git 冲突。#236 和十段审阅候选都与它同时改了 `timer.js` 和 `MeView.vue`。保留[完整番茄计数](https://github.com/2667598938/yanshi/blob/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4/web/src/stores/timer.js#L175-L180)，再按 [#197 混版回放](replay-197/README.md#升级时保留旧标签)复查旧页、切换账号和重复结算，核对收藏墙记录归属。
 2. 接 #230 改版时，[个人名片插槽](https://github.com/2667598938/yanshi/blob/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4/web/src/components/ProfileCard.vue#L115)与[按账号挂载的页面](https://github.com/2667598938/yanshi/blob/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4/web/src/views/MeView.vue#L159-L161)一起处理。#230 与主线试合有 58 个冲突路径，换成 #237 后有 59 个，唯一新增的是 `web/src/components/ProfileCard.vue`，`MeView.vue` 已在原冲突中。提交前复跑 [收藏墙测试](https://github.com/2667598938/yanshi/blob/2dfcaeeb2c4a0088af73768137f3fa67e95dbdd4/web/tests/achievement-wall.test.js)，实体手机倾斜体验仍待验证。
 
