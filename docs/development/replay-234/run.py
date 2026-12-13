@@ -1,6 +1,7 @@
 """Run #234 against local Git objects. Never migrate a caller-supplied database."""
 
 import argparse
+import json
 import os
 import re
 import secrets
@@ -64,7 +65,12 @@ def exercise(folder, commit, env, source=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", help="Full SHA of a reviewed, trusted local commit")
+    parser.add_argument("--page-fixture", type=Path, help="New JSON file for a single candidate's Vue tests")
     args = parser.parse_args()
+    if args.page_fixture and not args.candidate:
+        parser.error("--page-fixture requires --candidate")
+    if args.page_fixture and args.page_fixture.exists():
+        parser.error("--page-fixture must point to a new file")
     targets = TARGETS
     if args.candidate is not None:
         if not re.fullmatch("[0-9a-f]{40}", args.candidate):
@@ -83,11 +89,18 @@ def main():
             "AI_KEY_ENC_SECRET": secrets.token_hex(32),
         }
         exercise(root / "old", SOURCE, env)
+        if args.page_fixture:
+            env["REPLAY_234_PAGES"] = "1"
         failed = []
         for name, sha in targets.items():
             print(name, sha, flush=True)
             if not exercise(root / name, sha, env, root / "old/fixture.sqlite"):
                 failed.append(name)
+        if args.page_fixture:
+            pages = json.loads((root / "candidate/pages.json").read_text(encoding="utf-8"))
+            with args.page_fixture.open("x", encoding="utf-8") as output:
+                json.dump({"commit": args.candidate, "modes": pages}, output, indent=2)
+                output.write("\n")
         print("Legacy coupon checks failed:", ", ".join(failed) or "none")
         return 3 if failed else 0
 

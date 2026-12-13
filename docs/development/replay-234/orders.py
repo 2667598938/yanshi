@@ -39,6 +39,30 @@ def snapshot(db):
     ]
 
 
+def page_lists(db, records, member, operator):
+    """Project only fields used by the three views, keeping absent fields absent."""
+    def project(rows):
+        result = []
+        for index, label in enumerate(("legacy", "valid"), start=1):
+            code = records[label]
+            item = rows[code]
+            owner, = db.execute("select user_id from marketing_coupons where code = ?", (code,)).fetchone()
+            assert owner is not None, "expected a member-bound coupon"
+            value = item["value"]
+            row = {
+                "id": index, "code": label.upper(), "kind": item["kind"], "status": item["status"],
+                "value": {k: value[k] for k in ("kind", "percent_off", "days", "units") if k in value},
+            }
+            if "user_id" in item:
+                if item["user_id"] is not None:
+                    assert item["user_id"] == owner
+                row["user_id"] = 101 if item["user_id"] is not None else None
+            result.append(row)
+        return result
+
+    return {"member": project(member), "operator": project(operator)}
+
+
 def replay(client, admin, user, db, seed):
     def coupons(headers, prefix=""):
         path = f"/api/v1{prefix}/marketing/coupons"
@@ -61,6 +85,7 @@ def replay(client, admin, user, db, seed):
         records = json.loads(MANIFEST.read_text())
         legacy, valid = records["legacy"], records["valid"]
         assert [len(rows) for rows in snapshot(db)] == [1, 1]
+    pages = {}
     failed = False
     for mode, route in MODES.items():
         data(client.put("/api/v1/admin/commerce/config", headers=admin, json={"payment_mode": mode}))
@@ -83,8 +108,12 @@ def replay(client, admin, user, db, seed):
 
         verify_original()
         before = snapshot(db)
-        visible = coupons(user)[legacy]["status"]
-        operator = coupons(admin, "/admin")[legacy]["status"]
+        member_rows = coupons(user)
+        admin_rows = coupons(admin, "/admin")
+        if os.environ.get("REPLAY_234_PAGES"):
+            pages[mode] = page_lists(db, records, member_rows, admin_rows)
+        visible = member_rows[legacy]["status"]
+        operator = admin_rows[legacy]["status"]
         bad = order("missing-percent", coupon_code=legacy)
         retry = order("missing-percent", coupon_code=legacy)
         assert retry.status_code == bad.status_code and retry.json()["code"] == bad.json()["code"]
@@ -116,6 +145,8 @@ def replay(client, admin, user, db, seed):
     if seed:
         assert [len(rows) for rows in snapshot(db)] == [1, 1]
         MANIFEST.write_text(json.dumps(records))
+    elif pages:
+        Path("../pages.json").write_text(json.dumps(pages), encoding="utf-8")
     return failed
 
 

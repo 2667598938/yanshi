@@ -28,8 +28,9 @@
 
 - `membership_days`：兑换后增加会员有效期；
 - `token_units`：兑换后写入 Token 钱包；
-- `discount`：仅生成券，购买时使用能力仍待接入在线/人工订单结算；
-- 状态 `active | used | revoked | expired`；管理员可撤销未使用券；已使用券不可撤销。
+- `discount` 在[创建人工或在线订单](coupon-settlement-operation.md#接口)时传入券码。有效折扣券下单后为 `locked`，取消未支付订单后恢复 `active`，履约核销后为 `used`。另有 `revoked` 和 `expired`。已使用券不可撤销。
+
+**查旧券时先核实减免比例和归属。** [四个版本的页面对照](../development/replay-234/README.md#从旧库到三个页面)中，缺比例旧券仍显示可抵扣，已绑定会员的券也可能在后台显示为“通用”。不要按页面标签判断归属或承诺补偿。[早期营销切片](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/marketing-operation.md#L31)的待接入说明已过时。
 
 用户 `GET /api/v1/marketing/coupons` 查看自己的券，`POST /api/v1/marketing/coupons/{code}/redeem` 兑换；券码按用户归属校验。
 
@@ -75,6 +76,6 @@
 ## 6. 验证与边界
 
 - `server/app/tests/test_marketing.py`：自动 Token 发放、幂等、限领、定向人群、人工审核、优惠券兑换、真实统计、未来活动不生效。
-- 浏览器证据：`docs/specification-baseline/evidence/20261208-marketing-browser/`。
-- 真实短信/推送供应商、生产消息送达回执、折扣券接入订单结算仍未完成；当前站内消息与页面轮询是可用闭环，不冒充外部推送成功。
+- [2026-12-08 浏览器证据](../specification-baseline/evidence/20261208-marketing-browser/README.md)覆盖 Token 领取与后台统计。折扣券另查[锁券与取消测试](../../server/app/tests/test_order_coupons.py)和[旧库升级回放](../development/replay-234/README.md)。
+- 人工和沙箱测试不证明真实收款。站内消息与页面轮询不证明外部推送或短信送达。
 - 赠送/活动额度不计现金营业收入；活动预算成本按后台配置累计，不是财务决算。
