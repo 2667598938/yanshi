@@ -2348,6 +2348,97 @@
           "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6315622710",
           "result": "第六至十批范围、清单、故障回放通过，同账号 COMMENTED。链接校准和 AI 断言在第十一批处理，后续仍待复核。"
         }
+      },
+      {
+        "date": "2026-12-13",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "a77596f4577b2d114c2d4836b9facc2016431c5a",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第十八批整理。按 #199 回放私密旧房升级与房主转让，补齐共享确认和双端回读对照，标明早期房间说明中的过时条件。",
+        "file_paths": [
+          "docs/development/README.md",
+          "docs/development/next.md",
+          "docs/development/recovery-2026-12-12.md",
+          "docs/development/replay-236/README.md",
+          "docs/development/replay-236/legacy_room.py",
+          "docs/development/replay-236/room-transfer.md",
+          "docs/product/group-admission-design.md",
+          "docs/room-sharing-2026-10-29.md"
+        ],
+        "sha256": {
+          "docs/development/README.md": "2e9b701c5a4dd87ab2033a103ac362db92aec5cf13313eb38784a57f851ad4ed",
+          "docs/development/next.md": "808d9ea43cb982f2b5978a62edd5f40d856a41782c945450958efde78dcd8633",
+          "docs/development/recovery-2026-12-12.md": "5eec266bd37657bb4ebc178da28d42fb879aa8035ec0a2ee826a0f34fe394d05",
+          "docs/development/replay-236/README.md": "cf1a7994bf3df86d6edf565b5a1eaefc5c17ffbc72335ab5b08055a5522d1f6f",
+          "docs/development/replay-236/legacy_room.py": "704c22b45fa15c286e1977ca9848edf1cb3fa275cd5ecb662cd643919d40ba89",
+          "docs/development/replay-236/room-transfer.md": "097bfdd15ba8fa5e8f47e7f4c50751fc6a7ecc621e05a84079941b791b548a89",
+          "docs/product/group-admission-design.md": "64469605536536b9edaad60416252dbdcbc1f5832915c0c78ade4c5f0e22220d",
+          "docs/room-sharing-2026-10-29.md": "fc7440fff72a41bba591035e64c283ec4cf88702ff43a5be27261ce714edc990"
+        },
+        "diff": "新增 docs/development/replay-236/room-transfer.md 和隔离样例，更新开发顺序、候选回放、共享和准入说明。未改业务、依赖或正式迁移，台账自身不计入摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery",
+          "python tools/check_handoff.py HEAD",
+          "89aee4c7 临时 server: python -m pytest -q app/tests/test_rooms.py app/tests/test_room_seats.py app/tests/test_room_sharing.py app/tests/test_room_type_update.py app/tests/test_migration_consistency.py::test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_consent",
+          "9a89aa82 临时 server: python -m pytest -q app/tests/legacy_room.py app/tests/test_room_transfer_candidate.py app/tests/test_room_transfer_readback.py app/tests/test_migration_consistency.py::test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_consent",
+          "0fb4da41 临时 server: python -m pytest -q app/tests/legacy_room.py app/tests/test_room_transfer_candidate.py app/tests/test_room_transfer_readback.py app/tests/test_migration_consistency.py::test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_consent",
+          "9a89aa82 临时 server: python -m pytest -q --tb=short app/tests/direct_room.py"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "runtime_results": "96 项工具测试通过。388 份 Markdown、1295 个本地链接和 27 个归档目标无错误。分别试合 main、#231、#232、#236 通过。主线 32 项通过，#236 与第十段审阅版各 11 项通过，含未确认共享的旧房主转让后详情 403 的快照。#236 直接回读对照 2 过 1 败，未确认组无法立即读回。SQLite 临时库、合成账号、内部服务和 TestClient，复用匹配锁文件的依赖。未验证对外转让接口、页面或生产环境。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "核对 #235 最新提交、CI 和第十一至十八批独立复核进度。接入 #199 时明确旧房主未同意共享的处理，另验双方界面和拒绝、取消、过期。仍优先跟进 #234、#197、迁移和依赖审计变化。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e",
+          "review/yanshi-dev-20261212": "f778c5caa5facbd83a087724938d2beb121bf4ac",
+          "review/yanshi-extras-20261212": "f07604e28388bbe982323073aac00fa799fd7544",
+          "review/yanshi-ai-receipt-20261212": "0722af9b0fe23b54ffb787926a3d9858e15ddaad",
+          "review/yanshi-proof-privacy-20261212": "a8a4c23aab5ad4319a29e9134788130eb2d61f24",
+          "review/yanshi-qq-registration-20261212": "8589308188324fb6b6bba083d3d15eeec86091f7",
+          "review/yanshi-manual-refund-20261212": "ce0173b891e9acc798feb57c6e3e65af7b1e99f2",
+          "review/yanshi-manual-coupon-20261212": "bf11453b745250df9af8fd2da0fd942212fa503d",
+          "review/yanshi-focus-session-20261212": "c0bfff9c425a4fc28d894793a5123146b6ca59f6",
+          "review/yanshi-guest-migration-20261212": "4b9cb1d56879118e3831b8e754716f356a27a7b2",
+          "review/yanshi-mobile-fit-20261212": "0fb4da41a97b8a457e907e0101f81b5b0265f262"
+        },
+        "prior_review": {
+          "sha": "5b0c64c35ed5cf01db398edac2c64f52e4d6ceb7",
+          "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6315622710",
+          "result": "第六至十批范围、清单、故障回放通过，同账号 COMMENTED。链接校准和 AI 断言在第十一批处理，后续仍待复核。"
+        }
       }
     ],
     "queue_review": {
