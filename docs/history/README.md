@@ -20,6 +20,7 @@
 
 ## 协作与原件
 
+- [历史归档与研究交接](research.md)列出 #18–#21 的先后依赖，说明 45 份已核对 ZIP、47 份映射文件及独立原件的证据边界。
 - [错题与同步代码对照](learning-sync.md)按原预检、主线和 #236 定位 17 处读写与回归入口，附[两版测试命令](learning-sync.md#复测命令)。
 - [原四人分工证据](../four-codex/) · [AI 专项记录](../ai-sprint/) · [2026-12-08 对账](../specification-baseline/management/RECONCILIATION-2026-12-08.md)
 - [审阅包原件](../specification-baseline/review-archives/) · [规范证据](../specification-baseline/evidence/) · [交接台账](../specification-baseline/management/HANDOFF-REGISTER.json)

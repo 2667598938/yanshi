@@ -13,7 +13,7 @@
 | 接手任务或复核 | [开发入口](../AGENTS.md) | [单执行者协议](specification-baseline/COLLABORATION-PROTOCOL.md#当前协作模式) · [领取合同](specification-baseline/management/NEXT-TASK.md) · [交接记录](specification-baseline/management/HANDOFF-REGISTER.json) |
 | 处理订单、公告、客服 | [运营手册目录](operations/README.md) | [后台入口与职责](operations/admin-development-operations-handbook.md) · [交易与客服](operations/commerce-support-operation.md) · [人工交易](operations/manual-commerce-operation.md) |
 | 准备发布 | [阿里云 ECS 手册](../deploy/aliyun/README.md) | [发布检查清单快照](operations/release-readiness-2026-12-09.md) · [构建工作流](../.github/workflows/release-azure.yml) |
-| 找回旧资料 | [历史资料目录](history/README.md) | [原件链接对照](history/source-links.md) · [架构决策](adr/README.md) |
+| 找回旧资料 | [历史资料目录](history/README.md) | [归档与研究交接](history/research.md) · [原件链接对照](history/source-links.md) · [架构决策](adr/README.md) |
 
 ## 文件放在哪里
 

@@ -2822,6 +2822,96 @@
           "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6318698757",
           "result": "同账号 COMMENTED，至第二十批的整理范围、清单、历史摘要通过。独立实验未解除产品和上线门禁。"
         }
+      },
+      {
+        "date": "2026-12-13",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "dc661978e432fda52b9c74df0805c8d9f95f609f",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第二十三批整理。补齐 #18–#21 的资料入口和研究依赖，核对 HIST 固定提交中的历史归档与清单计数。",
+        "file_paths": [
+          "docs/README.md",
+          "docs/development/next.md",
+          "docs/history/README.md",
+          "docs/history/research.md",
+          "docs/history/verify_research.py"
+        ],
+        "sha256": {
+          "docs/README.md": "95ce6b4b690ce8ae70c4b3ac22bbb7d2e666ce60172aa2a4d103e195bc035ee9",
+          "docs/development/next.md": "0c04f72c21b2a314798beabeffdabad967f557b0fdc113de5b1ea438be6b0c53",
+          "docs/history/README.md": "e8414768c4238e11394ce04e30d52a3fcda3946963b65401617af6333a1e268c",
+          "docs/history/research.md": "eb59ab50e9b5837f37940574721d661e6cf27c41857c624be6a32592d86dccd7",
+          "docs/history/verify_research.py": "0a4d18f76f17b14ef2c3d3746bae4dcd8f800ce2d08249fdcb07a45b96655979"
+        },
+        "diff": "文档导航、历史资料和开发顺序增加归档交接，附只读 Git 对象复查脚本。不解包、不修改原件、研究任务池或阻断登记。台账自身不计摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery",
+          "python tools/check_handoff.py HEAD",
+          "python docs/history/verify_research.py",
+          "GIT_ALTERNATE_OBJECT_DIRECTORIES=$(realpath ../verify.git/objects) python docs/history/verify_research.py",
+          "GIT_ALTERNATE_OBJECT_DIRECTORIES=$(realpath ../verify.git/objects) python tools/check_pinned_links.py --pr-body ../current_pr.md"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        "runtime_results": "101 项工具测试通过，391 份 Markdown、1374 个本地链接、27 个归档目标无错误。分别试合 main、#231、#232、#236 通过。缺隔离底座对象退出 2，补齐后按固定 Git 对象核实 45/49 份 ZIP、47/47 份 F4-04 映射和 5/6 份第二轮文件。96 条独立记录按全部与已核父包成员清单匹配分别为 78、77。内存变更 ZIP、映射目标、第二轮文件及来源提交均触发不一致。HIST 仍开放。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "核对 #235 新候选、CI 与第二十一至二十三批独立审查。#18 原 ZIP、完整第二轮包及处置记录须有单独来源和固定回读，保留隔离限制。继续跟进 #234、#197、迁移和依赖增量。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e",
+          "review/yanshi-dev-20261212": "f778c5caa5facbd83a087724938d2beb121bf4ac",
+          "review/yanshi-extras-20261212": "f07604e28388bbe982323073aac00fa799fd7544",
+          "review/yanshi-ai-receipt-20261212": "0722af9b0fe23b54ffb787926a3d9858e15ddaad",
+          "review/yanshi-proof-privacy-20261212": "a8a4c23aab5ad4319a29e9134788130eb2d61f24",
+          "review/yanshi-qq-registration-20261212": "8589308188324fb6b6bba083d3d15eeec86091f7",
+          "review/yanshi-manual-refund-20261212": "ce0173b891e9acc798feb57c6e3e65af7b1e99f2",
+          "review/yanshi-manual-coupon-20261212": "bf11453b745250df9af8fd2da0fd942212fa503d",
+          "review/yanshi-focus-session-20261212": "c0bfff9c425a4fc28d894793a5123146b6ca59f6",
+          "review/yanshi-guest-migration-20261212": "4b9cb1d56879118e3831b8e754716f356a27a7b2",
+          "review/yanshi-mobile-fit-20261212": "0fb4da41a97b8a457e907e0101f81b5b0265f262",
+          "165": "129c66bd031e1f71a7d07bf8a0d578f2ffc81d89",
+          "166": "0381e5cb59174fc815f26d2dd4e9c535c0906504",
+          "151": "f49fceea4462de5c6de270a5c29db95bc4cc07cd",
+          "157": "7192cedb682587079ab9f6fa95d113dfcd50b8df",
+          "172_merge": "4266e13f07094095e95f55a3fcb6c2b8f65ae507",
+          "R-HIST-round2": "44b998928b7d97142bce4cc0f833376b47e954d4",
+          "rebuild/r1-00-foundation": "b0d6890084e7aafdd37fdee7c362078150bdc97a"
+        },
+        "prior_review": {
+          "sha": "a5d8c4e3b8d9c8bafb641d2f7112c819fa2e9bb1",
+          "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6318698757",
+          "result": "同账号 COMMENTED，至第二十批的整理范围、清单、历史摘要通过。独立实验未解除产品和上线门禁。"
+        }
       }
     ],
     "queue_review": {
