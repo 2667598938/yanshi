@@ -1447,12 +1447,11 @@ body:has(.ai-assistant) .site-footer {
   --ai-reader: rgba(255, 255, 255, 0.88);
   --ai-raised: rgba(255, 255, 255, 0.95);
   --ai-popover-bg: rgba(255, 255, 255, 0.985);
-  --ai-hover: rgba(79, 70, 229, 0.055);
-  --ai-selected: linear-gradient(135deg, rgba(79, 70, 229, 0.09), rgba(139, 92, 246, 0.07));
-  --ai-border: rgba(79, 70, 229, 0.11);
+  --ai-hover: #ebf4ed;
+  --ai-selected: #e0f0e6;
+  --ai-border: #dde6df;
   --ai-specular: rgba(255, 255, 255, 0.96);
-  --ai-shadow-workspace:
-    0 22px 54px -18px rgba(49, 46, 129, 0.14), inset 0 1px 0 var(--ai-specular);
+  --ai-shadow-workspace: none;
   --ai-shadow-pop:
     0 24px 56px rgba(30, 27, 75, 0.16), 0 4px 16px rgba(17, 24, 39, 0.06),
     inset 0 1px 0 var(--ai-specular);
@@ -2731,9 +2730,11 @@ body:has(.ai-assistant) .site-footer {
 
 @media (min-width: 1160px) {
   .ai-assistant {
-    grid-template-columns: minmax(196px, 244px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(230px, 21vw, 300px);
   }
   .ai-assistant .ai-history-panel {
+    grid-column: 2;
+    grid-row: 1;
     display: block;
     overflow-y: auto;
     padding: 14px;
@@ -2870,5 +2871,78 @@ body:has(.ai-assistant) .site-footer {
   .ai-assistant *::after {
     animation: none !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+.campus .ai-assistant .ai-nav {
+  padding-block: 14px;
+  border: 0;
+}
+.campus .ai-assistant .scene-bar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  gap: 8px;
+  padding-block: 4px 14px;
+}
+.campus .ai-assistant .scene-chip {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ai-hover);
+}
+.campus .ai-assistant[data-theme='light'] .scene-chip.on {
+  background: var(--primary);
+  color: white;
+}
+.campus .ai-assistant[data-theme='light'] .ai-brand-icon {
+  background: var(--mint);
+  border: 0;
+}
+.campus .ai-assistant .ai-guide .btn {
+  width: fit-content;
+  max-width: 100%;
+  margin: auto;
+  padding-inline: 26px;
+}
+.campus .ai-assistant .composer-dock {
+  border-top: 0;
+}
+@media (min-width: 960px) {
+  .campus .app-main[data-page='ai'] > .ai-assistant {
+    padding: 20px var(--gutter);
+    gap: 20px;
+    max-width: 1520px;
+    margin: auto;
+  }
+  .campus .ai-assistant .ai-nav {
+    padding: 22px 24px 16px;
+  }
+  .campus .ai-assistant .scene-bar {
+    padding-inline: 24px;
+  }
+  .campus .ai-assistant[data-theme='light'] .ai-history-panel {
+    background: #edf3eb;
+  }
+  .campus .ai-assistant .ai-history-panel {
+    padding: 22px 16px;
+  }
+  .campus .ai-assistant .ai-history-heading {
+    margin-bottom: 20px;
+  }
+}
+@media (max-width: 959px) {
+  .campus .app-main .ai-assistant {
+    padding: 0;
+  }
+  .campus .ai-assistant .ai-workspace {
+    border-radius: 0;
+    border: 0;
+  }
+  .campus .ai-assistant .ai-nav {
+    padding: 10px 14px;
+  }
+  .campus .ai-assistant .scene-bar {
+    padding: 2px 14px 10px;
   }
 }

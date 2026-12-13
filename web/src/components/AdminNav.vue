@@ -1,7 +1,29 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { ref } from 'vue'
-import { Search } from 'lucide-vue-next'
+import {
+  Search,
+  LayoutDashboard,
+  Gauge,
+  Users,
+  Library,
+  School,
+  Palette,
+  Megaphone,
+  Bell,
+  Contact,
+  Receipt,
+  Banknote,
+  Headphones,
+  CircleHelp,
+  Mail,
+  Settings,
+  Bot,
+  Menu,
+  X,
+  KeyRound,
+  LogOut,
+} from 'lucide-vue-next'
 import { authApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { useAppearanceStore } from '../stores/appearance'
@@ -15,22 +37,43 @@ const changing = ref(false),
   confirmPassword = ref(''),
   error = ref(''),
   busy = ref(false)
-const links = [
-  ['/admin', '管理概览'],
-  ['/admin/cockpit', '运营驾驶舱'],
-  ['/admin/segments', '用户分群'],
-  ['/admin/resources', '资料审核'],
-  ['/admin/schools', '院校管理'],
-  ['/admin/appearance', '网站装修'],
-  ['/admin/marketing', '营销活动'],
-  ['/admin/notices', '定向公告'],
-  ['/admin/contacts', '运营联系方式'],
-  ['/admin/commerce', '商业化与财务'],
-  ['/admin/manual-orders', '人工订单'],
-  ['/admin/support', '客服工单'],
-  ['/admin/help', '帮助中心管理'],
-  ['/admin/email-jobs', '邮件任务'],
-  ['/admin/operations', '设置与日志'],
+const expanded = ref(false)
+const groups = [
+  [
+    '工作台',
+    [
+      ['/admin', '管理概览', LayoutDashboard],
+      ['/admin/cockpit', '运营驾驶舱', Gauge],
+      ['/admin/segments', '用户分群', Users],
+    ],
+  ],
+  [
+    '内容与运营',
+    [
+      ['/admin/resources', '资料审核', Library],
+      ['/admin/schools', '院校管理', School],
+      ['/admin/marketing', '营销活动', Megaphone],
+      ['/admin/notices', '定向公告', Bell],
+      ['/admin/contacts', '运营联系方式', Contact],
+      ['/admin/help', '帮助中心管理', CircleHelp],
+    ],
+  ],
+  [
+    '交易与服务',
+    [
+      ['/admin/commerce', '商业化与财务', Banknote],
+      ['/admin/manual-orders', '人工订单', Receipt],
+      ['/admin/support', '客服工单', Headphones],
+    ],
+  ],
+  [
+    '系统',
+    [
+      ['/admin/appearance', '网站装修', Palette],
+      ['/admin/email-jobs', '邮件任务', Mail],
+      ['/admin/operations', '设置与日志', Settings],
+    ],
+  ],
 ]
 const aiRoute = '/admin/ai'
 const hasAiRoute = () =>
@@ -68,24 +111,50 @@ function cancelPasswordChange() {
 }
 </script>
 <template>
-  <header class="admin-navigation">
-    <router-link to="/admin" class="admin-brand"
-      >{{ appearance.config.brand_name }} · 管理后台</router-link
+  <header class="admin-navigation" @keydown.esc="expanded = false">
+    <router-link to="/admin" class="admin-brand" @click="expanded = false"
+      >{{ appearance.config.brand_name }} <small>管理后台</small></router-link
     >
-    <nav class="unbound-admin-links" aria-label="主管理员后台导航">
-      <router-link v-for="[to, label] in links" :key="to" :to="to">{{ label }}</router-link>
-      <router-link v-if="hasAiRoute()" :to="aiRoute">AI 管理</router-link>
-    </nav>
     <button
-      class="btn btn-outline btn-sm"
       type="button"
+      class="admin-search"
+      aria-label="页面搜索"
       aria-haspopup="dialog"
       @click="$emit('search', $event.currentTarget)"
     >
-      <Search :size="17" aria-hidden="true" /> 页面搜索
+      <Search :size="17" aria-hidden="true" /><span>页面搜索</span>
     </button>
-    <button class="btn btn-outline btn-sm" @click="changing = true">修改密码</button>
-    <button class="btn btn-danger btn-sm" @click="logout">退出登录</button>
+    <button
+      class="admin-toggle"
+      type="button"
+      :aria-expanded="expanded"
+      aria-controls="admin-index"
+      aria-label="后台导航"
+      @click="expanded = !expanded"
+    >
+      <component :is="expanded ? X : Menu" :size="21" />
+    </button>
+    <div id="admin-index" :class="{ expanded }">
+      <nav class="unbound-admin-links" aria-label="主管理员后台导航">
+        <template v-for="[title, links] of groups" :key="title">
+          <strong>{{ title }}</strong>
+          <router-link
+            v-for="[to, label, icon] in links"
+            :key="to"
+            :to="to"
+            @click="expanded = false"
+            ><component :is="icon" :size="17" />{{ label }}</router-link
+          >
+        </template>
+        <router-link v-if="hasAiRoute()" :to="aiRoute" @click="expanded = false"
+          ><Bot :size="17" />AI 管理</router-link
+        >
+      </nav>
+      <div class="admin-actions">
+        <button type="button" @click="changing = true"><KeyRound :size="16" />修改密码</button>
+        <button type="button" @click="logout"><LogOut :size="16" />退出登录</button>
+      </div>
+    </div>
     <div v-if="changing" class="admin-password-mask">
       <form class="card" @submit.prevent="changePassword">
         <h2>修改主管理员密码</h2>
@@ -120,15 +189,6 @@ function cancelPasswordChange() {
   </header>
 </template>
 <style scoped>
-.admin-navigation {
-  padding: 16px;
-  background: var(--card);
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
 .admin-password-mask {
   position: fixed;
   inset: 0;
@@ -158,36 +218,148 @@ function cancelPasswordChange() {
 .admin-password-mask button {
   margin-right: 8px;
 }
+
+.admin-navigation {
+  padding: 18px 14px 8px;
+  background: #103f35;
+  color: #fff;
+  display: flex;
+  gap: 12px;
+  flex-direction: column;
+  z-index: 230;
+}
 .admin-brand {
   font-weight: 800;
-  color: var(--primary);
-  font-size: 20px;
-  text-decoration: none;
-}
-nav {
   display: flex;
-  gap: 8px;
-  flex: 1;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  font-size: 19px;
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
 }
-nav a {
-  padding: 8px;
-  color: var(--sub);
+.admin-brand small {
+  font-size: 12px;
+  font-weight: 500;
+  color: #dbebe0;
+  white-space: nowrap;
+}
+.admin-navigation :is(a, button) {
+  color: inherit;
   text-decoration: none;
-  border-radius: 8px;
+  cursor: pointer;
+}
+.admin-navigation :is(.admin-toggle, .admin-search, .admin-actions button) {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #ffffff12;
+  border: 0;
+}
+.admin-navigation button.admin-toggle {
+  display: none;
+}
+#admin-index {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+#admin-index .unbound-admin-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: start;
+  text-align: left;
+}
+#admin-index strong {
+  color: #9fbeb5;
+  font-size: 11px;
+  margin: 10px 12px 4px;
+}
+#admin-index a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px;
+  line-height: 1.5;
+  border-radius: 10px;
   font-size: 14px;
+  flex-shrink: 0;
 }
-nav a.router-link-exact-active {
-  background: var(--primary);
-  color: white;
+#admin-index a:hover,
+.admin-navigation button:hover {
+  background-color: #ffffff16;
 }
-@media (max-width: 640px) {
-  nav {
-    order: 3;
-    flex-basis: 100%;
+#admin-index a.router-link-exact-active {
+  background: var(--sun);
+  color: #17382e;
+  font-weight: 700;
+}
+.admin-navigation .admin-actions {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid #ffffff23;
+}
+.admin-navigation .admin-actions button {
+  padding: 9px 7px;
+  background: none;
+}
+.admin-navigation .admin-password-mask {
+  color: var(--ink);
+}
+@media (min-width: 1080px) {
+  .admin-navigation {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--admin-width);
   }
-  .admin-navigation > .btn {
-    margin-left: auto;
+}
+@media (max-width: 1079px) {
+  .admin-navigation {
+    flex-flow: row wrap;
+    align-items: center;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .admin-brand {
+    min-width: 0;
+    flex: 1;
+    font-size: 17px;
+  }
+  .admin-navigation button.admin-toggle {
+    display: flex;
+  }
+  .admin-search span {
+    display: none;
+  }
+  #admin-index {
+    flex: 1 1 100%;
+    max-height: 72dvh;
+  }
+  #admin-index:not(.expanded) {
+    display: none;
+  }
+  #admin-index .unbound-admin-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  }
+  #admin-index strong {
+    grid-column: 1/-1;
+  }
+  #admin-index a {
+    font-size: 13px;
+    padding: 9px;
+    gap: 6px;
   }
 }
 </style>

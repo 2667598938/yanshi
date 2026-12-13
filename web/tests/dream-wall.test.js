@@ -143,3 +143,17 @@ it('没选梦校时不自动轮播，先引导选梦校', async () => {
   await flushPromises()
   expect(wrapper.get('.campus-photo').attributes('src')).toBe('fu-1')
 })
+
+it('没有校园照片时梦校卡片和弹窗均保留空相册', async () => {
+  schoolApi.list.mockResolvedValue([
+    { key: 'njust', name: '南京理工大学', album_keys: [] },
+    ...ROWS,
+  ])
+  await render()
+  const school = wrapper.findAll('.school-card').find((c) => c.text().includes('南京理工大学'))
+  expect(school.find('.sc-view').exists()).toBe(false)
+  await openSheet('南京理工大学')
+  await flushPromises()
+  expect(wrapper.find('.campus-photo').exists()).toBe(false)
+  expect(wrapper.get('.campus-feedback').text()).toContain('相册暂无照片')
+})

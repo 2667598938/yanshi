@@ -314,7 +314,7 @@ function exportCsv() {
     <div class="nav">
       <div>
         <div class="nav-title">数据仪表盘</div>
-        <div class="nav-sub">时长 + 任务 + 错题一起看，拒绝假努力</div>
+        <div class="nav-sub">专注时长、任务进度与错题掌握情况</div>
       </div>
     </div>
 
@@ -476,7 +476,7 @@ function exportCsv() {
           </div>
         </div>
         <p class="ov-note">
-          连续天数只计已完成（done）的专注，断 1 天归零；本周日均 = 本周时长 ÷ 本周一到今天的天数。
+          连续天数只统计已完成的专注，中断一天后重新计算。本周日均按周一至今天的天数计算。
         </p>
 
         <!-- 本周目标 -->

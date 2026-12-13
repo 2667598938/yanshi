@@ -68,9 +68,9 @@ const personalApiRetired = ref(false)
 const usage = ref(null)
 const usageText = computed(() => {
   const u = usage.value
-  if (!u || personalApiRetired.value) return ''
+  if (u?.requests == null || personalApiRetired.value) return ''
   if (u.vip_unlimited) return `VIP 不限量 · 今日已用 ${u.requests} 次`
-  if (u.daily_limit == null) return `今日已用 ${u.requests} 次`
+  if (u.daily_limit == null || u.remaining == null) return `今日已用 ${u.requests} 次`
   return `今日已用 ${u.requests} 次 · 剩余 ${u.remaining} 次`
 })
 async function refreshUsage() {

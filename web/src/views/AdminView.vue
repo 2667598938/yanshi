@@ -426,7 +426,7 @@ function openReset(m) {
       </button>
       <div class="nav-title">后台管理</div>
     </div>
-    <div class="admin-group-caption">快捷入口</div>
+    <details class="admin-shortcuts"><summary class="admin-group-caption">快捷入口</summary>
     <nav class="admin-subnav" aria-label="后台功能">
       <router-link class="btn btn-ghost btn-sm" to="/rooms">一起学与入房审批</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/commerce">商业化与财务</router-link
@@ -445,13 +445,16 @@ function openReset(m) {
       ><router-link class="btn btn-ghost btn-sm" to="/admin/operations"
         >设置、日志与运行状态</router-link
       >
-    </nav>
-    <p class="admin-intro">
-      成员、审批与内容都在本页按分类管理；资料审核、通知邮件与运行设置在上方快捷入口。
-    </p>
-
+    </nav></details>
     <div class="page">
       <!-- 概览 -->
+      <nav v-if="overview" aria-label="待跟进事项" class="pending-admin">
+        <router-link to="/admin/manual-orders">待处理人工订单<strong>{{ overview.manual_awaiting || 0 }}</strong></router-link>
+        <router-link to="/admin/support">未关闭工单<strong>{{ overview.support_open || 0 }}</strong></router-link>
+        <router-link to="/admin/cockpit">运营驾驶舱<span aria-hidden="true">↗</span></router-link>
+      </nav>
+      <details v-if="overview" class="admin-metrics">
+        <summary>运营数据</summary>
       <div v-if="overview" class="ov-grid">
         <div class="ov">
           <div class="ov-n tnum">{{ overview.member_count }}</div>
@@ -477,14 +480,6 @@ function openReset(m) {
         <div class="ov">
           <div class="ov-n tnum">{{ overview.vip_expiring || 0 }}</div>
           <div class="ov-l">7 天内到期会员</div>
-        </div>
-        <div class="ov">
-          <div class="ov-n tnum">{{ overview.manual_awaiting || 0 }}</div>
-          <div class="ov-l">待处理人工订单</div>
-        </div>
-        <div class="ov">
-          <div class="ov-n tnum">{{ overview.support_open || 0 }}</div>
-          <div class="ov-l">未关闭工单</div>
         </div>
         <div class="ov">
           <div class="ov-n tnum">{{ overview.ai_requests_today || 0 }}</div>
@@ -516,6 +511,7 @@ function openReset(m) {
         统计全部未解散房间的有效成员关系（旧待重新邀请成员不计），同一人在不同房间分别计次。在线人数按90秒有效心跳去重，并遵守小组共享与隐私权限。
       </p>
 
+      </details>
       <div class="admin-group-caption">本页分类</div>
       <div class="tabs" aria-label="管理分类">
         <button :class="{ on: tab === 'invite' }" @click="switchTab('invite')">邀请码</button>
@@ -911,6 +907,20 @@ function openReset(m) {
 </template>
 
 <style scoped>
+.pending-admin {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+.pending-admin a {color:var(--pine);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 20px;background:var(--mint);font-weight:650;font-size:15px;border-radius:16px;text-decoration:none}
+.pending-admin strong,.pending-admin span {font-size:24px}
+.pending-admin a:nth-child(2) {background:#fff0cb;color:#77450e}
+.pending-admin a:last-child {background:var(--pine);color:white}
+.admin-metrics {margin:14px 0 20px;text-align:left;}
+.admin-metrics summary {cursor:pointer;font-weight:600;font-size:14px;padding:10px 0}
+@media (max-width:760px){
+ .pending-admin {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+ .pending-admin a{padding:12px;flex-wrap:wrap;font-size:13px}
+ .pending-admin a:last-child{grid-column:1/-1}
+ .pending-admin span{font-size:16px}
+}
+
 .nav {
   display: flex;
   align-items: center;
@@ -1293,6 +1303,20 @@ function openReset(m) {
 </style>
 
 <style scoped>
+.pending-admin {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+.pending-admin a {color:var(--pine);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 20px;background:var(--mint);font-weight:650;font-size:15px;border-radius:16px;text-decoration:none}
+.pending-admin strong,.pending-admin span {font-size:24px}
+.pending-admin a:nth-child(2) {background:#fff0cb;color:#77450e}
+.pending-admin a:last-child {background:var(--pine);color:white}
+.admin-metrics {margin:14px 0 20px;text-align:left;}
+.admin-metrics summary {cursor:pointer;font-weight:600;font-size:14px;padding:10px 0}
+@media (max-width:760px){
+ .pending-admin {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+ .pending-admin a{padding:12px;flex-wrap:wrap;font-size:13px}
+ .pending-admin a:last-child{grid-column:1/-1}
+ .pending-admin span{font-size:16px}
+}
+
 .ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 .ub-studio .ov-grid{gap:10px;}.ub-studio .ov{border:1px solid var(--line);border-radius:13px;background:var(--card,#fff);}.ub-studio .ov-n{font-variant-numeric:tabular-nums;font-weight:650;letter-spacing:-.035em;}.ub-studio .admin-list-tools{gap:8px;flex-wrap:wrap;}.ub-studio :is(.member-row,.invite-row){padding-block:13px;gap:10px;}.ub-studio :is(.member-main,.invite-main){min-width:0;}.ub-studio :is(.member-name,.invite-code){overflow-wrap:anywhere;}.ub-studio .member-actions{flex-wrap:wrap;gap:6px;}.ub-studio .req-card{border:1px solid var(--line);border-radius:13px;}
 </style>

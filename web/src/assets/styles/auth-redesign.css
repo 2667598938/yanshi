@@ -71,17 +71,11 @@
 .method-icon { white-space:nowrap; line-height:1; }
 .method-tile { min-height:76px; }
 
-/* R3: quiet neutral canvas, open architecture, motion belongs to the object and interaction. */
-.auth-page { --ink:#172237; --sub:#536174; --faint:#647287; --auth-canvas:#fafbfc; --auth-surface:#fff; --auth-field:#fff; --auth-border:#dbe1e8; --auth-selection:#eaf2ff; background:var(--auth-canvas); }
-.auth-window { width:min(100%,1060px); border:0; box-shadow:none; border-radius:0; background:transparent; overflow:visible; animation:auth-arrive 580ms cubic-bezier(.16,1,.3,1) both; }
-.auth-intro { background:transparent; padding:24px 48px 24px 0; color:var(--ink); }
-.auth-layout { grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); align-items:center; }
-.auth-form-area { padding:clamp(24px,3.5vw,44px); border:1px solid var(--auth-border); border-radius:26px; box-shadow:0 16px 56px #17223709; }
 .form-heading h1 { font-size:32px; font-weight:640; }
 .tabs,.mode-switch { background:#f1f4f8; border:0; }
 .tabs:before,.mode-switch:before { background:var(--auth-surface); box-shadow:0 2px 7px #24395212; }
-.primary-btn { background:#2866d2; box-shadow:0 4px 12px #2866d226; }
-.primary-btn:disabled { background:linear-gradient(100deg,#2866d2 30%,#5e97ed 50%,#2866d2 70%); background-size:200% 100%; animation:busy-surface 1.4s linear infinite; }
+.primary-btn { background:var(--pine,#135647); box-shadow:none; }
+.primary-btn:disabled { background:linear-gradient(100deg,#135647 30%,#297d6c 50%,#135647 70%); background-size:200% 100%; animation:busy-surface 1.4s linear infinite; }
 .field:focus-within > :is(span,label),.field:focus-within .field-top label {color:var(--auth-link);}
 .field input:focus {box-shadow:0 0 0 4px #2866d213;}
 .field {animation:field-enter 270ms cubic-bezier(.16,1,.3,1) both;}
@@ -107,3 +101,32 @@
 .auth-page .remember-row { min-height:44px; }
 @media (min-width:960px) { .auth-page .mobile-brand { display:none; } }
 @media (max-width: 959px) { .auth-page .auth-layout { grid-template-columns: 1fr; } .auth-page .auth-intro { display:none; } .auth-page .mobile-brand { display:flex; } }
+
+/* A single continuous canvas, with the brand over the reading room. */
+.auth-page {padding:0;min-height:100dvh;background:var(--auth-canvas);align-items:stretch}
+.auth-page .auth-window {width:100%;max-width:none;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible;}
+.auth-window .auth-layout {gap:0;min-height:100dvh;}
+.auth-window .auth-form-area {background:transparent;align-self:center;padding:clamp(25px,4vw,70px);width:100%;max-width:580px;margin:auto;}
+.auth-window .auth-card {margin:auto;width:100%;max-width:425px;}
+.auth-intro,.mobile-brand {
+  background:linear-gradient(155deg,#102e28bc,transparent 58%),url('../campus/reading.webp') center 54%/cover no-repeat;
+}
+.auth-page :deep(.login-scene) {display:block;color:white;height:auto;min-height:0;background:none}
+.auth-page :deep(.scene-content) {display:flex;align-items:center;width:100%;gap:10px;padding:0}
+.auth-page :deep(.scene-shadow) {display:none}
+.auth-page :deep(.scene-mark) {width:65px;margin:0;animation:none;filter:brightness(1.5)}
+.auth-page :deep(.scene-name) {margin:0;font-size:30px;letter-spacing:-.04em}
+@media(min-width:960px) {
+  .auth-window .auth-layout {grid-template-columns:minmax(0,1.16fr) minmax(448px,1fr)}
+  .auth-window .auth-intro {padding:clamp(22px,4vw,54px)}
+}
+@media(max-width:959px){
+  .auth-window .auth-form-area {padding:0 0 30px;align-self:start}
+  .auth-window .auth-card {width:calc(100% - 48px)}
+  .auth-window .mobile-brand {display:flex;align-items:flex-start;min-height:clamp(108px,18dvh,190px);padding:24px;margin:0 0 26px;background-position:50% 63%;border-radius:0 0 24px 24px;}
+  .auth-page :deep(.scene-name) {font-size:23px}
+  .auth-page :deep(.scene-mark) {width:42px}
+}
+@media(prefers-color-scheme:light){
+.auth-page {--ink:#193429;--sub:#516459;--faint:#627567;--auth-canvas:#faf9f4;--auth-border:#d5dfd6;--auth-link:#135647;--auth-field:white;--auth-focus:#297d6c;--auth-selection:#e0f0e6}
+}

@@ -549,10 +549,8 @@ async function remove(id) {
     </component>
     <aside v-if="!sheet && view === 'list'" class="workspace-placeholder">
       <ListChecks :size="32" />
-      <h3>把目标拆成今天能完成的事</h3>
-      <p>
-        从左侧列表选一个任务开始编辑，或点上方「新建任务」写清验收标准。右侧不会再重复一个入口。
-      </p>
+      <h3>今日安排</h3>
+      <p>{{todayTotal > todayCompleted ? '还有 ' + (todayTotal - todayCompleted) + ' 项任务待完成' : todayTotal ? '今天安排的任务都完成了' : '在排期日历中安排本周任务'}}</p>
       <div class="ws-kpis">
         <div>
           <b>{{ todayTotal }}</b><span>今日任务</span>
@@ -564,6 +562,7 @@ async function remove(id) {
           <b>{{ overdue.length }}</b><span>逾期</span>
         </div>
       </div>
+      <button class="btn btn-outline btn-sm" type="button" @click="view = 'calendar'">查看本周排期</button>
     </aside>
   </div>
 </template>

@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import OperationContacts from '../components/OperationContacts.vue'
 import { useRouter } from 'vue-router'
 import ProfileCard from '../components/ProfileCard.vue'
+import AchievementWall from '../components/achievements/AchievementWall.vue'
 import { useAuthStore } from '../stores/auth'
 import { useTimerStore } from '../stores/timer'
 import { useNotificationsStore } from '../stores/notifications'
@@ -50,7 +51,7 @@ const weekHours = computed(() => (weekTotal.value / 60).toFixed(weekTotal.value 
 const weekMax = computed(() => Math.max(60, ...weekDays.value.map((day) => day.min)))
 function barHeight(min) {
   if (!min) return '4px'
-  return `${Math.max(10, Math.round((min / weekMax.value) * 82))}px`
+  return `${Math.max(10, Math.round((min / weekMax.value) * 100))}%`
 }
 const bestDay = computed(() => Math.max(0, ...weekDays.value.map((day) => day.min)))
 const todayMin = computed(() => Math.round(timer.todayMin || 0))
@@ -136,10 +137,8 @@ onMounted(() => timer.load?.().catch(() => {}))
   <div class="page me-page">
     <header class="me-header">
       <div class="me-heading">
-        <p class="eyebrow"><span></span>个人空间</p>
-        <h1>我的</h1>
+        <h1>个人中心</h1>
         <router-link to="/spaces" class="btn btn-outline btn-sm">选择学习空间</router-link>
-        <p class="me-sub">账号、梦校、VIP 与系统设置</p>
       </div>
       <div class="me-actions">
         <router-link class="round-action" to="/messages" aria-label="消息中心">
@@ -154,60 +153,61 @@ onMounted(() => timer.load?.().catch(() => {}))
 
     <div class="me-grid">
       <aside class="me-aside">
-        <ProfileCard :show-edit="false" @edit="editProfile" />
+        <ProfileCard :show-edit="false" @edit="editProfile">
+          <template #achievements>
+            <AchievementWall :key="auth.user?.id" />
+          </template>
+        </ProfileCard>
       </aside>
 
+      <article class="card rhythm-card">
+        <div class="rhythm-head">
+          <div>
+            <h2>近 7 天专注</h2>
+          </div>
+          <div class="rhythm-total">
+            <strong>{{ weekHours }}</strong><span>小时</span>
+          </div>
+        </div>
+
+        <div class="rhythm-bars" role="img" :aria-label="`最近七天专注 ${weekTotal} 分钟`">
+          <div
+            v-for="day in weekDays"
+            :key="day.date"
+            class="bar-day"
+            :class="{ today: day.date === timer.last30?.[timer.last30.length - 1]?.date }"
+          >
+            <span class="bar-value">{{ day.min ? `${day.min}m` : '' }}</span>
+            <div class="bar-track"><span :style="{ height: barHeight(day.min) }"></span></div>
+            <em>{{ day.label }}</em>
+          </div>
+        </div>
+
+        <div class="rhythm-foot">
+          <div class="mini-metric">
+            <span><Clock3 :size="13" />今日</span><strong>{{ todayMin }}<small>分钟</small></strong>
+          </div>
+          <div class="mini-metric">
+            <span><Flame :size="13" />最佳一天</span
+            ><strong>{{ bestDay }}<small>分钟</small></strong>
+          </div>
+          <div class="mini-metric">
+            <span><CheckCircle2 :size="13" />今日番茄</span
+            ><strong>{{ timer.todayCount }}<small>颗</small></strong>
+          </div>
+          <router-link class="rhythm-link" to="/stats"
+            >完整统计<ArrowUpRight :size="14"
+          /></router-link>
+        </div>
+      </article>
+
       <section class="me-main" aria-label="学习概览与设置">
-        <article class="card rhythm-card">
-          <div class="rhythm-head">
-            <div>
-              <p class="card-kicker">WEEKLY RHYTHM</p>
-              <h2>本周专注</h2>
-            </div>
-            <div class="rhythm-total">
-              <strong>{{ weekHours }}</strong><span>小时</span>
-            </div>
-          </div>
-
-          <div class="rhythm-bars" role="img" :aria-label="`最近七天专注 ${weekTotal} 分钟`">
-            <div
-              v-for="day in weekDays"
-              :key="day.date"
-              class="bar-day"
-              :class="{ today: day.date === timer.last30?.[timer.last30.length - 1]?.date }"
-            >
-              <span class="bar-value">{{ day.min ? `${day.min}m` : '' }}</span>
-              <div class="bar-track"><span :style="{ height: barHeight(day.min) }"></span></div>
-              <em>{{ day.label }}</em>
-            </div>
-          </div>
-
-          <div class="rhythm-foot">
-            <div class="mini-metric">
-              <span><Clock3 :size="13" />今日</span
-              ><strong>{{ todayMin }}<small>分钟</small></strong>
-            </div>
-            <div class="mini-metric">
-              <span><Flame :size="13" />最佳一天</span
-              ><strong>{{ bestDay }}<small>分钟</small></strong>
-            </div>
-            <div class="mini-metric">
-              <span><CheckCircle2 :size="13" />今日番茄</span
-              ><strong>{{ timer.todayCount }}<small>颗</small></strong>
-            </div>
-            <router-link class="rhythm-link" to="/stats"
-              >完整统计<ArrowUpRight :size="14"
-            /></router-link>
-          </div>
-        </article>
-
         <section v-for="group in quickGroups" :key="group.title" class="quick-section">
           <div class="quick-head">
             <div>
               <h2>{{ group.title }}</h2>
               <p>{{ group.caption }}</p>
             </div>
-            <span class="quick-count">{{ group.items.length }} 个入口</span>
           </div>
           <nav class="quick-grid" :aria-label="group.title">
             <router-link
@@ -237,538 +237,307 @@ onMounted(() => timer.load?.().catch(() => {}))
 </template>
 
 <style scoped>
-.me-page {
-  max-width: 1320px;
-  margin: 0 auto;
-  padding-bottom: calc(var(--tabbar-h) + 42px + env(safe-area-inset-bottom));
+.me-page.page {
+  padding: clamp(16px, 3vw, 36px) var(--gutter);
+  margin: auto;
+}
+.me-header,
+.me-heading,
+.me-actions,
+.rhythm-head,
+.rhythm-foot,
+.mini-metric span,
+.rhythm-link,
+.quick-card,
+.round-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.me-header,
+.rhythm-head,
+.rhythm-foot {
+  justify-content: space-between;
 }
 .me-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin: 2px 0 22px;
-}
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 6px;
-  color: var(--faint);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.eyebrow span {
-  width: 18px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--primary);
+  flex-wrap: wrap;
+  margin: 0 0 22px;
 }
 .me-heading h1 {
-  margin: 0;
-  font-size: 28px;
-  line-height: 36px;
-  letter-spacing: -0.4px;
-}
-.me-sub {
-  margin: 5px 0 0;
-  color: var(--sub);
-  font-size: 13px;
-}
-.me-actions {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-shrink: 0;
+  font-size: clamp(22px, 2.1vw, 30px);
+  font-weight: 750;
 }
 .round-action {
+  border: 1px solid var(--line);
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--card);
+  color: var(--primary);
+  border-radius: 50%;
   position: relative;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 13px;
-  background: var(--glass);
-  backdrop-filter: blur(16px);
-  color: var(--sub);
-  text-decoration: none;
-  box-shadow: var(--shadow-soft);
 }
 .round-action i {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--tomato);
-  color: #fff;
+  top: -6px;
+  right: -3px;
   font-size: 10px;
+  background: var(--red);
+  color: white;
   font-style: normal;
-  line-height: 17px;
-  text-align: center;
+  border-radius: 12px;
+  padding: 2px 5px;
 }
-.edit-btn {
-  height: 44px;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(12px);
-}
-.me-grid {
+.me-grid,
+.me-main {
   display: grid;
-  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
-  gap: 24px;
+  gap: clamp(16px, 1.5vw, 24px);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
-.me-aside {
+.me-main,
+.me-main > :not(.quick-section) {
+  grid-column: 1/-1;
+}
+.me-aside,
+.rhythm-card,
+.quick-section,
+.mini-metric {
   min-width: 0;
-  position: sticky;
-  top: calc(var(--notice-h, 0px) + 24px);
 }
-.me-main {
-  min-width: 0;
-  display: grid;
-  gap: 22px;
-}
-.me-main :where(.card) {
-  margin-top: 0;
-}
-.rhythm-card {
-  padding: 20px 22px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+.me-page .rhythm-card,
+.quick-section {
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 22px;
-  backdrop-filter: blur(16px) saturate(140%);
-  box-shadow:
-    0 10px 28px rgba(49, 46, 129, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-.rhythm-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.card-kicker {
-  margin: 0 0 4px;
-  color: var(--faint);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-}
-.rhythm-head h2 {
+  box-shadow: var(--shadow);
+  padding: clamp(16px, 1.8vw, 26px);
   margin: 0;
-  font-size: 19px;
-  line-height: 26px;
-  letter-spacing: -0.2px;
+}
+.me-aside {
+  align-self: stretch;
+}
+.me-page .rhythm-card {
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 24px;
+}
+.rhythm-head h2,
+.quick-head h2 {
+  font-size: 17px;
 }
 .rhythm-total {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
+  font-size: 13px;
   color: var(--primary);
 }
 .rhythm-total strong {
-  font-size: 30px;
-  line-height: 32px;
-  font-variant-numeric: tabular-nums;
-}
-.rhythm-total span {
-  font-size: 12px;
-  color: var(--sub);
+  font-size: 26px;
+  margin-right: 4px;
 }
 .rhythm-bars {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 10px;
-  align-items: end;
-  height: 134px;
-  margin: 18px 0 4px;
-  padding: 0 3px;
+  gap: clamp(5px, 1vw, 16px);
+  font-size: 11px;
+  color: var(--sub);
+  text-align: center;
+  align-self: center;
+  width: 100%;
+  height: 100%;
+  max-height: 256px;
 }
 .bar-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
+  display: grid;
   gap: 6px;
-  min-width: 0;
-  height: 100%;
-}
-.bar-value {
-  height: 14px;
-  color: var(--faint);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  grid-template-rows: 18px minmax(86px, 1fr) 18px;
 }
 .bar-track {
   display: flex;
-  align-items: flex-end;
-  width: 100%;
-  height: 88px;
-  border-radius: 8px;
-  background: rgba(79, 70, 229, 0.055);
-  overflow: hidden;
+  align-items: end;
+  width: min(100%, 36px);
+  margin: auto;
+  border-radius: 8px 8px 3px 3px;
+  height: 100%;
+  background: #f0f5ef;
 }
 .bar-track span {
   width: 100%;
-  border-radius: 8px 8px 6px 6px;
-  background: linear-gradient(180deg, #818cf8, #4f46e5);
-  box-shadow: 0 5px 12px rgba(79, 70, 229, 0.16);
-  transition: height 0.3s;
+  background: #80aa96;
+  border-radius: inherit;
 }
-.bar-day.today .bar-track span {
-  background: linear-gradient(180deg, #c4b5fd, #6366f1);
+.today .bar-track span {
+  background: var(--primary);
 }
 .bar-day em {
   font-style: normal;
-  color: var(--faint);
-  font-size: 10px;
-  white-space: nowrap;
 }
-.bar-day.today em {
+.today em {
   color: var(--primary);
-  font-weight: 700;
+  font-weight: 750;
 }
 .rhythm-foot {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  margin-top: 8px;
-  padding-top: 14px;
   border-top: 1px solid var(--line);
+  padding-top: 14px;
   flex-wrap: wrap;
 }
-.mini-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.mini-metric span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--faint);
-  font-size: 11px;
-}
-.mini-metric span svg {
-  color: var(--primary);
-}
-.mini-metric strong {
-  font-size: 17px;
-  line-height: 22px;
-  font-variant-numeric: tabular-nums;
-}
-.mini-metric small {
-  font-size: 10px;
-  color: var(--faint);
-  font-weight: 400;
-  margin-left: 2px;
-}
+.mini-metric span,
 .rhythm-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  color: var(--primary);
+  gap: 3px;
   font-size: 12px;
-  font-weight: 700;
-  text-decoration: none;
-}
-.quick-section {
-  display: grid;
-  gap: 10px;
-}
-.quick-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 2px;
-}
-.quick-head h2 {
-  margin: 0;
-  font-size: 17px;
-  line-height: 24px;
-}
-.quick-head p {
-  margin: 3px 0 0;
-  color: var(--faint);
-  font-size: 12px;
-}
-.quick-count {
-  color: var(--faint);
-  font-size: 11px;
+  color: var(--sub);
   white-space: nowrap;
 }
-.quick-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+.mini-metric strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 16px;
 }
-.quick-card {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-height: 86px;
-  padding: 14px;
-  border-radius: 16px;
-  text-decoration: none;
+.mini-metric small {
+  font-weight: 500;
+  font-size: 11px;
+  margin-left: 3px;
+}
+.rhythm-link {
+  font-weight: 650;
+  color: var(--primary);
+}
+.quick-head {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.quick-head p,
+.quick-card small {
+  font-size: 12px;
+  color: var(--sub);
+  margin-top: 4px;
+}
+.me-page .quick-card {
+  border: 0;
+  margin: 0;
+  background: transparent;
+  padding: 14px 0;
+  border-radius: 0;
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(12px);
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s,
-    background 0.2s;
+  box-shadow: none;
+  text-decoration: none;
 }
-.quick-card:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 10px 24px rgba(49, 46, 129, 0.1);
+.quick-card + .quick-card {
+  border-top: 1px solid var(--line);
+}
+.quick-copy {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  font-size: 14px;
 }
 .quick-icon {
   display: grid;
   place-items: center;
-  flex-shrink: 0;
   width: 38px;
   height: 38px;
+  background: var(--mint);
+  color: var(--pine);
   border-radius: 12px;
 }
-.tone-indigo {
-  color: #4f46e5;
-  background: #eef0ff;
+.quick-section:nth-child(2) .quick-icon {
+  background: #fff1cc;
+  color: #94591a;
 }
-.tone-violet {
-  color: #7c3aed;
-  background: #f3edff;
-}
-.tone-amber {
-  color: #b45309;
-  background: #fff5df;
-}
-.tone-blue {
-  color: #2563eb;
-  background: #edf5ff;
-}
-.tone-green {
-  color: #0f766e;
-  background: #e9f9f5;
-}
-.tone-slate {
-  color: #475569;
-  background: #f1f4f8;
-}
-.quick-copy {
-  min-width: 0;
-  flex: 1;
-}
-.quick-copy strong {
-  display: block;
-  font-size: 14px;
-  line-height: 20px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.quick-copy small {
-  display: block;
-  margin-top: 2px;
-  color: var(--faint);
-  font-size: 11px;
-  line-height: 16px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.quick-section:nth-child(3) .quick-icon {
+  background: #e7effa;
+  color: #375b87;
 }
 .quick-arrow {
-  flex-shrink: 0;
-  color: #c7cbd8;
+  color: var(--faint);
 }
 .me-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--faint);
-  font-size: 11px;
-  padding: 0 2px 4px;
+  text-align: center;
+  color: var(--sub);
+  font-size: 13px;
 }
 .me-note svg {
-  color: var(--primary);
+  margin-right: 6px;
+  vertical-align: middle;
 }
-@media (max-width: 1199px) {
-  .me-grid {
-    grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
-    gap: 18px;
-  }
-  .quick-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .quick-card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-  .rhythm-foot {
-    gap: 16px;
+@media (hover: hover) {
+  .me-page .quick-card:hover {
+    color: var(--primary);
+    background: var(--brand-wash);
   }
 }
-@media (max-width: 959px) {
-  .me-page {
-    max-width: 840px;
-  }
+@media (min-width: 790px) {
   .me-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-  }
-  .me-aside {
-    position: static;
-    max-width: 560px;
-    width: 100%;
+    grid-template-columns: minmax(340px, 0.86fr) minmax(0, 1.14fr);
   }
   .me-main {
-    gap: 18px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+@media (min-width: 1200px) {
+  .me-grid {
+    grid-template-columns: minmax(0, 1.58fr) minmax(0, 1fr);
+  }
+  .me-aside :deep(.profile-card.with-wall) {
+    display: grid;
+    max-width: none;
+    min-height: 100%;
+    grid-template-columns: minmax(0, 1.34fr) minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    align-items: center;
+    padding: 0 22px 0 0;
+    column-gap: 22px;
+  }
+  .me-aside :deep(.with-wall .profile-cover) {
+    align-self: stretch;
+    grid-row: 1/5;
+    margin: 0;
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
   }
-  .rhythm-card {
-    order: 0;
+  .me-aside :deep(.with-wall .school-chip) {
+    justify-self: start;
+    margin: 0;
   }
-  .quick-section {
-    order: 1;
-  }
-  .me-note {
-    order: 2;
-  }
-  .quick-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .quick-card:last-child:nth-child(odd) {
-    grid-column: auto;
-  }
-  .rhythm-card {
-    padding: 18px;
-  }
-  .me-header {
-    margin-bottom: 16px;
-  }
-  .me-aside :deep(.today-goal),
-  .me-aside :deep(.profile-stats) {
-    display: none;
+  .me-aside :deep(.with-wall .profile-stats) {
+    margin-top: 0;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 789px) {
   .me-page {
-    padding-left: 16px;
-    padding-right: 16px;
-    padding-bottom: calc(var(--tabbar-h) + 44px + env(safe-area-inset-bottom));
+    max-width: 580px;
   }
   .me-header {
-    align-items: center;
+    gap: 6px;
     margin-bottom: 14px;
   }
-  .me-heading h1 {
-    font-size: 24px;
-    line-height: 30px;
+  .me-page .me-heading a {
+    font-size: 12px;
+    padding: 0 6px;
+    border: none;
+    background: transparent;
+    color: var(--primary);
   }
-  .eyebrow {
-    font-size: 10px;
-    margin-bottom: 3px;
-  }
-  .me-sub {
+  .round-action {
     display: none;
   }
-  .edit-btn {
-    padding: 0 12px;
+  .me-heading {
+    gap: 4px;
+  }
+  .me-page .edit-btn {
+    padding: 8px 10px;
     font-size: 12px;
   }
-  .edit-btn svg {
-    display: none;
-  }
-  .me-grid {
-    gap: 14px;
-  }
-  .me-main {
+  .me-page .rhythm-card {
     gap: 16px;
   }
-  .rhythm-card {
-    padding: 16px;
-    border-radius: 20px;
-  }
-  .rhythm-head h2 {
-    font-size: 17px;
-  }
-  .rhythm-total strong {
-    font-size: 26px;
-  }
-  .rhythm-bars {
-    height: 120px;
-    gap: 6px;
-    margin-top: 12px;
-  }
-  .bar-track {
-    height: 76px;
+  .rhythm-foot {
+    gap: 8px;
   }
   .bar-value {
-    font-size: 9px;
-  }
-  .bar-day em {
-    font-size: 9px;
-  }
-  .rhythm-foot {
-    gap: 10px 16px;
-  }
-  .mini-metric strong {
-    font-size: 15px;
-  }
-  .rhythm-link {
-    margin-left: 0;
-    width: 100%;
-    justify-content: flex-end;
-  }
-  .quick-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
-  }
-  .quick-card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-  .quick-card {
-    min-height: 74px;
-    padding: 11px;
-    gap: 9px;
-    border-radius: 14px;
-  }
-  .quick-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-  }
-  .quick-copy strong {
-    font-size: 13px;
-  }
-  .quick-copy small {
     font-size: 10px;
-  }
-  .quick-arrow {
-    display: none;
-  }
-  .quick-head p {
-    display: none;
-  }
-  .quick-head h2 {
-    font-size: 15px;
-  }
-  .quick-count {
-    font-size: 10px;
-  }
-  .me-note {
-    font-size: 10px;
-    padding-bottom: 8px;
   }
 }
 </style>

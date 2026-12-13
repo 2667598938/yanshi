@@ -23,7 +23,10 @@ import StudyStatusBar from './components/StudyStatusBar.vue'
 import NoticePopup from './components/NoticePopup.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import { useAppearanceStore } from './stores/appearance'
-import { Search } from 'lucide-vue-next'
+import { Search, Bell, Compass } from 'lucide-vue-next'
+import BrandLockup from './components/BrandLockup.vue'
+import SectionNav from './components/SectionNav.vue'
+import { sectionFor } from './router/sections'
 import PageSearch from './components/PageSearch.vue'
 import { useLiveEventsStore } from './stores/liveEvents'
 
@@ -48,6 +51,7 @@ const pageSearch = ref(null)
 const searchAvailable = computed(
   () => auth.isLoggedIn && !PUBLIC_PAGES.has(route.path) && route.name !== 'onboarding',
 )
+const section = computed(() => (showDesktopNav.value ? sectionFor(route.path) : null))
 const notifications = useNotificationsStore()
 const clock = useClockStore()
 watch(
@@ -147,9 +151,10 @@ watch(
 
 <template>
   <div
-    class="app-shell"
+    class="app-shell campus"
     :class="{
       'with-desktop-nav': showDesktopNav,
+      'campus-default': appearance.isDefault && !appearance.version,
       'auth-shell': !showDesktopNav && !auth.isSuperAdmin,
       'admin-shell': auth.isSuperAdmin,
       'login-shell': route.name === 'login',
@@ -159,19 +164,28 @@ watch(
     :data-live="liveEvents.connected ? 'sse' : 'poll'"
   >
     <a href="#main-content" class="skip-link">跳到主要内容</a>
-    <DesktopNav v-if="showDesktopNav" @search="pageSearch?.open($event)" />
     <AdminNav
       v-if="auth.isSuperAdmin && route.meta.requiresAdmin"
       @search="pageSearch?.open($event)"
     />
     <div ref="noticeStack" class="notice-stack">
+      <DesktopNav v-if="showDesktopNav" @search="pageSearch?.open($event)" />
       <div v-if="searchAvailable && !auth.isSuperAdmin" class="mobile-page-search">
+        <BrandLockup />
+        <router-link to="/spaces" aria-label="切换学习空间"><Compass :size="20" /></router-link>
+        <router-link
+          to="/messages"
+          aria-label="消息中心"
+          :class="{ 'has-unread': notifications.unread }"
+          ><Bell :size="20"
+        /></router-link>
         <button
           type="button"
           aria-haspopup="dialog"
+          aria-label="页面搜索"
           @click="pageSearch?.open($event.currentTarget)"
         >
-          <Search :size="17" aria-hidden="true" /> 页面搜索
+          <Search :size="20" aria-hidden="true" />
         </button>
       </div>
       <div v-if="isLearner && auth.user?.is_private_mode" class="privacy-banner">
@@ -198,7 +212,11 @@ watch(
       :data-page="route.name"
       tabindex="-1"
     >
-      <router-view v-if="mayRenderRoute" :key="route.meta.workspace || route.path" />
+      <div v-if="mayRenderRoute && section" class="section-frame">
+        <SectionNav :section="section" />
+        <div class="section-body"><router-view :key="route.path" /></div>
+      </div>
+      <router-view v-else-if="mayRenderRoute" :key="route.meta.workspace || route.path" />
       <SiteFooter v-if="mayRenderRoute" />
     </main>
     <TabBar v-if="mayRenderRoute && !auth.isSuperAdmin && !route.meta.hideTabbar" />
@@ -211,28 +229,6 @@ watch(
 </template>
 
 <style>
-.mobile-page-search {
-  display: flex;
-  justify-content: flex-end;
-  padding-inline: 12px;
-  background: var(--bg);
-}
-.mobile-page-search button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding-inline: 9px;
-  color: var(--ink);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-@media (min-width: 960px) {
-  .mobile-page-search {
-    display: none;
-  }
-}
 .app-shell.admin-shell {
   max-width: none;
   box-shadow: none;

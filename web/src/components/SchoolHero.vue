@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import BlobImage from './BlobImage.vue'
 import { useSchoolsStore } from '../stores/schools'
 import { MapPin, ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { SCHOOL_MAP } from '../data/schools'
+import { SCHOOL_MAP, schoolWithAlbum } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
 import { useClockStore } from '../stores/clock'
 import { useTimeNodesStore } from '../stores/timeNodes'
@@ -31,32 +31,14 @@ const candidateSchool = ref('')
 const dreamKey = computed(() => auth.user?.target_school || '')
 function mergeSchools(rows) {
   if (!Array.isArray(rows)) return
-  schools.value = rows.map((row) => {
-    const local = SCHOOL_MAP[row.key] || {
-      color: '#526484',
-      logo: '',
-      view: '',
-      motto: '',
-      city: '',
-    }
-    return {
-      ...local,
-      ...row.info,
-      key: row.key,
-      name: row.name,
-      short: row.short,
-      logo: row.logo_key || local.logo,
-      view: row.album_keys?.[0] || local.view,
-      album: row.album_keys?.length ? row.album_keys : [local.view],
-    }
-  })
+  schools.value = rows.map(schoolWithAlbum)
 }
 watch(() => catalog.rows, mergeSchools, { immediate: true })
 const school = computed(() => {
   if (!dreamKey.value) return null
   return (
     schools.value.find((row) => row.key === dreamKey.value) ||
-    (SCHOOL_MAP[dreamKey.value] ? { ...SCHOOL_MAP[dreamKey.value], key: dreamKey.value } : null)
+    (SCHOOL_MAP[dreamKey.value] ? schoolWithAlbum({ key: dreamKey.value }) : null)
   )
 })
 // 首页第一屏最醒目的是自己的梦校风景：只轮播当前梦校的相册，有几张轮几张，
@@ -74,16 +56,8 @@ const failedPhoto = ref(false)
 let photoId = 0
 const photoLayers = computed(() => [shownPhoto.value, loadingPhoto.value].filter(Boolean))
 const albumManualPaused = ref(false)
-const albumImages = computed(() => {
-  if (!school.value) return []
-  const list = (school.value.album || []).filter((key) => key && key !== school.value.logo)
-  return list.length
-    ? [...new Set(list)]
-    : school.value.view && school.value.view !== school.value.logo
-      ? [school.value.view]
-      : []
-})
-const campusImage = computed(() => albumImages.value[albumIndex.value] || school.value?.view || '')
+const albumImages = computed(() => school.value?.album || [])
+const campusImage = computed(() => albumImages.value[albumIndex.value] || '')
 function requestPhoto() {
   const source = campusImage.value
   if (!source || shownPhoto.value?.source === source || loadingPhoto.value?.source === source)
@@ -219,7 +193,12 @@ async function selectDreamSchool(key) {
   <div
     ref="hero"
     class="hero"
-    :class="{ 'hero-compact': compact, 'hero-choosing': choosing }"
+    :class="{
+      'hero-compact': compact,
+      'hero-choosing': choosing,
+      'hero-unset': !school,
+      'hero-no-photos': school && !albumImages.length,
+    }"
     :style="{ '--sc': school?.color || '#312e81' }"
     @mouseenter="albumPaused = true"
     @mouseleave="albumPaused = false"
@@ -251,16 +230,25 @@ async function selectDreamSchool(key) {
     <div class="hero-inner">
       <template v-if="school">
         <div class="hero-top">
-          <BlobImage class="seal" :src="school.logo" :alt="school.name + '校徽'" />
+          <BlobImage
+            v-if="school.logo"
+            class="seal"
+            :src="school.logo"
+            :alt="school.name + '校徽'"
+          />
           <div class="school-meta">
             <button
               class="school-name"
               style="background: transparent; border: none; color: inherit"
-              @click="goDreamWall(school.key)"
+              @click="goDreamWall(albumImages.length ? school.key : undefined)"
             >
-              {{ school.name }} · 查看相册
+              {{ school.name
+              }}<span class="open-album">{{
+                albumImages.length ? '查看相册' : '添加校园照片'
+              }}</span>
             </button>
-            <div class="school-motto">
+            <div v-if="!albumImages.length" class="school-motto">相册暂无照片</div>
+            <div v-else class="school-motto">
               {{ school.motto
               }}<template v-if="compact && school.city"> · {{ school.city }}</template>
             </div>
@@ -270,16 +258,10 @@ async function selectDreamSchool(key) {
             </div>
           </div>
           <span v-if="!compact" class="dream-tag">我的梦校</span>
-          <span
-            v-if="school.assetsPending"
-            class="pending-tag"
-            title="该校校园风景照尚未补齐，当前为纹章占位图"
-            >照片待补</span
-          >
         </div>
 
         <div v-if="examDate || nextNode || compact" class="hero-countdown">
-          <div v-if="examDate" class="hero-count-main">
+          <div v-if="examDate && !compact" class="hero-count-main">
             <span>考研初试 · {{ examDate }}</span
             ><strong class="tnum"
               >{{ examDays < 0 ? '已过去' : '还有' }} {{ Math.abs(examDays) }} 天</strong
@@ -306,7 +288,7 @@ async function selectDreamSchool(key) {
         <div class="hero-bullets"><SchoolBullets /></div>
         <div class="hero-foot">
           <div
-            v-if="schools.length"
+            v-if="schools.length && !compact"
             class="hero-school-pills no-scrollbar"
             aria-label="梦校快捷切换"
           >
@@ -347,7 +329,14 @@ async function selectDreamSchool(key) {
               >
                 <ChevronLeft :size="14" />
               </button>
-              <button type="button" class="album-nav" :aria-pressed="albumManualPaused" @click.stop="albumManualPaused = !albumManualPaused">{{ albumManualPaused ? '播放' : '暂停' }}</button>
+              <button
+                type="button"
+                class="album-nav"
+                :aria-pressed="albumManualPaused"
+                @click.stop="albumManualPaused = !albumManualPaused"
+              >
+                {{ albumManualPaused ? '播放' : '暂停' }}
+              </button>
               <span class="album-count"
                 >校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span
               >
@@ -373,10 +362,8 @@ async function selectDreamSchool(key) {
         </div>
       </template>
       <template v-else>
-        <div class="hero-empty">
-          <div class="hero-empty-title">还没有选定梦校</div>
-          <p>先选一个目标学校，首页和梦校墙都会围着它转。</p>
-          <button v-if="!choosing" class="btn btn-primary pick-dream-btn" @click="openSchoolPicker">
+        <div v-if="!choosing" class="hero-empty">
+          <button class="btn btn-primary pick-dream-btn" @click="openSchoolPicker">
             选你的梦校
           </button>
         </div>

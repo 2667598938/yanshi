@@ -514,6 +514,19 @@ function openCustomPlan() {
     </div>
 
     <div class="page focus-page">
+          <div v-if="phase === 'idle' && !awaitingSave" class="mode-switch"  role="group" aria-label="计时模式">
+            <button
+              v-for="item in focusModes"
+              :key="item.id"
+              type="button"
+              class="mode-btn"
+              :class="{ active: mode === item.id }"
+              :aria-pressed="mode === item.id"
+              @click="mode = item.id"
+            >
+              {{ item.label }}
+            </button>
+          </div>
       <div class="focus-hero">
         <FocusCelebration
           v-if="completion"
@@ -589,19 +602,6 @@ function openCustomPlan() {
         </div>
         <!-- idle 配置 -->
         <template v-if="phase === 'idle' && !awaitingSave">
-          <div class="mode-switch" role="group" aria-label="计时模式">
-            <button
-              v-for="item in focusModes"
-              :key="item.id"
-              type="button"
-              class="mode-btn"
-              :class="{ active: mode === item.id }"
-              :aria-pressed="mode === item.id"
-              @click="mode = item.id"
-            >
-              {{ item.label }}
-            </button>
-          </div>
           <div class="card">
             <label class="cfg-label" for="learning-content">这次学什么</label>
             <input
@@ -1020,17 +1020,17 @@ function openCustomPlan() {
 
 .focus-workspace {
   color: var(--focus-ink);
-  --focus-ink: #4e2531;
-  --focus-muted: #70434a;
-  --focus-surface: #fff7f2;
-  --focus-line: #e5c8c5;
-  --focus-action: #ae303c;
-  --focus-selected: #ffded2;
+  --focus-ink: #173a30;
+  --focus-muted: #47665b;
+  --focus-surface: #fff;
+  --focus-line: #dce4dc;
+  --focus-action: var(--pine);
+  --focus-selected: #e0f0e6;
   --control-bg: var(--focus-surface);
   --control-border: var(--focus-line);
-  --control-shadow: 0 4px 12px #81362d18;
+  --control-shadow: none;
   --primary: var(--focus-action);
-  --primary-grad: linear-gradient(135deg, #b72d3e, #a13732);
+  --primary-grad: linear-gradient(112deg, #155749, #206958);
   --ink: var(--focus-ink);
   --sub: var(--focus-muted);
   --faint: var(--focus-muted);
@@ -1053,11 +1053,11 @@ function openCustomPlan() {
   color: var(--focus-muted);
 }
 .focus-hero {
-  background: radial-gradient(ellipse at center, #ffd9c7, transparent 73%), var(--focus-surface);
+  background: radial-gradient(ellipse at center, #fff9e8 10%,transparent 80%), radial-gradient(#8da98240 1px, transparent 1.5px) 0 0 / 20px 20px, #edf2e5;
   border: 1px solid var(--focus-line);
   border-radius: 24px;
   padding: 22px 16px;
-  box-shadow: 0 10px 26px #8b3d3420;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1187,8 +1187,22 @@ function openCustomPlan() {
 .mode-switch {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-bottom: 12px;
+  gap: 6px;
+  margin: 0 auto 14px;
+  width: 100%;
+}
+.focus-page .mode-switch {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+}
+.focus-page .mode-switch button {grid-column:span 2;}
+.focus-page .mode-switch button:nth-child(n+4) {grid-column:span 3;}
+@media(max-width:959px){
+  .focus-workspace .focus-hero {margin-bottom:16px;padding-block:14px;}
+}
+@media(min-width:640px){
+  .focus-page .mode-switch {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .focus-page .mode-switch button:nth-child(n) {grid-column:auto}
 }
 .focus-workspace :is(.cfg-label, .nav-title, .sheet-title) {
   color: var(--focus-ink);
@@ -1200,7 +1214,7 @@ function openCustomPlan() {
   background: var(--focus-surface);
   box-shadow: none;
   border-radius: 11px;
-  padding: 7px 10px;
+  padding: 7px 4px;
   color: var(--focus-muted);
   font-size: 13px;
   cursor: pointer;
@@ -1210,7 +1224,7 @@ function openCustomPlan() {
   border-color: var(--focus-action);
   color: var(--focus-action);
   font-weight: 700;
-  box-shadow: inset 0 -2px var(--focus-action);
+  box-shadow: none;
 }
 .focus-workspace :is(.pill[class], .input[class]) {
   color: var(--focus-ink);

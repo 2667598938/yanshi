@@ -1,15 +1,255 @@
-/* SchoolHero extension: scoped and only enabled for the homepage. */
-.hero.hero-home-presentation { min-height:312px; border-radius:20px; background:#52759d; }
-.hero-home-presentation .hero-inner { min-height:312px; padding:20px; align-content:space-between; grid-template-areas:'school actions' 'countdown countdown' 'bullets bullets' 'album album'; gap:12px; }
-.hero-home-presentation .hero-veil { background:linear-gradient(90deg,#102b48a8,transparent 100%),linear-gradient(0deg,#11263dc9,transparent 70%); }
-.hero-home-presentation .school-name { font-size:clamp(22px,3vw,30px); line-height:1.25; letter-spacing:-.025em; }
-.hero-home-presentation .hero-top .seal { width:56px; height:56px; }
-/* Keep the current main countdown visible. */
-.hero-home-presentation :is(.album-nav,.hero-dream-actions button,.hero-school-pill) { min-height:44px; }
-.hero-home-presentation .album-nav { min-width:44px; width:auto; padding-inline:12px; }
-.hero-home-presentation .album-dot { width:12px; height:12px; }
-.hero-home-presentation .album-dot.on { width:24px; }
-.hero-home-presentation .hero-photo { transition:opacity .58s cubic-bezier(.16,1,.3,1),transform .75s cubic-bezier(.16,1,.3,1); }
-.hero-home-presentation .hero-photo.is-shown { transform:scale(1); }
-@media(max-width:720px){ .hero.hero-home-presentation,.hero-home-presentation .hero-inner { min-height:260px; } .hero-home-presentation .hero-inner { padding:14px; } .hero-home-presentation .hero-top .seal { width:44px;height:44px; } .hero-home-presentation .hero-dream-actions { flex-wrap:wrap; } }
-@media(prefers-reduced-motion:reduce){ .hero-home-presentation *, .hero-home-presentation *::before { animation:none!important; transition:none!important; } }
+/* Never display another campus behind a selected school's album. */
+.hero.hero-home-presentation {
+  --edge: clamp(20px, 3vw, 42px);
+  min-height: 0;
+  background: #224639;
+  border-radius: 24px;
+  box-shadow: none;
+}
+.hero-home-presentation .hero-veil {
+  background:
+    linear-gradient(90deg, #092820a3, transparent 68%),
+    linear-gradient(0deg, #071e1999, transparent 57%);
+}
+.hero-home-presentation .hero-inner {
+  padding: var(--edge);
+  min-height: clamp(286px, 26vw, 372px);
+  gap: 12px 24px;
+  align-content: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'actions actions' 'school countdown' 'bullets album';
+  grid-template-rows: 1fr auto auto;
+}
+.hero-home-presentation .school-name {
+  font-size: clamp(27px, 3.2vw, 44px);
+  line-height: 1.24;
+  letter-spacing: -0.035em;
+  text-shadow: 0 2px 16px #092c2577;
+}
+.hero-home-presentation .school-name {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  text-align: left;
+}
+.open-album {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  border-bottom: 1px solid;
+  margin-left: 2px;
+}
+.hero-home-presentation .hero-dream-actions {
+  grid-area: actions;
+  justify-self: end;
+  align-self: start;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin: 0;
+}
+.hero-home-presentation .hero-dream-actions button,
+.hero-home-presentation .album-nav,
+.hero-home-presentation .hero-node-link {
+  background: #122f2b80;
+  border: 1px solid #ffffff56;
+  backdrop-filter: blur(12px);
+  color: white;
+  font-size: 13px;
+  border-radius: 30px;
+  min-height: 40px;
+  min-width: 42px;
+  padding: 5px 14px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.hero-home-presentation .hero-dream-picker {
+  background: #16362e88;
+  padding: 7px;
+  border-radius: 16px;
+  gap: 6px;
+}
+.hero-home-presentation .hero-dream-picker select {
+  flex: 1 1 120px;
+  min-width: 0;
+  max-width: 100%;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: white;
+}
+.hero-home-presentation .hero-top {
+  grid-area: school;
+  align-self: end;
+  gap: 16px;
+}
+.hero-home-presentation .hero-top .seal {
+  width: 62px;
+  height: 62px;
+}
+.hero-home-presentation .school-motto {
+  font-size: 14px;
+  opacity: 0.96;
+  margin-top: 6px;
+}
+.hero-home-presentation .hero-countdown {
+  grid-area: countdown;
+  align-items: center;
+  justify-content: end;
+  align-self: end;
+  flex-wrap: wrap;
+}
+.hero-home-presentation .hero-bullets {
+  align-self: center;
+  max-width: 630px;
+}
+.hero-home-presentation .hero-foot {
+  align-self: end;
+}
+.hero-home-presentation .hero-foot-row {
+  margin: 0;
+  gap: 6px;
+}
+.hero-home-presentation .album-dots {
+  flex-wrap: wrap;
+}
+.hero-home-presentation .album-dot {
+  width: 10px;
+  height: 10px;
+}
+.hero-home-presentation .album-dot.on {
+  width: 24px;
+}
+@media (max-width: 780px) {
+  .hero.hero-home-presentation {
+    --edge: 16px;
+    border-radius: 19px;
+  }
+  .hero-home-presentation .hero-inner {
+    min-height: 238px;
+    grid-template-columns: 1fr;
+    grid-template-areas: 'actions' 'school' 'countdown' 'bullets' 'album';
+    grid-template-rows: 1fr auto auto auto auto;
+    gap: 7px;
+  }
+  .hero-home-presentation .hero-top .seal {
+    width: 44px;
+    height: 44px;
+  }
+  .hero-home-presentation .school-name {
+    font-size: 24px;
+    gap: 4px;
+  }
+  .hero-home-presentation .hero-top {
+    gap: 10px;
+  }
+  .hero-home-presentation .school-motto,
+  .hero-home-presentation .hero-countdown {
+    justify-content: start;
+    gap: 5px;
+  }
+  .hero-home-presentation .hero-dream-actions button,
+  .hero-home-presentation .album-nav,
+  .hero-home-presentation .hero-node-link {
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  .hero-home-presentation .hero-foot:empty,
+  .hero-home-presentation .hero-foot:not(:has(button)) {
+    display: none;
+  }
+  .hero-home-presentation .album-dots {
+    gap: 4px;
+  }
+  .hero-home-presentation .album-dot {
+    display: none;
+  }
+  .hero-home-presentation .hero-foot-row {
+    justify-content: flex-start;
+  }
+}
+
+/* No picture is assigned while the user decides on a school. */
+.hero-home-presentation.hero-unset {
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  overflow: visible;
+}
+.hero-home-presentation.hero-unset .hero-veil {
+  display: none;
+}
+.hero-home-presentation.hero-unset .hero-inner {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  gap: 10px;
+  padding: 0 0 14px;
+}
+.hero-home-presentation.hero-unset .hero-empty {
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  align-items: flex-start;
+  flex: none;
+}
+.hero-home-presentation.hero-unset .pick-dream-btn {
+  font-size: 14px;
+  background: var(--primary);
+  color: white;
+  box-shadow: none;
+  margin: 0;
+}
+.hero-home-presentation.hero-unset .hero-dream-actions {
+  align-self: center;
+  justify-content: flex-start;
+  max-width: 100%;
+}
+.hero-home-presentation.hero-unset .hero-dream-picker {
+  background: var(--mint);
+}
+.hero-home-presentation.hero-unset .hero-dream-actions button {
+  color: var(--primary);
+  background: var(--card);
+  border-color: var(--line);
+}
+.hero-home-presentation.hero-no-photos .hero-inner {
+  min-height: 0;
+  padding-block: 20px;
+  grid-template-rows: auto auto auto;
+}
+.hero-home-presentation.hero-no-photos .school-name {
+  font-size: clamp(21px, 2vw, 30px);
+}
+.hero-home-presentation .album-dots .album-nav,
+.hero-home-presentation .album-nav.retry-photo {
+  width: auto;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.hero-home-presentation .album-count {
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #122f2b8a;
+  color: white;
+  white-space: nowrap;
+}
+@media (max-width: 780px) {
+  .hero-home-presentation.hero-no-photos .hero-inner {
+    grid-template-rows: repeat(5, auto);
+    gap: 8px;
+  }
+  .hero-home-presentation.hero-unset.hero-choosing .hero-dream-actions {
+    width: 100%;
+  }
+  .hero-home-presentation.hero-unset .hero-dream-picker {
+    flex: 1 0 100%;
+  }
+}
