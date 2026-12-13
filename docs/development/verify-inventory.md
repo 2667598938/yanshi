@@ -23,6 +23,27 @@ python tools/check_inventory.py refs --heads "$snapshot/heads" --pulls "$snapsho
 - PR 按编号比较来源仓库、来源分支、提交号、目标分支和草稿状态。原快照中 #230、#231、#232 以及后来加入的 #235 为非草稿。新增或缺少的 PR 需到 GitHub 核对，缺少可能是合并、关闭或导出不完整。脚本不判断合并结论。
 - `head disagrees` 表示 PR 来源提交与同期分支列表不一致，先重新采集两份数据。`recheck target` 表示目标已变化或缺失。例如 #207 来源分支移动时，#208 自身提交未动也要复查。目标版本取自分支列表，避免把较早的 PR 基准提交误当成当前分支尖端。
 
+## 按提交复核整理交接
+
+核对 [#235](https://github.com/2667598938/yanshi/pull/235) 时，先从 GitHub 确认候选的完整 SHA。使用带有[检查脚本](../../tools/check_handoff.py)的工作树，传入该 SHA。省略参数时检查本地 `HEAD`。下面用[第十六批](https://github.com/2667598938/yanshi/commit/cc48598b89872e7250a267ef8faecd234dfabc14)作为可重复的例子。
+
+```bash
+python tools/check_handoff.py cc48598b89872e7250a267ef8faecd234dfabc14
+```
+
+每行左侧是[交接台账](../specification-baseline/management/HANDOFF-REGISTER.json)里的 `code_base_ref` 前缀，右侧是**写入这条交接的完整提交号**。用右侧提交读取当时的文件。前三次交接最初在数组开头，后来移至末尾，按任务和父提交查找可避开位置变化。第二次提交还给首条补了 PR、候选号和 CI 记录。
+
+- 示例应有 17 个提交、144 条 SHA-256 全部匹配。若直接用第十六批的文件对照所有旧摘要，84 条会因后续编辑而不同。可用下面的命令手工核对首条的开发顺序文档。
+- [首批](https://github.com/2667598938/yanshi/commit/6cee00653d5dfde6e6370a2cc7c078f3b8c5ab32)仅登记 6 条摘要。排除交接台账自身、将 36 次移动各计为删除和新增两个路径，实际涉及 93 个路径。输出 `6/93` 和 `87 unlisted path changes` 如实保留这一缺口。用第二条命令按重命名查看整个首批差异。
+- 后续提交逐一比对改动路径与摘要，检查既有记录保留情况。允许的范围为 `docs/`、`tools/`、根目录的 README 和贡献指南。范围检查只看路径，内容和用途仍需人工审查。
+
+```bash
+git cat-file blob 6cee00653d5dfde6e6370a2cc7c078f3b8c5ab32:docs/development/next.md | sha256sum
+git diff --stat -M 89aee4c75d0fcfc61aec987359e27d28b3112d67 6cee00653d5dfde6e6370a2cc7c078f3b8c5ab32
+```
+
+退出码 0 表示所列摘要和历史范围复核通过。退出码 1 时先核对提交和路径，缺对象时补齐从固定基线到候选的线性历史。合并或压缩后请传原始 PR 尖端，合并结果另做[集成检查](recovery-2026-12-12.md#复查任意两个提交)。脚本只读本地 Git 对象，不执行台账中的命令。CI、独立审查与上线验收分别核对。
+
 ## 三个新增审阅分支
 
 以下为第九批快照。后续新增凭证与邮箱注册两段，见[五段对照与验收记录](review-2026-12-13.md)。

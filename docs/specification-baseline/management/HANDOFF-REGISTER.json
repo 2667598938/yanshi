@@ -2269,6 +2269,85 @@
           "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6315622710",
           "result": "第六至十批范围、清单、故障回放通过，同账号 COMMENTED。链接校准和 AI 断言在第十一批处理，后续仍待复核。"
         }
+      },
+      {
+        "date": "2026-12-13",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "cc48598b89872e7250a267ef8faecd234dfabc14",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第十七批整理。为 #235 增加逐提交交接复核，按父提交定位候选、比对历史摘要和变更路径，说明首批登记范围。",
+        "file_paths": [
+          "CONTRIBUTING.md",
+          "docs/development/README.md",
+          "docs/development/verify-inventory.md",
+          "tools/check_handoff.py",
+          "tools/test_codex_handoff.py"
+        ],
+        "sha256": {
+          "CONTRIBUTING.md": "2bf8f890ad6b055bfb3f86a09e4ded193e2576752db6a8f9272a7f69b38c4a29",
+          "docs/development/README.md": "dceb002e8d1e51dab55833a5d66221d7c6a89eba8abd874f892488c64a1b847c",
+          "docs/development/verify-inventory.md": "104c0c82d2fb841112eb7824c4264220caf8d09b6797dabe4887eb1c4b7a6c83",
+          "tools/check_handoff.py": "61f210eb788d1a4beb15895ed6c955212bb69834e0b046f710dc2a494693f3dd",
+          "tools/test_codex_handoff.py": "3e9b2774ace9286ae81fd4e035afd8972d6ad57727646730fd379ba7c78ca714"
+        },
+        "diff": "贡献指南和开发导航链接复核步骤，补充离线脚本及八个临时仓库用例。保留原始交接，未改业务、依赖、迁移及工作流。交接自身不计摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery",
+          "python tools/check_handoff.py cc48598b89872e7250a267ef8faecd234dfabc14",
+          "python tools/check_handoff.py HEAD"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runtime_results": "96 项工具测试通过，387 份 Markdown、1276 个本地链接和 27 个归档目标无错误。分别试合 main、#231、#232、#236 通过。第十六批为止共 17 个提交、144 条摘要逐项吻合，直接用该版文件核对会误报 84 条。包含本次交接的候选树为 18 个提交、149 条摘要。首批排除台账并分别计算移动前后路径后仅登记 6/93，另 87 条路径保留 Git 差异供审查。未执行历史台账内的命令。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "按远端 #235 尖端复查历史、CI 和审查增量，第十一至十七批待独立复核。跟进 #234 归属及报价、#197 旧标记与桌面布局、三条迁移和依赖审计变化。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e",
+          "review/yanshi-dev-20261212": "f778c5caa5facbd83a087724938d2beb121bf4ac",
+          "review/yanshi-extras-20261212": "f07604e28388bbe982323073aac00fa799fd7544",
+          "review/yanshi-ai-receipt-20261212": "0722af9b0fe23b54ffb787926a3d9858e15ddaad",
+          "review/yanshi-proof-privacy-20261212": "a8a4c23aab5ad4319a29e9134788130eb2d61f24",
+          "review/yanshi-qq-registration-20261212": "8589308188324fb6b6bba083d3d15eeec86091f7",
+          "review/yanshi-manual-refund-20261212": "ce0173b891e9acc798feb57c6e3e65af7b1e99f2",
+          "review/yanshi-manual-coupon-20261212": "bf11453b745250df9af8fd2da0fd942212fa503d",
+          "review/yanshi-focus-session-20261212": "c0bfff9c425a4fc28d894793a5123146b6ca59f6",
+          "review/yanshi-guest-migration-20261212": "4b9cb1d56879118e3831b8e754716f356a27a7b2",
+          "review/yanshi-mobile-fit-20261212": "0fb4da41a97b8a457e907e0101f81b5b0265f262"
+        },
+        "prior_review": {
+          "sha": "5b0c64c35ed5cf01db398edac2c64f52e4d6ceb7",
+          "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6315622710",
+          "result": "第六至十批范围、清单、故障回放通过，同账号 COMMENTED。链接校准和 AI 断言在第十一批处理，后续仍待复核。"
+        }
       }
     ],
     "queue_review": {

@@ -5,7 +5,7 @@
 | 目标 | 打开 | 使用方式 |
 | --- | --- | --- |
 | 启动与定位 | [本机开发](local.md) · [代码入口](modules.md) | 按页面找到接口、存储与测试 |
-| 领取工作 | [开发顺序](next.md) · [交接台账](../specification-baseline/management/HANDOFF-REGISTER.json) | 核对最新主线、在途 PR 和实际任务 |
+| 领取工作 | [开发顺序](next.md) · [交接台账](../specification-baseline/management/HANDOFF-REGISTER.json) · [逐提交复核](verify-inventory.md#按提交复核整理交接) | 核对最新主线、在途 PR 和实际任务 |
 | 核对分支和 PR | [复核命令与退出码](verify-inventory.md) | 先核对分支移动、PR 改投和草稿状态，再核对[文件与冲突](verify-inventory.md#固定文件与冲突) |
 | 复核依赖审计 | [五次 CI 与锁文件](dependency-audit-2026-12-13.md) · [比较新候选](dependency-audit-2026-12-13.md#比较新候选) | 查 5 项中等风险的路径、公告与 CI 阈值 |
 | 处理审阅分支的 README 冲突 | [双版本试合](readme-conflict-2026-12-13.md) · [离线演示](readme-conflict-2026-12-13.md#离线演示对照) | 定位 22 处旧路径，核对模型、账号恢复和候选文档 |
