@@ -141,6 +141,8 @@ def ref_changes(heads, pulls, organization_sha):
     # Live comparison only. The historical path CSVs stop at #236.
     expected["feat/me-achievement-wall"] = "caa509e921e071d6bf28f5706c5544162b1552a2"
     targets[237] = ("feat/me-achievement-wall", "main")
+    expected["feat/campus-layout"] = "24f1703ba29d62fe10ea28a309749f61959ada3e"
+    targets[238] = ("feat/campus-layout", "main")
     expected[ORG] = sha(organization_sha)
     targets[235] = (ORG, "main")
     yield from differences("branch", expected, heads)
@@ -149,7 +151,7 @@ def ref_changes(heads, pulls, organization_sha):
     # A stacked PR's target is another branch. Use its advertised tip, not
     # the base SHA embedded in a PR response, which may be an older ancestor.
     planned = {
-        num: (REPO, branch, expected[branch], base, num not in (230, 231, 232, 235, 237))
+        num: (REPO, branch, expected[branch], base, num not in (230, 231, 232, 235, 237, 238))
         for num, (branch, base) in targets.items()
     }
     yield from differences("PR", planned, pulls)

@@ -70,6 +70,12 @@ python tools/check_dependency_audit.py 19a9220 --log /tmp/yanshi-150838512663.lo
 
 上述运行的后端作业随后取消。[第二个提交 caa509e9](https://github.com/2667598938/yanshi/commit/caa509e921e071d6bf28f5706c5544162b1552a2) 的[四项 CI](https://github.com/2667598938/yanshi/actions/runs/49115378870)均通过。[新前端作业](https://github.com/2667598938/yanshi/actions/runs/49115378870/job/151084431734)检出 `10d86f8`，Vitest 788 项通过、1 项跳过。相对首个提交，声明、锁文件及审计报告未变。与主线基线对照仍应退出 1。
 
+## #238 沿用收藏墙锁文件
+
+[#238 的 24f1703](https://github.com/2667598938/yanshi/commit/24f1703ba29d62fe10ea28a309749f61959ada3e) 是 `caa509e9` 的后代，后续两个布局提交未再修改前端声明、前端锁或后端锁。[四项 CI](https://github.com/2667598938/yanshi/actions/runs/49121186100)均通过；[前端作业](https://github.com/2667598938/yanshi/actions/runs/49121186100/job/151102635926)检出 `59dc175`，Vitest 803 项通过、1 项跳过，仍报告相同 5 项中等风险。
+
+用 `python tools/check_dependency_audit.py 24f1703 --log <该前端日志>` 对照时，因相对主线新增 `matter-js`，固定输入比较预期退出 1；日志部分仍应显示审计报告未增加。先按[#238 的堆叠边界](replay-238/README.md)决定是否整体采用收藏墙和布局，再准备对应锁文件，不要将布局提交错误归因为再次更换依赖。
+
 ## 发布候选重新审计
 
 公告会更新。对拟发布的同一提交，在干净隔离环境按当时的工作流重跑。前端在 `web/` 执行 `npm ci`、`npm test`、`npm audit --audit-level=high --registry=https://registry.npmjs.org` 与 `npm run build`。后端在 `server/` 使用独立虚拟环境，按工作流安装带哈希的锁定依赖及 `pip-audit==2.10.1`，运行 `python -m pip_audit -r requirements.lock --progress-spinner off`。

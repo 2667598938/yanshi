@@ -27,6 +27,8 @@ class RefTests(unittest.TestCase):
         self.heads, targets = inventory.baseline()
         self.heads["feat/me-achievement-wall"] = "caa509e921e071d6bf28f5706c5544162b1552a2"
         targets[237] = ("feat/me-achievement-wall", "main")
+        self.heads["feat/campus-layout"] = "24f1703ba29d62fe10ea28a309749f61959ada3e"
+        targets[238] = ("feat/campus-layout", "main")
         self.heads[inventory.ORG] = OID
         targets[235] = (inventory.ORG, "main")
         self.prs = {
@@ -38,19 +40,27 @@ class RefTests(unittest.TestCase):
         return list(inventory.ref_changes(self.heads, self.prs, OID))
 
     def test_complete_baseline_and_separate_organization_tip(self):
-        self.assertEqual((len(self.heads), len(self.prs)), (217, 30))
+        self.assertEqual((len(self.heads), len(self.prs)), (218, 31))
         self.assertEqual(self.changes(), [])
         self.heads[inventory.ORG] = "2" * 40
         self.assertTrue(any("PR 235: head disagrees" in line for line in self.changes()))
 
-    def test_achievement_increment_does_not_rewrite_path_snapshot(self):
+    def test_live_increments_do_not_rewrite_path_snapshot(self):
         heads, targets = inventory.baseline()
         self.assertNotIn("feat/me-achievement-wall", heads)
+        self.assertNotIn("feat/campus-layout", heads)
         self.assertNotIn(237, targets)
+        self.assertNotIn(238, targets)
         self.prs[237] = (*self.prs[237][:4], True)
         self.assertEqual([line.split(":")[0] for line in self.changes()], ["PR 237"])
         self.heads["feat/me-achievement-wall"] = "3" * 40
         self.assertTrue(any("PR 237: head disagrees" in line for line in self.changes()))
+        self.heads["feat/me-achievement-wall"] = "caa509e921e071d6bf28f5706c5544162b1552a2"
+        self.prs[237] = (*self.prs[237][:4], False)
+        self.prs[238] = (*self.prs[238][:4], True)
+        self.assertEqual([line.split(":")[0] for line in self.changes()], ["PR 238"])
+        self.heads["feat/campus-layout"] = "4" * 40
+        self.assertTrue(any("PR 238: head disagrees" in line for line in self.changes()))
 
     def test_review_snapshot_counts_without_git_history(self):
         counts = self.snapshot_counts(inventory.REVIEW_STAGES, inventory.REVIEW_CSV, 378, 8)
