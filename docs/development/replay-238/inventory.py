@@ -26,6 +26,28 @@ TARGETS = {
     "review/mobile-fit": ("0fb4da41a97b8a457e907e0101f81b5b0265f262", 16),
 }
 
+EXACT_CONFLICTS = {
+    "#231": {
+        "web/public/previews/ai-neural.html",
+        "web/src/assets/styles/ai-neural.css",
+    },
+    "#232": set(),
+    "#236": {
+        "web/src/assets/styles/home-redesign.css",
+        "web/src/components/DesktopNav.vue",
+        "web/src/components/SchoolHero.vue",
+        "web/src/components/WorkspaceSection.vue",
+        "web/src/main.js",
+        "web/src/views/AdminView.vue",
+        "web/src/views/DreamWallView.vue",
+        "web/src/views/HomeView.vue",
+        "web/src/views/MeView.vue",
+        "web/src/views/StatsView.vue",
+        "web/tests/dream-wall.test.js",
+        "web/tests/school-hero.test.js",
+    },
+}
+
 
 def git(*args, check=True):
     return subprocess.run(
@@ -75,6 +97,10 @@ def main():
             print(f"  {path}")
         if len(paths) != expected:
             problems.append(f"{label}: expected {expected} conflicts, found {len(paths)}")
+        if label in EXACT_CONFLICTS and set(paths) != EXACT_CONFLICTS[label]:
+            missing = sorted(EXACT_CONFLICTS[label] - set(paths))
+            added = sorted(set(paths) - EXACT_CONFLICTS[label])
+            problems.append(f"{label}: conflict set changed; missing={missing}, added={added}")
 
     if problems:
         print("ERROR: " + "; ".join(problems), file=sys.stderr)
