@@ -35,5 +35,5 @@
 
 - [#196](https://github.com/2667598938/yanshi/issues/196) 按[更新后的定位器](https://github.com/2667598938/yanshi/issues/196#issuecomment-7660461782)保留二刷正向对照，再回放跳过考试日期、梦校目录暂缺与恢复、手工录分、三刷、401 条历史分页及失败重试。[#199](https://github.com/2667598938/yanshi/issues/199) 已有服务层候选。核实 #236 的提议与确认逻辑，再补对外接口、房主发起、指定人确认、拒绝与取消，多端刷新保持一致。
 - [#27](https://github.com/2667598938/yanshi/issues/27) 的[第五段邮箱注册对照](https://github.com/2667598938/yanshi/issues/27#issuecomment-7660481543)确认注册后已有刷新会话，不能用于签收手动登录前零会话。[#18](https://github.com/2667598938/yanshi/issues/18)、[#19](https://github.com/2667598938/yanshi/issues/19)、[#20](https://github.com/2667598938/yanshi/issues/20)、[#21](https://github.com/2667598938/yanshi/issues/21) 分别核对历史资产和研究交接，依照各自的授权与依赖处理。
-- [#235 第三批的前端作业](https://github.com/2667598938/yanshi/actions/runs/48986590093/job/150671457823)通过，但 `npm audit` 报告了 5 项中等风险。[工作流](../../.github/workflows/ci.yml)的失败阈值是 `high`。在拟发布版本的 `web/` 目录运行 `npm ci` 和 `npm audit`，记录锁文件版本、依赖路径与当前报告，单独评估升级及构建回归。
+- [五次 CI 的依赖审计对照](dependency-audit-2026-12-13.md)列出 #230、#231、#236 与 #235 两批共有的 5 项中等风险。先[核对锁文件和公告变化](dependency-audit-2026-12-13.md#比较新候选)，再对[发布候选重新审计](dependency-audit-2026-12-13.md#发布候选重新审计)。
 - 发布前核对[主线工作流](../../.github/workflows/ci.yml)的迁移、后端、前端、容器与备份恢复结果。部署后比对 API 与 Web 摘要、HTTPS、真实邮件送达和所启用的外部服务。支付、第三方登录、LiveKit 各自保留未验项。

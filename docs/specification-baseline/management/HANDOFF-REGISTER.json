@@ -1901,6 +1901,91 @@
           "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6315622710",
           "result": "第六至十批范围、清单、故障回放通过，同账号 COMMENTED。链接校准和 AI 断言在第十一批处理，后续仍待复核。"
         }
+      },
+      {
+        "date": "2026-12-13",
+        "task_id": "REPO-ORG-20261212",
+        "role": "codex-current",
+        "state": "pending_review",
+        "branch": "chore/yanshi-repository-organization-20261212",
+        "workspace": ".",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "pr": 235,
+        "code_base_ref": "19a9220f487469a58f6261a3f5f206cd25b96dcf",
+        "pr_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "scope": "第十三批整理。补齐 #230、#231、#236 与 #235 第三、十二批依赖审计证据、审阅分支导航和离线比较工具。",
+        "file_paths": [
+          "CONTRIBUTING.md",
+          "docs/README.md",
+          "docs/development/README.md",
+          "docs/development/dependency-audit-2026-12-13.md",
+          "docs/development/next.md",
+          "tools/check_dependency_audit.py",
+          "tools/test_codex_dependency_audit.py"
+        ],
+        "sha256": {
+          "CONTRIBUTING.md": "cbca6fa133957e46f6ac98d1aada9ae6827c1e69a2fc595d5b9658bf9f7cfdd1",
+          "docs/README.md": "583eeb40cbf61501f40a3ff60a0b86f17a069c46936fc89a1f8402396a9dc16f",
+          "docs/development/README.md": "e2f1957e44b1c799729b76a16daad1cb1346853e2f50a929e9b4e03baca97028",
+          "docs/development/dependency-audit-2026-12-13.md": "f319949d19b67e3ccc8442376c2505233541acff135ca6c19d438a18d246dca2",
+          "docs/development/next.md": "16cedb97967f4690dc7262d552a65ec89c31c85203bdc70bc84d941dcdd1f8c2",
+          "tools/check_dependency_audit.py": "f9ed09852b7a1fbc7d35ac510ac9c4eae3b6e000535a54bcfa035d3b65270866",
+          "tools/test_codex_dependency_audit.py": "6f65f208a15d98519a3f462463a7d979b07477fbb97286ad220ce11576b92faf"
+        },
+        "diff": "按前端作业记录审计命令、路径和包对应公告，区分安装摘要、审计结果与后端测试结论。补齐十段审阅入口。本批不改业务、依赖、正式迁移及工作流，交接自身不计摘要。",
+        "test_commands": [
+          "python tools/check_docs.py",
+          "python -m unittest discover -s tools -p \"test_*.py\"",
+          "python tools/codex_queue.py --owner codex-current",
+          "git diff --cached --check",
+          "python tools/check_integration.py HEAD origin/main",
+          "python tools/check_integration.py HEAD origin/fix/ai-history-branches",
+          "python tools/check_integration.py HEAD origin/fix/gateway-chat-reliability-20261210",
+          "python tools/check_integration.py HEAD origin/fix/local-candidate-recovery",
+          "cd web && npm ls --package-lock-only --all --offline --ignore-scripts @vue/test-utils js-beautify editorconfig glob minimatch",
+          "python tools/check_dependency_audit.py origin/main 82329de e213def 9a89aa8 1e8fb07 19a9220 f778c5caa5facbd83a087724938d2beb121bf4ac f07604e28388bbe982323073aac00fa799fd7544 0722af9b0fe23b54ffb787926a3d9858e15ddaad a8a4c23aab5ad4319a29e9134788130eb2d61f24 8589308188324fb6b6bba083d3d15eeec86091f7 ce0173b891e9acc798feb57c6e3e65af7b1e99f2 bf11453b745250df9af8fd2da0fd942212fa503d c0bfff9c425a4fc28d894793a5123146b6ca59f6 4b9cb1d56879118e3831b8e754716f356a27a7b2 0fb4da41a97b8a457e907e0101f81b5b0265f262 --log ../13-148869880516.log --log ../13-149204924043.log --log ../13-150662934994.log --log ../13-150671457823.log --log ../13-150838512663.log",
+          "python tools/check_dependency_audit.py c206e21"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "runtime_results": "81 项工具测试通过，386 份 Markdown、1213 个本地链接和 27 个归档目标无错误。与 main、#231、#232、#236 各自试合通过。16 个提交的三个文件对象一致。日志名数字为前端 job ID，按文档从五份作业提取审计步骤，均为 5 项中等风险和 4 个公告。五份后端作业审计未报告已知问题，#230 后续日志测试失败。旧目标 c206e21 仅测试脚本差异，按预期返回 1。历史复核未改依赖，不代替新的在线审计。",
+        "audit_status": "pending",
+        "candidate_source": "https://github.com/2667598938/yanshi/pull/235",
+        "next_action": "回读 #235 最新 SHA 与 CI，核对第十一至十三批独立复核和后续审阅分支。候选变动后复查锁文件、报告与合并冲突。#234 旧券、#197 旧标记无收据、三线迁移和发布验收仍待独立处理。",
+        "compared_refs": {
+          "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+          "230": "82329decb6ee7ae238042fa256ab4f87926cc8eb",
+          "231": "e213deff30a1def3612bed34a6605f02fb3816a1",
+          "232": "740a93f65554d3aea78f3887fbdc5ba7150bc407",
+          "236": "9a89aa829fca8bf29982ea04f6562b4abd1bd34e",
+          "review/yanshi-dev-20261212": "f778c5caa5facbd83a087724938d2beb121bf4ac",
+          "review/yanshi-extras-20261212": "f07604e28388bbe982323073aac00fa799fd7544",
+          "review/yanshi-ai-receipt-20261212": "0722af9b0fe23b54ffb787926a3d9858e15ddaad",
+          "review/yanshi-proof-privacy-20261212": "a8a4c23aab5ad4319a29e9134788130eb2d61f24",
+          "review/yanshi-qq-registration-20261212": "8589308188324fb6b6bba083d3d15eeec86091f7",
+          "review/yanshi-manual-refund-20261212": "ce0173b891e9acc798feb57c6e3e65af7b1e99f2",
+          "review/yanshi-manual-coupon-20261212": "bf11453b745250df9af8fd2da0fd942212fa503d",
+          "review/yanshi-focus-session-20261212": "c0bfff9c425a4fc28d894793a5123146b6ca59f6",
+          "review/yanshi-guest-migration-20261212": "4b9cb1d56879118e3831b8e754716f356a27a7b2",
+          "review/yanshi-mobile-fit-20261212": "0fb4da41a97b8a457e907e0101f81b5b0265f262"
+        },
+        "prior_review": {
+          "sha": "5b0c64c35ed5cf01db398edac2c64f52e4d6ceb7",
+          "url": "https://github.com/2667598938/yanshi/pull/235#pullrequestreview-6315622710",
+          "result": "第六至十批范围、清单、故障回放通过，同账号 COMMENTED。链接校准和 AI 断言在第十一批处理，后续仍待复核。"
+        }
       }
     ],
     "queue_review": {

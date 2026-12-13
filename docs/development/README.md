@@ -7,6 +7,7 @@
 | 启动与定位 | [本机开发](local.md) · [代码入口](modules.md) | 按页面找到接口、存储与测试 |
 | 领取工作 | [开发顺序](next.md) · [交接台账](../specification-baseline/management/HANDOFF-REGISTER.json) | 核对最新主线、在途 PR 和实际任务 |
 | 核对分支和 PR | [复核命令与退出码](verify-inventory.md) | 先核对分支移动、PR 改投和草稿状态，再核对[文件与冲突](verify-inventory.md#固定文件与冲突) |
+| 复核依赖审计 | [五次 CI 与锁文件](dependency-audit-2026-12-13.md) · [比较新候选](dependency-audit-2026-12-13.md#比较新候选) | 查 5 项中等风险的路径、公告与 CI 阈值 |
 | 接手游客迁移与窄屏适配 | [第九、十段](review-guest-mobile-2026-12-13.md) · [167 条路径](review-guest-mobile-2026-12-13.csv) | 对照[新旧版本导入](review-guest-mobile-2026-12-13.md#游客跨版本回放)和[八种宽度](review-guest-mobile-2026-12-13.md#窄屏对照) |
 | 接手专注、退款和人工券 | [第六至八段](review-followup-2026-12-13.md) · [174 条路径](review-followup-2026-12-13.csv) | 查看[游客复测](review-followup-2026-12-13.md#第八段复测)与[退款迁移](review-followup-2026-12-13.md#迁移与恢复) |
 | 接手前五段 | [五段接入顺序](review-2026-12-13.md) · [378 条路径](review-paths-2026-12-13.csv) | 复核付款凭证、邮箱注册与[钱包迁移回退](review-2026-12-13.md#钱包迁移回退边界) |
