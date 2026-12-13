@@ -25,6 +25,7 @@ git rev-parse HEAD
 | 根目录 | `python tools/check_inventory.py paths` | 从历史 Git 对象复核文件清单和 #236 的冲突标记，需相关提交历史 |
 | 根目录 | `python tools/check_dependency_audit.py HEAD` | 离线对照依赖声明和锁文件，可另传[前端作业日志](docs/development/dependency-audit-2026-12-13.md#比较新候选) |
 | 根目录 | `python tools/check_integration.py HEAD origin/main` | 试合两个本地提交，检查冲突、文档及迁移头。跨分支对照时替换第二个提交，见[复查说明](docs/development/recovery-2026-12-12.md#复查任意两个提交) |
+| 根目录 | `python tools/check_integration.py --compare-docs HEAD origin/review/yanshi-mobile-fit-20261212` | 唯一冲突为 Markdown 时[比较两版链接](docs/development/readme-conflict-2026-12-13.md)，保留冲突状态 |
 | 根目录 | `python tools/check_integration.py --migrations-only HEAD` | 只读迁移脚本，不执行应用或连接数据库。可追加多个提交，见[三分支示例](docs/development/recovery-2026-12-12.md#一次检查多条迁移线) |
 | 根目录 | `python -m unittest discover -s tools -p "test_*.py"` | 仓库工具测试，含分支、PR 文件与冲突统计的一致性 |
 | `server/` | `python -m alembic upgrade head`，再运行 `python -m alembic check` | 仅在独立测试库验证迁移与模型一致性 |

@@ -148,7 +148,27 @@ def preview_migrations(refs: list[str], root: Path = ROOT):
     return [*summary, f"combined: {result}"], errors
 
 
-def preview(left: str, right: str, root: Path = ROOT):
+def document_variants(root, commits, conflicts, docs, compare_docs):
+    """Only substitute whole, same-path documents. Never interpret conflict markers."""
+    if not any(path.lower().endswith(".md") for path in conflicts):
+        return [("", docs)]
+    if not compare_docs or len(conflicts) != 1 or conflicts[0] not in docs:
+        return []
+    path = conflicts[0]
+    variants = []
+    for side, commit in zip(("left", "right"), commits):
+        entry = subprocess.check_output(
+            ["git", "--literal-pathspecs", "ls-tree", "-z", commit, "--", path], cwd=root
+        )
+        if not entry.startswith((b"100644 blob ", b"100755 blob ")):
+            return []
+        oid = entry.split(b"\t", 1)[0].split()[-1].decode()
+        content = subprocess.check_output(["git", "cat-file", "blob", oid], cwd=root)
+        variants.append((f"[{side} {commit[:12]}] ", docs | {path: content.decode("utf-8-sig")}))
+    return variants
+
+
+def preview(left: str, right: str, root: Path = ROOT, *, compare_docs: bool = False):
     commits = resolve_commits(root, [left, right])
     result = subprocess.run(
         ["git", "merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", *commits],
@@ -162,8 +182,11 @@ def preview(left: str, right: str, root: Path = ROOT):
     files, docs, migrations = read_tree(root, tree)
     errors = [f"conflict: {path}" for path in conflicts]
     summary = [f"{commits[0]} + {commits[1]}", f"{len(conflicts)} conflicting paths"]
-    if any(path.lower().endswith(".md") for path in conflicts):
+    variants = document_variants(root, commits, conflicts, docs, compare_docs)
+    if not variants:
         summary.append("documentation check skipped due to Markdown conflicts")
+        if compare_docs:
+            summary.append("comparison requires a single conflict in a regular Markdown file on both sides")
     else:
         # Older PR pairs predate the archive index. Still check every resolved target.
         indexed = ARCHIVE_INDEX in files or any(
@@ -175,11 +198,14 @@ def preview(left: str, right: str, root: Path = ROOT):
             contents = subprocess.check_output(["git", "cat-file", "blob", f"{tree}:{path}"], cwd=root)
             return len(contents.splitlines())
 
-        broken, links, _ = check(files, docs, require_archive_index=indexed, line_count=line_count)
         if not indexed:
             summary.append("both inputs predate the archive index")
-        errors.extend(broken)
-        summary.append(f"{len(docs)} Markdown files, {links} local links, {len(broken)} errors")
+        if len(variants) > 1:
+            summary.append(f"comparing whole-file alternatives for {conflicts[0]} (conflict unresolved)")
+        for label, pages in variants:
+            broken, links, _ = check(files, pages, require_archive_index=indexed, line_count=line_count)
+            errors.extend(label + problem for problem in broken)
+            summary.append(f"{label}{len(pages)} Markdown files, {links} local links, {len(broken)} errors")
     if any(path.startswith(VERSIONS) for path in conflicts):
         summary.append("migration check skipped due to migration conflicts")
     else:
@@ -191,7 +217,12 @@ def preview(left: str, right: str, root: Path = ROOT):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--compare-docs", action="store_true",
+        help="check each side of a sole Markdown conflict in the merged tree, keeping the conflict",
+    )
+    mode.add_argument(
         "--migrations-only", action="store_true",
         help="inspect migration scripts from one or more commits, ignoring other files",
     )
@@ -203,7 +234,7 @@ def main() -> int:
         if args.migrations_only:
             summary, errors = preview_migrations(args.refs)
         else:
-            summary, errors = preview(*args.refs)
+            summary, errors = preview(*args.refs, compare_docs=args.compare_docs)
     except (OSError, ValueError, SyntaxError, subprocess.CalledProcessError) as exc:
         print(f"Cannot check integration: {exc}", file=sys.stderr)
         return 2

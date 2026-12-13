@@ -88,6 +88,50 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn("expected one migration head, got 2", errors)
         self.assertIn("documentation check skipped", "\n".join(summary))
 
+    def test_compare_docs_checks_both_versions_in_merged_context(self):
+        path = "说明 文档.md"
+        left = self.commit({path: "# New\n[ok](other.md)\n"})
+        self.git("switch", "-q", "--detach", self.base)
+        right = self.commit({path: "# Old\n[broken](gone.md)\n",
+                             "other.md": "[incoming](说明%20文档.md#new)\n"})
+        (self.root / path).write_text("local edit")
+        index = self.git("write-tree")
+        for a, b, bad_side in ((left, right, "right"), (right, left, "left")):
+            summary, errors = preview(a, b, self.root, compare_docs=True)
+            self.assertIn("conflict: " + path, errors)
+            self.assertTrue(any("2 local links, 0 errors" in item for item in summary))
+            self.assertEqual(len(errors), 3)
+            for problem in errors[1:]:
+                self.assertTrue(problem.startswith(f"[{bad_side} {right[:12]}] "))
+            self.assertIn("missing gone.md", "\n".join(errors))
+            self.assertIn("missing heading", "\n".join(errors))
+            self.assertIn("heads: v1", summary[-1])
+        self.assertEqual((self.root / path).read_text(), "local edit")
+        self.assertEqual(self.git("write-tree"), index)
+        self.assertEqual(self.git("rev-parse", "HEAD"), right)
+
+    def test_both_sides_valid_still_reports_conflict(self):
+        right = self.commit({"说明 文档.md": "right"})
+        summary, errors = preview(self.left, right, self.root, compare_docs=True)
+        self.assertEqual(errors, ["conflict: 说明 文档.md"])
+        self.assertEqual(sum("0 errors" in line for line in summary), 2)
+
+    def test_compare_docs_skips_delete_modify_and_mixed_conflicts(self):
+        self.git("rm", "-q", "说明 文档.md")
+        deleted = self.commit({"note.txt": "removed"})
+        self.git("switch", "-q", "--detach", self.base)
+        mixed = self.commit({"说明 文档.md": "right", VERSIONS + "a.py": "broken"})
+        for right in (deleted, mixed):
+            summary, errors = preview(self.left, right, self.root, compare_docs=True)
+            self.assertIn("conflict: 说明 文档.md", errors)
+            self.assertIn("documentation check skipped", "\n".join(summary))
+            self.assertFalse(any("local links" in item for item in summary))
+
+    def test_compare_docs_clean_path_uses_normal_checks(self):
+        right = self.commit({"README.md": "[missing](gone.md)"})
+        self.assertEqual(preview(self.left, right, self.root, compare_docs=True),
+                         preview(self.left, right, self.root))
+
     def test_conflicted_migration_is_not_parsed(self):
         right = self.commit({VERSIONS + "a.py": migration("other", "v1")})
         summary, errors = preview(self.left, right, self.root)
