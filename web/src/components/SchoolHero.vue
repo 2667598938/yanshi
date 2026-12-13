@@ -219,7 +219,7 @@ async function selectDreamSchool(key) {
   <div
     ref="hero"
     class="hero"
-    :class="{ 'hero-compact': compact, 'hero-choosing': choosing }"
+    :class="{ 'hero-compact': compact, 'hero-choosing': choosing, 'campus-preview': !dreamKey }"
     :style="{ '--sc': school?.color || '#312e81' }"
     @mouseenter="albumPaused = true"
     @mouseleave="albumPaused = false"
@@ -258,7 +258,7 @@ async function selectDreamSchool(key) {
               style="background: transparent; border: none; color: inherit"
               @click="goDreamWall(school.key)"
             >
-              {{ school.name }} · 查看相册
+              {{ school.name }}<span class="open-album">查看相册</span>
             </button>
             <div class="school-motto">
               {{ school.motto
@@ -279,7 +279,7 @@ async function selectDreamSchool(key) {
         </div>
 
         <div v-if="examDate || nextNode || compact" class="hero-countdown">
-          <div v-if="examDate" class="hero-count-main">
+          <div v-if="examDate && !compact" class="hero-count-main">
             <span>考研初试 · {{ examDate }}</span
             ><strong class="tnum"
               >{{ examDays < 0 ? '已过去' : '还有' }} {{ Math.abs(examDays) }} 天</strong
@@ -306,7 +306,7 @@ async function selectDreamSchool(key) {
         <div class="hero-bullets"><SchoolBullets /></div>
         <div class="hero-foot">
           <div
-            v-if="schools.length"
+            v-if="schools.length && !compact"
             class="hero-school-pills no-scrollbar"
             aria-label="梦校快捷切换"
           >
@@ -347,7 +347,14 @@ async function selectDreamSchool(key) {
               >
                 <ChevronLeft :size="14" />
               </button>
-              <button type="button" class="album-nav" :aria-pressed="albumManualPaused" @click.stop="albumManualPaused = !albumManualPaused">{{ albumManualPaused ? '播放' : '暂停' }}</button>
+              <button
+                type="button"
+                class="album-nav"
+                :aria-pressed="albumManualPaused"
+                @click.stop="albumManualPaused = !albumManualPaused"
+              >
+                {{ albumManualPaused ? '播放' : '暂停' }}
+              </button>
               <span class="album-count"
                 >校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span
               >
@@ -374,8 +381,8 @@ async function selectDreamSchool(key) {
       </template>
       <template v-else>
         <div class="hero-empty">
-          <div class="hero-empty-title">还没有选定梦校</div>
-          <p>先选一个目标学校，首页和梦校墙都会围着它转。</p>
+          <div class="hero-empty-title">下一站，我的梦校</div>
+          <p>选定院校后，在这里看校园相册。</p>
           <button v-if="!choosing" class="btn btn-primary pick-dream-btn" @click="openSchoolPicker">
             选你的梦校
           </button>

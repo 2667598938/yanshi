@@ -530,7 +530,6 @@ function closeAndManageSchools() {
       </div>
     </div>
     <div class="nav">
-      <router-link to="/me" class="btn btn-outline">返回我的</router-link>
       <div class="nav-title">{{ categoryNames[category] }}</div>
     </div>
 

@@ -18,6 +18,10 @@ import {
   ArrowUpRight,
   Sparkles,
   LayoutGrid,
+  CalendarDays,
+  ChevronDown,
+  ListChecks,
+  ChartColumn,
 } from 'lucide-vue-next'
 import { http } from '../api/http'
 import { useTimerStore } from '../stores/timer'
@@ -100,6 +104,17 @@ const taskGroups = computed(() => {
 })
 const week = computed(() => timer.last30.slice(-7))
 const weekLabels = ['日', '一', '二', '三', '四', '五', '六']
+const dayLabel = computed(() => {
+  const date = new Date(clock.today + 'T00:00:00Z')
+  return (
+    date.getUTCMonth() +
+    1 +
+    ' 月 ' +
+    date.getUTCDate() +
+    ' 日  ·  周' +
+    weekLabels[date.getUTCDay()]
+  )
+})
 const weekDays = computed(() =>
   week.value.map((row) => {
     const date = new Date(`${row.date}T00:00:00Z`)
@@ -348,14 +363,18 @@ async function finish() {
 }
 </script>
 <template>
-  <div class="page home-layout unbound-home-r1">
-    <SiteHero v-if="appearance.config.show_home_hero" />
+  <div class="page home-layout">
+    <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school">
+      <SchoolHero compact class="hero-home-presentation" :admission="admission" />
+    </div>
     <header class="home-greeting">
-      <h1>{{ auth.user?.nickname || app.nickname }}，欢迎回来</h1>
+      <div class="day-name">
+        <span><CalendarDays :size="16" />{{ dayLabel }}</span>
+        <h1>{{ auth.user?.nickname || app.nickname }}，欢迎回来</h1>
+      </div>
       <div class="greeting-actions">
-        <router-link to="/spaces" class="btn btn-glass">学习空间</router-link>
         <button
-          class="btn btn-glass"
+          class="fold-cover"
           :aria-expanded="!app.heroCollapsed"
           aria-controls="home-dream-school"
           @click="app.setHeroCollapsed(!app.heroCollapsed)"
@@ -363,67 +382,36 @@ async function finish() {
           {{ app.heroCollapsed ? '展开梦校' : '收起梦校' }}
         </button>
       </div>
-    </header>
-    <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school">
-      <SchoolHero compact class="hero-home-presentation" :admission="admission" />
-    </div>
-    <section class="focus-card" aria-label="专注计时">
-      <template v-if="timer.current">
-        <router-link to="/focus" class="running-clock"
-          ><span>{{
-            timer.isPaused
-              ? '已暂停'
-              : timer.isStopwatch
-                ? '正在专注 · 正向计时'
-                : '正在专注 · 倒计时'
-          }}</span
-          ><strong class="tnum">{{
-            fmtClock(timer.isStopwatch ? timer.elapsedSec : timer.remainingSec)
-          }}</strong></router-link
-        >
-        <div class="focus-actions">
-          <button class="btn btn-outline" @click="pause">
-            <component :is="timer.isPaused ? Play : Pause" :size="18" />{{
-              timer.isPaused ? '继续' : '暂停'
-            }}</button
-          ><button class="btn btn-primary" :disabled="timer.persisting" @click="finish">
-            <Square :size="16" />结束并保存
-          </button>
-        </div>
-      </template>
-      <button v-else class="btn btn-primary start-focus" @click="router.push('/focus')">
-        <Play :size="24" /><span>{{ timer.isResting ? '休息中 · 查看计时' : '开始学习' }}</span
-        ><ChevronRight :size="20" />
-      </button>
-    </section>
-    <div class="exam-strip">
-      <router-link class="exam-strip-link" to="/settings/time-nodes">
-        <template v-if="examDate">
-          <span
-            >考研初试{{ days < 0 ? '已过去' : '还有' }}
-            <Transition name="exam-digit"
-              ><strong :key="days" class="tnum">{{ Math.abs(days) }}</strong></Transition
+      <div class="exam-strip">
+        <router-link class="exam-strip-link" to="/settings/time-nodes">
+          <template v-if="examDate">
+            <span
+              >考研初试{{ days < 0 ? '已过去' : '还有' }}
+              <Transition name="exam-digit"
+                ><strong :key="days" class="tnum">{{ Math.abs(days) }}</strong></Transition
+              >
+              天</span
             >
-            天</span
-          >
-          <span class="exam-date">{{ examDate }}</span>
+            <span class="exam-date">{{ examDate }}</span>
+          </template>
+          <span v-else>初试日期未设置</span>
+          <ChevronRight :size="16" />
+        </router-link>
+        <template v-if="editingExam">
+          <input v-model="examDraft" class="exam-date-input" type="date" aria-label="考试日期" />
+          <button class="btn btn-primary exam-save-btn" :disabled="savingExam" @click="saveExam">
+            保存
+          </button>
+          <button class="btn btn-ghost" @click="editingExam = false">取消</button>
         </template>
-        <span v-else>初试日期未设置</span>
-        <ChevronRight :size="16" />
-      </router-link>
-      <template v-if="editingExam">
-        <input v-model="examDraft" class="exam-date-input" type="date" aria-label="考试日期" />
-        <button class="btn btn-primary exam-save-btn" :disabled="savingExam" @click="saveExam">
-          保存
+        <button v-else class="btn btn-outline exam-edit-btn" @click="startEditExam">
+          {{ examDate ? '修改' : '设置' }}
         </button>
-        <button class="btn btn-ghost" @click="editingExam = false">取消</button>
-      </template>
-      <button v-else class="btn btn-outline exam-edit-btn" @click="startEditExam">
-        {{ examDate ? '修改' : '设置' }}
-      </button>
-    </div>
+      </div>
+    </header>
+    <SiteHero v-if="appearance.config.show_home_hero" />
     <NoticeBar />
-    <section class="card today-card" aria-label="今日进度与专注">
+    <section class="today-card" aria-label="今日进度与专注">
       <section class="today-overview" aria-label="今日概览">
         <div>
           <strong class="tnum">{{ Math.round(timer.todayMin) }}</strong><span>今日分钟</span>
@@ -462,105 +450,130 @@ async function finish() {
           <span :style="{ width: `${goalFill}%` }"></span>
         </div>
       </section>
-    </section>
-    <nav class="home-shortcuts v3-entries" aria-label="AI 与总览入口">
-      <router-link to="/ai"
-        ><span class="shortcut-ic"><Sparkles :size="20" /></span>AI 助教</router-link
-      ><router-link to="/overview"
-        ><span class="shortcut-ic"><LayoutGrid :size="20" /></span>全功能总览板</router-link
-      >
-    </nav>
-    <details class="home-more card">
-      <summary>学习工具与详细进度</summary>
-      <div class="home-more-content">
-        <section class="card today-tasks" aria-label="今日任务">
-          <header>
-            <h2>今日任务</h2>
-            <div class="task-heading-actions">
-              <button
-                type="button"
-                class="btn btn-glass"
-                :disabled="rolloverBusy"
-                @click="rollover"
-              >
-                顺延未完成
-              </button>
-              <router-link to="/tasks"
-                >全部 {{ tasks.todayAll.length }} 项 <ChevronRight :size="16"
-              /></router-link>
-            </div>
-          </header>
-          <p v-if="!taskGroups.length" class="empty">写下今天要攻克的小目标。</p>
-          <div v-for="group in taskGroups" :key="group.id" class="task-period-group">
-            <h3>{{ group.label }}</h3>
-            <label v-for="task in group.rows" :key="task.id" class="task-row">
-              <input type="checkbox" :checked="!!task.done" @change="toggle(task)" />
-              <span :class="{ done: task.done }">{{ task.title }}</span>
-              <span v-if="celebratedTask === task.id" class="task-celebration" aria-hidden="true"
-                >✦</span
-              >
-            </label>
-          </div>
-          <form @submit.prevent="add">
-            <select v-model="taskPeriod" aria-label="任务时段" class="task-period-select">
-              <option v-for="period in periods" :key="period.id" :value="period.id">
-                {{ period.label }}
-              </option>
-            </select>
-            <input
-              v-model="title"
-              aria-label="新任务"
-              maxlength="200"
-              placeholder="写下今天要攻克的小目标"
-            />
-            <button
-              class="btn btn-primary"
-              type="submit"
-              :disabled="saving || !title.trim()"
-              aria-label="添加任务"
-            >
-              <Plus :size="20" />
-            </button>
-          </form>
-        </section>
-        <TimeNodesHome :primary-exam-date="examDate" />
-        <router-link v-if="dueCount" class="due-review-banner" to="/mistakes"
-          ><AlarmClock :size="18" /><span
-            >今天有 <strong>{{ dueCount }}</strong> 道错题到期复习</span
-          ><span class="due-review-go">去复习</span><ChevronRight :size="16"
-        /></router-link>
-        <nav class="home-shortcuts" aria-label="学习快捷入口">
-          <router-link to="/mistakes"
-            ><span class="shortcut-ic"><NotebookPen :size="20" /></span>错题复习</router-link
-          ><router-link to="/posts"
-            ><span class="shortcut-ic"><MessagesSquare :size="20" /></span>动态广场</router-link
-          ><router-link to="/resources"
-            ><span class="shortcut-ic"><FolderOpen :size="20" /></span>资料库</router-link
+      <section class="focus-card" aria-label="专注计时">
+        <template v-if="timer.current">
+          <router-link to="/focus" class="running-clock"
+            ><span>{{
+              timer.isPaused
+                ? '已暂停'
+                : timer.isStopwatch
+                  ? '正在专注 · 正向计时'
+                  : '正在专注 · 倒计时'
+            }}</span
+            ><strong class="tnum">{{
+              fmtClock(timer.isStopwatch ? timer.elapsedSec : timer.remainingSec)
+            }}</strong></router-link
           >
-        </nav>
-        <section class="card home-week" aria-label="近 7 天专注">
-          <header>
-            <div>
-              <span class="week-eyebrow">WEEKLY RHYTHM</span>
-              <h2>近 7 天专注</h2>
-            </div>
-            <strong class="tnum">{{ weekHours }}<small>小时</small></strong>
-          </header>
-          <div class="home-week-bars">
-            <div v-for="day in weekDays" :key="day.date" class="home-week-day">
-              <span class="home-week-track" aria-hidden="true"
-                ><i :style="{ height: barHeight(day.min) }"></i
-              ></span>
-              <small :aria-label="`${day.label}，${day.min} 分钟`">{{ day.label }}</small>
-            </div>
+          <div class="focus-actions">
+            <button class="btn btn-outline" @click="pause">
+              <component :is="timer.isPaused ? Play : Pause" :size="18" />{{
+                timer.isPaused ? '继续' : '暂停'
+              }}</button
+            ><button class="btn btn-primary" :disabled="timer.persisting" @click="finish">
+              <Square :size="16" />结束并保存
+            </button>
           </div>
-          <footer>
-            <span
-              >最佳一天 <strong>{{ bestDay }}</strong> 分钟</span
-            ><router-link to="/stats">完整统计 <ArrowUpRight :size="14" /></router-link>
-          </footer>
-        </section>
-        <section class="v3-home" aria-label="今日首页 v3">
+        </template>
+        <button v-else class="btn btn-primary start-focus" @click="router.push('/focus')">
+          <Play :size="24" /><span>{{ timer.isResting ? '休息中 · 查看计时' : '开始学习' }}</span
+          ><ChevronRight :size="20" />
+        </button>
+      </section>
+    </section>
+    <router-link v-if="dueCount" class="due-review-banner" to="/mistakes"
+      ><AlarmClock :size="18" /><span
+        >今天有 <strong>{{ dueCount }}</strong> 道错题到期复习</span
+      ><span class="due-review-go">去复习</span><ChevronRight :size="16"
+    /></router-link>
+    <div class="study-spread">
+      <section class="card today-tasks" aria-label="今日任务">
+        <header>
+          <h2><ListChecks :size="20" />今日任务</h2>
+          <div class="task-heading-actions">
+            <button type="button" class="btn btn-glass" :disabled="rolloverBusy" @click="rollover">
+              顺延未完成
+            </button>
+            <router-link to="/tasks"
+              >全部 {{ tasks.todayAll.length }} 项 <ChevronRight :size="16"
+            /></router-link>
+          </div>
+        </header>
+        <p v-if="!taskGroups.length" class="empty">写下今天要攻克的小目标。</p>
+        <div v-for="group in taskGroups" :key="group.id" class="task-period-group">
+          <h3>{{ group.label }}</h3>
+          <label v-for="task in group.rows" :key="task.id" class="task-row">
+            <input type="checkbox" :checked="!!task.done" @change="toggle(task)" />
+            <span :class="{ done: task.done }">{{ task.title }}</span>
+            <span v-if="celebratedTask === task.id" class="task-celebration" aria-hidden="true"
+              >✦</span
+            >
+          </label>
+        </div>
+        <form @submit.prevent="add">
+          <select v-model="taskPeriod" aria-label="任务时段" class="task-period-select">
+            <option v-for="period in periods" :key="period.id" :value="period.id">
+              {{ period.label }}
+            </option>
+          </select>
+          <input
+            v-model="title"
+            aria-label="新任务"
+            maxlength="200"
+            placeholder="写下今天要攻克的小目标"
+          />
+          <button
+            class="btn btn-primary"
+            type="submit"
+            :disabled="saving || !title.trim()"
+            aria-label="添加任务"
+          >
+            <Plus :size="20" />
+          </button>
+        </form>
+      </section>
+      <section class="card home-week" aria-label="近 7 天专注">
+        <header>
+          <div>
+            <h2><ChartColumn :size="20" />近 7 天专注</h2>
+          </div>
+          <strong class="tnum">{{ weekHours }}<small>小时</small></strong>
+        </header>
+        <div class="home-week-bars">
+          <div v-for="day in weekDays" :key="day.date" class="home-week-day">
+            <span class="home-week-track" aria-hidden="true"
+              ><i :style="{ height: barHeight(day.min) }"></i
+            ></span>
+            <small :aria-label="`${day.label}，${day.min} 分钟`">{{ day.label }}</small>
+          </div>
+        </div>
+        <footer>
+          <span
+            >最佳一天 <strong>{{ bestDay }}</strong> 分钟</span
+          ><router-link to="/stats">完整统计 <ArrowUpRight :size="14" /></router-link>
+        </footer>
+      </section>
+    </div>
+    <nav class="home-shortcuts" aria-label="学习快捷入口">
+      <router-link to="/mistakes"
+        ><span class="shortcut-ic"><NotebookPen :size="20" /></span>错题复习</router-link
+      ><router-link to="/posts"
+        ><span class="shortcut-ic"><MessagesSquare :size="20" /></span>动态广场</router-link
+      ><router-link to="/resources"
+        ><span class="shortcut-ic"><FolderOpen :size="20" /></span>资料库</router-link
+      >
+      <span class="v3-entries"
+        ><router-link to="/ai"
+          ><span class="shortcut-ic"><Sparkles :size="20" /></span>AI 助教</router-link
+        ><router-link to="/overview"
+          ><span class="shortcut-ic"><LayoutGrid :size="20" /></span>全功能总览板</router-link
+        >
+      </span>
+    </nav>
+    <TimeNodesHome :primary-exam-date="examDate" />
+    <details class="home-more">
+      <summary>学习工具与详细进度 <ChevronDown :size="18" /></summary>
+      <div class="home-more-content">
+        <section class="v3-home" aria-label="打卡与备考工具">
           <div class="v3-grid">
             <section class="card v3-card v3-streak" aria-label="连续签到与星光">
               <header><h2>连续签到 · 星光</h2></header>
@@ -710,521 +723,6 @@ async function finish() {
   </div>
 </template>
 <style scoped>
-.home-layout {
-  display: grid;
-  gap: 12px;
-  width: 100%;
-  max-width: 1160px;
-  margin: 0 auto;
-}
-.home-dream-school {
-  border-radius: 22px;
-  overflow: hidden;
-}
-.home-dream-school :deep(.hero) {
-  border-radius: inherit;
-}
-@media (min-width: 960px) {
-  .home-layout {
-    padding: 24px 28px 36px;
-    gap: 16px;
-  }
-}
-.today-card {
-  display: grid;
-  gap: 10px;
-  padding: 10px;
-  margin: 0;
-}
-.home-more {
-  margin: 0;
-}
-.home-more > summary {
-  cursor: pointer;
-  color: var(--primary-deep);
-  font-size: 13px;
-  font-weight: 700;
-}
-.home-more-content {
-  display: grid;
-  gap: 12px;
-  margin-top: 14px;
-  min-width: 0;
-}
-.task-heading-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.task-heading-actions .btn {
-  min-height: 34px;
-  padding: 5px 10px;
-  font-size: 12px;
-}
-.task-period-group h3 {
-  color: var(--primary-deep);
-  font-size: 12px;
-  margin: 8px 0 0;
-}
-.task-period-select {
-  max-width: 90px;
-  color: var(--primary-deep);
-  background: var(--glass);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 4px 9px;
-  font-size: 13px;
-}
-.task-celebration {
-  color: #8b5cf6;
-  animation: task-spark 620ms ease-out both;
-}
-@keyframes task-spark {
-  0% {
-    opacity: 0;
-    transform: translateY(3px) scale(0.65);
-  }
-  32% {
-    opacity: 1;
-    transform: translateY(-3px) scale(1.3);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-9px) scale(1);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .task-celebration {
-    display: none;
-  }
-}
-.home-greeting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.greeting-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: end;
-  gap: 6px;
-}
-.home-greeting-text span {
-  display: block;
-  font-size: 12px;
-  color: var(--sub);
-}
-.home-greeting h1 {
-  font-size: clamp(21px, 3vw, 34px);
-  line-height: 1.25;
-  margin: 4px 0;
-}
-.home-greeting .btn {
-  font-size: 12px;
-  flex-shrink: 0;
-}
-.btn-glass {
-  background: rgba(255, 255, 255, 0.68);
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  border-radius: 999px;
-  color: var(--primary);
-  backdrop-filter: blur(22px) saturate(170%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
-  box-shadow: var(--shadow-soft);
-}
-.exam-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  min-height: 48px;
-  border-radius: 20px;
-  background: var(--glass);
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(22px) saturate(170%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
-  box-shadow: var(--shadow);
-  color: var(--primary-deep);
-  font-size: 16px;
-}
-.exam-strip-link {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: inherit;
-  text-decoration: none;
-}
-.exam-strip strong {
-  font-size: 28px;
-}
-.exam-date {
-  font-size: 13px;
-  color: var(--sub);
-}
-.exam-edit-btn {
-  flex-shrink: 0;
-  font-size: 12px;
-}
-.exam-date-input {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 6px 8px;
-  font-size: 14px;
-  background: var(--bg);
-  max-width: 150px;
-}
-.exam-save-btn {
-  flex-shrink: 0;
-  font-size: 12px;
-  padding: 6px 12px;
-}
-.due-review-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #fff7ed, #ffe9d6);
-  color: var(--accent-deep);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.due-review-banner strong {
-  font-size: 16px;
-}
-.due-review-go {
-  margin-left: auto;
-}
-.today-overview {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 12px !important;
-  margin: 0 !important;
-  text-align: center;
-}
-.today-overview > div + div,
-.today-overview > .due-stat {
-  border-left: 1px solid var(--line);
-}
-.today-overview strong {
-  display: block;
-  font-size: 24px;
-  line-height: 32px;
-}
-.today-overview span {
-  font-size: 14px;
-  color: var(--sub);
-}
-.due-stat {
-  display: block;
-  text-decoration: none;
-  color: inherit;
-}
-.due-stat strong {
-  color: #d97706;
-}
-.focus-card {
-  background: #8d2737;
-  border-radius: 16px;
-  overflow: hidden;
-}
-.home-layout .start-focus[class] {
-  width: 100%;
-  background: linear-gradient(108deg, #ae273c, #a53833);
-  color: #fff;
-  border-color: transparent;
-  box-shadow: none;
-  min-height: 76px !important;
-  font-size: 20px !important;
-  display: flex;
-  gap: 12px;
-  padding: 16px;
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .start-focus:hover svg:last-child {
-    transform: translateX(5px);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .exam-digit-enter-active {
-    animation: exam-digit-enter 220ms var(--ease-out) both;
-  }
-  .exam-digit-leave-active {
-    display: none;
-  }
-}
-@keyframes exam-digit-enter {
-  from {
-    transform: translateY(5px);
-    opacity: 0.5;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-.start-focus span {
-  flex: 1;
-  text-align: left;
-}
-.running-clock {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 12px 16px;
-  color: #fff;
-  text-decoration: none;
-}
-.running-clock span {
-  font-size: 14px;
-}
-.running-clock strong {
-  font-size: 24px;
-}
-.focus-actions {
-  display: flex;
-  gap: 8px;
-  padding: 0 12px 12px;
-}
-.focus-actions button {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.focus-actions .btn-primary {
-  border-color: #fff;
-}
-.goal-card {
-  padding: 0 4px;
-}
-.goal-card > div:first-child {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-  line-height: 24px;
-}
-.goal-card span {
-  color: var(--sub);
-}
-.goal-track {
-  height: 8px;
-  background: var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-  margin-top: 8px;
-}
-.goal-track span {
-  display: block;
-  height: 100%;
-  background: var(--primary-grad);
-  border-radius: 8px;
-}
-.today-tasks {
-  padding: 12px !important;
-  margin: 0 !important;
-}
-.today-tasks header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-.today-tasks h2 {
-  font-size: 16px;
-  line-height: 24px;
-  margin: 0;
-}
-.today-tasks header a {
-  display: flex;
-  align-items: center;
-  font-size: 14px;
-  color: var(--sub);
-  text-decoration: none;
-}
-.empty {
-  font-size: 14px;
-  color: var(--sub);
-  margin: 12px 0;
-}
-.task-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  font-size: 14px;
-}
-.task-row input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary);
-}
-.task-row span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.done {
-  text-decoration: line-through;
-  color: var(--sub);
-}
-form {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-form > input {
-  flex: 1;
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 14px;
-  background: var(--bg);
-}
-form .btn {
-  padding: 8px 12px;
-}
-.home-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-.home-shortcuts a {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  text-decoration: none;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
-  padding: 16px 8px;
-  background: var(--glass);
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  border-radius: 20px;
-  box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(22px) saturate(170%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
-}
-.shortcut-ic {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: rgba(79, 70, 229, 0.08);
-  color: var(--primary);
-}
-.home-shortcuts a:nth-child(1) .shortcut-ic {
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
-}
-.home-shortcuts a:nth-child(3) .shortcut-ic {
-  background: rgba(245, 158, 11, 0.12);
-  color: #d97706;
-}
-
-.home-week {
-  padding: 16px !important;
-  margin: 0 !important;
-  border-radius: 20px;
-}
-.home-week header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
-}
-.week-eyebrow {
-  display: block;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 1.5px;
-  color: var(--faint);
-}
-.home-week h2 {
-  margin: 3px 0 0;
-  font-size: 17px;
-  line-height: 24px;
-}
-.home-week header strong {
-  color: var(--primary);
-  font-size: 26px;
-  line-height: 30px;
-}
-.home-week header strong small {
-  display: inline;
-  margin-left: 2px;
-  color: var(--sub);
-  font-size: 10px;
-  letter-spacing: 0;
-  font-weight: 500;
-}
-.home-week-bars {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 7px;
-  margin: 14px 0 12px;
-}
-.home-week-day {
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-.home-week-track {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  width: 100%;
-  height: 60px;
-  border-radius: 8px;
-  background: linear-gradient(180deg, rgba(79, 70, 229, 0.02), rgba(79, 70, 229, 0.065));
-  overflow: hidden;
-}
-.home-week-track i {
-  display: block;
-  width: 100%;
-  border-radius: 7px;
-  background: linear-gradient(180deg, #8b7cf8, #5b4bea);
-}
-.home-week-day small {
-  font-size: 9px;
-  color: var(--faint);
-  white-space: nowrap;
-}
-.home-week footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  font-size: 10px;
-  color: var(--faint);
-}
-.home-week footer strong {
-  color: var(--sub);
-  font-size: 12px;
-}
-.home-week footer a {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--primary);
-  font-size: 10px;
-  text-decoration: none;
-}
-/* ---- v3 今日首页卡片（靛蓝 #4f46e5、渐变、玻璃卡，与 product-v1 视觉一致） ---- */
 .v3-home {
   display: grid;
   gap: 12px;
@@ -1287,8 +785,7 @@ form .btn {
   color: var(--sub);
 }
 .v3-streak {
-  background:
-    linear-gradient(135deg, rgba(79, 70, 229, 0.08), rgba(139, 92, 246, 0.08)), var(--glass);
+  background: linear-gradient(135deg, var(--mint), rgba(139, 92, 246, 0.08)), var(--glass);
 }
 .v3-bio-group h3 {
   font-size: 13px;
@@ -1404,64 +901,5 @@ form .btn {
 .v3-slot-form .btn {
   grid-column: 1 / -1;
 }
-.v3-entries {
-  grid-template-columns: repeat(2, 1fr);
-}
-.v3-entries a:nth-child(1) .shortcut-ic {
-  background: rgba(79, 70, 229, 0.1);
-  color: #4f46e5;
-}
-.v3-entries a:nth-child(2) .shortcut-ic {
-  background: rgba(139, 92, 246, 0.12);
-  color: #8b5cf6;
-}
-@media (max-width: 600px) {
-  .home-greeting {
-    align-items: flex-start;
-  }
-  .home-greeting h1 {
-    font-size: 19px;
-    line-height: 26px;
-  }
-  .exam-strip {
-    padding: 7px 9px;
-    gap: 5px;
-    min-height: 44px;
-    font-size: 13px;
-  }
-  .exam-strip strong {
-    font-size: 22px;
-  }
-  .exam-date {
-    font-size: 11px;
-  }
-  .exam-edit-btn {
-    padding: 6px 8px;
-    font-size: 11px;
-  }
-  .due-review-banner {
-    padding: 10px 11px;
-    font-size: 12px;
-  }
-  .today-overview strong {
-    font-size: 21px;
-  }
-  .today-overview span {
-    font-size: 12px;
-  }
-  .home-layout .start-focus[class] {
-    min-height: 68px !important;
-    font-size: 17px !important;
-  }
-  .home-shortcuts a {
-    font-size: 12px;
-    gap: 5px;
-  }
-  .home-shortcuts svg {
-    width: 17px;
-    height: 17px;
-  }
-}
 </style>
-
 <style scoped src="../assets/styles/home-redesign.css"></style>
