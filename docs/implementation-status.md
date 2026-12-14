@@ -2,20 +2,20 @@
 
 > **2026-12-08 对账说明**：本页正文保留 2026-10 的历史记录，其中的测试计数、登录渠道和“PR #3 未合并”等表述已过时。当前代码基线、CI、已合并 PR、运行验收及外部阻断以仓库根 [README](../README.md)、[PROJECT-STATUS](specification-baseline/management/PROJECT-STATUS.md) 和最新 GitHub CI 为准；各表“已实现待验收”不等于正式验收完成。
 
-2026-12-08 扩展实现：会员/Token 商品、幂等订单、沙箱支付履约、退款审核、财务流水与客服工单已落入 main；随后新增默认人工交易模式、运营联系方式、人工订单待联系→待付款→待审核→确认收款→履约→退款状态机、动态会员套餐字段与后台运营指标。用户端 `/orders`、`/manual-orders`、`/support`、`/activities` 与后台 `/admin/commerce`、`/admin/contacts`、`/admin/manual-orders`、`/admin/marketing`、`/admin/support` 已接入；运行说明见 [commerce-support-operation](commerce-support-operation.md)、[manual-commerce-operation](manual-commerce-operation.md) 与 [marketing-operation](marketing-operation.md)。营销活动支持受控规则、定向资格、幂等领取、会员/Token/优惠券/功能权益发放、预算和业务事件统计。2026-12-09 继续新增定向公告：草稿/发布/撤回、全体/指定用户/会员/新用户人群、首页公告条、消息中心 fanout、按 `Message.notice_id` 统计站内送达与真实已读；运行说明见 [notice-operation](notice-operation.md)。2026-12-09 新增帮助中心：分类与文章草稿/发布/下线、纯文本正文、站内模糊检索、阅读量、一次性用户反馈、客服页入口与后台统计；运行说明见 [help-center-operation](help-center-operation.md)。2026-12-09 新增运营驾驶舱：人工订单/客服/营销/公告/帮助待办、人工实收、跨模块近期动态与真实跳转；运行说明见 [cockpit-operation](cockpit-operation.md)。2026-12-09 新增用户分群：受控规则（会员/注册/活跃/AI/Token/购买/客服/新手引导）、实时成员与预览、软停用、成员列表，并接入公告与营销活动作为 `segment` 人群；运行说明见 [user-segments-operation](user-segments-operation.md)。2026-12-09 新增网站装修：装修草稿、实时预览、发布、历史版本归档与一键回滚，品牌名/导航/首页主视觉/配色/页脚统一生效；运行说明见 [site-appearance-operation](site-appearance-operation.md)。2026-12-09 新增 SSE 实时公告与消息：短期票据、用户级事件流、断线退避重连，首页公告条和消息中心页面打开期间无需刷新；60 秒轮询保留兜底；运行说明见 [realtime-events-operation](realtime-events-operation.md)。2026-12-09 新增在线支付适配器：微信 API v3 Native 下单签名、回调平台公钥验签与 AES-256-GCM 解密、商户/应用号/金额核验、微信查单；支付宝 page pay RSA2 签名、回调与查单响应原文验签、金额核验；`COMMERCE_ONLINE_ENABLED` 默认 false，真实扣费保持关闭；退款审核已接入微信/支付宝退款申请与查询，真实凭证未联调；运行说明见 [payment-operation](payment-operation.md)。真实微信/支付宝因商户凭证未配置保持关闭，sandbox 与适配器单测不等于真实收款验收。2026-12-09 新增折扣券订单结算：营销折扣券支持人工/在线订单抵扣、下单锁定、取消释放、履约核销，订单保存原价/抵扣/折扣代码；运行说明见 [coupon-settlement-operation](coupon-settlement-operation.md)。2026-12-09 新增客服工单图片附件：`attachment_keys` 建单与双方回复、归属校验、用户/后台鉴权展示、客服回图对工单提交者可见，并纳入附件回收引用；运行说明见 [support-attachment-operation](support-attachment-operation.md)。2026-12-09 新增客服满意度评价：结束工单 1–5 星一次性评价、重开清空、后台详情展示与驾驶舱平均分/评价人数/低分数；运行说明见 [support-rating-operation](support-rating-operation.md)。2026-12-09 新增客服工单分配：未分配/我的筛选、管理员回复自动认领、手动改派与解除、可分配客服列表；运行说明见 [support-assignment-operation](support-assignment-operation.md)。2026-12-09 新增帮助文章反馈处置：后台按待处理/已处理/已忽略筛选、备注处置、用户修改后重开、统计与驾驶舱待办；运行说明见 [help-feedback-operation](help-feedback-operation.md)。2026-12-09 新增帮助反馈评语/文章/用户搜索与分页；2026-12-09 新增折扣券锁超时释放与折扣券用户端展示，运行说明见 [coupon-settlement-operation](coupon-settlement-operation.md)；2026-12-09 新增客服首次响应与解决时长（公开回复计时、驾驶舱均值与未响应数），运行说明见 [support-response-operation](support-response-operation.md)；后端全量 541 passed / 1 skipped；本地 Chromium 已完成人工购买→待付款→凭证→管理员确认→履约→客服联系方式闭环。
+2026-12-08 扩展实现：会员/Token 商品、幂等订单、沙箱支付履约、退款审核、财务流水与客服工单已落入 main；随后新增默认人工交易模式、运营联系方式、人工订单待联系→待付款→待审核→确认收款→履约→退款状态机、动态会员套餐字段与后台运营指标。用户端 `/orders`、`/manual-orders`、`/support`、`/activities` 与后台 `/admin/commerce`、`/admin/contacts`、`/admin/manual-orders`、`/admin/marketing`、`/admin/support` 已接入；运行说明见 [commerce-support-operation](operations/commerce-support-operation.md)、[manual-commerce-operation](operations/manual-commerce-operation.md) 与 [marketing-operation](operations/marketing-operation.md)。营销活动支持受控规则、定向资格、幂等领取、会员/Token/优惠券/功能权益发放、预算和业务事件统计。2026-12-09 继续新增定向公告：草稿/发布/撤回、全体/指定用户/会员/新用户人群、首页公告条、消息中心 fanout、按 `Message.notice_id` 统计站内送达与真实已读；运行说明见 [notice-operation](operations/notice-operation.md)。2026-12-09 新增帮助中心：分类与文章草稿/发布/下线、纯文本正文、站内模糊检索、阅读量、一次性用户反馈、客服页入口与后台统计；运行说明见 [help-center-operation](operations/help-center-operation.md)。2026-12-09 新增运营驾驶舱：人工订单/客服/营销/公告/帮助待办、人工实收、跨模块近期动态与真实跳转；运行说明见 [cockpit-operation](operations/cockpit-operation.md)。2026-12-09 新增用户分群：受控规则（会员/注册/活跃/AI/Token/购买/客服/新手引导）、实时成员与预览、软停用、成员列表，并接入公告与营销活动作为 `segment` 人群；运行说明见 [user-segments-operation](operations/user-segments-operation.md)。2026-12-09 新增网站装修：装修草稿、实时预览、发布、历史版本归档与一键回滚，品牌名/导航/首页主视觉/配色/页脚统一生效；运行说明见 [site-appearance-operation](operations/site-appearance-operation.md)。2026-12-09 新增 SSE 实时公告与消息：短期票据、用户级事件流、断线退避重连，首页公告条和消息中心页面打开期间无需刷新；60 秒轮询保留兜底；运行说明见 [realtime-events-operation](operations/realtime-events-operation.md)。2026-12-09 新增在线支付适配器：微信 API v3 Native 下单签名、回调平台公钥验签与 AES-256-GCM 解密、商户/应用号/金额核验、微信查单；支付宝 page pay RSA2 签名、回调与查单响应原文验签、金额核验；`COMMERCE_ONLINE_ENABLED` 默认 false，真实扣费保持关闭；退款审核已接入微信/支付宝退款申请与查询，真实凭证未联调；运行说明见 [payment-operation](operations/payment-operation.md)。真实微信/支付宝因商户凭证未配置保持关闭，sandbox 与适配器单测不等于真实收款验收。2026-12-09 新增折扣券订单结算：营销折扣券支持人工/在线订单抵扣、下单锁定、取消释放、履约核销，订单保存原价/抵扣/折扣代码；运行说明见 [coupon-settlement-operation](operations/coupon-settlement-operation.md)。2026-12-09 新增客服工单图片附件：`attachment_keys` 建单与双方回复、归属校验、用户/后台鉴权展示、客服回图对工单提交者可见，并纳入附件回收引用；运行说明见 [support-attachment-operation](operations/support-attachment-operation.md)。2026-12-09 新增客服满意度评价：结束工单 1–5 星一次性评价、重开清空、后台详情展示与驾驶舱平均分/评价人数/低分数；运行说明见 [support-rating-operation](operations/support-rating-operation.md)。2026-12-09 新增客服工单分配：未分配/我的筛选、管理员回复自动认领、手动改派与解除、可分配客服列表；运行说明见 [support-assignment-operation](operations/support-assignment-operation.md)。2026-12-09 新增帮助文章反馈处置：后台按待处理/已处理/已忽略筛选、备注处置、用户修改后重开、统计与驾驶舱待办；运行说明见 [help-feedback-operation](operations/help-feedback-operation.md)。2026-12-09 新增帮助反馈评语/文章/用户搜索与分页；2026-12-09 新增折扣券锁超时释放与折扣券用户端展示，运行说明见 [coupon-settlement-operation](operations/coupon-settlement-operation.md)；2026-12-09 新增客服首次响应与解决时长（公开回复计时、驾驶舱均值与未响应数），运行说明见 [support-response-operation](operations/support-response-operation.md)；后端全量 541 passed / 1 skipped；本地 Chromium 已完成人工购买→待付款→凭证→管理员确认→履约→客服联系方式闭环。
 2026-12-09 功能补齐：F-48 本人摘要改为“今日优先、逾期按最早、20 条待办 + 6 条完成、UTF-8 字节预算与 omitted 明细”；帮助中心增加 Markdown/运营配图、文章不可变版本与回滚、反馈批量处置/CSV 导出/处理历史；客服增加 `SUPPORT_AUTO_DISPATCH` 负载最少自动派单、低分自动高优先级与待回访、个人绩效报表（分配/未结束/解决/首响/解决时长/评分/低分/公开回复/活跃天数）与后台报表 UI；公告 popup 已接入 `NoticePopup`，force 强提醒只能查看详情，关闭上报已读并按用户+公告+版本防重复弹。后端全量 `545 passed / 1 skipped`，前端全量 `758 passed / 1 skipped`（含新增公告 popup 与后台客服/帮助组件用例），前端构建通过。SMTP 凭证在现网运行服务器、部署时迁移/更换；微信/支付宝等支付凭证仍未提供；阿里云尚未部署。
 
 2026-12-09 13456 继续开发：①音视频房新增 25 人 LiveKit SFU 模式（令牌签发、容量/VIP/成员校验、`RoomSfuMedia` 客户端、房间管理切换、部署配置样例；LiveKit 尚未部署）；③④⑤⑥ 帮助中心与公告支持可视化富文本（共享 `bleach` 白名单、`content_format=html`、contenteditable 编辑器、帮助/公告后台与用户端渲染），客服新增上下班打卡 `support_shifts`、报表工时与可配置首响/解决 SLA，帮助文章/反馈接入 SQLite FTS5 `trigram` 全文索引（短词回退模糊匹配）。迁移 `e3f4a5b6c7d8`，新增 `test_13456_features.py` 与富文本/房间模式前端用例；真实 LiveKit、真实设备音视频与 25 人压力仍未验收。后端全量 `552 passed / 1 skipped`，前端全量 `761 passed / 1 skipped`，生产构建通过。
 
-2026-12-09 新增阿里云部署资产：`deploy/aliyun/` 改为 commit+镜像 digest 发布、`YANSHI_CONFIRM_DEPLOY=YES` 人工闸门、生产配置预检、迁移前备份、运行时登录与支付模式核验；新增宿主 Nginx 安全头、备份 systemd 定时器和发布就绪清单。实际阿里云 ECS 发布、ACR 推送、DNS/证书切换均未执行，仍等待全部开发完成且用户确认。详见 [release-readiness-2026-12-09](release-readiness-2026-12-09.md)。
+2026-12-09 新增阿里云部署资产：`deploy/aliyun/` 改为 commit+镜像 digest 发布、`YANSHI_CONFIRM_DEPLOY=YES` 人工闸门、生产配置预检、迁移前备份、运行时登录与支付模式核验；新增宿主 Nginx 安全头、备份 systemd 定时器和发布就绪清单。实际阿里云 ECS 发布、ACR 推送、DNS/证书切换均未执行，仍等待全部开发完成且用户确认。详见 [release-readiness-2026-12-09](operations/release-readiness-2026-12-09.md)。
 
-2026-10-29学习流程整改：[14组诊断问题的修复、当前规则与验证记录](student-workflow-repair-2026-10-29.md)。新增独立共学与跨页计时、AI截断/摘要/科目/预览修正、公式、复习防连点和午夜节点。当前公开登录为 QQ 邮箱验证码、密码登录和 QQ 邮箱注册；第三方/手机号渠道代码保留但默认关闭。旧版本的渠道描述与测试计数不作为当前验收依据。浏览器连接未完成，真实设备仍未标通过。
+2026-10-29学习流程整改：[14组诊断问题的修复、当前规则与验证记录](history/student-workflow-repair-2026-10-29.md)。新增独立共学与跨页计时、AI截断/摘要/科目/预览修正、公式、复习防连点和午夜节点。当前公开登录为 QQ 邮箱验证码、密码登录和 QQ 邮箱注册；第三方/手机号渠道代码保留但默认关闭。旧版本的渠道描述与测试计数不作为当前验收依据。浏览器连接未完成，真实设备仍未标通过。
 
-2026-10-29再次复查：[连续操作与异常场景报告](deep-review-2026-10-29.md)记录6类明确复现并修复的问题，包含主计时失权绕过、留言回滚丢新消息、AI切换模型/配置错误、流式中断历史丢失和多行输入。测试通过不等于真实手机/电脑端已无其他问题。
+2026-10-29再次复查：[连续操作与异常场景报告](history/deep-review-2026-10-29.md)记录6类明确复现并修复的问题，包含主计时失权绕过、留言回滚丢新消息、AI切换模型/配置错误、流式中断历史丢失和多行输入。测试通过不等于真实手机/电脑端已无其他问题。
 
-2026-10-29内测更新：仅支持账号密码登录，邮箱验证码/短信/第三方登录和自助注册均由后端拦截；管理员创建账号、邮箱找回密码保留。后端195项、前端263项通过，AI草稿/模型目录竞态修复；逐功能证据见[本轮检查报告](functional-qa-2026-10-29.md)。下文较早的登录渠道与测试计数为历史记录，以本报告为准。
+2026-10-29内测更新：仅支持账号密码登录，邮箱验证码/短信/第三方登录和自助注册均由后端拦截；管理员创建账号、邮箱找回密码保留。后端195项、前端263项通过，AI草稿/模型目录竞态修复；逐功能证据见[本轮检查报告](history/functional-qa-2026-10-29.md)。下文较早的登录渠道与测试计数为历史记录，以本报告为准。
 
-更新：2026-10-28。依据[当前规则](design-2026-10-25/PRD-当前规则.md)，按模块记录，不按开发批次划分范围。代码在PR #3，未合并到main。本轮[同步、梦校与电脑端修复](desktop-sync-repair-2026-10-28.md)已完成自动回归，真实视觉/设备验收仍单独记录。
+更新：2026-10-28。依据[当前规则](design-2026-10-25/PRD-当前规则.md)，按模块记录，不按开发批次划分范围。代码在PR #3，未合并到main。本轮[同步、梦校与电脑端修复](history/desktop-sync-repair-2026-10-28.md)已完成自动回归，真实视觉/设备验收仍单独记录。
 
 | 模块/项目 | 状态 | 当前证据与待验条件 |
 |---|---|---|
@@ -43,10 +43,10 @@
 | 设置同步与私人弹幕 | 已实现待验收 | bulletText 严格字段接齐、80字边界、混合批次与旧队列恢复；私人文字不进入小组共享或公共投稿 |
 | 梦校目录账号生命周期 | 已实现待验收 | 账号数据库与加载代次隔离；统一目录刷新、迟到请求保护和离线重试 |
 | 电脑响应式工作台 | 已实现待实机验收 | 侧栏与多页分区、AI历史侧区、后台成员表格/搜索/分页；7种宽度规则测试通过，非像素/触控验收 |
-| 登录入口响应式与流程 | 已实现待实机验收 | 最新为Q版像素小屋：原创插画、像素窗口/按压按钮，电脑双栏/手机紧凑场景；原协议/重置确认/防重保留，插画失败不影响登录，10种宽度规则回归通过，见[说明](pixel-login-2026-10-28.md) |
-| 登录准入与注册开关 | 已实现待实机验收 | 默认所有业务路由要求登录，退出后移除业务视图；关闭注册时隐藏入口且有效邀请码不可绕过。明确失效身份清除，已有账号网络故障下可用本人离线数据；见[入口修正](brand-opening-and-admission-2026-10-28.md) |
+| 登录入口响应式与流程 | 已实现待实机验收 | 最新为Q版像素小屋：原创插画、像素窗口/按压按钮，电脑双栏/手机紧凑场景；原协议/重置确认/防重保留，插画失败不影响登录，10种宽度规则回归通过，见[说明](history/pixel-login-2026-10-28.md) |
+| 登录准入与注册开关 | 已实现待实机验收 | 默认所有业务路由要求登录，退出后移除业务视图；关闭注册时隐藏入口且有效邀请码不可绕过。明确失效身份清除，已有账号网络故障下可用本人离线数据；见[入口修正](history/brand-opening-and-admission-2026-10-28.md) |
 | 自适应品牌开场 | 已实现待实机验收 | 新图形Logo、酒红暖金、稀疏浮尘、三层光圈/逐字文案、3.8秒交叉淡出；一次访问一次、跳过、键盘、减少动态效果及清理回归通过。10种视口媒体规则不代替真实视觉验收 |
-| AI阅读空间视觉 | 已实现待实机验收 | 四态光谱/磨砂/文章式回答/新文字淡入，深浅和系统主题；软键盘可见高度及组合回车回归；独立单文件含模拟生成，不接账号/模型。2026-10-28 复核补：390 场景条换行、空态“看动效演示”文字入口、aria-live/aria-busy；390/390×560/960/1440 实机截图见[图库](screenshots/ai-reading-20261028/index.html)，125%/软键盘/触控仍待。见[说明](neural-ai-and-brand-2026-10-28.md) |
+| AI阅读空间视觉 | 已实现待实机验收 | 四态光谱/磨砂/文章式回答/新文字淡入，深浅和系统主题；软键盘可见高度及组合回车回归；独立单文件含模拟生成，不接账号/模型。2026-10-28 复核补：390 场景条换行、空态“看动效演示”文字入口、aria-live/aria-busy；390/390×560/960/1440 实机截图见[图库](screenshots/ai-reading-20261028/index.html)，125%/软键盘/触控仍待。见[说明](history/neural-ai-and-brand-2026-10-28.md) |
 | 小组记录增量刷新 | 已实现待验收 | 初次快照+服务端变更游标，新增/更新/删除、分页补拉、换号/隐私/失权清空；不缓存到本人学习库 |
 
 ## 自动与环境证据
@@ -61,11 +61,11 @@
 
 ## 自查修正
 
-隐私说明、本人AI历史访问、资料备注与审核关系、默认考试配置、AI已完成任务排序/截断及复制标签页在场标识已修正。问题与复现证据见[本轮自查](self-audit-2026-10-26.md)，最新完整结果以对应提交CI为准。
+隐私说明、本人AI历史访问、资料备注与审核关系、默认考试配置、AI已完成任务排序/截断及复制标签页在场标识已修正。问题与复现证据见[本轮自查](history/self-audit-2026-10-26.md)，最新完整结果以对应提交CI为准。
 
 ## 后台统计与清理
 
-概览席位统计所有未解散房间的成员关系（人次），在线统计当前有效成员的90秒心跳并按账号去重，继续按小组与隐私权限过滤。首房容量字段和45秒死逻辑已删除；不再保留无引用的内存TransientStore。独立入组邀请/审批已接线，见[当前合同](group-admission-design.md)；VIP码注册的自动入组/默认房间耦合已移除，已有成员保留。
+概览席位统计所有未解散房间的成员关系（人次），在线统计当前有效成员的90秒心跳并按账号去重，继续按小组与隐私权限过滤。首房容量字段和45秒死逻辑已删除；不再保留无引用的内存TransientStore。独立入组邀请/审批已接线，见[当前合同](product/group-admission-design.md)；VIP码注册的自动入组/默认房间耦合已移除，已有成员保留。
 
 ## 计时校验与准入闭环修复
 
@@ -75,8 +75,8 @@
 - AI严格本人BYOK；历史/本人Key删除入口保留。AI导入确认弹窗说明一组确认、撤销不可重导。摘要统一当前全部逾期，并说明被冲突排除的计时。
 - 迁移b1d3f5a7c9e1：隔离副本42张原表保留，原始学习body不改写；会增加计时投影通知所需revision/change，已通过外键及模型一致性检查。
 - 当前本地完整后端167项及前端115项/31文件、构建通过，后续提交以CI为准。生产MySQL/多进程、手机/多设备以及真实邮件/模型仍待验收。
-- 原[Issue #4](https://github.com/2667598938/yanshi/issues/4)四项已按“继续完成剩余所有开发”恢复并实现；规则和游标协议见[补全说明](group-incremental-and-atmosphere.md)。开发完成不代表生产配置和实机验收已通过。
+- 原[Issue #4](https://github.com/2667598938/yanshi/issues/4)四项已按“继续完成剩余所有开发”恢复并实现；规则和游标协议见[补全说明](product/group-incremental-and-atmosphere.md)。开发完成不代表生产配置和实机验收已通过。
 
 ## 全局审查修复
 
-最新[全局审查记录](global-audit-2026-10-26.md)逐项说明G01–G11：换号本地操作隔离、审核图片、完整资料检索、任务日期与统计、节点冲突保护、AI会话竞争和导入回调、参数路由与房间生命周期。实际浏览器连接不可用，手机/生产验证不标为完成。
+最新[全局审查记录](history/global-audit-2026-10-26.md)逐项说明G01–G11：换号本地操作隔离、审核图片、完整资料检索、任务日期与统计、节点冲突保护、AI会话竞争和导入回调、参数路由与房间生命周期。实际浏览器连接不可用，手机/生产验证不标为完成。

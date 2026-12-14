@@ -115,6 +115,6 @@
 - **商业化**：`commerce_products`、`commerce_orders`、`commerce_payments`、`commerce_payment_events`、`commerce_refunds`、`commerce_ledger` 六张表；会员/Token 商品、幂等订单、沙箱支付、同一支付只履约一次、会员/Token 发放、退款审核、财务汇总。真实微信/支付宝仍因商户凭证与适配器联调未完成保持关闭。
 - **客服工单**：`support_tickets`、`support_messages`；用户提交/查看/补充，后台回复、内部备注、状态与优先级流转、附件归属校验、公开回复站内通知。
 - **前端入口**：会员页购买入口、`/orders` 订单中心、`/support` 客服中心、`/admin/commerce` 与 `/admin/support` 后台页面。
-- 运行说明：`docs/commerce-support-operation.md`。
+- 运行说明：`docs/operations/commerce-support-operation.md`。
 
 验证状态：新增后端定向测试 6 项通过；后端全量 `489 passed, 1 skipped`；空库迁移通过；前端生产构建通过；本地 Chromium 完成会员购买→沙箱支付→履约→客服工单→后台查看的浏览器闭环（`evidence/20261208-commerce-support-browser/`）。真实支付、真实退款、真实商户账单和独立审计仍未完成，不能计入正式验收通过。

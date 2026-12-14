@@ -39,5 +39,5 @@
 - 手机端场景条改为换行：390px 下 `scrollWidth` 从 481 降为 390，五个场景全部可见；960px 工作区同样不溢出。
 - 空态“看动效演示”文字入口上移到建议问题之前，仍只打开 `/previews/ai-neural.html`，不伪造真实回答。
 - AI 导航的图标按钮补 `aria-label`；回答区补 `aria-live="polite"` 与 `aria-busy`；长回答只给最后 60 个新字符加淡入，降低长文本 DOM 成本。
-- Chrome + Playwright 实机复核 390、390×560、960、1440 四个视口，截图见 [ai-reading-20261028](screenshots/ai-reading-20261028/index.html)。125% 缩放、真实软键盘、触控目标与低端机帧率仍需实机验收。
+- Chrome + Playwright 实机复核 390、390×560、960、1440 四个视口，截图见 [ai-reading-20261028](../screenshots/ai-reading-20261028/index.html)。125% 缩放、真实软键盘、触控目标与低端机帧率仍需实机验收。
 - PR #3 的 GitHub Actions「前端构建」「后端测试」均为 success；本地最终前端 258 项/51 文件、后端 190 项通过，生产构建通过。
