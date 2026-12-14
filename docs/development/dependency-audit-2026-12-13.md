@@ -2,6 +2,8 @@
 
 [开发导航](README.md) · [接入顺序](next.md) · [CI 配置](../../.github/workflows/ci.yml) · [离线检查器](../../tools/check_dependency_audit.py)
 
+> 2026-12-14 新增的 #239–#241 见[三项依赖候选接入对照](replay-dependencies-2026-12-14/README.md)。其中 #241 只改直接声明，CI 与容器仍安装旧锁，绿色结果没有覆盖所提议的新后端版本；#240 是路由器主版本升级并与 #237/#238 的前端锁冲突。
+
 **前端 CI 通过时仍有 5 项中等风险。** 下表五次前端审计都使用 Node 22.23.5、npm 10.9.9 和 `--audit-level=high`。本次核对发现，五份报告的严重程度、涉及路径和公告编号一致。后端五次 `pip-audit` 均输出 `No known vulnerabilities found`。#230 随后的 [pytest 日志测试失败](integration-2026-12-12.md#230-日志测试顺序)，后端作业整体未通过。
 
 ## 从作业找到对应代码
