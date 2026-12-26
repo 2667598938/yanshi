@@ -2,9 +2,11 @@
 
 ## 当前任务
 
-接手 [PR #244](https://github.com/2667598938/yanshi/pull/244)，分支 `refactor/yanshi-modules-20261226`，单执行者 `RELEASE-CHECK-20261226`。规范 `0e45e53738a219c49726c89f35d9193d4c517bb7`，最新实现 `f78983241fb8b2ee43461cb958220a5f3691ff41`，代码父提交 `55cc5828cd7df1e01c5ac35ae37197bb010a55dc`。交接提交另行提交，以远端最新 PR 头为待验收对象。未合并或发布。按[首批正式版范围与风险](../../development/backend-readiness.md)继续，只改后端、测试和交接文档。下方涉及前端修改的步骤待解冻。
+接手 [PR #244](https://github.com/2667598938/yanshi/pull/244)，分支 `refactor/yanshi-modules-20261226`，单执行者 `RELEASE-CHECK-20261226`。规范 `0e45e53738a219c49726c89f35d9193d4c517bb7`，最新实现 `9b580b66e40ab9c87c844c2b944f5432d4b9445c`，代码父提交 `9ea39d60f30334ae6e5b23671a9c2300fe2d8da6`。交接提交另行提交，以远端最新 PR 头为待验收对象。未合并或发布。按[首批正式版范围与风险](../../development/backend-readiness.md)继续，只改后端、测试和交接文档。下方涉及前端修改的步骤待解冻。
 
 ### 本轮交接
+
+- **换机同步与计时批量读取 T19-READ、核心流程备份恢复** `9b580b66e40ab9c87c844c2b944f5432d4b9445c`，父提交 `9ea39d60f30334ae6e5b23671a9c2300fe2d8da6`。1000 条会话下全量、增量首页、冲突查询为 3/4/2 次。42 项定向、1 项连续恢复、2 项 PostgreSQL 专项通过。8 次并发只写所选 2 项，恢复后重试不重复。前一实现的现有客户端 186 个视口路由组合通过。最终 614 条回归与工作流见 PR 最新头。未合并或发布。
 
 - **离线错题重发冲突 T20-REVIEW** `f78983241fb8b2ee43461cb958220a5f3691ff41`，父提交 `55cc5828cd7df1e01c5ac35ae37197bb010a55dc`。换设备重发分叉历史，保留拒绝原因并提供可单独挂起的本人记录。41 项定向、PostgreSQL 2 项、33 项仓库检查通过。现有 Chromium 学习链及双账号交接通过。重复选本机仍不会覆盖云端作答，真实设备待联调。
 
@@ -25,9 +27,23 @@
 
 
 
-**接续** 核对换机拉取与计时冲突的历史查询增长。1000 条专注记录实测两条读取路径各 1002 次查询。按最终候选核验回归、CI 与独立审查，保持前端暂停。
+**接续** 先查 PR #244 头和 4 条工作流，再按 backend-readiness.md 复核 A02 换号待发队列、A04 V4/V5 旧备份隐私、A15 订单凭证跨账号和模考关联后补传冲突。前端保持暂停。生产元数据 403、真实渠道及独立审查未解除，不合并或部署。
 
 ### 恢复与验收顺序
+
+接手时按以下命令只读核对，确认工作树干净、远端包含本次实现，且与 PR 来源和头部一致后才快进。实现、交接、独立审查与发布各自记录。不要套用下方旧版本的实测数量或“未配置”结论。
+
+```bash
+git status -sb
+git fetch origin
+git log -6 --oneline
+git rev-list --left-right --count HEAD...origin/refactor/yanshi-modules-20261226
+git merge-base --is-ancestor 9b580b66e40ab9c87c844c2b944f5432d4b9445c origin/refactor/yanshi-modules-20261226
+gh pr view 244 --json state,headRefName,headRefOid,baseRefName,reviews
+gh pr checks 244
+```
+
+后端优先执行 `cd server && python -m pytest -q app/tests/test_sync_cursor.py app/tests/test_spaced_review.py app/tests/test_integrity_workflows.py app/tests/test_study_recovery.py`。PostgreSQL 专项每次准备全新合成库，复用配额库会留下同邮箱测试行。前端兼容验证在临时导出副本执行。
 
 1. 先读 `AGENTS.md`、[中央队列](FOUR-CODEX-QUEUE.json)和[交接台账](HANDOFF-REGISTER.json)。先检查 `git status -sb`，再执行 `git fetch origin refactor/yanshi-modules-20261226`，确认 PR 最新头包含上述实现提交。已有工作区只做快进同步，禁止覆盖其他修改。查看最新 CI 失败日志，优先修复启动、迁移、功能回归和安全审计问题。
 2. 按 `CONTRIBUTING.md` 配置隔离环境。使用 Node 22，运行 `cd web && npm ci && npm test && npm run build && npm audit`。使用 Python 3.12 和全新测试库，在 `server` 执行 `python -m pip install --require-hashes -r requirements.lock`、`python -m pip check`、`python -m alembic upgrade head`、`python -m alembic check`、`python -m pytest -q`。用独立审计环境执行 `python -m pip_audit -r requirements.lock`。本次将 Pillow 改为 pyvips 和 pyvips-binary，重点检查 Linux 镜像加载、WebP、透明图、头像裁剪、附件访问和 AI 图片读取。禁止跳过审计。
