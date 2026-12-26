@@ -15,6 +15,7 @@ from app.models.v3 import (
 )
 from app.modules.study.routes.study_records import _owned
 from app.modules.study.services import repetition
+from app.modules.study.services.assessment import assessment, mock_minutes
 from app.modules.study.services.records import record_type
 from app.modules.sync.services.sync import execute_commands
 from app.serializers import iso
@@ -99,6 +100,7 @@ class PaperInput(BaseModel):
     attempt: int = Field(default=1, ge=1, le=2147483647)
     total_score: int | None = Field(default=None, ge=1, le=1000)
     elapsed_min: int | None = Field(default=None, ge=1, le=1440)
+    mock_session_id: str | None = Field(default=None, min_length=1, max_length=500)
     weak_point: str | None = Field(default=None, min_length=1, max_length=100)
     error_reason: Literal["calc", "concept", "review", "method", "careless", "other"] | None = None
 
@@ -117,6 +119,7 @@ def _paper_payload(row):
         "score": row.score,
         "total_score": row.total_score,
         "elapsed_min": row.elapsed_min,
+        "mock_session_id": row.mock_session_id,
         "weak_point": row.weak_point,
         "error_reason": row.error_reason,
         "attempt": row.attempt,
@@ -159,7 +162,10 @@ def create_paper(body: PaperInput, user=Depends(get_current_user), db=Depends(ge
         )
         if dup is not None:
             raise ApiError(409, 40902, "该年份该科目该刷次已有得分，请先删除再记")
-        row = PaperScore(user_id=user.id, **body.model_dump())
+        values = body.model_dump()
+        if body.mock_session_id:
+            values["elapsed_min"] = mock_minutes(db, user.id, body)
+        row = PaperScore(user_id=user.id, **values)
         db.add(row)
         db.flush()
         db.commit()
@@ -230,3 +236,17 @@ def review_mistake(body: ReviewAnswer, user=Depends(get_current_user), db=Depend
     command = {"operationId": "review:" + body.operation_id, "review": body.model_dump()}
     result = execute_commands(db, user.id, command, build_changes=build_changes)
     return ok(result["changed"][0])
+
+
+@router.get("/study-analysis")
+def study_analysis(
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    report, _, _ = assessment(db, user, repetition.now_ms())
+    for key in ("scores", "weak_points"):
+        report[key + "_total"] = len(report[key])
+        report[key] = report[key][offset : offset + limit]
+    return ok(report)

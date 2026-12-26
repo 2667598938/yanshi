@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -47,6 +48,7 @@ class PaperScore(Base):
             "attempt",
             name="uq_v3_paper_scores_user_year_subject_attempt",
         ),
+        Index("uq_v3_paper_mock_session", "user_id", "mock_session_id", unique=True),
     )
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
@@ -54,6 +56,7 @@ class PaperScore(Base):
     subject = Column(String(100), nullable=False)
     score = Column(Float, nullable=False)
     total_score = Column(Integer)
+    mock_session_id = Column(String(500))
     elapsed_min = Column(Integer)
     weak_point = Column(String(100))
     error_reason = Column(String(16))

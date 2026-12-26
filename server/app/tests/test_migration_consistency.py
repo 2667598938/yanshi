@@ -187,6 +187,14 @@ def test_paper_history_survives_upgrade_and_protects_feedback(tmp_path, monkeypa
             assert db.execute(
                 text("SELECT score,total_score,weak_point FROM v3_paper_scores")
             ).one() == (120.5, None, None)
+        with engine.begin() as db:
+            assert db.scalar(text("SELECT mock_session_id FROM v3_paper_scores")) is None
+            db.execute(text("UPDATE v3_paper_scores SET mock_session_id='session'"))
+        with pytest.raises(RuntimeError, match="Mock link exists"):
+            command.downgrade(config, "d14e9c238af6")
+        with engine.begin() as db:
+            assert db.scalar(text("SELECT mock_session_id FROM v3_paper_scores")) == "session"
+            db.execute(text("UPDATE v3_paper_scores SET mock_session_id=NULL"))
         command.downgrade(config, "adc0e2b6d419")
         command.upgrade(config, "head")
         with engine.begin() as db:

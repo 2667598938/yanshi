@@ -9,19 +9,10 @@ from app.models import LearningRecord, RoomPresence
 from app.modules.account.services.session_records import display_record
 from app.modules.rooms.services.presence import active_devices, primary
 from app.modules.study.services.records import record_type, task_day
+from app.modules.study.services.records import subject_catalog as subject_catalog
 from app.time import utcnow
 
 CN = timezone(timedelta(hours=8))
-DEFAULT_SUBJECTS = {
-    "math": "数学",
-    "cs408": "408",
-    "english": "英语",
-    "politics": "政治",
-    "algo": "算法刷题",
-    "project": "项目开发",
-    "recite": "八股背诵",
-    "other": "其他",
-}
 
 
 def bounded_int(value, upper):
@@ -29,28 +20,6 @@ def bounded_int(value, upper):
         return max(0, min(upper, int(value or 0)))
     except (TypeError, ValueError, OverflowError):
         return 0
-
-
-def subject_catalog(db, user_id):
-    rows = db.scalars(
-        select(LearningRecord).where(
-            LearningRecord.user_id == user_id,
-            LearningRecord.deleted == 0,
-            record_type(db) == "subject",
-        )
-    ).all()
-    subjects = [json.loads(row.body) for row in rows]
-    # Legacy unsynced clients use built-ins; a synced catalog is authoritative.
-    if not subjects:
-        return [{"id": key, "name": name} for key, name in DEFAULT_SUBJECTS.items()]
-    result = [
-        {"id": str(s["id"]), "name": str(s.get("name", ""))[:40]}
-        for s in subjects
-        if not s.get("archived")
-    ]
-    if not any(s["id"] == "other" for s in result):
-        result.append({"id": "other", "name": "其他"})
-    return sorted(result, key=lambda s: s["id"])
 
 
 def account_context(db, user_id, budget=6000, scene="review"):
@@ -64,9 +33,7 @@ def account_context(db, user_id, budget=6000, scene="review"):
         select(LearningRecord).where(
             LearningRecord.user_id == user_id,
             LearningRecord.deleted == 0,
-            record_type(db).in_(
-                ["task", "session", "mistake", "timeNode"]
-            ),
+            record_type(db).in_(["task", "session", "mistake", "timeNode"]),
         )
     ).all()
     for row in rows:
