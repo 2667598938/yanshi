@@ -54,6 +54,7 @@ def get_current_user(request: Request, db=Depends(get_db)):
 
     require_active_session(request, db, data)
     request.state.actor_id = user.id
+    request.state.session_id = data["sid"]
     return user
 
 

@@ -74,7 +74,17 @@ async def lifespan(app: FastAPI):
             await job
 
 
+def _omit_access_query(record: logging.LogRecord) -> bool:
+    # Uvicorn's access formatter uses (address, method, path, protocol, status).
+    # EventSource tickets and login redirects must never appear in the logged path.
+    args = record.args
+    if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+        record.args = (*args[:2], args[2].partition("?")[0], *args[3:])
+    return True
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
+    logging.getLogger("uvicorn.access").addFilter(_omit_access_query)
     settings = settings or Settings()
     ai_key.validate_production_secret(settings)
     engine, sessions = make_database(settings.database_url)

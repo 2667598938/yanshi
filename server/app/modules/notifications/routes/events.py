@@ -3,16 +3,19 @@
 import asyncio
 import json
 import secrets
+import time
 from datetime import timedelta
 
 import jwt
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.deps import decode, get_current_user
 from app.errors import ApiError, ok
 from app.models import Message, Notice, User
+from app.modules.account.services.session_security import require_active_session
 from app.time import utcnow
 
 router = APIRouter(prefix="/api/v1/events", tags=["events"])
@@ -25,6 +28,7 @@ def _ticket(request, user):
         "sub": str(user.id),
         "ver": user.token_version,
         "kind": "events",
+        "sid": request.state.session_id,
         "jti": secrets.token_hex(16),
         "iat": now,
         "exp": now + timedelta(seconds=60),
@@ -48,50 +52,54 @@ def _notice_revision(db):
     )
 
 
+def _require_recipient(request, db, data):
+    user = db.get(User, int(data["sub"]))
+    if not user or user.token_version != data["ver"] or user.status in ("banned", "deleted"):
+        raise ApiError(401, 40101, "实时连接票据无效")
+    require_active_session(request, db, data)
+    return user.id
+
+
 @router.get("/stream")
-async def stream(request: Request, ticket: str):
+async def stream(request: Request, ticket: str = ""):
     data = decode(request, ticket, "events")
     factory = request.app.state.session_factory
     with factory() as db:
-        user = db.get(User, int(data["sub"]))
-        if (
-            not user
-            or user.token_version != data.get("ver")
-            or user.status in ("banned", "deleted")
-        ):
-            raise ApiError(401, 40101, "实时连接票据无效")
+        user_id = _require_recipient(request, db, data)
         last_message_id = (
-            db.scalar(select(func.max(Message.id)).where(Message.user_id == user.id)) or 0
+            db.scalar(select(func.max(Message.id)).where(Message.user_id == user_id)) or 0
         )
         last_notice_revision = _notice_revision(db)
         unread = db.scalar(
             select(func.count(Message.id)).where(
-                Message.user_id == user.id, Message.is_read.is_(False)
+                Message.user_id == user_id, Message.is_read.is_(False)
             )
         )
-        user_id = user.id
+
+    # End normally so EventSource obtains a fresh ticket via the existing retry path.
+    end_at = time.monotonic() + request.app.state.settings.access_seconds
 
     async def events():
         sent_message = int(last_message_id)
         sent_notice_revision = last_notice_revision
         ticks = 0
         yield "retry: 4000\n\n"
+        try:
+            with factory() as db:
+                _require_recipient(request, db, data)
+        except ApiError as exc:
+            if exc.status != 401:
+                raise
+            yield 'event: expired\ndata: {"reason": "session"}\n\n'
+            return
         yield f"event: ready\ndata: {json.dumps({'unread': int(unread or 0)}, ensure_ascii=False)}\n\n"
         while True:
             if await request.is_disconnected():
                 break
             await asyncio.sleep(2)
+            if time.monotonic() >= end_at:
+                return
             ticks += 1
-            if ticks % 30 == 0:
-                with factory() as db:
-                    current = db.get(User, user_id)
-                    if (
-                        not current
-                        or current.token_version != data.get("ver")
-                        or current.status in ("banned", "deleted")
-                    ):
-                        yield 'event: expired\ndata: {"reason": "session"}\n\n'
-                        break
             try:
                 with factory() as db:
                     rows = db.scalars(
@@ -100,8 +108,13 @@ async def stream(request: Request, ticket: str):
                         .order_by(Message.id.asc())
                         .limit(20)
                     ).all()
+                    notice_revision = _notice_revision(db)
+                    # Check each outgoing batch, and once a minute while idle.
+                    # Do not retain a DB connection across a slow client's reads.
+                    if rows or notice_revision != sent_notice_revision or ticks % 30 == 0:
+                        _require_recipient(request, db, data)
+                    frames = []
                     for row in rows:
-                        sent_message = max(sent_message, row.id)
                         payload = {
                             "id": row.id,
                             "title": row.title,
@@ -109,15 +122,26 @@ async def stream(request: Request, ticket: str):
                             "notice_id": row.notice_id,
                             "created_at": row.created_at.isoformat() if row.created_at else None,
                         }
-                        yield f"event: message\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
-                    notice_revision = _notice_revision(db)
+                        frames.append(
+                            f"event: message\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                        )
                     if notice_revision != sent_notice_revision:
-                        sent_notice_revision = notice_revision
-                        # 公告标题可能只对定向人群可见，事件里只给刷新信号。
-                        yield f"event: notice\ndata: {json.dumps({'refresh': True})}\n\n"
-            except Exception:
-                # 数据库短暂不可用时保持连接，下一轮继续；不向客户端泄露异常。
+                        # Only send a refresh signal, never a targeted notice title.
+                        frames.append('event: notice\ndata: {"refresh": true}\n\n')
+                    if rows:
+                        sent_message = rows[-1].id
+                    sent_notice_revision = notice_revision
+            except ApiError as exc:
+                if exc.status != 401:
+                    raise
+                yield 'event: expired\ndata: {"reason": "session"}\n\n'
+                break
+            except SQLAlchemyError:
+                # Retry a transient read failure without disclosing its details.
                 yield 'event: warning\ndata: {"retry": true}\n\n'
+                continue
+            if frames:
+                yield "".join(frames)
             if ticks % 8 == 0:
                 yield ": keep-alive\n\n"
 
