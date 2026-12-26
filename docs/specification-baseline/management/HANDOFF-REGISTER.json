@@ -467,6 +467,50 @@
         "branch": "refactor/yanshi-modules-20261226",
         "workspace": "/workspace/yanshi",
         "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
+        "code_base_ref": "aeac7a56f2034862a000af4a66200755e1036f4c",
+        "head_sha": "5942f903b820a96a648d40ff1d8224437b487f52",
+        "implementation_sha": "5942f903b820a96a648d40ff1d8224437b487f52",
+        "scope": "后端学习查询与执行日",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "file_paths": [
+          "docs/development/backend-readiness.md",
+          "server/app/modules/ai/services/ai_agent.py",
+          "server/app/modules/ai/services/ai_context.py",
+          "server/app/modules/rooms/services/group.py",
+          "server/app/modules/study/routes/overview.py",
+          "server/app/modules/study/routes/study_records.py",
+          "server/app/modules/study/services/records.py",
+          "server/app/modules/sync/services/sync.py",
+          "server/app/tests/postgres_room_migration_check.py",
+          "server/app/tests/test_v3_endpoints.py"
+        ],
+        "sha256": "8f47550a6d05b480749c28066ae59425a8ede03c53c397409bd3a1d7ffd94a4c",
+        "digest_input": "git ls-tree -rz 5942f903b820a96a648d40ff1d8224437b487f52",
+        "diff": "git diff aeac7a56f2034862a000af4a66200755e1036f4c 5942f903b820a96a648d40ff1d8224437b487f52",
+        "test_commands": [
+          "bash server/scripts/check_postgres_room_migration.sh",
+          "cd server && python -m pytest -q app/tests/test_v3_endpoints.py app/tests/test_sync.py app/tests/test_group_incremental.py app/tests/test_ai_tools_p3c.py app/tests/test_group_v1.py app/tests/test_ai_tools_mydata.py"
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "runtime_results": [
+          "本轮转为只开发后端。见 [12 项后端清单](../../development/backend-readiness.md)。首次在 PostgreSQL 17.12 旧库升级后查总览复现 json_extract 未定义，修复后总览、任务顺延、本人摘要、共享及账号隔离在同一临时库通过。SQLite 定向回归 57 项通过。此前 aeac7a5 本地后端三组 592 通过，独立 PostgreSQL 配额并发 1 通过。"
+        ],
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "仅继续后端，优先奖励、主计时租约和复盘。保留前端现状，最终核对 CI、独立审查和生产配置。"
+      },
+      {
+        "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-26",
+        "role": "codex-current",
+        "state": "submitted",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
         "code_base_ref": "678de1c851ad07d09f5a9988e419a8ee18661849",
         "head_sha": "92f0cfefe99dab436a21b46c04fc26da23e7ac62",
         "implementation_sha": "92f0cfefe99dab436a21b46c04fc26da23e7ac62",
