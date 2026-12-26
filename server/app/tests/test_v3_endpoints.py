@@ -585,3 +585,40 @@ def test_scheduled_tasks_roll_over_without_moving_the_deadline(client):
         assert body["scheduledDay"] == other_day(1)
         assert body["originalScheduledDay"] == today()
         assert body["dueDate"] == other_day(3)
+
+
+def test_execution_date_and_completion_match_across_summaries(client):
+    from app.modules.ai.services.ai_agent import today_summary
+    from app.modules.ai.services.ai_context import account_context
+    from app.tests.test_sync import op_id, send
+
+    me = headers(client)
+    task = {
+        "type": "task",
+        "id": "a",
+        "done": "0",
+        "title": "复习",
+        "scheduledDay": today(),
+        "dueDate": other_day(1),
+    }
+    push(
+        client,
+        me,
+        [task, dict(task, id="b", title="预习", scheduledDay=other_day(1), dueDate=today())],
+    )
+    overview = client.get(f"{BASE}/overview", headers=me).json()["data"]
+    assert (overview["tasks_total"], overview["tasks_done"]) == (1, 0)
+    with client.app.state.session_factory() as db:
+        assert today_summary(db, 1)["tasks"]["pending"] == 1
+        summary = account_context(db, 1)
+        assert summary["task_counts"]["today_pending"] == 1
+        first = summary["tasks"]["pending"][0]
+        assert (first["title"], first["due"], first["deadline"]) == ("复习", today(), other_day(1))
+    for invalid in ({"id": "bad", "type": []}, {"type": "task", "title": "缺 ID"}):
+        result = send(
+            client,
+            me,
+            op_id(),
+            [{"id": invalid.get("id", "None"), "expectedRevision": 0, "record": invalid}],
+        )
+        assert result.status_code == 400

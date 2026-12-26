@@ -155,9 +155,9 @@ def pull_records(db, user_id: int, since: int | None = None):
 def _validate_record(record_id: str, record):
     if not isinstance(record, dict):
         raise ApiError(400, 40004, "记录内容无效")
-    if str(record.get("id")) != record_id:
+    if record.get("id") != record_id:
         raise ApiError(400, 40004, "记录 ID 不一致")
-    if record.get("type") not in ALLOWED_TYPES:
+    if not isinstance(record.get("type"), str) or record["type"] not in ALLOWED_TYPES:
         raise ApiError(400, 40004, "不支持的记录类型")
     if any(k in record for k in PROTECTED_KEYS):
         raise ApiError(400, 40004, "记录包含受保护字段")
@@ -168,7 +168,7 @@ def _validate_record(record_id: str, record):
             parsed = TaskValue.model_validate(record)
         except ValidationError:
             raise ApiError(400, 40004, "任务字段无效，请检查标题、日期和预估分钟") from None
-        for key in ("scheduledDay", "originalScheduledDay"):
+        for key in ("title", "dueDate", "scheduledDay", "originalScheduledDay", "done"):
             if key in record:
                 record[key] = getattr(parsed, key)
     if record.get("type") == "timeNode":

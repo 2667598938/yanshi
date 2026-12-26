@@ -1,10 +1,11 @@
 import json
 from datetime import date, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app.errors import ApiError
 from app.models import LearningChange, LearningRecord, TimeNode
+from app.modules.study.services.records import record_type
 from app.time import utcnow
 
 # 北京时间（与 SessionFact.study_date 的口径一致，见 schemas/session.py）。
@@ -41,7 +42,7 @@ def _task_records(db, user_id):
         select(LearningRecord).where(
             LearningRecord.user_id == user_id,
             LearningRecord.deleted == 0,
-            func.json_extract(LearningRecord.body, "$.type") == "task",
+            record_type(db) == "task",
         )
     ).all()
     return [(r, json.loads(r.body)) for r in rows]
@@ -67,7 +68,7 @@ def _create_task_record(db, user_id, record_id, title, subject, due, minutes):
             deleted=0,
         )
     )
-    db.add(LearningChange(user_id=user_id, record_id=record_id, revision=1))
+    db.add(LearningChange(user_id=user_id, record_id=record_id, record_type="task", revision=1))
     return body
 
 

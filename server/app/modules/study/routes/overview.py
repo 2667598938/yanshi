@@ -14,6 +14,7 @@ from app.models.v3 import (
 )
 from app.modules.study.routes.checkins import _streak_days
 from app.modules.study.routes.study_records import _task_records, _today, _tomorrow
+from app.modules.study.services.records import record_type, task_day
 from app.modules.study.services.stars import star_balance
 from app.time import utcnow
 
@@ -49,7 +50,7 @@ def rollover_tasks(
             if selected is not None and record.id not in selected:
                 continue
             scheduled = body.get("scheduledDay")
-            if (scheduled or body.get("dueDate")) == today and not body.get("done"):
+            if task_day(body) == today and not body.get("done"):
                 if scheduled:
                     body["originalScheduledDay"] = body.get("originalScheduledDay") or scheduled
                     body["scheduledDay"] = tomorrow
@@ -74,11 +75,7 @@ def rollover_tasks(
 @router.get("/overview")
 def get_overview(user=Depends(get_current_user), db=Depends(get_db)):
     today = _today()
-    tasks = [
-        b
-        for _, b in _task_records(db, user.id)
-        if (b.get("scheduledDay") or b.get("dueDate")) == today
-    ]
+    tasks = [b for _, b in _task_records(db, user.id) if task_day(b) == today]
     focus_seconds = db.scalar(
         select(func.coalesce(func.sum(SessionFact.actual_sec), 0)).where(
             SessionFact.user_id == user.id,
@@ -92,7 +89,7 @@ def get_overview(user=Depends(get_current_user), db=Depends(get_db)):
         .where(
             LearningRecord.user_id == user.id,
             LearningRecord.deleted == 0,
-            func.json_extract(LearningRecord.body, "$.type") == "mistake",
+            record_type(db) == "mistake",
         )
     )
     streak, _ = _streak_days(db, user.id, today)

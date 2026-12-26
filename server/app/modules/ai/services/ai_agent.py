@@ -27,12 +27,13 @@ from app.models import (
     RoomMember,
     User,
 )
-from app.time import utcnow
+from app.modules.account.services.session_records import display_records
 from app.modules.ai.services.ai_search import fetch_search_pages, search_web
 from app.modules.ai.services.ai_stream import OutputTruncated
 from app.modules.ai.services.ai_tasks import CreateTasksArgs
 from app.modules.ai.services.ai_usage import day_key
-from app.modules.account.services.session_records import display_records
+from app.modules.study.services.records import record_type, task_day
+from app.time import utcnow
 
 CN = timezone(timedelta(hours=8))
 
@@ -214,7 +215,7 @@ def learning_summary(db, user_id, days):
         select(LearningRecord).where(
             LearningRecord.user_id == user_id,
             LearningRecord.deleted == 0,
-            func.json_extract(LearningRecord.body, "$.type").in_(["session", "task", "mistake"]),
+            record_type(db).in_(["session", "task", "mistake"]),
         )
     ).all()
     result = {
@@ -256,7 +257,7 @@ def learning_summary(db, user_id, days):
         elif data["type"] == "task":
             done = bool(data.get("done"))
             result["completed_tasks_total" if done else "open_tasks_total"] += 1
-            if str(data.get("dueDate", "")) == today:
+            if task_day(data) == today:
                 today_out["tasks"]["total"] += 1
                 today_out["tasks"]["completed" if done else "pending"] += 1
             if done and _done_on(data, today):
@@ -346,7 +347,8 @@ def my_data(db, user_id, sections, limit):
         tasks = [
             {
                 "title": _clip(t.get("title"), 50),
-                "due": _clip(t.get("dueDate"), 10),
+                "due": _clip(task_day(t), 10),
+                **({"deadline": _clip(t.get("dueDate"), 10)} if t.get("scheduledDay") else {}),
                 "done": bool(t.get("done")),
                 "subject": _clip(t.get("subjectId"), 40),
                 "criteria": _clip(t.get("acceptCriteria"), 50),

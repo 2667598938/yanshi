@@ -3,12 +3,13 @@
 import json
 from datetime import UTC, datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app.models import LearningRecord, RoomPresence
-from app.time import utcnow
-from app.modules.rooms.services.presence import active_devices, primary
 from app.modules.account.services.session_records import display_record
+from app.modules.rooms.services.presence import active_devices, primary
+from app.modules.study.services.records import record_type, task_day
+from app.time import utcnow
 
 CN = timezone(timedelta(hours=8))
 DEFAULT_SUBJECTS = {
@@ -35,7 +36,7 @@ def subject_catalog(db, user_id):
         select(LearningRecord).where(
             LearningRecord.user_id == user_id,
             LearningRecord.deleted == 0,
-            func.json_extract(LearningRecord.body, "$.type") == "subject",
+            record_type(db) == "subject",
         )
     ).all()
     subjects = [json.loads(row.body) for row in rows]
@@ -63,7 +64,7 @@ def account_context(db, user_id, budget=6000, scene="review"):
         select(LearningRecord).where(
             LearningRecord.user_id == user_id,
             LearningRecord.deleted == 0,
-            func.json_extract(LearningRecord.body, "$.type").in_(
+            record_type(db).in_(
                 ["task", "session", "mistake", "timeNode"]
             ),
         )
@@ -96,10 +97,12 @@ def account_context(db, user_id, budget=6000, scene="review"):
         elif kind == "task":
             item = {
                 "title": str(v.get("title", ""))[:50],
-                "due": str(v.get("dueDate", ""))[:10],
+                "due": task_day(v),
                 "min": bounded_int(v.get("estimatedMin"), 1440),
                 "criteria": str(v.get("acceptCriteria", ""))[:50],
             }
+            if v.get("scheduledDay"):
+                item["deadline"] = v.get("dueDate", "")
             if v.get("done"):
                 stamp = bounded_int(v.get("doneAt"), 253402300799000)
                 try:

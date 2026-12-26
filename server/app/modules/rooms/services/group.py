@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from app.errors import ApiError
 from app.models import LearningChange, LearningRecord, User
 from app.modules.account.services.session_records import display_records
+from app.modules.study.services.records import record_type
 
 
 def shared_user_ids(viewer_id, room_id=None):
@@ -137,10 +138,10 @@ def shared_records(db, viewer, owner_id, after="", kind=None):
         LearningRecord.user_id == owner_id,
         LearningRecord.deleted == 0,
         LearningRecord.id > after,
-        func.json_extract(LearningRecord.body, "$.type").in_(FIELDS),
+        record_type(db).in_(FIELDS),
     )
     if kind:
-        query = query.where(func.json_extract(LearningRecord.body, "$.type") == kind)
+        query = query.where(record_type(db) == kind)
     cursor = (
         db.scalar(select(func.max(LearningChange.id)).where(LearningChange.user_id == owner_id))
         or 0

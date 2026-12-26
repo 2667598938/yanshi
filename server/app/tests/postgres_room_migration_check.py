@@ -92,5 +92,56 @@ def test_postgres_room_capacity_preserves_legacy_memberships(monkeypatch):
         with engine.connect() as connection:
             assert connection.execute(projection).all() == expected
             assert connection.execute(memberships).all() == before
+        _exercise_learning_queries(engine)
     finally:
         engine.dispose()
+
+
+def _exercise_learning_queries(engine):
+    """Query real post-migration text JSON through each learner-facing code path."""
+    from sqlalchemy.orm import Session
+
+    from app.models import User
+    from app.modules.ai.services.ai_agent import today_summary
+    from app.modules.ai.services.ai_context import account_context, subject_catalog
+    from app.modules.rooms.services.group import shared_records
+    from app.modules.study.routes.overview import RolloverSelection, get_overview, rollover_tasks
+    from app.modules.study.routes.study_records import _today, _tomorrow
+    from app.modules.sync.services.sync import execute_commands
+
+    today = _today()
+    with Session(engine) as db:
+        owner, peer = db.get(User, 1), db.get(User, 2)
+        records = [
+            {"type": "subject", "id": "math", "name": "数学"},
+            {"type": "mistake", "id": "question", "content": "换元"},
+            {
+                "type": "task",
+                "id": "scheduled",
+                "title": "复习",
+                "scheduledDay": today,
+                "dueDate": _tomorrow(today),
+            },
+        ]
+        execute_commands(
+            db,
+            owner.id,
+            {
+                "operationId": "first-day",
+                "changes": [
+                    {"id": row["id"], "expectedRevision": 0, "record": row} for row in records
+                ],
+            },
+        )
+        assert get_overview(owner, db)["data"]["tasks_total"] == 1
+        assert get_overview(owner, db)["data"]["mistakes"] == 1
+        assert get_overview(peer, db)["data"]["tasks_total"] == 0
+        assert today_summary(db, owner.id)["tasks"]["pending"] == 1
+        assert account_context(db, owner.id)["task_counts"]["today_pending"] == 1
+        assert {"id": "math", "name": "数学"} in subject_catalog(db, owner.id)
+        assert [r["id"] for r in shared_records(db, owner, owner.id, kind="task")["items"]] == [
+            "scheduled"
+        ]
+        result = rollover_tasks(RolloverSelection(date=today, task_ids=["scheduled"]), owner, db)
+        assert result["data"]["moved"] == 1
+        assert today_summary(db, owner.id)["tasks"]["pending"] == 0
