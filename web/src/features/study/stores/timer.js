@@ -247,8 +247,10 @@ export const useTimerStore = defineStore('timer', {
       }
     },
     saveCurrent() {
-      if (this.current) localStorage.setItem(currentKey(), JSON.stringify(this.current))
-      else localStorage.removeItem(currentKey())
+      // 仅 start 可新建快照，其他操作必须持有同一轮计时。
+      if (!this.current?.id || loadCurrent()?.id !== this.current.id) return false
+      localStorage.setItem(currentKey(), JSON.stringify(this.current))
+      return true
     },
     saveCycle() {
       localStorage.setItem(
@@ -421,10 +423,11 @@ export const useTimerStore = defineStore('timer', {
               }
             }
           }
+          if (loadCurrent()?.id) return false
+          localStorage.setItem(currentKey(), JSON.stringify(candidate))
           this.current = candidate
           this.leaseLost = false
           this.now = clockNow()
-          this.saveCurrent()
           this.ensureTicker()
           return true
         }).catch(() => {
@@ -611,14 +614,19 @@ export const useTimerStore = defineStore('timer', {
       }
     },
     async clearAll() {
-      await db.sessions.clear()
+      const key = currentKey()
+      const sessionId = this.current?.id
+      if (loadCurrent(key)?.id !== sessionId) return
+      const scope = localAccountScope()
+      await scope.db.sessions.clear()
+      if (!scope.isCurrent() || this.current?.id !== sessionId) return
+      if (sessionId) clearSavedCurrent(key, sessionId)
       this.sessions = []
       this.current = null
       this.rest = null
       this.cycleCount = 0
       this.saveCycle()
       this.lastFinished = null
-      this.saveCurrent()
       this.stopTicker()
     },
   },

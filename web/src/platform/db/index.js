@@ -184,14 +184,18 @@ async function seedSubjects(target) {
 
 // 旧 localStorage 番茄记录没有账号归属，只在游客库内迁移。
 async function migrateLegacy(guest) {
-  if (localStorage.getItem(MIGRATE_FLAG)) return
   try {
+    if (localStorage.getItem(MIGRATE_FLAG)) return
     const raw = localStorage.getItem(LEGACY_SESS_KEY)
-    const old = raw ? JSON.parse(raw) : []
-    if (Array.isArray(old) && old.length) {
+    if (!raw) return
+    const old = JSON.parse(raw)
+    if (!Array.isArray(old)) return
+    // syncMeta 只在本地保存，显式导入账号时也不会复制该收据。
+    await guest.transaction('rw', guest.sessions, guest.subjects, guest.syncMeta, async () => {
+      if (await guest.syncMeta.get(MIGRATE_FLAG)) return
       const validIds = new Set((await guest.subjects.toArray()).map((s) => s.id))
       const rows = old
-        .filter((x) => x.status === 'done')
+        .filter((x) => x?.status === 'done')
         .map((x) => ({
           id: String(x.id ?? uid('s')),
           subjectId: validIds.has(x.subject) ? x.subject : 'other',
@@ -206,12 +210,22 @@ async function migrateLegacy(guest) {
           note: x.note || '',
           createdAt: x.endedAt ?? Date.now(),
         }))
-      if (rows.length) await guest.sessions.bulkPut(rows)
-    }
+      const saved = await guest.sessions.bulkGet(rows.map((row) => row.id))
+      const ids = new Set(saved.filter(Boolean).map((row) => row.id))
+      const missing = []
+      for (const row of rows) {
+        if (ids.has(row.id)) continue
+        ids.add(row.id)
+        missing.push(row)
+      }
+      if (missing.length) await guest.sessions.bulkAdd(missing)
+      await guest.syncMeta.put({ key: MIGRATE_FLAG, value: true })
+    })
+    // 兼容旧标签页。即使 localStorage 写入失败，已提交的收据也能阻止二次导入。
+    localStorage.setItem(MIGRATE_FLAG, '1')
   } catch (e) {
     console.warn('旧数据迁移失败', e)
   }
-  localStorage.setItem(MIGRATE_FLAG, '1')
 }
 
 export async function initDb() {
