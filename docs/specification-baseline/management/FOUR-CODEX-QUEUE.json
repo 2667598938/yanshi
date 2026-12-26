@@ -13,11 +13,11 @@
     "workspace": "/workspace/yanshi",
     "target_branch": "refactor/yanshi-modules-20261226",
     "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
-    "code_base_ref": "9ea39d60f30334ae6e5b23671a9c2300fe2d8da6",
+    "code_base_ref": "64367e194c10df67024ea04237600d82158efef4",
     "scope": "产品审查、后端整改、测试与发布准备。暂停前端设计与开发，不改 web/，不合并或部署。",
     "task_id": "RELEASE-CHECK-20261226",
-    "current_action": "换机同步与计时批量读取 T19-READ、核心流程备份恢复。自测已完成，待独立审查。",
-    "next_action": "先查 PR #244 头和 4 条工作流，再按 backend-readiness.md 复核 A02 换号待发队列、A04 V4/V5 旧备份隐私、A15 订单凭证跨账号和模考关联后补传冲突。前端保持暂停。生产元数据 403、真实渠道及独立审查未解除，不合并或部署。"
+    "current_action": "会员与凭证隔离、沙箱禁用、模考成绩保留回归。自测已完成，待独立审查。",
+    "next_action": "核对 PR #244 精确头及 4 条工作流。接续 A09 本人 AI 会话、授权和额度流水联验，A16 预发布条件，L2 小预算多科解释，L8 多题同章来源。外部数据流和费用待核准。保留 320 像素长标题、真机换号与房间加载复查。前端冻结，无独立审查、发布授权不合并或部署。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4474,7 +4474,7 @@
       "workspace": "/workspace/yanshi",
       "target_branch": "refactor/yanshi-modules-20261226",
       "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
-      "code_base_ref": "9ea39d60f30334ae6e5b23671a9c2300fe2d8da6",
+      "code_base_ref": "64367e194c10df67024ea04237600d82158efef4",
       "scope": "产品审查、后端整改、测试与发布准备。暂停前端设计与开发，不改 web/，不合并或部署。",
       "id": "RELEASE-CHECK-20261226",
       "title": "现有功能及发布准备检查",
@@ -4486,7 +4486,7 @@
       "pr": 244,
       "base_branch": "main",
       "depends_on": [],
-      "candidate_sha": "9b580b66e40ab9c87c844c2b944f5432d4b9445c",
+      "candidate_sha": "656d7a5e792c8a9e2c1927f7b12075263e49f963",
       "reviewed_sha": null,
       "write_paths": [
         "web/",
@@ -4499,7 +4499,7 @@
         "业务回归与迁移",
         "发布风险逐项说明"
       ],
-      "next_action": "先查 PR #244 头和 4 条工作流，再按 backend-readiness.md 复核 A02 换号待发队列、A04 V4/V5 旧备份隐私、A15 订单凭证跨账号和模考关联后补传冲突。前端保持暂停。生产元数据 403、真实渠道及独立审查未解除，不合并或部署。"
+      "next_action": "核对 PR #244 精确头及 4 条工作流。接续 A09 本人 AI 会话、授权和额度流水联验，A16 预发布条件，L2 小预算多科解释，L8 多题同章来源。外部数据流和费用待核准。保留 320 像素长标题、真机换号与房间加载复查。前端冻结，无独立审查、发布授权不合并或部署。"
     }
   ],
   "required_workflows_by_pr": {
