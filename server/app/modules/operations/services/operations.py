@@ -8,7 +8,7 @@
 """
 
 import secrets
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from sqlalchemy import func, select
 
@@ -19,6 +19,7 @@ from app.models.operations import CommerceManualLedger, CommerceManualOrder, Ope
 from app.modules.commerce.services import coupon
 from app.modules.commerce.services.billing import is_vip
 from app.modules.commerce.services.commerce import payment_mode, product_payload
+from app.serializers import iso
 from app.time import utcnow
 
 CONTACT_PLACEMENTS = {"vip", "token", "support", "me", "activity", "all"}
@@ -68,10 +69,10 @@ def contact_payload(row):
         "active": bool(row.active),
         "placements": list(row.placements or []),
         "audience": row.audience,
-        "starts_at": row.starts_at.isoformat() if row.starts_at else None,
-        "ends_at": row.ends_at.isoformat() if row.ends_at else None,
+        "starts_at": iso(row.starts_at),
+        "ends_at": iso(row.ends_at),
         "version": row.version,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "updated_at": iso(row.updated_at),
     }
 
 
@@ -100,10 +101,35 @@ def visible_contacts(db, user, placement):
 
 
 def _get_contact(db, contact_id):
-    row = db.get(OperationContact, contact_id)
+    _write(db)
+    row = db.scalar(
+        select(OperationContact)
+        .where(OperationContact.id == contact_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if row is None:
         raise ApiError(404, 40401, "联系方式不存在")
     return row
+
+
+def _contact_values(data, *, patch=False):
+    values = data.model_dump(exclude_unset=patch)
+    for key, value in values.items():
+        if value is None:
+            if key not in ("starts_at", "ends_at"):
+                raise ApiError(400, 40001, "只有生效时间和失效时间可以清空")
+        elif key in ("starts_at", "ends_at", "updated_at") and value.tzinfo is not None:
+            try:
+                values[key] = value.astimezone(UTC).replace(tzinfo=None)
+            except OverflowError as exc:
+                raise ApiError(400, 40001, "时间超出有效范围") from exc
+    return values
+
+
+def _validate_window(start, end):
+    if start and end and end <= start:
+        raise ApiError(400, 40001, "失效时间必须晚于生效时间")
 
 
 def validate_contact_input(data):
@@ -129,13 +155,12 @@ def validate_contact_input(data):
         unknown = set(data.placements) - CONTACT_PLACEMENTS
         if unknown:
             raise ApiError(400, 40001, "未知展示位置")
-    if data.starts_at and data.ends_at and data.ends_at <= data.starts_at:
-        raise ApiError(400, 40001, "失效时间必须晚于生效时间")
 
 
 def create_contact(db, data, actor_id):
     validate_contact_input(data)
-    values = data.model_dump()
+    values = _contact_values(data)
+    _validate_window(values["starts_at"], values["ends_at"])
     values["active"] = 1 if values.get("active") else 0
     row = OperationContact(**values)
     db.add(row)
@@ -146,7 +171,21 @@ def create_contact(db, data, actor_id):
 
 def update_contact(db, contact_id, data):
     row = _get_contact(db, contact_id)
-    values = data.model_dump(exclude_unset=True)
+    values = _contact_values(data, patch=True)
+    snapshot = "id" in values
+    if values.pop("id", row.id) != row.id:
+        raise ApiError(400, 40001, "联系方式编号不匹配")
+    if (
+        values.pop("version", row.version) != row.version
+        or values.pop("updated_at", row.updated_at) != row.updated_at
+    ):
+        raise ApiError(409, 40901, "联系方式已更新，请刷新后重试")
+    start = values.get("starts_at", row.starts_at)
+    end = values.get("ends_at", row.ends_at)
+    _validate_window(start, end)
+    # Legacy forms parse the echoed UTC wall clock as local time when saving.
+    if snapshot and (start, end) != (row.starts_at, row.ends_at):
+        raise ApiError(400, 40001, "请核实展示时区并单独修改生效或失效时间")
     changed = False
     for key, value in values.items():
         if key == "active":

@@ -43,6 +43,10 @@ class ContactInput(Strict):
 
 
 class ContactPatch(Strict):
+    # The existing admin form echoes these read-only fields as a snapshot.
+    id: int | None = Field(default=None, ge=1, strict=True)
+    version: int | None = Field(default=None, ge=1, strict=True)
+    updated_at: datetime | None = None
     name: str | None = Field(default=None, min_length=1, max_length=80)
     category: Literal["official_customer", "business", "technical", "community"] | None = None
     channel: (
