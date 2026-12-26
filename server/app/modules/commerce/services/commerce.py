@@ -897,8 +897,10 @@ def _apply_refund_result(db, order, refund, payment, result):
         or raw.get("transaction_id", payment.provider_trade_no) != payment.provider_trade_no
         or raw.get("trade_no", payment.provider_trade_no) != payment.provider_trade_no
     ):
-        refund.status = "failed"
-        db.commit()
+        # An inconsistent poll does not prove a pending refund failed.
+        if refund.status != "processing":
+            refund.status = "failed"
+            db.commit()
         raise ApiError(502, 50201, "渠道退款信息与原申请不一致，请人工核对")
     if result.status == "success":
         return _settle_refund_success(db, order, refund, payment, result.provider_refund_no)

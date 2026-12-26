@@ -93,3 +93,11 @@ def test_concurrent_payment_start(postgres_client, monkeypatch):
     from app.tests.test_payment_replay import test_start_payment_audit_and_concurrent_retry
 
     test_start_payment_audit_and_concurrent_retry(postgres_client, monkeypatch)
+
+
+def test_concurrent_token_refund_sync(postgres_client, monkeypatch):
+    from app.tests import test_refund_wallet
+
+    test_refund_wallet.test_processing_prevents_double_spend_and_settles_once(
+        postgres_client, monkeypatch
+    )

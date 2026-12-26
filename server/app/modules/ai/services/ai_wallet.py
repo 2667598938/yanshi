@@ -9,7 +9,7 @@ from sqlalchemy import case, delete, func, select
 
 from app.database import begin_development_transaction
 from app.errors import ApiError
-from app.models import AIConversation, AIMessage, User
+from app.models import AIConversation, AIMessage, CommerceOrder, CommerceRefund, User
 from app.models.ai import (
     AIFreeReservation,
     AIPlatformModel,
@@ -19,9 +19,9 @@ from app.models.ai import (
     AIWalletQuote,
     AIWalletRun,
 )
-from app.time import utcnow
 from app.modules.ai.services import ai_free_budget, ai_model_governance, ai_platform_connections
 from app.modules.ai.services.ai_stream import assistant_message_state
+from app.time import utcnow
 
 # This version uses synthetic credits only. It is unreachable in production.
 POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
@@ -95,17 +95,33 @@ def grant(db, user_id, admin_id, key, units, expires_at, *, scope="general"):
     return bucket.id
 
 
+def _refund_pending():
+    """Keep the purchased bucket intact while a provider is processing its refund."""
+    return (
+        select(CommerceRefund.id)
+        .join(CommerceOrder, CommerceOrder.id == CommerceRefund.order_id)
+        .where(
+            CommerceRefund.status == "processing",
+            CommerceRefund.user_id == AIWalletBucket.user_id,
+            CommerceOrder.user_id == AIWalletBucket.user_id,
+            AIWalletBucket.grant_key == "commerce:" + CommerceOrder.order_no,
+        )
+        .exists()
+    )
+
+
 def balance(db, user_id):
     now = utcnow()
-    rows = db.scalars(
-        select(AIWalletBucket).where(
+    rows = db.execute(
+        select(AIWalletBucket, _refund_pending()).where(
             AIWalletBucket.user_id == user_id,
             AIWalletBucket.scope == "general",
         )
     ).all()
     return {
-        "available": sum(row.available for row in rows if row.expires_at > now),
-        "reserved": sum(row.reserved for row in rows),
+        "available": sum(row.available for row, held in rows if not held and row.expires_at > now),
+        "refund_pending": sum(row.available for row, held in rows if held),
+        "reserved": sum(row.reserved for row, _ in rows),
         "policy_version": POLICY["version"],
     }
 
@@ -120,6 +136,7 @@ def _reserve(db, user_id, run_id, maximum, at):
             AIWalletBucket.scope == "general",
             AIWalletBucket.expires_at > at,
             AIWalletBucket.available > 0,
+            ~_refund_pending(),
         )
         .order_by(AIWalletBucket.expires_at, AIWalletBucket.id),
     ).all()
@@ -592,6 +609,7 @@ def sweep_expired(sessions):
             .where(
                 AIWalletBucket.expires_at <= now,
                 AIWalletBucket.available > 0,
+                ~_refund_pending(),
             )
             .distinct()
             .limit(100)
@@ -622,6 +640,7 @@ def sweep_expired(sessions):
                     AIWalletBucket.user_id == user_id,
                     AIWalletBucket.expires_at <= now,
                     AIWalletBucket.available > 0,
+                    ~_refund_pending(),
                 )
             ):
                 _event(db, bucket, user_id, "expire", -bucket.available, 0)
