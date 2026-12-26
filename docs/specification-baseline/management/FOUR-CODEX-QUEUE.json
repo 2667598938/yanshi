@@ -13,11 +13,11 @@
     "workspace": "/workspace/yanshi",
     "target_branch": "refactor/yanshi-modules-20261226",
     "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
-    "code_base_ref": "0692f5ae240880b9433996e5dfa6e1d21b19f9de",
+    "code_base_ref": "0c53bcb682dc097d483d5283ab846e2405ce3384",
     "scope": "产品审查、后端整改、测试与发布准备。暂停前端设计与开发，不改 web/，不合并或部署。",
     "task_id": "RELEASE-CHECK-20261226",
-    "current_action": "L7 重考可比性、对应成绩编号及历史补录。本地自测，待独立审查。",
-    "next_action": "核对 PR #244 远端头与每次交接 CI，再核实 L8 逐题证据和旧掌握记录遮蔽新失分。 前端冻结，未合并、未部署，外部渠道、部署开关及独立审查待核。"
+    "current_action": "L8 薄弱点逐条分页及旧本掌握后新增失分，补验历史上限和社区通知。本地自测，待独立审查。",
+    "next_action": "回读 PR #244 及最新候选四条工作流。按验收报告剩余项核对真机、预发布、商户对账、存储、SMTP、模型、回滚告警及独立审查。先处理新确认的 P0 或阻断 P1。 前端冻结，未合并、未部署，外部渠道、部署开关及独立审查待核。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4474,7 +4474,7 @@
       "workspace": "/workspace/yanshi",
       "target_branch": "refactor/yanshi-modules-20261226",
       "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
-      "code_base_ref": "0692f5ae240880b9433996e5dfa6e1d21b19f9de",
+      "code_base_ref": "0c53bcb682dc097d483d5283ab846e2405ce3384",
       "scope": "产品审查、后端整改、测试与发布准备。暂停前端设计与开发，不改 web/，不合并或部署。",
       "id": "RELEASE-CHECK-20261226",
       "title": "现有功能及发布准备检查",
@@ -4486,7 +4486,7 @@
       "pr": 244,
       "base_branch": "main",
       "depends_on": [],
-      "candidate_sha": "ab07511d7b3e37337aa9e5d19e689a4916917977",
+      "candidate_sha": "2d603389cfaeef89802d4b66354347e0ec735835",
       "reviewed_sha": null,
       "write_paths": [
         "web/",
@@ -4499,7 +4499,7 @@
         "业务回归与迁移",
         "发布风险逐项说明"
       ],
-      "next_action": "核对 PR #244 远端头与每次交接 CI，再核实 L8 逐题证据和旧掌握记录遮蔽新失分。 前端冻结，未合并、未部署，外部渠道、部署开关及独立审查待核。"
+      "next_action": "回读 PR #244 及最新候选四条工作流。按验收报告剩余项核对真机、预发布、商户对账、存储、SMTP、模型、回滚告警及独立审查。先处理新确认的 P0 或阻断 P1。 前端冻结，未合并、未部署，外部渠道、部署开关及独立审查待核。"
     }
   ],
   "required_workflows_by_pr": {
