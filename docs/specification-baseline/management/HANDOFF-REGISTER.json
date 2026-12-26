@@ -467,6 +467,50 @@
         "branch": "refactor/yanshi-modules-20261226",
         "workspace": "/workspace/yanshi",
         "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
+        "code_base_ref": "e57edf071e5a3e85b5f5cffd567a487e52db073d",
+        "head_sha": "5fe329dc8a9d4d1cec8e5920e042709202e9f7aa",
+        "implementation_sha": "5fe329dc8a9d4d1cec8e5920e042709202e9f7aa",
+        "scope": "专注租约、奖励和成绩边界",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "file_paths": [
+          "docs/development/backend-readiness.md",
+          "server/app/modules/account/services/session_records.py",
+          "server/app/modules/schools/routes/admission.py",
+          "server/app/modules/study/routes/focus_review.py",
+          "server/app/modules/study/routes/timer.py",
+          "server/app/modules/study/services/stars.py",
+          "server/app/modules/sync/services/sync.py",
+          "server/app/tests/test_integrity_workflows.py",
+          "server/app/tests/test_v3_endpoints.py",
+          "server/app/tests/test_v3_stars_streak.py"
+        ],
+        "sha256": "6b276211fb53c6d26a4d3bfbff7b008ead3693f95588396f3429d720638bfc26",
+        "digest_input": "git ls-tree -rz 5fe329dc8a9d4d1cec8e5920e042709202e9f7aa",
+        "diff": "git diff e57edf071e5a3e85b5f5cffd567a487e52db073d 5fe329dc8a9d4d1cec8e5920e042709202e9f7aa",
+        "test_commands": [
+          "cd server && python -m pytest -q app/tests/test_v3_stars_streak.py app/tests/test_integrity_workflows.py app/tests/test_v3_endpoints.py app/tests/test_sync_conflict.py",
+          "cd server && python -m pytest -q app/tests/test_v3_stars_streak.py"
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "runtime_results": [
+          "同一任务完成只奖励一次，保留旧余额。复盘先到时记录本人备注，等本人无冲突且有实际时长的会话上传后再结算。结算同步释放租约，拒绝旧开始时间覆盖新一轮。初试、复试和目标分受满分约束。后端定向 46 项通过，去除弃用调用后复测星光规则通过。"
+        ],
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "只继续后端。先处理错题复习队列与离线进度，再处理模考关联、分析和周计划。核对最终 CI 与上线条件。"
+      },
+      {
+        "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-26",
+        "role": "codex-current",
+        "state": "submitted",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
         "code_base_ref": "aeac7a56f2034862a000af4a66200755e1036f4c",
         "head_sha": "5942f903b820a96a648d40ff1d8224437b487f52",
         "implementation_sha": "5942f903b820a96a648d40ff1d8224437b487f52",
