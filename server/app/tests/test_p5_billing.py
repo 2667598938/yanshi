@@ -1,6 +1,6 @@
 """P5 收费落地：AI 按量计费 / 精品资料 / VIP 月季年 / 自习室高级容量。
 
-约定（见 server/app/services/billing.py 与规划文档 P5）：
+约定（见 server/app/modules/commerce/services/billing.py 与规划文档 P5）：
 - 核心打卡功能（番茄、任务、错题、统计、倒计时）对免费用户全程无付费墙。
 - AI：历史额度和用量可查询，正式平台计量关闭期间生成返回 40920。
 - VIP 不再新发永久：历史永久 VIP 标记为待管理员确认的 legacy，由管理员
@@ -12,7 +12,7 @@
 import uuid
 
 from app.models import AIUsageDaily
-from app.services.ai_usage import day_key
+from app.modules.ai.services.ai_usage import day_key
 from app.tests.conftest import login
 from app.tests.test_rooms import ADMIN, h, make_member
 
@@ -186,7 +186,7 @@ def test_vip_expires_by_until_and_plans_cover_terms(client):
     from sqlalchemy import select
 
     from app.models import User
-    from app.services.features import is_vip
+    from app.modules.operations.services.features import is_vip
     from app.time import utcnow
 
     ah, member, headers = _member(client, "p5-expire@test.com", "到期同学")

@@ -103,7 +103,7 @@ def test_overlap_retained_but_not_counted(client):
             for k in ["overlap-a", "overlap-b"]
         )
 
-    from app.services.ai_context import account_context
+    from app.modules.ai.services.ai_context import account_context
 
     with client.app.state.session_factory() as db:
         assert account_context(db, 1)["session_issues"]["excluded"] == 2
@@ -288,7 +288,9 @@ def test_expired_timer_can_recover_but_old_device_cannot_release_new_lease(clien
         "started_at": record()["startedAt"],
     }
     assert client.post("/api/v1/timer/start", headers=h, json=a).status_code == 200
-    monkeypatch.setattr("app.routers.timer.utcnow", lambda: now + timedelta(seconds=130))
+    monkeypatch.setattr(
+        "app.modules.study.routes.timer.utcnow", lambda: now + timedelta(seconds=130)
+    )
     b = {**a, "session_id": "recovered", "device_id": "new"}
     assert client.post("/api/v1/timer/start", headers=h, json=b).status_code == 200
     assert client.put("/api/v1/timer/heartbeat", headers=h, json=a).status_code == 409
@@ -296,3 +298,99 @@ def test_expired_timer_can_recover_but_old_device_cannot_release_new_lease(clien
     assert (
         client.get("/api/v1/timer/current", headers=h).json()["data"]["session_id"] == "recovered"
     )
+
+
+def test_stale_lease_timestamp_cannot_overwrite_or_release_and_sync_closes_lease(client):
+    h = headers(client)
+    a = record("new-lease")
+    timer = "/api/v1/timer/"
+    body = {"session_id": a["id"], "device_id": "desktop", "started_at": a["startedAt"]}
+    stale = dict(body, started_at=body["started_at"] - 1)
+    assert client.post(timer + "start", headers=h, json=body).status_code == 200
+    assert client.post(timer + "start", headers=h, json=stale).status_code == 409
+    assert client.post(timer + "release", headers=h, json=stale).status_code == 200
+    assert client.put(timer + "heartbeat", headers=h, json=body).status_code == 200
+    assert send(client, h, [a]).status_code == 200
+    assert client.get(timer + "current", headers=h).json()["data"] is None
+    assert client.put(timer + "heartbeat", headers=h, json=body).status_code == 409
+    assert client.post(timer + "start", headers=h, json=body).status_code == 409
+
+
+def offline_overlap_records():
+    """Four adjacent sessions on one device and a single long timer on another."""
+    base = record("s_99999999999999")
+    start = base["endedAt"] - 100 * 60_000
+    sessions = [
+        {
+            **base,
+            "id": f"s_{i:014d}",
+            "startedAt": start + i * 1_500_000,
+            "endedAt": start + (i + 1) * 1_500_000,
+        }
+        for i in range(4)
+    ]
+    return [*sessions, {**base, "startedAt": start, "plannedMin": 100}]
+
+
+def test_resolve_offline_group_is_atomic_and_fits_operation_key(client, monkeypatch):
+    from sqlalchemy import select
+
+    from app.models import Audit, LearningOperation
+    from app.models.v3 import StarEvent
+    from app.modules.sync.services import sync
+    from app.tests.test_attachment import register_friend
+
+    admin = headers(client)
+    owner = register_friend(client, admin, "learner@test.invalid", "复习")
+    rows = offline_overlap_records()
+    assert send(client, owner, rows).status_code == 200
+    initial = client.get("/api/v1/sync/records", headers=owner).json()["data"]
+    assert all(item["record"]["actualSec"] == 0 for item in initial["records"])
+    url = "/api/v1/timer/resolve"
+    (group,) = client.get("/api/v1/timer/conflicts", headers=owner).json()["data"]["groups"]
+    keep = [r["id"] for r in rows[:-1]]
+    body = {
+        "group_id": group["id"],
+        "keep_ids": keep,
+        "versions": {i["id"]: i["revision"] for i in group["items"]},
+        "confirmed": True,
+    }
+    assert client.post(url, json=body).status_code == 401
+    assert client.post(url, headers=admin, json=body).status_code == 409
+    with monkeypatch.context() as mp:
+        mp.setattr(sync, "MAX_OPERATIONS", 1)
+        assert client.post(url, headers=owner, json=body).status_code == 413
+    unchanged = client.get("/api/v1/sync/records", headers=owner).json()["data"]
+    assert unchanged["records"] == initial["records"]
+    assert unchanged["cursor"] == initial["cursor"]
+
+    result = client.post(url, headers=owner, json=body)
+    assert result.status_code == 200
+    assert result.json()["data"] == {"kept": keep, "deleted": 1}
+    assert client.post(url, headers=owner, json=body).status_code == 409
+    delta = client.get(f"/api/v1/sync/records?since={initial['cursor']}", headers=owner)
+    by_id = {r["id"]: r for r in delta.json()["data"]["records"]}
+    assert set(by_id) == set(body["versions"])
+    assert all(r["revision"] == 2 for r in by_id.values())
+    assert by_id[rows[-1]["id"]]["record"] is None
+    assert all(by_id[key]["record"]["actualSec"] == 1500 for key in keep)
+    with client.app.state.session_factory() as db:
+        events = db.scalars(select(StarEvent.ref).where(StarEvent.source == "focus")).all()
+        assert sorted(events) == keep
+        audits = db.scalars(select(Audit).where(Audit.action == "timer.resolve_overlap")).all()
+        assert len(audits) == 1
+        keys = db.scalars(select(LearningOperation.operation_id)).all()
+        assert len(keys) == 2
+        assert max(map(len, keys)) <= LearningOperation.operation_id.type.length
+
+
+def test_overlap_key_accounts_for_entire_selection_and_all_versions():
+    from app.modules.study.services.records import overlap_operation_id
+
+    ids = [f"{n:0500d}" for n in range(200)]
+    versions = dict.fromkeys(ids, 1) | {"bridge": 2}
+    key = overlap_operation_id("group", versions, ids)
+    assert len(key) <= 100
+    assert key == overlap_operation_id("group", dict(reversed(versions.items())), ids[::-1])
+    assert key != overlap_operation_id("group", {**versions, ids[-1]: 2}, ids)
+    assert key != overlap_operation_id("group", versions, ids[:-1])

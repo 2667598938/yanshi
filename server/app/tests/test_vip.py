@@ -216,3 +216,25 @@ def test_feature_request_flow(client):
     rid2 = second.json()["data"]["id"]
     assert client.post(f"/api/v1/requests/{rid2}/withdraw", headers=mh).status_code == 200
     assert client.post(f"/api/v1/requests/{rid2}/withdraw", headers=mh).status_code == 400
+
+
+def test_member_grant_is_audited_without_granting_room_or_admin(client):
+    import json
+
+    from app.models import Audit, RoomMember
+    from app.tests.test_room_sharing import account, admin
+
+    owner = admin(client)
+    actor = client.get("/api/v1/auth/me", headers=owner).json()["data"]["id"]
+    learner_id, learner = account(client, owner, 71)
+    payload = {"vip_action": "grant", "vip_days": 1, "note": "只授予会员权益"}
+    url = f"/api/v1/admin/members/{learner_id}"
+    assert client.put(url, headers=learner, json=payload).status_code == 403
+    granted = client.put(url, headers=owner, json=payload)
+    assert granted.status_code == 200 and granted.json()["data"]["is_vip"] is True
+    assert client.get("/api/v1/admin/overview", headers=learner).status_code == 403
+    with client.app.state.session_factory() as db:
+        change = db.query(Audit).filter_by(action="admin.update_member", user_id=learner_id).one()
+        assert change.actor_id == actor
+        assert json.loads(change.detail)["changes"]["vip_action"] == "grant"
+        assert db.query(RoomMember).filter_by(user_id=learner_id).count() == 0

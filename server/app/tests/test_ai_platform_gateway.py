@@ -23,8 +23,8 @@ from app.models.ai import (
     AIPlatformConnection,
     AIPlatformStatementEntry,
 )
-from app.services import ai_providers
-from app.services.security import hash_password
+from app.modules.ai.services import ai_providers
+from app.modules.account.services.security import hash_password
 from app.time import utcnow
 
 ADMIN = "/api/v1/admin/ai"
@@ -1080,7 +1080,7 @@ def test_overview_aggregates_utc_probe_metrics_and_verified_costs(platform, monk
     client, admin, member, _ = platform
     now = dt.datetime(2026, 5, 19, 12)
     start = now.replace(hour=0)
-    monkeypatch.setattr("app.routers.ai_admin.utcnow", lambda: now)
+    monkeypatch.setattr("app.modules.ai.routes.ai_admin.utcnow", lambda: now)
     overview = ADMIN + "/overview"
     assert client.get(overview, headers=member).status_code == 403
     empty = data(client.get(overview, headers=admin))["probe_metrics"]

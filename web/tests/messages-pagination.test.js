@@ -2,20 +2,20 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import MessagesView from '../src/views/MessagesView.vue'
+import MessagesView from '../src/features/notifications/pages/MessagesView.vue'
 import { messageApi } from '../src/api'
-import { useLiveEventsStore } from '../src/stores/liveEvents'
+import { useLiveEventsStore } from '../src/features/notifications/stores/liveEvents'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/stores/notifications', () => ({
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/features/notifications/stores/notifications', () => ({
   useNotificationsStore: () => ({ unread: 55, refresh: vi.fn() }),
 }))
 vi.mock('../src/api', () => ({
   messageApi: { list: vi.fn(), read: vi.fn(), readAll: vi.fn() },
 }))
 
-vi.mock('../src/stores/liveEvents', () => ({
+vi.mock('../src/features/notifications/stores/liveEvents', () => ({
   useLiveEventsStore: vi.fn(),
 }))
 

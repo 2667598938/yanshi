@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from app.services.ai_context import account_context
+from app.modules.ai.services.ai_context import account_context
 from app.tests.test_ai import friend
 from app.tests.test_current_workflows import me
 from app.tests.test_group_v1 import push

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from app.models import Attachment
-from app.services.backup import create_backup, verify_and_restore
+from app.infra.services.backup import create_backup, verify_and_restore
 
 
 def test_backup_integrity_restore_and_no_overwrite(client, tmp_path):

@@ -2,8 +2,8 @@
 
 from datetime import timedelta
 
-from app.services import presence as presence_service
-from app.services import room as room_service
+from app.modules.rooms.services import presence as presence_service
+from app.modules.rooms.services import room as room_service
 from app.tests.test_room_sharing import account, admin, join, room
 
 
@@ -114,3 +114,28 @@ def test_older_departure_preserves_newer_expired_device_in_same_room(client, mon
     assert_member_state(client, owner, room_id, uid, "stale", 0)
     post_presence(client, member, "newer-device", "offline")
     assert_member_state(client, owner, room_id, uid, "offline", 0)
+
+
+def test_background_device_does_not_displace_foreground_room(client):
+    owner = admin(client)
+    uid, learner = account(client, owner, 1)
+    first = room(client, owner, "前台")
+    second = room(client, owner, "后台")
+    join(client, learner, first)
+    join(client, learner, second)
+
+    def location():
+        rows = client.get("/api/v1/group/members", headers=owner).json()["data"]
+        row = next(m for m in rows if m["id"] == uid)
+        return row["status"], row["roomId"]
+
+    post_presence(client, learner, "desktop", "online", first["id"])
+    post_presence(client, learner, "mobile", "away", second["id"])
+    assert location() == ("online", first["id"])
+    assert_member_state(client, owner, first["id"], uid, "online", 1)
+    assert read_room(client, owner, second["id"])["room"]["online_count"] == 0
+    post_presence(client, learner, "desktop", "offline")
+    assert location() == ("away", second["id"])
+    assert_member_state(client, owner, first["id"], uid, "offline", 0)
+    post_presence(client, learner, "desktop", "idle", first["id"])
+    assert location() == ("idle", first["id"])

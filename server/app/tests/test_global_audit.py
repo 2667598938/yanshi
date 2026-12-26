@@ -35,7 +35,7 @@ def test_resource_search_filters_before_limit_and_uses_approved_version(client):
         for i in range(105):
             snapshot = {
                 "title": "最早目标资料" if i == 0 else f"资料{i}",
-                "intro": "检索测试",
+                "intro": "通过率 100%_示例" if i == 0 else "通过率 100分 示例",
                 "category": "数学" if i == 0 else "英语",
                 "url": "https://example.com/data",
                 "code": "",
@@ -45,25 +45,30 @@ def test_resource_search_filters_before_limit_and_uses_approved_version(client):
                     user_id=1,
                     title="未审核秘密" if i == 0 else snapshot["title"],
                     url=snapshot["url"],
-                    intro=snapshot["intro"],
-                    category=snapshot["category"],
+                    intro="草稿简介" if i == 0 else snapshot["intro"],
+                    category="草稿分类" if i == 0 else snapshot["category"],
                     review_status="pending" if i == 0 else "approved",
                     approved_snapshot=json.dumps(snapshot),
                     revision=1,
                 )
             )
         db.commit()
-    rows = client.get("/api/v1/resources", headers=peer, params={"q": "最早目标"}).json()["data"]
-    assert len(rows) == 1 and rows[0]["title"] == "最早目标资料"
-    assert (
-        len(
-            client.get("/api/v1/resources", headers=peer, params={"category": "数学"}).json()[
-                "data"
-            ]
-        )
-        == 1
-    )
-    assert (
-        client.get("/api/v1/resources", headers=peer, params={"q": "未审核秘密"}).json()["data"]
-        == []
-    )
+
+    def search(user, **params):
+        response = client.get("/api/v1/resources", headers=user, params=params)
+        assert response.status_code == 200
+        return response.json()["data"]
+
+    (published,) = search(peer, q="最早目标")
+    assert published["title"] == "最早目标资料"
+    assert published["intro"] == "通过率 100%_示例"
+    assert published["category"] == "数学"
+    assert search(peer, category="数学") == [published]
+    assert search(peer, q="100%_") == [published]
+    assert search(peer, q="最早目标", category="英语") == []
+    assert search(peer, q="未审核秘密") == []
+    assert search(peer, q="草稿简介") == []
+    assert search(peer, category="草稿分类") == []
+    (draft,) = search(admin, q="草稿简介", category="草稿分类")
+    assert draft["id"] == published["id"] and draft["title"] == "未审核秘密"
+    assert search(admin, q="最早目标") == []

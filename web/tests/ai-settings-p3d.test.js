@@ -3,14 +3,14 @@
 // 服务地址与默认模型按服务商自动配置好，默认收在“修改服务地址与模型”里。
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
-import AiSettingsView from '../src/views/AiSettingsView.vue'
+import AiSettingsView from '../src/features/ai/pages/AiSettingsView.vue'
 import { aiApi } from '../src/api'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isVip: true }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ isVip: true }) }))
 const askConfirm = vi.hoisted(() => vi.fn())
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('../src/api', () => ({
   aiApi: {
     enabled: vi.fn(),

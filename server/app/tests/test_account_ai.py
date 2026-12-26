@@ -165,7 +165,7 @@ def test_oauth_channels_disabled_by_default(client):
 
 def test_phone_login_when_channel_enabled(client, monkeypatch):
     client.app.state.settings.auth_channels = "email,phone"
-    import app.routers.oauth as oauth
+    import app.modules.account.routes.oauth as oauth
 
     monkeypatch.setattr(oauth.secrets, "randbelow", lambda _n: 123456)
 
@@ -182,7 +182,7 @@ def test_phone_login_when_channel_enabled(client, monkeypatch):
 
     # 同一手机号已绑定：再次验证码登录应复用账号
     # （发送验证码有 60 秒限流，这里直接复用内存中的票据键做校验）
-    from app.services.transient import digest
+    from app.infra.services.transient import digest
 
     client.app.state.transient.set("phone-code:" + digest(phone), digest("123456"), 300)
     again = client.post(
@@ -191,3 +191,32 @@ def test_phone_login_when_channel_enabled(client, monkeypatch):
     )
     assert again.status_code == 200
     assert again.json()["data"]["user"]["id"] == data["user"]["id"]
+
+
+def test_concurrent_custom_error_types_respect_last_slot(client):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.models import UserErrorType
+    from app.tests.test_room_sharing import account, admin
+
+    owner = admin(client)
+    uid, learner = account(client, owner, 1)
+    with client.app.state.session_factory.begin() as db:
+        db.add_all(UserErrorType(user_id=uid, name=f"验收-{i}") for i in range(29))
+    path = "/api/v1/mistake/error-types"
+    barrier = Barrier(4, timeout=10)
+
+    def submit(index):
+        barrier.wait()
+        return client.post(path, headers=learner, json={"name": f"新增-{index}"})
+
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(submit, range(4)))
+    assert sorted(r.status_code for r in results) == [200, 400, 400, 400]
+    won = next(r.json()["data"] for r in results if r.status_code == 200)
+    custom = client.get(path, headers=learner).json()["data"]["custom"]
+    assert len(custom) == 30 and won in custom
+    assert client.post(path, headers=owner, json={"name": won["name"]}).status_code == 200
+    assert client.delete(f"{path}/{won['id']}", headers=learner).status_code == 200
+    assert client.post(path, headers=learner, json={"name": "替补"}).status_code == 200

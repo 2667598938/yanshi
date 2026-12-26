@@ -10,12 +10,12 @@ const authState = vi.hoisted(() => ({
   user: { id: 1, nickname: '管理员' },
 }))
 const apiState = vi.hoisted(() => ({ resourceGet: vi.fn() }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => authState }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/composables/useClipboard', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => authState }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/shared/composables/useClipboard', () => ({
   useClipboard: () => ({ copy: vi.fn(), manualCopy: { value: null } }),
 }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn(), askInput: vi.fn() }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: vi.fn(), askInput: vi.fn() }))
 vi.mock('../src/api', () => ({
   resourceApi: {
     get: (...a) => apiState.resourceGet(...a),
@@ -45,12 +45,12 @@ vi.mock('../src/api', () => ({
     takedown: vi.fn().mockResolvedValue({}),
   },
 }))
-vi.mock('../src/sync/community', () => ({ queueFavorite: vi.fn() }))
-vi.mock('../src/sync/engine', () => ({ scheduleSync: vi.fn() }))
+vi.mock('../src/platform/sync/community', () => ({ queueFavorite: vi.fn() }))
+vi.mock('../src/platform/sync/engine', () => ({ scheduleSync: vi.fn() }))
 
-import ResourceEditView from '../src/views/ResourceEditView.vue'
-import ResourceDetailView from '../src/views/ResourceDetailView.vue'
-import AdminView from '../src/views/AdminView.vue'
+import ResourceEditView from '../src/features/community/pages/ResourceEditView.vue'
+import ResourceDetailView from '../src/features/community/pages/ResourceDetailView.vue'
+import AdminView from '../src/admin/overview/AdminView.vue'
 import { adminApi } from '../src/api'
 
 const Dummy = { template: '<div/>' }

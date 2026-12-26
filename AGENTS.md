@@ -1,7 +1,6 @@
-# 研时仓库开发入口
+# 研时开发入口
 
-开工和恢复时先读[单执行者研发协议](docs/specification-baseline/COLLABORATION-PROTOCOL.md#当前协作模式)和[下一任务领取合同](docs/specification-baseline/management/NEXT-TASK.md)。[授权台账](docs/specification-baseline/management/AUTHORIZATION-LEDGER.json)记录生效授权，[现有中央队列](docs/specification-baseline/management/FOUR-CODEX-QUEUE.json)的 `single_writer` 记录唯一执行者、当前任务、分支和工作目录。原任务负责人、分支和审查记录保留供追溯。
-
-开工、恢复、准备提交或切换任务时，刷新远端，核对当前任务 PR、实际候选 SHA、CI、独立审计和依赖。规范 SHA 与代码父 SHA 分别固定。每个可验证的切片提交、推送任务分支并回读，通过 PR 交付。独立审计绑定准确候选 SHA。
-
-完成后在[交接台账](docs/specification-baseline/management/HANDOFF-REGISTER.json)留下可恢复检查点，继续下一个已批准且满足硬依赖的切片。先检查旧工作树和未提交修改，通过串行交接转移写入权。
+1. 阅读[开发地图](docs/development/modules.md)、[单执行者协议](docs/specification-baseline/COLLABORATION-PROTOCOL.md#当前协作模式)和[当前任务](docs/specification-baseline/management/NEXT-TASK.md)。核对[授权](docs/specification-baseline/management/AUTHORIZATION-LEDGER.json)与[队列](docs/specification-baseline/management/FOUR-CODEX-QUEUE.json)中的 `single_writer`。历史四人分工只用于追溯。
+2. 开工、恢复、提交和切换任务前核对本地改动、远端分支、候选 SHA、PR、CI、审计和依赖。分别固定规范与代码父提交。通过串行交接转移写入权，保留其他人的未提交修改。
+3. 按[贡献指南](CONTRIBUTING.md)验证每个独立变更，通过任务分支推送并回读，通过 PR 交付。在[交接台账](docs/specification-baseline/management/HANDOFF-REGISTER.json)登记可恢复检查点，后续只领取已有授权且满足依赖的工作。
+4. 独立审计绑定准确候选提交。自测、独立审计、合并和上线分别记录。原始资料按[历史索引](docs/history/README.md)检索。

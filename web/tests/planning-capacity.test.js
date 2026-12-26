@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayCapacity, timeRange } from '../src/utils/planningCapacity'
+import { dayCapacity, timeRange } from '../src/features/study/utils/planningCapacity'
 
 describe('temporary day capacity', () => {
   it('rejects incomplete, invalid, reversed and zero-length clock ranges', () => {

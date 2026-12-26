@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { renderMarkdown } from '../src/utils/markdown'
+import { renderMarkdown } from '../src/shared/utils/markdown'
 
 it('排版分式、积分与矩阵；代码中的美元符保持原文', () => {
   const html = renderMarkdown(

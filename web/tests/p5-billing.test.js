@@ -6,12 +6,12 @@ import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const push = vi.fn()
 const toast = vi.fn()
-vi.mock('../src/stores/auth', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({
   useAuthStore: () => ({ user: { id: 2, nickname: '研友' }, setUser: vi.fn() }),
 }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
-vi.mock('../src/composables/useClipboard', () => ({
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast }) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
+vi.mock('../src/shared/composables/useClipboard', () => ({
   useClipboard: () => ({ copy: vi.fn(), manualCopy: { value: null } }),
 }))
 vi.mock('../src/api', () => ({
@@ -31,14 +31,14 @@ vi.mock('../src/api', () => ({
   resourceApi: { get: vi.fn(), create: vi.fn(), update: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() },
 }))
-vi.mock('../src/sync/engine', () => ({ syncNow: vi.fn().mockResolvedValue(false) }))
+vi.mock('../src/platform/sync/engine', () => ({ syncNow: vi.fn().mockResolvedValue(false) }))
 
-import VipView from '../src/views/VipView.vue'
-import AiView from '../src/views/AiView.vue'
-import ResourceDetailView from '../src/views/ResourceDetailView.vue'
+import VipView from '../src/features/commerce/pages/VipView.vue'
+import AiView from '../src/features/ai/pages/AiView.vue'
+import ResourceDetailView from '../src/features/community/pages/ResourceDetailView.vue'
 import { vipApi, aiApi, resourceApi } from '../src/api'
-import { db } from '../src/db'
-import { useSubjectsStore } from '../src/stores/subjects'
+import { db } from '../src/platform/db'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
 
 const PLANS = [
   {

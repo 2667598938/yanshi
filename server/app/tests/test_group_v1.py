@@ -5,9 +5,9 @@ import uuid
 
 from sqlalchemy import select
 
-from app.models import LearningRecord, TimeNode
-from app.services.ai import build_messages
-from app.services.ai_context import account_context
+from app.models import LearningRecord, TimeNode, User
+from app.modules.ai.services.ai import build_messages
+from app.modules.ai.services.ai_context import account_context
 from app.tests.ai_history_fixtures import historical_reply, history_owner
 from app.tests.conftest import login
 from app.tests.test_ai import friend as friend
@@ -294,8 +294,22 @@ def test_ai_owner_context_and_confirmed_historical_import(client, history_owner)
 
 
 def test_ai_malformed_task_blocks_are_not_importable():
-    from app.services.ai_tasks import proposals
+    from app.modules.ai.services.ai_tasks import proposals
 
     assert proposals("```yanshi_tasks\n{broken}\n```") == []
     assert proposals('```json\n{"tasks":[{"title":"ok","estimated_min":-1}]}\n```') == []
     assert proposals('```json\n{"tasks":[]}\n```') == []
+
+
+def test_unset_exam_has_no_invented_deadline(client):
+    h = headers(client)
+    with client.app.state.session_factory.begin() as db:
+        user = db.scalar(select(User).where(User.email == "admin@test.com"))
+        user.exam_date = None
+    assert client.get("/api/v1/time-nodes", headers=h).json()["data"] == []
+    with client.app.state.session_factory.begin() as db:
+        user = db.scalar(select(User).where(User.email == "admin@test.com"))
+        assert not user.time_nodes_initialized
+        user.exam_date = "2029-12-15"
+    nodes = client.get("/api/v1/time-nodes", headers=h).json()["data"]
+    assert {n["target_date"] for n in nodes} == {"2029-12-15", "2030-02-20"}

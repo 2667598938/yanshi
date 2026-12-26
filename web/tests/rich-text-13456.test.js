@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import RichTextEditor from '../src/components/RichTextEditor.vue'
-import NoticePopup from '../src/components/NoticePopup.vue'
+import RichTextEditor from '../src/shared/ui/RichTextEditor.vue'
+import NoticePopup from '../src/features/notifications/components/NoticePopup.vue'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 7 } }) }))
-vi.mock('../src/stores/liveEvents', () => ({ useLiveEventsStore: () => ({ noticesSeq: 0 }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 7 } }) }))
+vi.mock('../src/features/notifications/stores/liveEvents', () => ({ useLiveEventsStore: () => ({ noticesSeq: 0 }) }))
 vi.mock('../src/api', () => ({
   noticeApi: { active: vi.fn().mockResolvedValue([]) },
   messageApi: { read: vi.fn() },

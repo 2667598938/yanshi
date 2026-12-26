@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db, activateAccount, localAccountScope } from '../src/db'
-import { useSchoolsStore } from '../src/stores/schools'
-import { useAuthStore } from '../src/stores/auth'
-import { afterLogin, afterLogout } from '../src/sync/account'
+import { db, activateAccount, localAccountScope } from '../src/platform/db'
+import { useSchoolsStore } from '../src/features/schools/stores/schools'
+import { useAuthStore } from '../src/features/account/stores/auth'
+import { afterLogin, afterLogout } from '../src/platform/sync/account'
 import { schoolApi } from '../src/api'
 vi.mock('../src/api', () => ({
   schoolApi: { list: vi.fn() },
   timeNodeApi: { list: vi.fn(async () => []) },
   authApi: {},
 }))
-vi.mock('../src/sync/engine', () => ({
+vi.mock('../src/platform/sync/engine', () => ({
   resetSyncRuntime: vi.fn(),
   initSyncForUser: vi.fn(),
   writeRecord: vi.fn(),

@@ -2,13 +2,13 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import GroupLearningView from '../src/views/GroupLearningView.vue'
-import SchoolBullets from '../src/components/SchoolBullets.vue'
+import GroupLearningView from '../src/features/rooms/pages/GroupLearningView.vue'
+import SchoolBullets from '../src/features/schools/components/SchoolBullets.vue'
 import { groupApi, inspirationApi } from '../src/api'
 const state = vi.hoisted(() => ({ auth: null, settings: null }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ back: vi.fn() }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => state.auth }))
-vi.mock('../src/stores/learningSettings', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => state.auth }))
+vi.mock('../src/features/study/stores/learningSettings', () => ({
   useLearningSettingsStore: () => state.settings,
 }))
 vi.mock('../src/api', () => ({

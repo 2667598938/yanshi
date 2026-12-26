@@ -1540,7 +1540,7 @@ from app.config import Settings
 from app.database import Base
 from app.main import create_app
 from app.models import User
-from app.services.security import hash_password
+from app.modules.account.services.security import hash_password
 
 descriptor, origin, email, password = sys.argv[1:]
 config = Settings(

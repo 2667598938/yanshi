@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
-import StudyStatusBar from '../src/components/StudyStatusBar.vue'
-import { useStudyRoomStore } from '../src/stores/studyRoom'
-import { useTimerStore } from '../src/stores/timer'
+import StudyStatusBar from '../src/features/study/components/StudyStatusBar.vue'
+import { useStudyRoomStore } from '../src/features/rooms/stores/studyRoom'
+import { useTimerStore } from '../src/features/study/stores/timer'
 vi.mock('vue-router', () => ({ useRoute: () => ({ name: 'ai' }) }))
 it('跨页计时条展示有效专注；离开共学不会结束计时或保留旧账号位置', async () => {
   sessionStorage.clear()

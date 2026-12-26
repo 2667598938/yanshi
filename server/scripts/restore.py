@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.services.backup import verify_and_restore
+from app.infra.services.backup import verify_and_restore
 
 
 def main():

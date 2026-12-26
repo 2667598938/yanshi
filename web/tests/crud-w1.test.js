@@ -3,16 +3,16 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { getActivePinia } from 'pinia'
-import { db, activateAccount } from '../src/db'
-import LearningSettingsView from '../src/views/LearningSettingsView.vue'
-import TasksView from '../src/views/TasksView.vue'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { mdWeekLabel } from '../src/utils/date'
+import { db, activateAccount } from '../src/platform/db'
+import LearningSettingsView from '../src/features/study/pages/LearningSettingsView.vue'
+import TasksView from '../src/features/study/pages/TasksView.vue'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { mdWeekLabel } from '../src/shared/utils/date'
 
 const mocks = vi.hoisted(() => ({ back: vi.fn(), push: vi.fn(), toast: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ back: mocks.back, push: mocks.push }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
-vi.mock('../src/sync/engine', () => ({
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/platform/sync/engine', () => ({
   writeRecord: vi.fn(async (type, record) => record),
   patchRecord: vi.fn(),
   enqueueDelete: vi.fn(),

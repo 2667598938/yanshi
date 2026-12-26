@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { useClockStore } from '../src/stores/clock'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { useTasksStore } from '../src/stores/tasks'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { useTasksStore } from '../src/features/study/stores/tasks'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })

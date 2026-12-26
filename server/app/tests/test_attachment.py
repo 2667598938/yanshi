@@ -4,9 +4,9 @@ import json
 from datetime import timedelta
 from io import BytesIO
 
-from PIL import Image
 from sqlalchemy import select
 
+from app.infra.services.images import solid_image
 from app.models import Attachment, LearningRecord, User
 from app.tests.conftest import login, read_latest_code
 from app.time import utcnow
@@ -41,7 +41,7 @@ def register_friend(client, headers, email, name):
 
 def jpeg_bytes(size=(800, 600), color=(120, 30, 40)):
     buf = BytesIO()
-    Image.new("RGB", size, color).save(buf, "JPEG", quality=90)
+    buf.write(solid_image(size, color, "JPEG"))
     buf.seek(0)
     return buf
 

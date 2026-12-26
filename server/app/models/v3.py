@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -36,7 +37,7 @@ class ClozeCard(Base):
 
 
 class PaperScore(Base):
-    """历年真题套卷得分：一刷 / 二刷由 attempt=1/2 区分。"""
+    """历年真题套卷得分：attempt 从 1 开始，区分同一套卷的各次练习。"""
 
     __tablename__ = "v3_paper_scores"
     __table_args__ = (
@@ -47,12 +48,18 @@ class PaperScore(Base):
             "attempt",
             name="uq_v3_paper_scores_user_year_subject_attempt",
         ),
+        Index("uq_v3_paper_mock_session", "user_id", "mock_session_id", unique=True),
     )
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     year = Column(Integer, nullable=False)
     subject = Column(String(100), nullable=False)
     score = Column(Float, nullable=False)
+    total_score = Column(Integer)
+    mock_session_id = Column(String(500))
+    elapsed_min = Column(Integer)
+    weak_point = Column(String(100))
+    error_reason = Column(String(16))
     attempt = Column(Integer, nullable=False, default=1, server_default="1")
     created_at = Column(DateTime, nullable=False, default=utcnow)
 

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { buildBackup } from '../src/utils/backup'
+import { buildBackup } from '../src/platform/sync/utils/backup'
 
 beforeEach(() => {
   vi.stubGlobal(

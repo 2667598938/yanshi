@@ -17,9 +17,9 @@ from sqlalchemy import select
 
 from app.config import Settings
 from app.models import LearningRecord, User
-from app.schemas import session as session_schema
-from app.services import ai_agent, ai_context, ai_usage
-from app.services.session_records import refresh_facts
+from app.modules.account.schemas import session as session_schema
+from app.modules.ai.services import ai_agent, ai_context, ai_usage
+from app.modules.account.services.session_records import refresh_facts
 from app.tests.conftest import login
 from app.tests.test_ai import authorize_test_model, fake_ark, friend
 from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
@@ -444,7 +444,7 @@ def test_review_model_answering_without_tool_is_prompted_to_call_it(client, frie
             {"prompt_tokens": 5, "completion_tokens": 3},
         )
 
-    monkeypatch.setattr("app.services.ai_agent.model_step", fake)
+    monkeypatch.setattr("app.modules.ai.services.ai_agent.model_step", fake)
     cid = client.post("/api/v1/ai/conversations", headers=friend, json={}).json()["data"]["id"]
     result = client.post(
         "/api/v1/ai/chat",

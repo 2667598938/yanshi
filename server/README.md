@@ -1,93 +1,30 @@
-# 研时后端（yanshi-server）
+# 研时后端
 
-「研时」考研学习平台的 FastAPI 后端：账号、离线同步、番茄 / 任务 / 错题、资料库、社区、多房间自习室、站内消息、VIP 与后台管理、AI 助教（含 SSE 流式输出）。
+Python 3.12、FastAPI、SQLAlchemy 和 Alembic。应用入口为 [app/main.py](app/main.py)。开发环境的交互式接口文档位于 [localhost:8000/docs](http://127.0.0.1:8000/docs)。
 
-完整安装、前端启动与仓库规范见根目录 [README.md](../README.md)。
+## 从路由定位代码
 
-## 技术栈
+| 位置 | 职责 |
+| --- | --- |
+| [app/modules](app/modules) | 按业务划分 `routes`、`services` 和 `schemas`，仅在需要时添加对应目录 |
+| [app/infra/services](app/infra/services) | 附件、存储、备份、外部访问、就绪检查和写入保护 |
+| [app/models](app/models) | ORM 模型与统一注册，供应用和迁移环境加载 |
+| [app/deps.py](app/deps.py) · [app/errors.py](app/errors.py) | 身份、权限和数据库依赖，业务错误与响应格式 |
+| [alembic/versions](alembic/versions) | 正式迁移历史，追加新版本并校验单头 |
+| [app/tests](app/tests) · [scripts](scripts) | 隔离测试、冒烟、备份、恢复及迁移检查 |
 
-FastAPI + SQLAlchemy 2 + Alembic + Pydantic v2 + PyJWT + bcrypt + httpx + Pillow + boto3。
-当前使用SQLite单机单worker；MySQL尚需补驱动与专项验收。限流、验证码、登录锁定和一次性票据由PersistentTransientStore在数据库中持久化并事务消费。
+学习接口由 [v3.py](app/modules/study/routes/v3.py) 按原公开顺序注册。管理接口在 [admin.py](app/modules/admin/routes/admin.py) 统一应用 `get_admin`。当子路由依赖父路由的鉴权时，只通过父路由挂载。其他后台接口在所属业务内核验权限。详见[模块地图](../docs/development/modules.md)和[架构说明](../docs/architecture/server.md)。
 
-## 功能模块
+## 启动与验证
 
-| 模块 | 说明 |
-|---|---|
-| 账号 | 公开开放 QQ 邮箱验证码、密码登录和 QQ 邮箱注册；微信/QQ/手机号/GitHub 代码保留但默认关闭；忘记密码走邮件；JWT access/refresh可旋转、锁定与审计 |
-| 数据同步 | 本地优先：`learning_records` + `learning_operations`；expectedRevision 乐观并发、operationId 幂等、软删、配额 |
-| 学习数据 | 科目、番茄记录、任务、错题（艾宾浩斯）、错误类型、梦校关系 |
-| 自习室 | 公开 / 私密房间、6 位房间码、房主改名 / 换码 / 踢人 / 解散、心跳在线、留言板、目标墙、房间排行 |
-| 资料库 | VIP 发布、非 VIP 链接脱敏、点赞、收藏（支持离线同步） |
-| 社区 | 动态、二级评论、管理员删除并通知、励志区投稿 / 审核、梦校墙数据 |
-| 站内消息 | 列表 / 未读数 / 已读；审批与审核结果站内信 + 邮件双通道 |
-| AI | VIP 自填 Key（AES-256-GCM 加密）为唯一主路径；旧平台 Key 配置仅兼容读取，不参与聊天；OpenAI 兼容适配、模型列表拉取、SSE 流式对话、用量记录 |
-| 后台 | 概览、成员与封禁、邀请码、功能申请审核、公告、内容审核、审计日志、站点配置、数据导出 |
+参照[本地环境](../docs/development/local.md)安装哈希锁定的依赖、创建开发库和初始化账号。在 `server/` 下激活虚拟环境后，可在隔离库中验证迁移和测试。
 
-## 目录结构
-
-```text
-server/
-├─ app/
-│  ├─ main.py / config.py / database.py / deps.py / errors.py
-│  ├─ models/     账号、系统、同步、自习室、内容、附件、AI
-│  ├─ schemas/    入参校验
-│  ├─ routers/    auth / public / sync / rooms / resources / posts / inspirations / messages / ai / admin …
-│  ├─ services/   同步、自习室、AI、邮件、附件、消息
-│  └─ tests/      pytest 端到端测试（独立临时 SQLite，mock 外部服务）
-├─ alembic/versions/  数据库迁移
-├─ scripts/          冒烟、备份、清理脚本
-├─ deploy/           yanshi.service / Nginx / 部署步骤
-├─ docs/ARCHITECTURE.md
-├─ requirements.txt / .env.example
-├─ init-db.bat / start-dev.bat
-```
-
-## 本地启动
-
-```powershell
-cd server
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install --require-hashes -r requirements.lock
-Copy-Item .env.example .env
+```bash
+export DATABASE_URL=sqlite:///./reorg-check.sqlite
+python -m alembic heads
 python -m alembic upgrade head
-python -m app.seed
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+python -m alembic check
+python -m pytest -q
 ```
 
-也可直接运行 `init-db.bat` 与 `start-dev.bat`。
-
-- Swagger：http://127.0.0.1:8000/docs
-- 初始管理员：`.env` 的 `ADMIN_EMAIL` / `ADMIN_PASSWORD`（仅首次 seed 生效；密码留空会随机生成并打印一次）
-- 开发验证码：打印到控制台并落 `data/mail/`
-
-## 接口一览（前缀 `/api/v1`，统一响应 `{code,message,data}`）
-
-- 公共：`GET /config/public`、`/announcements`、`/legal`
-- 认证：`/auth/email-code|email-login|register|login|refresh|logout|reset-password|me`、`/auth/oauth/*`、`/auth/phone/*`
-- 用户：`PUT /users/me`、`PUT /users/me/password`
-- 同步：`GET /sync/records`、`POST /sync/commands`
-- 自习室：`/rooms` 列表 / 创建、`/rooms/{id}` 详情 / 加入 / 退出 / 管理、`/rooms/join-by-code`、心跳、留言、目标、排行；兼容旧 `/room`
-- 资料：`/resources` CRUD、点赞、收藏（`PUT` 为幂等收藏）
-- 社区：`/posts`、`/posts/{id}/comments`、`/inspirations`、`/admin/inspirations`
-- 消息：`GET /messages`、`/messages/unread-count`、已读操作
-- AI：`POST /ai/chat`、`POST /ai/chat/stream`（SSE）、`/ai/scenes`、`/ai/enabled`、`/ai/key`、`/ai/models`、`/ai/conversations` CRUD
-- 后台：`/admin/overview|members|requests|invites|announcements|audit-logs|config|export`
-
-除公共接口外，请求头需带 `Authorization: Bearer <access_token>`。
-
-## 常用命令
-
-```powershell
-.venv\Scripts\python.exe -m pytest -q                    # 全量测试
-.venv\Scripts\python.exe -m alembic upgrade head         # 应用迁移
-.venv\Scripts\python.exe -m alembic revision --autogenerate -m "说明"
-.venv\Scripts\python.exe scripts\e2e_smoke.py            # 全链路 HTTP 冒烟（需本地服务）
-.venv\Scripts\python.exe scripts\backup.py               # SQLite + 图片备份
-```
-
-测试会自建临时数据库并 mock AI，不会访问真实网络。
-
-## 上线
-
-当前Azure环境采用[Compose部署手册](../deploy/azure/README.md)：保留已有Nginx/Certbot、私有镜像digest、单worker、持久卷及备份恢复。systemd备选见`deploy/部署步骤.md`。
+开发服务使用 `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000`。Windows 可使用 [init-db.bat](init-db.bat) 和 [start-dev.bat](start-dev.bat)。部署、备份和恢复见[运行手册](../docs/operations/README.md)。

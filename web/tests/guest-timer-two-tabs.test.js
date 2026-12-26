@@ -1,8 +1,8 @@
 // 游客计时：两个已打开的标签页不能同时开始同一账号的专注，避免产生重叠记录。
 import { createPinia, setActivePinia } from 'pinia'
 import { expect, it } from 'vitest'
-import { activateAccount, currentKey } from '../src/db'
-import { useTimerStore } from '../src/stores/timer'
+import { activateAccount, currentKey } from '../src/platform/db'
+import { useTimerStore } from '../src/features/study/stores/timer'
 
 function newTab() {
   setActivePinia(createPinia())
@@ -56,5 +56,35 @@ it('超过单颗上限的遗留快照视为崩溃残留，不阻塞新计时', a
     expect(tab.current.id).not.toBe('s_stale')
   } finally {
     cleanup(tab)
+  }
+})
+
+it('旧标签暂停、保存或清理上一轮计时，都不能覆盖新一轮的快照', async () => {
+  await activateAccount(null)
+  const a = newTab()
+  await a.start({ subjectId: 'math', mode: 'stopwatch' })
+  const b = newTab()
+  await b.resumeOnLoad()
+  expect(b.current.id).toBe(a.current.id)
+  try {
+    await a.finish(false)
+    a.endRest()
+    b.pause()
+    expect(localStorage.getItem(currentKey())).toBeNull()
+    expect(await a.start({ subjectId: 'math', mode: 'stopwatch' })).toBe(true)
+    const snapshot = localStorage.getItem(currentKey())
+    b.resume()
+    b.pause()
+    expect(b.saveCurrent()).toBe(false)
+    expect(localStorage.getItem(currentKey())).toBe(snapshot)
+    await b.clearAll()
+    expect(localStorage.getItem(currentKey())).toBe(snapshot)
+    await b.resumeOnLoad()
+    expect(b.current.id).toBe(a.current.id)
+    b.pause()
+    expect(JSON.parse(localStorage.getItem(currentKey())).paused).toBe(true)
+  } finally {
+    cleanup(a)
+    cleanup(b)
   }
 })

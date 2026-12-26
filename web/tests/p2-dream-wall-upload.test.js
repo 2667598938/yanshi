@@ -14,7 +14,7 @@ vi.mock('../src/api', () => ({
   attachmentApi: { uploadImage: vi.fn() },
   inspirationApi: { bullets: vi.fn() },
 }))
-vi.mock('../src/db', () => {
+vi.mock('../src/platform/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
   return {
     db,
@@ -22,16 +22,16 @@ vi.mock('../src/db', () => {
     localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
   }
 })
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
-vi.mock('../src/components/SchoolBullets.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../src/components/BlobImage.vue', () => ({
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/features/schools/components/SchoolBullets.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/shared/ui/BlobImage.vue', () => ({
   default: { props: ['src'], template: '<img class="blob-image" :src="src" />' },
 }))
 
 import { schoolApi, attachmentApi } from '../src/api'
-import { db } from '../src/db'
-import { useAuthStore } from '../src/stores/auth'
-import DreamWallView from '../src/views/DreamWallView.vue'
+import { db } from '../src/platform/db'
+import { useAuthStore } from '../src/features/account/stores/auth'
+import DreamWallView from '../src/features/schools/pages/DreamWallView.vue'
 
 let wrapper
 let pinia

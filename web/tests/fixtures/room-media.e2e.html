@@ -2,10 +2,10 @@
 <script type="module">
 import {createApp} from 'vue'
 import {createPinia} from 'pinia'
-import RoomMedia from '/src/components/RoomMedia.vue'
-import {useAuthStore} from '/src/stores/auth.js'
-import '/src/assets/styles/main.css'
-import '/src/assets/styles/tokens.css'
+import RoomMedia from '/src/features/rooms/components/RoomMedia.vue'
+import {useAuthStore} from '/src/features/account/stores/auth.js'
+import '/src/app/styles/main.css'
+import '/src/app/styles/tokens.css'
 const nativePeer=window.RTCPeerConnection,peers=[]
 window.RTCPeerConnection=class extends nativePeer{constructor(options){super(options);peers.push(this)}}
 const cleanup=[]

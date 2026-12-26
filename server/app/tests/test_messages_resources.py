@@ -3,7 +3,7 @@
 from sqlalchemy import select
 
 from app.models import Message, User
-from app.services.messages import create_message
+from app.modules.notifications.services.messages import create_message
 from app.tests.conftest import login
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}

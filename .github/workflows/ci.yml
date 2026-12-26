@@ -34,6 +34,7 @@ jobs:
           cache-dependency-path: server/requirements.lock
 
       - name: 安装依赖
+        id: install_backend
         run: pip install --require-hashes -r requirements.lock
 
       - name: 后端依赖安全审计
@@ -41,7 +42,10 @@ jobs:
           pip install pip-audit==2.10.1
           python -m pip_audit -r requirements.lock --progress-spinner off
 
+      # 审计失败仍会阻止整个作业和发布。继续收集迁移及回归结果。
       - name: 校验数据库迁移
+        id: migrations
+        if: ${{ !cancelled() && steps.install_backend.outcome == 'success' }}
         env:
           DATABASE_URL: sqlite:///./ci.sqlite
         run: |
@@ -49,6 +53,7 @@ jobs:
           python -m alembic check
 
       - name: 运行测试
+        if: ${{ !cancelled() && steps.migrations.outcome == 'success' }}
         run: python -m pytest -q
 
   frontend:

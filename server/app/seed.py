@@ -6,8 +6,8 @@ from sqlalchemy import select
 from .config import Settings
 from .database import make_database
 from .models import Config, OfficialEvent, School, User
-from .services.commerce import seed_products
-from .services.security import hash_password
+from app.modules.commerce.services.commerce import seed_products
+from app.modules.account.services.security import hash_password
 from .time import utcnow
 
 
@@ -44,7 +44,7 @@ def seed(db, settings: Settings, echo=print):
 
     # 内置十二校（集中配置表见 builtin_schools.py；只补缺失的全局行，
     # 已有行只同步 assets_pending 标记，不动名称/简称等已存数据）
-    from .builtin_schools import BUILTIN_SCHOOLS
+    from app.modules.schools.builtin_schools import BUILTIN_SCHOOLS
 
     for item in BUILTIN_SCHOOLS:
         row = db.scalar(select(School).where(School.key == item["key"], School.owner_id.is_(None)))

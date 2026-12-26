@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { commerceApi } from '../src/api'
-import OrdersView from '../src/views/OrdersView.vue'
+import OrdersView from '../src/features/commerce/pages/OrdersView.vue'
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { orderNo: 'TEST-PENDING' } }),

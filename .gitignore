@@ -69,3 +69,6 @@ Thumbs.db
 # ---------- 本地手工备份 ----------
 .backup/
 web/node_modules
+
+# Generated offline AI preview
+/web/public/previews/ai-neural.html

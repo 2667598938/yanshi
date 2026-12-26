@@ -1,0 +1,65 @@
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import select
+
+from app.deps import audit, get_admin, get_db
+from app.errors import ApiError, ok
+from app.models import (
+    EmailJob,
+    User,
+)
+from app.serializers import iso
+from app.time import utcnow
+
+router = APIRouter()
+
+
+@router.get("/email-jobs")
+def email_jobs(status: str = "all", db=Depends(get_db)):
+    if status not in {
+        "all",
+        "pending",
+        "retry",
+        "sending",
+        "sent",
+        "failed",
+        "cancelled",
+    }:
+        raise ApiError(400, 40001, "邮件状态无效")
+    query = select(EmailJob)
+    if status != "all":
+        query = query.where(EmailJob.status == status)
+    rows = db.scalars(query.order_by(EmailJob.id.desc()).limit(200)).all()
+    return ok(
+        [
+            {
+                "id": row.id,
+                "user_id": row.user_id,
+                "recipient": row.recipient,
+                "subject": row.subject,
+                "status": row.status,
+                "attempts": row.attempts,
+                "last_error": row.last_error or "",
+                "next_attempt_at": iso(row.next_attempt_at),
+                "sent_at": iso(row.sent_at),
+                "created_at": iso(row.created_at),
+            }
+            for row in rows
+        ]
+    )
+
+
+@router.post("/email-jobs/{job_id}/retry")
+def retry_email_job(job_id: int, request: Request, db=Depends(get_db), admin=Depends(get_admin)):
+    row = db.get(EmailJob, job_id)
+    if not row:
+        raise ApiError(404, 40401, "邮件任务不存在")
+    if row.status not in {"failed", "retry"}:
+        raise ApiError(409, 40901, "该任务不处于可重试状态")
+    user = db.get(User, row.user_id)
+    if not user or user.status == "deleted":
+        raise ApiError(400, 40001, "账号已注销，不能重发")
+    row.status, row.attempts, row.lease_token = "pending", 0, None
+    row.next_attempt_at, row.last_error = utcnow(), ""
+    audit(db, request, "email.retry", user_id=row.user_id, detail=str(job_id))
+    db.commit()
+    return ok({"queued": True})

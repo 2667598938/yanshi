@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import RoomsView from '../src/views/RoomsView.vue'
+import RoomsView from '../src/features/rooms/pages/RoomsView.vue'
 import { roomApi } from '../src/api'
 const state = vi.hoisted(() => ({ push: vi.fn() }))
 const askConfirm = vi.hoisted(() => vi.fn())
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: state.push, back: vi.fn() }) }))
 vi.mock('../src/api', () => ({
   publicApi: { config: vi.fn().mockResolvedValue({ features: ['text_room'] }) },

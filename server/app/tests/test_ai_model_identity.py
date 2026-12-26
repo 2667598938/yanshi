@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.ai_providers import _model_matches
+from app.modules.ai.services.ai_providers import _model_matches
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 vi.mock('../src/api', () => ({ schoolApi: { list: vi.fn() } }))
-vi.mock('../src/db', () => {
+vi.mock('../src/platform/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
   return {
     db,
@@ -11,8 +11,8 @@ vi.mock('../src/db', () => {
   }
 })
 import { schoolApi } from '../src/api'
-import { db } from '../src/db'
-import { useSchoolsStore } from '../src/stores/schools'
+import { db } from '../src/platform/db'
+import { useSchoolsStore } from '../src/features/schools/stores/schools'
 
 beforeEach(() => {
   vi.clearAllMocks()

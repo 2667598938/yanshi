@@ -4,12 +4,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
-import ToastLayer from '../src/components/ToastLayer.vue'
-import { toastState } from '../src/composables/useToast'
-import { activateAccount, db } from '../src/db'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { resetSyncRuntime, waitForSync } from '../src/sync/engine'
-import MistakesView from '../src/views/MistakesView.vue'
+import ToastLayer from '../src/shared/ui/ToastLayer.vue'
+import { toastState } from '../src/shared/composables/useToast'
+import { activateAccount, db } from '../src/platform/db'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { resetSyncRuntime, waitForSync } from '../src/platform/sync/engine'
+import MistakesView from '../src/features/study/pages/MistakesView.vue'
 
 let page
 

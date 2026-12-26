@@ -4,9 +4,9 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from app.models import EmailJob, FeatureRequest, Message, User
-from app.services.features import is_vip
-from app.services.maintenance import deliver_email_jobs, enqueue_expiry_notifications
-from app.services.messages import create_message
+from app.modules.operations.services.features import is_vip
+from app.infra.services.maintenance import deliver_email_jobs, enqueue_expiry_notifications
+from app.modules.notifications.services.messages import create_message
 from app.tests.conftest import login
 from app.tests.test_rooms import ADMIN, h, make_member
 from app.time import utcnow
@@ -121,7 +121,7 @@ def test_email_jobs_are_transactional_retryable_and_admin_visible(client, monkey
     def fail(*args):
         raise RuntimeError("smtp down")
 
-    monkeypatch.setattr("app.services.maintenance.deliver", fail)
+    monkeypatch.setattr("app.infra.services.maintenance.deliver", fail)
     deliver_email_jobs(factory, settings)
     with factory() as db:
         job = db.scalar(select(EmailJob))
@@ -131,7 +131,7 @@ def test_email_jobs_are_transactional_retryable_and_admin_visible(client, monkey
         db.commit()
     assert client.post(f"/api/v1/admin/email-jobs/{job_id}/retry", headers=owner).status_code == 200
     sent = []
-    monkeypatch.setattr("app.services.maintenance.deliver", lambda *args: sent.append(args[1]))
+    monkeypatch.setattr("app.infra.services.maintenance.deliver", lambda *args: sent.append(args[1]))
     deliver_email_jobs(factory, settings)
     assert sent == ["entitlement@test.com"]
     assert (

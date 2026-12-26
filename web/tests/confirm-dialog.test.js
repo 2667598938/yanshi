@@ -7,8 +7,8 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
-import ConfirmDialog from '../src/components/ConfirmDialog.vue'
-import { askConfirm, askInput, confirmState } from '../src/composables/useConfirm'
+import ConfirmDialog from '../src/shared/ui/ConfirmDialog.vue'
+import { askConfirm, askInput, confirmState } from '../src/shared/composables/useConfirm'
 
 it('askConfirm：点确认返回 true，点取消返回 false，且不调用 window.confirm', async () => {
   // happy-dom 本来就没有 window.confirm；先装一个桩，断言它全程没被调用。

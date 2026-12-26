@@ -38,7 +38,11 @@ class AIConversation(Base):
 
 class AIMessage(Base):
     __tablename__ = "ai_messages"
-    __table_args__ = (Index("ix_ai_messages_convo_id", "conversation_id", "id"),)
+    # 导入回执和同步任务在删除会话后仍按消息编号关联。
+    __table_args__ = (
+        Index("ix_ai_messages_convo_id", "conversation_id", "id"),
+        {"sqlite_autoincrement": True},
+    )
 
     id = Column(Integer, primary_key=True)
     conversation_id = Column(ForeignKey("ai_conversations.id"), nullable=False)

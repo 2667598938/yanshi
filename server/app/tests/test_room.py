@@ -274,7 +274,7 @@ def _admin_create_member(client, ah, email, name):
 
 
 def test_room_detail_distinguishes_unknown_stale_and_offline(client, monkeypatch):
-    from app.services import room as room_service
+    from app.modules.rooms.services import room as room_service
 
     admin = login(client, **ADMIN)
     ah = auth_header(admin["access_token"])
@@ -331,7 +331,7 @@ def test_room_detail_distinguishes_unknown_stale_and_offline(client, monkeypatch
 
 def test_ranking_today_week_all_aggregation(client, monkeypatch):
     """周一凌晨查看排行榜，周日跨午夜的记录仍归开始日。"""
-    from app.services import room as room_service
+    from app.modules.rooms.services import room as room_service
 
     ranking_time = datetime(2026, 3, 2, 0, 5, tzinfo=CN)
 

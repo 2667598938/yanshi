@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import RoomMedia from '../src/components/RoomMedia.vue'
-import { useAuthStore } from '../src/stores/auth'
+import RoomMedia from '../src/features/rooms/components/RoomMedia.vue'
+import { useAuthStore } from '../src/features/account/stores/auth'
 
 let capture, sockets, tracks, wrapper
 class TestSocket {

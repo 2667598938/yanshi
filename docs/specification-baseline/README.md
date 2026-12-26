@@ -196,25 +196,25 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 
 ## F3 v2.7.8-v2.7.15 and F4-01-F4-04 reviewed increments
 
-- Approved original research files are preserved byte-for-byte. See [path mapping and SHA-256 evidence](review-archives/path-map-F4-04.json).
+- Approved original research files are preserved byte-for-byte. See [path mapping and SHA-256 evidence](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/path-map-F4-04.json).
 - The 11 engineering blocker classes, 32 unmerged interface candidates and 62 disabled AI tool candidates remain; synthetic prototype evidence is not production acceptance.
 - [Integrated offline prototype](prototype/f4-04-linked-preview.html) and [F5 handoff](spec/186-f4-04-f5-handoff.md). F5 and business implementation are outside this import.
 - Original READMEs and manifests are archived by version; F4-02 browser evidence is separately archived at [F4-02 validation](review-archives/F4-02/contracts/browser-validation.results.json). F4-03 retains [its original validation path](contracts/browser-validation.results.json).
 
 | Review | Original README | Original manifest |
 |---|---|---|
-| v2.7.8 | [README](review-archives/v2.7.8/README.md) | [manifest](review-archives/v2.7.8/manifest.json) |
-| v2.7.9 | [README](review-archives/v2.7.9/README.md) | [manifest](review-archives/v2.7.9/manifest.json) |
-| v2.7.10 | [README](review-archives/v2.7.10/README.md) | [manifest](review-archives/v2.7.10/manifest.json) |
-| v2.7.11 | [README](review-archives/v2.7.11/README.md) | [manifest](review-archives/v2.7.11/manifest.json) |
-| v2.7.12 | [README](review-archives/v2.7.12/README.md) | [manifest](review-archives/v2.7.12/manifest.json) |
-| v2.7.13 | [README](review-archives/v2.7.13/README.md) | [manifest](review-archives/v2.7.13/manifest.json) |
-| v2.7.14 | [README](review-archives/v2.7.14/README.md) | [manifest](review-archives/v2.7.14/manifest.json) |
-| v2.7.15 | [README](review-archives/v2.7.15/README.md) | [manifest](review-archives/v2.7.15/manifest.json) |
-| F4-01 | [README](review-archives/F4-01/README.md) | [manifest](review-archives/F4-01/manifest.json) |
-| F4-02 | [README](review-archives/F4-02/README.md) | [manifest](review-archives/F4-02/manifest.json) |
-| F4-03 | [README](review-archives/F4-03/README.md) | [manifest](review-archives/F4-03/manifest.json) |
-| F4-04 | [README](review-archives/F4-04/README.md) | [manifest](review-archives/F4-04/manifest.json) |
+| v2.7.8 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.8/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.8/manifest.json) |
+| v2.7.9 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.9/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.9/manifest.json) |
+| v2.7.10 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.10/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.10/manifest.json) |
+| v2.7.11 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.11/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.11/manifest.json) |
+| v2.7.12 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.12/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.12/manifest.json) |
+| v2.7.13 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.13/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.13/manifest.json) |
+| v2.7.14 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.14/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.14/manifest.json) |
+| v2.7.15 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.15/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/v2.7.15/manifest.json) |
+| F4-01 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F4-01/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F4-01/manifest.json) |
+| F4-02 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F4-02/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F4-02/manifest.json) |
+| F4-03 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F4-03/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F4-03/manifest.json) |
+| F4-04 | [README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F4-04/README.md) | [manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F4-04/manifest.json) |
 
 
 ## F5 统一验收与实施准入（已评审，非业务实现）
@@ -222,5 +222,5 @@ ENG-D07–12已批准，共12工程方向、154产品决策。新增79–88十�
 - [统一验收矩阵](spec/187-f5-unified-acceptance-matrix.md) · [114项不变量](spec/188-f5-engineering-invariant-specs.md) · [实施切片](spec/189-f5-slice-admission.md)
 - [实施与迁移计划](spec/190-f5-implementation-and-migration-plan.md) · [F4整改](spec/191-f5-f4-remediation.md) · [发布准入](spec/192-f5-release-gates-and-review.md)
 - [555项验收规格](contracts/f5-atomic-acceptance-matrix.candidate.json) · [验证记录](contracts/f5-independent-validation.results.json) · [源证据锁](contracts/f5-source-lock.json)
-- [原始README](review-archives/F5/README.md) · [原始manifest](review-archives/F5/manifest.json) · [原件路径与摘要索引](review-archives/F5/path-map.json)。归档README中的相对路径按原始评审包根目录解析。
+- [原始README](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F5/README.md) · [原始manifest](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F5/manifest.json) · [原件路径与摘要索引](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/F5/path-map.json)。归档README中的相对路径按原始评审包根目录解析。
 - 555项生产验收仍未运行，11类阻断仍保留；24项F4缺口及39项跨阶段启用边界按切片处理。R1-00仅允许隔离底座与合成探针，R1-01需另行批准。

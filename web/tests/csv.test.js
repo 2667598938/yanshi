@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { buildSessionsCsv, csvCell } from '../src/utils/csv'
+import { buildSessionsCsv, csvCell } from '../src/shared/utils/csv'
 
 it.each([
   ['  =1+1', '"\'  =1+1"'],

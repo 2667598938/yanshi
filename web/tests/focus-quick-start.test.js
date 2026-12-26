@@ -2,15 +2,15 @@
 // 番茄页保留两步开始计时；科目、活动和时长可在「更多设置」调整。
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, beforeEach } from 'vitest'
-import FocusView from '../src/views/FocusView.vue'
-import SubjectManageView from '../src/views/SubjectManageView.vue'
-import { localAccountScope } from '../src/db'
-import { useLearningSettingsStore } from '../src/stores/learningSettings'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useTimerStore } from '../src/stores/timer'
+import FocusView from '../src/features/study/pages/FocusView.vue'
+import SubjectManageView from '../src/features/study/pages/SubjectManageView.vue'
+import { localAccountScope } from '../src/platform/db'
+import { useLearningSettingsStore } from '../src/features/study/stores/learningSettings'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useTimerStore } from '../src/features/study/stores/timer'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), query: {} }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: mocks.query }),
   useRouter: () => ({ push: vi.fn() }),
@@ -207,5 +207,23 @@ it('AI 预填番茄时长：45 分钟显示 45:00，超上限 300 分钟夹取�
     expect(wrapper2.get('.clock.tnum').text()).toBe('3:00:00')
   } finally {
     wrapper2.unmount()
+  }
+})
+
+it('真题入口按选定科目预填三小时模考，手动开始后按刷题统计', async () => {
+  mocks.query = { mode: 'mock', subjectId: 's2', content: '2025 年真题模考' }
+  setupSubjects()
+  const start = vi.spyOn(useTimerStore(), 'start').mockResolvedValue(true)
+  const wrapper = mount(FocusView)
+  try {
+    expect(wrapper.get('.clock.tnum').text()).toBe('3:00:00')
+    expect(start).not.toHaveBeenCalled()
+    await wrapper.get('.start-btn').trigger('click')
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({
+      subjectId: 's2', plannedMin: 180, visualMode: 'mock', activityType: 'practice',
+      learningContent: '2025 年真题模考',
+    }))
+  } finally {
+    wrapper.unmount()
   }
 })

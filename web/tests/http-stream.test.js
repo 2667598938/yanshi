@@ -1,7 +1,7 @@
 import { it, expect, vi } from 'vitest'
 import { roomApi } from '../src/api'
-import { streamPost } from '../src/api/http'
-vi.mock('../src/stores/auth', () => ({
+import { streamPost } from '../src/platform/http/client'
+vi.mock('../src/features/account/stores/auth', () => ({
   useAuthStore: () => ({ accessToken: 'test-access', canRefresh: false }),
 }))
 

@@ -2,21 +2,21 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import RewardsView from '../src/views/RewardsView.vue'
-import AdmissionView from '../src/views/AdmissionView.vue'
-import TimeNodesView from '../src/views/TimeNodesView.vue'
-import { askConfirm } from '../src/composables/useConfirm'
+import RewardsView from '../src/features/study/pages/RewardsView.vue'
+import AdmissionView from '../src/features/schools/pages/AdmissionView.vue'
+import TimeNodesView from '../src/features/study/pages/TimeNodesView.vue'
+import { askConfirm } from '../src/shared/composables/useConfirm'
 
 const mocks = vi.hoisted(() => ({ toast: vi.fn(), back: vi.fn(), push: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ back: mocks.back, push: mocks.push }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn(() => Promise.resolve(true)) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: vi.fn(() => Promise.resolve(true)) }))
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() }))
-vi.mock('../src/api/http', () => ({ http }))
+vi.mock('../src/platform/http/client', () => ({ http }))
 const nodes = vi.hoisted(() => ({ list: [], load: vi.fn(), save: vi.fn(), remove: vi.fn() }))
-vi.mock('../src/stores/timeNodes', () => ({ useTimeNodesStore: () => nodes }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { custom_motto: '' } }) }))
+vi.mock('../src/features/study/stores/timeNodes', () => ({ useTimeNodesStore: () => nodes }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { custom_motto: '' } }) }))
 
 let rewardsFixture
 let choicesFixture

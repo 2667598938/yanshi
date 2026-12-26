@@ -3,19 +3,19 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { diffDayKeys } from '../src/utils/date'
+import { diffDayKeys } from '../src/shared/utils/date'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), user: null }))
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.push }),
   useRoute: () => ({ query: {} }),
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: mocks.user }) }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: mocks.user }) }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 
-import { useClockStore } from '../src/stores/clock'
-import HomeView from '../src/views/HomeView.vue'
+import { useClockStore } from '../src/shared/stores/clock'
+import HomeView from '../src/features/study/pages/HomeView.vue'
 
 let wrapper
 let pinia

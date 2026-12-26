@@ -12,7 +12,11 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from app.services.payment_adapters import AlipayAdapter, PaymentError, WechatPayAdapter
+from app.modules.commerce.services.payment_adapters import (
+    AlipayAdapter,
+    PaymentError,
+    WechatPayAdapter,
+)
 
 
 def pem_pair():
@@ -334,3 +338,72 @@ def test_alipay_refund_create_and_query_verify_signature():
     queried = adapter.query_refund("RF20261209005", client=query_client)
     assert queried.status == "success"
     assert queried.amount_cents == 1200
+
+
+@pytest.mark.parametrize("amount", [None, 0, "1.5", True])
+def test_wechat_refund_does_not_substitute_requested_amount(amount):
+    _, public = pem_pair()
+    adapter = WechatPayAdapter(wechat_settings(public))
+    response = {
+        "refund_id": "provider-id",
+        "status": "SUCCESS",
+        "out_refund_no": "R1",
+        "amount": {},
+    }
+    if amount is not None:
+        response["amount"]["refund"] = amount
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=response))
+    with httpx.Client(transport=transport) as client, pytest.raises(PaymentError):
+        adapter.create_refund("order", "R1", 1900, 1900, client=client)
+
+
+@pytest.mark.parametrize("amount", [None, "0.00", "NaN", "1.005", "-1.00", True])
+def test_alipay_requires_positive_exact_refund_cents(amount):
+    node = {"trade_no": "trade-1", "refund_fee": amount}
+    with pytest.raises(PaymentError):
+        AlipayAdapter._refund_result(node, "r1", "success", "refund_fee")
+
+
+@pytest.mark.parametrize("amount", ["49.004", "49.005", "0", "-1", "1e2"])
+def test_success_notification_requires_exact_cents(amount):
+    private, public = pem_pair()
+    adapter = AlipayAdapter(
+        SimpleNamespace(alipay_app_id="test", alipay_private_key=private, alipay_public_key=public)
+    )
+    params = {
+        "app_id": "test",
+        "trade_no": "trade",
+        "out_trade_no": "order",
+        "trade_status": "TRADE_SUCCESS",
+        "total_amount": amount,
+    }
+    params["sign"] = adapter._sign(params)
+    with pytest.raises(PaymentError, match="金额"):
+        adapter.verify_webhook(params)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"amount": {"total": 1990.8, "currency": "CNY"}},
+        {"amount": {"total": True, "currency": "CNY"}},
+        {"amount": {"total": 1990}},
+        {"amount": {}},
+        {"transaction_id": ""},
+        {"out_trade_no": "other"},
+    ],
+)
+def test_wechat_query_requires_matching_payment_evidence(change):
+    _, public = pem_pair()
+    settings = wechat_settings(public)
+    adapter = WechatPayAdapter(settings)
+    data = {
+        "mchid": settings.wechat_pay_mch_id,
+        "out_trade_no": "order",
+        "transaction_id": "trade",
+        "trade_state": "SUCCESS",
+        "amount": {"total": 1990, "currency": "CNY"},
+    } | change
+    transport = httpx.MockTransport(lambda req: httpx.Response(200, json=data))
+    with httpx.Client(transport=transport) as client, pytest.raises(PaymentError):
+        adapter.query("order", client=client)
