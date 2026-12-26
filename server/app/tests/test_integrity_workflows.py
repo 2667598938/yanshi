@@ -288,7 +288,9 @@ def test_expired_timer_can_recover_but_old_device_cannot_release_new_lease(clien
         "started_at": record()["startedAt"],
     }
     assert client.post("/api/v1/timer/start", headers=h, json=a).status_code == 200
-    monkeypatch.setattr("app.modules.study.routes.timer.utcnow", lambda: now + timedelta(seconds=130))
+    monkeypatch.setattr(
+        "app.modules.study.routes.timer.utcnow", lambda: now + timedelta(seconds=130)
+    )
     b = {**a, "session_id": "recovered", "device_id": "new"}
     assert client.post("/api/v1/timer/start", headers=h, json=b).status_code == 200
     assert client.put("/api/v1/timer/heartbeat", headers=h, json=a).status_code == 409
@@ -296,3 +298,19 @@ def test_expired_timer_can_recover_but_old_device_cannot_release_new_lease(clien
     assert (
         client.get("/api/v1/timer/current", headers=h).json()["data"]["session_id"] == "recovered"
     )
+
+
+def test_stale_lease_timestamp_cannot_overwrite_or_release_and_sync_closes_lease(client):
+    h = headers(client)
+    a = record("new-lease")
+    timer = "/api/v1/timer/"
+    body = {"session_id": a["id"], "device_id": "desktop", "started_at": a["startedAt"]}
+    stale = dict(body, started_at=body["started_at"] - 1)
+    assert client.post(timer + "start", headers=h, json=body).status_code == 200
+    assert client.post(timer + "start", headers=h, json=stale).status_code == 409
+    assert client.post(timer + "release", headers=h, json=stale).status_code == 200
+    assert client.put(timer + "heartbeat", headers=h, json=body).status_code == 200
+    assert send(client, h, [a]).status_code == 200
+    assert client.get(timer + "current", headers=h).json()["data"] is None
+    assert client.put(timer + "heartbeat", headers=h, json=body).status_code == 409
+    assert client.post(timer + "start", headers=h, json=body).status_code == 409

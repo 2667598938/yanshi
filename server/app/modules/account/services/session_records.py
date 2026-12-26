@@ -2,9 +2,10 @@
 
 import json
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models import LearningChange, LearningRecord, SessionFact
+from app.models.v3 import FocusReview, StarEvent
 from app.modules.account.schemas.session import normalize_session
 
 
@@ -103,9 +104,33 @@ def refresh_facts(db, uid, primary_ids=()):
     # （每会话一次，(user, source, ref) 唯一去重）。
     from app.modules.study.services.stars import FOCUS_MIN_SECONDS, award_stars
 
+    # 一次取回奖励与复盘，避免每次上传按整个学习历史逐条查询。
+    existing = set(
+        db.execute(
+            select(StarEvent.source, StarEvent.ref).where(
+                StarEvent.user_id == uid,
+                StarEvent.source.in_(["focus", "review"]),
+            )
+        )
+    )
+    reviews = dict(
+        db.execute(
+            select(FocusReview.session_id, func.min(FocusReview.id))
+            .where(
+                FocusReview.user_id == uid,
+                FocusReview.session_id.is_not(None),
+            )
+            .group_by(FocusReview.session_id)
+        ).all()
+    )
     for f in valid:
-        if not f.conflict and f.actual_sec >= FOCUS_MIN_SECONDS:
+        if f.conflict or f.actual_sec <= 0:
+            continue
+        if f.actual_sec >= FOCUS_MIN_SECONDS and ("focus", f.record_id) not in existing:
             award_stars(db, uid, "focus", f.record_id)
+        review_id = reviews.get(f.record_id)
+        if review_id and ("review", str(review_id)) not in existing:
+            award_stars(db, uid, "review", str(review_id))
     db.flush()
 
 

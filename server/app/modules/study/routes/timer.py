@@ -11,12 +11,12 @@ from sqlalchemy import select
 
 from app.deps import audit, get_current_user, get_db
 from app.errors import ApiError, ok
+from app.infra.services.write_guard import account_write
 from app.models import LearningRecord, SessionFact, TimerLease
 from app.modules.account.schemas.session import MIN_START_MS
-from app.serializers import iso
 from app.modules.account.services.session_records import display_record
 from app.modules.sync.services.sync import execute_commands
-from app.infra.services.write_guard import account_write
+from app.serializers import iso
 from app.time import utcnow
 
 router = APIRouter(prefix="/api/v1/timer", tags=["timer"])
@@ -66,7 +66,11 @@ def start(
         if (
             row
             and row.expires_at > now
-            and (row.device_id != body.device_id or row.session_id != body.session_id)
+            and (
+                row.device_id != body.device_id
+                or row.session_id != body.session_id
+                or row.started_at != body.started_at
+            )
         ):
             raise ApiError(
                 409,
@@ -103,6 +107,7 @@ def heartbeat(body: LeaseInput, user=Depends(get_current_user), db=Depends(get_d
             or row.session_id != body.session_id
             or row.device_id != body.device_id
             or row.started_at != body.started_at
+            or db.get(LearningRecord, (user.id, body.session_id)) is not None
         ):
             raise ApiError(409, 40920, "主计时租约已失效，请查看当前设备状态")
         row.expires_at = utcnow() + timedelta(seconds=120)
@@ -119,7 +124,12 @@ def release(body: LeaseInput, user=Depends(get_current_user), db=Depends(get_db)
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if row and row.session_id == body.session_id and row.device_id == body.device_id:
+        if (
+            row
+            and row.session_id == body.session_id
+            and row.device_id == body.device_id
+            and row.started_at == body.started_at
+        ):
             db.delete(row)
         db.commit()
         return ok()

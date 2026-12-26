@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 
 from app.deps import get_current_user, get_db
@@ -20,13 +20,24 @@ router = APIRouter()
 
 
 class AdmissionProfileInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     initial_total: int | None = Field(default=None, ge=0, le=1000)
     initial_full: int = Field(default=500, ge=1, le=1000)
     retest_total: int | None = Field(default=None, ge=0, le=1000)
     retest_full: int = Field(default=100, ge=1, le=1000)
     initial_weight: float = Field(default=0.6, ge=0, le=1)
     target_total: int | None = Field(default=None, ge=0, le=1000)
+
+    @model_validator(mode="after")
+    def check_totals(self):
+        for score, full in (
+            (self.initial_total, self.initial_full),
+            (self.retest_total, self.retest_full),
+            (self.target_total, self.initial_full),
+        ):
+            if score is not None and score > full:
+                raise ValueError("成绩或目标分不能超过相应满分")
+        return self
 
 
 def _profile_payload(row):
@@ -78,7 +89,7 @@ def put_admission_profile(
 class AdmissionCalcInput(BaseModel):
     """纯计算，不写库：缺省的满分与权重取本人档案里的值，再取默认值。"""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     initial_score: float = Field(ge=0, le=1000)
     retest_score: float = Field(ge=0, le=1000)
     initial_full: int | None = Field(default=None, ge=1, le=1000)

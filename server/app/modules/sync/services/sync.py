@@ -23,6 +23,7 @@ from app.models import (
     LearningOperation,
     LearningRecord,
     SessionFact,
+    TimerLease,
     User,
 )
 from app.modules.account.schemas.account import ProfileUpdate
@@ -361,17 +362,16 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                         )
                     )
                 changed.append({"id": record_id, "record": record, "revision": new_revision})
-                # v3 星光：任务 done 0→1 跃迁时发一次星光（ref 带 revision，
-                # 取消完成后再完成可再发；删除/未完成不发）。
+                # 首次完成才奖励，取消完成、重新完成、删除后还原均沿用原任务身份。
                 if (
                     record
                     and record.get("type") == "task"
                     and record.get("done") == 1
                     and not old_task_done
                 ):
-                    from app.modules.study.services.stars import award_stars
+                    from app.modules.study.services.stars import award_task_once
 
-                    award_stars(db, user_id, "task", f"{record_id}#{new_revision}")
+                    award_task_once(db, user_id, record_id)
                 db.add(
                     LearningChange(
                         user_id=user_id,
@@ -386,6 +386,9 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                 or db.get(SessionFact, (user_id, c["id"]))
                 for c in changes
             ):
+                lease = db.get(TimerLease, user_id)
+                if lease and any(c["id"] == lease.session_id for c in changes):
+                    db.delete(lease)
                 refresh_facts(db, user_id, {c["id"] for c in changes})
                 for item in changed:
                     item["record"] = display_record(db, user_id, item["record"])

@@ -8,13 +8,15 @@
 - focus：一次有效专注会话（实际时长 >= 25 分钟、非冲突）+10，
   ref=专注会话记录 id；由 services/session_records.refresh_facts 在
   会话事实落库时发放。历史会话在下一次同步时一次性补发（每会话一次）。
-- task：任务由未完成变为已完成 +5，ref=任务记录 id#新 revision；
+- task：每个任务首次完成 +5，兼容曾以任务 id#revision 记录的流水；
   由 services/sync.execute_commands 在 done 0→1 跃迁时发放。
 - checkin：每日打卡 +5，ref=打卡日期；由 v3 打卡端点发放，重复打卡不发。
-- review：提交一次专注复盘 +2，ref=复盘记录 id；由 v3 复盘端点发放。
+- review：本人有效专注首次复盘 +2，ref=复盘记录 id；由 v3 复盘端点发放。
 
 兑换不走事件表：余额 = star_events 合计 − redemptions 合计。
 """
+
+import hashlib
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -39,6 +41,8 @@ def award_stars(db, user_id: int, source: str, ref: str) -> bool:
     先查后插：调用方都在写锁内（sync_write_lock / account_write），
     并发重复提交的窗口可忽略；唯一约束是最后一道防线。
     """
+    if len(ref) > 200:
+        ref = "long:" + hashlib.sha256(ref.encode()).hexdigest()
     amount = STAR_RULES[source]
     exists = db.scalar(
         select(StarEvent.id).where(
@@ -67,3 +71,21 @@ def star_balance(db, user_id: int) -> int:
         select(func.coalesce(func.sum(Redemption.cost), 0)).where(Redemption.user_id == user_id)
     )
     return int(earned or 0) - int(spent or 0)
+
+
+def award_task_once(db, user_id: int, record_id: str) -> bool:
+    # 旧版 ref 可以含 #、% 与下划线，精确检查最后一段版本号，不误伤其他任务。
+    prefix = record_id + "#"
+    old_refs = db.scalars(
+        select(StarEvent.ref).where(
+            StarEvent.user_id == user_id,
+            StarEvent.source == "task",
+            StarEvent.ref.startswith(prefix, autoescape=True),
+        )
+    )
+    if any(ref.startswith(prefix) and ref[len(prefix) :].isdecimal() for ref in old_refs):
+        return False
+    # 学习记录 ID 最长 500 字，星光流水仅容纳 200 字。
+    return award_stars(
+        db, user_id, "task", "task:" + hashlib.sha256(record_id.encode()).hexdigest()
+    )

@@ -223,7 +223,12 @@ def test_rewards_redeem_balance(client):
         headers=me,
         json={"year": 2024, "subject": "英语", "score": 75, "attempt": 1},
     )  # 手动录分不产生星光
-    client.post(f"{BASE}/focus-reviews", headers=me, json={"rating": 5, "note": "高效"})  # +2
+    push(client, me, [session_record("reviewed", 600)])
+    client.post(
+        f"{BASE}/focus-reviews",
+        headers=me,
+        json={"session_id": "reviewed", "rating": 5, "note": "高效"},
+    )  # +2
     assert client.get(f"{BASE}/stars", headers=me).json()["data"]["balance"] == 7
     redeemed = client.post(f"{BASE}/rewards/{custom['id']}/redeem", headers=me)
     assert redeemed.status_code == 200, redeemed.text
@@ -622,3 +627,17 @@ def test_execution_date_and_completion_match_across_summaries(client):
             [{"id": invalid.get("id", "None"), "expectedRevision": 0, "record": invalid}],
         )
         assert result.status_code == 400
+
+
+def test_invalid_admission_score_preserves_previous_profile(client):
+    me = headers(client)
+    path = BASE + "/admission/profile"
+    assert client.put(path, headers=me, json={"initial_total": 360}).status_code == 200
+    for field, value in [
+        ("retest_total", 101),
+        ("initial_total", 501),
+        ("target_total", 501),
+        ("initial_total", True),
+    ]:
+        assert client.put(path, headers=me, json={field: value}).status_code == 400
+    assert client.get(path, headers=me).json()["data"]["initial_total"] == 360
