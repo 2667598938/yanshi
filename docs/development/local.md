@@ -39,6 +39,20 @@ npm run dev
 
 打开 http://localhost:27341 。开发环境下 `/api` 会由 Vite 代理到 `http://127.0.0.1:8000`，无需额外配置跨域。
 
+## PostgreSQL 隔离回归与换机恢复
+
+在仓库根目录使用 Python 3.12 虚拟环境。PostgreSQL 固定入口需要 Linux x86_64、Bash 和 Docker。脚本启动禁用外部网络的临时数据库，在容器内调用配套版本的 PostgreSQL 工具，宿主机无需另装客户端。
+
+```bash
+python -m pip install --require-hashes -r server/requirements.lock -r server/requirements-postgresql-ci.lock
+(cd server && python -m pytest -q app/tests/test_study_recovery.py app/tests/test_backup_restore.py app/tests/test_postgres_recovery_guard.py app/tests/test_help_integrity.py)
+bash server/scripts/check_postgres_room_migration.sh
+```
+
+固定入口同时覆盖资料检索、反馈鉴权和独立额度并发。额度测试在单独空库迁移到当前版本后执行，每轮新建，避免历史合成账号影响结果。
+
+SQLite 使用应用的备份包和目录校验。PostgreSQL 仅在测试中导出当前合成 schema，恢复到新建的空库，重放换机后的同步、成绩和重试回执，再清理临时库。损坏归档须导致恢复失败，源库仍可用。测试入口不接受业务库地址。应用的 `scripts/backup.py` 和 `scripts/restore.py` 仍只处理 SQLite 备份包。远端对象存储、生产恢复与回退需另外验收。
+
 ## 配置说明（server/.env）
 
 `.env` 已被统一忽略，仓库只保留 `.env.example`。常用项：

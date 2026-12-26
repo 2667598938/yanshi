@@ -1,6 +1,7 @@
 """An account on a replacement device must recover both progress and retry receipts."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import timedelta
 
 from fastapi.testclient import TestClient
@@ -8,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.infra.services.backup import create_backup, verify_and_restore
 from app.main import create_app
 from app.modules.study.services import repetition
+from app.tests.postgres_recovery import restored_postgres_url
 from app.tests.test_attachment import register_friend
 from app.tests.test_group_v1 import headers, push
 from app.tests.test_preferences import write
@@ -111,24 +113,38 @@ def test_replace_device_after_offline_study_and_restore(client, tmp_path, monkey
     before = read(SYNC)
     assert sum(r["record"]["type"] == "task" for r in before["records"]) == 3
 
-    settings = client.app.state.settings
+    with restored_settings(client.app.state.settings, tmp_path) as restored:
+        app = create_app(restored)
+        try:
+            source = client.app.state.engine
+            assert app.state.engine.dialect.name == source.dialect.name
+            assert app.state.engine.url.database != source.url.database
+            with TestClient(app) as recovered:
+                assert read(SYNC, api=recovered)["records"] == before["records"]
+                assert read(REPORT, api=recovered) == report
+                assert read(REPORT, api=recovered, account=peer)["scores_total"] == 0
+                assert save(CONFIRM, selection, api=recovered) == receipts[0]
+                assert save(REVIEW, answer, api=recovered) == reviewed
+                assert read(SYNC, api=recovered)["cursor"] == before["cursor"]
+        finally:
+            app.state.engine.dispose()
+
+
+@contextmanager
+def restored_settings(settings, tmp_path):
+    if not settings.is_sqlite:
+        with restored_postgres_url(settings.database_url) as url:
+            yield settings.model_copy(
+                update={"database_url": url, "image_directory": tmp_path / "restored-uploads"}
+            )
+        return
+
     backup = create_backup(settings, tmp_path / "backup")
     out = tmp_path / "recovered"
     verify_and_restore(backup, out)
-    restored = settings.model_copy(
+    yield settings.model_copy(
         update={
             "database_url": "sqlite:///" + str(out / "database.sqlite"),
             "image_directory": out / "uploads",
         }
     )
-    app = create_app(restored)
-    try:
-        with TestClient(app) as recovered:
-            assert read(SYNC, api=recovered)["records"] == before["records"]
-            assert read(REPORT, api=recovered) == report
-            assert read(REPORT, api=recovered, account=peer)["scores_total"] == 0
-            assert save(CONFIRM, selection, api=recovered) == receipts[0]
-            assert save(REVIEW, answer, api=recovered) == reviewed
-            assert read(SYNC, api=recovered)["cursor"] == before["cursor"]
-    finally:
-        app.state.engine.dispose()

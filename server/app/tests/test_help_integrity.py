@@ -198,3 +198,69 @@ def test_help_duplicate_slug_race(client):
     ]:
         responses = race(partial(client.post, f"{ADMIN}/{resource}", headers=admin, json=body))
         assert sorted(r.status_code for r in responses) == [200, 409]
+
+
+def test_feedback_admin_boundary(client):
+    """T216: distinguish missing identity, missing role and missing resource."""
+    admin, reader, _, path, public = setup_article(client)
+    client.post(path + "/publish", headers=admin).raise_for_status()
+    comment = "请补充付款步骤"
+    client.post(
+        public + "/feedback", headers=reader, json={"helpful": False, "comment": comment}
+    ).raise_for_status()
+    root = ADMIN + "/feedback"
+    query = root + "?status=open&helpful=false"
+    (row,) = client.get(query, headers=admin).json()["data"]
+    assert (row["article_title"], row["user_nickname"], row["comment"]) == (
+        "人工订单怎么付款",
+        "帮助中心用户",
+        comment,
+    )
+    current = row["id"]
+    missing = current + 1
+    change = {"status": "handled", "note": "处置备注"}
+
+    def requests_for(feedback_id):
+        item = f"{root}/{feedback_id}"
+        return [
+            ("GET", item + "/history", None),
+            ("PATCH", item, change),
+            ("POST", root + "/bulk", {**change, "ids": [feedback_id]}),
+        ]
+
+    def denied(call, headers, status, code):
+        method, url, body = call
+        response = client.request(method, url, headers=headers, json=body)
+        assert response.status_code == status
+        error = response.json()
+        assert error["code"] == code and error["data"] is None and not error["detail"]
+        assert "content-disposition" not in response.headers
+        assert all(
+            value not in response.text
+            for value in (comment, row["user_nickname"], row["article_title"])
+        )
+        return error
+
+    revoked = admin_headers(client)
+    client.post("/api/v1/auth/logout", headers=revoked).raise_for_status()
+    for headers, status, code in (
+        ({}, 401, 40101),
+        ({"Authorization": "Bearer invalid"}, 401, 40101),
+        (revoked, 401, 40101),
+        (reader, 403, 40301),
+    ):
+        for url in (query, root + "/export", ADMIN + "/summary"):
+            denied(("GET", url, None), headers, status, code)
+        # Existence is checked only after the role gate, including writes.
+        for present, absent in zip(requests_for(current), requests_for(missing), strict=True):
+            assert denied(present, headers, status, code) == denied(absent, headers, status, code)
+
+    for call in requests_for(missing):
+        denied(call, admin, 404, 40401)
+    assert client.get(query, headers=admin).json()["data"] == [row]
+    assert client.get(f"{root}/{current}/history", headers=admin).json()["data"] == []
+    with client.app.state.session_factory() as db:
+        assert not db.scalar(select(Audit.id).where(Audit.action.like("admin.help.feedback.%")))
+    assert client.patch(f"{root}/{current}", headers=admin, json=change).status_code == 200
+    history = client.get(f"{root}/{current}/history", headers=admin).json()["data"]
+    assert [item["note"] for item in history] == [change["note"]]

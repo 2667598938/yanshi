@@ -1,8 +1,16 @@
 """Run the same operations API assertions in disposable PostgreSQL schemas."""
 
+import subprocess
+
+import pytest
+from sqlalchemy import text
+
 from app.tests import postgres_commerce_check as isolated
+from app.tests import postgres_recovery
+from app.tests import test_global_audit as resources
 from app.tests import test_help_integrity as help_checks
 from app.tests import test_notice_delivery as delivery
+from app.tests import test_study_recovery as recovery
 
 # Reuse the original private-socket guard and a fresh schema per test.
 postgres_client = isolated.postgres_client
@@ -48,3 +56,47 @@ def test_help_search(postgres_client):
 
 def test_help_duplicate_creation(postgres_client):
     help_checks.test_help_duplicate_slug_race(postgres_client)
+
+
+def test_help_feedback_admin_boundary(postgres_client):
+    help_checks.test_feedback_admin_boundary(postgres_client)
+
+
+def test_postgres_study_recovery(postgres_client, tmp_path, monkeypatch):
+    recovery.test_replace_device_after_offline_study_and_restore(
+        postgres_client, tmp_path, monkeypatch
+    )
+
+
+def test_corrupt_study_archive_cleans_only_new_database(postgres_client, monkeypatch):
+    """Truncate the real dump before pg_restore and verify failure cleanup on the server."""
+    run = subprocess.run
+
+    def truncate(args, **kwargs):
+        if "pg_restore" in args:
+            assert kwargs["input"].startswith(b"PGDMP")
+            kwargs["input"] = kwargs["input"][:5]
+        return run(args, **kwargs)
+
+    state = postgres_client.app.state
+    with monkeypatch.context() as patch:
+        patch.setattr(subprocess, "run", truncate)
+        with (
+            pytest.raises(subprocess.CalledProcessError) as error,
+            postgres_recovery.restored_postgres_url(state.settings.database_url),
+        ):
+            pytest.fail("corrupted backup was accepted")
+    command = error.value.cmd
+    assert "pg_restore" in command
+    target = command[command.index("-d") + 1]
+    assert target.startswith("yanshi_restore_")
+    with state.engine.connect() as db:
+        assert db.scalar(text("SELECT current_database()")) == "yanshi_commerce_synthetic"
+        assert db.scalar(text("SELECT count(*) FROM users")) > 0
+        assert not db.scalar(
+            text("SELECT 1 FROM pg_database WHERE datname = :name"), {"name": target}
+        )
+
+
+def test_resource_search_uses_visible_version(postgres_client):
+    resources.test_resource_search_filters_before_limit_and_uses_approved_version(postgres_client)

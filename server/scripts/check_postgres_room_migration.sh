@@ -41,5 +41,11 @@ export YANSHI_TEST_POSTGRES_MIGRATION_URL="postgresql+psycopg://fixture@/$databa
 # Separate database for concurrent HTTP transactions. Never reuse the legacy fixture.
 docker exec "$container" createdb -h /fixture-socket -U fixture yanshi_commerce_synthetic
 export YANSHI_TEST_COMMERCE_URL="postgresql+psycopg://fixture@/yanshi_commerce_synthetic?host=$socket_dir"
+# Use this same network-isolated server's pg_dump and pg_restore for study recovery.
+export YANSHI_TEST_POSTGRES_CONTAINER="$container"
+# Quota contention requires an empty migrated database, including on repeated runs.
+docker exec "$container" createdb -h /fixture-socket -U fixture yanshi_ai_quotas_synthetic
+export YANSHI_TEST_POSTGRES_URL="postgresql+psycopg://fixture@/yanshi_ai_quotas_synthetic?host=$socket_dir"
+DATABASE_URL="$YANSHI_TEST_POSTGRES_URL" python -m alembic upgrade head
 python -m pytest -q app/tests/postgres_room_migration_check.py app/tests/postgres_commerce_check.py \
-    app/tests/postgres_operations_check.py "$@"
+    app/tests/postgres_operations_check.py app/tests/test_ai_free_quota_postgres.py "$@"

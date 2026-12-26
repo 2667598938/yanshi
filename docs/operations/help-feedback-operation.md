@@ -23,7 +23,14 @@
 
 ## 接口
 
-反馈列表、导出、历史和单条或批量处置均需管理员权限。无有效身份返回 401，已登录普通用户返回 403。历史 T216 写作 401/404，复验时保留此差异。
+反馈列表、导出、历史、单条和批量处置以及帮助统计都依赖 [`get_admin`](../../server/app/deps.py)。按[固定 API 规范](../specification-baseline/spec/09-api-sync.md)区分认证、角色和资源。T216 旧表的“非管理员返回 401/404”已更正，接口权限未变。
+
+| 请求身份和条件 | HTTP / 业务码 | 排查动作 |
+|---|---|---|
+| 无访问凭据、无效凭据或会话已撤销 | 401 / 40101 | 核对登录会话。过期访问令牌单列为 401 / 40102 |
+| 已登录普通用户，含反馈提交人本人 | 403 / 40301 | 后台操作需要管理员权限。存在和不存在的编号返回相同拒绝结果 |
+| 管理员读取不存在的反馈历史，或处置的编号不存在 | 404 / 40401 | 刷新列表并重新核对编号。批量请求中有缺失编号时整批不写入 |
+| 管理员按条件查询无结果 | 200 / 0 | 核对筛选条件，允许返回空列表 |
 
 - `GET /api/v1/admin/help/feedback?status=open&helpful=false&q=&offset=0&limit=20&paged=true`：管理员读取反馈；`paged=true` 返回 `{items,total,offset,limit,has_more}`，不传 `paged` 仍返回数组，保持旧调用兼容。
 - `PATCH /api/v1/admin/help/feedback/{feedback_id}`：body `{"status":"handled"|"ignored","note":"..."}`；非法状态 400。
@@ -45,6 +52,8 @@
 - 空库验证已通过 `upgrade → downgrade -1 → upgrade` 与 `alembic check`。
 
 ## 已验证
+
+- T216 在 [SQLite](../../server/app/tests/test_help_integrity.py) 和 [PostgreSQL](../../server/app/tests/postgres_operations_check.py) 运行同一权限用例。核对拒绝时无数据、无 CSV 下载、反馈不变、无处置事件及成功审计，管理员随后可正常处理。
 
 - 后端 `app/tests/test_help_feedback.py`：用户未解决反馈 → 管理员按 open/negative 筛选可见 → 标记 handled 并写备注 → 用户修改反馈后重新 open；summary/cockpit 计数同步。
 - 浏览器证据 `docs/specification-baseline/evidence/20261209-help-feedback-browser/`：待处理反馈可见、备注后标记已处理、已处理列表显示备注、待处理数减 1、驾驶舱显示一致。

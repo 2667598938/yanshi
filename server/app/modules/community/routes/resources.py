@@ -5,16 +5,16 @@ from types import SimpleNamespace
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import JSON, case, func, or_, select, type_coerce, update
+from sqlalchemy import JSON, case, cast, func, or_, select, type_coerce, update
 from sqlalchemy.exc import IntegrityError
 
 from app.deps import audit, get_current_user, get_db, require_enabled_feature
 from app.errors import ApiError, ok
 from app.models import Resource, ResourceFavorite, ResourceLike, User
 from app.modules.community.schemas.content import FavoriteState, ResourceInput, ResourceUpdate
-from app.serializers import iso
-from app.modules.operations.services import features as feature_service
 from app.modules.notifications.services.messages import create_message
+from app.modules.operations.services import features as feature_service
+from app.serializers import iso
 from app.time import utcnow
 
 router = APIRouter(
@@ -160,10 +160,14 @@ def list_resources(
 
     # Search the same version exposed by _resource_dict, before the response cap.
     # Other members must never match an owner's unapproved replacement text.
+    # PostgreSQL needs a SQL cast for ->>. SQLite's CAST AS JSON would turn objects into 0.
+    as_json = cast if db.get_bind().dialect.name == "postgresql" else type_coerce
+    snapshot = as_json(Resource.approved_snapshot, JSON)
+
     def visible(field):
         return case(
             (Resource.user_id == user.id, getattr(Resource, field)),
-            else_=type_coerce(Resource.approved_snapshot, JSON)[field].as_string(),
+            else_=snapshot[field].as_string(),
         )
 
     if q.strip():
