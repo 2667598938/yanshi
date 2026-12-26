@@ -4,10 +4,13 @@ import csv
 import io
 import re
 
-from sqlalchemy import func, or_, select, text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy import column, func, inspect, or_, select, table
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 
+from app.database import begin_development_transaction
 from app.errors import ApiError
+from app.infra.services.richtext import normalize_content, sanitize_html
 from app.models import (
     Attachment,
     HelpArticle,
@@ -18,7 +21,6 @@ from app.models import (
     User,
 )
 from app.time import utcnow
-from app.infra.services.richtext import normalize_content, sanitize_html
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 FORMATS = {"plain", "markdown", "html"}
@@ -32,19 +34,51 @@ def _fts_query(keyword):
     return " ".join('"' + token.replace('"', '""') + '"' for token in tokens)
 
 
-def _fts_ids(db, table, id_column, keyword, limit=300):
-    """返回 FTS 命中的 id；表不存在或 SQLite 版本不支持时返回 None。"""
+def _fts_select(db, name, id_column, keyword):
+    """仅在 SQLite 且存在索引时用 MATCH，保留完整命中集供外层筛选、排序。"""
     match = _fts_query(keyword)
-    if match is None:
+    if match is None or db.get_bind().dialect.name != "sqlite":
         return None
+    if not inspect(db.connection()).has_table(name):
+        return None
+    source = table(name, column(id_column))
+    return select(source.c[id_column]).where(column(name).match(match))
+
+
+def _fts_ids(db, table, id_column, keyword, limit=300):
+    """供定量检查索引使用，业务分页不在此截断。"""
+    query = _fts_select(db, table, id_column, keyword)
+    return None if query is None else list(db.scalars(query.limit(limit)))
+
+
+def _write_query(db, query, model):
+    if (
+        db.get_bind().dialect.name == "sqlite"
+        and not db.connection().connection.driver_connection.in_transaction
+    ):
+        begin_development_transaction(db)
+    return query.with_for_update(of=model).execution_options(populate_existing=True)
+
+
+def for_update(db, model, row_id):
+    return db.scalar(_write_query(db, select(model).where(model.id == row_id), model))
+
+
+def _flush_slug(db):
+    """并发校验之后仍以唯一约束为准。"""
     try:
-        rows = db.execute(
-            text(f"SELECT {id_column} FROM {table} WHERE {table} MATCH :q LIMIT :limit"),
-            {"q": match, "limit": limit},
-        ).all()
-    except OperationalError:
-        return None
-    return [int(row[0]) for row in rows]
+        db.flush()
+    except IntegrityError as exc:
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        for kind, name in (("category", "分类"), ("article", "文章")):
+            table_name = "help_categories" if kind == "category" else "help_articles"
+            if (
+                constraint == f"uq_help_{kind}_slug"
+                or str(exc.orig) == f"UNIQUE constraint failed: {table_name}.slug"
+            ):
+                db.rollback()
+                raise ApiError(409, 40901, f"{name}标识已存在") from exc
+        raise
 
 
 def _slug(value):
@@ -174,7 +208,7 @@ def create_category(db, body):
         enabled=int(body.enabled),
     )
     db.add(row)
-    db.commit()
+    _flush_slug(db)
     db.refresh(row)
     return category_payload(row)
 
@@ -193,25 +227,28 @@ def patch_category(db, row, body):
     for key, value in values.items():
         setattr(row, key, int(value) if key == "enabled" else value)
     row.updated_at = utcnow()
-    db.commit()
+    _flush_slug(db)
     db.refresh(row)
     return category_payload(row)
 
 
+def _public_articles():
+    return (
+        select(HelpArticle)
+        .join(HelpCategory)
+        .where(HelpArticle.status == "published", HelpCategory.enabled == 1)
+    )
+
+
 def articles(db, *, category=None, q="", featured=None, admin=False):
-    query = select(HelpArticle)
-    if not admin:
-        query = query.where(HelpArticle.status == "published")
+    query = select(HelpArticle).join(HelpCategory) if admin else _public_articles()
     if category:
-        cat = db.scalar(select(HelpCategory).where(HelpCategory.slug == category))
-        if not cat or (not admin and not cat.enabled):
-            return []
-        query = query.where(HelpArticle.category_id == cat.id)
+        query = query.where(HelpCategory.slug == category)
     if featured is not None:
-        query = query.where(HelpArticle.featured.is_(bool(featured)))
+        query = query.where(HelpArticle.featured == int(featured))
     q = (q or "").strip()
     if q:
-        ids = _fts_ids(db, "help_articles_fts", "article_id", q)
+        ids = _fts_select(db, "help_articles_fts", "article_id", q)
         if ids is not None:
             query = query.where(HelpArticle.id.in_(ids))
         else:
@@ -234,15 +271,14 @@ def articles(db, *, category=None, q="", featured=None, admin=False):
 
 
 def article(db, slug, *, user=None, count_view=True):
-    row = db.scalar(select(HelpArticle).where(HelpArticle.slug == slug))
-    if not row or row.status != "published":
+    query = _public_articles().where(HelpArticle.slug == slug)
+    row = db.scalar(_write_query(db, query, HelpArticle) if count_view else query)
+    if not row:
         raise ApiError(404, 40401, "文章不存在")
     category = db.get(HelpCategory, row.category_id)
-    if not category or not category.enabled:
-        raise ApiError(404, 40401, "文章分类已停用")
     if count_view:
-        row.views += 1
-        db.commit()
+        row.views = HelpArticle.views + 1
+        db.flush()
         db.refresh(row)
     data = article_payload(row, detail=True)
     data["category"] = category_payload(category)
@@ -255,6 +291,8 @@ def article(db, slug, *, user=None, count_view=True):
         data["my_feedback"] = (
             {"helpful": bool(feedback.helpful), "comment": feedback.comment} if feedback else None
         )
+    if count_view:
+        db.commit()
     return data
 
 
@@ -282,10 +320,10 @@ def create_article(db, body, actor_id=None):
         version=1,
     )
     db.add(row)
-    db.commit()
+    _flush_slug(db)
     db.refresh(row)
     _snapshot(db, row, actor_id)
-    db.commit()
+    db.flush()
     return article_payload(row, detail=True)
 
 
@@ -318,7 +356,7 @@ def patch_article(db, row, body, actor_id=None):
     row.version += 1
     row.updated_at = utcnow()
     _snapshot(db, row, actor_id)
-    db.commit()
+    _flush_slug(db)
     db.refresh(row)
     return article_payload(row, detail=True)
 
@@ -327,16 +365,14 @@ def publish_article(db, row):
     row.status = "published"
     row.published_at = utcnow()
     row.updated_at = utcnow()
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return article_payload(row, detail=True)
 
 
 def unpublish_article(db, row):
     row.status = "draft"
     row.updated_at = utcnow()
-    db.commit()
-    db.refresh(row)
+    db.flush()
     return article_payload(row, detail=True)
 
 
@@ -383,18 +419,30 @@ def restore_revision(db, row, revision_id, actor_id=None):
     row.version += 1
     row.updated_at = utcnow()
     _snapshot(db, row, actor_id)
-    db.commit()
+    _flush_slug(db)
     db.refresh(row)
     return article_payload(row, detail=True)
 
 
-def feedback(db, row, user, helpful, comment):
+def feedback(db, slug, user, helpful, comment):
+    # 首次提交尚无反馈行，先锁文章，再按同一顺序锁用户自己的反馈。
+    query = _public_articles().where(HelpArticle.slug == slug)
+    row = db.scalar(_write_query(db, query, HelpArticle))
+    if not row:
+        raise ApiError(404, 40401, "文章不存在")
     existing = db.scalar(
-        select(HelpFeedback).where(
-            HelpFeedback.article_id == row.id, HelpFeedback.user_id == user.id
-        )
+        select(HelpFeedback)
+        .where(HelpFeedback.article_id == row.id, HelpFeedback.user_id == user.id)
+        .with_for_update()
     )
+    result = {"article_id": row.id, "helpful": helpful, "comment": comment.strip()}
     if existing:
+        if (
+            existing.status == "open"
+            and existing.helpful == int(helpful)
+            and existing.comment == comment.strip()
+        ):
+            return result
         existing.helpful = int(helpful)
         existing.comment = comment.strip()
         existing.status = "open"
@@ -420,40 +468,48 @@ def feedback(db, row, user, helpful, comment):
             )
         )
     db.commit()
-    return {"article_id": row.id, "helpful": helpful, "comment": comment.strip()}
+    return result
 
 
-def _feedback_payload(db, row):
-    article = db.get(HelpArticle, row.article_id)
-    user = db.get(User, row.user_id)
-    handler = db.get(User, row.handled_by) if row.handled_by else None
+def _feedback_query():
+    handler = aliased(User)
+    return (
+        select(HelpFeedback, HelpArticle.title, HelpArticle.slug, User.nickname, handler.nickname)
+        .select_from(HelpFeedback)
+        .outerjoin(HelpArticle, HelpArticle.id == HelpFeedback.article_id)
+        .outerjoin(User, User.id == HelpFeedback.user_id)
+        .outerjoin(handler, handler.id == HelpFeedback.handled_by)
+    )
+
+
+def _feedback_payload(row, title, slug, nickname, handler_name):
     return {
         "id": row.id,
         "article_id": row.article_id,
-        "article_title": article.title if article else "已删除文章",
-        "article_slug": article.slug if article else "",
+        "article_title": title if title is not None else "已删除文章",
+        "article_slug": slug or "",
         "user_id": row.user_id,
-        "user_nickname": user.nickname if user else "已删除用户",
+        "user_nickname": nickname if nickname is not None else "已删除用户",
         "helpful": bool(row.helpful),
         "comment": row.comment,
         "status": row.status,
         "admin_note": row.admin_note or "",
         "handled_by": row.handled_by,
-        "handled_by_nickname": handler.nickname if handler else "",
+        "handled_by_nickname": handler_name or "",
         "handled_at": row.handled_at.isoformat() if row.handled_at else None,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
 
 
 def _feedback_history(db, feedback_id):
-    rows = db.scalars(
-        select(HelpFeedbackEvent)
+    rows = db.execute(
+        select(HelpFeedbackEvent, User.nickname)
+        .outerjoin(User, User.id == HelpFeedbackEvent.actor_id)
         .where(HelpFeedbackEvent.feedback_id == feedback_id)
         .order_by(HelpFeedbackEvent.id.desc())
     ).all()
     result = []
-    for row in rows:
-        actor = db.get(User, row.actor_id) if row.actor_id else None
+    for row, nickname in rows:
         result.append(
             {
                 "id": row.id,
@@ -461,7 +517,7 @@ def _feedback_history(db, feedback_id):
                 "status": row.status,
                 "note": row.note,
                 "actor_id": row.actor_id,
-                "actor_nickname": actor.nickname if actor else "",
+                "actor_nickname": nickname or "",
                 "created_at": row.created_at.isoformat() if row.created_at else None,
             }
         )
@@ -470,7 +526,7 @@ def _feedback_history(db, feedback_id):
 
 def _feedback_search_condition(db, keyword):
     like = f"%{keyword}%"
-    ids = _fts_ids(db, "help_feedback_fts", "feedback_id", keyword)
+    ids = _fts_select(db, "help_feedback_fts", "feedback_id", keyword)
     if ids is None:
         return or_(
             HelpFeedback.comment.ilike(like),
@@ -484,34 +540,27 @@ def _feedback_search_condition(db, keyword):
     )
 
 
+def _filtered_feedback(db, status, helpful, q):
+    query = _feedback_query()
+    if status:
+        if status not in {"open", "handled", "ignored"}:
+            raise ApiError(400, 40001, "未知反馈状态")
+        query = query.where(HelpFeedback.status == status)
+    if helpful is not None:
+        query = query.where(HelpFeedback.helpful == int(helpful))
+    if q.strip():
+        query = query.where(_feedback_search_condition(db, q.strip()))
+    return query
+
+
 def list_feedback(db, status=None, helpful=None, q="", offset=0, limit=100, paged=False):
-    if status and status not in {"open", "handled", "ignored"}:
-        raise ApiError(400, 40001, "未知反馈状态")
     if offset < 0 or limit < 1 or limit > 100:
         raise ApiError(400, 40001, "分页参数无效")
-    filters = []
-    if status:
-        filters.append(HelpFeedback.status == status)
-    if helpful is not None:
-        filters.append(HelpFeedback.helpful == int(helpful))
-    keyword = q.strip()
-    query = select(HelpFeedback)
-    count_query = select(func.count()).select_from(HelpFeedback)
-    if keyword:
-        query = query.join(HelpArticle, HelpArticle.id == HelpFeedback.article_id).join(
-            User, User.id == HelpFeedback.user_id
-        )
-        count_query = count_query.join(HelpArticle, HelpArticle.id == HelpFeedback.article_id).join(
-            User, User.id == HelpFeedback.user_id
-        )
-        filters.append(_feedback_search_condition(db, keyword))
-    if filters:
-        query = query.where(*filters)
-        count_query = count_query.where(*filters)
-    total = int(db.scalar(count_query) or 0)
-    rows = db.scalars(query.order_by(HelpFeedback.id.desc()).offset(offset).limit(limit)).all()
-    items = [_feedback_payload(db, row) for row in rows]
+    query = _filtered_feedback(db, status, helpful, q)
+    rows = db.execute(query.order_by(HelpFeedback.id.desc()).offset(offset).limit(limit))
+    items = [_feedback_payload(*row) for row in rows]
     if paged:
+        total = db.scalar(query.with_only_columns(func.count(HelpFeedback.id)))
         return {
             "items": items,
             "total": total,
@@ -544,16 +593,16 @@ def handle_feedback(db, row, admin, status, note="", action="handle"):
             actor_id=admin.id,
         )
     )
-    db.commit()
-    db.refresh(row)
-    return _feedback_payload(db, row)
+    db.flush()
+    return _feedback_payload(*db.execute(_feedback_query().where(HelpFeedback.id == row.id)).one())
 
 
 def bulk_handle_feedback(db, ids, admin, status, note=""):
     if status not in {"handled", "ignored"}:
         raise ApiError(400, 40001, "反馈处置状态只能是 handled 或 ignored")
     unique = list(dict.fromkeys(ids))
-    rows = db.scalars(select(HelpFeedback).where(HelpFeedback.id.in_(unique))).all()
+    query = select(HelpFeedback).where(HelpFeedback.id.in_(unique)).order_by(HelpFeedback.id)
+    rows = db.scalars(_write_query(db, query, HelpFeedback)).all()
     if len(rows) != len(unique):
         raise ApiError(404, 40401, "部分反馈不存在")
     now = utcnow()
@@ -571,28 +620,13 @@ def bulk_handle_feedback(db, ids, admin, status, note=""):
                 actor_id=admin.id,
             )
         )
-    db.commit()
+    db.flush()
     return {"updated": len(rows), "ids": unique}
 
 
 def export_feedback_csv(db, status=None, helpful=None, q=""):
-    filters = []
-    if status:
-        if status not in {"open", "handled", "ignored"}:
-            raise ApiError(400, 40001, "未知反馈状态")
-        filters.append(HelpFeedback.status == status)
-    if helpful is not None:
-        filters.append(HelpFeedback.helpful == int(helpful))
-    keyword = q.strip()
-    query = select(HelpFeedback).order_by(HelpFeedback.id.desc()).limit(10000)
-    if keyword:
-        query = query.join(HelpArticle, HelpArticle.id == HelpFeedback.article_id).join(
-            User, User.id == HelpFeedback.user_id
-        )
-        filters.append(_feedback_search_condition(db, keyword))
-    if filters:
-        query = query.where(*filters)
-    rows = db.scalars(query).all()
+    query = _filtered_feedback(db, status, helpful, q)
+    rows = db.execute(query.order_by(HelpFeedback.id.desc()).limit(10000))
     output = io.StringIO()
     output.write("\ufeff")
     writer = csv.writer(output)
@@ -611,7 +645,7 @@ def export_feedback_csv(db, status=None, helpful=None, q=""):
         ]
     )
     for row in rows:
-        data = _feedback_payload(db, row)
+        data = _feedback_payload(*row)
         values = [
             data["id"],
             data["article_title"],
@@ -642,10 +676,10 @@ def admin_summary(db):
     )
     views = int(db.scalar(select(func.coalesce(func.sum(HelpArticle.views), 0))) or 0)
     positive = int(
-        db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.helpful.is_(True))) or 0
+        db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.helpful == 1)) or 0
     )
     negative = int(
-        db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.helpful.is_(False))) or 0
+        db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.helpful == 0)) or 0
     )
     feedback_open = int(
         db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.status == "open")) or 0
@@ -653,7 +687,7 @@ def admin_summary(db):
     feedback_negative_open = int(
         db.scalar(
             select(func.count(HelpFeedback.id)).where(
-                HelpFeedback.status == "open", HelpFeedback.helpful.is_(False)
+                HelpFeedback.status == "open", HelpFeedback.helpful == 0
             )
         )
         or 0

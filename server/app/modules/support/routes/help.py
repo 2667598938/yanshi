@@ -1,7 +1,6 @@
 """帮助中心接口。"""
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from sqlalchemy import select
 
 from app.deps import audit, get_admin, get_current_user, get_db
 from app.errors import ApiError, ok
@@ -48,10 +47,7 @@ def article_feedback(
     db=Depends(get_db),
     user=Depends(get_current_user),
 ):
-    row = db.scalar(select(HelpArticle).where(HelpArticle.slug == slug))
-    if not row or row.status != "published":
-        raise ApiError(404, 40401, "文章不存在")
-    return ok(help.feedback(db, row, user, body.helpful, body.comment))
+    return ok(help.feedback(db, slug, user, body.helpful, body.comment))
 
 
 @router.get("/admin/help/feedback")
@@ -87,6 +83,7 @@ def bulk_feedback(
 ):
     data = help.bulk_handle_feedback(db, body.ids, admin, body.status, body.note)
     audit(db, request, "admin.help.feedback.bulk", admin.id, detail=f"{data['updated']} items")
+    db.commit()
     return ok(data)
 
 
@@ -114,11 +111,12 @@ def handle_feedback(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(HelpFeedback, feedback_id)
+    row = help.for_update(db, HelpFeedback, feedback_id)
     if not row:
         raise ApiError(404, 40401, "反馈不存在")
     data = help.handle_feedback(db, row, admin, body.status, body.note)
     audit(db, request, "admin.help.feedback.handle", admin.id, detail=str(feedback_id))
+    db.commit()
     return ok(data)
 
 
@@ -147,6 +145,7 @@ def create_category(
 ):
     row = help.create_category(db, body)
     audit(db, request, "admin.help.category.create", admin.id, detail=str(row["id"]))
+    db.commit()
     return ok(row)
 
 
@@ -158,11 +157,12 @@ def patch_category(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(HelpCategory, category_id)
+    row = help.for_update(db, HelpCategory, category_id)
     if not row:
         raise ApiError(404, 40401, "分类不存在")
     data = help.patch_category(db, row, body)
     audit(db, request, "admin.help.category.update", admin.id, detail=str(category_id))
+    db.commit()
     return ok(data)
 
 
@@ -188,6 +188,7 @@ def create_article(
 ):
     row = help.create_article(db, body, admin.id)
     audit(db, request, "admin.help.article.create", admin.id, detail=str(row["id"]))
+    db.commit()
     return ok(row)
 
 
@@ -199,11 +200,12 @@ def patch_article(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(HelpArticle, article_id)
+    row = help.for_update(db, HelpArticle, article_id)
     if not row:
         raise ApiError(404, 40401, "文章不存在")
     data = help.patch_article(db, row, body, admin.id)
     audit(db, request, "admin.help.article.update", admin.id, detail=str(article_id))
+    db.commit()
     return ok(data)
 
 
@@ -227,11 +229,12 @@ def restore_article_revision(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(HelpArticle, article_id)
+    row = help.for_update(db, HelpArticle, article_id)
     if not row:
         raise ApiError(404, 40401, "文章不存在")
     data = help.restore_revision(db, row, revision_id, admin.id)
     audit(db, request, "admin.help.article.restore", admin.id, detail=f"{article_id}:{revision_id}")
+    db.commit()
     return ok(data)
 
 
@@ -242,11 +245,12 @@ def publish_article(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(HelpArticle, article_id)
+    row = help.for_update(db, HelpArticle, article_id)
     if not row:
         raise ApiError(404, 40401, "文章不存在")
     data = help.publish_article(db, row)
     audit(db, request, "admin.help.article.publish", admin.id, detail=str(article_id))
+    db.commit()
     return ok(data)
 
 
@@ -257,9 +261,10 @@ def unpublish_article(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(HelpArticle, article_id)
+    row = help.for_update(db, HelpArticle, article_id)
     if not row:
         raise ApiError(404, 40401, "文章不存在")
     data = help.unpublish_article(db, row)
     audit(db, request, "admin.help.article.unpublish", admin.id, detail=str(article_id))
+    db.commit()
     return ok(data)

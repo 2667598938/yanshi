@@ -1,6 +1,7 @@
 """Run the same operations API assertions in disposable PostgreSQL schemas."""
 
 from app.tests import postgres_commerce_check as isolated
+from app.tests import test_help_integrity as help_checks
 from app.tests import test_notice_delivery as delivery
 
 # Reuse the original private-socket guard and a fresh schema per test.
@@ -27,3 +28,23 @@ def test_segment_rollback(postgres_client, monkeypatch):
     delivery.test_notice_segment_audit_failure_cannot_change_recipient_rules(
         postgres_client, monkeypatch
     )
+
+
+def test_help_visibility(postgres_client):
+    help_checks.test_enabled_help_only(postgres_client)
+
+
+def test_help_rollback(postgres_client, monkeypatch):
+    help_checks.test_help_rolls_back_with_audit(postgres_client, monkeypatch)
+
+
+def test_help_concurrency(postgres_client):
+    help_checks.test_concurrent_help_feedback_and_edits(postgres_client)
+
+
+def test_help_search(postgres_client):
+    help_checks.test_help_feedback_complete_search(postgres_client)
+
+
+def test_help_duplicate_creation(postgres_client):
+    help_checks.test_help_duplicate_slug_race(postgres_client)
