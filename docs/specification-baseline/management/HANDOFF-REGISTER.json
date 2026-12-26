@@ -467,6 +467,47 @@
         "branch": "refactor/yanshi-modules-20261226",
         "workspace": "/workspace/yanshi",
         "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
+        "code_base_ref": "1ca418c7a408b5c2e0cecb76d20a7e1978b2ab2f",
+        "head_sha": "9711c9855dc93649f8ac6f1a70f443172a32c65a",
+        "implementation_sha": "9711c9855dc93649f8ac6f1a70f443172a32c65a",
+        "scope": "院校核对与周计划事务",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "file_paths": [
+          "docs/development/backend-readiness.md",
+          "server/app/modules/study/routes/schedule.py",
+          "server/app/modules/study/services/weekly.py",
+          "server/app/tests/postgres_room_migration_check.py",
+          "server/app/tests/test_weekly_plan.py"
+        ],
+        "sha256": "60cc4f36bf27fb935dbbdbf2988eff50c03628249a8f6322f7739b0e6bcbfd8b",
+        "digest_input": "git ls-tree -rz 9711c9855dc93649f8ac6f1a70f443172a32c65a",
+        "diff": "git diff 1ca418c7a408b5c2e0cecb76d20a7e1978b2ab2f 9711c9855dc93649f8ac6f1a70f443172a32c65a",
+        "test_commands": [
+          "cd server && python -m pytest -q app/tests/test_weekly_plan.py app/tests/test_study_analysis.py app/tests/test_spaced_review.py",
+          "bash server/scripts/check_postgres_room_migration.sh",
+          "cd server && python -m pip check && python -m alembic upgrade head && python -m alembic check"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0
+        ],
+        "runtime_results": [
+          "本轮 [12 项后端清单](../../development/backend-readiness.md) 已实现并完成定向验证，后端新增接口未改前端。周计划、成绩和复习 10 项定向通过。PostgreSQL 17.12 旧库迁移后实测模考关联、错题作答、分科排期和重放通过。SQLite 新库升级到 ea2c9bd047d1 并通过模型检查。最终 609 项回归与 CI 以 PR 最新头实测为准。"
+        ],
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "只做后端回归与发布核验。最终提交 CI、独立审查、生产配置与外部服务分别核实，未核实前不发布。用户要求前端设计暂停，恢复后先处理长任务名和新接口对接。"
+      },
+      {
+        "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-26",
+        "role": "codex-current",
+        "state": "submitted",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
         "code_base_ref": "2ee987b475538796a61ed187c75166e950c04e8e",
         "head_sha": "89a1a39eb8fc403f46e91d82bbeb8c4bae744041",
         "implementation_sha": "89a1a39eb8fc403f46e91d82bbeb8c4bae744041",
