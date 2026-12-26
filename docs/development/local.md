@@ -49,9 +49,19 @@ python -m pip install --require-hashes -r server/requirements.lock -r server/req
 bash server/scripts/check_postgres_room_migration.sh
 ```
 
-固定入口同时覆盖资料检索、反馈鉴权和独立额度并发。额度测试在单独空库迁移到当前版本后执行，每轮新建，避免历史合成账号影响结果。
+固定入口同时覆盖资料检索、反馈鉴权、独立额度并发、错因上限、双设备在场和 AI 任务回执。额度测试在单独空库迁移到当前版本后执行，每轮新建，避免历史合成账号影响结果。
 
 SQLite 使用应用的备份包和目录校验。PostgreSQL 仅在测试中导出当前合成 schema，恢复到新建的空库，重放换机后的同步、成绩和重试回执，再清理临时库。损坏归档须导致恢复失败，源库仍可用。测试入口不接受业务库地址。应用的 `scripts/backup.py` 和 `scripts/restore.py` 仍只处理 SQLite 备份包。远端对象存储、生产恢复与回退需另外验收。
+
+## AI 任务导入与 SQLite 消息编号
+
+在 `server` 目录执行以下回归，使用测试创建的临时数据库。
+
+```bash
+python -m pytest -q app/tests/test_ai_message_migration.py app/tests/test_ai_task_import_lifecycle.py app/tests/test_migration_consistency.py
+```
+
+迁移 `c5f0312de7b9` 在 SQLite 重建消息表。升级前停止写入并验证备份，留出复制消息表和索引的空间。导入回执在删除会话后保留，旧版同步回执也会占用编号。已有回执时禁止直接降级，需保留新序列或恢复完整备份。PostgreSQL 表结构不变。
 
 ## 配置说明（server/.env）
 
