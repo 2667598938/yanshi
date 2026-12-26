@@ -16,8 +16,8 @@
     "code_base_ref": "387cfc1667e1090c1ca62bf893e4fe6b8ef21a91",
     "scope": "全站交互、学习与管理功能完整性、回归和发布检查，不直接操作生产环境。",
     "task_id": "RELEASE-CHECK-20261226",
-    "current_action": "按本次 Owner 指令复核重构后功能及双端界面并修复。",
-    "next_action": "同一候选独立审查，并核对依赖与外部服务。"
+    "current_action": "按用户要求暂停开发，已提交实现与交接指令。",
+    "next_action": "先核对 PR #244 最新 SHA 和 CI。按 NEXT-TASK.md 复验学习流程、浏览器、图像与迁移，再独立审查。未合并，未上线。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4480,13 +4480,13 @@
       "title": "现有功能及发布准备检查",
       "owner": "codex-current",
       "reviewer": null,
-      "status": "working",
-      "dev_status": "working",
+      "status": "review",
+      "dev_status": "submitted",
       "audit_status": "pending",
       "pr": 244,
       "base_branch": "main",
       "depends_on": [],
-      "candidate_sha": null,
+      "candidate_sha": "2ec8fcce6da2c256ebaeebcb358eb30f641b9d4a",
       "reviewed_sha": null,
       "write_paths": [
         "web/",
@@ -4499,7 +4499,7 @@
         "业务回归与迁移",
         "发布风险逐项说明"
       ],
-      "next_action": "同一候选独立审查，并核对依赖与外部服务。"
+      "next_action": "先核对 PR #244 最新 SHA 和 CI。按 NEXT-TASK.md 复验学习流程、浏览器、图像与迁移，再独立审查。未合并，未上线。"
     }
   ],
   "required_workflows_by_pr": {

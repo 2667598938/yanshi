@@ -459,6 +459,44 @@
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
     "references": [
       {
+        "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-26",
+        "role": "codex-current",
+        "state": "submitted",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "387cfc1667e1090c1ca62bf893e4fe6b8ef21a91",
+        "code_base_ref": "387cfc1667e1090c1ca62bf893e4fe6b8ef21a91",
+        "head_sha": "2ec8fcce6da2c256ebaeebcb358eb30f641b9d4a",
+        "implementation_sha": "2ec8fcce6da2c256ebaeebcb358eb30f641b9d4a",
+        "scope": "全站交互、学习与管理功能完整性、回归和发布检查，不直接操作生产环境。",
+        "authorization_id": "AUTH-OWNER-FULL-20261206",
+        "file_paths": [
+          "web/",
+          "server/",
+          "tools/",
+          "docs/"
+        ],
+        "sha256": "91c712d71cade624fc1f38c2fd74df951f955c8c2a5dd27b4a55fd46835f1243",
+        "digest_input": "git ls-tree -rz 2ec8fcce6da2c256ebaeebcb358eb30f641b9d4a",
+        "diff": "git diff 387cfc1667e1090c1ca62bf893e4fe6b8ef21a91 2ec8fcce6da2c256ebaeebcb358eb30f641b9d4a",
+        "test_commands": [
+          "python3 tools/codex_queue.py",
+          "cd server && python -m pytest -q app/tests/test_image_normalization.py"
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "runtime_results": [
+          "当前实现已回读，4 项图片测试通过。分批回归通过范围和未复验项见 NEXT-TASK.md。没有独立审查或生产发布记录。"
+        ],
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "先核对 PR #244 最新 SHA 和 CI。按 NEXT-TASK.md 复验学习流程、浏览器、图像与迁移，再独立审查。未合并，未上线。"
+      },
+      {
         "task_id": "REPO-MODULES-20261226",
         "date": "2026-12-26",
         "role": "codex-current",

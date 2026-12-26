@@ -2,9 +2,22 @@
 
 ## 当前任务
 
-仓库整理已提交 [PR #244](https://github.com/2667598938/yanshi/pull/244)，分支为 `refactor/yanshi-modules-20261226`。实现与文档检查点为 `222103aed141a8219c59ffd1397469fd6b311e3a`。本次登记之后，以 PR 最新提交核对 CI、权限、回退和独立审查。
+接手 [PR #244](https://github.com/2667598938/yanshi/pull/244)，继续完善考研备考软件。分支为 `refactor/yanshi-modules-20261226`，实现检查点 `2ec8fcce6da2c256ebaeebcb358eb30f641b9d4a`，父版本 `387cfc1667e1090c1ca62bf893e4fe6b8ef21a91`。交接文档另行提交。尚未合并或发布。按仓库单执行者规则领取 `RELEASE-CHECK-20261226`，保留已有工作。
 
-[中央队列](FOUR-CODEX-QUEUE.json)与[交接台账](HANDOFF-REGISTER.json)记录当前范围。Pillow 依赖审计尚未通过，合并及发布保持待定。历史领取顺序不用于派发新任务。#27 的独立审计与本次自测分别记录。
+### 恢复与验收顺序
+
+1. 先读 `AGENTS.md`、[中央队列](FOUR-CODEX-QUEUE.json)和[交接台账](HANDOFF-REGISTER.json)。先检查 `git status -sb`，再执行 `git fetch origin refactor/yanshi-modules-20261226`，确认 PR 最新头包含上述实现提交。已有工作区只做快进同步，禁止覆盖其他修改。查看最新 CI 失败日志，优先修复启动、迁移、功能回归和安全审计问题。
+2. 按 `CONTRIBUTING.md` 配置隔离环境。使用 Node 22，运行 `cd web && npm ci && npm test && npm run build && npm audit`。使用 Python 3.12 和全新测试库，在 `server` 执行 `python -m pip install --require-hashes -r requirements.lock`、`python -m pip check`、`python -m alembic upgrade head`、`python -m alembic check`、`python -m pytest -q`。用独立审计环境执行 `python -m pip_audit -r requirements.lock`。本次将 Pillow 改为 pyvips 和 pyvips-binary，重点检查 Linux 镜像加载、WebP、透明图、头像裁剪、附件访问和 AI 图片读取。禁止跳过审计。
+3. 构建后在安装了 Playwright、Chromium、后端依赖的测试环境，从仓库根目录执行 `AI_ADMIN_CHROMIUM=/usr/bin/chromium python tools/check_release_ui.py /tmp/yanshi-ui`。脚本创建临时账号和数据库，按 390 与 1366 像素检查访客、学员和管理员静态页面。另用真实浏览器操作动态详情及双账号流程。手测页面返回、导航焦点、弹窗、长标题和窄屏键盘遮挡。
+4. 按学习顺序验收。新账号可跳过日期和梦校，首页选择或创建任务，携带科目进入专注，结束后勾选任务。跨午夜、离线、冲突以及新增另一任务后验证只顺延已确认的任务。逐项重排逾期任务。错题先作答再看解析，按最早到期顺序复习，重复提交不能推进两次。真题按同年同科多次录分，检查超过 500 条、删除确认、切换账号和跨科目均分。手动录分不再奖励星光，保留历史余额。
+5. 管理端检查人工订单深链与筛选。用两个测试账号实测房主转让、拒绝、撤回及过期。邀请暂定 24 小时。迁移 `adc0e2b6d419` 含转让历史时拒绝直接降级。确认备份和恢复路径，再由独立审查者核验最终 SHA。支付、邮件、AI、对象存储、生产配置与真实发布均未验收。不要直接合并或部署。
+6. 继续产品设计时优先完善按目标院校和科目拆解周计划、按剩余时间和薄弱科目调整任务、模考与真题错因联动。现有建议是可选的固定练习，还没有完整的个性化排程。保留院校、伴学和激励功能，首页优先呈现学习任务。
+
+### 已有验证边界
+
+阶段性前端回归两批分别通过 92 和 65 项，范围有重合。后端学习相关 26 项、交接 8 项、图片规范化 4 项通过，独立 PostgreSQL 迁移与配额检查通过。前端 npm 审计当时为零已知漏洞。上述数据属于分批自测。
+
+第二轮浏览器检查 122 组中有 2 组报告院校开关缺少可访问名称，已补标签，须复跑。早先两处跳转分别是旧房间入口与非会员发布资料的权限引导，脚本已显式校验目标。顺延空列表测试按现有 API 的 400 响应修正。最后一批改动、图片依赖替换、完整 CI 和生产风险仍须核实，不能把阶段结果当成上线结论。
 
 ## 历史领取顺序（2026-12-08 对账）
 
