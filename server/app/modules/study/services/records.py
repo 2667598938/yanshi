@@ -5,6 +5,7 @@ import json
 from sqlalchemy import JSON, cast, func, select
 
 from app.models import LearningRecord
+from app.modules.sync.services.sync import canonical_signature
 
 
 def record_type(db):
@@ -14,6 +15,13 @@ def record_type(db):
         return cast(LearningRecord.body, JSON)["type"].as_string()
     value = func.json_extract(LearningRecord.body, "$.type")
     return func.json_unquote(value) if dialect in {"mysql", "mariadb"} else value
+
+
+def overlap_operation_id(group_id: str, versions: dict[str, int], keep_ids: list[str]) -> str:
+    """Bound the operation key to 72 characters even with 200 retained sessions."""
+    return "overlap-" + canonical_signature(
+        {"group": group_id, "versions": versions, "keep": sorted(keep_ids)}
+    )
 
 
 def task_day(record: dict) -> str:

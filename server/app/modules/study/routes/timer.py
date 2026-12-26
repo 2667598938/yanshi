@@ -15,6 +15,7 @@ from app.infra.services.write_guard import account_write
 from app.models import LearningRecord, SessionFact, TimerLease
 from app.modules.account.schemas.session import MIN_START_MS
 from app.modules.account.services.session_records import display_record
+from app.modules.study.services.records import overlap_operation_id
 from app.modules.sync.services.sync import execute_commands
 from app.serializers import iso
 from app.time import utcnow
@@ -266,12 +267,7 @@ def resolve(
             db,
             user.id,
             {
-                "operationId": "overlap-"
-                + body.group_id
-                + "-"
-                + str(max(body.versions.values()))
-                + "-"
-                + ",".join(sorted(keep_ids)),
+                "operationId": overlap_operation_id(body.group_id, body.versions, keep_ids),
                 "changes": changes,
             },
             before_commit=log,

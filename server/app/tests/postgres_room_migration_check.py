@@ -94,6 +94,7 @@ def test_postgres_room_capacity_preserves_legacy_memberships(monkeypatch):
             assert connection.execute(memberships).all() == before
         _exercise_learning_queries(engine)
         _exercise_study_cycle(engine)
+        _exercise_offline_resolution(engine)
     finally:
         engine.dispose()
 
@@ -218,3 +219,39 @@ def _exercise_study_cycle(engine):
         saved = confirm_week(confirm, learner, db)
         assert saved == confirm_week(confirm, learner, db)
         assert len(saved["data"]["changed"]) == 1
+
+
+def _exercise_offline_resolution(engine):
+    from sqlalchemy.orm import Session
+    from starlette.requests import Request
+
+    from app.models import User
+    from app.modules.study.routes.timer import ResolveInput, conflict_groups, resolve
+    from app.modules.sync.services.sync import execute_commands, pull_records
+    from app.tests.test_integrity_workflows import offline_overlap_records
+
+    with Session(engine, expire_on_commit=False) as db:
+        owner = db.get(User, 4)
+        rows = offline_overlap_records()
+        execute_commands(
+            db,
+            owner.id,
+            {
+                "operationId": "offline-group",
+                "changes": [{"id": r["id"], "expectedRevision": 0, "record": r} for r in rows],
+            },
+        )
+        (group,) = conflict_groups(db, owner.id)
+        keep = [r["id"] for r in rows[:-1]]
+        choice = ResolveInput(
+            group_id=group["id"],
+            keep_ids=keep,
+            versions={i["id"]: i["revision"] for i in group["items"]},
+            confirmed=True,
+        )
+        request = Request({"type": "http", "headers": [], "state": {"actor_id": owner.id}})
+        assert resolve(choice, request, owner, db)["data"] == {"kept": keep, "deleted": 1}
+        assert not conflict_groups(db, owner.id)
+        records = {i["id"]: i["record"] for i in pull_records(db, owner.id)["records"]}
+        assert records[rows[-1]["id"]] is None
+        assert sum(records[key]["actualSec"] for key in keep) == 6000
