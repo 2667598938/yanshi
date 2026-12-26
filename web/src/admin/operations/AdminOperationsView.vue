@@ -126,6 +126,7 @@ onMounted(load)
           type="button"
           class="switch"
           role="switch"
+          aria-label="开放注册"
           :aria-checked="!passwordOnly && config.registration_open"
           :class="{ on: !passwordOnly && config.registration_open }"
           :disabled="passwordOnly"

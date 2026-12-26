@@ -116,7 +116,7 @@ watch(() => route.params.ticketNo, load)
 <template>
   <div class="ub-r2">
     <div class="nav">
-      <button class="back" @click="router.push('/me')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.push('/me')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">{{ ticketNo ? '工单详情' : '联系客服' }}</div>
     </div>
 

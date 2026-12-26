@@ -33,6 +33,22 @@ const liveEvents = useLiveEventsStore()
 const app = useAppStore()
 const subjects = useSubjectsStore()
 const route = useRoute()
+const categoryTitles = { learning: '学习设置', content: '学习内容', account: '账号与会员', group: '一起学', data: '数据与关于' }
+watch(
+  () => [route.path, route.meta.title, appearance.config?.brand_name],
+  () => {
+    const label = categoryTitles[route.params?.category] || route.meta.title || '考研学习平台'
+    document.title = `${label} · ${appearance.config?.brand_name || 'Unbound'}`
+  },
+  { immediate: true, flush: 'post' },
+)
+watch(() => route.path, async (path, old) => {
+  if (!old || !path || path === old) return
+  await nextTick()
+  const active = document.activeElement
+  if (active?.closest('input, textarea, select, [role="dialog"], [contenteditable="true"]')) return
+  document.getElementById('main-content')?.focus({ preventScroll: true })
+}, { flush: 'post' })
 const router = useRouter()
 const showDesktopNav = computed(
   () =>
@@ -152,6 +168,7 @@ watch(
       'with-desktop-nav': showDesktopNav,
       'auth-shell': !showDesktopNav && !auth.isSuperAdmin,
       'admin-shell': auth.isSuperAdmin,
+      'with-admin-nav': auth.isSuperAdmin && route.meta.requiresAdmin,
       'login-shell': route.name === 'login',
       'onboarding-shell': route.name === 'onboarding',
     }"

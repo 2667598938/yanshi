@@ -1,28 +1,57 @@
 <script setup>
-import { onMounted, onBeforeUnmount } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { confirmState, confirmOk, confirmCancel } from '../composables/useConfirm'
 
-function onKey(e) {
-  if (e.key === 'Escape') confirmCancel()
-  if (e.key === 'Enter' && confirmState.kind !== 'input') confirmOk()
+const dialog = ref(null)
+let previousFocus
+function restore() {
+  if (previousFocus?.isConnected) previousFocus.focus({preventScroll: true})
+  previousFocus = null
 }
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+watch(() => [confirmState.visible, confirmState.message, confirmState.kind], async ([visible]) => {
+  if (!visible) {
+    restore()
+    return
+  }
+  previousFocus ??= document.activeElement
+  await nextTick()
+  dialog.value?.querySelector(confirmState.kind === 'input' ? 'input' : confirmState.danger ? '.cancel' : '.ok')?.focus()
+}, {immediate: true})
+function onKey(e) {
+  if (!confirmState.visible || e.isComposing) return
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    confirmCancel()
+  }
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+    e.preventDefault()
+    confirmOk()
+  }
+  if (e.key !== 'Tab') return
+  const fields = dialog.value.querySelectorAll('input,button:not(:disabled)')
+  const first = fields[0], last = fields[fields.length - 1]
+  if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
+    e.preventDefault()
+    ;(e.shiftKey ? last : first).focus()
+  }
+}
+onBeforeUnmount(restore)
 </script>
 
 <template>
   <div v-if="confirmState.visible" class="cf-mask" @click.self="confirmCancel">
-    <div class="cf-card" role="dialog" aria-modal="true">
-      <div class="cf-title">{{ confirmState.message }}</div>
+    <div class="cf-card" ref="dialog" @keydown="onKey" role="dialog" aria-labelledby="confirm-title" aria-modal="true">
+      <div class="cf-title" id="confirm-title">{{ confirmState.message }}</div>
       <div v-if="confirmState.kind === 'input'" class="cf-input-wrap">
         <input
           v-model="confirmState.inputValue"
           data-testid="confirm-input"
           class="input"
           :placeholder="confirmState.inputPlaceholder"
-          @keyup.enter="confirmOk"
+          aria-labelledby="confirm-title"
         />
-        <p v-if="confirmState.error" class="cf-error">{{ confirmState.error }}</p>
+        <p v-if="confirmState.error" class="cf-error" role="alert">{{ confirmState.error }}</p>
       </div>
       <div class="cf-actions">
         <button class="cf-btn cancel" data-testid="confirm-cancel" @click="confirmCancel">

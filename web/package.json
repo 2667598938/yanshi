@@ -34,5 +34,13 @@
     "prettier": "^3.10.2",
     "vite": "^8.4.1",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "js-beautify": {
+      "glob": "^15.0.15",
+      "editorconfig": {
+        "minimatch": "^11.0.27"
+      }
+    }
   }
 }

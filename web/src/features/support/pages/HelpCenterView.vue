@@ -78,7 +78,7 @@ onMounted(async () => {
 <template>
   <div class="ub-r2">
     <div class="nav">
-      <button class="icon" @click="router.push('/support')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="icon" @click="router.push('/support')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">帮助中心</div>
       <span class="icon-placeholder" />
     </div>

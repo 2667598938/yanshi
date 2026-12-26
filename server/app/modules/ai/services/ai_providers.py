@@ -10,12 +10,11 @@ import socket
 import ssl
 import time
 from functools import partial
-from io import BufferedReader, BytesIO, RawIOBase
+from io import BufferedReader, RawIOBase
 from urllib.parse import urlencode, urlsplit
 
-from PIL import Image
-
 from app.errors import ApiError
+from app.infra.services.images import solid_image
 
 _LOGGER = logging.getLogger("yanshi.ai")
 
@@ -241,9 +240,8 @@ def request_json(
 
 
 def _image_data():
-    buffer = BytesIO()
-    Image.new("RGB", (32, 32), "red").save(buffer, format="PNG")
-    return base64.b64encode(buffer.getvalue()).decode("ascii")
+    data = solid_image((32, 32), (255, 0, 0), "PNG")
+    return base64.b64encode(data).decode("ascii")
 
 
 _TOOL_NAME = "record_probe"

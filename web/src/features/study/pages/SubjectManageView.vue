@@ -120,7 +120,7 @@ async function setArchived(s, archived) {
 
 <template>
   <div class="nav">
-    <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
+    <button aria-label="返回" class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
       <div class="nav-title">专业方向与科目</div>
       <div class="nav-sub">自定义学习科目，归档后历史统计仍保留</div>

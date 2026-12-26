@@ -119,9 +119,9 @@ onMounted(load)
 <template>
   <div class="ub-r2">
     <div class="nav">
-      <button class="back" @click="router.push('/me')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.push('/me')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">活动中心</div>
-      <button class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button aria-label="刷新" class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
 
     <div class="page">

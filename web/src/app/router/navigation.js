@@ -3,7 +3,7 @@ import { BarChart3, Home, Sparkles, Timer, User, Users } from 'lucide-vue-next'
 export const workspaces = {
   review: {
     title: '复盘与真题',
-    sub: '统计、真题套卷与错题本收拢在同一视图',
+    sub: '查看学习进度，安排复习，追踪历次真题得分。',
     tabs: [
       { id: 'stats', to: '/stats', label: '学习统计' },
       { id: 'tasks', to: '/tasks', label: '任务计划' },

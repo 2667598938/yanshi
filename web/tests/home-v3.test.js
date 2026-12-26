@@ -5,6 +5,8 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { askConfirm } from '../src/shared/composables/useConfirm'
+vi.mock('../src/shared/composables/useConfirm',()=>({askConfirm:vi.fn().mockResolvedValue(true)}))
 const state = vi.hoisted(() => ({
   toast: vi.fn(),
   push: vi.fn(),
@@ -274,10 +276,16 @@ describe('W2 今日首页 v3 卡片', () => {
   })
 
   it('任务结转：调用 POST /tasks/rollover 并提示结转项数', async () => {
+    const date = useClockStore().today
+    useTasksStore().list = ['a','b','c','d'].map(id=>({id,title:id,dueDate:date,done:id==='d'?1:0}))
     await renderHome()
+    askConfirm.mockResolvedValueOnce(false)
     await wrapper.get('.task-heading-actions button').trigger('click')
     await flushPromises()
-    expect(http.post).toHaveBeenCalledWith('/v3/tasks/rollover', {})
+    expect(http.post).not.toHaveBeenCalled()
+    await wrapper.get('.task-heading-actions button').trigger('click')
+    await flushPromises()
+    expect(http.post).toHaveBeenCalledWith('/v3/tasks/rollover', {date,task_ids:['a','b','c']})
     expect(state.toast).toHaveBeenCalledWith('已结转 3 项未完成任务到明天')
   })
 })
@@ -300,4 +308,29 @@ describe('W2 全功能总览板', () => {
     expect(hrefs).toContain('/focus')
     expect(hrefs).toContain('/mistakes')
   })
+})
+
+it('主区域展示任务，逾期逐项重排，专注携带任务与科目',async()=>{
+  const store = useTasksStore()
+  store.list = [
+    {id:'old',title:'昨天的题',dueDate:'2026-10-28',done:0},
+    {id:'now',title:'解析积分题',subjectId:'math',dueDate:useClockStore().today,done:0},
+  ]
+  const update = vi.spyOn(store,'update').mockResolvedValue()
+  await renderHome()
+  expect(wrapper.get('.today-tasks').element.closest('details')).toBeNull()
+  expect(wrapper.get('a.plan-start').attributes('href')).toBe('/focus?taskId=now&subjectId=math')
+  await wrapper.get('.older-tasks button').trigger('click')
+  await flushPromises()
+  expect(update).toHaveBeenCalledWith('old',expect.objectContaining({dueDate:useClockStore().today}))
+  update.mockRestore()
+})
+it('空计划可选择一项带验收标准和预估时长的练习',async()=>{
+  const add = vi.spyOn(useTasksStore(),'add').mockResolvedValue({id:'p'})
+  await renderHome()
+  expect(add).not.toHaveBeenCalled()
+  await wrapper.get('.starters button').trigger('click')
+  await flushPromises()
+  expect(add).toHaveBeenCalledWith(expect.objectContaining({estimatedMin:25,acceptCriteria:expect.any(String)}))
+  add.mockRestore()
 })

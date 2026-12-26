@@ -20,12 +20,14 @@ const auth = useAuthStore(),
 const fileInput = ref(null),
   uploading = ref(false)
 const school = computed(() => {
-  const key = auth.user?.target_school || app.dreamSchool
+  const key = auth.user?.target_school || ''
   const saved = catalog.rows.find((row) => row.key === key)
   return {
     ...(SCHOOL_MAP[key] || {}),
     ...saved?.info,
     ...saved,
+    name:
+      saved?.name || saved?.info?.name || SCHOOL_MAP[key]?.name || (key ? '梦校资料暂不可用' : ''),
     logo: saved?.logo_key || SCHOOL_MAP[key]?.logo || '',
   }
 })

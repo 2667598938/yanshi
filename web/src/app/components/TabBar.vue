@@ -39,6 +39,8 @@ const active = computed(() => activeNavigation(route))
 
 <style scoped>
 body .tabbar {
+  background: var(--card);
+  box-shadow: 0 -5px 22px rgba(20,49,83,.055);
   grid-template-columns: repeat(var(--tab-count), minmax(0, 1fr));
 }
 .tab-item {

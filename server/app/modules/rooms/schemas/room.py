@@ -73,3 +73,13 @@ class ApplyReviewInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     approve: bool
+
+
+class TransferInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    recipient_id: int = Field(gt=0, le=2147483647, strict=True)
+
+
+class TransferDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: int = Field(gt=0, le=2147483647, strict=True)

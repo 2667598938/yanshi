@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import NoticeBar from '../../notifications/components/NoticeBar.vue'
 import SiteHero from '../../../app/components/SiteHero.vue'
 import SchoolHero from '../../schools/components/SchoolHero.vue'
@@ -17,7 +17,7 @@ import {
   AlarmClock,
   ArrowUpRight,
   Sparkles,
-  LayoutGrid,
+  LayoutGrid, BookOpenCheck, BarChart3, Target, ListChecks,
 } from 'lucide-vue-next'
 import { http } from '../../../platform/http/client'
 import { useTimerStore } from '../stores/timer'
@@ -29,10 +29,11 @@ import { useAuthStore } from '../../account/stores/auth'
 import { useClockStore } from '../../../shared/stores/clock'
 import { useProfileStore } from '../../account/stores/profile'
 import { useAppearanceStore } from '../../operations/stores/appearance'
+import { askConfirm } from '../../../shared/composables/useConfirm'
 import { useToast } from '../../../shared/composables/useToast'
 import { useExamCountdown } from '../composables/useExamCountdown'
 import { fmtClock } from '../../../shared/utils/date'
-import { syncNow, waitForSync } from '../../../platform/sync/engine'
+import { syncNow, prepareTaskRollover } from '../../../platform/sync/engine'
 const router = useRouter(),
   timer = useTimerStore(),
   tasks = useTasksStore(),
@@ -86,7 +87,50 @@ const periods = [
   { id: 'afternoon', label: '下午' },
   { id: 'evening', label: '晚间' },
 ]
-const taskPeriod = ref(periods[0].id)
+function currentPeriod() {
+  const hour = new Date((clock.now || Date.now()) + 8 * 3600000).getUTCHours()
+  return hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+}
+const taskPeriod = ref(currentPeriod())
+watch(() => clock.today, () => { taskPeriod.value = currentPeriod() })
+const dayLabel = computed(() => {
+  const d = new Date(clock.today + 'T00:00:00Z')
+  return `${d.getUTCMonth()+1}月${d.getUTCDate()}日  星期${'日一二三四五六'[d.getUTCDay()]}`
+})
+const unfinished = computed(() => tasks.todayAll.filter(t => !t.done))
+const doneCount = computed(() => tasks.todayAll.length - unfinished.value.length)
+const nextTask = computed(() => unfinished.value.find(t=>t.dayPeriod === currentPeriod()) || unfinished.value[0])
+const overdue = computed(() => (tasks.dueToday || []).filter(t=>t.dueDate < clock.today))
+const workload = computed(() => unfinished.value.reduce((sum,t)=>sum + Math.max(0,Number(t.estimatedMin)||0),0))
+const overBudget = computed(() => goal.value > 0 && workload.value > Math.max(0,goal.value-Math.round(timer.todayMin)))
+const starterTasks = [
+  {title:'精读一篇英语真题阅读', minutes:25, check:'标出定位句，整理不熟悉的表达'},
+  {title:'默写一组专业课知识点', minutes:30, check:'合上书写出框架，对照教材补全遗漏'},
+  {title:'复盘一道错题', minutes:15, check:'独立重做，并写下错因和下次的检查方法'},
+]
+async function addStarter(item) {
+  if (saving.value) return
+  saving.value = true
+  try {
+    await tasks.add({title:item.title, estimatedMin:item.minutes, acceptCriteria:item.check, dueDate:clock.today, dayPeriod:currentPeriod()})
+  } catch (e) { toast(e.message || '未能创建任务，请重试') }
+  finally {saving.value=false}
+}
+function focusTask(task) {
+  if (!task || timer.current || timer.isResting) return '/focus'
+  const query = new URLSearchParams({taskId: task.id})
+  if (task.subjectId && task.subjectId !== 'other') query.set('subjectId',task.subjectId)
+  return '/focus?' + query
+}
+async function bringForward(task) {
+  if (saving.value) return
+  saving.value=true
+  try {
+    await tasks.update(task.id, {dueDate:clock.today, dayPeriod:currentPeriod()})
+    toast('已加入今天的计划')
+  } catch(e) {toast(e.message || '任务调整失败')}
+  finally {saving.value=false}
+}
 const celebratedTask = ref('')
 const taskGroups = computed(() => {
   const ids = new Set(periods.map((period) => period.id))
@@ -223,13 +267,19 @@ async function useLeave() {
 }
 async function rollover() {
   if (rolloverBusy.value) return
+  const ids = unfinished.value.map(t => t.id)
+  if (!ids.length) return toast('今天没有未完成任务')
+  const day = clock.today
+  const owner = auth.user?.id
   rolloverBusy.value = true
   try {
+    if (!(await askConfirm(`把今天剩余的 ${ids.length} 项任务安排到明天？已完成和之前逾期的任务不变。`, { confirmLabel: '移到明天' }))) return
+    if (day !== clock.today || auth.user?.id !== owner) return
     if (auth.isLoggedIn) {
-      await waitForSync()
-      if (!(await syncNow())) throw new Error('今日任务尚未同步，请联网后再顺延')
+      await prepareTaskRollover()
     }
-    const d = await http.post('/v3/tasks/rollover', {})
+    if (day !== clock.today || auth.user?.id !== owner) return
+    const d = await http.post('/v3/tasks/rollover', { date: day, task_ids: ids })
     if (d.moved && auth.isLoggedIn) await syncNow()
     toast(d.moved ? `已结转 ${d.moved} 项未完成任务到明天` : '今日没有未完成任务需要结转')
   } catch (e) {
@@ -307,6 +357,7 @@ async function removeSlot(id) {
 async function startSlot(slot) {
   try {
     await http.post(`/v3/quick-task-slots/${slot.id}/start`, {})
+    if (auth.isLoggedIn) await syncNow()
     toast(`已创建任务「${slot.title}」`)
   } catch (e) {
     toast(e.message || '开始失败')
@@ -349,24 +400,28 @@ async function finish() {
 </script>
 <template>
   <div class="page home-layout unbound-home-r1">
-    <SiteHero v-if="appearance.config.show_home_hero" />
     <header class="home-greeting">
-      <h1>{{ auth.user?.nickname || app.nickname }}，欢迎回来</h1>
+      <div><p class="plan-date">{{ dayLabel }}</p><h1>今日备考</h1></div>
       <div class="greeting-actions">
         <router-link to="/spaces" class="btn btn-glass">学习空间</router-link>
-        <button
-          class="btn btn-glass"
-          :aria-expanded="!app.heroCollapsed"
-          aria-controls="home-dream-school"
-          @click="app.setHeroCollapsed(!app.heroCollapsed)"
-        >
-          {{ app.heroCollapsed ? '展开梦校' : '收起梦校' }}
-        </button>
+        <button type="button" class="btn btn-glass" :aria-expanded="!app.heroCollapsed" aria-controls="home-dream-school" @click="app.setHeroCollapsed(!app.heroCollapsed)">{{ app.heroCollapsed ? '展开梦校' : '收起梦校' }}</button>
       </div>
     </header>
-    <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school">
-      <SchoolHero compact class="hero-home-presentation" :admission="admission" />
-    </div>
+    <div class="study-columns">
+      <div class="study-column main-plan">
+        <section class="session-lead">
+          <svg class="landscape" viewBox="0 0 560 218" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+            <circle cx="460" cy="86" r="43" fill="#ffdf9d"/>
+            <path fill="#92c9d0" d="M0 190L200 153 320 117 358 125 434 77 470 107 507 91 560 123V218H0Z"/>
+            <path fill="#5195aa" d="M0 192L175 142 247 165 381 121 408 129 492 100 560 68V218H0Z"/>
+            <path fill="#276a86" d="M0 171Q130 140 293 178T560 111V218H0Z"/>
+            <path fill="#164761" d="M0 179Q180 170 252 195T560 153V218H0Z"/>
+            <path d="M392 51q6 -3 11 3q2 -6 9 -6 M365 68q5 -2 9 3q2 -5 8 -5" fill="none" stroke="#f8fbff" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <div class="lead-copy">
+            <span class="lead-label"><Target :size="16"/>{{ timer.current ? '正在进行' : nextTask ? '下一项任务' : '今日专注' }}</span>
+            <h2>{{timer.current ? '保持自己的节奏' : nextTask?.title || (doneCount ? '今天的计划已完成' : '从一次专注开始')}}</h2>
+            <p v-if="!timer.current">{{ nextTask?.acceptCriteria || (nextTask ? '完成后回到这里，勾选已完成的任务。' : dueCount ? '还有 ' + dueCount + ' 道到期错题，适合先复习。' : '选好任务，开始一轮专注。') }}</p>
     <section class="focus-card" aria-label="专注计时">
       <template v-if="timer.current">
         <router-link to="/focus" class="running-clock"
@@ -391,11 +446,89 @@ async function finish() {
           </button>
         </div>
       </template>
-      <button v-else class="btn btn-primary start-focus" @click="router.push('/focus')">
-        <Play :size="24" /><span>{{ timer.isResting ? '休息中 · 查看计时' : '开始学习' }}</span
+      <button v-else class="btn btn-primary start-focus" @click="router.push(focusTask(nextTask))">
+        <Play :size="24" /><span>{{ timer.isResting ? '休息中 · 查看计时' : nextTask ? '开始专注' : '开始学习' }}</span
         ><ChevronRight :size="20" />
       </button>
     </section>
+          </div>
+        </section>
+        <section class="card today-tasks" aria-label="今日任务">
+          <header>
+            <h2>今日任务</h2>
+            <div class="task-heading-actions">
+              <button
+                type="button"
+                class="btn btn-glass"
+                :disabled="rolloverBusy || !unfinished.length"
+                @click="rollover"
+              >
+                移到明天
+              </button>
+              <router-link to="/tasks"
+                >全部 {{ tasks.todayAll.length }} 项 <ChevronRight :size="16"
+              /></router-link>
+            </div>
+          </header>
+          <div class="plan-status" v-if="taskGroups.length">
+            <span>已完成 {{ doneCount }} / {{ tasks.todayAll.length }} 项</span>
+            <span v-if="workload">剩余预估 {{ workload }} 分钟</span>
+          </div>
+          <p v-if="overBudget" class="load-note">预估时长超过今天剩余的专注目标，可以优先完成最重要的一项。</p>
+          <p v-else-if="taskGroups.length && !unfinished.length" class="load-note">今日计划已完成，可以整理错题或休息一下。</p>
+          <p v-if="!taskGroups.length" class="plan-intro">点选一项加入计划，或写下自己的任务。</p>
+          <div class="starters" v-if="!taskGroups.length">
+            <button v-for="item in starterTasks" :key="item.title" type="button" :disabled="saving" @click="addStarter(item)">
+              <Plus :size="17"/><span>{{item.title}}</span><small>{{item.minutes}} 分钟</small>
+            </button>
+          </div>
+          <div v-for="group in taskGroups" :key="group.id" class="task-period-group">
+            <h3>{{ group.label }}</h3>
+            <div v-for="task in group.rows" :key="task.id" class="plan-line"><label class="task-row">
+              <input type="checkbox" :checked="!!task.done" @change="toggle(task)" />
+              <span :class="{ done: task.done }">{{ task.title }}</span>
+              <span v-if="celebratedTask === task.id" class="task-celebration" aria-hidden="true"
+                >✦</span
+              >
+            </label><router-link v-if="!task.done && !timer.current && !timer.isResting" :to="focusTask(task)" :aria-label="'专注学习 ' + task.title" class="plan-start"><Play :size="15"/>专注</router-link></div>
+          </div>
+          <form @submit.prevent="add">
+            <select v-model="taskPeriod" aria-label="任务时段" class="task-period-select">
+              <option v-for="period in periods" :key="period.id" :value="period.id">
+                {{ period.label }}
+              </option>
+            </select>
+            <input
+              v-model="title"
+              aria-label="新任务"
+              maxlength="200"
+              placeholder="添加今日任务"
+            />
+            <button
+              class="btn btn-primary"
+              type="submit"
+              :disabled="saving || !title.trim()"
+              aria-label="添加任务"
+            >
+              <Plus :size="20" />
+            </button>
+          </form>
+          <details v-if="overdue.length" class="older-tasks">
+            <summary>之前未完成的任务 · {{overdue.length}} 项</summary>
+            <div v-for="task in overdue" :key="task.id" class="plan-line">
+              <span>{{task.title}} <small>{{task.dueDate}}</small></span>
+              <button type="button" class="plan-start" :disabled="saving" @click="bringForward(task)">移到今天</button>
+            </div>
+          </details>
+        </section>
+
+        <nav class="exam-tools" aria-label="备考工具">
+          <router-link to="/mistakes"><BookOpenCheck/><span>错题本<small>{{dueCount ? dueCount + ' 道待复习':'记录与复习'}}</small></span></router-link>
+          <router-link to="/papers"><ListChecks/><span>真题套卷<small>录入与对比</small></span></router-link>
+          <router-link to="/stats"><BarChart3/><span>学习统计<small>分析进度</small></span></router-link>
+        </nav>
+      </div>
+      <div class="study-column metrics">
     <div class="exam-strip">
       <router-link class="exam-strip-link" to="/settings/time-nodes">
         <template v-if="examDate">
@@ -422,7 +555,6 @@ async function finish() {
         {{ examDate ? '修改' : '设置' }}
       </button>
     </div>
-    <NoticeBar />
     <section class="card today-card" aria-label="今日进度与专注">
       <section class="today-overview" aria-label="今日概览">
         <div>
@@ -463,85 +595,12 @@ async function finish() {
         </div>
       </section>
     </section>
-    <nav class="home-shortcuts v3-entries" aria-label="AI 与总览入口">
-      <router-link to="/ai"
-        ><span class="shortcut-ic"><Sparkles :size="20" /></span>AI 助教</router-link
-      ><router-link to="/overview"
-        ><span class="shortcut-ic"><LayoutGrid :size="20" /></span>全功能总览板</router-link
-      >
-    </nav>
-    <details class="home-more card">
-      <summary>学习工具与详细进度</summary>
-      <div class="home-more-content">
-        <section class="card today-tasks" aria-label="今日任务">
-          <header>
-            <h2>今日任务</h2>
-            <div class="task-heading-actions">
-              <button
-                type="button"
-                class="btn btn-glass"
-                :disabled="rolloverBusy"
-                @click="rollover"
-              >
-                顺延未完成
-              </button>
-              <router-link to="/tasks"
-                >全部 {{ tasks.todayAll.length }} 项 <ChevronRight :size="16"
-              /></router-link>
-            </div>
-          </header>
-          <p v-if="!taskGroups.length" class="empty">写下今天要攻克的小目标。</p>
-          <div v-for="group in taskGroups" :key="group.id" class="task-period-group">
-            <h3>{{ group.label }}</h3>
-            <label v-for="task in group.rows" :key="task.id" class="task-row">
-              <input type="checkbox" :checked="!!task.done" @change="toggle(task)" />
-              <span :class="{ done: task.done }">{{ task.title }}</span>
-              <span v-if="celebratedTask === task.id" class="task-celebration" aria-hidden="true"
-                >✦</span
-              >
-            </label>
-          </div>
-          <form @submit.prevent="add">
-            <select v-model="taskPeriod" aria-label="任务时段" class="task-period-select">
-              <option v-for="period in periods" :key="period.id" :value="period.id">
-                {{ period.label }}
-              </option>
-            </select>
-            <input
-              v-model="title"
-              aria-label="新任务"
-              maxlength="200"
-              placeholder="写下今天要攻克的小目标"
-            />
-            <button
-              class="btn btn-primary"
-              type="submit"
-              :disabled="saving || !title.trim()"
-              aria-label="添加任务"
-            >
-              <Plus :size="20" />
-            </button>
-          </form>
-        </section>
-        <TimeNodesHome :primary-exam-date="examDate" />
-        <router-link v-if="dueCount" class="due-review-banner" to="/mistakes"
-          ><AlarmClock :size="18" /><span
-            >今天有 <strong>{{ dueCount }}</strong> 道错题到期复习</span
-          ><span class="due-review-go">去复习</span><ChevronRight :size="16"
-        /></router-link>
-        <nav class="home-shortcuts" aria-label="学习快捷入口">
-          <router-link to="/mistakes"
-            ><span class="shortcut-ic"><NotebookPen :size="20" /></span>错题复习</router-link
-          ><router-link to="/posts"
-            ><span class="shortcut-ic"><MessagesSquare :size="20" /></span>动态广场</router-link
-          ><router-link to="/resources"
-            ><span class="shortcut-ic"><FolderOpen :size="20" /></span>资料库</router-link
-          >
-        </nav>
+
+        <router-link v-if="dueCount" class="due-review-banner" to="/mistakes"><AlarmClock :size="20"/><span><strong>{{dueCount}}</strong> 道错题到期复习</span><span class="due-review-go">去复习</span><ChevronRight :size="16"/></router-link>
         <section class="card home-week" aria-label="近 7 天专注">
           <header>
             <div>
-              <span class="week-eyebrow">WEEKLY RHYTHM</span>
+              <span class="week-eyebrow">学习节奏</span>
               <h2>近 7 天专注</h2>
             </div>
             <strong class="tnum">{{ weekHours }}<small>小时</small></strong>
@@ -560,7 +619,32 @@ async function finish() {
             ><router-link to="/stats">完整统计 <ArrowUpRight :size="14" /></router-link>
           </footer>
         </section>
-        <section class="v3-home" aria-label="今日首页 v3">
+        <TimeNodesHome :primary-exam-date="examDate" />
+      </div>
+    </div>
+    <NoticeBar />
+    <div class="extra-tools">
+    <nav class="home-shortcuts v3-entries" aria-label="AI 与总览入口">
+      <router-link to="/ai"
+        ><span class="shortcut-ic"><Sparkles :size="20" /></span>AI 助教</router-link
+      ><router-link to="/overview"
+        ><span class="shortcut-ic"><LayoutGrid :size="20" /></span>功能总览</router-link
+      >
+    </nav>
+        <nav class="home-shortcuts" aria-label="学习快捷入口">
+          <router-link to="/mistakes"
+            ><span class="shortcut-ic"><NotebookPen :size="20" /></span>错题复习</router-link
+          ><router-link to="/posts"
+            ><span class="shortcut-ic"><MessagesSquare :size="20" /></span>动态广场</router-link
+          ><router-link to="/resources"
+            ><span class="shortcut-ic"><FolderOpen :size="20" /></span>资料库</router-link
+          >
+        </nav>
+    </div>
+    <details class="home-more card">
+      <summary>学习习惯、快捷任务与签到</summary>
+      <div class="home-more-content">
+        <section class="v3-home" aria-label="学习习惯与签到">
           <div class="v3-grid">
             <section class="card v3-card v3-streak" aria-label="连续签到与星光">
               <header><h2>连续签到 · 星光</h2></header>
@@ -707,6 +791,10 @@ async function finish() {
         </section>
       </div>
     </details>
+    <SiteHero v-if="appearance.config.show_home_hero" />
+    <div v-if="!app.heroCollapsed" id="home-dream-school" class="home-dream-school">
+      <SchoolHero compact class="hero-home-presentation" :admission="admission" />
+    </div>
   </div>
 </template>
 <style scoped src="../styles/home-view.css"></style>

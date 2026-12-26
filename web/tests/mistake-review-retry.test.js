@@ -128,3 +128,38 @@ it('到期错题点击还没记住后回退一轮，保留历史且重载后排�
   expect(await db.mistakes.get(target.id)).toEqual(saved)
   expect(await db.mistakes.get(other.id)).toEqual(other)
 })
+
+it.each([true, false])(
+  '错题已更新：明确告知未推进；只查看此题，不自动再次确认 (%s)',
+  async (remembered) => {
+    await activateAccount(userId)
+    const now = Date.now()
+    const row = {
+      id: 'same',
+      content: '旧题',
+      createdAt: now - 10000,
+      nextReviewAt: now - 1000,
+      stage: 0,
+      mastered: 0,
+      history: [],
+      subjectId: 'math',
+      tags: [],
+    }
+    await db.mistakes.add(row)
+    await mountMistakes()
+    await openMistake(row.content)
+    await db.mistakes.update(row.id, { content: '最新订正', _rev: 9 })
+    await wrapper
+      .get('.review-actions ' + (remembered ? '.btn-primary' : '.btn-ghost'))
+      .trigger('click')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[role=status]').text()).toContain('这道错题已更新，本次未推进复习'),
+    )
+    expect(wrapper.find('.review-actions').exists()).toBe(false)
+    await wrapper.get('[role=status] button').trigger('click')
+    expect(wrapper.get('.dk-content').text()).toBe('最新订正')
+    expect(wrapper.find('.review-actions').exists()).toBe(true)
+    expect((await db.mistakes.get(row.id)).history).toEqual([])
+    expect(await db.outbox.count()).toBe(0)
+  },
+)

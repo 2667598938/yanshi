@@ -41,9 +41,9 @@ onMounted(async () => {
 <template>
   <div class="ub-r2">
     <div class="nav">
-      <button class="back" @click="router.push('/vip')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.push('/vip')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">人工订单</div>
-      <button class="back" @click="router.push('/vip')"><ReceiptText :size="18" /></button>
+      <button aria-label="会员中心" class="back" @click="router.push('/vip')"><ReceiptText :size="18" /></button>
     </div>
 
     <div class="page">

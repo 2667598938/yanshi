@@ -292,9 +292,9 @@ onMounted(load)
 <template>
   <div class="ub-studio">
     <div class="nav">
-      <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">营销活动</div>
-      <button class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button aria-label="刷新" class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
 
     <div class="page">
@@ -406,7 +406,7 @@ onMounted(load)
       <div v-if="stats" class="card stats">
         <div class="campaign-head">
           <strong>{{ statsFor?.title }} · 数据</strong>
-          <button class="back" @click="stats = null"><X :size="18" /></button>
+          <button aria-label="关闭" class="back" @click="stats = null"><X :size="18" /></button>
         </div>
         <div class="stat-grid">
           <div>
@@ -442,7 +442,7 @@ onMounted(load)
       <div v-if="showForm" class="drawer">
         <div class="drawer-head">
           <h3>{{ editingId ? '编辑活动' : '新建活动' }}</h3>
-          <button class="back" @click="showForm = false"><X :size="18" /></button>
+          <button aria-label="关闭" class="back" @click="showForm = false"><X :size="18" /></button>
         </div>
         <div class="form-grid">
           <label

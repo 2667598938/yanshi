@@ -4,7 +4,9 @@ import { afterLogout } from '../../platform/sync/account'
 import { authorizeRoute, GUEST_TASK_PATH } from './access'
 
 // 管理后台视图由独立分支交付，集成后注册同一管理入口。
-const adminAiView = import.meta.glob('../../admin/ai/AdminAIView.vue')['../../admin/ai/AdminAIView.vue']
+const adminAiView = import.meta.glob('../../admin/ai/AdminAIView.vue')[
+  '../../admin/ai/AdminAIView.vue'
+]
 
 export const routes = [
   { path: '/group/admission', redirect: '/rooms' },
@@ -13,17 +15,17 @@ export const routes = [
   {
     path: '/schools/manage',
     component: () => import('../../features/schools/pages/SchoolAdminView.vue'),
-    meta: { requiresAuth: true, hideTabbar: true, navigation: 'me' },
+    meta: { title: '管理梦校', requiresAuth: true, hideTabbar: true, navigation: 'me' },
   },
   {
     path: '/settings/time-nodes',
     component: () => import('../../features/study/pages/TimeNodesView.vue'),
-    meta: { requiresAuth: true, hideTabbar: true, navigation: 'me' },
+    meta: { title: '时间节点', requiresAuth: true, hideTabbar: true, navigation: 'me' },
   },
   {
     path: '/admin/operations',
     component: () => import('../../admin/operations/AdminOperationsView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: { title: '设置与日志', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
     path: '/admin/appearance',
@@ -83,12 +85,30 @@ export const routes = [
     path: '/admin/manual-orders',
     name: 'admin-manual-orders',
     component: () => import('../../admin/commerce/AdminManualOrdersView.vue'),
-    meta: { title: '人工订单', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: {
+      workspace: 'admin-manual-orders',
+      title: '人工订单',
+      requiresAuth: true,
+      requiresAdmin: true,
+      hideTabbar: true,
+    },
+  },
+  {
+    path: '/admin/manual-orders/:orderNo',
+    name: 'admin-manual-order',
+    component: () => import('../../admin/commerce/AdminManualOrdersView.vue'),
+    meta: {
+      workspace: 'admin-manual-orders',
+      title: '人工订单',
+      requiresAuth: true,
+      requiresAdmin: true,
+      hideTabbar: true,
+    },
   },
   {
     path: '/admin/resources',
     component: () => import('../../admin/community/ResourceReviewView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: { title: '资料审核', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
     path: '/admin/schools',

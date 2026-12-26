@@ -132,9 +132,9 @@ onMounted(load)
 <template>
   <div class="ub-studio">
     <div class="nav">
-      <button class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">网站装修</div>
-      <button class="icon" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button aria-label="刷新" class="icon" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
     <div class="page">
       <div class="intro">

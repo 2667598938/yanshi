@@ -421,13 +421,12 @@ function openReset(m) {
   <div class="admin-page ub-studio">
     <CopyFallback v-model="manualCopy" />
     <div class="nav">
-      <button v-if="!auth.isSuperAdmin" class="back" @click="router.back()">
+      <button aria-label="返回" v-if="!auth.isSuperAdmin" class="back" @click="router.back()">
         <ArrowLeft :size="20" />
       </button>
       <div class="nav-title">后台管理</div>
     </div>
-    <div class="admin-group-caption">快捷入口</div>
-    <nav class="admin-subnav" aria-label="后台功能">
+    <nav v-if="!auth.isSuperAdmin" class="admin-subnav" aria-label="后台功能">
       <router-link class="btn btn-ghost btn-sm" to="/rooms">一起学与入房审批</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/commerce">商业化与财务</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/manual-orders">人工订单</router-link
@@ -447,7 +446,7 @@ function openReset(m) {
       >
     </nav>
     <p class="admin-intro">
-      成员、审批与内容都在本页按分类管理；资料审核、通知邮件与运行设置在上方快捷入口。
+      在这里管理成员和审批。其他功能可通过管理菜单或页面搜索进入。
     </p>
 
     <div class="page">

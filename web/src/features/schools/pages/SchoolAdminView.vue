@@ -532,12 +532,12 @@ onBeforeUnmount(() => {
             <label class="switch-row">
               <span class="switch-copy"
                 ><strong>设为首页梦校</strong
-                ><small>保存后，今日页 hero 与梦校墙会围绕它展示</small></span
+                ><small>保存后，首页和梦校墙将展示这所院校</small></span
               >
               <button
                 type="button"
                 class="switch"
-                role="switch"
+                role="switch" aria-label="设为首页梦校"
                 :aria-checked="setAsDream"
                 :class="{ on: setAsDream }"
                 @click="setAsDream = !setAsDream"

@@ -1,6 +1,6 @@
 <script setup>
-import { useRouter } from 'vue-router'
-import { ref } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { computed, ref } from 'vue'
 import { Search } from 'lucide-vue-next'
 import { authApi } from '../../api'
 import { useAuthStore } from '../../features/account/stores/auth'
@@ -32,6 +32,8 @@ const links = [
   ['/admin/email-jobs', '邮件任务'],
   ['/admin/operations', '设置与日志'],
 ]
+const route = useRoute()
+const current = computed(() => route.path.startsWith('/admin/manual-orders/') ? '/admin/manual-orders' : route.path)
 const aiRoute = '/admin/ai'
 const hasAiRoute = () =>
   router.getRoutes().some(({ path, meta }) => path === aiRoute && meta.requiresAdmin)
@@ -72,8 +74,12 @@ function cancelPasswordChange() {
     <router-link to="/admin" class="admin-brand"
       >{{ appearance.config.brand_name }} · 管理后台</router-link
     >
+    <select class="admin-section-select" :value="current" aria-label="切换管理页面" @change="router.push($event.target.value)">
+      <option v-for="[to,label] in links" :key="to" :value="to">{{ label }}</option>
+      <option v-if="hasAiRoute()" :value="aiRoute">AI 管理</option>
+    </select>
     <nav class="unbound-admin-links" aria-label="主管理员后台导航">
-      <router-link v-for="[to, label] in links" :key="to" :to="to">{{ label }}</router-link>
+      <router-link v-for="[to, label] in links" :key="to" :to="to" :aria-current="to === current ? 'page' : undefined">{{ label }}</router-link>
       <router-link v-if="hasAiRoute()" :to="aiRoute">AI 管理</router-link>
     </nav>
     <button
@@ -86,7 +92,7 @@ function cancelPasswordChange() {
     </button>
     <button class="btn btn-outline btn-sm" @click="changing = true">修改密码</button>
     <button class="btn btn-danger btn-sm" @click="logout">退出登录</button>
-    <div v-if="changing" class="admin-password-mask">
+    <div v-if="changing" class="admin-password-mask" role="dialog" aria-modal="true" aria-label="修改密码" @keydown.esc="cancelPasswordChange">
       <form class="card" @submit.prevent="changePassword">
         <h2>修改主管理员密码</h2>
         <label
@@ -181,13 +187,39 @@ nav a.router-link-exact-active {
   background: var(--primary);
   color: white;
 }
-@media (max-width: 640px) {
-  nav {
-    order: 3;
-    flex-basis: 100%;
+
+.admin-section-select { display: none; }
+.admin-navigation nav a[aria-current="page"] { background: var(--primary); color: white; font-weight: 700; }
+@media (min-width: 960px) {
+  .admin-navigation {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 80;
+    display: grid;
+    width: 230px;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-rows: auto auto minmax(0,1fr) auto;
+    gap: 12px 8px;
+    border-right: 1px solid var(--line);
+    padding: 22px 14px 16px;
   }
-  .admin-navigation > .btn {
-    margin-left: auto;
+  .admin-brand, .admin-navigation > [aria-haspopup], .admin-navigation .unbound-admin-links { grid-column: 1/-1; }
+  .admin-brand { font-size: 18px; padding: 0 6px; overflow-wrap: anywhere; }
+  .admin-navigation > [aria-haspopup] { grid-row: 2; }
+  .admin-navigation .unbound-admin-links {
+    grid-row: 3; display: grid; grid-template-columns: 1fr; align-content: start; gap: 2px;
+    overflow-y: auto; min-height: 0; padding: 4px; overscroll-behavior: contain;
   }
+  .admin-navigation .unbound-admin-links a { padding: 9px 12px; line-height: 21px; font-size: 14px; }
+  .admin-navigation .unbound-admin-links a:hover:not([aria-current="page"]) { background: var(--bg); color: var(--primary); }
+  .admin-navigation > .btn { padding-inline: 6px; }
+}
+@media (max-width: 959px) {
+  .admin-navigation { padding: 12px 16px; display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; }
+  .admin-brand { grid-column: span 2; font-size: 16px; overflow-wrap: anywhere; }
+  .admin-navigation .unbound-admin-links { display:none }
+  .admin-section-select { display:block; width: 100%; min-width:0; border-radius: 12px; background: var(--card); color: var(--text); border:1px solid var(--line); padding: 0 8px; min-height: 44px; font-size: 16px; }
+  .admin-navigation > .btn { margin:0; padding: 0 9px; font-size: 13px; }
+  .admin-navigation > [aria-haspopup] { grid-column: 3; grid-row: 1; }
 }
 </style>

@@ -133,7 +133,7 @@ watch(detail, refreshWhenIdle)
 <template>
   <div class="ub-r2">
     <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">消息中心</div>
       <button class="read-all" @click="readAll"><CheckCheck :size="15" />全部已读</button>
     </div>

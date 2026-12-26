@@ -91,7 +91,7 @@ onMounted(load)
 <template>
   <div>
     <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">功能申请</div>
     </div>
 

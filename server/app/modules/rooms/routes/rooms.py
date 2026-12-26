@@ -1,5 +1,6 @@
 """多自习室：列表、创建、凭码加入、房主管理、房内状态与留言。"""
 
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
@@ -17,9 +18,12 @@ from app.modules.rooms.schemas.room import (
     RoomCreate,
     RoomJoin,
     RoomUpdate,
+    TransferDecision,
+    TransferInput,
 )
 from app.modules.rooms.services import room as room_service
-from app.modules.rooms.services import room_sfu
+from app.modules.rooms.services import room_sfu, room_transfer
+from app.time import utcnow
 
 router = APIRouter(prefix="/api/v1/rooms", tags=["rooms"])
 
@@ -77,7 +81,10 @@ def join_by_code(
 @router.get("/{room_id}")
 def get_room(room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
     room = room_service.get_room(db, room_id)
-    return ok(room_service.room_state(db, user, room))
+    state = room_service.room_state(db, user, room)
+    if state.get("joined") or state.get("room", {}).get("my_role"):
+        state["transfer"] = room_transfer.visible_transfer(db, room, user)
+    return ok(state)
 
 
 @router.get("/{room_id}/sfu-token")
@@ -299,3 +306,33 @@ def confirm_sharing(
     audit(db, request, "room.sharing.confirm", user_id=user.id, detail=str(room_id))
     db.commit()
     return ok(data)
+
+
+@router.post("/{room_id}/transfers")
+def propose_transfer(
+    room_id: int, body: TransferInput, db=Depends(get_db), user: User = Depends(get_current_user)
+):
+    room = room_service.get_room(db, room_id)
+    room_service.require_member(db, user, room)
+    request_id = room_transfer.propose(
+        db, user, room, body.recipient_id, deadline=utcnow() + timedelta(hours=24)
+    )
+    return ok({"id": request_id, "revision": 1})
+
+
+@router.post("/{room_id}/transfers/{transfer_id}/{decision}")
+def decide_transfer(
+    room_id: int,
+    transfer_id: int,
+    decision: Literal["accept", "reject", "cancel"],
+    body: TransferDecision,
+    db=Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    room = room_service.get_room(db, room_id)
+    room_service.require_member(db, user, room)
+    if decision == "accept":
+        room_transfer.accept(db, user, room, transfer_id, revision=body.revision)
+    else:
+        room_transfer.close(db, user, room, transfer_id, revision=body.revision, decision=decision)
+    return ok({"id": transfer_id, "decision": decision})

@@ -13,8 +13,12 @@ onMounted(() => nodes.load().catch(() => {}))
 const shown = computed(() =>
   nodes.list
     .filter(
-      ({ value }) =>
+      ({ id, value, _rev }) =>
         value.show_on_home &&
+        !(
+          Number(_rev) === 1 &&
+          (id === 'time-node-exam' || (!props.primaryExamDate && id === 'time-node-score'))
+        ) &&
         !(
           value.target_date === props.primaryExamDate &&
           primaryExamNames.has(value.node_name.trim())

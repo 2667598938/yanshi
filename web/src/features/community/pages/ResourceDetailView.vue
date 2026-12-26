@@ -97,7 +97,7 @@ onMounted(load)
   <div class="ub-r2">
     <CopyFallback v-model="manualCopy" />
     <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">资料详情</div>
       <div v-if="row?.can_edit || row?.can_delete" class="nav-actions">
         <button v-if="row.can_edit" class="mini" @click="edit"><Pencil :size="16" /></button>

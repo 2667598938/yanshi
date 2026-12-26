@@ -5,14 +5,13 @@ import json
 import secrets
 import tempfile
 import threading
-import warnings
 from datetime import timedelta
 from pathlib import Path
 
-from PIL import Image, ImageOps
 from sqlalchemy import func, or_, select
 
 from app.errors import ApiError
+from app.infra.services.images import decode, normalize
 from app.models import (
     AIConversation,
     AIMessage,
@@ -24,18 +23,15 @@ from app.models import (
     SupportTicket,
     User,
 )
-from app.time import utcnow
 from app.modules.schools.services.schools import visible_schools
+from app.time import utcnow
 
-Image.MAX_IMAGE_PIXELS = 4096 * 4096
 PROCESS_SLOTS = threading.BoundedSemaphore(2)
 FORMATS = {
     "JPEG": ("image/jpeg", {".jpg", ".jpeg"}),
     "PNG": ("image/png", {".png"}),
     "WEBP": ("image/webp", {".webp"}),
 }
-AVATAR_SIZE = 512
-MAX_EDGE = 2048
 
 
 def transform(upload, *, avatar, max_bytes):
@@ -49,42 +45,18 @@ def transform(upload, *, avatar, max_bytes):
         upload.file.seek(0)
         if size <= 0 or size > max_bytes:
             raise ApiError(400, 40001, "图片为空或超出大小限制")
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(upload.file) as probe:
-                if probe.format not in FORMATS:
-                    raise ValueError("bad format")
-                mime, suffixes = FORMATS[probe.format]
-                if (
-                    upload.content_type != mime
-                    or Path(upload.filename or "").suffix.lower() not in suffixes
-                ):
-                    raise ValueError("bad mime/ext")
-                if min(probe.size) < 1 or max(probe.size) > 4096:
-                    raise ValueError("bad dims")
-                probe.verify()
-            upload.file.seek(0)
-            with Image.open(upload.file) as original:
-                image = ImageOps.exif_transpose(original)
-                image.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
-                if avatar:
-                    image = ImageOps.fit(
-                        image, (AVATAR_SIZE, AVATAR_SIZE), Image.Resampling.LANCZOS
-                    )
-                if image.mode in ("RGBA", "LA") or (
-                    image.mode == "P" and "transparency" in image.info
-                ):
-                    rgba = image.convert("RGBA")
-                    flat = Image.new("RGB", rgba.size, "white")
-                    flat.paste(rgba, mask=rgba.getchannel("A"))
-                    image = flat
-                else:
-                    image = image.convert("RGB")
-                result = tempfile.SpooledTemporaryFile(max_size=64 * 1024, mode="w+b")  # noqa: SIM115 - returned to caller
-                image.save(result, format="JPEG", quality=88)
-                size = result.tell()
-                result.seek(0)
-                return result, size, image.width, image.height
+        kind, image = decode(upload.file.read(max_bytes + 1))
+        mime, suffixes = FORMATS[kind]
+        if (
+            upload.content_type != mime
+            or Path(upload.filename or "").suffix.lower() not in suffixes
+        ):
+            raise ValueError("bad mime/ext")
+        data, width, height = normalize(image, avatar=avatar)
+        result = tempfile.SpooledTemporaryFile(max_size=64 * 1024, mode="w+b")  # noqa: SIM115 - returned to caller
+        result.write(data)
+        result.seek(0)
+        return result, len(data), width, height
     except ApiError:
         raise
     except Exception:

@@ -222,6 +222,8 @@ async function pullRoom() {
   preview.value = null
   loadError.value = ''
   members.value = data.members || []
+  pendingTransfer.value = joined.value ? data.transfer || null : null
+  if (!isOwner.value && showManage.value) showManage.value = false
   ranking.value = data.ranking || { today: [], week: [], all: [] }
   if (!joined.value) messageReceipts.clear()
   await applyMessages(data.messages || [], data.room.id)
@@ -277,6 +279,7 @@ async function loadPreview() {
     if (route.name === 'room' && data.joined !== false) router.replace(`/rooms/${data.room.id}`)
     joined.value = false
     preview.value = data
+    pendingTransfer.value = null
     members.value = []
     ranking.value = { today: [], week: [], all: [] }
     messages.value = []
@@ -598,6 +601,47 @@ async function dissolve() {
   }
 }
 
+const pendingTransfer = ref(null)
+const transferBusy = ref(false)
+const transferPeer = computed(() => {
+  const item = pendingTransfer.value
+  if (!item) return ''
+  const id = isOwner.value ? item.recipient_id : item.giver_id
+  return members.value.find(member => member.user_id === id)?.nickname || '房间成员'
+})
+async function transferOwnership(action, member) {
+  const destination = roomId.value
+  if (!destination || transferBusy.value) return
+  const request = pendingTransfer.value
+  const actor = auth.user?.id
+  if (action !== 'propose' && !request) return
+  const [message, confirmLabel] = {
+    propose: [`将房主权限转给「${member?.nickname}」？对方接受后你会成为普通成员。邀请 24 小时内有效。`, '发送邀请'],
+    accept: ['接受后，你将负责管理本房间和审核成员申请。', '接任房主'],
+    reject: ['拒绝这次房主转让邀请？', '拒绝邀请'],
+    cancel: ['撤回转让邀请？你将继续担任房主。', '撤回邀请'],
+  }[action]
+  transferBusy.value = true
+  const current = () => alive && roomId.value === destination && auth.user?.id === actor
+  try {
+    if (!(await askConfirm(message, { confirmLabel })) || !current()) return
+    if (request?.id !== pendingTransfer.value?.id) {
+      toast('转让状态已更新，请重新确认')
+      return
+    }
+    if (action === 'propose') await roomApi.transfer(destination, member.user_id)
+    else await roomApi.decideTransfer(destination, request, action)
+    if (!current()) return
+    showManage.value = false
+    toast({propose: '已发送房主转让邀请', accept: '已接任房主', reject: '已拒绝邀请', cancel: '已撤回邀请'}[action])
+  } catch (e) {
+    if (current()) toast(e.message || '转让失败，请刷新后再试')
+  } finally {
+    transferBusy.value = false
+    if (current()) await fetchRoom()
+  }
+}
+
 async function kick(member) {
   if (!(await askConfirm(`将「${member.nickname}」移出自习室？`))) return
   try {
@@ -654,7 +698,7 @@ onBeforeUnmount(() => {
   <div class="ub-r2">
     <CopyFallback v-model="manualCopy" />
     <div class="nav">
-      <button class="back" @click="router.push('/rooms')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.push('/rooms')"><ArrowLeft :size="20" /></button>
       <div>
         <div class="nav-title">{{ room?.name || '一起学' }}</div>
         <div class="nav-sub">大雪深埋，与同道并肩</div>
@@ -691,6 +735,15 @@ onBeforeUnmount(() => {
           <span>同步失败：{{ loadError }}</span>
           <button @click="retryLoad">重试</button>
         </div>
+        <section v-if="pendingTransfer && joined" class="card room-transfer" aria-label="房主转让">
+          <h3>{{ isOwner ? '等待对方接任房主' : '收到房主转让邀请' }}</h3>
+          <p>{{ isOwner ? `已邀请「${transferPeer}」担任房主` : `「${transferPeer}」邀请你管理此房间` }}，有效期至 {{ new Date(pendingTransfer.deadline).toLocaleString('zh-CN') }}。</p>
+          <button v-if="isOwner" class="btn btn-outline" :disabled="transferBusy" @click="transferOwnership('cancel')">撤回邀请</button>
+          <template v-else>
+            <button class="btn btn-primary" :disabled="transferBusy" @click="transferOwnership('accept')">接任房主</button>
+            <button class="btn btn-outline" :disabled="transferBusy" @click="transferOwnership('reject')">拒绝邀请</button>
+          </template>
+        </section>
         <!-- 房间头卡 -->
         <div class="room-head">
           <div class="room-top">
@@ -1140,7 +1193,9 @@ onBeforeUnmount(() => {
                 )"
                 :key="member.user_id"
               >
-                <span>{{ member.nickname }}</span><button
+                <span>{{ member.nickname }}</span>
+                <button v-if="!pendingTransfer" class="btn btn-outline" :disabled="transferBusy" @click="transferOwnership('propose', member)">转让房主</button>
+                <button
                   class="btn btn-outline"
                   @click="kick(member)"
                 >
@@ -1286,3 +1341,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped src="../styles/room-view.css"></style>
+
+<style scoped>
+.room-transfer { padding: 16px; margin: 12px 0; overflow-wrap: anywhere; }
+.room-transfer p { margin: 8px 0 14px; line-height: 1.65; }
+.room-transfer button + button { margin-left: 8px; }
+.manage-members > div { flex-wrap: wrap; gap: 8px; }
+.manage-members > div > span { flex: 1 1 96px; overflow-wrap: anywhere; }
+</style>

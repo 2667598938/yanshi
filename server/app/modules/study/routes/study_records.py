@@ -5,7 +5,6 @@ from sqlalchemy import func, select
 
 from app.errors import ApiError
 from app.models import LearningChange, LearningRecord, TimeNode
-from app.modules.operations.services.site_config import config_get
 from app.time import utcnow
 
 # 北京时间（与 SessionFact.study_date 的口径一致，见 schemas/session.py）。
@@ -31,9 +30,9 @@ def _owned(db, model, row_id, user_id):
 
 def _exam_date(db, user) -> date:
     try:
-        return date.fromisoformat(user.exam_date or config_get(db, "exam_date", "2027-12-25"))
+        return date.fromisoformat(user.exam_date)
     except (ValueError, TypeError):
-        return date(2027, 12, 25)
+        raise ApiError(422, 42201, "请先设置考试日期，再应用计划模板") from None
 
 
 def _task_records(db, user_id):

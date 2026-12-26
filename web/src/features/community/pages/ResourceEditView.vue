@@ -94,7 +94,7 @@ onMounted(() => {
 <template>
   <div>
     <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">{{ editingId ? '编辑资料' : '发布资料' }}</div>
     </div>
 

@@ -1,18 +1,15 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Check } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
-import { useAppStore } from '../../../app/stores/app'
 import { useProfileStore } from '../stores/profile'
 import { useSchoolsStore } from '../../schools/stores/schools'
 import { useSubjectsStore } from '../../study/stores/subjects'
 import { useToast } from '../../../shared/composables/useToast'
-import { EXAM_DATE } from '../../schools/data/schools'
 
 const router = useRouter()
 const auth = useAuthStore()
-const app = useAppStore()
 const profile = useProfileStore()
 const catalog = useSchoolsStore()
 const subjects = useSubjectsStore()
@@ -21,12 +18,12 @@ const { toast } = useToast()
 const viewingGuide = auth.user?.onboarding_state === 'done'
 const step = ref(viewingGuide ? 4 : 1)
 const saving = ref(false)
-const examDate = ref(auth.user?.exam_date || app.examDate || EXAM_DATE)
+const examDate = ref(auth.user?.exam_date || '')
 const schoolQuery = ref('')
 const selectedSchool = ref(auth.user?.target_school || '')
 const subjectName = ref('')
 const addedSubjects = ref([])
-const dailyGoal = ref(auth.user?.daily_goal_min || app.dailyGoalMin || 300)
+const dailyGoal = ref(auth.user?.daily_goal_min || 300)
 
 const filteredSchools = computed(() => {
   const q = schoolQuery.value.trim()
@@ -55,21 +52,33 @@ async function save(patch) {
     saving.value = false
   }
 }
-async function next() {
+const stepHeading = ref(null)
+async function next(event, omit = false) {
+  const trigger = event.currentTarget
+  const startedHere = document.activeElement === trigger
+  async function advance(to) {
+    const active = document.activeElement
+    const follow = startedHere && (active === trigger || active === document.body)
+    step.value = to
+    await nextTick()
+    if (follow && document.activeElement === document.body) stepHeading.value?.focus()
+  }
+  if (saving.value) return
+  if (omit && step.value <= 2) return advance(step.value + 1)
   if (step.value === 1) {
     if (!validExamDate(examDate.value)) {
       toast('日期格式不对，请选一个有效日期')
       return
     }
     if (!(await save({ exam_date: examDate.value }))) return
-    step.value = 2
+    await advance(2)
   } else if (step.value === 2) {
     if (!selectedSchool.value) {
-      toast('先选一个梦校，或点右上角跳过')
+      toast('请选择梦校，或点击「暂不选择梦校」')
       return
     }
     if (!(await save({ target_school: selectedSchool.value }))) return
-    step.value = 3
+    await advance(3)
   } else if (step.value === 3) {
     const goal = Number(dailyGoal.value)
     if (!Number.isInteger(goal) || goal < 1 || goal > 1440) {
@@ -77,7 +86,7 @@ async function next() {
       return
     }
     if (!(await save({ daily_goal_min: goal }))) return
-    step.value = 4
+    await advance(4)
   }
 }
 async function addSubject() {
@@ -130,16 +139,24 @@ onMounted(() => {
 
     <section v-if="step === 1" class="card ob-step ob-step-1">
       <h1>先定一个考试日期</h1>
-      <p class="ob-hint">首页倒计时就按这个日期算，以后随时可以在首页改。</p>
+      <p class="ob-hint">确定日期后，首页会显示倒计时。也可以稍后在首页设置。</p>
       <label class="cfg-label" for="ob-exam-date">考研初试日期</label>
       <input id="ob-exam-date" v-model="examDate" class="ob-exam-date input" type="date" />
       <button class="btn btn-primary btn-block ob-next" :disabled="saving" @click="next">
         下一步
       </button>
+      <button
+        class="btn btn-ghost btn-block ob-omit"
+        type="button"
+        :disabled="saving"
+        @click="next($event, true)"
+      >
+        暂不设置考试日期
+      </button>
     </section>
 
     <section v-else-if="step === 2" class="card ob-step ob-step-2">
-      <h1>你的梦校是哪所？</h1>
+      <h1 ref="stepHeading" tabindex="-1">你的梦校是哪所？</h1>
       <p class="ob-hint">首页和梦校墙都会围着它转；以后可以在梦校墙里换。</p>
       <input
         v-model="schoolQuery"
@@ -168,10 +185,18 @@ onMounted(() => {
       <button class="btn btn-primary btn-block ob-next" :disabled="saving" @click="next">
         下一步
       </button>
+      <button
+        class="btn btn-ghost btn-block ob-omit"
+        type="button"
+        :disabled="saving"
+        @click="next($event, true)"
+      >
+        暂不选择梦校
+      </button>
     </section>
 
     <section v-else-if="step === 3" class="card ob-step ob-step-3">
-      <h1>科目和每日目标</h1>
+      <h1 ref="stepHeading" tabindex="-1">科目和每日目标</h1>
       <p class="ob-hint">先加一个最常学的科目；每天想专注多久，默认 300 分钟（5 小时）。</p>
       <div class="ob-two-col">
         <div class="ob-field">
@@ -215,7 +240,7 @@ onMounted(() => {
     </section>
 
     <section v-else class="card ob-step ob-step-4">
-      <h1>研时能帮你什么</h1>
+      <h1 ref="stepHeading" tabindex="-1">研时能帮你什么</h1>
       <ul class="ob-features">
         <li><strong>专注</strong>：番茄钟一键开始，25 分钟一段，攒下今天的专注时长。</li>
         <li><strong>任务</strong>：每天列三件小事，做完打勾，进度看得见。</li>

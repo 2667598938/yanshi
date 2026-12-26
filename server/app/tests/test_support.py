@@ -106,7 +106,7 @@ def test_ticket_lifecycle_and_internal_note_isolation(client):
 def test_ticket_attachments_use_keys_and_authenticated_view(client):
     from io import BytesIO
 
-    from PIL import Image
+    from app.infra.services.images import solid_image
 
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
@@ -117,7 +117,7 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
     )
     mh = h(login(client, "ticket-img@test.com", "Friend2028")["access_token"])
     image = BytesIO()
-    Image.new("RGB", (64, 64), (40, 90, 150)).save(image, "JPEG")
+    image.write(solid_image((64, 64), (40, 90, 150), "JPEG"))
     image.seek(0)
     uploaded = client.post(
         "/api/v1/attachments/image?biz=proof",
@@ -155,7 +155,7 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
     assert reply_payload["attachments"][0]["key"] == key
 
     admin_image = BytesIO()
-    Image.new("RGB", (48, 48), (180, 120, 20)).save(admin_image, "JPEG")
+    admin_image.write(solid_image((48, 48), (180, 120, 20), "JPEG"))
     admin_image.seek(0)
     admin_key = client.post(
         "/api/v1/attachments/image?biz=proof",
@@ -170,8 +170,8 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
 
     from sqlalchemy import select
 
-    from app.models import User
     from app.infra.services.attachments import referenced_keys
+    from app.models import User
 
     with client.app.state.session_factory() as db:
         uid = db.scalar(select(User.id).where(User.email == "ticket-img@test.com"))

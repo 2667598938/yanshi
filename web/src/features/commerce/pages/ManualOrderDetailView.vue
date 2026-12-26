@@ -136,9 +136,9 @@ onMounted(load)
 <template>
   <div>
     <div class="nav">
-      <button class="back" @click="router.push('/manual-orders')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.push('/manual-orders')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">人工订单详情</div>
-      <button class="back" @click="router.push('/manual-orders')">
+      <button aria-label="会员中心" class="back" @click="router.push('/manual-orders')">
         <ReceiptText :size="18" />
       </button>
     </div>

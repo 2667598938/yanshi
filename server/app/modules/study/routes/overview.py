@@ -1,10 +1,11 @@
 import json
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
 from app.deps import get_current_user, get_db
-from app.errors import ok
+from app.errors import ApiError, ok
 from app.infra.services.write_guard import account_write
 from app.models import LearningChange, LearningRecord, SessionFact
 from app.models.v3 import (
@@ -22,18 +23,31 @@ router = APIRouter()
 # ---------------------------------------------------------------- 任务结转 / 总览板
 
 
+class RolloverSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    task_ids: list[str] = Field(min_length=1, max_length=2000)
+
+
 @router.post("/tasks/rollover")
-def rollover_tasks(user=Depends(get_current_user), db=Depends(get_db)):
+def rollover_tasks(
+    selection: RolloverSelection | None = None, user=Depends(get_current_user), db=Depends(get_db)
+):
     """把未完成的今日任务结转到明日。
 
     任务存在 LearningRecord JSON 里（无独立 tasks 表、无日期列），
     结转即改 body.dueDate 并 +1 revision、记一条 LearningChange。
     """
-    today = _today()
-    tomorrow = _tomorrow(today)
     moved = []
     with account_write(db, user.id):
+        today = _today()
+        tomorrow = _tomorrow(today)
+        if selection is not None and selection.date != today:
+            raise ApiError(409, 40901, "日期已变化，请刷新今日计划后重试")
+        selected = set(selection.task_ids) if selection is not None else None
         for record, body in _task_records(db, user.id):
+            if selected is not None and record.id not in selected:
+                continue
             if body.get("dueDate") == today and not body.get("done"):
                 body["dueDate"] = tomorrow
                 record.body = json.dumps(body, ensure_ascii=False)

@@ -37,6 +37,7 @@ import { useAppStore } from '../../../app/stores/app'
 import { useAuthStore } from '../stores/auth'
 import { useProfileStore } from '../stores/profile'
 import { useNotificationsStore } from '../../notifications/stores/notifications'
+import { useDailyGoalMinutes } from '../../study/composables/useStudyGoal'
 import { SCHOOL_MAP } from '../../schools/data/schools'
 import { fmtDate } from '../../../shared/utils/time'
 import { FIGURES, FIGURE_MAP } from '../../study/data/figures'
@@ -216,18 +217,19 @@ const schoolChoices = computed(() =>
     logo: row.logo_key || SCHOOL_MAP[row.key]?.logo || '',
   })),
 )
-const school = computed(() => {
-  const key = auth.user?.target_school || app.dreamSchool
+const goalMinutes = useDailyGoalMinutes()
+const selectedSchoolKey = computed(() => auth.user?.target_school || '')
+const schoolLabel = computed(() => {
+  const key = selectedSchoolKey.value
+  if (!key) return '尚未选择梦校'
   const saved = schoolCatalog.value.find((row) => row.key === key)
-  return saved
-    ? {
-        ...SCHOOL_MAP[key],
-        ...saved.info,
-        name: saved.name,
-        short: saved.short || saved.name,
-        logo: saved.logo_key || SCHOOL_MAP[key]?.logo || '',
-      }
-    : SCHOOL_MAP[key] || { name: key || '尚未选择梦校', motto: '', logo: '' }
+  return (
+    saved?.short ||
+    saved?.info?.short ||
+    SCHOOL_MAP[key]?.short ||
+    saved?.name ||
+    '梦校资料暂不可用'
+  )
 })
 const avatar = computed(() => auth.user?.avatar_key || '')
 const vipUntil = computed(() =>
@@ -562,7 +564,11 @@ function closeAndManageSchools() {
             <span class="row-ic c-orange"><Clock3 :size="18" /></span>
             <span class="row-label">每日专注目标</span>
             <span class="row-val">{{
-              fmtMinutes(auth.user?.daily_goal_min || app.dailyGoalMin)
+              goalMinutes === 0
+                ? '休息日'
+                : goalMinutes === null
+                  ? '目标待设置'
+                  : fmtMinutes(goalMinutes)
             }}</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
@@ -592,7 +598,7 @@ function closeAndManageSchools() {
           <button type="button" class="row" @click="open('school')">
             <span class="row-ic c-blue"><Target :size="18" /></span>
             <span class="row-label">我的梦校</span>
-            <span class="row-val">{{ school.short }}</span>
+            <span class="row-val">{{ schoolLabel }}</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
           <button class="row" @click="router.push('/schools/manage')">
@@ -856,12 +862,12 @@ function closeAndManageSchools() {
               v-for="s in schoolChoices"
               :key="s.key"
               class="school-cell"
-              :class="{ on: s.key === (auth.user?.target_school || app.dreamSchool) }"
+              :class="{ on: s.key === selectedSchoolKey }"
               @click="pickSchool(s.key)"
             >
               <BlobImage :src="s.logo" :alt="s.short" />
               <span>{{ s.short }}</span>
-              <i v-if="s.key === (auth.user?.target_school || app.dreamSchool)" class="tick"
+              <i v-if="s.key === selectedSchoolKey" class="tick"
                 ><Check :size="11" :stroke-width="3"
               /></i>
             </div>
@@ -875,11 +881,11 @@ function closeAndManageSchools() {
               v-for="g in goals"
               :key="g.min"
               class="goal-opt"
-              :class="{ on: g.min === (auth.user?.daily_goal_min || app.dailyGoalMin) }"
+              :class="{ on: g.min === goalMinutes }"
               @click="pickGoal(g.min)"
             >
               <span class="tnum">{{ g.label }}</span>
-              <Check v-if="g.min === (auth.user?.daily_goal_min || app.dailyGoalMin)" :size="16" />
+              <Check v-if="g.min === goalMinutes" :size="16" />
             </button>
           </div>
         </template>

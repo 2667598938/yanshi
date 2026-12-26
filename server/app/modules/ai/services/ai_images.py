@@ -1,14 +1,13 @@
 """Vision inputs use existing owner-only image objects."""
 
 import base64
-from io import BytesIO
 
-from PIL import Image
 from sqlalchemy import select
 
 from app.errors import ApiError
-from app.models import Attachment
 from app.infra.services.image_storage import ImageStorage
+from app.infra.services.images import decode
+from app.models import Attachment
 
 MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
@@ -46,12 +45,9 @@ def user_content(db, settings, user_id, text, image_keys, *, strict=True):
                     data = file.read(limit + 1)
             if not data or len(data) > limit:
                 raise ValueError()
-            with Image.open(BytesIO(data)) as image:
-                mime = MIME[image.format]
-                if max(image.size) > 4096:
-                    raise ValueError()
-                image.verify()
-        except (ApiError, OSError, ValueError, KeyError, Image.DecompressionBombError):
+            kind, _ = decode(data)
+            mime = MIME[kind]
+        except (ApiError, OSError, ValueError, KeyError):
             if strict:
                 raise ApiError(400, 40001, "图片文件不可用或超出大小限制，请重新上传") from None
             continue

@@ -2,8 +2,7 @@
 
 from io import BytesIO
 
-from PIL import Image
-
+from app.infra.services.images import solid_image
 from app.tests.conftest import login
 
 
@@ -13,7 +12,7 @@ def h(token):
 
 def upload_ops(client, token):
     image = BytesIO()
-    Image.new("RGB", (40, 40), (30, 100, 60)).save(image, "JPEG")
+    image.write(solid_image((40, 40), (30, 100, 60), "JPEG"))
     image.seek(0)
     response = client.post(
         "/api/v1/attachments/image?biz=ops",

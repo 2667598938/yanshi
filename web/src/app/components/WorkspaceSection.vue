@@ -1,9 +1,20 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, watch, ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { workspaces } from '../router/navigation'
 
 const route = useRoute()
+const tabs = ref(null)
+function revealTab() {
+  const bar = tabs.value
+  const item = bar?.querySelector('[aria-current="page"]')
+  if (!item || bar.scrollWidth <= bar.clientWidth) return
+  const a = item.getBoundingClientRect()
+  const b = bar.getBoundingClientRect()
+  if (a.left < b.left || a.right > b.right) bar.scrollLeft += a.left - b.left - (b.width - a.width) / 2
+}
+onMounted(revealTab)
+watch(() => route.path, revealTab, {flush: 'post'})
 const workspace = computed(() => workspaces[route.meta.workspace])
 </script>
 
@@ -12,7 +23,7 @@ const workspace = computed(() => workspaces[route.meta.workspace])
     <header class="workspace-header">
       <h1>{{ workspace.title }}</h1>
       <p v-if="workspace.sub" class="workspace-sub">{{ workspace.sub }}</p>
-      <nav class="workspace-tabs" :aria-label="workspace.title">
+      <nav ref="tabs" class="workspace-tabs" :aria-label="workspace.title">
         <router-link
           v-for="tab in workspace.tabs"
           :key="tab.id"
@@ -94,5 +105,13 @@ const workspace = computed(() => workspaces[route.meta.workspace])
     min-width: 100px;
     padding: 0 14px;
   }
+}
+
+@media(max-width:740px) {
+  .workspace-header .workspace-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; width:100%; padding:5px; }
+  .workspace-header .workspace-tabs .workspace-tab { min-width:0; justify-content:center; padding:0 2px; font-size:14px; }
+}
+@media(min-width:741px) {
+  .workspace-header .workspace-tabs { max-width:100%; overflow:auto; }
 }
 </style>

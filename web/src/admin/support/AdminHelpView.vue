@@ -370,9 +370,9 @@ onMounted(load)
 <template>
   <div class="ub-studio">
     <div class="nav">
-      <button class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">帮助中心</div>
-      <button class="icon" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button aria-label="刷新" class="icon" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
     <div class="page">
       <div class="intro">
@@ -580,7 +580,7 @@ onMounted(load)
       <div v-if="showCategory" class="card form">
         <div class="head">
           <h3>新建分类</h3>
-          <button class="icon" @click="showCategory = false"><X :size="18" /></button>
+          <button aria-label="关闭" class="icon" @click="showCategory = false"><X :size="18" /></button>
         </div>
         <div class="grid">
           <label>名称<input v-model="categoryForm.name" maxlength="40" /></label>
@@ -603,7 +603,7 @@ onMounted(load)
       <div v-if="showArticle" class="card form">
         <div class="head">
           <h3>{{ editingId ? '编辑文章' : '新建文章' }}</h3>
-          <button class="icon" @click="showArticle = false"><X :size="18" /></button>
+          <button aria-label="关闭" class="icon" @click="showArticle = false"><X :size="18" /></button>
         </div>
         <div class="grid">
           <label
@@ -679,7 +679,7 @@ onMounted(load)
       <div v-if="revisionsFor" class="card form">
         <div class="head">
           <h3>版本历史 · {{ revisionsFor.title }}</h3>
-          <button class="icon" @click="revisionsFor = null"><X :size="18" /></button>
+          <button aria-label="关闭" class="icon" @click="revisionsFor = null"><X :size="18" /></button>
         </div>
         <div v-if="revisionsLoading" class="empty small">读取中…</div>
         <div v-else-if="!revisions.length" class="empty small">还没有保存版本</div>
@@ -697,7 +697,7 @@ onMounted(load)
       <div v-if="historyFor" class="card form">
         <div class="head">
           <h3>处理历史 · {{ historyFor.article_title }}</h3>
-          <button class="icon" @click="historyFor = null"><X :size="18" /></button>
+          <button aria-label="关闭" class="icon" @click="historyFor = null"><X :size="18" /></button>
         </div>
         <div v-if="historyLoading" class="empty small">读取中…</div>
         <div v-else-if="!historyRows.length" class="empty small">还没有处置记录</div>

@@ -29,6 +29,7 @@ const { toast } = useToast()
 const filterSub = ref('')
 const detail = ref(null)
 const showAnswer = ref(false)
+const reviewNotice = ref(null)
 const reviewBusy = ref(false)
 const deleteBusy = ref(false)
 const aiImageChoice = ref(null)
@@ -37,7 +38,7 @@ const search = ref('')
 const reviewStatusFilter = ref('all')
 
 const dueList = computed(() => {
-  const arr = mistakes.dueReview
+  const arr = [...mistakes.dueReview].sort((a,b)=>a.nextReviewAt - b.nextReviewAt)
   return filterSub.value ? arr.filter((x) => x.subjectId === filterSub.value) : arr
 })
 const list = computed(() => {
@@ -113,7 +114,27 @@ async function sendAiDraft(m, images) {
   }
 }
 
+function showReviewResult(m, reason) {
+  if (detail.value !== m) return
+  if (reason === 'missing') {
+    detail.value = null
+    toast('这道错题已不在当前错题本中')
+    return
+  }
+  if (reason === 'changed' || reason === 'completed') {
+    reviewNotice.value =
+      reason === 'changed' ? '这道错题已更新，本次未推进复习。' : '复习周期已完成，本次未重复记录。'
+    return
+  }
+  toast('本轮尚未到期，可先自由练习')
+}
+function showLatest() {
+  const latest = mistakes.list.find((x) => x.id === detail.value?.id)
+  if (latest) open(latest)
+  else showReviewResult(detail.value, 'missing')
+}
 function open(m) {
+  reviewNotice.value = null
   detail.value = m
   showAnswer.value = false
 }
@@ -125,14 +146,15 @@ async function remember() {
   reviewBusy.value = true
   let result
   try {
-    result = await mistakes.review(m.id, true)
+    result = await mistakes.review(m.id, true, m)
   } catch (e) {
     toast(e.message || '复习记录未保存')
     return
   } finally {
     reviewBusy.value = false
   }
-  if (!result?.advanced) return toast('本轮已确认或尚未到期，可自由练习；下次到期再推进节点')
+  if (detail.value !== m) return
+  if (!result?.advanced) return showReviewResult(m, result?.reason)
   detail.value = mistakes.list.find((x) => x.id === m.id) || null
   toast(willCompleteCycle ? '复习周期已完成' : `${next}后再复习，加油`)
 }
@@ -142,14 +164,15 @@ async function forget() {
   reviewBusy.value = true
   let result
   try {
-    result = await mistakes.review(m.id, false)
+    result = await mistakes.review(m.id, false, m)
   } catch (e) {
     toast(e.message || '复习记录未保存')
     return
   } finally {
     reviewBusy.value = false
   }
-  if (!result?.advanced) return toast('本轮尚未到期，可先自由练习')
+  if (detail.value !== m) return
+  if (!result?.advanced) return showReviewResult(m, result?.reason)
   detail.value = mistakes.list.find((x) => x.id === m.id) || null
   const next = detail.value ? nextLabel(detail.value) : null
   toast(next ? `已回退一个节点，${next}后再复习` : '已回退一个复习节点')
@@ -172,14 +195,19 @@ function editDetail() {
   router.push({ path: '/mistake/edit', query: { id: detail.value.id } })
   detail.value = null
 }
+function resetFilters() {
+  filterSub.value = ""
+  search.value = ""
+  reviewStatusFilter.value = "all"
+}
 </script>
 
 <template>
   <div class="nav">
-    <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
+    <button aria-label="返回" class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
       <div class="nav-title">错题本</div>
-      <div class="nav-sub">错题不是失败，是下次上岸的台阶</div>
+      <div class="nav-sub">按到期时间复习，先独立作答再看解析</div>
     </div>
   </div>
 
@@ -191,9 +219,10 @@ function editDetail() {
         <div class="due-txt">
           <div class="due-num tnum">{{ dueList.length }} 道待复习</div>
           <div class="due-cap">
-            {{ dueList.length ? '按艾宾浩斯节奏，今天该看这些' : '今天没有到期的复习，继续保持' }}
+            {{ dueList.length ? '最早到期的题优先，答完可直接进入下一题' : '今天没有到期的复习，继续保持' }}
           </div>
         </div>
+        <button v-if="dueList.length" class="btn btn-primary review-begin" @click="open(dueList[0])">开始复习</button>
       </div>
 
       <!-- 科目筛选 -->
@@ -225,8 +254,19 @@ function editDetail() {
       </select>
       <div v-if="!list.length" class="empty-card">
         <Brain :size="30" />
-        <div>{{ mistakes.sorted.length ? '没有符合当前筛选的错题' : '还没有错题，专注结束后可一键收录' }}</div>
-        <button v-if="mistakes.sorted.length" type="button" class="btn btn-outline btn-sm ub-clear-filter" @click="filterSub = ''; search = ''; reviewStatusFilter = 'all'">清除筛选</button>
+        <div>
+          {{
+            mistakes.sorted.length ? '没有符合当前筛选的错题' : '还没有错题，专注结束后可一键收录'
+          }}
+        </div>
+        <button
+          v-if="mistakes.sorted.length"
+          type="button"
+          class="btn btn-outline btn-sm ub-clear-filter"
+          @click="resetFilters"
+        >
+          清除筛选
+        </button>
       </div>
 
       <div class="mk-list">
@@ -302,7 +342,18 @@ function editDetail() {
             }}</span>
           </template>
         </div>
-        <div class="stage-track" role="progressbar" aria-label="错题复习周期" aria-valuemin="0" :aria-valuemax="REVIEW_INTERVALS.length" :aria-valuenow="detail.mastered ? REVIEW_INTERVALS.length : Math.max(0, Math.min(REVIEW_INTERVALS.length, detail.stage))">
+        <div
+          class="stage-track"
+          role="progressbar"
+          aria-label="错题复习周期"
+          aria-valuemin="0"
+          :aria-valuemax="REVIEW_INTERVALS.length"
+          :aria-valuenow="
+            detail.mastered
+              ? REVIEW_INTERVALS.length
+              : Math.max(0, Math.min(REVIEW_INTERVALS.length, detail.stage))
+          "
+        >
           <div
             v-for="n in REVIEW_INTERVALS.length"
             :key="n"
@@ -352,7 +403,11 @@ function editDetail() {
           />
         </div>
 
-        <div v-if="!detail.mastered" class="review-actions">
+        <div v-if="reviewNotice" role="status">
+          <p>{{ reviewNotice }}</p>
+          <button type="button" class="btn btn-ghost" @click="showLatest">查看最新内容</button>
+        </div>
+        <div v-else-if="!detail.mastered" class="review-actions">
           <p v-if="!isDue(detail)">未到下一轮复习时间，可随时自由练习，不推进排期节点。</p>
           <button
             class="btn btn-primary btn-block"
@@ -375,6 +430,7 @@ function editDetail() {
         </div>
 
         <button class="btn btn-outline btn-block mt8" @click="askAi">让 AI 讲讲这道题</button>
+        <button class="btn btn-primary btn-block" v-if="!isDue(detail) && dueList.length && !reviewNotice && !reviewBusy" @click="open(dueList[0])">下一道待复习题 · 剩余 {{dueList.length}}</button>
         <div class="row-actions">
           <button class="ra-btn" @click="editDetail"><Pencil :size="15" />编辑</button>
           <button class="ra-btn danger" :disabled="deleteBusy" @click="remove">
@@ -756,6 +812,8 @@ function editDetail() {
   border-radius: 999px;
 }
 .dk-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin-top: 12px;
   font-size: 14px;
   color: var(--ink);
@@ -776,6 +834,7 @@ function editDetail() {
   margin-bottom: 4px;
 }
 .dk-text {
+  overflow-wrap: anywhere;
   font-size: 14px;
   color: var(--ink);
   line-height: 1.65;
@@ -823,43 +882,204 @@ function editDetail() {
 
 <style scoped>
 /* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
-@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media(prefers-reduced-motion:reduce) {
-  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+@keyframes ub-r2-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
-.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
-.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
-.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
-.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
-.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
-.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
-.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
-.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
-.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
-.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
-.unbound-r2 .btn-primary { background:var(--ub-blue); }
-.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
-@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
-.unbound-r2 .due-card{border:1px solid var(--ub-stroke);background:var(--ub-panel);box-shadow:0 4px 18px #243a5e08;}
-.unbound-r2 .due-card.hot{background:var(--ub-panel);border-inline-start:4px solid #d99a45;}
-.unbound-r2 .due-num{font-size:22px;letter-spacing:-.025em;}
-.unbound-r2 .filter-row{gap:6px;padding-block:14px;}
-.unbound-r2 .fpill{min-height:38px;}
-.unbound-r2 .mk-list{display:grid;gap:10px;}
-.unbound-r2 .mk-card{border:1px solid var(--ub-stroke);border-radius:15px;background:var(--ub-panel);transition:border-color .2s,box-shadow .2s;}
-.unbound-r2 .mk-card.mastered{border-inline-start:3px solid #269b82;}
-.unbound-r2 .mk-body{min-width:0;}.unbound-r2 .mk-content{overflow-wrap:anywhere;}
-.unbound-r2 .stage-seg.on{background:#269b82;transform-origin:left;animation:ub-r2-grow-x .35s both;}
-.unbound-r2 .dk-block{border-inline-start:3px solid var(--ub-blue);padding:12px;border-radius:9px;animation:ub-r2-rise .22s both;}
-@media(hover:hover) and (pointer:fine){.unbound-r2 .mk-card:hover{border-color:var(--ub-blue);box-shadow:0 5px 15px #245cb910;}}
-@media(max-width:520px){.unbound-r2 .mk-card{padding:12px;}.unbound-r2 .filter-row{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;}}
+@keyframes ub-r2-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes ub-r2-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unbound-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.unbound-r2 {
+  --ub-panel: var(--card, #fff);
+  --ub-stroke: var(--line, #e2e8f0);
+  --ub-blue: var(--primary, #2866d2);
+  --ub-muted: var(--sub, #64748b);
+  min-width: 0;
+}
+.unbound-r2 :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-blue);
+  outline-offset: 3px;
+}
+.unbound-r2 .glass-card {
+  background: var(--ub-panel);
+  border: 1px solid var(--ub-stroke);
+  border-radius: 18px;
+  box-shadow: 0 4px 20px #243a5e08;
+  backdrop-filter: none;
+}
+.unbound-r2 .page-head h1 {
+  color: var(--ink);
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.035em;
+  font-weight: 650;
+}
+.unbound-r2 .page-head .sub {
+  color: var(--ub-muted);
+  line-height: 1.65;
+}
+.unbound-r2 .glass-card h2 {
+  color: var(--ink);
+  font-weight: 650;
+}
+.unbound-r2 .summary-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+}
+.unbound-r2 .summary-item {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ub-stroke);
+  border-radius: 12px;
+}
+.unbound-r2 .summary-item strong {
+  font-size: clamp(18px, 2.5vw, 26px);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.unbound-r2 .summary-label,
+.unbound-r2 .hint {
+  color: var(--ub-muted);
+}
+.unbound-r2 .field :is(input, select, textarea),
+.unbound-r2 .list-head select {
+  background: var(--ub-panel);
+  color: var(--ink);
+  border-color: var(--ub-stroke);
+  min-height: 44px;
+}
+.unbound-r2 :is(.btn-primary, .btn-ghost, .btn-danger) {
+  min-height: 40px;
+}
+.unbound-r2 .btn-primary {
+  background: var(--ub-blue);
+}
+.unbound-r2 .empty {
+  padding: 30px 12px;
+  color: var(--ub-muted);
+}
+@media (max-width: 520px) {
+  .unbound-r2 .summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .unbound-r2 .summary-item {
+    padding: 11px;
+  }
+  .unbound-r2 .glass-card {
+    padding: 14px;
+  }
+  .unbound-r2 .field :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+.unbound-r2 .due-card {
+  border: 1px solid var(--ub-stroke);
+  background: var(--ub-panel);
+  box-shadow: 0 4px 18px #243a5e08;
+}
+.unbound-r2 .due-card.hot {
+  background: var(--ub-panel);
+  border-inline-start: 4px solid #d99a45;
+}
+.unbound-r2 .due-num {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+.unbound-r2 .filter-row {
+  gap: 6px;
+  padding-block: 14px;
+}
+.unbound-r2 .fpill {
+  min-height: 38px;
+}
+.unbound-r2 .mk-list {
+  display: grid;
+  gap: 10px;
+}
+.unbound-r2 .mk-card {
+  border: 1px solid var(--ub-stroke);
+  border-radius: 15px;
+  background: var(--ub-panel);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.unbound-r2 .mk-card.mastered {
+  border-inline-start: 3px solid #269b82;
+}
+.unbound-r2 .mk-body {
+  min-width: 0;
+}
+.unbound-r2 .mk-content {
+  overflow-wrap: anywhere;
+}
+.unbound-r2 .stage-seg.on {
+  background: #269b82;
+  transform-origin: left;
+  animation: ub-r2-grow-x 0.35s both;
+}
+.unbound-r2 .dk-block {
+  border-inline-start: 3px solid var(--ub-blue);
+  padding: 12px;
+  border-radius: 9px;
+  animation: ub-r2-rise 0.22s both;
+}
+@media (hover: hover) and (pointer: fine) {
+  .unbound-r2 .mk-card:hover {
+    border-color: var(--ub-blue);
+    box-shadow: 0 5px 15px #245cb910;
+  }
+}
+@media (max-width: 520px) {
+  .unbound-r2 .mk-card {
+    padding: 12px;
+  }
+  .unbound-r2 .filter-row {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: thin;
+  }
+}
 </style>
 
 <style scoped>
-.unbound-r2 .mk-card.mastered { opacity:1; }
-.ub-clear-filter { margin-top:10px; min-height:40px; }
+.unbound-r2 .mk-card.mastered {
+  opacity: 1;
+}
+.ub-clear-filter {
+  margin-top: 10px;
+  min-height: 40px;
+}
+</style>
+
+<style scoped>
+.due-card { flex-wrap:wrap; gap:12px; }
+.due-txt { min-width:135px; flex:1; }
+.review-begin { flex-shrink:0; }
 </style>

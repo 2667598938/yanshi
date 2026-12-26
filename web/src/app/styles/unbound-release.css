@@ -6,11 +6,6 @@ html:not(.ai-neural-dark) .desktop-nav { background: #fff; border-right-color: #
 html:not(.ai-neural-dark) .desktop-link.active { background: #edf3ff; }
 html:not(.ai-neural-dark) .app-shell:not(.login-shell) .btn-outline { border-color: var(--line); }
 .app-shell :where(button, a, input, textarea, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.admin-navigation .unbound-admin-links { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
-.admin-navigation .unbound-admin-links a { font-size: 13px; white-space: nowrap; }
-@media (max-width: 640px) {
-  .admin-navigation .unbound-admin-links { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 5px; overscroll-behavior-x: contain; }
-}
 @media (max-width: 520px) {
   .app-shell .app-main :where(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: max(16px, 1em); }
 }
@@ -22,3 +17,39 @@ html:not(.ai-neural-dark) .app-shell:not(.login-shell) .btn-outline { border-col
 .unbound-ai-wallet-summary strong { font-size:13px; font-variant-numeric:tabular-nums; }
 .unbound-ai-wallet-summary.wallet-low { color:#d4485c; }
 @media(max-width:520px) { .unbound-ai-wallet-summary { padding:4px 5px; } .unbound-ai-wallet-summary strong { font-size:12px; } }
+
+/* 共用页面间距、键盘焦点与窄屏点击区域。 */
+.app-main:focus { outline: none; }
+.app-main :is(button.back, button.back-btn, button.icon) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.app-shell :where(button, a, input, select, textarea) {
+  scroll-margin-block: 84px calc(var(--tabbar-h) + 28px);
+}
+.app-shell :where(button:disabled) { cursor: not-allowed; }
+.app-shell .app-main :is(.papers-page,.retest-page) button[class^="btn-"] {
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  padding-inline: 14px;
+}
+.app-shell .app-main .workspace-tabs { scroll-padding-inline: 8px; }
+.app-shell .app-main .workspace-tab { min-height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; }
+.app-shell.with-admin-nav .app-main { padding-inline: clamp(14px, 2vw, 32px); }
+@media (min-width: 960px) {
+  .app-shell.with-admin-nav { padding-left: 230px; }
+  .app-shell.with-admin-nav .app-main { max-width: 1480px; margin-inline: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell *, .app-shell *::before, .app-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -136,7 +136,7 @@ function startEditing() {
 <template>
   <div class="ub-r2">
     <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">动态详情</div>
       <button v-if="post?.can_delete" class="del-btn" @click="removePost">
         <Trash2 :size="17" />

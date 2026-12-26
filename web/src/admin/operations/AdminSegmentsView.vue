@@ -182,9 +182,9 @@ onMounted(load)
 <template>
   <div class="ub-studio">
     <div class="nav">
-      <button class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="icon" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">用户分群</div>
-      <button class="icon" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
+      <button aria-label="刷新" class="icon" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
     <div class="page">
       <div class="intro">
@@ -223,7 +223,7 @@ onMounted(load)
       <div v-if="showForm" class="card form">
         <div class="head">
           <h3>{{ editingId ? '编辑分群' : '新建分群' }}</h3>
-          <button class="icon" @click="showForm = false"><X :size="18" /></button>
+          <button aria-label="关闭" class="icon" @click="showForm = false"><X :size="18" /></button>
         </div>
         <div class="grid">
           <label
@@ -287,7 +287,7 @@ onMounted(load)
       <div v-if="memberPanel" class="card form">
         <div class="head">
           <h3>{{ memberPanel.name }} · 成员</h3>
-          <button class="icon" @click="memberPanel = null"><X :size="18" /></button>
+          <button aria-label="关闭" class="icon" @click="memberPanel = null"><X :size="18" /></button>
         </div>
         <div v-if="memberLoading" class="empty small">读取中…</div>
         <template v-else-if="members">

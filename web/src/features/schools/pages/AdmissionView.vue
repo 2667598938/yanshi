@@ -187,7 +187,7 @@ function fmtDate(value) {
 <template>
   <div class="ad-shell">
     <div class="nav ad-nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div>
         <div class="nav-title">复试与调剂工作台</div>
         <div class="nav-sub">出分后第二战场：先算分，再定志愿</div>

@@ -20,7 +20,7 @@ onMounted(async () => {
 <template>
   <div>
     <div class="nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div class="nav-title">免责声明</div>
     </div>
     <div class="page">

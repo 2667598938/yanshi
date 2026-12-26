@@ -156,9 +156,9 @@ onMounted(load)
 <template>
   <div class="ub-studio">
     <div class="nav">
-      <button class="back" @click="router.push('/admin/commerce')"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.push('/admin/commerce')"><ArrowLeft :size="20" /></button>
       <div class="nav-title">运营联系方式</div>
-      <button class="back" @click="openCreate"><Plus :size="19" /></button>
+      <button aria-label="新建" class="back" @click="openCreate"><Plus :size="19" /></button>
     </div>
 
     <div class="page">

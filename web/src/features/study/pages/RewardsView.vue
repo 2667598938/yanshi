@@ -130,7 +130,7 @@ function clearForm() {
 <template>
   <div class="rw-shell ub-r2">
     <div class="nav rw-nav">
-      <button class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
       <div>
         <div class="nav-title">星光奖励商店</div>
         <div class="nav-sub">星光只来自真实学习行为，兑换后从余额扣除</div>

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
@@ -10,7 +10,6 @@ from app.models.v3 import (
     PaperScore,
 )
 from app.modules.study.routes.study_records import _owned
-from app.modules.study.services.stars import STAR_RULES, award_stars
 from app.serializers import iso
 from app.time import utcnow
 
@@ -86,11 +85,11 @@ def delete_cloze(card_id: int, user=Depends(get_current_user), db=Depends(get_db
 
 
 class PaperInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     year: int = Field(ge=1900, le=2100)
     subject: str = Field(min_length=1, max_length=100)
-    score: float = Field(ge=0, le=1000)
-    attempt: int = Field(default=1, ge=1, le=2)
+    score: float = Field(ge=0, le=1000, allow_inf_nan=False)
+    attempt: int = Field(default=1, ge=1, le=2147483647)
 
 
 def _paper_payload(row):
@@ -106,6 +105,8 @@ def _paper_payload(row):
 
 @router.get("/paper-scores")
 def list_papers(
+    after_id: int | None = Query(None, ge=0, le=2147483647),
+    limit: int = Query(500, ge=1, le=500),
     year: int | None = None,
     subject: str | None = None,
     user=Depends(get_current_user),
@@ -116,9 +117,11 @@ def list_papers(
         query = query.where(PaperScore.year == year)
     if subject:
         query = query.where(PaperScore.subject == subject)
-    rows = db.scalars(
-        query.order_by(PaperScore.year, PaperScore.subject, PaperScore.attempt).limit(500)
-    ).all()
+    if after_id is not None:
+        query = query.where(PaperScore.id > after_id).order_by(PaperScore.id)
+    else:
+        query = query.order_by(PaperScore.year, PaperScore.subject, PaperScore.attempt)
+    rows = db.scalars(query.limit(limit)).all()
     return ok([_paper_payload(r) for r in rows])
 
 
@@ -144,10 +147,9 @@ def create_paper(body: PaperInput, user=Depends(get_current_user), db=Depends(ge
         )
         db.add(row)
         db.flush()
-        award_stars(db, user.id, "paper", str(row.id))
         db.commit()
         db.refresh(row)
-        return ok({**_paper_payload(row), "stars_awarded": STAR_RULES["paper"]})
+        return ok({**_paper_payload(row), "stars_awarded": 0})
 
 
 @router.delete("/paper-scores/{score_id}")

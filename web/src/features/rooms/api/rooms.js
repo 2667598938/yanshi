@@ -10,6 +10,9 @@ export const roomApi = {
   deleteMessage: (messageId, id) =>
     http.del(id ? `/rooms/${id}/messages/${messageId}` : `/room/messages/${messageId}`),
   putGoal: (body, id) => http.put(id ? `/rooms/${id}/goal` : '/room/goal', body),
+  transfer: (id, recipient_id) => http.post(`/rooms/${id}/transfers`, { recipient_id }),
+  decideTransfer: (id, request, decision) =>
+    http.post(`/rooms/${id}/transfers/${request.id}/${decision}`, { revision: request.revision }),
   list: () => http.get('/rooms'),
   create: (body) => http.post('/rooms', body),
   join: (id, code = '', acceptSharing = false) =>
