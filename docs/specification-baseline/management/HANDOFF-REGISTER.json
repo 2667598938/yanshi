@@ -361,7 +361,10 @@
         "candidate_sha": "868cab3ab4351d995baa86da483bf4595a51131d",
         "branch": "fix/four-codex-stats-day-uncategorized-039",
         "workspace": "/workspace/yanshi-stats-day-uncategorized-039",
-        "paths": ["web/src/views/StatsView.vue", "web/tests/stats-subject-share.test.js"],
+        "paths": [
+          "web/src/views/StatsView.vue",
+          "web/tests/stats-subject-share.test.js"
+        ],
         "local_status": "9 targeted passed; 692 frontend passed, 1 skipped; Chromium at two viewport sizes and build passed",
         "audit_status": "pending",
         "evidence": "https://github.com/2667598938/yanshi/pull/167"
@@ -372,7 +375,10 @@
         "candidate_sha": "4ec0e4cf0b5b40915cf464be3ce0999838532027",
         "branch": "fix/stats-heatmap-subject-drilldown-20261207",
         "workspace": "/workspace/yanshi-stats-heatmap-subject",
-        "paths": ["web/src/views/StatsView.vue", "web/tests/stats-csv-classification.test.js"],
+        "paths": [
+          "web/src/views/StatsView.vue",
+          "web/tests/stats-csv-classification.test.js"
+        ],
         "local_status": "9 targeted passed; 692 frontend passed, 1 skipped; build passed",
         "combination_test_tree": "c78a758604d0541dbe341e973df909f1dc24b6ef",
         "combination_resolution": "保留筛选后的 selRows，复用 #167 的 breakdownBySubject(selRows.value)。组合定向 9 项通过。",
@@ -385,7 +391,10 @@
         "candidate_sha": "7cf46c3c44813b41027bfe62657b9a5f1b305a20",
         "branch": "fix/stats-csv-formula-prefix-20261208",
         "workspace": "/workspace/yanshi-stats-csv-formula",
-        "paths": ["web/src/utils/csv.js", "web/tests/csv.test.js"],
+        "paths": [
+          "web/src/utils/csv.js",
+          "web/tests/csv.test.js"
+        ],
         "local_status": "11 targeted passed; 700 frontend passed, 1 skipped; build and Chromium CSV download passed",
         "combination_test_tree": "33a4627dd302e115367ac0139bb6b613a63c0a32",
         "combination_resolution": "#167、#168 和 #169 组合定向 19 项通过。",
@@ -449,6 +458,60 @@
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
     "references": [
+      {
+        "task_id": "REPO-MODULES-20261226",
+        "date": "2026-12-26",
+        "role": "codex-current",
+        "state": "submitted",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "code_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "head_sha": "222103aed141a8219c59ffd1397469fd6b311e3a",
+        "implementation_sha": "3d873bf305cb5782aee796e6963cde19b7de1859",
+        "scope": "文档、归档、前后端分模块、跨标签计时与迁移、账号恢复、旧券结算、镜像及运行路径、仓库结构检查。候选 SHA 覆盖全部实现与文档，不含本次交接登记。独立审查须核对 PR 最新 SHA。",
+        "authorization_id": "AUTH-OWNER-FULL-20261206",
+        "file_paths": [
+          "README.md",
+          "AGENTS.md",
+          "CONTRIBUTING.md",
+          "docs/",
+          "tools/",
+          "web/",
+          "server/",
+          "deploy/",
+          ".github/",
+          ".gitignore",
+          "rebuild/r1-01a/tests/browser_session_check.py"
+        ],
+        "sha256": "f27d65eed9f2f38b8ccbf934df919ffd613a8ab446d6140f49c6574c4dad34c0",
+        "digest_input": "git ls-tree -rz 222103aed141a8219c59ffd1397469fd6b311e3a",
+        "diff": "git diff --find-renames 89aee4c75d0fcfc61aec987359e27d28b3112d67 222103aed141a8219c59ffd1397469fd6b311e3a",
+        "test_commands": [
+          "python3 tools/codex_queue.py",
+          "python3 -m unittest discover -s tools -p 'test_codex_*.py'",
+          "python3 docs/specification-baseline/validation/verify_f5.py",
+          "cd web && npm run build",
+          "cd server && python -m pytest -q app/tests/test_order_coupons.py -k legacy_discount"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runtime_results": [
+          "本地校验 33 项仓库测试，13 个规范源文件与 555 项追踪。412 个归档路径的大小和 Git 对象与基础提交一致。",
+          "Python 3.12 隔离 SQLite 升级与 alembic check 通过。固定 PYTHONHASHSEED=1 对比 OpenAPI，293 个路径的文档与主线相同。58 份迁移和 ORM 文件未变更。",
+          "实现提交的 GitHub CI 运行 51920645618 通过前端构建、785 项 Vitest、5 项 Node、部署和协作检查。默认跳过独立浏览器用例。运行 51920645604 通过独立身份验收。",
+          "Pillow 13.0.0 的上游审计告警仍保留，后端作业受阻。CI 继续收集迁移与功能测试结果，最终结果以 PR 当前 SHA 为准。未操作生产环境。"
+        ],
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "按 PR #244 最新完整提交独立审查。依赖审计仍报告 Pillow CVE-2026-137940，核验上游修复后重跑全部检查。"
+      },
       {
         "date": "2026-12-09",
         "task_id": "aliyun-unbound-integration",

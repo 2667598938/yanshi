@@ -2,7 +2,9 @@
 
 ## 当前任务
 
-Owner 已要求按重整方案清理仓库。执行范围与分支见[中央队列](FOUR-CODEX-QUEUE.json)的 `single_writer`，按[交接记录](HANDOFF-REGISTER.json)和远端 PR 恢复。以下历史队列不用于派发新工作。#27 的独立审计和生产发布状态单独核实。
+仓库整理已提交 [PR #244](https://github.com/2667598938/yanshi/pull/244)，分支为 `refactor/yanshi-modules-20261226`。实现与文档检查点为 `222103aed141a8219c59ffd1397469fd6b311e3a`。本次登记之后，以 PR 最新提交核对 CI、权限、回退和独立审查。
+
+[中央队列](FOUR-CODEX-QUEUE.json)与[交接台账](HANDOFF-REGISTER.json)记录当前范围。Pillow 依赖审计尚未通过，合并及发布保持待定。历史领取顺序不用于派发新任务。#27 的独立审计与本次自测分别记录。
 
 ## 历史领取顺序（2026-12-08 对账）
 
