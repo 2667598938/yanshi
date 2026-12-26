@@ -96,6 +96,33 @@ def _proposal(s, day, minutes, sprint, today):
     }
 
 
+def _explain_coverage(subjects, days, booked, blocked):
+    """Project the existing allocation without re-ranking or changing the preview signature."""
+    for subject in subjects:
+        subject["suggested_minutes"] = 0
+        subject["coverage"] = []
+    for day in days:
+        key = day["date"]
+        existing = {task.get("subjectId") for task in booked[key]}
+        suggestions = {item["subjectId"]: item["estimatedMin"] for item in day["items"]}
+        remaining = day["free"] - sum(suggestions.values())
+        for subject in subjects:
+            sid = subject["id"]
+            minutes = suggestions.get(sid, 0)
+            if minutes:
+                reason = "suggested"
+            elif sid in existing:
+                reason = "existing_task"
+            elif (key, sid) in blocked:
+                reason = "original_slot"
+            elif remaining < 5:
+                reason = "insufficient_time"
+            else:
+                reason = "daily_limit"
+            subject["suggested_minutes"] += minutes
+            subject["coverage"].append({"date": key, "reason": reason, "minutes": minutes})
+
+
 def preview(db, user, now):
     day = datetime.fromtimestamp(now / 1000, repetition.CN).date()
     today = day.isoformat()
@@ -182,6 +209,7 @@ def preview(db, user, now):
     result["snapshot"] = canonical_signature(
         {"owner": user.id, "plan": result, "tasks": sorted(versions), "block": block}
     )
+    _explain_coverage(subjects, days, booked, blocked)
     return result
 
 

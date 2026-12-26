@@ -1,6 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
+import pytest
+
 from app.modules.study.services import repetition
 from app.tests.test_attachment import register_friend
 from app.tests.test_group_v1 import headers, push
@@ -195,3 +197,92 @@ def test_week_changes_roll_back_on_quota_and_retry(client, monkeypatch):
     assert records(client, h) == []
     assert client.post(URL + "/confirm", headers=h, json=body).status_code == 200
     assert len(records(client, h)) == 2
+
+
+def multi_subject_plan(client, h, budget):
+    ids = [f"sub{i}" for i in range(12)]
+    push(client, h, [{"type": "subject", "id": sid, "name": sid} for sid in ids])
+    prefs = plan(budget=budget)
+    prefs["examPlan"]["subjects"] = [{"id": sid, "target": 85, "total": 100} for sid in ids]
+    assert write(client, h, "preferences", prefs).status_code == 200
+
+
+@pytest.mark.parametrize("budget,covered", [(5, 7), (25, 7), (60, 12)])
+def test_week_coverage_reconciles_every_subject_without_extending_budget(
+    client, monkeypatch, budget, covered
+):
+    monkeypatch.setattr(repetition, "now_ms", lambda: int(NOW.timestamp() * 1000))
+    h = headers(client)
+    multi_subject_plan(client, h, budget)
+    preview = client.get(URL, headers=h).json()["data"]
+    assert len(preview["subjects"]) == 12
+    assert sum(s["suggested_minutes"] > 0 for s in preview["subjects"]) == covered
+    assert sum(s["suggested_minutes"] for s in preview["subjects"]) == 7 * budget
+    for s in preview["subjects"]:
+        total = 0
+        assert len(s["coverage"]) == len(preview["days"]) == 7
+        for day, entry in zip(preview["days"], s["coverage"], strict=True):
+            assert sum(item["estimatedMin"] for item in day["items"]) <= budget
+            minutes = sum(
+                item["estimatedMin"] for item in day["items"] if item["subjectId"] == s["id"]
+            )
+            assert entry == {
+                "date": day["date"],
+                "reason": "suggested" if minutes else "insufficient_time",
+                "minutes": minutes,
+            }
+            total += minutes
+        assert s["suggested_minutes"] == total
+    assert not records(client, h)
+
+
+def test_day_cap_and_existing_tasks_are_distinct_from_time_shortage(client, monkeypatch):
+    monkeypatch.setattr(repetition, "now_ms", lambda: int(NOW.timestamp() * 1000))
+    h = headers(client)
+    multi_subject_plan(client, h, 180)
+    tomorrow = (NOW.date() + timedelta(days=1)).isoformat()
+    assert write(client, h, "profile", {"exam_date": tomorrow}).status_code == 200
+    task = {
+        "type": "task",
+        "id": "booked",
+        "title": "今日任务",
+        "subjectId": "sub0",
+        "dueDate": TODAY,
+    }
+    push(
+        client,
+        h,
+        [
+            task,
+            dict(
+                task,
+                id="moved",
+                subjectId="sub1",
+                scheduledDay=tomorrow,
+                weeklyPractice=True,
+                originalScheduledDay=TODAY,
+            ),
+            dict(task, id="done", subjectId="sub2", done=1),
+        ],
+    )
+    other = register_friend(client, h, "occupied@test.invalid", "其他用户")
+    push(client, other, [dict(task, subjectId="sub3")])
+    result = client.get(URL, headers=h).json()["data"]
+    (day,) = result["days"]
+    assert (day["reserved"], day["free"], len(day["items"])) == (25, 155, 3)
+    assert [s["coverage"][0]["reason"] for s in result["subjects"]] == [
+        "existing_task",
+        "original_slot",
+        "existing_task",
+        *(["suggested"] * 3),
+        *(["daily_limit"] * 6),
+    ]
+    assert all(len(s["coverage"]) == 1 for s in result["subjects"])
+    assert sum(s["suggested_minutes"] for s in result["subjects"]) == 75
+    assert all(r["dueDate"] == TODAY for r in records(client, h))
+    monkeypatch.setattr(
+        repetition, "now_ms", lambda: int(NOW.replace(hour=23, minute=59).timestamp() * 1000)
+    )
+    late = client.get(URL, headers=h).json()["data"]
+    assert all(s["suggested_minutes"] == 0 for s in late["subjects"])
+    assert late["subjects"][3]["coverage"][0]["reason"] == "insufficient_time"
