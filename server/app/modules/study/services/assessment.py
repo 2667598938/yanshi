@@ -63,6 +63,21 @@ def _point():
     return {"open": 0, "due": 0, "forgotten": 0, "paper_count": 0, "latest_paper_id": None}
 
 
+def _retest_status(group, subject_counts, paper_counts, first_attempt):
+    paper = group["subject"], group["latest_year"]
+    if not group["total_score"]:
+        return "missing_total_score"
+    if group["previous_attempt"] is not None:
+        return "available"
+    if subject_counts[group["subject"]] == 1:
+        return "single_attempt"
+    if paper_counts[paper] == 1:
+        return "different_year"
+    if first_attempt[paper] >= group["latest_attempt"]:
+        return "no_lower_attempt"
+    return "different_scale"
+
+
 def assessment(db, user, now):
     prefs, school_matches = preferences(db, user)
     catalog = subject_catalog(db, user.id)
@@ -101,6 +116,7 @@ def assessment(db, user, now):
         point["forgotten"] += int(last.get("remembered") is False)
 
     groups = {}
+    subject_counts, paper_counts, first_attempt = Counter(), Counter(), {}
     papers = db.scalars(
         select(PaperScore)
         .where(PaperScore.user_id == user.id)
@@ -108,6 +124,10 @@ def assessment(db, user, now):
         .execution_options(yield_per=250)
     )
     for row in papers:
+        paper = row.subject, row.year
+        subject_counts[row.subject] += 1
+        paper_counts[paper] += 1
+        first_attempt[paper] = min(first_attempt.get(paper, row.attempt), row.attempt)
         sid = ids.get(row.subject)
         scale = row.total_score
         target = targets.get((sid, scale))
@@ -128,19 +148,19 @@ def assessment(db, user, now):
                 "gap": round(max(0, target - row.score), 2) if target else None,
                 "previous_attempt": None,
                 "retest_delta": None,
+                "retest": {"previous_id": None, "comparable_attempts": 0},
                 "sum": 0.0,
             }
         group = groups[key]
         group["attempts"] += 1
         group["sum"] += row.score
         # Compare the latest entry to the nearest earlier attempt on that exact paper.
-        if (
-            scale
-            and row.year == group["latest_year"]
-            and (group["previous_attempt"] or 0) < row.attempt < group["latest_attempt"]
-        ):
-            group["previous_attempt"] = row.attempt
-            group["retest_delta"] = round(group["latest_score"] - row.score, 2)
+        if scale and row.year == group["latest_year"] and row.attempt < group["latest_attempt"]:
+            group["retest"]["comparable_attempts"] += 1
+            if (group["previous_attempt"] or 0) < row.attempt:
+                group["retest"]["previous_id"] = row.id
+                group["previous_attempt"] = row.attempt
+                group["retest_delta"] = round(group["latest_score"] - row.score, 2)
         if sid and row.weak_point:
             point_key = sid, row.weak_point.strip()
             stamp = int(row.created_at.replace(tzinfo=UTC).timestamp() * 1000)
@@ -151,6 +171,8 @@ def assessment(db, user, now):
             point["latest_paper_id"] = point["latest_paper_id"] or row.id
 
     for group in groups.values():
+        reason = _retest_status(group, subject_counts, paper_counts, first_attempt)
+        group["retest"].update(available=reason == "available", reason=reason)
         total = group.pop("sum")
         group["average_score"] = (
             round(total / group["attempts"], 2) if group["total_score"] else None

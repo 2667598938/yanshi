@@ -160,3 +160,60 @@ def test_late_overlap_does_not_rewrite_paper_snapshot(client, keep):
     again = client.post(PAPERS, headers=me, json=dict(paper, attempt=2))
     assert again.status_code == (409 if keep == "original-mock" else 404)
     assert client.get(PAPERS, headers=me).json()["data"] == before
+
+
+def test_retest_explains_missing_or_incompatible_history(client):
+    me = headers(client)
+    other = register_friend(client, me, "unrelated@test.invalid", "其他账号")
+    assert client.get(REPORT, headers=me).json()["data"]["scores"] == []
+    row = dict(subject="数学", year=2025, total_score=150, attempt=1, score=100)
+    assert client.post(PAPERS, headers=other, json=row).status_code == 200
+
+    def add(reason, **patch):
+        saved = client.post(PAPERS, headers=me, json=row | patch)
+        assert saved.status_code == 200, saved.text
+        group = client.get(REPORT + "?limit=1", headers=me).json()["data"]["scores"][0]
+        assert group["latest_id"] == saved.json()["data"]["id"]
+        assert group["retest_delta"] is None and group["previous_attempt"] is None
+        assert group["retest"] == {
+            "available": False,
+            "reason": reason,
+            "previous_id": None,
+            "comparable_attempts": 0,
+        }
+        return group
+
+    add("single_attempt", subject="英语", total_score=100, score=78)
+    add("single_attempt", attempt=2)
+    add("different_year", year=2024)
+    add("different_scale", attempt=3, total_score=100, score=78)
+    unknown = add("missing_total_score", attempt=4, total_score=None)
+    assert unknown["average_score"] is None and unknown["latest_percent"] is None
+    # Backfilling attempt one last must not compare with a later attempt.
+    add("no_lower_attempt", attempt=1)
+
+
+def test_retest_uses_nearest_lower_attempt_id_and_preserves_zero_delta(client):
+    me = headers(client)
+    ids = {}
+    for index, score in [(3, 101), (1, 89), (5, 101)]:
+        item = dict(year=2025, subject="数学", score=score, total_score=150, attempt=index)
+        response = client.post(PAPERS, headers=me, json=item)
+        assert response.status_code == 200
+        ids[index] = response.json()["data"]["id"]
+
+    def latest():
+        return client.get(REPORT, headers=me).json()["data"]["scores"][0]
+
+    group = latest()
+    assert group["retest"] == {
+        "available": True,
+        "reason": "available",
+        "previous_id": ids[3],
+        "comparable_attempts": 2,
+    }
+    assert (group["previous_attempt"], group["retest_delta"]) == (3, 0)
+    assert client.delete(f"{PAPERS}/{ids[3]}", headers=me).status_code == 200
+    group = latest()
+    assert group["retest"]["previous_id"] == ids[1] and group["retest"]["comparable_attempts"] == 1
+    assert group["retest_delta"] == 12
