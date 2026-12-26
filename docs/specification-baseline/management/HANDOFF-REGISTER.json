@@ -467,6 +467,51 @@
         "branch": "refactor/yanshi-modules-20261226",
         "workspace": "/workspace/yanshi",
         "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
+        "code_base_ref": "66addbda90c13b38f5f4c375281bde7bfe4ab09e",
+        "head_sha": "2009d63dca5f4137e8a37be0303d670a8dd7c09d",
+        "implementation_sha": "2009d63dca5f4137e8a37be0303d670a8dd7c09d",
+        "scope": "L2 周计划逐科说明建议分钟、已有任务与未排原因",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "file_paths": [
+          "docs/development/backend-readiness.md",
+          "server/app/modules/study/services/weekly.py",
+          "server/app/tests/test_weekly_plan.py"
+        ],
+        "sha256": "673e050af5330bb2f2dd2f63437392539311593062272f9a0153bc4ebeb2a329",
+        "digest_input": "git ls-tree -rz 2009d63dca5f4137e8a37be0303d670a8dd7c09d",
+        "diff": "git diff 66addbda90c13b38f5f4c375281bde7bfe4ab09e 2009d63dca5f4137e8a37be0303d670a8dd7c09d",
+        "test_commands": [
+          "cd server && python -m pytest -q app/tests/test_weekly_plan.py -k 'coverage or day_cap'",
+          "cd server && python -m pytest -q app/tests/test_{weekly_plan,study_analysis,study_recovery,preferences,spaced_review,sync_conflict}.py",
+          "cd server && PYTHONPATH=$PWD/app/tests bash $Q/pgcheck l2 $Q/pgstudy.py",
+          "cd server && python -m pytest -q -s $Q/learning_probe.py -k budget",
+          "python tools/codex_queue.py && python -m unittest discover -s tools -p 'test_codex_*.py'"
+        ],
+        "exit_codes": [
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runtime_results": [
+          "修前缺字段 4 项失败。修后 40 项及 PostgreSQL 15 项通过。5、25、60 分钟预算三组快照未变，12 科分别覆盖 7、7、12 科。临时脚本在 $Q，场景已纳入 test_weekly_plan。",
+          "两份 Python 改动 Ruff 和 33 项管理检查通过。无表、预算及 web 变更。独立审查待办。"
+        ],
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "按 PR #244 实际头回读四项工作流，核实 L7 成绩可比性与 L8 逐题证据、掌握后新增失分。 前端冻结，未合并、未部署，外部渠道、部署开关及独立审查待核。",
+        "acceptance_candidate": "本条实施提交之后的交接提交，精确 SHA 与 Actions 在 PR #244 回读。"
+      },
+      {
+        "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-26",
+        "role": "codex-current",
+        "state": "submitted",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
         "code_base_ref": "1c51edf502429aeee3616f0ee3453a15cc162191",
         "head_sha": "b9f35d27063cefc57e15ff6dcca3dc35eff3b371",
         "implementation_sha": "b9f35d27063cefc57e15ff6dcca3dc35eff3b371",
