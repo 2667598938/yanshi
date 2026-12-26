@@ -467,6 +467,46 @@
         "branch": "refactor/yanshi-modules-20261226",
         "workspace": "/workspace/yanshi",
         "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
+        "code_base_ref": "d2035fb12165365d498259c50b50fa19a16c6d7b",
+        "head_sha": "7805472960bf7573fd2c328c76f19308c9cab9a1",
+        "implementation_sha": "7805472960bf7573fd2c328c76f19308c9cab9a1",
+        "scope": "错题间隔复习与离线进度",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "file_paths": [
+          "docs/development/backend-readiness.md",
+          "server/app/modules/ai/services/ai_agent.py",
+          "server/app/modules/study/routes/review.py",
+          "server/app/modules/study/services/repetition.py",
+          "server/app/modules/sync/services/sync.py",
+          "server/app/tests/test_spaced_review.py"
+        ],
+        "sha256": "dc48dd077d44b6f798bb1969d258b57a49a93e40f89379895eba9fc3d15dbdbb",
+        "digest_input": "git ls-tree -rz 7805472960bf7573fd2c328c76f19308c9cab9a1",
+        "diff": "git diff d2035fb12165365d498259c50b50fa19a16c6d7b 7805472960bf7573fd2c328c76f19308c9cab9a1",
+        "test_commands": [
+          "cd server && python -m pytest -q app/tests/test_spaced_review.py app/tests/test_review_legacy_source.py app/tests/test_ai_tools_p3c.py app/tests/test_sync.py app/tests/test_sync_conflict.py",
+          "cd server && python -m pytest -q app/tests/test_spaced_review.py"
+        ],
+        "exit_codes": [
+          0,
+          0
+        ],
+        "runtime_results": [
+          "本人到期队列、间隔作答、历史兼容与同步回归 31 项通过。含新增并发场景的 3 项再测通过，同一版本两个请求仅一个成功。API 注记见 [后端清单](../../development/backend-readiness.md)。"
+        ],
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "继续后端模考记录关联、同科分制、薄弱点和周计划，暂不改动前端。"
+      },
+      {
+        "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-26",
+        "role": "codex-current",
+        "state": "submitted",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
         "code_base_ref": "e57edf071e5a3e85b5f5cffd567a487e52db073d",
         "head_sha": "5fe329dc8a9d4d1cec8e5920e042709202e9f7aa",
         "implementation_sha": "5fe329dc8a9d4d1cec8e5920e042709202e9f7aa",
