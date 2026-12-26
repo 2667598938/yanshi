@@ -73,6 +73,5 @@ it('逾期编辑按钮可聚焦并打开原任务表单，专注保留任务上�
   expect(router.currentRoute.value.query).toEqual({
     taskId: 'late',
     subjectId: 'math',
-    content: '逾期任务',
   })
 })

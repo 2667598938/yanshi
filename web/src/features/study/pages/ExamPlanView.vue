@@ -32,7 +32,9 @@ const schoolName = computed(() => schools.nameFor(schoolKey))
 const saved = settings.value.examPlan
 const changedSchool = ref(saved && saved.schoolKey !== schoolKey)
 const major = ref(saved?.major || '')
-const budget = ref(settings.value.planningBudgetMin || goal.value || 0)
+const budget = ref(
+  saved ? settings.value.planningBudgetMin : settings.value.planningBudgetMin || goal.value || 0,
+)
 const rows = ref(
   subjects.active.map((s) => {
     const previous = saved?.subjects.find((row) => row.id === s.id)
@@ -50,6 +52,7 @@ const paperStatus = ref('loading')
 const papers = ref([])
 const saving = ref(false)
 const message = ref('')
+const resultAt = ref('targets')
 const error = ref('')
 let active = true
 onBeforeUnmount(() => {
@@ -115,6 +118,7 @@ async function saveTargets() {
   saving.value = true
   message.value = error.value = ''
   try {
+    resultAt.value = 'targets'
     const examPlan = validate()
     await settings.save({ examPlan, planningBudgetMin: budget.value })
     changedSchool.value = false
@@ -129,8 +133,10 @@ async function saveTargets() {
 function generate() {
   message.value = error.value = ''
   preview.value = null
+  resultAt.value = 'schedule'
   try {
     const plan = validate()
+    if (changedSchool.value) throw new Error('院校已更换，请核对科目和分数，保存目标后再预览')
     if (!plan.subjects.length) throw new Error('至少选择一门科目并填写目标分和满分')
     if (!budget.value) throw new Error('请先填写每天可用的学习时间')
     if (days.value !== null && days.value <= 0)
@@ -212,19 +218,23 @@ async function apply() {
           <h3>初试科目</h3>
           <router-link to="/subjects">管理科目</router-link>
         </div>
-        <p>按招生目录填写各科分制和个人目标。未选的科目不会加入计划。</p>
-        <div class="target-row row-labels">
-          <span>选择科目</span><span>目标分</span><span>满分</span>
+        <p>选择报考科目，按招生目录填写满分。</p>
+        <div class="choices" role="group" aria-label="选择初试科目">
+          <label v-for="row in rows" :key="row.id" :class="{ selected: row.selected }">
+            <input v-model="row.selected" type="checkbox" />{{ row.name }}
+          </label>
         </div>
-        <div v-for="row in rows" :key="row.id" class="target-row">
-          <label><input v-model="row.selected" type="checkbox" />{{ row.name }}</label>
+        <div v-if="selected.length" class="target-row row-labels">
+          <span>科目</span><span>目标分</span><span>满分</span>
+        </div>
+        <div v-for="row in selected" :key="row.id" class="target-row">
+          <strong>{{ row.name }}</strong>
           <input
             v-model.number="row.target"
             :aria-label="row.name + '目标分'"
             type="number"
             min="1"
             max="1000"
-            :disabled="!row.selected"
             inputmode="numeric"
           />
           <input
@@ -233,7 +243,6 @@ async function apply() {
             type="number"
             min="1"
             max="1000"
-            :disabled="!row.selected"
             inputmode="numeric"
           />
         </div>
@@ -241,6 +250,13 @@ async function apply() {
         <div class="between total">
           <strong>{{ selected.length }} 门 · 目标总分 {{ analysis.length ? targets : '—' }}</strong>
           <button class="btn btn-outline" :disabled="saving" @click="saveTargets">保存目标</button>
+        </div>
+        <div
+          v-if="resultAt === 'targets' && (error || message)"
+          class="feedback"
+          :role="error ? 'alert' : 'status'"
+        >
+          {{ error || message }}
         </div>
       </section>
       <div class="right">
@@ -255,9 +271,7 @@ async function apply() {
               重试
             </button>
           </p>
-          <p>
-            只比较同名且分制一致的最近一条录分。到期错题、上次未记住的题和目标差距会提高排期优先级。
-          </p>
+          <p>按同科目、同满分的最近成绩对比。优先安排到期错题、上次没记住的题和差距大的科目。</p>
           <div v-for="s in analysis" :key="s.id" class="assessment">
             <strong>{{ s.name }}</strong>
             <span>{{
@@ -278,10 +292,13 @@ async function apply() {
         </section>
         <section class="card">
           <h3><CalendarDays :size="19" />未来 7 天</h3>
-          <p>
-            每天最多建议 3 项，每科至多 1 项。扣除今日已专注时间和待办剩余用时，未估时的任务按
-            {{ settings.value.focusMin }} 分钟预留。考试当天起不再排期。
-          </p>
+          <details>
+            <summary>每天最多 3 项，每科最多 1 项</summary>
+            <p>
+              扣除今日专注和待办剩余用时。未估时的任务按
+              {{ settings.value.focusMin }} 分钟预留。考试当天起不再安排。
+            </p>
+          </details>
           <button
             class="btn btn-primary btn-block"
             :disabled="saving || paperStatus === 'loading'"
@@ -292,8 +309,7 @@ async function apply() {
           <template v-if="preview">
             <article v-for="day in preview.days" :key="day.date">
               <div class="between">
-                <strong>{{ mdWeekLabel(day.date) }}</strong
-                ><span>可用 {{ day.free }} 分钟</span>
+                <strong>{{ mdWeekLabel(day.date) }}</strong><span>可用 {{ day.free }} 分钟</span>
               </div>
               <label v-for="item in day.items" :key="item.subjectId" class="proposal">
                 <input type="checkbox" v-model="item.include" :disabled="saving" />
@@ -313,14 +329,18 @@ async function apply() {
               添加选中 {{ chosen.length }} 项 · {{ totalMinutes }} 分钟
             </button>
           </template>
+          <div
+            v-if="resultAt === 'schedule' && (error || message)"
+            class="feedback"
+            :role="error ? 'alert' : 'status'"
+          >
+            {{ error || message }}
+          </div>
           <router-link class="calendar-link" to="/tasks"
             >查看任务与排期 <ArrowRight :size="16"
           /></router-link>
         </section>
       </div>
-    </div>
-    <div v-if="error || message" class="feedback" :role="error ? 'alert' : 'status'">
-      {{ error || message }}
     </div>
   </div>
 </template>
@@ -418,8 +438,30 @@ small,
   align-items: center;
   padding: 5px 0;
 }
-.target-row label {
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.choices label {
   min-width: 0;
+  font-size: 14px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.choices .selected {
+  background: color-mix(in srgb, var(--primary) 6%, white);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.row-labels {
+  padding-bottom: 0;
+}
+.target-row strong {
+  font-size: 14px;
 }
 input:not([type='checkbox']) {
   display: block;
@@ -467,9 +509,13 @@ small {
   justify-content: center;
   margin-top: 8px;
 }
+summary {
+  padding: 12px 0;
+  color: var(--sub);
+  cursor: pointer;
+}
 .feedback {
-  position: sticky;
-  bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom));
+  margin: 8px 0;
   background: #104d46;
   color: white;
   border-radius: 12px;

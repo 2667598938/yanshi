@@ -273,10 +273,17 @@ it('新设备首登先拉云端科目，不把默认科目当冲突推送', asyn
     revision: i + 3,
     record: { ...row, type: 'subject' },
   }))
+  expect(seeds.map((row) => row.name)).toEqual(['数学', '英语', '政治', '其他'])
+  server.push({
+    id: 'project',
+    revision: 7,
+    record: { ...seeds[0], type: 'subject', id: 'project', name: '自定义复试项目' },
+  })
   syncApi.records.mockResolvedValue({ records: server })
   await initSyncForUser()
   expect(syncApi.commands).not.toHaveBeenCalled()
-  expect(await db.subjects.count()).toBe(8)
+  expect(await db.subjects.count()).toBe(server.length)
+  expect((await db.subjects.get('project')).name).toBe('自定义复试项目')
   expect((await db.subjects.get('math'))._rev).toBe(3)
   expect(syncState.pendingConflicts).toHaveLength(0)
   expect(await db.syncMeta.get('bootstrapDone')).toBeTruthy()

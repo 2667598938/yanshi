@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ChevronLeft,
@@ -19,6 +19,8 @@ import { useSubjectsStore } from '../stores/subjects'
 import { REASON_MAP, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
 import { fmtShort } from '../../../shared/utils/time'
 import { useToast } from '../../../shared/composables/useToast'
+import { clockNow } from '../../../shared/utils/clock'
+import { useClockStore } from '../../../shared/stores/clock'
 import { db } from '../../../platform/db'
 
 const router = useRouter()
@@ -27,7 +29,20 @@ const subjects = useSubjectsStore()
 const { toast } = useToast()
 
 const filterSub = ref('')
+const clock = useClockStore()
 const detail = ref(null)
+const panel = ref(null)
+let opener
+watch(detail, (current, previous) => {
+  if (!current) {
+    opener?.focus?.()
+    opener = null
+  } else if (!previous || current.id !== previous.id) {
+    if (!previous) opener = document.activeElement
+    panel.value?.focus({ preventScroll: true })
+    if (panel.value) panel.value.scrollTop = 0
+  }
+}, { flush: 'post' })
 const showAnswer = ref(false)
 const reviewNotice = ref(null)
 const reviewBusy = ref(false)
@@ -38,7 +53,7 @@ const search = ref('')
 const reviewStatusFilter = ref('all')
 
 const dueList = computed(() => {
-  const arr = [...mistakes.dueReview].sort((a,b)=>a.nextReviewAt - b.nextReviewAt)
+  const arr = mistakes.dueReview
   return filterSub.value ? arr.filter((x) => x.subjectId === filterSub.value) : arr
 })
 const list = computed(() => {
@@ -66,8 +81,11 @@ function isDue(m) {
 }
 function nextLabel(m) {
   if (m.mastered) return null
-  const stage = Math.min(m.stage || 0, REVIEW_INTERVALS.length - 1)
-  return intervalLabel(REVIEW_INTERVALS[stage])
+  if (!m.nextReviewAt) return '未安排复习'
+  const remaining = Math.ceil((m.nextReviewAt - Math.max(clock.now, clockNow())) / 60000)
+  if (remaining <= 0) return '现在该复习'
+  if (remaining >= 60) return dueLabel(m.nextReviewAt) + ' 复习'
+  return remaining + ' 分钟后复习'
 }
 function dueLabel(ms) {
   if (!ms) return ''
@@ -174,8 +192,8 @@ async function forget() {
   if (detail.value !== m) return
   if (!result?.advanced) return showReviewResult(m, result?.reason)
   detail.value = mistakes.list.find((x) => x.id === m.id) || null
-  const next = detail.value ? nextLabel(detail.value) : null
-  toast(next ? `已回退一个节点，${next}后再复习` : '已回退一个复习节点')
+  const prefix = m.stage > 0 ? '已回退一轮' : '保留在第一轮'
+  toast(detail.value ? `${prefix}，${nextLabel(detail.value)}` : prefix)
 }
 async function remove() {
   if (!detail.value || deleteBusy.value) return
@@ -219,7 +237,7 @@ function resetFilters() {
         <div class="due-txt">
           <div class="due-num tnum">{{ dueList.length }} 道待复习</div>
           <div class="due-cap">
-            {{ dueList.length ? '最早到期的题优先，答完可直接进入下一题' : '今天没有到期的复习，继续保持' }}
+            {{ dueList.length ? '最早到期的题优先，答完可直接进入下一题' : '当前没有到期的错题' }}
           </div>
         </div>
         <button v-if="dueList.length" class="btn btn-primary review-begin" @click="open(dueList[0])">开始复习</button>
@@ -227,16 +245,16 @@ function resetFilters() {
 
       <!-- 科目筛选 -->
       <div class="filter-row">
-        <button class="fpill" :class="{ on: !filterSub }" @click="filterSub = ''">全部</button>
+        <button class="fpill" :aria-pressed="!filterSub" :class="{ on: !filterSub }" @click="filterSub = ''">全部</button>
         <button
           v-for="s in subjects.active"
           :key="s.id"
           class="fpill"
           :class="{ on: filterSub === s.id }"
-          :style="filterSub === s.id ? { background: s.color } : {}"
+          :aria-pressed="filterSub === s.id"
           @click="filterSub = filterSub === s.id ? '' : s.id"
         >
-          <SubjectIcon :name="s.icon" :size="13" />{{ s.name }}
+          {{ s.name }}
         </button>
       </div>
 
@@ -317,7 +335,7 @@ function resetFilters() {
 
     <!-- 详情 -->
     <div v-if="detail" class="mask mistake-detail-mask" @click.self="detail = null">
-      <div class="sheet">
+      <div ref="panel" class="sheet" role="dialog" aria-label="错题详情" tabindex="-1" @keydown.esc.stop="detail = null">
         <div class="detail-head">
           <span class="mk-subj" :style="{ color: subjOf(detail.subjectId)?.color }">
             <SubjectIcon :name="subjOf(detail.subjectId)?.icon" :size="14" />
@@ -338,7 +356,7 @@ function resetFilters() {
               >第 {{ detail.stage + 1 }} / {{ REVIEW_INTERVALS.length }} 轮复习</span
             >
             <span class="stage-next">{{
-              isDue(detail) ? '现在该复习' : `${nextLabel(detail)}后复习`
+              isDue(detail) ? '现在该复习' : nextLabel(detail)
             }}</span>
           </template>
         </div>
@@ -1016,7 +1034,24 @@ function resetFilters() {
   padding-block: 14px;
 }
 .unbound-r2 .fpill {
-  min-height: 38px;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 10px;
+  box-shadow: none;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--card);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.unbound-r2 .fpill.on {
+  background: var(--primary);
+  color: white;
+}
+.unbound-r2 button.fab-add {
+  background: var(--primary);
+  box-shadow: 0 4px 12px #12365229;
+  border-radius: 14px;
 }
 .unbound-r2 .mk-list {
   display: grid;
@@ -1061,9 +1096,13 @@ function resetFilters() {
     padding: 12px;
   }
   .unbound-r2 .filter-row {
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    scrollbar-width: thin;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .unbound-r2 .fpill {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    min-width: 44px;
   }
 }
 </style>

@@ -5,96 +5,6 @@
       <p class="sub">按年份和刷次记录成绩，复盘每次失分。</p>
     </header>
 
-    <section v-if="historyStatus === 'ready' && records.length" class="glass-card">
-      <div class="summary-row">
-        <div class="summary-item">
-          <span class="summary-label">已记套卷</span>
-          <strong>{{ distinctPapers }} 套</strong>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label">一刷均分</span>
-          <strong>{{ summaryScore(avgAttempt1) }}</strong>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label">二刷均分</span>
-          <strong>{{ summaryScore(avgAttempt2) }}</strong>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label">全部均分</span>
-          <strong>{{ summaryScore(avgAll) }}</strong>
-        </div>
-      </div>
-      <p v-if="multipleSubjects" class="hint">选择一门科目查看原始得分的均值和趋势。</p>
-      <p v-else-if="!uniformScale" class="hint">
-        满分口径不同，原始分不合并。可在记录中查看各次得分率。
-      </p>
-      <div v-if="points.length" class="paper-points">
-        <h3>薄弱知识点</h3>
-        <span v-for="point in points.slice(0, 5)" :key="point.key"
-          >{{ point.subject }} · {{ point.name }} × {{ point.count }}</span
-        >
-        <p class="hint">按本次筛选范围内的标记次数排序，可从下方记录收录错题。</p>
-      </div>
-    </section>
-
-    <p v-if="historyStatus === 'ready' && !records.length" class="empty-paper">
-      暂无记录。先填写一套真题得分，同一年份、同一科目再次练习时，增加刷次即可比较成绩。
-    </p>
-    <section v-else class="glass-card">
-      <div class="list-head">
-        <h2>套卷矩阵</h2>
-        <select
-          v-model="filterSubject"
-          aria-label="按科目筛选"
-          :disabled="historyStatus !== 'ready'"
-        >
-          <option value="">全部科目</option>
-          <option v-for="name in filterSubjects" :key="name" :value="name">{{ name }}</option>
-        </select>
-      </div>
-      <p v-if="historyStatus === 'loading'" class="empty" role="status">加载中…</p>
-      <div v-else-if="historyStatus === 'failed'">
-        <p class="error" role="alert">历史得分加载失败。重新加载后可保存得分。</p>
-        <button class="btn-primary" @click="load">重试加载</button>
-      </div>
-      <p v-else-if="!matrixYears.length" class="empty">
-        还没有套卷得分记录，在下方表单记第一套吧。
-      </p>
-      <div v-else class="matrix-wrap">
-        <table class="matrix">
-          <thead>
-            <tr>
-              <th>年份 \ 科目</th>
-              <th v-for="subject in matrixSubjects" :key="subject">{{ subject }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="year in matrixYears" :key="year">
-              <th>{{ year }} 年</th>
-              <td
-                v-for="subject in matrixSubjects"
-                :key="subject"
-                tabindex="0"
-                :class="{ selected: form.year === year && form.subject === subject }"
-                @click="pickCell(year, subject)"
-                @keydown.enter.prevent="pickCell(year, subject)"
-                @keydown.space.prevent="pickCell(year, subject)"
-              >
-                <span
-                  v-for="row in cellScores(year, subject)"
-                  :key="row.id"
-                  class="score"
-                  :style="{ color: attemptColor(row.attempt) }"
-                  >{{ attemptLabel(row.attempt) }} {{ fmtScore(row.score) }}</span
-                >
-                <span v-if="!cellScores(year, subject).length" class="dash">—</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
     <section class="glass-card">
       <h2>记录得分</h2>
       <div class="form-grid">
@@ -118,6 +28,7 @@
         <label class="field"
           ><span>分数</span>
           <input
+            ref="scoreInput"
             v-model.number="form.score"
             type="number"
             min="0"
@@ -159,25 +70,30 @@
             placeholder="选填"
           />
         </label>
-        <label class="field"
-          ><span>薄弱知识点</span>
-          <input
-            v-model.trim="form.point"
-            aria-label="薄弱知识点"
-            maxlength="100"
-            placeholder="如 定积分换元"
-          />
-        </label>
-        <label class="field"
-          ><span>主要错因</span>
-          <select v-model="form.reason" aria-label="主要错因">
-            <option value="">暂不标记</option>
-            <option v-for="reason in MISTAKE_REASONS" :key="reason.id" :value="reason.id">
-              {{ reason.name }}
-            </option>
-          </select>
-        </label>
       </div>
+      <details class="extras">
+        <summary>补充失分原因与知识点{{ form.point || form.reason ? '（已填写）' : '' }}</summary>
+        <div class="form-grid">
+          <label class="field"
+            ><span>薄弱知识点</span>
+            <input
+              v-model.trim="form.point"
+              aria-label="薄弱知识点"
+              maxlength="100"
+              placeholder="如 定积分换元"
+            />
+          </label>
+          <label class="field"
+            ><span>主要错因</span>
+            <select v-model="form.reason" aria-label="主要错因">
+              <option value="">暂不标记</option>
+              <option v-for="reason in MISTAKE_REASONS" :key="reason.id" :value="reason.id">
+                {{ reason.name }}
+              </option>
+            </select>
+          </label>
+        </div>
+      </details>
       <p v-if="!validScale" role="alert" class="error">
         满分须为 1 至 1000 的整数，得分不能超过满分。
       </p>
@@ -200,7 +116,104 @@
       </div>
       <p v-if="!mockSubject" class="hint">选择已启用的科目可进入模考。其他科目可直接录分。</p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <ul v-if="records.length" class="record-list">
+    </section>
+
+    <section v-if="historyStatus === 'ready' && records.length" class="glass-card">
+      <div class="summary-row">
+        <div class="summary-item">
+          <span class="summary-label">已录套卷</span>
+          <strong>{{ distinctPapers }} 套</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">一刷均分</span>
+          <strong>{{ summaryScore(avgAttempt1) }}</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">二刷均分</span>
+          <strong>{{ summaryScore(avgAttempt2) }}</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">全部均分</span>
+          <strong>{{ summaryScore(avgAll) }}</strong>
+        </div>
+      </div>
+      <p v-if="multipleSubjects" class="hint">选择一门科目查看原始得分的均值和趋势。</p>
+      <p v-else-if="!uniformScale" class="hint">
+        满分口径不同，原始分不合并。可在记录中查看各次得分率。
+      </p>
+      <div v-if="points.length" class="paper-points">
+        <h3>薄弱知识点</h3>
+        <span v-for="point in points.slice(0, 5)" :key="point.key"
+          >{{ point.subject }} · {{ point.name }} × {{ point.count }}</span
+        >
+        <p class="hint">按本次筛选范围内的标记次数排序，可从下方记录收录错题。</p>
+      </div>
+    </section>
+
+    <p v-if="historyStatus === 'ready' && !records.length" class="empty-paper">
+      暂无记录。重做同一套题时，将刷次加一即可对比成绩。
+    </p>
+    <section v-else class="glass-card">
+      <div class="list-head">
+        <h2>按年份查看</h2>
+        <select
+          v-model="filterSubject"
+          aria-label="按科目筛选"
+          :disabled="historyStatus !== 'ready'"
+        >
+          <option value="">全部科目</option>
+          <option v-for="name in filterSubjects" :key="name" :value="name">{{ name }}</option>
+        </select>
+      </div>
+      <p v-if="historyStatus === 'loading'" class="empty" role="status">加载中…</p>
+      <div v-else-if="historyStatus === 'failed'">
+        <p class="error" role="alert">历史得分加载失败。重新加载后可保存得分。</p>
+        <button class="btn-primary" @click="load">重试加载</button>
+      </div>
+      <p v-else-if="!matrixYears.length" class="empty">
+        还没有套卷得分记录，在上方表单记第一套吧。
+      </p>
+      <p v-else class="hint">点选年份和科目对应的格子，自动填入下一刷的卷面信息。</p>
+      <div v-if="historyStatus === 'ready' && matrixYears.length" class="matrix-wrap">
+        <table class="matrix">
+          <thead>
+            <tr>
+              <th>年份 \ 科目</th>
+              <th v-for="subject in matrixSubjects" :key="subject">{{ subject }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="year in matrixYears" :key="year">
+              <th>{{ year }} 年</th>
+              <td
+                v-for="subject in matrixSubjects"
+                :key="subject"
+                tabindex="0"
+                role="button"
+                :aria-label="year + ' 年' + subject + '，填入下一次成绩'"
+                :class="{ selected: form.year === year && form.subject === subject }"
+                @click="selectPaper(year, subject)"
+                @keydown.enter.prevent="selectPaper(year, subject)"
+                @keydown.space.prevent="selectPaper(year, subject)"
+              >
+                <span
+                  v-for="row in cellScores(year, subject)"
+                  :key="row.id"
+                  class="score"
+                  :style="{ color: attemptColor(row.attempt) }"
+                  >{{ attemptLabel(row.attempt) }} {{ fmtScore(row.score) }}</span
+                >
+                <span v-if="!cellScores(year, subject).length" class="dash">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section v-if="records.length" class="glass-card">
+      <h2>录分记录</h2>
+      <ul class="record-list">
         <li v-for="row in sortedRecords" :key="row.id">
           <span
             >{{ row.year }} 年 · {{ row.subject }} · {{ attemptLabel(row.attempt) }} ·
@@ -227,7 +240,7 @@
     </section>
 
     <section v-if="historyStatus === 'ready' && records.length" class="glass-card">
-      <h2>手工录分趋势{{ filterSubject ? `（${filterSubject}）` : '' }}</h2>
+      <h2>历年得分趋势{{ filterSubject ? `（${filterSubject}）` : '' }}</h2>
       <p v-if="multipleSubjects" class="empty">选择一门科目查看趋势。</p>
       <p v-else-if="!uniformScale" class="empty">满分口径不同，暂不绘制原始分趋势。</p>
       <p v-else-if="!trendSeries.length" class="empty">暂无可绘制的趋势数据，先记录得分。</p>
@@ -435,6 +448,11 @@ function fmtScore(score) {
   return Number.isInteger(score) ? String(score) : score.toFixed(1)
 }
 
+const scoreInput = ref(null)
+function selectPaper(year, subject) {
+  pickCell(year, subject)
+  scoreInput.value?.focus()
+}
 function pickCell(year, subject) {
   form.value.year = year
   form.value.subject = subject
@@ -566,7 +584,7 @@ onMounted(load)
 
 <style scoped>
 .page {
-  max-width: 860px;
+  max-width: 1160px;
   margin: 0 auto;
   padding: 20px 16px 80px;
 }
@@ -651,7 +669,7 @@ onMounted(load)
 .matrix {
   border-collapse: collapse;
   width: 100%;
-  min-width: 480px;
+  min-width: 0;
   font-size: 13px;
 }
 .matrix th,
@@ -690,8 +708,25 @@ onMounted(load)
 }
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+.extras summary {
+  color: var(--primary);
+  font-size: 14px;
+  padding: 12px 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.record-list,
+.matrix-wrap {
+  max-height: 52vh;
+  overflow: auto;
+}
+@media (min-width: 760px) {
+  .form-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .field {
   display: block;
@@ -776,6 +811,30 @@ onMounted(load)
   display: inline-block;
   font-weight: 600;
   margin-right: 16px;
+}
+@media (min-width: 1210px) {
+  .papers-page:has(.summary-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: start;
+  }
+  .page-head,
+  .glass-card:has(.trend) {
+    grid-column: 1 / -1;
+  }
+  .glass-card {
+    min-width: 0;
+  }
+  .unbound-r2 .summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .extras .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .papers-page:not(:has(.summary-row)) .form-actions {
+    justify-content: flex-end;
+  }
 }
 </style>
 
@@ -921,6 +980,22 @@ onMounted(load)
   left: 0;
   z-index: 1;
 }
+.matrix thead th:first-child {
+  width: 94px;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.matrix thead th:not(:first-child) {
+  min-width: 116px;
+  overflow-wrap: anywhere;
+}
+.matrix-wrap {
+  scroll-padding-inline-start: 94px;
+}
+.matrix td {
+  scroll-margin-block: 100px;
+}
 .unbound-r2 .matrix td {
   cursor: pointer;
   transition: background 0.18s;
@@ -952,6 +1027,30 @@ onMounted(load)
 @media (hover: hover) and (pointer: fine) {
   .unbound-r2 .matrix td:hover {
     background: #3478eb12;
+  }
+}
+@media (min-width: 1210px) {
+  .papers-page:has(.summary-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: start;
+  }
+  .page-head,
+  .glass-card:has(.trend) {
+    grid-column: 1 / -1;
+  }
+  .glass-card {
+    min-width: 0;
+  }
+  .unbound-r2 .summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .extras .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .papers-page:not(:has(.summary-row)) .form-actions {
+    justify-content: flex-end;
   }
 }
 </style>
@@ -997,5 +1096,29 @@ onMounted(load)
   color: #175952;
   background: #e9f6f3;
   line-height: 1.7;
+}
+@media (min-width: 1210px) {
+  .papers-page:has(.summary-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: start;
+  }
+  .page-head,
+  .glass-card:has(.trend) {
+    grid-column: 1 / -1;
+  }
+  .glass-card {
+    min-width: 0;
+  }
+  .unbound-r2 .summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .extras .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .papers-page:not(:has(.summary-row)) .form-actions {
+    justify-content: flex-end;
+  }
 }
 </style>

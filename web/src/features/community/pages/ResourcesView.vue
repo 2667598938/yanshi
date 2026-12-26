@@ -148,7 +148,7 @@ onBeforeUnmount(() => {
         <form class="search-row" @submit.prevent="load">
           <div class="search-box">
             <Search :size="16" />
-            <input v-model="query" placeholder="搜索标题或简介" maxlength="40" />
+            <input v-model="query" aria-label="搜索资料标题或简介" placeholder="搜索标题或简介" maxlength="40" />
           </div>
           <button class="btn btn-outline btn-sm" type="submit">搜索</button>
         </form>
@@ -322,6 +322,7 @@ onBeforeUnmount(() => {
   margin-bottom: 10px;
 }
 .search-box {
+  min-width: 0;
   flex: 1;
   display: flex;
   align-items: center;
@@ -333,6 +334,7 @@ onBeforeUnmount(() => {
   color: var(--faint);
 }
 .search-box input {
+  min-width: 0;
   flex: 1;
   height: 40px;
   border: none;

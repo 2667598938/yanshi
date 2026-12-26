@@ -3,7 +3,6 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft,
-  Plus,
   Users,
   Lock,
   Globe2,
@@ -165,10 +164,7 @@ function openJoinSheet() {
       <div v-else-if="!rows.length" class="empty-block">
         <div class="empty-ic"><Users :size="22" /></div>
         <div class="empty-title">还没有自习室</div>
-        <div class="empty-sub">创建一间，或凭 6 位房间码加入研友的自习室</div>
-        <button class="btn btn-primary btn-sm" @click="openCreate()">
-          <Plus :size="14" />创建自习室
-        </button>
+        <div class="empty-sub">创建房间或输入研友的 6 位房间码。确认加入前，请查看历史学习数据的共享范围。</div>
       </div>
       <div v-else class="room-sections">
         <section v-for="section in sections" :key="section.title">
@@ -275,8 +271,7 @@ function openJoinSheet() {
         <template v-else>
           <div class="sheet-title">凭房间码加入</div>
           <p class="sheet-tip">
-            向朋友要 6
-            位邀请房间码；公开房可申请加入；私密房请向房主要邀请码。加入后默认共享学习数据，隐私模式可隐藏。
+            请输入研友提供的 6 位房间码。确认加入后会共享历史学习数据，可在「我的」开启隐私模式。
           </p>
           <input
             v-model="codeInput"

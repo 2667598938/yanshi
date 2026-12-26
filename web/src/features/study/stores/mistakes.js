@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { db, localAccountScope, uid } from '../../../platform/db'
+import { clockNow } from '../../../shared/utils/clock'
 import { todayKey } from '../../../shared/utils/date'
 import { REVIEW_INTERVALS } from '../data/subjects'
 import { enqueueRecord, enqueueDelete } from '../../../platform/sync/engine'
@@ -9,7 +10,7 @@ import { useClockStore } from '../../../shared/stores/clock'
 // 错题本：图片以 Blob 存 IndexedDB；艾宾浩斯 8 节点（5min → 15d）
 const OLD_TO_NEW_STAGE = [3, 4, 5, 6, 7, 7]
 
-function scheduleAt(stage, base = Date.now()) {
+function scheduleAt(stage, base = Math.floor(clockNow())) {
   return base + REVIEW_INTERVALS[Math.min(stage, REVIEW_INTERVALS.length - 1)] * 60000
 }
 
@@ -25,11 +26,11 @@ async function loadRows(scope) {
     for (const row of current) {
       if (typeof row.nextReviewAt !== 'string') continue
       scope.assertCurrent()
-      const dueMs = new Date(`${row.nextReviewAt}T00:00:00`).getTime()
+      const dueMs = new Date(`${row.nextReviewAt}T00:00:00+08:00`).getTime()
       row.stage = row.mastered
         ? REVIEW_INTERVALS.length
         : OLD_TO_NEW_STAGE[Math.min(Math.max(row.stage || 0, 0), 5)]
-      row.nextReviewAt = row.mastered ? null : Number.isFinite(dueMs) ? dueMs : Date.now()
+      row.nextReviewAt = row.mastered ? null : Number.isFinite(dueMs) ? dueMs : Math.floor(clockNow())
       await mistakes.put(row)
       scope.assertCurrent()
       await enqueueRecord('mistakes', row)
@@ -46,7 +47,9 @@ export const useMistakesStore = defineStore('mistakes', {
     // 今日待复习（含已逾期）
     dueReview() {
       const now = useClockStore().now
-      return this.sorted.filter((x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now)
+      return this.sorted
+        .filter((x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now)
+        .sort((a, b) => a.nextReviewAt - b.nextReviewAt)
     },
     // 仍在复习周期内（未掌握）
     active: (s) => s.list.filter((x) => !x.mastered),
@@ -125,7 +128,7 @@ export const useMistakesStore = defineStore('mistakes', {
       const scope = localAccountScope()
       const m = displayed || this.list.find((x) => x.id === id)
       if (!m || m.id !== id) return { advanced: false, reason: 'missing' }
-      const now = Date.now()
+      const now = Math.floor(clockNow())
       // Bind confirmation to the occurrence shown, then derive the write and
       // its sync draft from the same durable snapshot, never from a stale tab.
       const expected = [m.stage, m.nextReviewAt, m._rev, m.updatedAt]
@@ -201,7 +204,7 @@ export const useMistakesStore = defineStore('mistakes', {
       return this.list.length
     },
     unreviewedCount() {
-      const now = Date.now()
+      const now = Math.floor(clockNow())
       return this.list.filter((x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now).length
     },
   },

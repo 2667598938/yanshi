@@ -155,7 +155,7 @@ async function focusTask(task, calendarDay, calendarPeriod) {
   }
   router.push({
     path: '/focus',
-    query: { taskId: task.id, subjectId: task.subjectId, content: task.title.slice(0, 100) },
+    query: { taskId: task.id, subjectId: task.subjectId },
   })
 }
 async function save() {
@@ -221,9 +221,7 @@ async function remove(id) {
     </button>
     <div>
       <div class="nav-title">{{ guest ? '游客任务' : '任务计划' }}</div>
-      <div class="nav-sub">
-        {{ guest ? '任务保存在此浏览器。登录后仍保留在游客空间。' : '用验收标准检验，不只看时长' }}
-      </div>
+      <div v-if="guest" class="nav-sub">任务保存在此浏览器。登录后仍保留在游客空间。</div>
     </div>
     <div v-if="!sheet" class="task-view-switch" role="group" aria-label="任务视图">
       <button type="button" :aria-pressed="view === 'list'" @click="view = 'list'">列表</button>
@@ -248,15 +246,15 @@ async function remove(id) {
     />
     <div v-else class="page">
       <!-- 今日完成率 -->
-      <div class="rate-card">
+      <div class="rate-card" :class="{ unscheduled: !todayTotal }">
         <div class="rate-l">
           <div class="rate-num tnum" :class="{ 'is-empty': todayRate === null }">
             {{ todayRate === null ? '暂无' : todayRate + '%' }}
           </div>
-          <div class="rate-cap">今日计划完成率</div>
-          <small
-            >今天实际完成 {{ tasks.doneCountBetween(today, today) }} 项，包含补做的旧任务</small
-          >
+          <div class="rate-cap">{{ todayTotal ? '今日计划完成率' : '今天还没安排任务' }}</div>
+          <small v-if="todayTotal || tasks.doneCountBetween(today, today)">
+            今天实际完成 {{ tasks.doneCountBetween(today, today) }} 项（含补做）
+          </small>
         </div>
         <div class="rate-r">
           <div>今天 {{ todayCompleted }}/{{ todayTotal }} 项</div>
@@ -267,12 +265,12 @@ async function remove(id) {
         </div>
       </div>
 
-      <button class="btn btn-primary btn-block mt12" @click="openAdd()">
+      <button class="btn btn-primary task-add mt12" @click="openAdd()">
         <Plus :size="18" />新建任务
       </button>
 
-      <router-link v-if="!guest" to="/plan" class="btn btn-outline btn-block mt12">
-        <ListChecks :size="18" />按科目安排未来 7 天
+      <router-link v-if="!guest" to="/plan" class="btn btn-outline task-plan mt12">
+        <ListChecks :size="18" />分科周计划
       </router-link>
 
       <!-- 逾期 -->
@@ -332,7 +330,9 @@ async function remove(id) {
       <!-- 今日 -->
       <div class="section-title">今天</div>
       <div class="card">
-        <div v-if="!todayTasks.length" class="empty">今天没有任务，新建一个吧</div>
+        <div v-if="!todayTasks.length" class="empty">
+          {{ todayTotal ? '今天的计划已完成' : '按科目写下要做的事和完成标准。' }}
+        </div>
         <div v-for="t in todayTasks" :key="t.id" class="task-row">
           <button class="check" :aria-label="`完成任务：${t.title}`" @click="toggleTask(t)">
             <Check :size="15" :stroke-width="3" />
@@ -563,7 +563,7 @@ async function remove(id) {
     </component>
     <aside v-if="!sheet && view === 'list'" class="workspace-placeholder">
       <ListChecks :size="32" />
-      <h3>把目标拆成今天能完成的事</h3>
+      <h3>今日安排</h3>
       <p>
         已排期的任务按执行日显示，其他任务按截止日显示。调整排期会保留原截止日。
       </p>
@@ -968,7 +968,67 @@ async function remove(id) {
 .unbound-r2 .task-row {padding:14px 2px;gap:9px;}
 .unbound-r2 .task-body {min-width:0;cursor:pointer;border-radius:7px;}
 .unbound-r2 .task-title {overflow-wrap:anywhere;}
-.unbound-r2 :is(.edit,.del,.check) {min-width:36px;min-height:36px;transition:background .18s,transform .18s;}
+.unbound-r2 :is(.edit,.del,.check) {min-width:44px;min-height:44px;transition:background .18s,transform .18s;}
 .unbound-r2 :is(.edit,.del,.check):active {transform:scale(.94);}
-@media(max-width:520px){.unbound-r2 .task-row{flex-wrap:wrap;}.unbound-r2 .task-body{flex:1 1 calc(100% - 48px);}.unbound-r2 .task-row .edit,.unbound-r2 .task-row .del{margin-top:0;}.unbound-r2 .rate-card{padding:15px;}}
+@media(max-width:520px){.unbound-r2 .task-row{flex-wrap:wrap;}.unbound-r2 .task-body{flex:1 1 calc(100% - 54px);}.unbound-r2 .task-row .edit,.unbound-r2 .task-row .del{margin-top:0;}.unbound-r2 .rate-card{padding:15px;}}
+.unscheduled .rate-num {
+  display: none;
+}
+.unscheduled .rate-l .rate-cap {
+  font-size: 16px;
+  color: var(--ink);
+  font-weight: 650;
+  margin-top: 0;
+}
+.task-workspace .task-row .check {
+  position: relative;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: -9px -6px 0 -8px;
+  color: transparent;
+}
+.task-row .check::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  border: 2px solid #91a6bf;
+  border-radius: 8px;
+}
+.task-row .check.on::before {
+  background: #0a806b;
+  border-color: #0a806b;
+}
+.task-row .check svg { position: absolute; }
+.task-row .check.on svg { color: white; }
+.task-workspace .task-row .edit {
+  background: var(--bg);
+  box-shadow: none;
+  border-color: var(--line);
+  color: var(--sub);
+}
+.task-workspace .task-row .edit[title] {
+  color: #086455;
+  background: #e7f5f1;
+}
+@media (max-width: 520px) {
+  .task-workspace .task-row { column-gap: 6px; }
+  .task-workspace .task-row .task-body { flex-basis: calc(100% - 40px); }
+  .task-workspace .task-row button:nth-child(3) { margin-left: 36px; }
+}
+.task-add, .task-plan {
+  width: calc(50% - 7px);
+  vertical-align: middle;
+  min-height: 48px;
+  padding-inline: 5px;
+}
+.task-add:not(:has(+ .task-plan)) { width: 100%; }
+.task-plan {
+  margin-left: 10px;
+  text-decoration: none;
+}
+.task-view-switch button {
+  min-width: 44px;
+  min-height: 44px;
+}
 </style>

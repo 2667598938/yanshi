@@ -300,13 +300,12 @@ onBeforeUnmount(() => {
 <template>
   <div class="page school-page ub-studio">
     <header class="school-head">
-      <button class="back-btn" aria-label="返回梦校墙" @click="router.back()">
+      <button class="back-btn" aria-label="返回上一页" @click="router.back()">
         <ArrowLeft :size="18" />
       </button>
       <div class="school-title">
-        <p class="eyebrow">DREAM SCHOOL</p>
-        <h1>我的梦校</h1>
-        <p>管理首页主视觉、校园相册和梦校墙展示。保存后立即同步。</p>
+        <h1>目标院校</h1>
+        <p>{{ currentTarget ? '当前目标 · ' + catalog.nameFor(currentTarget) : '选择院校，开启目标开关后保存' }}</p>
       </div>
       <button class="btn btn-primary new-btn" :disabled="busy" @click="startNew">
         <Plus :size="16" />新增院校
@@ -317,6 +316,10 @@ onBeforeUnmount(() => {
       <div class="rail-head">
         <span>我的院校</span><small>{{ rows.length }} 所 · 选中后编辑</small>
       </div>
+      <select class="school-picker" aria-label="选择院校" :value="selected" :disabled="busy" @change="choose($event.target.value)">
+        <option v-if="!selected" value="" disabled>选择已有院校</option>
+        <option v-for="row in rows" :key="row.key" :value="row.key">{{ row.name }}</option>
+      </select>
       <div ref="railEl" class="school-rail">
         <button
           v-for="row in rows"
@@ -355,10 +358,27 @@ onBeforeUnmount(() => {
           <div class="group-head">
             <div>
               <h2>基本信息</h2>
-              <p>先让学生认得出这所学校。</p>
+              <p>按招生目录核对院校名称。</p>
             </div>
             <span class="group-index">01</span>
           </div>
+            <div class="switch-row">
+              <span class="switch-copy"
+                ><strong>设为目标院校</strong
+                ><small>保存后用于分科周计划、首页和梦校墙</small></span
+              >
+              <button
+                type="button"
+                class="switch"
+                role="switch" aria-label="设为目标院校"
+                :aria-checked="setAsDream"
+                :class="{ on: setAsDream }"
+                :disabled="busy"
+                @click="setAsDream = !setAsDream"
+              >
+                <i></i>
+              </button>
+            </div>
           <div class="field-grid">
             <label class="field span2"
               ><span>院校名称 <i>*</i></span
@@ -414,7 +434,7 @@ onBeforeUnmount(() => {
           >
             <span
               ><span class="group-index small">02</span><strong>首页展示</strong
-              ><small>校徽、校园图、主题色与首页梦校</small></span
+              ><small>校徽、校园图与主题色</small></span
             >
             <ChevronDown :size="17" :class="{ rotate: homeOpen }" />
           </button>
@@ -529,22 +549,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <label class="switch-row">
-              <span class="switch-copy"
-                ><strong>设为首页梦校</strong
-                ><small>保存后，首页和梦校墙将展示这所院校</small></span
-              >
-              <button
-                type="button"
-                class="switch"
-                role="switch" aria-label="设为首页梦校"
-                :aria-checked="setAsDream"
-                :class="{ on: setAsDream }"
-                @click="setAsDream = !setAsDream"
-              >
-                <i></i>
-              </button>
-            </label>
+
           </div>
         </section>
 

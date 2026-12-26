@@ -773,15 +773,20 @@ body .mask.mask {
 @media (min-width: 960px) {
   .app-main .task-workspace {
     min-height: calc(100dvh - 148px);
-    align-items: stretch;
-  }
-
-  .app-main .task-workspace > .page {
-    min-height: 100%;
+    align-items: start;
   }
 
   .app-main .workspace-placeholder {
-    min-height: 100%;
+    position: sticky;
+    top: calc(var(--notice-h, 0px) + 20px);
+    min-height: 240px;
+    border-style: solid;
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+
+  .with-desktop-nav .app-main .workspace-section .nav {
+    padding-inline: 28px;
   }
 
   .app-main[data-view='rooms'] .page {

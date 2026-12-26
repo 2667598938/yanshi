@@ -52,7 +52,7 @@ it('实际登录载入本人账号的错题时迁移旧日期，待复习可见�
   expect(store.loaded).toBe(true)
   expect(store.dueReview.map((x) => x.id)).toEqual(['old'])
   expect(store.list[0]).toMatchObject({ stage: 3, history: ['keep'] })
-  expect(typeof (await db.mistakes.get('old')).nextReviewAt).toBe('number')
+  expect((await db.mistakes.get('old')).nextReviewAt).toBe(Date.parse('2020-01-01T00:00:00+08:00'))
   expect(enqueueRecord).toHaveBeenCalledWith(
     'mistakes',
     expect.objectContaining({ id: 'old', stage: 3 }),

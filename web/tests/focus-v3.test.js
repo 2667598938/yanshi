@@ -105,16 +105,16 @@ function openReview(wrapper, sessionId = 'sess-1') {
   return nextTick()
 }
 
-it('四种模式切换：微起步显示 05:00、模考显示 3:00:00、心流正向显示 00:00', async () => {
+it('四种模式切换：微起步显示 05:00、模考显示 3:00:00、正计时显示 00:00', async () => {
   setupSubjects()
   const wrapper = mount(FocusView)
   try {
     await wrapper.get('.more-toggle').trigger('click')
-    await modeButton(wrapper, '5分钟微起步').trigger('click')
+    await modeButton(wrapper, '5 分钟').trigger('click')
     expect(wrapper.get('.clock.tnum').text()).toBe('05:00')
-    await modeButton(wrapper, '3小时全真模考').trigger('click')
+    await modeButton(wrapper, '模考').trigger('click')
     expect(wrapper.get('.clock.tnum').text()).toBe('3:00:00')
-    await modeButton(wrapper, '心流正向').trigger('click')
+    await modeButton(wrapper, '正计时').trigger('click')
     expect(wrapper.get('.clock.tnum').text()).toBe('00:00')
     await modeButton(wrapper, '倒计时').trigger('click')
     expect(wrapper.get('.clock.tnum').text()).toBe('25:00')
@@ -130,11 +130,11 @@ it('微起步开始传 timer/5 分钟，模考开始传 timer/180 分钟，不�
   const wrapper = mount(FocusView)
   try {
     await wrapper.get('.more-toggle').trigger('click')
-    await modeButton(wrapper, '5分钟微起步').trigger('click')
+    await modeButton(wrapper, '5 分钟').trigger('click')
     await wrapper.get('.start-btn').trigger('click')
     await flushPromises()
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ mode: 'timer', plannedMin: 5 }))
-    await modeButton(wrapper, '3小时全真模考').trigger('click')
+    await modeButton(wrapper, '模考').trigger('click')
     await wrapper.get('.start-btn').trigger('click')
     await flushPromises()
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ mode: 'timer', plannedMin: 180 }))

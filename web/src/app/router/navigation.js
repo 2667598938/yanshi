@@ -5,12 +5,12 @@ export const workspaces = {
     title: '复盘与真题',
     sub: '查看学习进度，安排复习，追踪历次真题得分。',
     tabs: [
-      { id: 'stats', to: '/stats', label: '学习统计' },
-      { id: 'tasks', to: '/tasks', label: '任务计划' },
-      { id: 'mistakes', to: '/mistakes', label: '错题本' },
-      { id: 'cloze', to: '/cloze', label: '挖空背诵' },
-      { id: 'papers', to: '/papers', label: '真题套卷' },
-      { id: 'retest', to: '/retest', label: '二刷重测' },
+      { id: 'stats', to: '/stats', label: '学习统计', short: '统计' },
+      { id: 'tasks', to: '/tasks', label: '任务计划', short: '任务' },
+      { id: 'mistakes', to: '/mistakes', label: '错题本', short: '错题' },
+      { id: 'cloze', to: '/cloze', label: '挖空背诵', short: '背诵' },
+      { id: 'papers', to: '/papers', label: '真题套卷', short: '真题' },
+      { id: 'retest', to: '/retest', label: '二刷重测', short: '重测' },
     ],
   },
   companion: {
@@ -33,7 +33,7 @@ const companion = {
   label: workspaces.companion.title,
   icon: Users,
 }
-const me = { id: 'me', to: '/me', label: '我的与复试调剂工作台', icon: User }
+const me = { id: 'me', to: '/me', label: '我的与复试调剂', icon: User }
 
 const ai = { id: 'ai', to: '/ai', label: 'AI 助教', icon: Sparkles }
 

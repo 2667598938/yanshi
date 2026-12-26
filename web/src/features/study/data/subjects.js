@@ -1,12 +1,8 @@
 // 默认科目（内置，首次启动写入 Dexie，用户可增删改）
 export const DEFAULT_SUBJECTS = [
   { id: 'math', name: '数学', color: '#2563eb', icon: 'Calculator' },
-  { id: 'cs408', name: '408', color: '#7c3aed', icon: 'Cpu' },
   { id: 'english', name: '英语', color: '#059669', icon: 'BookOpen' },
   { id: 'politics', name: '政治', color: '#dc2626', icon: 'Flag' },
-  { id: 'algo', name: '算法刷题', color: '#0891b2', icon: 'Code2' },
-  { id: 'project', name: '项目开发', color: '#ea580c', icon: 'Hammer' },
-  { id: 'recite', name: '八股背诵', color: '#d97706', icon: 'GraduationCap' },
   { id: 'other', name: '其他', color: '#64748b', icon: 'MoreHorizontal' },
 ]
 
@@ -26,7 +22,7 @@ export const MAJOR_TRACKS = {
   },
   cs408: {
     label: '计算机（408方向）',
-    subjects: ['数学一', '408', '英语一', '政治', '算法刷题', '复试项目'],
+    subjects: ['数学一', '408', '英语一', '政治', '数据结构', '操作系统'],
   },
   edu_med: {
     label: '教育／医学／法硕',
@@ -81,7 +77,6 @@ export const ACTIVITIES = [
   { id: 'listen', name: '听课', color: '#0ea5e9', icon: 'Headphones' },
   { id: 'practice', name: '刷题', color: '#4f46e5', icon: 'PenLine' },
   { id: 'review', name: '复盘', color: '#f59e0b', icon: 'RotateCcw' },
-  { id: 'recite', name: '背诵', color: '#7c3aed', icon: 'BookMarked' },
 ]
 export const ACTIVITY_MAP = Object.fromEntries(ACTIVITIES.map((a) => [a.id, a]))
 

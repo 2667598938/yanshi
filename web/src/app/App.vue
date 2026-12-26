@@ -2,6 +2,7 @@
 import { watch, ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { GUEST_TASK_PATH, PUBLIC_PAGES } from './router/access'
+import InfinityMark from '../shared/ui/InfinityMark.vue'
 import TabBar from './components/TabBar.vue'
 import DesktopNav from './components/DesktopNav.vue'
 import ToastLayer from '../shared/ui/ToastLayer.vue'
@@ -183,6 +184,9 @@ watch(
     />
     <div ref="noticeStack" class="notice-stack">
       <div v-if="searchAvailable && !auth.isSuperAdmin" class="mobile-page-search">
+        <router-link class="mobile-brand" to="/">
+          <InfinityMark aria-hidden="true" /><span>{{ appearance.config.brand_name }}</span>
+        </router-link>
         <button
           type="button"
           aria-haspopup="dialog"
@@ -215,7 +219,7 @@ watch(
       :data-page="route.name"
       tabindex="-1"
     >
-      <router-view v-if="mayRenderRoute" :key="route.meta.workspace || route.path" />
+      <router-view v-if="mayRenderRoute" :key="[auth.user?.id, route.meta.workspace || route.path].join(':')" />
       <SiteFooter v-if="mayRenderRoute" />
     </main>
     <TabBar v-if="mayRenderRoute && !auth.isSuperAdmin && !route.meta.hideTabbar" />
@@ -230,11 +234,36 @@ watch(
 <style>
 .mobile-page-search {
   display: flex;
-  justify-content: flex-end;
-  padding-inline: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 14px;
+  gap: 12px;
   background: var(--bg);
 }
+.mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 0;
+  font-weight: 750;
+  font-size: 16px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.mobile-page-search .mobile-brand .infinity-mark {
+  width: 32px;
+  height: 24px;
+  flex: none;
+}
+.mobile-brand span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .mobile-page-search button {
+  flex: none;
+  font-size: 13px;
   display: inline-flex;
   align-items: center;
   gap: 6px;

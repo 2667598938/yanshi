@@ -1,6 +1,6 @@
 /* Scoped foundation candidate. Published brand values remain authoritative. */
 html:not(.ai-neural-dark) body { background-color: var(--bg, #f5f7fb); background-image: none; }
-html:not(.ai-neural-dark) .app-shell:not(.login-shell) { --card: #fff; --glass: #fff; --line: #e5ebf3; --shadow: 0 4px 18px rgba(32, 58, 96, .045); --shadow-soft: 0 2px 9px rgba(32, 58, 96, .035); }
+html:not(.ai-neural-dark) .app-shell:not(.login-shell) { --ink: #162c43; --faint: #607086; --card: #fff; --glass: #fff; --line: #e5ebf3; --shadow: 0 4px 18px rgba(32, 58, 96, .045); --shadow-soft: 0 2px 9px rgba(32, 58, 96, .035); }
 html:not(.ai-neural-dark) .app-shell:not(.login-shell) .card { border-color: var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: var(--shadow); }
 html:not(.ai-neural-dark) .desktop-nav { background: #fff; border-right-color: #e5ebf3; backdrop-filter: none; }
 html:not(.ai-neural-dark) .desktop-link.active { background: #edf3ff; }
@@ -19,6 +19,9 @@ html:not(.ai-neural-dark) .app-shell:not(.login-shell) .btn-outline { border-col
 @media(max-width:520px) { .unbound-ai-wallet-summary { padding:4px 5px; } .unbound-ai-wallet-summary strong { font-size:12px; } }
 
 /* 共用页面间距、键盘焦点与窄屏点击区域。 */
+.app-shell:has(.mistake-workspace) .toast-layer {
+  bottom: calc(var(--tabbar-h) + 82px + env(safe-area-inset-bottom));
+}
 .app-main:focus { outline: none; }
 .app-main :is(button.back, button.back-btn, button.icon) {
   min-width: 44px;
@@ -37,6 +40,18 @@ html:not(.ai-neural-dark) .app-shell:not(.login-shell) .btn-outline { border-col
   border-radius: var(--radius-sm);
   font-weight: 600;
   padding-inline: 14px;
+}
+html:not(.ai-neural-dark) .app-shell .app-main :where(.btn-primary:not(.start-focus), .btn-tomato) {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--primary) 13%, transparent);
+}
+html:not(.ai-neural-dark) .app-main :is(.back-btn, button.back) {
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  background: var(--card);
+  border-radius: 12px;
 }
 .app-shell .app-main .workspace-tabs { scroll-padding-inline: 8px; }
 .app-shell .app-main .workspace-tab { min-height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; }

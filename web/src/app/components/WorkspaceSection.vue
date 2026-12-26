@@ -11,10 +11,11 @@ function revealTab() {
   if (!item || bar.scrollWidth <= bar.clientWidth) return
   const a = item.getBoundingClientRect()
   const b = bar.getBoundingClientRect()
-  if (a.left < b.left || a.right > b.right) bar.scrollLeft += a.left - b.left - (b.width - a.width) / 2
+  if (a.left < b.left || a.right > b.right)
+    bar.scrollLeft += a.left - b.left - (b.width - a.width) / 2
 }
 onMounted(revealTab)
-watch(() => route.path, revealTab, {flush: 'post'})
+watch(() => route.path, revealTab, { flush: 'post' })
 const workspace = computed(() => workspaces[route.meta.workspace])
 </script>
 
@@ -22,16 +23,18 @@ const workspace = computed(() => workspaces[route.meta.workspace])
   <div class="workspace-section">
     <header class="workspace-header">
       <h1>{{ workspace.title }}</h1>
-      <p v-if="workspace.sub" class="workspace-sub">{{ workspace.sub }}</p>
+
       <nav ref="tabs" class="workspace-tabs" :aria-label="workspace.title">
         <router-link
           v-for="tab in workspace.tabs"
           :key="tab.id"
           :to="tab.to"
           class="workspace-tab"
+          :aria-label="tab.label"
           :aria-current="tab.id === route.meta.workspaceTab ? 'page' : undefined"
         >
-          {{ tab.label }}
+          <span :class="{ 'full-label': tab.short }">{{ tab.label }}</span>
+          <span v-if="tab.short" class="short-label">{{ tab.short }}</span>
         </router-link>
       </nav>
     </header>
@@ -41,77 +44,61 @@ const workspace = computed(() => workspaces[route.meta.workspace])
 
 <style scoped>
 .workspace-header {
-  max-width: 1220px;
-  margin: 0 auto;
-  padding: 20px 16px 4px;
+  padding: 8px 16px 0;
 }
-
 .workspace-header h1 {
-  margin: 0 0 4px;
-  color: var(--ink);
-  font-size: clamp(23px, 3vw, 30px);
-  line-height: 1.3;
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
-
-.workspace-sub {
-  margin: 0 0 12px;
-  color: var(--sub);
-  font-size: 14px;
-}
-
 .workspace-tabs {
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid rgba(79, 70, 229, 0.1);
-  border-radius: 12px;
-  background: rgba(79, 70, 229, 0.07);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
 }
-
 .workspace-tab {
   flex: 1;
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  padding: 0 5px;
-  border-radius: 9px;
+  min-width: 44px;
+  justify-content: center;
   color: var(--sub);
-  text-align: center;
   text-decoration: none;
   white-space: nowrap;
+  border-bottom: 3px solid transparent;
 }
-
+.workspace-tab:focus-visible {
+  outline-offset: -3px;
+}
 .workspace-tab:hover {
-  background: rgba(79, 70, 229, 0.08);
   color: var(--primary);
 }
-
 .workspace-tab[aria-current='page'] {
-  background: #fff;
-  color: #4338ca;
+  color: var(--primary);
+  border-color: currentColor;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.08);
 }
-
+.short-label {
+  display: none;
+}
+@media (max-width: 540px) {
+  .full-label {
+    display: none;
+  }
+  .short-label {
+    display: inline;
+    font-size: 15px;
+  }
+}
 @media (min-width: 600px) {
   .workspace-header {
-    padding: 24px 28px 4px;
-  }
-  .workspace-tabs {
-    width: fit-content;
+    padding: 16px 28px 0;
   }
   .workspace-tab {
     flex: none;
-    min-width: 100px;
-    padding: 0 14px;
+    min-width: 84px;
+    padding-inline: clamp(10px, 2vw, 26px);
+    font-size: 15px;
   }
-}
-
-@media(max-width:740px) {
-  .workspace-header .workspace-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; width:100%; padding:5px; }
-  .workspace-header .workspace-tabs .workspace-tab { min-width:0; justify-content:center; padding:0 2px; font-size:14px; }
-}
-@media(min-width:741px) {
-  .workspace-header .workspace-tabs { max-width:100%; overflow:auto; }
 }
 </style>

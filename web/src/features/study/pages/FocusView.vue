@@ -71,16 +71,20 @@ async function completeTask(task) {
     completingTask.value = false
   }
 }
-const learningContent = ref(timer.current?.learningContent || String(route.query.content || ''))
+const plannedTask = tasks.list.find(task => task.id === route.query.taskId && !task.done)
+const learningContent = ref(
+  timer.current ? timer.current.learningContent || '' :
+    String(route.query.content || plannedTask?.title?.slice(0, 100) || ''),
+)
 
 const ACT_ICONS = { Headphones, PenLine, RotateCcw, BookMarked }
 
 const focusModes = [
   { id: 'tomato', label: '番茄钟' },
   { id: 'hourglass', label: '倒计时' },
-  { id: 'stopwatch', label: '心流正向' },
-  { id: 'micro', label: '5分钟微起步' },
-  { id: 'mock', label: '3小时全真模考' },
+  { id: 'stopwatch', label: '正计时' },
+  { id: 'micro', label: '5 分钟' },
+  { id: 'mock', label: '模考' },
 ]
 function visualModeFor(session, savedMode) {
   if (session.mode === 'stopwatch') return 'stopwatch'
@@ -100,7 +104,6 @@ const effectivePlan = computed(() =>
 const subjId = ref(timer.current?.subjectId || String(route.query.subjectId || ''))
 const activity = ref(timer.current?.activityType || (!timer.current && queryMode === 'mock' ? 'practice' : ''))
 // AI 预填：minutes 查询参数（1–240 夹取）优先于默认时长；已有进行中计时一律不动。
-const plannedTask = tasks.list.find(task => task.id === route.query.taskId && !task.done)
 const taskMinutes = plannedTask?.estimatedMin - Math.floor((timer.taskSeconds?.[plannedTask?.id] || 0) / 60)
 const queryMinutes = Number(route.query.minutes ?? (taskMinutes > 0 ? taskMinutes : undefined))
 const plan = ref(
@@ -535,7 +538,7 @@ function openCustomPlan() {
       </div>
     </div>
 
-    <div class="page focus-page">
+    <div class="page focus-page" :class="{ 'with-task': linkedTask && phase === 'idle' }">
       <div class="focus-hero">
         <FocusCelebration
           v-if="completion"
@@ -596,7 +599,10 @@ function openCustomPlan() {
             已投入 {{ Math.round((timer.taskSeconds?.[linkedTask.id] || 0) / 60) }} 分钟 · 预估
             {{ linkedTask.estimatedMin || 0 }} 分钟
           </p>
-          <p v-if="linkedTask.acceptCriteria">做完的标准：{{ linkedTask.acceptCriteria }}</p>
+          <details v-if="linkedTask.acceptCriteria">
+            <summary>完成标准</summary>
+            <p>{{ linkedTask.acceptCriteria }}</p>
+          </details>
           <button
             v-if="
               !timer.current &&
@@ -610,7 +616,7 @@ function openCustomPlan() {
             已达到标准，标记任务完成
           </button>
           <p v-else-if="linkedTask.done">此任务已完成。继续学习可选择新的任务。</p>
-          <p v-else>计时结束不会自动完成任务，请按实际成果确认。</p>
+          <p v-else-if="timer.current">计时结束后，请按实际成果确认任务完成。</p>
         </div>
         <!-- idle 配置 -->
         <template v-if="phase === 'idle' && !awaitingSave">

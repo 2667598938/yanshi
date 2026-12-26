@@ -90,10 +90,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { http } from '../../../platform/http/client'
 import { useToast } from '../../../shared/composables/useToast'
-import { DEFAULT_SUBJECTS } from '../data/subjects'
+import { useSubjectsStore } from '../stores/subjects'
 
 const { toast } = useToast()
-const subjectNames = DEFAULT_SUBJECTS.map((s) => s.name)
+const subjects = useSubjectsStore()
+const subjectNames = computed(() =>
+  [...new Set([...subjects.active.map((s) => s.name), ...cards.value.map((c) => c.subject).filter(Boolean)])],
+)
 
 const cards = ref([])
 const loading = ref(false)

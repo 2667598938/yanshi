@@ -25,7 +25,11 @@ const goalMin = useDailyGoalMinutes()
 const progress = computed(() => goalCompletionPercent(timer.todayMin, goalMin.value))
 const progressFill = computed(() => Math.min(100, progress.value ?? 0))
 const trackLabel = computed(
-  () => MAJOR_TRACKS[settings.value.majorTrack]?.label || '通用考研（全学科）',
+  () => {
+    const plan = settings.value.examPlan
+    if (plan?.major && plan.schoolKey === (auth.user?.target_school || '')) return plan.major
+    return MAJOR_TRACKS[settings.value.majorTrack]?.label || '通用考研（全学科）'
+  },
 )
 onMounted(() => {
   settings.load().catch(() => {})
@@ -98,16 +102,24 @@ onMounted(() => {
         >
           <span :style="{ width: progressFill + '%' }"></span>
         </div>
-        <router-link to="/focus" class="desktop-quick-focus">快速专注 25m →</router-link>
+        <router-link to="/focus" class="desktop-quick-focus">{{ timer.current ? '返回计时' : '专注 ' + settings.value.focusMin + ' 分钟' }} →</router-link>
       </div>
-      <div class="desktop-track-card">
-        <span>当前备考方向</span><strong>{{ trackLabel }}</strong>
-      </div>
+      <router-link to="/plan" class="desktop-track-card">
+        <span>分科周计划 →</span><strong>{{ trackLabel }}</strong>
+      </router-link>
     </div>
   </aside>
 </template>
 
 <style scoped>
+.desktop-track-card {
+  text-decoration: none;
+}
+.desktop-track-card strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .desktop-search {
   min-height: 44px;
   width: 100%;

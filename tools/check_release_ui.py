@@ -39,7 +39,7 @@ class Site(StaticFiles):
 
 
 @contextmanager
-def server():
+def server(prepare=None):
     with (
         tempfile.TemporaryDirectory() as folder,
         contextmanager(conftest.client.__wrapped__)(Path(folder)) as client,
@@ -59,6 +59,8 @@ def server():
             member.exam_date = None
             member.target_school = ""
             db.commit()
+        if prepare is not None:
+            prepare(client)
         app.mount("/", Site(directory=ROOT / "web/dist", html=True))
         cfg = uvicorn.Config(app, host="127.0.0.1", port=0, lifespan="off", log_level="error")
         with cfg.bind_socket() as sock:
@@ -144,7 +146,11 @@ def scan(browser, origin, role, widths, destination, results):
                     "/",
                     "/me",
                     "/tasks",
+                    "/plan",
+                    "/mistakes",
+                    "/retest",
                     "/stats",
+                    "/resources",
                     "/rooms",
                     "/papers",
                     "/ai",
@@ -175,7 +181,7 @@ def main():
         browser = pw.chromium.launch(executable_path=os.environ.get("AI_ADMIN_CHROMIUM"))
         try:
             for role in ("guest", "learner", "admin"):
-                scan(browser, origin, role, [390, 1366], out, results)
+                scan(browser, origin, role, [320, 390, 1366], out, results)
         finally:
             browser.close()
     failed = [
@@ -183,6 +189,7 @@ def main():
         for r in results
         if r["actual"] != r["expected"]
         or r["missing"]
+        or r["clipped"]
         or not r["text"]
         or r["overflow"] > 1
         or r["errors"]

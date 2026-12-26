@@ -529,7 +529,7 @@ async function finish() {
           <details v-if="overdue.length" class="older-tasks">
             <summary>之前未完成的任务 · {{overdue.length}} 项</summary>
             <div v-for="task in overdue" :key="task.id" class="plan-line">
-              <span>{{task.title}} <small>{{task.dueDate}}</small></span>
+              <span>{{task.title}} <small>{{taskDay(task)}}</small></span>
               <button type="button" class="plan-start" :disabled="saving" @click="bringForward(task)">移到今天</button>
             </div>
           </details>

@@ -82,7 +82,11 @@ onMounted(() => {
         aria-label="上传新头像"
         @click="fileInput?.click()"
       >
+        <span v-if="!auth.user?.avatar_key && !school.logo" class="profile-avatar initial">
+          {{ Array.from(auth.user?.nickname || app.nickname || '我')[0] }}
+        </span>
         <BlobImage
+          v-else
           class="profile-avatar"
           :src="auth.user?.avatar_key || ''"
           :fallback="school.logo"
@@ -168,7 +172,7 @@ onMounted(() => {
   color: #fff;
   width: 100%;
   max-width: 560px;
-  background: linear-gradient(148deg, #4f46e5 0%, #3730a3 46%, #25205f 100%);
+  background: linear-gradient(148deg, #11334c 0%, #14495c 58%, #146b69 100%);
   border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: 24px;
   padding: 22px;
@@ -188,14 +192,14 @@ onMounted(() => {
   height: 180px;
   right: -64px;
   top: -70px;
-  background: radial-gradient(circle, rgba(196, 181, 253, 0.5), rgba(196, 181, 253, 0) 70%);
+  background: radial-gradient(circle, rgba(148, 219, 212, 0.5), rgba(148, 219, 212, 0) 70%);
 }
 .orb-b {
   width: 140px;
   height: 140px;
   left: -60px;
   bottom: -70px;
-  background: radial-gradient(circle, rgba(129, 140, 248, 0.3), rgba(129, 140, 248, 0) 70%);
+  background: radial-gradient(circle, rgba(73, 149, 181, 0.3), rgba(73, 149, 181, 0) 70%);
 }
 .profile-top {
   display: flex;
@@ -221,18 +225,26 @@ onMounted(() => {
   border: 2px solid rgba(255, 255, 255, 0.72);
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.2);
 }
+.profile-avatar.initial {
+  display: grid;
+  place-items: center;
+  color: #14495c;
+  background: #e0f3f2;
+  font-size: 26px;
+  font-weight: 700;
+}
 .camera {
   position: absolute;
   right: -5px;
   bottom: -4px;
   width: 25px;
   height: 25px;
-  border: 2px solid #4338ca;
+  border: 2px solid #14536a;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: #fff;
-  color: #4338ca;
+  color: #14536a;
 }
 .profile-meta {
   min-width: 0;

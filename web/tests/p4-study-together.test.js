@@ -158,7 +158,7 @@ it('桌面导航保留统一的伴学入口，AI 助教拥有独立入口', asyn
     '复盘与真题',
     '伴学与资料',
     'AI 助教',
-    '我的与复试调剂工作台',
+    '我的与复试调剂',
   ])
   expect(wrapper.get('a[href="/companion"]').text()).toBe('伴学与资料')
   expect(wrapper.get('a[href="/ai"]').text()).toBe('AI 助教')

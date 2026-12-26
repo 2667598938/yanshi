@@ -17,7 +17,6 @@ import { useLearningSettingsStore } from '../stores/learningSettings'
 import {
   SUBJECT_COLORS,
   SUBJECT_ICONS,
-  DEFAULT_SUBJECTS,
   DEFAULT_MAJOR_TRACK,
   MAJOR_TRACKS,
 } from '../data/subjects'
@@ -185,7 +184,7 @@ async function setArchived(s, archived) {
       <Plus :size="18" />新增科目
     </button>
     <div class="tip">
-      内置 {{ DEFAULT_SUBJECTS.length }} 科也可以改名、换色；归档只是隐藏，不会删除历史记录。
+      科目可以改名、换色。归档只会隐藏科目，保留已有学习记录。
     </div>
   </div>
 

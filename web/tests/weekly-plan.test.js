@@ -132,6 +132,7 @@ it('预览不写入，选中项与同步草稿原子保存，另一个标签的�
   vi.spyOn(http, 'get').mockResolvedValue(papers)
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   const settings = useLearningSettingsStore()
+  settings.value.planningBudgetMin = 60
   settings.value.examPlan = { schoolKey: 'my-school', major: '计算机', subjects: targets }
   const tasks = useTasksStore()
   wrapper = mount(ExamPlanView, { global: { stubs: { RouterLink: true } } })
@@ -159,4 +160,26 @@ it('预览不写入，选中项与同步草稿原子保存，另一个标签的�
   ).rejects.toThrow('同科')
   expect(await db.tasks.count()).toBe(count)
   expect(await db.outbox.count()).toBe(count + 1)
+})
+
+it('切换目标院校后核对旧分数，保存的零预算不回填为每日目标', async () => {
+  await activateAccount(6812)
+  useAuthStore().user = { id: 6812, target_school: 'new', daily_goal_min: 90 }
+  useSubjectsStore().list = active
+  vi.spyOn(http, 'get').mockResolvedValue(papers)
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const settings = useLearningSettingsStore()
+  settings.value.examPlan = { schoolKey: 'old', major: '计算机', subjects: targets }
+  wrapper = mount(ExamPlanView, { global: { stubs: { RouterLink: true } } })
+  await flushPromises()
+  const button = (label) => wrapper.findAll('button').find((b) => b.text().includes(label))
+  expect(wrapper.get('.control input[type=number]').element.value).toBe('0')
+  await button('预览分科任务').trigger('click')
+  expect(wrapper.get('[role=alert]').text()).toContain('院校已更换')
+  await button('保存目标').trigger('click')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('目标已保存'))
+  expect(settings.value.examPlan.schoolKey).toBe('new')
+  await button('预览分科任务').trigger('click')
+  expect(wrapper.get('[role=alert]').text()).toContain('可用的学习时间')
+  expect(await db.tasks.count()).toBe(0)
 })

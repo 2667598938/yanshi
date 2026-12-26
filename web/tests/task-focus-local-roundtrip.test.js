@@ -152,7 +152,7 @@ it('任务发起专注只记录一次时长，显式确认后才完成原任务'
   await vi.waitFor(() => expect(wrapper.get('.task-focus-result').text()).toContain(target.title))
   expect(router.currentRoute.value).toMatchObject({
     path: '/focus',
-    query: { taskId: target.id, subjectId: subject.id, content: target.title },
+    query: { taskId: target.id, subjectId: subject.id },
   })
   expect(wrapper.get('.task-focus-result').text()).toContain(target.acceptCriteria)
 

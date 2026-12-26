@@ -424,7 +424,7 @@ function openReset(m) {
       <button aria-label="返回" v-if="!auth.isSuperAdmin" class="back" @click="router.back()">
         <ArrowLeft :size="20" />
       </button>
-      <div class="nav-title">后台管理</div>
+      <div class="nav-title">成员与审批</div>
     </div>
     <nav v-if="!auth.isSuperAdmin" class="admin-subnav" aria-label="后台功能">
       <router-link class="btn btn-ghost btn-sm" to="/rooms">一起学与入房审批</router-link
@@ -445,9 +445,7 @@ function openReset(m) {
         >设置、日志与运行状态</router-link
       >
     </nav>
-    <p class="admin-intro">
-      在这里管理成员和审批。其他功能可通过管理菜单或页面搜索进入。
-    </p>
+
 
     <div class="page">
       <!-- 概览 -->
@@ -466,14 +464,6 @@ function openReset(m) {
           <div class="ov-l">今日新增</div>
         </div>
         <div class="ov">
-          <div class="ov-n tnum">{{ overview.dau || 0 }}</div>
-          <div class="ov-l">近 24h 活跃</div>
-        </div>
-        <div class="ov">
-          <div class="ov-n tnum">{{ overview.mau || 0 }}</div>
-          <div class="ov-l">近 30 天活跃</div>
-        </div>
-        <div class="ov">
           <div class="ov-n tnum">{{ overview.vip_expiring || 0 }}</div>
           <div class="ov-l">7 天内到期会员</div>
         </div>
@@ -484,6 +474,18 @@ function openReset(m) {
         <div class="ov">
           <div class="ov-n tnum">{{ overview.support_open || 0 }}</div>
           <div class="ov-l">未关闭工单</div>
+        </div>
+      </div>
+      <details v-if="overview" class="more-metrics">
+        <summary>活跃、房间与资源用量</summary>
+        <div class="ov-grid">
+        <div class="ov">
+          <div class="ov-n tnum">{{ overview.dau || 0 }}</div>
+          <div class="ov-l">近 24h 活跃</div>
+        </div>
+        <div class="ov">
+          <div class="ov-n tnum">{{ overview.mau || 0 }}</div>
+          <div class="ov-l">近 30 天活跃</div>
         </div>
         <div class="ov">
           <div class="ov-n tnum">{{ overview.ai_requests_today || 0 }}</div>
@@ -515,6 +517,7 @@ function openReset(m) {
         统计全部未解散房间的有效成员关系（旧待重新邀请成员不计），同一人在不同房间分别计次。在线人数按90秒有效心跳去重，并遵守小组共享与隐私权限。
       </p>
 
+      </details>
       <div class="admin-group-caption">本页分类</div>
       <div class="tabs" aria-label="管理分类">
         <button :class="{ on: tab === 'invite' }" @click="switchTab('invite')">邀请码</button>
@@ -934,11 +937,22 @@ function openReset(m) {
   color: var(--faint);
   margin: 12px 2px 6px;
 }
-.admin-intro {
-  font-size: 13px;
+.more-metrics {
+  margin-bottom: 12px;
+}
+.more-metrics summary {
+  cursor: pointer;
+  padding-block: 12px;
+  min-height: 44px;
   color: var(--sub);
-  line-height: 1.6;
-  margin: 10px 2px 0;
+}
+.ov-grid .ov {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .ub-studio .page .ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ub-studio .ov { padding: 9px 5px; }
 }
 .ov-grid {
   display: grid;

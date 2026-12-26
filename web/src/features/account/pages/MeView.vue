@@ -49,7 +49,7 @@ const weekTotal = computed(() => weekDays.value.reduce((sum, day) => sum + day.m
 const weekHours = computed(() => (weekTotal.value / 60).toFixed(weekTotal.value % 60 ? 1 : 0))
 const weekMax = computed(() => Math.max(60, ...weekDays.value.map((day) => day.min)))
 function barHeight(min) {
-  if (!min) return '4px'
+  if (!min) return '0px'
   return `${Math.max(10, Math.round((min / weekMax.value) * 82))}px`
 }
 const bestDay = computed(() => Math.max(0, ...weekDays.value.map((day) => day.min)))
@@ -161,8 +161,8 @@ onMounted(() => timer.load?.().catch(() => {}))
         <article class="card rhythm-card">
           <div class="rhythm-head">
             <div>
-              <p class="card-kicker">WEEKLY RHYTHM</p>
-              <h2>本周专注</h2>
+
+              <h2>近 7 天专注</h2>
             </div>
             <div class="rhythm-total">
               <strong>{{ weekHours }}</strong><span>小时</span>
@@ -417,12 +417,12 @@ onMounted(() => timer.load?.().catch(() => {}))
 .bar-track span {
   width: 100%;
   border-radius: 8px 8px 6px 6px;
-  background: linear-gradient(180deg, #818cf8, #4f46e5);
+  background: linear-gradient(180deg, #4b9eac, #146575);
   box-shadow: 0 5px 12px rgba(79, 70, 229, 0.16);
   transition: height 0.3s;
 }
 .bar-day.today .bar-track span {
-  background: linear-gradient(180deg, #c4b5fd, #6366f1);
+  background: linear-gradient(180deg, #91bbf4, var(--primary));
 }
 .bar-day em {
   font-style: normal;

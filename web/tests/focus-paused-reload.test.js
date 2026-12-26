@@ -67,7 +67,7 @@ it('暂停后重载可继续原专注，保存时扣除暂停且仅写一次', a
   await wrapper.get('.more-toggle').trigger('click')
   const stopwatch = wrapper
     .findAll('.mode-btn')
-    .find((button) => button.text().includes('心流正向'))
+    .find((button) => button.text().includes('正计时'))
   expect(stopwatch).toBeDefined()
   await stopwatch.trigger('click')
   await wrapper.get('#learning-content').setValue('继续推导积分题')

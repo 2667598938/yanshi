@@ -1122,3 +1122,20 @@ textarea.input {
 .ub-studio .upload-hint {
   line-height: 1.65;
 }
+
+.school-picker { display: none; }
+.form-card .switch-row { margin-block: 12px; }
+@media (max-width: 959px) {
+  .school-rail-wrap .school-rail { display: none; }
+  .school-picker {
+    display: block;
+    min-height: 44px;
+    width: 100%;
+    min-width: 0;
+    padding-inline: 12px;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+  }
+}

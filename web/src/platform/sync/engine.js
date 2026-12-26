@@ -451,7 +451,7 @@ let accountSwitches = 0
 let syncCompletion = Promise.resolve()
 
 // 首次同步先把云端记录落到本地，再决定哪些本机记录需要入队。
-// 新设备会本地预置 8 个固定 ID 的默认科目；若先推送，它们的
+// 新设备会本地预置固定 ID 的默认科目；若先推送，它们的
 // expectedRevision=0 会与云端已有 revision 冲突，产生一串假冲突。
 async function ensureBootstrapped() {
   if (await db.syncMeta.get('bootstrapDone')) return { ready: true, pulled: false }

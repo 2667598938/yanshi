@@ -26,6 +26,7 @@ import { useTasksStore } from '../stores/tasks'
 import { useMistakesStore } from '../stores/mistakes'
 import { useAppearanceStore } from '../../operations/stores/appearance'
 import { useClockStore } from '../../../shared/stores/clock'
+import { weakChapters } from '../utils/weeklyPlan'
 import { activityBreakdown } from '../utils/activityBreakdown'
 import { ACTIVITY_MAP } from '../data/subjects'
 import { fmtMinutes, todayKey, addDaysKey, diffDayKeys, mdLabel } from '../../../shared/utils/date'
@@ -102,6 +103,7 @@ const weekRate = computed(() => goalCompletionPercent(weekMin.value, weekGoal.va
 const weekGoalFill = computed(() => Math.min(100, weekRate.value))
 const weekTaskRate = computed(() => tasks.rangeRate(thisMonday.value, today.value))
 const weekMistakes = computed(() => mistakes.countByDateRange(thisMonday.value, today.value))
+const priorities = computed(() => weakChapters(mistakes.list, clock.now).slice(0, 3))
 const masteredMistakes = computed(() => mistakes.list.filter((mistake) => mistake.mastered).length)
 const lastSevenDays = computed(() =>
   dailySeries(rows.value, addDaysKey(today.value, -6), today.value),
@@ -300,8 +302,8 @@ function exportCsv() {
   <div>
     <div class="nav">
       <div>
-        <div class="nav-title">数据仪表盘</div>
-        <div class="nav-sub">时长 + 任务 + 错题一起看，拒绝假努力</div>
+        <div class="nav-title">学习统计</div>
+        <div class="nav-sub">核对学习时间、任务进度与复习情况</div>
       </div>
     </div>
 
@@ -419,20 +421,28 @@ function exportCsv() {
         <router-link to="/tasks" class="tri-card">
           <ListChecks :size="17" class="tri-ic t2" />
           <div class="tri-num tnum">{{ weekTaskRate === null ? '—' : weekTaskRate + '%' }}</div>
-          <div class="tri-cap">任务完成</div>
+          <div class="tri-cap">本周任务完成率</div>
         </router-link>
         <router-link to="/mistakes" class="tri-card">
           <NotebookPen :size="17" class="tri-ic t3" />
           <div class="tri-num tnum">{{ masteredMistakes }} / {{ mistakes.list.length }}</div>
-          <div class="tri-cap">错题已掌握 · 总数</div>
+          <div class="tri-cap">完成周期 / 总数</div>
           <div v-if="weekMistakes" class="tri-cap">本周新增 {{ weekMistakes }} 道</div>
         </router-link>
       </div>
+      <section v-if="priorities.length" class="card review-priorities">
+        <h2 class="card-title">优先复习</h2>
+        <div v-for="point in priorities" :key="point.key" class="review-point">
+          <strong>{{ subjects.byId[point.subjectId]?.name || '未分类' }} · {{ point.name }}</strong>
+          <span>{{ point.count }} 道未完成 · {{ point.due }} 道到期<span v-if="point.failed"> · {{ point.failed }} 道上次未记住</span></span>
+        </div>
+        <router-link to="/mistakes">去错题本 <ChevronRight :size="16" /></router-link>
+      </section>
       <!-- 空态 -->
       <div v-if="isEmpty" class="card empty-block">
         <TimerIcon :size="40" :stroke-width="1.5" class="empty-ic" />
         <div class="empty-title">还没有专注记录</div>
-        <div class="sub">开始第一次专注，数据会在这里慢慢长成森林。</div>
+        <div class="sub">完成一次专注后，这里会显示时长和科目分布。</div>
         <button class="btn btn-tomato btn-sm mt12" @click="router.push('/focus')">
           <Play :size="15" />去专注
         </button>
@@ -463,7 +473,7 @@ function exportCsv() {
           </div>
         </div>
         <p class="ov-note">
-          连续天数只计已完成（done）的专注，断 1 天归零；本周日均 = 本周时长 ÷ 本周一到今天的天数。
+          连续天数按完成专注的日期计算。本周日均从周一算到今天。
         </p>
 
         <!-- 本周目标 -->
