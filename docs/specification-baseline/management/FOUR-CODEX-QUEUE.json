@@ -10,18 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "4C-GOV-001",
-    "scope": "保存真实远端候选及运行证据，维护中央队列",
-    "workspace": "/workspace/yanshi-governance",
-    "target_branch": "docs/single-agent-cutover-20261207",
-    "spec_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "code_base_ref": "591ad256a69d0e30e276ba58f1b125934fd6bc49",
-    "current_action": "回读 #168 和 #169 的候选、CI 与独立审查，保留与 #167 的组合验证。",
-    "next_task_id": "4C-COLLAB-AI-008",
-    "next_action": "先核实 DEPLOY_ENABLED 或生产发布前置条件，再接续已独立复验的 #130 集成。",
-    "identity_source_pr": 32,
-    "identity_source_sha": "70a64119dbf37a047831b2db5c02a12313c6acc6",
-    "current_pr": 144
+    "workspace": "/workspace/yanshi",
+    "target_branch": "refactor/yanshi-modules-20261226",
+    "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+    "code_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+    "scope": "入口、文档及快照归档，前后端业务模块与回归，构建及部署路径。保留生产数据、迁移历史和独立验收。",
+    "task_id": "REPO-MODULES-20261226",
+    "current_action": "按 Owner 本次整理指令实施，逐批验证与提交。",
+    "next_action": "提交 PR，独立审查与生产发布另行登记。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4284,8 +4280,12 @@
         "web/src/views/RetestView.vue",
         "web/tests/review-v3.test.js"
       ],
-      "source_evidence": ["https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453"],
-      "external_gates": ["候选 SHA 的 CI、独立复审与父 PR #165 集成。"]
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/166#issuecomment-7499461453"
+      ],
+      "external_gates": [
+        "候选 SHA 的 CI、独立复审与父 PR #165 集成。"
+      ]
     },
     {
       "id": "4C-LEARN-039",
@@ -4309,8 +4309,12 @@
         "web/tests/stats-subject-share.test.js"
       ],
       "approval_basis": "https://github.com/2667598938/yanshi/pull/124#issuecomment-7468503874",
-      "source_evidence": ["https://github.com/2667598938/yanshi/pull/167"],
-      "external_gates": ["当前候选 CI 及独立复审。"]
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/167"
+      ],
+      "external_gates": [
+        "当前候选 CI 及独立复审。"
+      ]
     },
     {
       "id": "OWN-D12",
@@ -4337,8 +4341,12 @@
         "web/build/offline.js",
         "web/tests/offline-pages.test.js"
       ],
-      "source_evidence": ["https://github.com/2667598938/yanshi/actions/runs/47881009907"],
-      "external_gates": ["独立审查；生产版本端点未返回有效版本，与主机 SHA、digest 及恢复证据待核。"]
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/actions/runs/47881009907"
+      ],
+      "external_gates": [
+        "独立审查；生产版本端点未返回有效版本，与主机 SHA、digest 及恢复证据待核。"
+      ]
     },
     {
       "id": "4C-COLLAB-AI-008",
@@ -4361,8 +4369,12 @@
         "web/src/views/RoomView.vue",
         "web/tests/room-lifecycle.test.js"
       ],
-      "source_evidence": ["https://github.com/2667598938/yanshi/pull/130#issuecomment-7488390505"],
-      "external_gates": ["main CI 成功可触发发布流程。读取 DEPLOY_ENABLED 返回 403，部署安全条件待核。"]
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/130#issuecomment-7488390505"
+      ],
+      "external_gates": [
+        "main CI 成功可触发发布流程。读取 DEPLOY_ENABLED 返回 403，部署安全条件待核。"
+      ]
     },
     {
       "id": "STAT-D03",
@@ -4385,8 +4397,12 @@
         "web/src/views/StatsView.vue",
         "web/tests/stats-csv-classification.test.js"
       ],
-      "source_evidence": ["https://github.com/2667598938/yanshi/pull/168"],
-      "external_gates": ["同提交 CI 和独立审查。与 #167 集成时保留筛选后的 selRows 和 #167 的分类计算。"]
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/168"
+      ],
+      "external_gates": [
+        "同提交 CI 和独立审查。与 #167 集成时保留筛选后的 selRows 和 #167 的分类计算。"
+      ]
     },
     {
       "id": "STAT-D10",
@@ -4405,9 +4421,53 @@
       "workspace": "/workspace/yanshi-stats-csv-formula",
       "pr": 169,
       "depends_on": [],
-      "write_paths": ["web/src/utils/csv.js", "web/tests/csv.test.js"],
-      "source_evidence": ["https://github.com/2667598938/yanshi/pull/169"],
-      "external_gates": ["同提交 CI 和独立审查。"]
+      "write_paths": [
+        "web/src/utils/csv.js",
+        "web/tests/csv.test.js"
+      ],
+      "source_evidence": [
+        "https://github.com/2667598938/yanshi/pull/169"
+      ],
+      "external_gates": [
+        "同提交 CI 和独立审查。"
+      ]
+    },
+    {
+      "workspace": "/workspace/yanshi",
+      "target_branch": "refactor/yanshi-modules-20261226",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "scope": "入口、文档及快照归档，前后端业务模块与回归，构建及部署路径。保留生产数据、迁移历史和独立验收。",
+      "id": "REPO-MODULES-20261226",
+      "title": "研时仓库重整",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "working",
+      "dev_status": "working",
+      "audit_status": "pending",
+      "pr": null,
+      "base_branch": "main",
+      "depends_on": [],
+      "candidate_sha": null,
+      "reviewed_sha": null,
+      "write_paths": [
+        "README.md",
+        "AGENTS.md",
+        "CONTRIBUTING.md",
+        "docs/",
+        "tools/",
+        "web/",
+        "server/",
+        "deploy/",
+        ".github/",
+        ".gitignore"
+      ],
+      "acceptance": [
+        "主线行为与接口兼容",
+        "前后端测试及构建",
+        "历史证据可按固定提交检索"
+      ],
+      "next_action": "独立检查候选与 CI"
     }
   ],
   "required_workflows_by_pr": {

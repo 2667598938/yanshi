@@ -1,6 +1,10 @@
 # 豆包下一任务领取合同（C2）
 
-## 当前领取顺序（2026-12-08 对账）
+## 当前任务
+
+Owner 已要求按重整方案清理仓库。执行范围与分支见[中央队列](FOUR-CODEX-QUEUE.json)的 `single_writer`，按[交接记录](HANDOFF-REGISTER.json)和远端 PR 恢复。以下历史队列不用于派发新工作。#27 的独立审计和生产发布状态单独核实。
+
+## 历史领取顺序（2026-12-08 对账）
 
 2026-12-08 对账结果：R1-01A 身份集成分支的 PR #32 已于 2026-12-08 合入 main（批次 PR #174），开发侧 D-A1–D-A5 的 Issue #22–#26 已关闭；当前没有已授权且无阻断的实施切片可直接领取。
 
@@ -31,4 +35,4 @@
 返回格式：task_id, spec_ref, code_base_ref, local_commit/diff, test_results, evidence_paths_sha256, blockers, next_task_id, next_task_eligibility, next_task_reason。明确 pass/fail/blocked/not_run；独立审计由 ChatGPT 根据证据完成。两 AI 不具备默认直接通信或后台自动执行，须由 Owner 触发工作并交接尚未共享的证据。
 
 ## 已批准第二轮审计补充
-A1 tests=[]不得视作验收通过，按原worklist提供字段差异、FK、真实隔离迁移及回滚证据；A5执行全48项。分别记录local_status和audit_status，不能自行签署独立审计；同类失败既有授权内最多3次自动修复，超过上限报告阻断。参见[原始持续开发交接](../review-archives/R-HIST-round2/DOUBAO-CONTINUE.md)。原权限和依赖不变。
+A1 tests=[]不得视作验收通过，按原worklist提供字段差异、FK、真实隔离迁移及回滚证据；A5执行全48项。分别记录local_status和audit_status，不能自行签署独立审计；同类失败既有授权内最多3次自动修复，超过上限报告阻断。参见[原始持续开发交接](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/R-HIST-round2/DOUBAO-CONTINUE.md)。原权限和依赖不变。

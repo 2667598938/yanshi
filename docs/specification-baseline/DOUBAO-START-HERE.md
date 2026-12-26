@@ -4,13 +4,13 @@
 
 > **2026-12-06 四人开发入口。** 当前分工和派单见[协作手册](management/FOUR-CODEX.md)。下文记录原 C2 流程。实施与远端操作的权限按[C2.2 授权台账](management/AUTHORIZATION-LEDGER.json)执行，具体任务仍须核验正式合同、技术依赖和验收证据。
 
-先读 [统一工程规范总索引](ENGINEERING-INDEX.md) 与 [当前入库状态](review-archives/unified-inventory-20261202/import-status.json)。同时阅读 [三方协作协议 C2](COLLABORATION-PROTOCOL.md)。本入口不是新实施授权。不要将旧版 README 的运行命令当作重建指令。
+先读 [统一工程规范总索引](ENGINEERING-INDEX.md) 与 [当前入库状态](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/unified-inventory-20261202/import-status.json)。同时阅读 [三方协作协议 C2](COLLABORATION-PROTOCOL.md)。本入口不是新实施授权。不要将旧版 README 的运行命令当作重建指令。
 
 ## 已归档原件（完整核验状态见入库记录）
 - [A 准入包与原始 ZIP](review-archives/R1-01A-admission/)
 - [A 开发交接包与原始 ZIP](review-archives/R1-01A-handoff/)
 - [B 研究包与原始 ZIP](review-archives/R1-01B/)
-- [R1-01A 原始开发指令](review-archives/R1-01A-handoff/DOUBAO-开发总指令.md)
+- [R1-01A 原始开发指令](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/R1-01A-handoff/DOUBAO-%E5%BC%80%E5%8F%91%E6%80%BB%E6%8C%87%E4%BB%A4.md)
 - [B 研究候选](review-archives/R1-01A-handoff/contracts/R1-01B-research.candidate.json)
 - [R1-02 原始准备](review-archives/R1-01A-handoff/contracts/R1-02-preparation.json)
 - [R1-02 深化准备](review-archives/R1-01B/contracts/R1-02-preparation.refined.json)
@@ -25,4 +25,4 @@
 [下一任务领取合同](management/NEXT-TASK.md)：每次开工、恢复或完成切片后重新读取任务池；只领取已授权且依赖满足的任务。A5 后未获 B 实施授权即停在边界。
 
 ## R-HIST 第二轮交接（Owner 已批准，不新增权限）
-[原始持续开发交接](review-archives/R-HIST-round2/DOUBAO-CONTINUE.md) 和 [独立审计](review-archives/R-HIST-round2/INDEPENDENT-AUDIT.md)。A1 tests=[]不是免验：必交字段差异、FK、空库真实迁移/回滚及隔离证据；A2–A5按原测试合同，A5全48项。区分本地测试与独立审计；同类失败在既有授权内最多3次自动修复，超过上限报告阻断。继续首个已授权且硬依赖满足的A任务，不等待无关审计；禁止B阶段实施、自动远端写入、合并及部署。HIST仍未关闭，不影响既有A本地隔离例外。
+[原始持续开发交接](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/R-HIST-round2/DOUBAO-CONTINUE.md) 和 [独立审计](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/R-HIST-round2/INDEPENDENT-AUDIT.md)。A1 tests=[]不是免验：必交字段差异、FK、空库真实迁移/回滚及隔离证据；A2–A5按原测试合同，A5全48项。区分本地测试与独立审计；同类失败在既有授权内最多3次自动修复，超过上限报告阻断。继续首个已授权且硬依赖满足的A任务，不等待无关审计；禁止B阶段实施、自动远端写入、合并及部署。HIST仍未关闭，不影响既有A本地隔离例外。

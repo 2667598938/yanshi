@@ -27,7 +27,7 @@
 主规范在 main；隔离底座在 rebuild/r1-00-foundation。读取 main 的规范不能把 main 当成隔离代码父基线；分别取固定版本，不盲目 merge/cherry-pick。缺文件、摘要不一致、父基线漂移或权限不明即停止受影响任务，列出精确路径、期望/实际 SHA、错误，不使用旧版自行补齐。
 
 ## 4. 豆包开工与返回
-开工前实际读取 [唯一开发入口](DOUBAO-START-HERE.md)、[总索引](ENGINEERING-INDEX.md)、[入库核验](review-archives/unified-inventory-20261202/import-status.json)，验证所需文件和原始 ZIP；提供 repo、规范提交、代码父提交、工作树、路径白名单、缺失项与摘要核验结果。候选物理字段按原合同先审查，冲突上报。禁止生产数据、真实用户/邮件、部署、旧业务修改。
+开工前实际读取 [唯一开发入口](DOUBAO-START-HERE.md)、[总索引](ENGINEERING-INDEX.md)、[入库核验](https://github.com/2667598938/yanshi/blob/89aee4c75d0fcfc61aec987359e27d28b3112d67/docs/specification-baseline/review-archives/unified-inventory-20261202/import-status.json)，验证所需文件和原始 ZIP；提供 repo、规范提交、代码父提交、工作树、路径白名单、缺失项与摘要核验结果。候选物理字段按原合同先审查，冲突上报。禁止生产数据、真实用户/邮件、部署、旧业务修改。
 阶段返回：实际本地提交或 diff（不假造 Git SHA）、文件清单、需求/验收 ID 对应、DDL 与迁移日志、API 与 UI 实现、命令/环境/退出码/真实输出、证据路径和 SHA-256、pass/fail/blocked/not_run、未解决问题和风险。无远端写入授权时用安全去敏的补丁和证据包交接给 Owner，不称已推送。必要时 Owner 转交附件一次；不得为规避权限自动建立远端分支。获批准后将证据、代码及审计整改记录放在明确批准的远端分支，由研究审计方回读；不以静态检查替代运行测试，不以 SQLite 代替规定的 PostgreSQL 并发测试。
 
 ## 5. 审计与授权

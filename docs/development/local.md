@@ -1,0 +1,69 @@
+# 本地环境
+
+## 快速开始
+
+### 前置要求
+
+- Python **3.12**
+- Node.js **22.12+**（CI 使用 22 系列）
+- Git
+
+### 1. 启动后端
+
+```powershell
+cd server
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install --require-hashes -r requirements.lock
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+python -m alembic upgrade head
+python -m app.seed
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+macOS / Linux 把激活命令换成 `source .venv/bin/activate`，复制换成 `cp -n .env.example .env`。
+
+- 接口文档：http://127.0.0.1:8000/docs
+- 管理员账号取自 `.env` 的 `ADMIN_EMAIL` / `ADMIN_PASSWORD`；`ADMIN_PASSWORD` 留空时首次 seed 会随机生成并只打印一次，请在该次输出中查看
+- 开发模式验证码不会发邮件，而是打印到后端控制台并落到 `server/data/mail/`
+
+Windows 也可以用 `server\init-db.bat`（迁移 + seed）和 `server\start-dev.bat`（启动）。
+
+### 2. 启动前端
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+打开 http://localhost:27341 。开发环境下 `/api` 会由 Vite 代理到 `http://127.0.0.1:8000`，无需额外配置跨域。
+
+## 配置说明（server/.env）
+
+`.env` 已被统一忽略，仓库只保留 `.env.example`。常用项：
+
+| 变量 | 说明 |
+|---|---|
+| `ENVIRONMENT` | `development` / `test` / `production` |
+| `DATABASE_URL` | 当前已验收 SQLite 单机单 worker；MySQL 需另配驱动、迁移与并发验收 |
+| `JWT_SECRET` | 生产必须填写随机长串；开发留空自动生成 `data/jwt.key` |
+| `AUTH_PASSWORD_ONLY` / `AUTH_CHANNELS` | 默认 false + `email`：开放 QQ 邮箱验证码/密码/注册；true 仅作应急回退。其他渠道需凭证齐全并显式加入 |
+| `AUTH_EMAIL_DOMAINS` | 邮箱验证码允许的域名，默认 `qq.com`；留空表示不限制 |
+| `REGISTRATION_OPEN` / `ACCOUNT_MAX_USERS` | 首次初始化默认开放 QQ 邮箱注册；已有库注册开关由后台管理，生产还要求 SMTP 可用 |
+| `FEATURES` | 后端功能和房间类型开关，视频/云端类型默认关闭 |
+| `SMS_*` | 腾讯云验证码短信；生产必须真实配置后才能启用phone渠道 |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | 初始管理员，仅在首次 seed 时生效 |
+| `MAIL_CONSOLE` / `SMTP_*` | 开发打印验证码；生产配置 QQ 邮箱 SMTP |
+| `IMAGE_STORAGE` / `QINIU_*` | `local` 或 `qiniu`（七牛 Kodo） |
+| `VOLC_*`（旧配置） | 已停用，不参与AI调用；每个用户必须配置本人Key |
+| `AI_KEY_ENC_SECRET` | VIP 自填 Key 的 AES-256-GCM 主密钥；留空回退 JWT_SECRET 派生 |
+| `AI_DAILY_LIMIT` | 每日请求预算；生产支持任意公网 HTTPS AI 服务商，自动拒绝本机/内网地址 |
+| `AI_VISION_ENABLED` | 图片站点开关；固定拒绝通用工具和搜索调用 |
+
+## 常见问题
+
+- **端口被占用**：前端固定 `27341`（`strictPort`），后端默认 `8000`；先停止旧进程再启动。
+- **时间显示偏差**：后端统一存 UTC，学习统计归日统一按 UTC+8；不要直接截取UTC字符串或用设备时区改变业务日期。
+- **管理员密码忘了**：`ADMIN_PASSWORD` 只在首次 seed 生效；可在数据库重置密码哈希，或用后台其他管理员账号重置。
+- **离线数据不同步**：确认已登录；同步队列在 IndexedDB 的 `outbox` 表，可在「我的 → 立即同步」手动触发。
