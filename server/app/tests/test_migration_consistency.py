@@ -156,3 +156,47 @@ def test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_con
         assert db.execute(text("PRAGMA foreign_key_check")).all() == []
     command.check(config)
     engine.dispose()
+
+
+def test_paper_history_survives_upgrade_and_protects_feedback(tmp_path, monkeypatch):
+    import pytest
+
+    server = Path(__file__).resolve().parents[2]
+    url = "sqlite:///" + (tmp_path / "papers.sqlite").as_posix()
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(server / "alembic.ini"))
+    config.set_main_option("script_location", str(server / "alembic"))
+    command.upgrade(config, "adc0e2b6d419")
+    engine, _ = make_database(url)
+    try:
+        with engine.begin() as db:
+            db.execute(
+                text(
+                    "INSERT INTO users(id,email,password_hash,nickname,role,status,created_at) "
+                    "VALUES(1,'old@test.invalid','unused','old','member','active',CURRENT_TIMESTAMP)"
+                )
+            )
+            db.execute(
+                text(
+                    "INSERT INTO v3_paper_scores(user_id,subject,year,score,attempt,created_at) "
+                    "VALUES(1,'数学',2024,120.5,1,CURRENT_TIMESTAMP)"
+                )
+            )
+        command.upgrade(config, "head")
+        with engine.begin() as db:
+            assert db.execute(
+                text("SELECT score,total_score,weak_point FROM v3_paper_scores")
+            ).one() == (120.5, None, None)
+        command.downgrade(config, "adc0e2b6d419")
+        command.upgrade(config, "head")
+        with engine.begin() as db:
+            db.execute(text("UPDATE v3_paper_scores SET weak_point='极限'"))
+        with pytest.raises(RuntimeError, match="Paper feedback exists"):
+            command.downgrade(config, "adc0e2b6d419")
+        with engine.connect() as db:
+            assert db.execute(text("SELECT score,weak_point FROM v3_paper_scores")).one() == (
+                120.5,
+                "极限",
+            )
+    finally:
+        engine.dispose()

@@ -6,6 +6,13 @@
     </header>
 
     <section v-if="historyStatus === 'ready'" class="glass-card">
+      <label class="compare-filter"
+        >按科目查看
+        <select v-model="subject" aria-label="二刷科目">
+          <option value="">全部科目</option>
+          <option v-for="name in subjectNames" :key="name">{{ name }}</option>
+        </select>
+      </label>
       <div class="summary-row">
         <div class="summary-item">
           <span class="summary-label">已有一刷</span>
@@ -18,13 +25,15 @@
         <div class="summary-item">
           <span class="summary-label">二刷平均变化</span>
           <strong>{{
-            avgDelta === null
-              ? '暂无对比'
-              : (avgDelta >= 0 ? '+' : '') + avgDelta.toFixed(1) + ' 分'
+            !comparable
+              ? '按科目查看'
+              : avgDelta === null
+                ? '暂无对比'
+                : (avgDelta >= 0 ? '+' : '') + avgDelta.toFixed(1) + ' 分'
           }}</strong>
         </div>
       </div>
-      <p class="hint">平均变化只按同时有一刷、二刷分数的套卷算。</p>
+      <p class="hint">仅对同一科目、相同满分口径的配对成绩计算平均变化。</p>
     </section>
 
     <section class="glass-card">
@@ -48,12 +57,13 @@
                 >二刷 <strong>{{ fmtScore(g.second.score) }} 分</strong></span
               >
               <span v-else class="todo">二刷未记</span>
-              <span v-if="g.second" class="delta" :class="deltaClass(g.delta)">
+              <span v-if="g.second && g.delta === null">满分口径不同，暂不比较</span>
+              <span v-else-if="g.second" class="delta" :class="deltaClass(g.delta)">
                 {{ g.delta >= 0 ? '▲ +' : '▼ ' }}{{ g.delta.toFixed(1) }} 分
               </span>
             </div>
           </div>
-          <div v-if="g.second" class="ub-compare" aria-label="同一套卷两次分数对比">
+          <div v-if="g.delta !== null" class="ub-compare" aria-label="同一套卷两次分数对比">
             <div>
               <span>一刷</span
               ><i
@@ -90,7 +100,7 @@
                   v-model.number="retestScore"
                   type="number"
                   min="0"
-                  max="1000"
+                  :max="g.first.total_score || 1000"
                   step="0.5"
                   class="score-input"
                   placeholder="二刷分数"
@@ -98,7 +108,7 @@
                 />
                 <button
                   class="btn-primary"
-                  :disabled="retestScore === null || retestScore === '' || busy"
+                  :disabled="!validScore(g) || busy"
                   @click="saveRetest(g)"
                 >
                   保存二刷
@@ -121,6 +131,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { http } from '../../../platform/http/client'
+import { sameScale } from '../utils/paperAnalysis'
 import { loadPaperScores } from '../api/paperScores'
 import { askConfirm } from '../../../shared/composables/useConfirm'
 import { useToast } from '../../../shared/composables/useToast'
@@ -138,6 +149,8 @@ onBeforeUnmount(() => {
 })
 const retestScore = ref(null)
 
+const subject = ref('')
+const subjectNames = computed(() => [...new Set(records.value.map((row) => row.subject))])
 const groups = computed(() => {
   const map = new Map()
   for (const r of records.value) {
@@ -149,12 +162,23 @@ const groups = computed(() => {
     if (r.attempt === 2) g.second = r
   }
   return [...map.values()]
-    .filter((g) => g.first)
+    .filter((g) => g.first && (!subject.value || g.subject === subject.value))
     .sort((a, b) => b.year - a.year || a.subject.localeCompare(b.subject))
-    .map((g) => ({ ...g, delta: g.second ? Number(g.second.score) - Number(g.first.score) : null }))
+    .map((g) => ({
+      ...g,
+      delta:
+        g.second && sameScale([g.first, g.second])
+          ? Number(g.second.score) - Number(g.first.score)
+          : null,
+    }))
 })
 const doneCount = computed(() => groups.value.filter((g) => g.second).length)
+const comparable = computed(() => {
+  const pairs = groups.value.filter((g) => g.delta !== null)
+  return new Set(pairs.map((g) => g.subject)).size <= 1 && sameScale(pairs.map((g) => g.first))
+})
 const avgDelta = computed(() => {
+  if (!comparable.value) return null
   const deltas = groups.value.filter((g) => g.delta !== null).map((g) => g.delta)
   if (!deltas.length) return null
   return deltas.reduce((s, d) => s + d, 0) / deltas.length
@@ -176,14 +200,16 @@ function startRetest(g) {
   error.value = ''
 }
 
-async function saveRetest(g) {
-  if (
-    retestScore.value === null ||
-    retestScore.value === '' ||
-    busy.value ||
-    historyStatus.value !== 'ready'
+function validScore(g) {
+  return (
+    Number.isFinite(retestScore.value) &&
+    retestScore.value >= 0 &&
+    retestScore.value <= (g.first.total_score || 1000)
   )
-    return
+}
+
+async function saveRetest(g) {
+  if (!validScore(g) || busy.value || historyStatus.value !== 'ready') return
   busy.value = true
   error.value = ''
   try {
@@ -192,7 +218,9 @@ async function saveRetest(g) {
       subject: g.subject,
       score: Number(retestScore.value),
       attempt: 2,
+      ...(g.first.total_score ? { total_score: g.first.total_score } : {}),
     })
+    if (!viewActive) return
     records.value.push(row)
     editingKey.value = null
     retestScore.value = null
@@ -208,8 +236,16 @@ async function removeRetest(g) {
   if (busy.value || historyStatus.value !== 'ready') return
   busy.value = true
   try {
-    if (!(await askConfirm(`删除 ${g.year} 年「${g.subject}」的第 ${2} 次得分？删除后需要重新录入。`,{danger:true,confirmLabel:'删除得分'})) || !viewActive) return
+    if (
+      !(await askConfirm(
+        `删除 ${g.year} 年「${g.subject}」的第 ${2} 次得分？删除后需要重新录入。`,
+        { danger: true, confirmLabel: '删除得分' },
+      )) ||
+      !viewActive
+    )
+      return
     await http.del(`/v3/paper-scores/${g.second.id}`)
+    if (!viewActive) return
     records.value = records.value.filter((r) => r.id !== g.second.id)
     toast('二刷已删除，可重新记录')
   } catch (e) {
@@ -235,6 +271,24 @@ onMounted(load)
 </script>
 
 <style scoped>
+.compare-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.compare-filter select {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  max-width: 100%;
+}
+.retest-title {
+  overflow-wrap: anywhere;
+}
+
 .page {
   max-width: 860px;
   margin: 0 auto;

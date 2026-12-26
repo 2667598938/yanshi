@@ -525,3 +525,36 @@ def test_rollover_only_confirmed_open_tasks_on_same_day(client):
     assert client.post(path, headers=me, json=payload).json()["data"]["task_ids"] == ["confirmed"]
     assert client.post(path, headers=me, json=payload).json()["data"]["moved"] == 0
     assert client.post(path, headers=me).json()["data"]["task_ids"] == ["new"]
+
+
+def test_mock_score_scale_feedback_and_isolation(client):
+    me = headers(client)
+    peer = register_friend(client, me, "mock-learner@test.com", "研友")
+    path = f"{BASE}/paper-scores"
+    body = {
+        "subject": "英语一",
+        "year": 2025,
+        "score": 73.5,
+        "total_score": 100,
+        "elapsed_min": 165,
+        "weak_point": "  长难句  ",
+        "error_reason": "method",
+    }
+    for invalid in (
+        {"score": 101},
+        {"total_score": 0},
+        {"elapsed_min": 1441},
+        {"weak_point": " "},
+        {"error_reason": "unknown"},
+        {"score": True},
+    ):
+        assert client.post(path, headers=me, json={**body, **invalid}).status_code == 400
+    saved = client.post(path, headers=me, json=body).json()["data"]
+    assert saved["stars_awarded"] == 0
+    assert saved["weak_point"] == "长难句"
+    assert saved["error_reason"] == "method"
+    assert saved["elapsed_min"] == 165
+    assert saved["total_score"] == 100
+    assert client.get(path, headers=peer).json()["data"] == []
+    assert client.delete(f"{path}/{saved['id']}", headers=peer).status_code == 404
+    assert client.get(path, headers=me).json()["data"][0]["weak_point"] == "长难句"

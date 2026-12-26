@@ -89,7 +89,7 @@ function visualModeFor(session, savedMode) {
   if (session.plannedMin === 5) return 'micro'
   return 'tomato'
 }
-const queryMode = route.query.mode === 'stopwatch' ? 'stopwatch' : 'tomato'
+const queryMode = ['mock', 'stopwatch'].includes(route.query.mode) ? route.query.mode : 'tomato'
 const mode = ref(timer.current ? visualModeFor(timer.current, timer.current.visualMode) : queryMode)
 const hasCustomDuration = computed(() => ['tomato', 'hourglass'].includes(mode.value))
 // 真正传给 timer.start 的模式与时长
@@ -98,7 +98,7 @@ const effectivePlan = computed(() =>
   mode.value === 'micro' ? 5 : mode.value === 'mock' ? 180 : plan.value,
 )
 const subjId = ref(timer.current?.subjectId || String(route.query.subjectId || ''))
-const activity = ref(timer.current?.activityType || '')
+const activity = ref(timer.current?.activityType || (!timer.current && queryMode === 'mock' ? 'practice' : ''))
 // AI 预填：minutes 查询参数（1–240 夹取）优先于默认时长；已有进行中计时一律不动。
 const queryMinutes = Number(route.query.minutes)
 const plan = ref(
@@ -412,6 +412,26 @@ async function finishManually(abandon = false) {
     finishing.value = false
   }
 }
+const completedMock = computed(() => {
+  const last = timer.lastFinished
+  const session = last?.session
+  if (timer.current || !session || !session.actualSec || session.status !== 'done') return null
+  return visualModeFor(session, last.visualMode) === 'mock' ? session : null
+})
+function enterScore() {
+  const session = completedMock.value
+  if (!session) return
+  sheet.value = false
+  pendingReview.value = null
+  timer.reviewedFocusId = session.id
+  const year = /^(\d{4}) 年真题模考$/.exec(session.learningContent || '')?.[1]
+  router.push({
+    path: '/papers',
+    query: { mode: 'mock', subjectId: session.subjectId, paperYear: year,
+      elapsed: String(Math.max(1, Math.round(session.actualSec / 60))) },
+  })
+}
+
 function goMistake() {
   const s = finished.value
   sheet.value = false
@@ -565,6 +585,9 @@ function openCustomPlan() {
       </div>
 
       <section class="focus-configuration" aria-label="专注配置与状态">
+        <button v-if="completedMock && !sheet" class="btn btn-outline btn-block" @click="enterScore">
+          录入本次模考成绩
+        </button>
         <div v-if="linkedTask" class="card task-focus-result">
           <strong>关联任务：{{ linkedTask.title }}</strong>
           <p>
@@ -935,6 +958,9 @@ function openCustomPlan() {
             已达到标准，标记任务完成
           </button>
         </div>
+        <button v-if="completedMock" class="btn btn-primary btn-block" @click="enterScore">
+          录入本次模考成绩
+        </button>
         <button class="btn btn-primary btn-block" @click="goMistake">
           <NotebookPen :size="18" />顺手记一道错题
         </button>

@@ -1,8 +1,8 @@
 <template>
   <div class="page papers-page unbound-r2">
     <header class="page-head">
-      <h1>历年真题套卷</h1>
-      <p class="sub">选择年份和科目，按刷次保存手工得分。</p>
+      <h1>真题与模考</h1>
+      <p class="sub">按年份和刷次记录成绩，复盘每次失分。</p>
     </header>
 
     <section v-if="historyStatus === 'ready' && records.length" class="glass-card">
@@ -25,9 +25,21 @@
         </div>
       </div>
       <p v-if="multipleSubjects" class="hint">选择一门科目查看原始得分的均值和趋势。</p>
+      <p v-else-if="!uniformScale" class="hint">
+        满分口径不同，原始分不合并。可在记录中查看各次得分率。
+      </p>
+      <div v-if="points.length" class="paper-points">
+        <h3>薄弱知识点</h3>
+        <span v-for="point in points.slice(0, 5)" :key="point.key"
+          >{{ point.subject }} · {{ point.name }} × {{ point.count }}</span
+        >
+        <p class="hint">按本次筛选范围内的标记次数排序，可从下方记录收录错题。</p>
+      </div>
     </section>
 
-    <p v-if="historyStatus==='ready' && !records.length" class="empty-paper">暂无记录。先填写一套真题得分，同一年份、同一科目再次练习时，增加刷次即可比较成绩。</p>
+    <p v-if="historyStatus === 'ready' && !records.length" class="empty-paper">
+      暂无记录。先填写一套真题得分，同一年份、同一科目再次练习时，增加刷次即可比较成绩。
+    </p>
     <section v-else class="glass-card">
       <div class="list-head">
         <h2>套卷矩阵</h2>
@@ -125,8 +137,59 @@
             step="1"
           />
         </label>
+        <label class="field"
+          ><span>满分（选填）</span>
+          <input
+            v-model.number="form.total"
+            aria-label="满分"
+            type="number"
+            min="1"
+            max="1000"
+            placeholder="如 150"
+          />
+        </label>
+        <label class="field"
+          ><span>用时（分钟）</span>
+          <input
+            v-model.number="form.elapsed"
+            aria-label="用时"
+            type="number"
+            min="1"
+            max="1440"
+            placeholder="选填"
+          />
+        </label>
+        <label class="field"
+          ><span>薄弱知识点</span>
+          <input
+            v-model.trim="form.point"
+            aria-label="薄弱知识点"
+            maxlength="100"
+            placeholder="如 定积分换元"
+          />
+        </label>
+        <label class="field"
+          ><span>主要错因</span>
+          <select v-model="form.reason" aria-label="主要错因">
+            <option value="">暂不标记</option>
+            <option v-for="reason in MISTAKE_REASONS" :key="reason.id" :value="reason.id">
+              {{ reason.name }}
+            </option>
+          </select>
+        </label>
       </div>
+      <p v-if="!validScale" role="alert" class="error">
+        满分须为 1 至 1000 的整数，得分不能超过满分。
+      </p>
+      <p v-if="!validTime" role="alert" class="error">用时须为 1 至 1440 的整数分钟。</p>
       <div class="form-actions">
+        <button
+          class="btn btn-outline"
+          :disabled="!mockSubject || !validYear || busy"
+          @click="startMock"
+        >
+          去模考 · 180 分钟
+        </button>
         <button
           class="btn-primary"
           :disabled="!canSubmit || busy || historyStatus !== 'ready'"
@@ -135,13 +198,29 @@
           保存得分
         </button>
       </div>
-      <p v-if="error" class="error">{{ error }}</p>
+      <p v-if="!mockSubject" class="hint">选择已启用的科目可进入模考。其他科目可直接录分。</p>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
       <ul v-if="records.length" class="record-list">
         <li v-for="row in sortedRecords" :key="row.id">
           <span
             >{{ row.year }} 年 · {{ row.subject }} · {{ attemptLabel(row.attempt) }} ·
-            {{ fmtScore(row.score) }} 分</span
+            {{ fmtScore(row.score) }} 分
+            <strong v-if="row.total_score">
+              / {{ row.total_score }} · {{ scoreRate(row).toFixed(1) }}%</strong
+            >
+            <small v-if="row.elapsed_min"> · {{ row.elapsed_min }} 分钟</small>
+            <small class="paper-feedback">{{
+              [row.weak_point, REASON_MAP[row.error_reason]?.name].filter(Boolean).join(' · ')
+            }}</small>
+          </span>
+          <button
+            type="button"
+            class="btn btn-outline"
+            :disabled="busy"
+            @click="recordMistake(row)"
           >
+            记错题
+          </button>
           <button class="btn-danger" :disabled="busy" @click="removeScore(row)">删除重记</button>
         </li>
       </ul>
@@ -150,6 +229,7 @@
     <section v-if="historyStatus === 'ready' && records.length" class="glass-card">
       <h2>手工录分趋势{{ filterSubject ? `（${filterSubject}）` : '' }}</h2>
       <p v-if="multipleSubjects" class="empty">选择一门科目查看趋势。</p>
+      <p v-else-if="!uniformScale" class="empty">满分口径不同，暂不绘制原始分趋势。</p>
       <p v-else-if="!trendSeries.length" class="empty">暂无可绘制的趋势数据，先记录得分。</p>
       <svg v-else class="trend" viewBox="0 0 560 220" role="img" aria-label="分数趋势折线图">
         <line x1="40" y1="10" x2="40" y2="190" stroke="#c7d2fe" />
@@ -204,10 +284,17 @@ import { http } from '../../../platform/http/client'
 import { loadPaperScores } from '../api/paperScores'
 import { askConfirm } from '../../../shared/composables/useConfirm'
 import { useToast } from '../../../shared/composables/useToast'
-import { DEFAULT_SUBJECTS } from '../data/subjects'
+import { MISTAKE_REASONS, REASON_MAP } from '../data/subjects'
+import { useSubjectsStore } from '../stores/subjects'
+import { useRouter } from 'vue-router'
+import { pointSummary, sameScale, scoreRate } from '../utils/paperAnalysis'
+import { preparePaperMistake } from '../utils/paperDraft'
 
 const { toast } = useToast()
-const subjectNames = DEFAULT_SUBJECTS.map((s) => s.name)
+const subjects = useSubjectsStore()
+const router = useRouter()
+const subjectNames = computed(() => subjects.active.map((s) => s.name))
+const query = router?.currentRoute.value.query || {}
 
 const records = ref([])
 const historyStatus = ref('loading')
@@ -217,7 +304,48 @@ const filterSubject = ref('')
 const currentYear = new Date().getFullYear()
 const maxAttempt = 2_147_483_647
 const attemptColors = ['#4f46e5', '#059669', '#a16207', '#9d174d', '#0369a1']
-const form = ref({ year: currentYear, subject: '', score: null, attempt: 1 })
+const form = ref({
+  year: currentYear,
+  subject: '',
+  score: null,
+  attempt: 1,
+  total: '',
+  elapsed: '',
+  point: '',
+  reason: '',
+})
+const mockSubject = computed(() => {
+  const matches = subjects.active.filter((s) => s.name === form.value.subject.trim())
+  return matches.length === 1 ? matches[0] : null
+})
+function startMock() {
+  if (!mockSubject.value || !validYear.value) return
+  router.push({
+    path: '/focus',
+    query: {
+      mode: 'mock',
+      subjectId: mockSubject.value.id,
+      paperYear: String(form.value.year),
+      content: form.value.year + ' 年真题模考',
+    },
+  })
+}
+function recordMistake(row) {
+  preparePaperMistake(row)
+  router.push({ path: '/mistake/edit', query: { paper: String(row.id) } })
+}
+function optionalInt(value, max) {
+  return value === '' || (Number.isInteger(value) && value >= 1 && value <= max)
+}
+const validScale = computed(
+  () =>
+    optionalInt(form.value.total, 1000) &&
+    (form.value.total === '' || form.value.score <= form.value.total),
+)
+const validTime = computed(() => optionalInt(form.value.elapsed, 1440))
+const validYear = computed(
+  () => Number.isInteger(form.value.year) && form.value.year >= 1900 && form.value.year <= 2100,
+)
 let viewActive = true
 onBeforeUnmount(() => {
   viewActive = false
@@ -225,9 +353,9 @@ onBeforeUnmount(() => {
 
 const canSubmit = computed(
   () =>
-    Number.isInteger(form.value.year) &&
-    form.value.year >= 1900 &&
-    form.value.year <= 2100 &&
+    validYear.value &&
+    validScale.value &&
+    validTime.value &&
     form.value.subject.trim() &&
     form.value.score !== null &&
     form.value.score !== '' &&
@@ -244,15 +372,23 @@ const filteredRecords = computed(() =>
     : records.value,
 )
 const filterSubjects = computed(() =>
-  [...new Set([...subjectNames, ...records.value.map((row) => row.subject)])].sort(),
+  [...new Set([...subjectNames.value, ...records.value.map((row) => row.subject)])].sort(),
 )
 const multipleSubjects = computed(
   () => new Set(filteredRecords.value.map((row) => row.subject)).size > 1,
 )
 
+const uniformScale = computed(() => sameScale(filteredRecords.value))
+const points = computed(() => pointSummary(filteredRecords.value))
 const matrixYears = computed(() => {
   const years = new Set(filteredRecords.value.map((r) => r.year))
-  if (Number.isInteger(form.value.year) && form.value.year>=1900 && form.value.year<=2100 && form.value.subject.trim()) years.add(form.value.year)
+  if (
+    Number.isInteger(form.value.year) &&
+    form.value.year >= 1900 &&
+    form.value.year <= 2100 &&
+    form.value.subject.trim()
+  )
+    years.add(form.value.year)
   return [...years].sort((a, b) => b - a)
 })
 const matrixSubjects = computed(() => {
@@ -273,11 +409,14 @@ function avgOf(rows) {
 }
 const avgAttempt1 = computed(() => avgOf(filteredRecords.value.filter((r) => r.attempt === 1)))
 const avgAttempt2 = computed(() => avgOf(filteredRecords.value.filter((r) => r.attempt === 2)))
-const distinctPapers = computed(() => new Set(filteredRecords.value.map(r => `${r.year}|${r.subject}`)).size)
+const distinctPapers = computed(
+  () => new Set(filteredRecords.value.map((r) => `${r.year}|${r.subject}`)).size,
+)
 const avgAll = computed(() => avgOf(filteredRecords.value))
 
 function summaryScore(score) {
   if (multipleSubjects.value) return '按科目查看'
+  if (!uniformScale.value) return '满分不同'
   return score === null ? '暂无记录' : `${score.toFixed(1)} 分`
 }
 
@@ -299,7 +438,15 @@ function fmtScore(score) {
 function pickCell(year, subject) {
   form.value.year = year
   form.value.subject = subject
-  const latest = cellScores(year, subject).at(-1)?.attempt ?? 0
+  const last = cellScores(year, subject).at(-1)
+  const latest = last?.attempt ?? 0
+  Object.assign(form.value, {
+    total: last?.total_score ?? '',
+    score: null,
+    elapsed: '',
+    point: '',
+    reason: '',
+  })
   form.value.attempt = Math.min(maxAttempt, latest + 1)
 }
 
@@ -336,7 +483,7 @@ function seriesFor(attempt) {
   }
 }
 const trendSeries = computed(() =>
-  multipleSubjects.value
+  multipleSubjects.value || !uniformScale.value
     ? []
     : [...new Set(filteredRecords.value.map((row) => row.attempt))]
         .sort((a, b) => a - b)
@@ -349,6 +496,15 @@ async function load() {
     const history = await loadPaperScores(() => viewActive)
     if (!history) return
     records.value = history
+    const fromMock = subjects.active.find((s) => s.id === query.subjectId)
+    if (fromMock && query.mode === 'mock') {
+      const year = Number(query.paperYear)
+      pickCell(
+        Number.isInteger(year) && year >= 1900 && year <= 2100 ? year : currentYear,
+        fromMock.name,
+      )
+      if (optionalInt(Number(query.elapsed), 1440)) form.value.elapsed = Number(query.elapsed)
+    }
     historyStatus.value = 'ready'
   } catch {
     if (viewActive) historyStatus.value = 'failed'
@@ -365,10 +521,15 @@ async function saveScore() {
       subject: form.value.subject.trim(),
       score: Number(form.value.score),
       attempt: Number(form.value.attempt),
+      ...(form.value.total ? { total_score: form.value.total } : {}),
+      ...(form.value.elapsed ? { elapsed_min: form.value.elapsed } : {}),
+      ...(form.value.point ? { weak_point: form.value.point } : {}),
+      ...(form.value.reason ? { error_reason: form.value.reason } : {}),
     })
+    if (!viewActive) return
     records.value.push(row)
     if (filterSubject.value) filterSubject.value = row.subject
-    form.value.score = null
+    pickCell(row.year, row.subject)
     toast('得分已记录')
   } catch (e) {
     error.value = e.message || '保存失败'
@@ -381,8 +542,16 @@ async function removeScore(row) {
   if (busy.value || historyStatus.value !== 'ready') return
   busy.value = true
   try {
-    if (!(await askConfirm(`删除 ${row.year} 年「${row.subject}」的第 ${row.attempt} 次得分？删除后需要重新录入。`,{danger:true,confirmLabel:'删除得分'})) || !viewActive) return
+    if (
+      !(await askConfirm(
+        `删除 ${row.year} 年「${row.subject}」的第 ${row.attempt} 次得分？删除后需要重新录入。`,
+        { danger: true, confirmLabel: '删除得分' },
+      )) ||
+      !viewActive
+    )
+      return
     await http.del(`/v3/paper-scores/${row.id}`)
+    if (!viewActive) return
     records.value = records.value.filter((r) => r.id !== row.id)
     toast('已删除，可重新记录')
   } catch (e) {
@@ -540,7 +709,9 @@ onMounted(load)
 }
 .form-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-top: 12px;
 }
 .btn-primary {
@@ -786,5 +957,45 @@ onMounted(load)
 </style>
 
 <style scoped>
-.empty-paper { border-radius:14px; padding:16px; color:#175952; background:#e9f6f3; line-height:1.7; }
+.paper-points {
+  margin-top: 16px;
+}
+.paper-points h3 {
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.paper-points span {
+  display: inline-block;
+  margin: 4px;
+  background: #e9f6f3;
+  color: #175952;
+  padding: 5px 10px;
+  border-radius: 10px;
+}
+.paper-feedback {
+  display: block;
+  color: var(--sub);
+}
+.record-list li {
+  flex-wrap: wrap;
+}
+.record-list li > span {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.record-list,
+.paper-points,
+.glass-card h2 {
+  overflow-wrap: anywhere;
+}
+.field {
+  min-width: 0;
+}
+.empty-paper {
+  border-radius: 14px;
+  padding: 16px;
+  color: #175952;
+  background: #e9f6f3;
+  line-height: 1.7;
+}
 </style>

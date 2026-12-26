@@ -368,3 +368,39 @@ it('二刷工作台无一刷记录时显示真实空态', async () => {
   await mountView(RetestView, [])
   expect(wrapper.text()).toContain('还没有一刷记录')
 })
+
+it('二刷平均变化按科目和满分分别计算，量纲不同不展示虚假进步', async () => {
+  await mountView(RetestView, [
+    ...paperSeed,
+    { id: 21, year: 2024, subject: '政治', score: 65, total_score: 100, attempt: 1 },
+    { id: 22, year: 2024, subject: '政治', score: 70, total_score: 100, attempt: 2 },
+    { id: 23, year: 2023, subject: '政治', score: 67, total_score: 100, attempt: 1 },
+    { id: 24, year: 2023, subject: '政治', score: 128, total_score: 150, attempt: 2 },
+  ])
+  expect(wrapper.get('.summary-row').text()).toContain('按科目查看')
+  expect(wrapper.text()).toContain('满分口径不同')
+  expect(wrapper.text()).not.toContain('+61.0 分')
+})
+
+it('录分限制满分，按同一科目和知识点汇总错因', async () => {
+  const row = { year: 2024, subject: '政治', score: 73, total_score: 100, attempt: 1,
+    elapsed_min: 160, weak_point: '剩余价值', error_reason: 'concept' }
+  await mountView(PapersView, [{ ...row, id: 1 }, { ...row, id: 2, subject:'其他' }])
+  mocks.http.post.mockResolvedValue({ ...row, id: 3, attempt: 2 })
+  const inputs = wrapper.findAll('.form-grid input')
+  await inputs[0].setValue(2024)
+  await inputs[1].setValue('政治')
+  await inputs[2].setValue(101)
+  await inputs[3].setValue(2)
+  await wrapper.get('[aria-label="满分"]').setValue(100)
+  expect(buttonByText('保存得分').element.disabled).toBe(true)
+  await inputs[2].setValue(73)
+  await wrapper.get('[aria-label="用时"]').setValue(160)
+  await wrapper.get('[aria-label="薄弱知识点"]').setValue('剩余价值')
+  await wrapper.get('[aria-label="主要错因"]').setValue('concept')
+  await buttonByText('保存得分').trigger('click')
+  await flushPromises()
+  expect(mocks.http.post).toHaveBeenCalledWith('/v3/paper-scores', { ...row, attempt: 2 })
+  expect(wrapper.text()).toContain('政治 · 剩余价值 × 2')
+  expect(wrapper.text()).toContain('73.0%')
+})

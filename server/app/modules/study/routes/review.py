@@ -1,5 +1,7 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 
 from app.deps import get_current_user, get_db
@@ -85,11 +87,21 @@ def delete_cloze(card_id: int, user=Depends(get_current_user), db=Depends(get_db
 
 
 class PaperInput(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
     year: int = Field(ge=1900, le=2100)
     subject: str = Field(min_length=1, max_length=100)
     score: float = Field(ge=0, le=1000, allow_inf_nan=False)
     attempt: int = Field(default=1, ge=1, le=2147483647)
+    total_score: int | None = Field(default=None, ge=1, le=1000)
+    elapsed_min: int | None = Field(default=None, ge=1, le=1440)
+    weak_point: str | None = Field(default=None, min_length=1, max_length=100)
+    error_reason: Literal["calc", "concept", "review", "method", "careless", "other"] | None = None
+
+    @model_validator(mode="after")
+    def check_scale(self):
+        if self.total_score is not None and self.score > self.total_score:
+            raise ValueError("得分不能超过试卷满分")
+        return self
 
 
 def _paper_payload(row):
@@ -98,6 +110,10 @@ def _paper_payload(row):
         "year": row.year,
         "subject": row.subject,
         "score": row.score,
+        "total_score": row.total_score,
+        "elapsed_min": row.elapsed_min,
+        "weak_point": row.weak_point,
+        "error_reason": row.error_reason,
         "attempt": row.attempt,
         "created_at": iso(row.created_at),
     }
@@ -138,13 +154,7 @@ def create_paper(body: PaperInput, user=Depends(get_current_user), db=Depends(ge
         )
         if dup is not None:
             raise ApiError(409, 40902, "该年份该科目该刷次已有得分，请先删除再记")
-        row = PaperScore(
-            user_id=user.id,
-            year=body.year,
-            subject=body.subject,
-            score=body.score,
-            attempt=body.attempt,
-        )
+        row = PaperScore(user_id=user.id, **body.model_dump())
         db.add(row)
         db.flush()
         db.commit()

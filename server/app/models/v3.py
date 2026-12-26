@@ -53,6 +53,10 @@ class PaperScore(Base):
     year = Column(Integer, nullable=False)
     subject = Column(String(100), nullable=False)
     score = Column(Float, nullable=False)
+    total_score = Column(Integer)
+    elapsed_min = Column(Integer)
+    weak_point = Column(String(100))
+    error_reason = Column(String(16))
     attempt = Column(Integer, nullable=False, default=1, server_default="1")
     created_at = Column(DateTime, nullable=False, default=utcnow)
 

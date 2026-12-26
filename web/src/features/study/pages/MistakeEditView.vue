@@ -11,6 +11,8 @@ import { MISTAKE_REASONS, REVIEW_INTERVALS, intervalLabel } from '../data/subjec
 import { todayKey, mdWeekLabel } from '../../../shared/utils/date'
 import { useToast } from '../../../shared/composables/useToast'
 
+import { takePaperMistake } from '../utils/paperDraft'
+
 const router = useRouter()
 const route = useRoute()
 const mistakes = useMistakesStore()
@@ -88,6 +90,16 @@ onMounted(() => {
       sessionId.value = m.sessionId
     }
   } else {
+    const paper = takePaperMistake(q.paper)
+    if (paper) {
+      isPrefilled.value = true
+      const matched = subjects.active.filter(s => s.name === paper.subject)
+      fSubject.value = matched.length === 1 ? matched[0].id : ''
+      fChapter.value = paper.weak_point || ''
+      fReason.value = paper.error_reason || 'other'
+      tags.value = ['真题', String(paper.year) + '年', '第' + paper.attempt + '次']
+      return
+    }
     const prefillFields = [
       'subjectId',
       'content',
