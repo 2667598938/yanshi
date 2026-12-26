@@ -16,10 +16,10 @@ from app.errors import ApiError
 from app.models import CommerceProduct, User
 from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
-from app.time import utcnow
 from app.modules.commerce.services import coupon
 from app.modules.commerce.services.billing import is_vip
 from app.modules.commerce.services.commerce import payment_mode, product_payload
+from app.time import utcnow
 
 CONTACT_PLACEMENTS = {"vip", "token", "support", "me", "activity", "all"}
 CONTACT_AUDIENCES = {"all", "user", "vip"}
@@ -139,7 +139,7 @@ def create_contact(db, data, actor_id):
     values["active"] = 1 if values.get("active") else 0
     row = OperationContact(**values)
     db.add(row)
-    db.commit()
+    db.flush()
     db.refresh(row)
     return row
 
@@ -159,7 +159,7 @@ def update_contact(db, contact_id, data):
     if changed:
         row.version += 1
         row.updated_at = utcnow()
-    db.commit()
+    db.flush()
     db.refresh(row)
     return row
 
@@ -169,12 +169,16 @@ def set_contact_active(db, contact_id, active):
     row.active = 1 if active else 0
     row.version += 1
     row.updated_at = utcnow()
-    db.commit()
+    db.flush()
     return row
 
 
-def _get_manual_order(db, order_no):
-    row = db.scalar(select(CommerceManualOrder).where(CommerceManualOrder.order_no == order_no))
+def _get_manual_order(db, order_no, *, lock=False):
+    query = select(CommerceManualOrder).where(CommerceManualOrder.order_no == order_no)
+    if lock:
+        _write(db)
+        query = query.with_for_update().execution_options(populate_existing=True)
+    row = db.scalar(query)
     if row is None:
         raise ApiError(404, 40401, "人工订单不存在")
     return row
@@ -244,9 +248,11 @@ def _purchase_limit_ok(db, product, user):
 
 
 def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupon_code=""):
+    _write(db)
     mode = payment_mode(db, settings)
     if mode != "manual":
         raise ApiError(403, 40301, "人工购买当前未开放")
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     existing = db.scalar(
         select(CommerceManualOrder).where(
             CommerceManualOrder.user_id == user.id,
@@ -288,19 +294,19 @@ def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupo
     db.add(row)
     if locked_coupon is not None:
         coupon.lock(db, locked_coupon, row.order_no, coupon.MANUAL_LOCK_MINUTES)
-    db.commit()
+    db.flush()
     db.refresh(row)
     return row
 
 
 def mark_contacted(db, user, order_no):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status == "awaiting_contact":
         order.status = "awaiting_payment"
         order.updated_at = utcnow()
-        db.commit()
+        db.flush()
     elif order.status != "awaiting_payment":
         raise ApiError(409, 40901, "当前状态不能标记待付款")
     return order
@@ -309,7 +315,7 @@ def mark_contacted(db, user, order_no):
 def submit_proof(db, user, order_no, proof_keys, note):
     from app.models import Attachment
 
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status not in {"awaiting_contact", "awaiting_payment"}:
@@ -329,12 +335,12 @@ def submit_proof(db, user, order_no, proof_keys, note):
     order.proof_note = note
     order.status = "awaiting_review"
     order.updated_at = utcnow()
-    db.commit()
+    db.flush()
     return order
 
 
 def cancel_manual_order(db, user, order_no):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
@@ -342,7 +348,7 @@ def cancel_manual_order(db, user, order_no):
     order.status = "cancelled"
     order.cancelled_at = utcnow()
     coupon.release(db, order.order_no)
-    db.commit()
+    db.flush()
     return order
 
 
@@ -388,7 +394,12 @@ def _fulfill_manual(db, order):
         return
     if order.status != "confirmed":
         raise ApiError(409, 40901, "人工订单未确认收款，不能履约")
-    user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
+    user = db.scalar(
+        select(User)
+        .where(User.id == order.user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
     snapshot = order.product_snapshot or {}
@@ -438,11 +449,11 @@ def _fulfill_manual(db, order):
         )
     order.status = "fulfilled"
     order.fulfilled_at = utcnow()
-    db.commit()
+    db.flush()
 
 
 def admin_transition(db, admin, order_no, action, note=""):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if action == "confirm":
         if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
             raise ApiError(409, 40901, "当前状态不能确认收款")
@@ -474,7 +485,7 @@ def admin_transition(db, admin, order_no, action, note=""):
         _refund_manual(db, admin, order, note)
     else:
         raise ApiError(400, 40001, "未知操作")
-    db.commit()
+    db.flush()
     return order
 
 
@@ -483,7 +494,12 @@ def _refund_manual(db, admin, order, note):
         raise ApiError(409, 40901, "只有已履约人工订单可退款")
     if order.source != "manual":
         raise ApiError(409, 40901, "赠送订单不能按营业收入退款")
-    user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
+    user = db.scalar(
+        select(User)
+        .where(User.id == order.user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
     snapshot = order.product_snapshot or {}
@@ -555,6 +571,7 @@ def _refund_manual(db, admin, order, note):
 
 
 def admin_gift(db, admin, user, sku, note="管理员赠送"):
+    _write(db)
     product = _product_for_order(db, sku)
     snapshot = product_payload(product)
     order = CommerceManualOrder(

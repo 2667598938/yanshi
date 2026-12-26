@@ -12,7 +12,11 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from app.modules.commerce.services.payment_adapters import AlipayAdapter, PaymentError, WechatPayAdapter
+from app.modules.commerce.services.payment_adapters import (
+    AlipayAdapter,
+    PaymentError,
+    WechatPayAdapter,
+)
 
 
 def pem_pair():
@@ -334,3 +338,27 @@ def test_alipay_refund_create_and_query_verify_signature():
     queried = adapter.query_refund("RF20261209005", client=query_client)
     assert queried.status == "success"
     assert queried.amount_cents == 1200
+
+
+@pytest.mark.parametrize("amount", [None, 0, "1.5", True])
+def test_wechat_refund_does_not_substitute_requested_amount(amount):
+    _, public = pem_pair()
+    adapter = WechatPayAdapter(wechat_settings(public))
+    response = {
+        "refund_id": "provider-id",
+        "status": "SUCCESS",
+        "out_refund_no": "R1",
+        "amount": {},
+    }
+    if amount is not None:
+        response["amount"]["refund"] = amount
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=response))
+    with httpx.Client(transport=transport) as client, pytest.raises(PaymentError):
+        adapter.create_refund("order", "R1", 1900, 1900, client=client)
+
+
+@pytest.mark.parametrize("amount", [None, "0.00", "NaN", "1.005", "-1.00", True])
+def test_alipay_requires_positive_exact_refund_cents(amount):
+    node = {"trade_no": "trade-1", "refund_fee": amount}
+    with pytest.raises(PaymentError):
+        AlipayAdapter._refund_result(node, "r1", "success", "refund_fee")

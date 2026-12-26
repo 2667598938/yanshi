@@ -265,15 +265,28 @@ class WechatPayAdapter:
             raise
         except (httpx.HTTPError, ValueError) as exc:
             raise PaymentError("微信退款申请网络请求失败") from exc
-        provider_refund_no = str(data.get("refund_id") or "")
-        if not provider_refund_no:
-            raise PaymentError("微信退款申请未返回退款单号")
+        return self._refund_result(data, refund_no)
+
+    def _refund_result(self, data, refund_no):
+        if not isinstance(data, dict) or data.get("out_refund_no") != refund_no:
+            raise PaymentError("微信退款单号不匹配")
+        provider_refund_no = data.get("refund_id")
+        if not isinstance(provider_refund_no, str) or not provider_refund_no.strip():
+            raise PaymentError("微信退款未返回渠道单号")
+        amount = data.get("amount")
+        if (
+            not isinstance(amount, dict)
+            or type(amount.get("refund")) is not int
+            or amount["refund"] <= 0
+            or amount.get("currency", "CNY") != "CNY"
+        ):
+            raise PaymentError("微信退款金额或币种无效")
         return RefundResult(
             "wechat",
             refund_no,
             provider_refund_no,
             self._refund_status(data.get("status")),
-            int((data.get("amount") or {}).get("refund") or amount_cents),
+            amount["refund"],
             data,
         )
 
@@ -294,17 +307,7 @@ class WechatPayAdapter:
             raise
         except (httpx.HTTPError, ValueError) as exc:
             raise PaymentError("微信退款查询网络请求失败") from exc
-        provider_refund_no = str(data.get("refund_id") or "")
-        if not provider_refund_no:
-            raise PaymentError("微信退款查询未返回退款单号")
-        return RefundResult(
-            "wechat",
-            refund_no,
-            provider_refund_no,
-            self._refund_status(data.get("status")),
-            int((data.get("amount") or {}).get("refund") or 0),
-            data,
-        )
+        return self._refund_result(data, refund_no)
 
     def query(self, order_no, client=None):
         if not self.configured():
@@ -495,18 +498,32 @@ class AlipayAdapter:
         node = self._refund_response(text, "alipay_trade_refund_response")
         if str(node.get("code") or "") != "10000":
             raise PaymentError(str(node.get("sub_msg") or node.get("msg") or "支付宝退款失败"))
-        return RefundResult(
-            "alipay",
-            refund_no,
-            str(node.get("trade_no") or refund_no),
-            "success",
-            int(
-                (Decimal(str(node.get("refund_fee") or amount_cents / 100)) * 100).quantize(
-                    Decimal("1")
-                )
-            ),
-            node,
-        )
+        return self._refund_result(node, refund_no, "success", "refund_fee")
+
+    @staticmethod
+    def _refund_result(node, refund_no, status, amount_field):
+        # Never infer the returned amount from our request or round a fraction of a cent.
+        trade_no = node.get("trade_no")
+        if (
+            not isinstance(trade_no, str)
+            or not trade_no.strip()
+            or node.get("out_request_no", refund_no) != refund_no
+        ):
+            raise PaymentError("支付宝退款单号无效")
+        value = str(node.get(amount_field, ""))
+        whole, _, fraction = value.partition(".")
+        if (
+            not whole.isascii()
+            or not whole.isdigit()
+            or len(whole) > 12
+            or len(fraction) > 2
+            or (fraction and (not fraction.isascii() or not fraction.isdigit()))
+        ):
+            raise PaymentError("支付宝退款金额无效")
+        amount = int(whole) * 100 + int(fraction.ljust(2, "0"))
+        if amount <= 0:
+            raise PaymentError("支付宝退款金额无效")
+        return RefundResult("alipay", refund_no, trade_no, status, amount, node)
 
     def query_refund(self, refund_no, client=None):
         if not self.configured():
@@ -537,14 +554,7 @@ class AlipayAdapter:
         if str(node.get("code") or "") != "10000":
             raise PaymentError(str(node.get("sub_msg") or node.get("msg") or "支付宝退款查询失败"))
         status = "success" if node.get("refund_status") == "REFUND_SUCCESS" else "processing"
-        return RefundResult(
-            "alipay",
-            refund_no,
-            str(node.get("trade_no") or refund_no),
-            status,
-            int((Decimal(str(node.get("refund_amount") or 0)) * 100).quantize(Decimal("1"))),
-            node,
-        )
+        return self._refund_result(node, refund_no, status, "refund_amount")
 
     def query(self, order_no, client=None):
         if not self.configured():

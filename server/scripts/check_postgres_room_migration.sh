@@ -38,4 +38,7 @@ fi
 git rev-parse HEAD
 docker exec "$container" psql -h /fixture-socket -XtA -U fixture -d "$database" -c 'SHOW server_version'
 export YANSHI_TEST_POSTGRES_MIGRATION_URL="postgresql+psycopg://fixture@/$database?host=$socket_dir"
-python -m pytest -q app/tests/postgres_room_migration_check.py "$@"
+# Separate database for concurrent HTTP transactions. Never reuse the legacy fixture.
+docker exec "$container" createdb -h /fixture-socket -U fixture yanshi_commerce_synthetic
+export YANSHI_TEST_COMMERCE_URL="postgresql+psycopg://fixture@/yanshi_commerce_synthetic?host=$socket_dir"
+python -m pytest -q app/tests/postgres_room_migration_check.py app/tests/postgres_commerce_check.py "$@"
