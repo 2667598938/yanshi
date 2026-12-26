@@ -182,7 +182,7 @@ def admin_coupons(db=Depends(get_db), admin=Depends(get_admin)):
     coupon.release_expired(db)
     db.commit()
     rows = db.scalars(select(MarketingCoupon).order_by(MarketingCoupon.id.desc()).limit(200)).all()
-    return ok([marketing.coupon_payload(row) for row in rows])
+    return ok([dict(marketing.coupon_payload(row), user_id=row.user_id) for row in rows])
 
 
 @router.post("/admin/marketing/coupons/{coupon_id}/revoke")

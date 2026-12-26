@@ -14,7 +14,9 @@ const claims = ref([])
 const coupons = ref([])
 
 const activeClaims = computed(() => claims.value.filter((item) => item.status !== 'revoked'))
-const availableCoupons = computed(() => coupons.value.filter((item) => item.status === 'active'))
+const visibleCoupons = computed(() =>
+  coupons.value.filter((item) => ['active', 'invalid'].includes(item.status)),
+)
 
 function rewardText(campaign) {
   const value = campaign.reward_value || {}
@@ -28,6 +30,7 @@ function rewardText(campaign) {
 }
 
 function couponText(item) {
+  if (item.status === 'invalid') return '折扣券配置无效，请联系客服核对'
   if (item.kind === 'discount') {
     const percent = Number(item.value?.percent_off || 0)
     return `${percent}% 折扣券 · 下单时填写代码抵扣`
@@ -180,16 +183,17 @@ onMounted(load)
         </div>
       </section>
 
-      <section v-if="availableCoupons.length" class="section">
+      <section v-if="visibleCoupons.length" class="section">
         <h3>我的优惠券</h3>
-        <div v-for="item in availableCoupons" :key="item.id" class="card coupon">
+        <div v-for="item in visibleCoupons" :key="item.id" class="card coupon">
           <Ticket :size="20" />
           <div>
             <strong>{{ item.code }}</strong>
             <small>{{ couponText(item) }}</small>
           </div>
+          <span v-if="item.status === 'invalid'" class="chip">暂不可用</span>
           <button
-            v-if="item.kind !== 'discount'"
+            v-else-if="item.kind !== 'discount'"
             class="primary"
             :disabled="busy === item.id"
             @click="redeem(item)"

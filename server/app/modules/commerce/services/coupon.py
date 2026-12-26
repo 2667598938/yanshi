@@ -17,19 +17,31 @@ ONLINE_LOCK_MINUTES = 30
 MANUAL_LOCK_MINUTES = 60 * 24 * 7
 
 
-def _coupon_value(row):
-    value = dict(row.value or {})
+def discount_terms(value):
+    """列表、活动配置和结算共用同一组规则，不推算旧券的缺失比例。"""
+    if not isinstance(value, dict):
+        raise ValueError("折扣券配置无效")
     try:
         percent = int(value.get("percent_off") or 0)
         minimum = int(value.get("min_amount_cents") or 0)
         maximum = int(value.get("max_discount_cents") or 0)
-    except (TypeError, ValueError) as exc:
-        raise ApiError(500, 50001, "折扣券配置无效") from exc
-    if percent <= 0 or percent > 90:
-        raise ApiError(500, 50001, "折扣券减免比例必须在 1%-90% 之间")
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("折扣券配置无效") from exc
+    if not 1 <= percent <= 90:
+        raise ValueError("折扣券减免比例必须在 1%-90% 之间")
     if minimum < 0 or maximum < 0:
-        raise ApiError(500, 50001, "折扣券金额配置无效")
+        raise ValueError("折扣券金额配置无效")
     return percent, minimum, maximum
+
+
+def display_status(row):
+    """仅映射对外状态，保留原券和历史订单的账务记录。"""
+    if row.kind == "discount" and row.status == "active":
+        try:
+            discount_terms(row.value)
+        except ValueError:
+            return "invalid"
+    return row.status
 
 
 def release_expired(db: Session, now=None):
@@ -70,7 +82,10 @@ def quote(db: Session, user, code, amount_cents):
         raise ApiError(409, 40904, "优惠券已被使用、锁定或已失效")
     if row.expires_at and row.expires_at <= utcnow():
         raise ApiError(409, 40905, "优惠券已过期")
-    percent, minimum, maximum = _coupon_value(row)
+    try:
+        percent, minimum, maximum = discount_terms(row.value)
+    except ValueError as exc:
+        raise ApiError(409, 40908, "折扣券配置无效，暂不可用，请联系客服") from exc
     if amount_cents < minimum:
         raise ApiError(409, 40906, "订单金额未达到该优惠券的使用门槛")
     discount = amount_cents * percent // 100

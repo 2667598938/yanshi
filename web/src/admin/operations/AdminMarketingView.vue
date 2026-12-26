@@ -388,11 +388,16 @@ onMounted(load)
           <div>
             <strong>{{ item.code }}</strong>
             <small
-              >{{ item.kind }} · {{ item.status }} ·
+              >{{ item.kind }} ·
+              {{ item.status === 'invalid' ? '配置无效，请核对发放记录' : item.status }} ·
               {{ item.user_id ? `用户 #${item.user_id}` : '通用' }}</small
             >
           </div>
-          <button v-if="item.status === 'active'" class="ghost" @click="revokeCoupon(item)">
+          <button
+            v-if="['active', 'invalid'].includes(item.status)"
+            class="ghost"
+            @click="revokeCoupon(item)"
+          >
             撤销
           </button>
         </div>
