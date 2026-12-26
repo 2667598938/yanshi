@@ -1,6 +1,7 @@
 """商业化核心：商品、订单、沙箱履约、幂等、退款与跨用户隔离。"""
 
 from app.tests.conftest import login
+from app.tests.test_group_v1 import headers
 
 
 def h(token):
@@ -288,3 +289,44 @@ def test_online_alipay_processing_refund_sync_then_settles(client, monkeypatch):
     assert synced.status_code == 200, synced.text
     assert synced.json()["data"]["status"] == "success"
     assert client.get("/api/v1/vip/status", headers=mh).json()["data"]["is_vip"] is False
+
+
+def test_production_flag_blocks_existing_sandbox_order_and_new_checkout(client, monkeypatch):
+    settings = client.app.state.settings
+    assert settings.environment == "test" and not settings.commerce_online_enabled
+    admin = headers(client)
+    buyer = h(member(client, admin)["access_token"])
+    config = "/api/v1/admin/commerce/config"
+    orders = "/api/v1/commerce/orders"
+    payload = {"sku": "vip_monthly", "idempotency_key": "sandbox-before-switch"}
+
+    def switch(actor, mode):
+        return client.put(config, headers=actor, json={"payment_mode": mode})
+
+    def products():
+        return client.get("/api/v1/commerce/products").json()["data"]
+
+    assert switch(buyer, "sandbox").status_code == 403
+    for mode in ("disabled", "wechat", "alipay", "manual", "sandbox"):
+        assert switch(admin, mode).status_code == 200
+        info = products()
+        assert info["payment_mode"] == mode
+        assert info["purchasable"] is (mode == "sandbox")
+        assert info["manual_purchasable"] is (mode == "manual")
+        if mode != "sandbox":
+            assert client.post(orders, headers=buyer, json=payload).status_code == 403
+
+    order = client.post(orders, headers=buyer, json=payload).json()["data"]
+    assert order["status"] == "pending"
+    url = f"{orders}/{order['order_no']}"
+    # Only the disposable app flag changes. Keep the stored mode and the pending order.
+    monkeypatch.setattr(settings, "environment", "production")
+    assert switch(admin, "sandbox").status_code == 403
+    assert client.get(config, headers=admin).json()["data"]["sandbox_allowed"] is False
+    assert products()["purchasable"] is False
+    fresh = dict(payload, idempotency_key="sandbox-after-switch")
+    assert client.post(orders, headers=buyer, json=fresh).status_code == 403
+    assert client.post(url + "/pay", headers=buyer, json={"provider": "sandbox"}).status_code == 403
+    assert client.post(url + "/sandbox-pay", headers=buyer).status_code == 403
+    assert client.get(url, headers=buyer).json()["data"]["status"] == "pending"
+    assert client.get("/api/v1/vip/status", headers=buyer).json()["data"]["is_vip"] is False

@@ -1,3 +1,5 @@
+import pytest
+
 from app.models.v3 import PaperScore
 from app.modules.study.services.repetition import now_ms
 from app.tests.test_attachment import register_friend
@@ -115,3 +117,46 @@ def test_analysis_uses_all_attempts_but_never_guesses_duplicate_subject_ids(clie
     group = client.get(REPORT + "?limit=1", headers=me).json()["data"]["scores"][0]
     assert group["attempts"] == 502 and group["subject_id"] is None and group["gap"] is None
     assert client.get(REPORT + "?limit=1&offset=1", headers=me).json()["data"]["scores"] == []
+
+
+@pytest.mark.parametrize("keep", ["original-mock", "second-timer"])
+def test_late_overlap_does_not_rewrite_paper_snapshot(client, keep):
+    admin = headers(client)
+    me = register_friend(client, admin, "retake@test.invalid", "模考复验")
+    paper = {
+        "year": 2025,
+        "subject": "数学",
+        "score": 109,
+        "total_score": 150,
+        "elapsed_min": 1,
+        "mock_session_id": "original-mock",
+    }
+    session = dict(
+        session_record("original-mock", 9300), plannedMin=180, learningContent="2025 年真题模考"
+    )
+    push(client, me, [session])
+    assert client.post(PAPERS, headers=me, json=paper).status_code == 200
+    before = client.get(PAPERS, headers=me).json()["data"]
+    assert len(before) == 1 and before[0]["elapsed_min"] == 155
+    assert before[0]["mock_session_id"] == session["id"]
+
+    push(client, me, [dict(session, id="second-timer")])
+    groups = client.get("/api/v1/timer/conflicts", headers=me).json()["data"]["groups"]
+    assert len(groups) == 1 and len(groups[0]["items"]) == 2
+    assert client.get(PAPERS, headers=me).json()["data"] == before
+    retake = dict(paper, attempt=2, mock_session_id="second-timer")
+    assert client.post(PAPERS, headers=me, json=retake).status_code == 409
+    body = {
+        "group_id": groups[0]["id"],
+        "confirmed": True,
+        "keep_ids": [keep],
+        "versions": {item["id"]: item["revision"] for item in groups[0]["items"]},
+    }
+    assert client.post("/api/v1/timer/resolve", headers=me, json=body).status_code == 200
+    assert client.post("/api/v1/timer/resolve", headers=me, json=body).status_code == 409
+    assert client.get("/api/v1/timer/conflicts", headers=me).json()["data"]["groups"] == []
+    assert client.get(PAPERS, headers=admin).json()["data"] == []
+    # The original session is either already used or tombstoned. Neither permits a new link.
+    again = client.post(PAPERS, headers=me, json=dict(paper, attempt=2))
+    assert again.status_code == (409 if keep == "original-mock" else 404)
+    assert client.get(PAPERS, headers=me).json()["data"] == before
