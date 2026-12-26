@@ -23,8 +23,10 @@
 
 ## 接口
 
+反馈列表、导出、历史和单条或批量处置均需管理员权限。无有效身份返回 401，已登录普通用户返回 403。历史 T216 写作 401/404，复验时保留此差异。
+
 - `GET /api/v1/admin/help/feedback?status=open&helpful=false&q=&offset=0&limit=20&paged=true`：管理员读取反馈；`paged=true` 返回 `{items,total,offset,limit,has_more}`，不传 `paged` 仍返回数组，保持旧调用兼容。
-- `PATCH /api/v1/admin/help/feedback/{feedback_id}`：body `{"status":"handled"|"ignored","note":"..."}`；非法状态 400，非管理员 401/404。
+- `PATCH /api/v1/admin/help/feedback/{feedback_id}`：body `{"status":"handled"|"ignored","note":"..."}`；非法状态 400。
 - `POST /api/v1/admin/help/feedback/bulk`：body `{"ids":[...],"status":"handled"|"ignored","note":"..."}`。
 - `GET /api/v1/admin/help/feedback/export?status=&q=`：导出 CSV。
 - `GET /api/v1/admin/help/feedback/{feedback_id}/history`：返回处置轨迹。

@@ -15,6 +15,76 @@
         "branch": "refactor/yanshi-modules-20261226",
         "workspace": "/workspace/yanshi",
         "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
+        "code_base_ref": "d9568783d53d024977f1d74b5f691b229a158b93",
+        "head_sha": "f87cf3461cd5e0535e74a54db0ad1905a4ed75ab",
+        "implementation_sha": "d9568783d53d024977f1d74b5f691b229a158b93",
+        "scope": "A31 知识库与反馈后端回归通过，复核 18 组，保留旧端和实机缺口",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "file_paths": [
+          "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+          "docs/specification-baseline/management/HANDOFF-REGISTER-RELEASE-CHECK-20261226.json",
+          "docs/specification-baseline/management/NEXT-TASK.md"
+        ],
+        "sha256": "1816b48efaf2462a130202e9c79ac5e7b35bfdddffb8ad0bf50abe29d519970d",
+        "digest_input": "git ls-tree -rz f87cf3461cd5e0535e74a54db0ad1905a4ed75ab",
+        "diff": "git diff d9568783d53d024977f1d74b5f691b229a158b93 f87cf3461cd5e0535e74a54db0ad1905a4ed75ab",
+        "test_commands": [
+          "cd server && python -m pytest -q",
+          "cd server && python -m pytest -q app/tests/test_help*.py app/tests/test_13456_features.py app/tests/test_contact_windows.py app/tests/test_operations.py",
+          "cd server && python -m pytest -q app/tests/postgres_{room_migration,commerce,operations}_check.py",
+          "bash \"$Q/runmatrix\"",
+          "cd server && python -m pytest -q app/tests/test_study_recovery.py app/tests/test_backup_restore.py",
+          "bash \"$Q/isolated\"",
+          "python tools/codex_queue.py && python -m unittest discover -s tools -p \"test_codex_*.py\""
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "runtime_results": [
+          "本地全量 694 通过、1 跳过、26 条警告。",
+          "SQLite 31 通过。",
+          "私有 PostgreSQL 17.12 固定入口 19 通过，6 条警告。独立额度测试另跑 1 通过。",
+          "本轮隔离脚本，26 模块，108 通过、1 失败。帮助 13 通过，学习恢复调用 SQLite 专用备份失败。原 pgmatrix19.out 不可用。",
+          "SQLite 6 通过。另用 pg_dump 和 pg_restore 临时适配恢复，业务断言通过，不更改原批次结论。",
+          "账号、交易、额度、渠道与附件等 11 模块 122 通过。",
+          "队列校验及 33 项规则自测通过。"
+        ],
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "先核对 PR #244 最新头、四项 Actions 和审查状态，以 PR 上的精确 SHA 送独立审查。核定 T216 返回码口径与 T130/139 品牌版本。A17、A21、T151 待实机，九组外部条件待补。T07、T17、T76、A26、T194、T130/139 与 T151 旧端差异在解冻后复测。前端冻结，不合并、不部署。",
+        "acceptance_candidate": "本条记录已复验的 f87cf346。其后文档提交的候选 SHA、四条工作流和明细见 PR #244，独立审查须绑定最新候选。",
+        "implementation_parent": "4d210cb983691470808b3d885ea2396c542ffa68",
+        "evidence_note": "Q 为本轮临时隔离工作目录，脚本与日志未入库。复验范围、数据与旧端失败详见 docs/development/backend-readiness.md 末节。",
+        "workflow_runs": {
+          "4d210cb983691470808b3d885ea2396c542ffa68": {
+            "Codex task status": 51958748554,
+            "R1 identity acceptance": 51958748541,
+            "PostgreSQL migrations": 51958748568,
+            "CI": 51958748553
+          },
+          "f87cf3461cd5e0535e74a54db0ad1905a4ed75ab": {
+            "PostgreSQL migrations": 51960639681,
+            "Codex task status": 51960639699,
+            "R1 identity acceptance": 51960639692,
+            "CI": 51960639716
+          }
+        }
+      },
+      {
+        "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-26",
+        "role": "codex-current",
+        "state": "submitted",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
         "code_base_ref": "4d210cb983691470808b3d885ea2396c542ffa68",
         "head_sha": "d9568783d53d024977f1d74b5f691b229a158b93",
         "implementation_sha": "d9568783d53d024977f1d74b5f691b229a158b93",
