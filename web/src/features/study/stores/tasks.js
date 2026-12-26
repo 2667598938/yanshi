@@ -1,3 +1,4 @@
+import { taskDay, taskSnapshot } from '../utils/weeklyPlan'
 import { defineStore } from 'pinia'
 import { activeAccountId, localAccountScope, uid } from '../../../platform/db'
 import { todayKey, dayKey, isDayKey } from '../../../shared/utils/date'
@@ -11,24 +12,24 @@ export const useTasksStore = defineStore('tasks', {
     sorted: (s) =>
       [...s.list].sort(
         (a, b) =>
-          (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || a.createdAt - b.createdAt,
+          (taskDay(a) || '9999').localeCompare(taskDay(b) || '9999') || a.createdAt - b.createdAt,
       ),
     open: (s) => s.list.filter((t) => !t.done),
     // 今日到期 + 已逾期（未完成）
     dueToday() {
       const t = useClockStore().today
       return this.open
-        .filter((x) => x.dueDate && x.dueDate <= t)
+        .filter((x) => taskDay(x) && taskDay(x) <= t)
         .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''))
     },
     overdueCount() {
       const t = useClockStore().today
-      return this.open.filter((x) => x.dueDate && x.dueDate < t).length
+      return this.open.filter((x) => taskDay(x) && taskDay(x) < t).length
     },
-    // 今日到期的全部任务（含已完成，用于今日完成率）
+    // 排期决定执行日；未排期时按截止日显示。
     todayAll() {
       const t = useClockStore().today
-      return this.sorted.filter((x) => x.dueDate === t)
+      return this.sorted.filter((x) => taskDay(x) === t)
     },
   },
   actions: {
@@ -67,6 +68,46 @@ export const useTasksStore = defineStore('tasks', {
       scope.assertCurrent()
       this.list.push(item)
       return item
+    },
+    async addWeeklyPlan(items, snapshot, today) {
+      const scope = localAccountScope()
+      if (activeAccountId() === null || !items.length || items.length > 21)
+        throw new Error('请登录并选择要添加的计划')
+      const { tasks, outbox, syncMeta } = scope.db
+      const added = await scope.db.transaction('rw', tasks, outbox, syncMeta, async () => {
+        const live = await tasks.toArray()
+        scope.assertCurrent()
+        if (today !== todayKey() || taskSnapshot(live) !== snapshot) {
+          throw new Error('日期或任务已变化，请刷新后重新预览')
+        }
+        const rows = []
+        for (const item of items) {
+          scope.assertCurrent()
+          if (
+            !isDayKey(item.scheduledDay) ||
+            item.scheduledDay < today ||
+            [...live, ...rows].some(
+              (t) => taskDay(t) === item.scheduledDay && t.subjectId === item.subjectId,
+            )
+          )
+            throw new Error('当天已有同科任务，请重新预览')
+          const row = {
+            ...item,
+            id: uid('task_'),
+            weeklyPractice: true,
+            originalScheduledDay: item.scheduledDay,
+            dueDate: '',
+            done: 0,
+            doneAt: null,
+            createdAt: Date.now(),
+          }
+          rows.push(await writeRecord('tasks', row, { create: true }))
+        }
+        scope.assertCurrent()
+        return rows
+      })
+      scope.assertCurrent()
+      this.list.push(...added)
     },
     async update(id, patch) {
       const scope = localAccountScope()
@@ -118,10 +159,10 @@ export const useTasksStore = defineStore('tasks', {
       scope.assertCurrent()
       this.list = this.list.filter((x) => x.id !== id)
     },
-    // 某日期区间内（按到期日）任务完成率
+    // 某日期区间内（按执行日）任务完成率
     rangeRate(startKey, endKey) {
       const rows = this.list.filter(
-        (x) => x.dueDate && x.dueDate >= startKey && x.dueDate <= endKey,
+        (x) => taskDay(x) && taskDay(x) >= startKey && taskDay(x) <= endKey,
       )
       if (!rows.length) return null
       return Math.round((rows.filter((x) => x.done).length / rows.length) * 100)

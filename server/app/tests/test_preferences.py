@@ -118,3 +118,23 @@ def test_qq_numeric_policy_is_configurable(client):
         ).status_code
         == 200
     )
+
+
+def test_exam_plan_is_validated_and_preserved_for_legacy_writes(client):
+    h = headers(client)
+    target = {"id": "math", "total": 150, "target": 125}
+    plan = {"schoolKey": "my-school", "major": "计算机科学", "subjects": [target]}
+    for invalid in [
+        [target, target],
+        [dict(target, target=151)],
+        [dict(target, total=True)],
+        [dict(target, id="")],
+        [dict(target, role="admin")],
+    ]:
+        response = write(client, h, "preferences", {"examPlan": {**plan, "subjects": invalid}})
+        assert response.status_code == 400
+    assert write(client, h, "preferences", {"examPlan": plan}).status_code == 200
+    response = write(client, h, "preferences", {"focusMin": 30}, revision=1)
+    assert response.json()["data"]["changed"][0]["record"]["value"]["examPlan"] == plan
+    cleared = write(client, h, "preferences", {"examPlan": {}}, revision=2)
+    assert cleared.json()["data"]["changed"][0]["record"]["value"]["examPlan"]["subjects"] == []

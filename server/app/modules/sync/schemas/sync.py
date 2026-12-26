@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Change(BaseModel):
@@ -21,6 +21,32 @@ class SyncCommand(BaseModel):
     changes: list[Change] = Field(min_length=1, max_length=200)
 
 
+class SubjectTarget(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    id: str = Field(min_length=1, max_length=100)
+    total: int = Field(ge=1, le=1000)
+    target: int = Field(ge=1, le=1000)
+
+    @model_validator(mode="after")
+    def validate_target(self):
+        if self.target > self.total:
+            raise ValueError("目标分不能超过满分")
+        return self
+
+
+class ExamPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    schoolKey: str = Field(default="", max_length=32)
+    major: str = Field(default="", max_length=80)
+    subjects: list[SubjectTarget] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="after")
+    def distinct_subjects(self):
+        if len({row.id for row in self.subjects}) != len(self.subjects):
+            raise ValueError("科目不能重复")
+        return self
+
+
 class LearningPreferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
     bulletEnabled: bool = True
@@ -32,3 +58,4 @@ class LearningPreferences(BaseModel):
     longBreakEvery: int = Field(default=4, ge=1, le=8)
     majorTrack: Literal["general", "stem", "econ", "cs408", "edu_med"] = "general"
     planningBudgetMin: int = Field(default=0, ge=0, le=1440, strict=True)
+    examPlan: ExamPlan = Field(default_factory=ExamPlan)

@@ -298,6 +298,12 @@ export const routes = [
         meta: { title: '统计', workspaceTab: 'stats' },
       },
       {
+        path: '/plan',
+        name: 'exam-plan',
+        component: () => import('../../features/study/pages/ExamPlanView.vue'),
+        meta: { title: '分科周计划', workspaceTab: 'tasks' },
+      },
+      {
         path: '/tasks',
         name: 'tasks',
         component: () => import('../../features/study/pages/TasksView.vue'),

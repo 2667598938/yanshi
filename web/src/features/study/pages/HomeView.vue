@@ -20,6 +20,8 @@ import {
   LayoutGrid, BookOpenCheck, BarChart3, Target, ListChecks,
 } from 'lucide-vue-next'
 import { http } from '../../../platform/http/client'
+import { taskDay, remainingMinutes } from '../utils/weeklyPlan'
+import { useSubjectsStore } from '../stores/subjects'
 import { useTimerStore } from '../stores/timer'
 import { useTasksStore } from '../stores/tasks'
 import { useMistakesStore } from '../stores/mistakes'
@@ -78,6 +80,8 @@ async function saveExam() {
   }
 }
 const goal = useDailyGoalMinutes()
+const subjects = useSubjectsStore()
+const quickSubject = ref('')
 // P2：错题到期提醒置顶在首页（站内提醒，不做浏览器推送）。
 const dueCount = computed(() => mistakes.dueReview.length)
 const goalRate = computed(() => goalCompletionPercent(timer.todayMin, goal.value))
@@ -100,19 +104,20 @@ const dayLabel = computed(() => {
 const unfinished = computed(() => tasks.todayAll.filter(t => !t.done))
 const doneCount = computed(() => tasks.todayAll.length - unfinished.value.length)
 const nextTask = computed(() => unfinished.value.find(t=>t.dayPeriod === currentPeriod()) || unfinished.value[0])
-const overdue = computed(() => (tasks.dueToday || []).filter(t=>t.dueDate < clock.today))
-const workload = computed(() => unfinished.value.reduce((sum,t)=>sum + Math.max(0,Number(t.estimatedMin)||0),0))
+const overdue = computed(() => (tasks.dueToday || []).filter(t=>taskDay(t) < clock.today))
+const workload = computed(() => unfinished.value.reduce((sum,t)=>sum + remainingMinutes(t,timer.taskSeconds),0))
 const overBudget = computed(() => goal.value > 0 && workload.value > Math.max(0,goal.value-Math.round(timer.todayMin)))
 const starterTasks = [
-  {title:'精读一篇英语真题阅读', minutes:25, check:'标出定位句，整理不熟悉的表达'},
-  {title:'默写一组专业课知识点', minutes:30, check:'合上书写出框架，对照教材补全遗漏'},
+  {subject:/^英语/, title:'精读一篇英语真题阅读', minutes:25, check:'标出定位句，整理不熟悉的表达'},
+  {subject:/^(专业课|408)/, title:'默写一组专业课知识点', minutes:30, check:'合上书写出框架，对照教材补全遗漏'},
   {title:'复盘一道错题', minutes:15, check:'独立重做，并写下错因和下次的检查方法'},
 ]
 async function addStarter(item) {
   if (saving.value) return
   saving.value = true
   try {
-    await tasks.add({title:item.title, estimatedMin:item.minutes, acceptCriteria:item.check, dueDate:clock.today, dayPeriod:currentPeriod()})
+    const subjectId = item.subject ? subjects.active.find(s => item.subject.test(s.name))?.id : mistakes.dueReview[0]?.subjectId
+    await tasks.add({subjectId:subjectId || quickSubject.value || 'other', title:item.title, estimatedMin:item.minutes, acceptCriteria:item.check, dueDate:clock.today, dayPeriod:currentPeriod()})
   } catch (e) { toast(e.message || '未能创建任务，请重试') }
   finally {saving.value=false}
 }
@@ -126,7 +131,8 @@ async function bringForward(task) {
   if (saving.value) return
   saving.value=true
   try {
-    await tasks.update(task.id, {dueDate:clock.today, dayPeriod:currentPeriod()})
+    const change = task.scheduledDay ? {scheduledDay:clock.today} : {dueDate:clock.today}
+    await tasks.update(task.id, {...change, dayPeriod:currentPeriod()})
     toast('已加入今天的计划')
   } catch(e) {toast(e.message || '任务调整失败')}
   finally {saving.value=false}
@@ -273,7 +279,7 @@ async function rollover() {
   const owner = auth.user?.id
   rolloverBusy.value = true
   try {
-    if (!(await askConfirm(`把今天剩余的 ${ids.length} 项任务安排到明天？已完成和之前逾期的任务不变。`, { confirmLabel: '移到明天' }))) return
+    if (!(await askConfirm(`把今天剩余的 ${ids.length} 项任务安排到明天？已排期的任务保留截止日，可能逾期。已完成和之前逾期的任务不变。`, { confirmLabel: '移到明天' }))) return
     if (day !== clock.today || auth.user?.id !== owner) return
     if (auth.isLoggedIn) {
       await prepareTaskRollover()
@@ -367,7 +373,7 @@ async function add() {
   if (saving.value || !title.value.trim()) return
   saving.value = true
   try {
-    await tasks.add({ title: title.value, dueDate: clock.today, dayPeriod: taskPeriod.value })
+    await tasks.add({ ...(quickSubject.value ? {subjectId:quickSubject.value} : {}), title: title.value, dueDate: clock.today, dayPeriod: taskPeriod.value })
     title.value = ''
   } catch (error) {
     toast(error.message || '添加失败')
@@ -491,6 +497,13 @@ async function finish() {
                 >✦</span
               >
             </label><router-link v-if="!task.done && !timer.current && !timer.isResting" :to="focusTask(task)" :aria-label="'专注学习 ' + task.title" class="plan-start"><Play :size="15"/>专注</router-link></div>
+          </div>
+          <div class="quick-subject">
+            <select v-model="quickSubject" aria-label="新任务科目">
+              <option value="">选择科目（选填）</option>
+              <option v-for="s in subjects.active" :key="s.id" :value="s.id">{{ s.name }}</option>
+            </select>
+            <router-link to="/plan">分科周计划 <ChevronRight :size="15" /></router-link>
           </div>
           <form @submit.prevent="add">
             <select v-model="taskPeriod" aria-label="任务时段" class="task-period-select">
@@ -800,3 +813,9 @@ async function finish() {
 <style scoped src="../styles/home-view.css"></style>
 
 <style scoped src="../styles/home-redesign.css"></style>
+
+<style scoped>
+.quick-subject { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.quick-subject select { max-width:60%; border:1px solid var(--line); background:var(--card); border-radius:10px; padding:0 8px; min-height:44px; }
+.quick-subject a { min-height:44px; display:inline-flex; align-items:center; color:var(--primary); font-weight:600; }
+</style>

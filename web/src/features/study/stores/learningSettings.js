@@ -1,3 +1,4 @@
+import { validateExamPlan } from '../utils/weeklyPlan'
 import { defineStore } from 'pinia'
 import { localAccountScope } from '../../../platform/db'
 import { writeRecord } from '../../../platform/sync/engine'
@@ -38,6 +39,7 @@ export function validateLearningSettings(value) {
     majorTrack,
     planningBudgetMin,
   }
+  if (value.examPlan !== undefined) clean.examPlan = validateExamPlan(value.examPlan)
   for (const [key, [min, max]] of Object.entries(bounds)) {
     const number = Number(value[key])
     if (!Number.isInteger(number) || number < min || number > max)

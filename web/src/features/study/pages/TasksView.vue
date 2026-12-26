@@ -11,6 +11,7 @@ import {
   Play,
   ListChecks,
 } from 'lucide-vue-next'
+import { taskDay } from '../utils/weeklyPlan'
 import SubjectIcon from '../components/SubjectIcon.vue'
 import TaskWeekPlanner from '../components/TaskWeekPlanner.vue'
 import { useTasksStore } from '../stores/tasks'
@@ -78,12 +79,12 @@ watch(
 )
 
 const today = computed(() => clock.today)
-const overdue = computed(() => tasks.open.filter((t) => t.dueDate && t.dueDate < today.value))
-const todayTasks = computed(() => tasks.open.filter((t) => t.dueDate === today.value))
+const overdue = computed(() => tasks.open.filter((t) => taskDay(t) && taskDay(t) < today.value))
+const todayTasks = computed(() => tasks.open.filter((t) => taskDay(t) === today.value))
 const future = computed(() =>
   tasks.open
-    .filter((t) => !t.dueDate || t.dueDate > today.value)
-    .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')),
+    .filter((t) => !taskDay(t) || taskDay(t) > today.value)
+    .sort((a, b) => (taskDay(a) || '9999').localeCompare(taskDay(b) || '9999')),
 )
 const doneList = computed(() =>
   tasks.list
@@ -252,7 +253,7 @@ async function remove(id) {
           <div class="rate-num tnum" :class="{ 'is-empty': todayRate === null }">
             {{ todayRate === null ? '暂无' : todayRate + '%' }}
           </div>
-          <div class="rate-cap">今日计划完成率（按截止日）</div>
+          <div class="rate-cap">今日计划完成率</div>
           <small
             >今天实际完成 {{ tasks.doneCountBetween(today, today) }} 项，包含补做的旧任务</small
           >
@@ -270,6 +271,10 @@ async function remove(id) {
         <Plus :size="18" />新建任务
       </button>
 
+      <router-link v-if="!guest" to="/plan" class="btn btn-outline btn-block mt12">
+        <ListChecks :size="18" />按科目安排未来 7 天
+      </router-link>
+
       <!-- 逾期 -->
       <template v-if="overdue.length">
         <div class="section-title">已逾期</div>
@@ -285,6 +290,9 @@ async function remove(id) {
                 {{ t.estimatedMin || 0 }} 分钟
               </div>
               <div v-if="t.acceptCriteria" class="task-crit">{{ t.acceptCriteria }}</div>
+              <div v-if="t.scheduledDay && t.dueDate" class="task-crit" :class="{ danger: t.scheduledDay > t.dueDate }">
+                截止 {{ dateLabel(t.dueDate) }}{{ t.scheduledDay > t.dueDate ? ' · 排期晚于截止日' : '' }}
+              </div>
               <div class="task-meta">
                 <span class="meta-subj" :style="{ color: subjOf(t.subjectId)?.color }">
                   <SubjectIcon :name="subjOf(t.subjectId)?.icon" :size="12" />
@@ -299,7 +307,7 @@ async function remove(id) {
                 >
                   {{ PHASE_MAP[t.phase]?.name }}
                 </span>
-                <span class="due overdue-text">{{ dateLabel(t.dueDate) }}</span>
+                <span class="due overdue-text">{{ dateLabel(taskDay(t)) }}</span>
               </div>
             </div>
             <button class="del" :aria-label="`删除任务：${t.title}`" @click="remove(t.id)">
@@ -336,7 +344,10 @@ async function remove(id) {
               {{ t.estimatedMin || 0 }} 分钟
             </div>
             <div v-if="t.acceptCriteria" class="task-crit">{{ t.acceptCriteria }}</div>
-            <div class="task-meta">
+            <div v-if="t.scheduledDay && t.dueDate" class="task-crit" :class="{ danger: t.scheduledDay > t.dueDate }">
+                截止 {{ dateLabel(t.dueDate) }}{{ t.scheduledDay > t.dueDate ? ' · 排期晚于截止日' : '' }}
+              </div>
+              <div class="task-meta">
               <span class="meta-subj" :style="{ color: subjOf(t.subjectId)?.color }">
                 <SubjectIcon :name="subjOf(t.subjectId)?.icon" :size="12" />
                 {{ subjOf(t.subjectId)?.name }}
@@ -382,6 +393,9 @@ async function remove(id) {
                 {{ t.estimatedMin || 0 }} 分钟
               </div>
               <div v-if="t.acceptCriteria" class="task-crit">{{ t.acceptCriteria }}</div>
+              <div v-if="t.scheduledDay && t.dueDate" class="task-crit" :class="{ danger: t.scheduledDay > t.dueDate }">
+                截止 {{ dateLabel(t.dueDate) }}{{ t.scheduledDay > t.dueDate ? ' · 排期晚于截止日' : '' }}
+              </div>
               <div class="task-meta">
                 <span class="meta-subj" :style="{ color: subjOf(t.subjectId)?.color }">
                   <SubjectIcon :name="subjOf(t.subjectId)?.icon" :size="12" />
@@ -396,7 +410,7 @@ async function remove(id) {
                 >
                   {{ PHASE_MAP[t.phase]?.name }}
                 </span>
-                <span class="due">{{ dateLabel(t.dueDate) }}</span>
+                <span class="due">{{ dateLabel(taskDay(t)) }}</span>
               </div>
             </div>
             <button
@@ -551,7 +565,7 @@ async function remove(id) {
       <ListChecks :size="32" />
       <h3>把目标拆成今天能完成的事</h3>
       <p>
-        从左侧列表选一个任务开始编辑，或点上方「新建任务」写清验收标准。右侧不会再重复一个入口。
+        已排期的任务按执行日显示，其他任务按截止日显示。调整排期会保留原截止日。
       </p>
       <div class="ws-kpis">
         <div>

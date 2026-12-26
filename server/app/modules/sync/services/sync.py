@@ -26,9 +26,9 @@ from app.models import (
     User,
 )
 from app.modules.account.schemas.account import ProfileUpdate
+from app.modules.account.services.session_records import display_record, refresh_facts
 from app.modules.sync.schemas.sync import LearningPreferences
 from app.time import utcnow
-from app.modules.account.services.session_records import display_record, refresh_facts
 
 # 允许的学习记录类型（与前端 v0.2 的分表对应；userSchool 为梦校）
 ALLOWED_TYPES = {
@@ -55,7 +55,7 @@ MAX_RECORD_BYTES = 2 * 1024 * 1024  # 单条记录 2MB（图片走附件，不�
 MAX_TOTAL_RECORDS = 20000  # 每账号 2 万条
 MAX_TOTAL_BYTES = 20 * 1024 * 1024  # 每账号 20MB
 MAX_OPERATIONS = 200000  # 每账号操作日志上限
-PRESERVE_IF_OMITTED = ("majorTrack", "planningBudgetMin")
+PRESERVE_IF_OMITTED = ("majorTrack", "planningBudgetMin", "examPlan")
 
 SESSION_MAX_SEC = 180 * 60  # 番茄时长上限 180 分钟
 SESSION_MAX_PAUSE_MS = 30 * 60 * 1000  # 单次暂停上限；累计暂停仅用于扣减时长

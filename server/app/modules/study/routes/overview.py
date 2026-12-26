@@ -36,7 +36,7 @@ def rollover_tasks(
     """把未完成的今日任务结转到明日。
 
     任务存在 LearningRecord JSON 里（无独立 tasks 表、无日期列），
-    结转即改 body.dueDate 并 +1 revision、记一条 LearningChange。
+    已排期的任务只改执行日并保留截止日；旧任务仍按截止日顺延。
     """
     moved = []
     with account_write(db, user.id):
@@ -48,8 +48,13 @@ def rollover_tasks(
         for record, body in _task_records(db, user.id):
             if selected is not None and record.id not in selected:
                 continue
-            if body.get("dueDate") == today and not body.get("done"):
-                body["dueDate"] = tomorrow
+            scheduled = body.get("scheduledDay")
+            if (scheduled or body.get("dueDate")) == today and not body.get("done"):
+                if scheduled:
+                    body["originalScheduledDay"] = body.get("originalScheduledDay") or scheduled
+                    body["scheduledDay"] = tomorrow
+                else:
+                    body["dueDate"] = tomorrow
                 record.body = json.dumps(body, ensure_ascii=False)
                 record.revision += 1
                 record.updated_at = utcnow()
@@ -69,7 +74,11 @@ def rollover_tasks(
 @router.get("/overview")
 def get_overview(user=Depends(get_current_user), db=Depends(get_db)):
     today = _today()
-    tasks = [b for _, b in _task_records(db, user.id) if b.get("dueDate") == today]
+    tasks = [
+        b
+        for _, b in _task_records(db, user.id)
+        if (b.get("scheduledDay") or b.get("dueDate")) == today
+    ]
     focus_seconds = db.scalar(
         select(func.coalesce(func.sum(SessionFact.actual_sec), 0)).where(
             SessionFact.user_id == user.id,

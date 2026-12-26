@@ -558,3 +558,30 @@ def test_mock_score_scale_feedback_and_isolation(client):
     assert client.get(path, headers=peer).json()["data"] == []
     assert client.delete(f"{path}/{saved['id']}", headers=peer).status_code == 404
     assert client.get(path, headers=me).json()["data"][0]["weak_point"] == "长难句"
+
+
+def test_scheduled_tasks_roll_over_without_moving_the_deadline(client):
+    me = headers(client)
+    task = {
+        "id": "scheduled",
+        "type": "task",
+        "title": "背诵",
+        "scheduledDay": today(),
+        "dueDate": other_day(3),
+        "done": 0,
+    }
+    push(client, me, [task, dict(task, id="other", scheduledDay=other_day(2), dueDate=today())])
+    assert client.get(f"{BASE}/overview", headers=me).json()["data"]["tasks_total"] == 1
+    result = client.post(
+        f"{BASE}/tasks/rollover",
+        headers=me,
+        json={"date": today(), "task_ids": ["scheduled", "other"]},
+    )
+    assert result.json()["data"]["task_ids"] == ["scheduled"]
+    with client.app.state.session_factory() as db:
+        body = json.loads(
+            db.scalar(select(LearningRecord.body).where(LearningRecord.id == "scheduled"))
+        )
+        assert body["scheduledDay"] == other_day(1)
+        assert body["originalScheduledDay"] == today()
+        assert body["dueDate"] == other_day(3)

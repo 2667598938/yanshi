@@ -100,7 +100,9 @@ const effectivePlan = computed(() =>
 const subjId = ref(timer.current?.subjectId || String(route.query.subjectId || ''))
 const activity = ref(timer.current?.activityType || (!timer.current && queryMode === 'mock' ? 'practice' : ''))
 // AI 预填：minutes 查询参数（1–240 夹取）优先于默认时长；已有进行中计时一律不动。
-const queryMinutes = Number(route.query.minutes)
+const plannedTask = tasks.list.find(task => task.id === route.query.taskId && !task.done)
+const taskMinutes = plannedTask?.estimatedMin - Math.floor((timer.taskSeconds?.[plannedTask?.id] || 0) / 60)
+const queryMinutes = Number(route.query.minutes ?? (taskMinutes > 0 ? taskMinutes : undefined))
 const plan = ref(
   timer.current?.mode === 'timer'
     ? timer.current.plannedMin || settings.value.focusMin
