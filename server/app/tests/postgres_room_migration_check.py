@@ -93,6 +93,7 @@ def test_postgres_room_capacity_preserves_legacy_memberships(monkeypatch):
             assert connection.execute(projection).all() == expected
             assert connection.execute(memberships).all() == before
         _exercise_learning_queries(engine)
+        _exercise_study_cycle(engine)
     finally:
         engine.dispose()
 
@@ -145,3 +146,75 @@ def _exercise_learning_queries(engine):
         result = rollover_tasks(RolloverSelection(date=today, task_ids=["scheduled"]), owner, db)
         assert result["data"]["moved"] == 1
         assert today_summary(db, owner.id)["tasks"]["pending"] == 0
+
+
+def _exercise_study_cycle(engine):
+    from sqlalchemy.orm import Session
+
+    from app.models import User
+    from app.modules.study.routes.review import (
+        PaperInput,
+        ReviewAnswer,
+        create_paper,
+        review_mistake,
+    )
+    from app.modules.study.routes.schedule import WeeklySelection, confirm_week, preview_week
+    from app.modules.study.services.repetition import now_ms
+    from app.modules.sync.services.sync import execute_commands
+
+    with Session(engine, expire_on_commit=False) as db:
+        learner = db.get(User, 3)
+        now = now_ms()
+        records = [
+            {
+                "type": "preferences",
+                "id": "learning-settings",
+                "key": "learning-settings",
+                "value": {
+                    "planningBudgetMin": 90,
+                    "examPlan": {"subjects": [{"id": "math", "total": 150, "target": 125}]},
+                },
+            },
+            {
+                "type": "mistake",
+                "id": "question",
+                "subjectId": "math",
+                "chapter": "换元",
+                "stage": 0,
+                "nextReviewAt": now - 100,
+                "history": [],
+            },
+            {
+                "type": "session",
+                "mode": "timer",
+                "id": "exam",
+                "subjectId": "math",
+                "plannedMin": 180,
+                "status": "done",
+                "startedAt": now - 9300000,
+                "endedAt": now,
+            },
+        ]
+        execute_commands(
+            db,
+            learner.id,
+            {
+                "operationId": "exam-and-mistake",
+                "changes": [{"id": r["id"], "expectedRevision": 0, "record": r} for r in records],
+            },
+        )
+        score = PaperInput(
+            year=2025, subject="数学", score=108, total_score=150, mock_session_id="exam"
+        )
+        assert create_paper(score, learner, db)["data"]["elapsed_min"] == 155
+        answer = ReviewAnswer(
+            mistake_id="question", expected_revision=1, operation_id="answer", remembered=False
+        )
+        assert review_mistake(answer, learner, db) == review_mistake(answer, learner, db)
+        draft = preview_week(learner, db)["data"]
+        assert draft["subjects"][0]["gap"] == 17
+        assert draft["subjects"][0]["forgotten"] == 1
+        confirm = WeeklySelection(operation_id="write", snapshot=draft["snapshot"], indexes=[0])
+        saved = confirm_week(confirm, learner, db)
+        assert saved == confirm_week(confirm, learner, db)
+        assert len(saved["data"]["changed"]) == 1

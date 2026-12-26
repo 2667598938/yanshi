@@ -1,11 +1,13 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.deps import get_current_user, get_db
 from app.errors import ApiError, ok
 from app.infra.services.write_guard import account_write
 from app.modules.study.routes.study_records import _create_time_node, _exam_date
+from app.modules.study.services import repetition, weekly
 
 router = APIRouter()
 
@@ -152,3 +154,22 @@ def apply_template(key: str, user=Depends(get_current_user), db=Depends(get_db))
                 "nodes": created,
             }
         )
+
+
+class WeeklySelection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    operation_id: str = Field(min_length=1, max_length=80)
+    snapshot: str = Field(pattern=r"^[0-9a-f]{64}$")
+    indexes: list[int] = Field(min_length=1, max_length=21)
+
+
+@router.get("/weekly-plan")
+def preview_week(user=Depends(get_current_user), db=Depends(get_db)):
+    return ok(weekly.preview(db, user, repetition.now_ms()))
+
+
+@router.post("/weekly-plan/confirm")
+def confirm_week(body: WeeklySelection, user=Depends(get_current_user), db=Depends(get_db)):
+    if min(body.indexes) < 0:
+        raise ApiError(400, 40004, "任务序号必须从零开始")
+    return ok(weekly.confirm(db, user, body))
