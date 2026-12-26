@@ -1,11 +1,18 @@
+from datetime import timedelta
+
 import pytest
 
+from app.models import LearningRecord
 from app.models.v3 import PaperScore
 from app.modules.study.services.repetition import now_ms
 from app.tests.test_attachment import register_friend
 from app.tests.test_group_v1 import headers, push
 from app.tests.test_preferences import write
 from app.tests.test_room import session_record
+from app.tests.test_sync import send
+from app.tests.test_weekly_plan import URL as WEEKLY
+from app.tests.test_weekly_plan import plan
+from app.time import utcnow
 
 PAPERS = "/api/v1/v3/paper-scores"
 REPORT = "/api/v1/v3/study-analysis"
@@ -217,3 +224,95 @@ def test_retest_uses_nearest_lower_attempt_id_and_preserves_zero_delta(client):
     group = latest()
     assert group["retest"]["previous_id"] == ids[1] and group["retest"]["comparable_attempts"] == 1
     assert group["retest_delta"] == 12
+
+
+def test_weak_evidence_paginates_own_live_records_within_chapter(client):
+    me = headers(client)
+    other = register_friend(client, me, "evidence@test.invalid", "另一个考生")
+    q = dict(type="mistake", subjectId="math", chapter="换元", content="私有题面")
+    push(client, other, [dict(q, id="a"), dict(q, id="foreign")])
+    push(
+        client,
+        me,
+        [
+            dict(q, id="b", history=[{"remembered": False}]),
+            dict(q, id="a", nextReviewAt=now_ms() - 1),
+            dict(q, id="deleted"),
+            dict(q, id="done", mastered=1, updatedAt=1),
+            dict(q, id="c", chapter="数列"),
+        ],
+    )
+    change = [{"id": "deleted", "expectedRevision": 1, "record": None}]
+    assert send(client, me, "remove-one", change).status_code == 200
+    paper = dict(year=2025, subject="数学", score=110, total_score=150, weak_point="换元")
+    ids = []
+    for attempt in (1, 2):
+        reply = client.post(PAPERS, headers=me, json=dict(paper, attempt=attempt))
+        ids.append(reply.json()["data"]["id"])
+    assert client.post(PAPERS, headers=other, json=paper).status_code == 200
+
+    def page(offset, group=0):
+        url = f"{REPORT}?limit=1&offset={group}&evidence_limit=1&evidence_offset={offset}"
+        response = client.get(url, headers=me)
+        assert "私有题面" not in response.text
+        data = response.json()["data"]
+        assert data["weak_points_total"] == 2 and len(data["weak_points"]) == 1
+        return data["weak_points"][0]
+
+    point = page(0)
+    assert (point["open"], point["due"], point["forgotten"], point["paper_count"]) == (2, 1, 1, 2)
+    assert point["latest_paper_id"] == ids[1]
+    assert point["evidence"] == {
+        "mistakes": [{"id": "a", "due": True, "forgotten": False}],
+        "paper_ids": [ids[1]],
+        "mistakes_has_more": True,
+        "papers_has_more": True,
+    }
+    assert page(1)["evidence"] == {
+        "mistakes": [{"id": "b", "due": False, "forgotten": True}],
+        "paper_ids": [ids[0]],
+        "mistakes_has_more": False,
+        "papers_has_more": False,
+    }
+    assert page(2)["evidence"] == {
+        "mistakes": [],
+        "paper_ids": [],
+        "mistakes_has_more": False,
+        "papers_has_more": False,
+    }
+    assert page(0, 1)["evidence"]["mistakes"][0]["id"] == "c"
+    for query in ("evidence_limit=0", "evidence_limit=51", "evidence_offset=-1"):
+        assert client.get(f"{REPORT}?{query}", headers=me).status_code == 400
+
+
+def test_legacy_mastery_cannot_hide_new_evidence_from_next_week(client):
+    me = headers(client)
+    assert write(client, me, "preferences", plan()).status_code == 200
+    paper = dict(subject="数学", year=2025, score=125, total_score=150, weak_point="积分")
+    old_id = client.post(PAPERS, headers=me, json=paper).json()["data"]["id"]
+    mistake = dict(type="mistake", subjectId="math", chapter="积分")
+    push(client, me, [dict(mistake, id="old", mastered=1)])
+    with client.app.state.session_factory.begin() as db:
+        saved = utcnow() - timedelta(days=1)
+        db.get(LearningRecord, (1, "old")).updated_at = saved
+        db.get(PaperScore, old_id).created_at = saved - timedelta(days=1)
+
+    def topic():
+        subjects = client.get(WEEKLY, headers=me).json()["data"]["subjects"]
+        return next(s["topic"] for s in subjects if s["id"] == "math")
+
+    assert not client.get(REPORT, headers=me).json()["data"]["weak_points"]
+    assert topic() == ""
+    recent = client.post(PAPERS, headers=me, json=dict(paper, attempt=2)).json()["data"]["id"]
+    report = client.get(REPORT, headers=me).json()["data"]
+    assert report["scores"][0]["attempts"] == 2
+    assert len(report["weak_points"]) == 1
+    point = report["weak_points"][0]
+    assert point["paper_count"] == 1 and point["evidence"]["paper_ids"] == [recent]
+    assert topic() == "积分"
+    assert client.delete(f"{PAPERS}/{recent}", headers=me).status_code == 200
+    assert topic() == ""
+    push(client, me, [dict(mistake, id="new")])
+    evidence = client.get(REPORT, headers=me).json()["data"]["weak_points"][0]["evidence"]
+    assert evidence["paper_ids"] == [] and evidence["mistakes"][0]["id"] == "new"
+    assert topic() == "积分"

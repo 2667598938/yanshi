@@ -78,7 +78,7 @@ def _retest_status(group, subject_counts, paper_counts, first_attempt):
     return "different_scale"
 
 
-def assessment(db, user, now):
+def assessment(db, user, now, *, evidence_offset=0, evidence_limit=0):
     prefs, school_matches = preferences(db, user)
     catalog = subject_catalog(db, user.id)
     counts = Counter(row["name"] for row in catalog)
@@ -87,13 +87,15 @@ def assessment(db, user, now):
     targets = {(s.id, s.total): s.target for s in prefs.examPlan.subjects} if school_matches else {}
     points = defaultdict(_point)
     mastered = {}
-    for raw in db.scalars(
-        select(LearningRecord.body).where(
-            LearningRecord.user_id == user.id,
-            LearningRecord.deleted == 0,
-            record_type(db) == "mistake",
-        )
-    ):
+    end = evidence_offset + evidence_limit
+    mistakes = select(LearningRecord.id, LearningRecord.body, LearningRecord.updated_at).where(
+        LearningRecord.user_id == user.id,
+        LearningRecord.deleted == 0,
+        record_type(db) == "mistake",
+    )
+    if evidence_limit:
+        mistakes = mistakes.order_by(LearningRecord.id)
+    for rid, raw, saved in db.execute(mistakes.execution_options(yield_per=250)):
         row = json.loads(raw)
         sid = str(row.get("subjectId") or "other")[:100]
         chapter = str(row.get("chapter") or "").strip()[:100] or "未分章节"
@@ -106,14 +108,20 @@ def assessment(db, user, now):
         )
         if row.get("mastered"):
             stamp = last.get("at") or row.get("updatedAt")
-            # A legacy mastery with no timestamp is not evidence of a current weakness.
-            mastered[key] = max(mastered.get(key, 0), stamp if type(stamp) is int else now)
+            # Legacy imports without a review time must not suppress all future papers.
+            if type(stamp) is not int or stamp <= 0:
+                stamp = int(saved.replace(tzinfo=UTC).timestamp() * 1000)
+            mastered[key] = max(mastered.get(key, 0), stamp)
             continue
         point = points[key]
+        at = due_ms(row)
+        due = at is not None and at <= now
+        forgotten = last.get("remembered") is False
+        if evidence_offset <= point["open"] < end:
+            point.setdefault("mistakes", []).append({"id": rid, "due": due, "forgotten": forgotten})
         point["open"] += 1
-        due = due_ms(row)
-        point["due"] += int(due is not None and due <= now)
-        point["forgotten"] += int(last.get("remembered") is False)
+        point["due"] += int(due)
+        point["forgotten"] += int(forgotten)
 
     groups = {}
     subject_counts, paper_counts, first_attempt = Counter(), Counter(), {}
@@ -167,6 +175,8 @@ def assessment(db, user, now):
             if stamp <= mastered.get(point_key, 0):
                 continue
             point = points[point_key]
+            if evidence_offset <= point["paper_count"] < end:
+                point.setdefault("paper_ids", []).append(row.id)
             point["paper_count"] += 1
             point["latest_paper_id"] = point["latest_paper_id"] or row.id
 
@@ -177,6 +187,14 @@ def assessment(db, user, now):
         group["average_score"] = (
             round(total / group["attempts"], 2) if group["total_score"] else None
         )
+    if evidence_limit:
+        for point in points.values():
+            point["evidence"] = {
+                "mistakes": point.pop("mistakes", []),
+                "paper_ids": point.pop("paper_ids", []),
+                "mistakes_has_more": point["open"] > end,
+                "papers_has_more": point["paper_count"] > end,
+            }
     feedback = [
         {
             "subject_id": sid,

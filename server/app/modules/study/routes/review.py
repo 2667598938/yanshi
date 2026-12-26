@@ -242,10 +242,18 @@ def review_mistake(body: ReviewAnswer, user=Depends(get_current_user), db=Depend
 def study_analysis(
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
+    evidence_offset: int = Query(0, ge=0),
+    evidence_limit: int = Query(10, ge=1, le=50),
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    report, _, _ = assessment(db, user, repetition.now_ms())
+    report, _, _ = assessment(
+        db,
+        user,
+        repetition.now_ms(),
+        evidence_offset=evidence_offset,
+        evidence_limit=evidence_limit,
+    )
     for key in ("scores", "weak_points"):
         report[key + "_total"] = len(report[key])
         report[key] = report[key][offset : offset + limit]
