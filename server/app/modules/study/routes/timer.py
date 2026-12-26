@@ -1,6 +1,5 @@
 """Owner-only global timer lease and explicit resolution of overlapping history."""
 
-import hashlib
 import itertools
 import json
 from datetime import UTC, timedelta
@@ -12,9 +11,9 @@ from sqlalchemy import select
 from app.deps import audit, get_current_user, get_db
 from app.errors import ApiError, ok
 from app.infra.services.write_guard import account_write
-from app.models import LearningRecord, SessionFact, TimerLease
+from app.models import LearningRecord, TimerLease
 from app.modules.account.schemas.session import MIN_START_MS
-from app.modules.account.services.session_records import display_record
+from app.modules.account.services.session_records import conflict_groups, invalid_sessions
 from app.modules.study.services.records import overlap_operation_id
 from app.modules.sync.services.sync import execute_commands
 from app.serializers import iso
@@ -136,73 +135,9 @@ def release(body: LeaseInput, user=Depends(get_current_user), db=Depends(get_db)
         return ok()
 
 
-def conflict_groups(db, uid, lock=False):
-    query = (
-        select(SessionFact)
-        .where(SessionFact.user_id == uid, SessionFact.conflict.is_(True))
-        .order_by(SessionFact.started_at, SessionFact.record_id)
-    )
-    if lock:
-        query = query.with_for_update().execution_options(populate_existing=True)
-    rows = db.scalars(query).all()
-    groups = []
-    component = []
-    end = 0
-
-    def save():
-        if component:
-            items = []
-            for f in component:
-                row = db.get(LearningRecord, (uid, f.record_id))
-                if row and not row.deleted:
-                    items.append(
-                        {
-                            "id": row.id,
-                            "revision": row.revision,
-                            "started_at": f.started_at,
-                            "ended_at": f.ended_at,
-                            "seconds": f.actual_sec,
-                        }
-                    )
-            if len(items) > 1:
-                groups.append(
-                    {
-                        "id": hashlib.sha256(
-                            "|".join(sorted(i["id"] for i in items)).encode()
-                        ).hexdigest()[:24],
-                        "items": items,
-                    }
-                )
-
-    for f in rows:
-        if component and f.started_at >= end:
-            save()
-            component = []
-            end = 0
-        component.append(f)
-        end = max(end, f.ended_at)
-    save()
-    return groups
-
-
 @router.get("/conflicts")
 def conflicts(user=Depends(get_current_user), db=Depends(get_db)):
-    invalid = []
-    for row in db.scalars(
-        select(LearningRecord).where(LearningRecord.user_id == user.id, LearningRecord.deleted == 0)
-    ).all():
-        record = json.loads(row.body)
-        if record.get("type") == "session" and display_record(db, user.id, record).get(
-            "validation_issue"
-        ):
-            invalid.append(
-                {
-                    "id": row.id,
-                    "revision": row.revision,
-                    "reason": "历史计时不符合当前时间校验，已排除统计",
-                }
-            )
-    return ok({"groups": conflict_groups(db, user.id), "invalid": invalid})
+    return ok({"groups": conflict_groups(db, user.id), "invalid": invalid_sessions(db, user.id)})
 
 
 class ResolveInput(BaseModel):

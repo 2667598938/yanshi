@@ -27,7 +27,11 @@ from app.models import (
     User,
 )
 from app.modules.account.schemas.account import ProfileUpdate
-from app.modules.account.services.session_records import display_record, refresh_facts
+from app.modules.account.services.session_records import (
+    display_record,
+    display_records,
+    refresh_facts,
+)
 from app.modules.sync.schemas.sync import LearningPreferences
 from app.time import utcnow
 
@@ -86,18 +90,21 @@ def canonical_signature(command_dict: dict) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _snapshot_rows(db, user_id, rows):
+    records = display_records(
+        db, user_id, [None if row.deleted else json.loads(row.body) for row in rows]
+    )
+    return [
+        {"id": row.id, "record": record, "revision": row.revision}
+        for row, record in zip(rows, records, strict=True)
+    ]
+
+
 def list_records(db, user_id: int) -> list[dict]:
     rows = db.scalars(
         select(LearningRecord).where(LearningRecord.user_id == user_id).order_by(LearningRecord.id)
     ).all()
-    return [
-        {
-            "id": r.id,
-            "record": None if r.deleted else display_record(db, user_id, json.loads(r.body)),
-            "revision": r.revision,
-        }
-        for r in rows
-    ]
+    return _snapshot_rows(db, user_id, rows)
 
 
 def pull_records(db, user_id: int, since: int | None = None):
@@ -137,16 +144,7 @@ def pull_records(db, user_id: int, since: int | None = None):
     )
     cursor = changes[-1].id if changes else latest
     return {
-        "records": [
-            {
-                "id": row.id,
-                "revision": row.revision,
-                "record": None
-                if row.deleted
-                else display_record(db, user_id, json.loads(row.body)),
-            }
-            for row in rows
-        ],
+        "records": _snapshot_rows(db, user_id, rows),
         "cursor": cursor,
         "hasMore": cursor < latest,
         "serverTime": int(utcnow().replace(tzinfo=UTC).timestamp() * 1000),

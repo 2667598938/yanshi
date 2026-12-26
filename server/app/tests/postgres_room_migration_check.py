@@ -250,7 +250,8 @@ def _exercise_offline_resolution(engine):
     from starlette.requests import Request
 
     from app.models import User
-    from app.modules.study.routes.timer import ResolveInput, conflict_groups, resolve
+    from app.modules.account.services.session_records import conflict_groups
+    from app.modules.study.routes.timer import ResolveInput, resolve
     from app.modules.sync.services.sync import execute_commands, pull_records
     from app.tests.test_integrity_workflows import offline_overlap_records
 

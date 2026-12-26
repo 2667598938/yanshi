@@ -1,19 +1,18 @@
 """Validated session projection and conservative interval conflict detection."""
 
+import hashlib
 import json
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 
 from app.models import LearningChange, LearningRecord, SessionFact
 from app.models.v3 import FocusReview, StarEvent
 from app.modules.account.schemas.session import normalize_session
 
 
-def display_record(db, uid, record, facts=None):
-    if not record or record.get("type") != "session":
-        return record
+def _validated_session(record):
     try:
-        clean = normalize_session(record)
+        return normalize_session(record)
     except (ValueError, TypeError, OverflowError):
         return {
             **record,
@@ -21,6 +20,14 @@ def display_record(db, uid, record, facts=None):
             "validation_issue": "历史计时缺少合法起止时间，暂不计入统计",
             "conflict_flag": True,
         }
+
+
+def display_record(db, uid, record, facts=None):
+    if not record or record.get("type") != "session":
+        return record
+    clean = _validated_session(record)
+    if "validation_issue" in clean:
+        return clean
     fact = db.get(SessionFact, (uid, record["id"])) if facts is None else facts.get(record["id"])
     if fact and fact.conflict:
         clean.update(conflict_flag=True, conflict_duration_sec=clean["actualSec"], actualSec=0)
@@ -136,7 +143,7 @@ def refresh_facts(db, uid, primary_ids=()):
 
 def display_records(db, uid, records):
     """One fact lookup per snapshot/change page, rather than per session."""
-    ids = [r["id"] for r in records if r and r.get("type") == "session"]
+    ids = [r["id"] for r in records if r and r.get("type") == "session" and "id" in r]
     facts = (
         {
             f.record_id: f
@@ -150,3 +157,74 @@ def display_records(db, uid, records):
         else {}
     )
     return [display_record(db, uid, r, facts) for r in records]
+
+
+def invalid_sessions(db, uid):
+    """A validation failure only depends on the original session, not its time ledger."""
+    invalid = []
+    for rid, revision, raw in db.execute(
+        select(LearningRecord.id, LearningRecord.revision, LearningRecord.body).where(
+            LearningRecord.user_id == uid, LearningRecord.deleted == 0
+        )
+    ):
+        record = json.loads(raw)
+        if record.get("type") == "session" and "validation_issue" in _validated_session(record):
+            invalid.append(
+                {
+                    "id": rid,
+                    "revision": revision,
+                    "reason": "历史计时不符合当前时间校验，已排除统计",
+                }
+            )
+    return invalid
+
+
+def conflict_groups(db, uid, lock=False):
+    query = (
+        select(SessionFact, LearningRecord.revision)
+        .join(
+            LearningRecord,
+            and_(
+                LearningRecord.user_id == SessionFact.user_id,
+                LearningRecord.id == SessionFact.record_id,
+            ),
+        )
+        .where(
+            SessionFact.user_id == uid, SessionFact.conflict.is_(True), LearningRecord.deleted == 0
+        )
+        .order_by(SessionFact.started_at, SessionFact.record_id)
+    )
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    rows = db.execute(query).all()
+    groups = []
+    component = []
+    end = 0
+
+    def save():
+        if len(component) < 2:
+            return
+        items = [
+            {
+                "id": f.record_id,
+                "revision": revision,
+                "started_at": f.started_at,
+                "ended_at": f.ended_at,
+                "seconds": f.actual_sec,
+            }
+            for f, revision in component
+        ]
+        group_id = hashlib.sha256("|".join(sorted(i["id"] for i in items)).encode()).hexdigest()[
+            :24
+        ]
+        groups.append({"id": group_id, "items": items})
+
+    for f, revision in rows:
+        if component and f.started_at >= end:
+            save()
+            component = []
+            end = 0
+        component.append((f, revision))
+        end = max(end, f.ended_at)
+    save()
+    return groups
