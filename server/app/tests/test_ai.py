@@ -73,12 +73,12 @@ def authorize_test_model(
     def authorize(db, user, selection, required):
         return SimpleNamespace(target=target, reserve=reserve)
 
-    monkeypatch.setattr("app.routers.ai.authorize_platform", authorize)
+    monkeypatch.setattr("app.modules.ai.routes.ai.authorize_platform", authorize)
     # The combined test app installs a second gate as a router dependency.
     try:
-        gateway = import_module("app.services.ai_gateway")
+        gateway = import_module("app.modules.ai.services.ai_gateway")
     except ModuleNotFoundError as error:
-        if error.name != "app.services.ai_gateway":
+        if error.name != "app.modules.ai.services.ai_gateway":
             raise
     else:
         monkeypatch.setattr(gateway, "require_user_settlement", lambda: None)
@@ -94,7 +94,7 @@ def fake_ark(monkeypatch):
         captured["model"] = model
         return {"content": "模拟回复：" + messages[-1]["content"]}
 
-    import app.services.ai as svc
+    import app.modules.ai.services.ai as svc
 
     monkeypatch.setattr(svc, "call_openai", fake_call)
     return captured
@@ -186,7 +186,7 @@ def test_chat_stream_sse(client, friend, monkeypatch):
             yield {"delta": part}
         yield {"usage": {"prompt_tokens": 3, "completion_tokens": 2}, "latency_ms": 12}
 
-    import app.services.ai as svc
+    import app.modules.ai.services.ai as svc
 
     monkeypatch.setattr(svc, "stream_openai", fake_stream)
 

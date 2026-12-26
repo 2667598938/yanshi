@@ -8,47 +8,25 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.infra.routes import attachments
+from app.infra.services.persistent_transient import PersistentTransientStore
+from app.modules.account.routes import auth, oauth, phone
+from app.modules.admin.routes import admin
+from app.modules.ai.routes import ai, ai_admin
+from app.modules.ai.services import ai_gateway, ai_key, ai_wallet
+from app.modules.commerce.routes import commerce, vip
+from app.modules.community.routes import inspirations, posts, resource_review, resources
+from app.modules.notifications.routes import events, messages, notice
+from app.modules.operations.routes import appearance, marketing, operations, public, segments
+from app.modules.rooms.routes import group, group_admission, room, room_media, rooms
+from app.modules.schools.routes import schools
+from app.modules.study.routes import error_types, time_nodes, timer, v3
+from app.modules.support.routes import help, support
+from app.modules.sync.routes import sync
+
 from .config import BASE_DIR, Settings
 from .database import make_database
 from .errors import install_errors, ok
-from .routers import (
-    admin,
-    ai,
-    ai_admin,
-    appearance,
-    attachments,
-    auth,
-    commerce,
-    error_types,
-    events,
-    group,
-    group_admission,
-    help,
-    inspirations,
-    marketing,
-    messages,
-    notice,
-    oauth,
-    operations,
-    phone,
-    posts,
-    public,
-    resource_review,
-    resources,
-    room,
-    room_media,
-    rooms,
-    schools,
-    segments,
-    support,
-    sync,
-    time_nodes,
-    timer,
-    v3,
-    vip,
-)
-from .services import ai_gateway, ai_key, ai_wallet
-from .services.persistent_transient import PersistentTransientStore
 
 
 def resolve_secret(settings: Settings) -> str:
@@ -66,7 +44,7 @@ def resolve_secret(settings: Settings) -> str:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async def maintenance_loop():
-        from .services.maintenance import run_maintenance
+        from app.infra.services.maintenance import run_maintenance
 
         while True:
             try:
@@ -140,7 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health/ready")
     def ready():
-        from .services.readiness import database_ready
+        from app.infra.services.readiness import database_ready
 
         healthy = database_ready(app.state.engine)
         return JSONResponse(

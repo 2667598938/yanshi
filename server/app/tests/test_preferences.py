@@ -77,7 +77,7 @@ def test_explicit_planning_budget_survives_legacy_preferences_write_and_can_be_c
 
 def test_email_three_requests_per_five_minutes(client, monkeypatch):
     now = time.time()
-    monkeypatch.setattr("app.services.persistent_transient.time.time", lambda: now)
+    monkeypatch.setattr("app.infra.services.persistent_transient.time.time", lambda: now)
     for _index in range(3):
         now += 61
         result = client.post(

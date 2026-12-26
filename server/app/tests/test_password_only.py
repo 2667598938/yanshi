@@ -1,7 +1,7 @@
 """应急登录总开关：开启时只剩密码登录；默认策略另见公开邮箱用例。"""
 
 from app.config import Settings
-from app.services.transient import digest
+from app.infra.services.transient import digest
 from app.tests.conftest import login, read_latest_code
 
 

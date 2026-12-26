@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from app.config import Settings  # noqa: E402 - sys.path bootstrap
-from app.services.backup import create_backup  # noqa: E402
+from app.infra.services.backup import create_backup  # noqa: E402
 
 
 def main():

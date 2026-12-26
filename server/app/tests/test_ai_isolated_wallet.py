@@ -25,11 +25,11 @@ from app.models.ai import (
     AIWalletQuote,
     AIWalletRun,
 )
-from app.schemas.ai import AIPlatformChatInput
+from app.modules.ai.schemas.ai import AIPlatformChatInput
 from app.seed import seed
-from app.services import ai_wallet
-from app.services.ai_providers import Provider, ProviderError
-from app.services.security import hash_password
+from app.modules.ai.services import ai_wallet
+from app.modules.ai.services.ai_providers import Provider, ProviderError
+from app.modules.account.services.security import hash_password
 from app.time import utcnow
 
 

@@ -189,7 +189,7 @@ def _make_paid_sandbox_membership(client, admin_headers, member_headers, key):
 
 def test_online_wechat_refund_settles_and_revokes_membership(client, monkeypatch):
     from app.models import CommerceOrder, CommercePayment
-    from app.services import payment_adapters
+    from app.modules.commerce.services import payment_adapters
 
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
@@ -214,7 +214,7 @@ def test_online_wechat_refund_settles_and_revokes_membership(client, monkeypatch
             )
 
     monkeypatch.setattr(
-        "app.services.commerce.payment_adapters.adapter_for",
+        "app.modules.commerce.services.commerce.payment_adapters.adapter_for",
         lambda settings, provider: FakeAdapter(),
     )
     refund = client.post(
@@ -239,7 +239,7 @@ def test_online_wechat_refund_settles_and_revokes_membership(client, monkeypatch
 
 def test_online_alipay_processing_refund_sync_then_settles(client, monkeypatch):
     from app.models import CommerceOrder, CommercePayment
-    from app.services import payment_adapters
+    from app.modules.commerce.services import payment_adapters
 
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
@@ -266,7 +266,7 @@ def test_online_alipay_processing_refund_sync_then_settles(client, monkeypatch):
             )
 
     monkeypatch.setattr(
-        "app.services.commerce.payment_adapters.adapter_for",
+        "app.modules.commerce.services.commerce.payment_adapters.adapter_for",
         lambda settings, provider: FakeAdapter(),
     )
     refund = client.post(

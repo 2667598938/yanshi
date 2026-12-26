@@ -7,8 +7,8 @@ import pytest
 
 from app.config import Settings
 from app.errors import ApiError
-from app.services import ai, ai_agent
-from app.services.outbound import validate_ai_base
+from app.modules.ai.services import ai, ai_agent
+from app.infra.services.outbound import validate_ai_base
 
 
 def mock_async(monkeypatch, handler):

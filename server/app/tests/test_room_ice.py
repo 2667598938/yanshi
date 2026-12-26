@@ -3,11 +3,11 @@ import hashlib
 import hmac
 
 from app.config import Settings
-from app.services.room_ice import ice_servers
+from app.modules.rooms.services.room_ice import ice_servers
 
 
 def test_turn_secret_stays_server_side_and_credentials_expire(monkeypatch):
-    monkeypatch.setattr("app.services.room_ice.time.time", lambda: 10000)
+    monkeypatch.setattr("app.modules.rooms.services.room_ice.time.time", lambda: 10000)
     settings = Settings(
         _env_file=None,
         room_turn_urls="turn:relay.example:3478?transport=udp",

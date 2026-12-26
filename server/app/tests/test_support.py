@@ -171,7 +171,7 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
     from sqlalchemy import select
 
     from app.models import User
-    from app.services.attachments import referenced_keys
+    from app.infra.services.attachments import referenced_keys
 
     with client.app.state.session_factory() as db:
         uid = db.scalar(select(User.id).where(User.email == "ticket-img@test.com"))

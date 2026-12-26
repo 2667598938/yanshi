@@ -2,8 +2,8 @@
 
 from datetime import timedelta
 
-from app.services import presence as presence_service
-from app.services import room as room_service
+from app.modules.rooms.services import presence as presence_service
+from app.modules.rooms.services import room as room_service
 from app.tests.test_room_sharing import account, admin, join, room
 
 

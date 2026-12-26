@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.models import LearningRecord, User
-from app.services import ai_agent
+from app.modules.ai.services import ai_agent
 from app.tests.test_ai import (
     authorize_test_model,
     friend,

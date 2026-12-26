@@ -103,7 +103,7 @@ def test_overlap_retained_but_not_counted(client):
             for k in ["overlap-a", "overlap-b"]
         )
 
-    from app.services.ai_context import account_context
+    from app.modules.ai.services.ai_context import account_context
 
     with client.app.state.session_factory() as db:
         assert account_context(db, 1)["session_issues"]["excluded"] == 2
@@ -288,7 +288,7 @@ def test_expired_timer_can_recover_but_old_device_cannot_release_new_lease(clien
         "started_at": record()["startedAt"],
     }
     assert client.post("/api/v1/timer/start", headers=h, json=a).status_code == 200
-    monkeypatch.setattr("app.routers.timer.utcnow", lambda: now + timedelta(seconds=130))
+    monkeypatch.setattr("app.modules.study.routes.timer.utcnow", lambda: now + timedelta(seconds=130))
     b = {**a, "session_id": "recovered", "device_id": "new"}
     assert client.post("/api/v1/timer/start", headers=h, json=b).status_code == 200
     assert client.put("/api/v1/timer/heartbeat", headers=h, json=a).status_code == 409

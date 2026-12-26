@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from app.services.payment_adapters import AlipayAdapter, PaymentError, WechatPayAdapter
+from app.modules.commerce.services.payment_adapters import AlipayAdapter, PaymentError, WechatPayAdapter
 
 
 def pem_pair():

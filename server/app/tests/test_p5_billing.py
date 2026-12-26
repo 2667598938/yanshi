@@ -12,7 +12,7 @@
 import uuid
 
 from app.models import AIUsageDaily
-from app.services.ai_usage import day_key
+from app.modules.ai.services.ai_usage import day_key
 from app.tests.conftest import login
 from app.tests.test_rooms import ADMIN, h, make_member
 
@@ -186,7 +186,7 @@ def test_vip_expires_by_until_and_plans_cover_terms(client):
     from sqlalchemy import select
 
     from app.models import User
-    from app.services.features import is_vip
+    from app.modules.operations.services.features import is_vip
     from app.time import utcnow
 
     ah, member, headers = _member(client, "p5-expire@test.com", "到期同学")

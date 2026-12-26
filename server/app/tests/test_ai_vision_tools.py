@@ -21,7 +21,7 @@ def test_mistake_capture_uses_only_the_owned_screenshot(client, friend, monkeypa
         assert messages[1]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
         return {"content": '```json\n{"content":"求不定积分","reason":"method"}\n```'}
 
-    monkeypatch.setattr("app.services.ai.call_openai", call)
+    monkeypatch.setattr("app.modules.ai.services.ai.call_openai", call)
     result = client.post("/api/v1/ai/mistake-extract", headers=friend, json={"image_key": key})
     assert result.status_code == 200, result.text
     assert result.json()["data"] == {"content": "求不定积分", "reason": "method"}
@@ -44,7 +44,7 @@ def test_image_payload_history_and_cross_account_denied(client, friend, monkeypa
             "latency_ms": 5,
         }
 
-    monkeypatch.setattr("app.services.ai.call_openai", call)
+    monkeypatch.setattr("app.modules.ai.services.ai.call_openai", call)
     cid = client.post("/api/v1/ai/conversations", headers=friend, json={}).json()["data"]["id"]
     result = client.post(
         "/api/v1/ai/chat",
@@ -96,7 +96,7 @@ def test_same_conversation_busy_lease_and_failure_release(client, friend, monkey
         await asyncio.to_thread(release.wait, 10)
         return {"content": "done"}
 
-    monkeypatch.setattr("app.services.ai.call_openai", slow)
+    monkeypatch.setattr("app.modules.ai.services.ai.call_openai", slow)
     with ThreadPoolExecutor(2) as pool:
         running = pool.submit(
             client.post,
@@ -141,8 +141,8 @@ def test_learning_tools_require_explicit_permission(client, friend, monkeypatch)
     async def unexpected(*args, **kwargs):
         pytest.fail("default preferences sent private account tools to the provider")
 
-    monkeypatch.setattr("app.services.ai.call_openai", answer)
-    monkeypatch.setattr("app.services.ai_agent.run_agent", unexpected)
+    monkeypatch.setattr("app.modules.ai.services.ai.call_openai", answer)
+    monkeypatch.setattr("app.modules.ai.services.ai_agent.run_agent", unexpected)
     response = client.post(
         "/api/v1/ai/chat",
         headers=friend,

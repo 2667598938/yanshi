@@ -1,0 +1,154 @@
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends
+
+from app.deps import get_current_user, get_db
+from app.errors import ApiError, ok
+from app.infra.services.write_guard import account_write
+from app.modules.study.routes.study_records import _create_time_node, _exam_date
+
+router = APIRouter()
+
+
+# ---------------------------------------------------------------- 排程模板
+
+SCHEDULE_TEMPLATES = [
+    {
+        "key": "foundation",
+        "name": "基础版",
+        "description": "打地基：过大纲、过基础课、过第一轮专业课",
+        "items": [
+            {
+                "title": "基础阶段启动：通读全部考试大纲，定科目与资料",
+                "offset_days_before_exam": 365,
+                "note": "先定方向再动手",
+            },
+            {
+                "title": "数学基础课 + 核心公式过一遍",
+                "offset_days_before_exam": 300,
+                "note": "公式要能默写",
+            },
+            {
+                "title": "英语核心词过半，长难句每天 10 句",
+                "offset_days_before_exam": 270,
+                "note": "单词不断档",
+            },
+            {
+                "title": "专业课第一轮通读，画知识框架",
+                "offset_days_before_exam": 240,
+                "note": "先搭框架再填细节",
+            },
+            {
+                "title": "基础阶段复盘：查漏补缺，调下一阶段计划",
+                "offset_days_before_exam": 180,
+                "note": "复盘后再进强化",
+            },
+        ],
+    },
+    {
+        "key": "intensive",
+        "name": "强化版",
+        "description": "提能力：真题分类刷、错题归档、专业课二轮",
+        "items": [
+            {
+                "title": "强化阶段启动：真题分类刷题",
+                "offset_days_before_exam": 180,
+                "note": "按题型刷，不按年份刷",
+            },
+            {
+                "title": "数学强化题册过半，错题开始归档",
+                "offset_days_before_exam": 150,
+                "note": "错题本从这里开始",
+            },
+            {
+                "title": "英语真题一刷完成，阅读方法定型",
+                "offset_days_before_exam": 120,
+                "note": "方法定型比题量重要",
+            },
+            {
+                "title": "专业课第二轮：背诵 + 框架默写",
+                "offset_days_before_exam": 90,
+                "note": "能默写才算会",
+            },
+            {
+                "title": "强化复盘：模考一次，定冲刺重点",
+                "offset_days_before_exam": 60,
+                "note": "用模考找短板",
+            },
+        ],
+    },
+    {
+        "key": "sprint",
+        "name": "冲刺版",
+        "description": "收口：全真模考、二刷错题、调作息",
+        "items": [
+            {
+                "title": "冲刺阶段启动：全真模考每周 1 套",
+                "offset_days_before_exam": 60,
+                "note": "按考场时间做",
+            },
+            {
+                "title": "真题二刷：只刷错题与高频题型",
+                "offset_days_before_exam": 45,
+                "note": "不再开新题",
+            },
+            {
+                "title": "专业课背诵收口，押题范围确认",
+                "offset_days_before_exam": 30,
+                "note": "收口不贪多",
+            },
+            {
+                "title": "作息调到考场生物钟",
+                "offset_days_before_exam": 14,
+                "note": "按生物钟清单执行",
+            },
+            {
+                "title": "最后模考 + 证件 / 文具 / 路线确认",
+                "offset_days_before_exam": 7,
+                "note": "提前踩点",
+            },
+            {
+                "title": "只看错题本与框架，不开新题",
+                "offset_days_before_exam": 3,
+                "note": "稳住心态",
+            },
+            {
+                "title": "考前一天：早睡，检查考试用品",
+                "offset_days_before_exam": 1,
+                "note": "早睡比多看一页重要",
+            },
+        ],
+    },
+]
+
+
+@router.get("/schedule-templates")
+def list_templates(user=Depends(get_current_user), db=Depends(get_db)):
+    return ok(SCHEDULE_TEMPLATES)
+
+
+@router.post("/schedule-templates/{key}/apply")
+def apply_template(key: str, user=Depends(get_current_user), db=Depends(get_db)):
+    template = next((t for t in SCHEDULE_TEMPLATES if t["key"] == key), None)
+    if template is None:
+        raise ApiError(404, 40401, "模板不存在")
+    exam = _exam_date(db, user)
+    created, skipped = [], 0
+    with account_write(db, user.id):
+        for idx, item in enumerate(template["items"]):
+            target = (exam - timedelta(days=item["offset_days_before_exam"])).isoformat()
+            record_id = f"tpl-{key}-{idx}"
+            if _create_time_node(db, user.id, record_id, item["title"], target):
+                created.append({"id": record_id, "title": item["title"], "target_date": target})
+            else:
+                skipped += 1
+        db.commit()
+        return ok(
+            {
+                "template": key,
+                "exam_date": exam.isoformat(),
+                "created": len(created),
+                "skipped": skipped,
+                "nodes": created,
+            }
+        )

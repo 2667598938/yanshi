@@ -12,8 +12,8 @@ from test_ai_stream_reliability import owner_headers
 
 from app.errors import ApiError
 from app.models import Attachment
-from app.services import ai_audio, ai_documents, ai_images, ai_search
-from app.services.image_storage import ImageStorage
+from app.modules.ai.services import ai_audio, ai_documents, ai_images, ai_search
+from app.infra.services.image_storage import ImageStorage
 
 
 def office_file(entries):

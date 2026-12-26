@@ -165,7 +165,7 @@ def test_oauth_channels_disabled_by_default(client):
 
 def test_phone_login_when_channel_enabled(client, monkeypatch):
     client.app.state.settings.auth_channels = "email,phone"
-    import app.routers.oauth as oauth
+    import app.modules.account.routes.oauth as oauth
 
     monkeypatch.setattr(oauth.secrets, "randbelow", lambda _n: 123456)
 
@@ -182,7 +182,7 @@ def test_phone_login_when_channel_enabled(client, monkeypatch):
 
     # 同一手机号已绑定：再次验证码登录应复用账号
     # （发送验证码有 60 秒限流，这里直接复用内存中的票据键做校验）
-    from app.services.transient import digest
+    from app.infra.services.transient import digest
 
     client.app.state.transient.set("phone-code:" + digest(phone), digest("123456"), 300)
     again = client.post(

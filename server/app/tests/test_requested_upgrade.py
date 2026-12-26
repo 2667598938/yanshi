@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 
 from app.errors import ApiError
 from app.models import Room, User, UserAuth
-from app.routers import oauth
+from app.modules.account.routes import oauth
 from app.tests.conftest import login
 from app.tests.test_rooms import ADMIN, h, make_member
 

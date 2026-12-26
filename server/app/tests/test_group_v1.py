@@ -6,8 +6,8 @@ import uuid
 from sqlalchemy import select
 
 from app.models import LearningRecord, TimeNode
-from app.services.ai import build_messages
-from app.services.ai_context import account_context
+from app.modules.ai.services.ai import build_messages
+from app.modules.ai.services.ai_context import account_context
 from app.tests.ai_history_fixtures import historical_reply, history_owner
 from app.tests.conftest import login
 from app.tests.test_ai import friend as friend
@@ -294,7 +294,7 @@ def test_ai_owner_context_and_confirmed_historical_import(client, history_owner)
 
 
 def test_ai_malformed_task_blocks_are_not_importable():
-    from app.services.ai_tasks import proposals
+    from app.modules.ai.services.ai_tasks import proposals
 
     assert proposals("```yanshi_tasks\n{broken}\n```") == []
     assert proposals('```json\n{"tasks":[{"title":"ok","estimated_min":-1}]}\n```') == []

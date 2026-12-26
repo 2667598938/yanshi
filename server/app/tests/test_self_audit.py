@@ -2,7 +2,7 @@ import json
 from datetime import UTC, timedelta, timezone
 
 from app.models import UserAIKey
-from app.services.ai_context import account_context
+from app.modules.ai.services.ai_context import account_context
 from app.tests.ai_history_fixtures import historical_key, history_owner
 from app.tests.conftest import login
 from app.tests.test_ai import friend

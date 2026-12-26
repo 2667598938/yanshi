@@ -10,7 +10,7 @@ from PIL import Image
 from sqlalchemy import delete
 
 from app.models import Attachment, RoomMember, User
-from app.routers import room_media
+from app.modules.rooms.routes import room_media
 from app.tests.conftest import login
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
@@ -196,7 +196,7 @@ def test_legacy_refresh_upgrades_without_requiring_a_new_password(client):
 
 @pytest.mark.parametrize("failure", ["partial_write", "disk_reserve"])
 def test_failed_local_image_write_does_not_leave_uncharged_files(client, monkeypatch, failure):
-    from app.services import image_storage
+    from app.infra.services import image_storage
 
     auth = headers(login(client, **ADMIN)["access_token"])
     if failure == "partial_write":
@@ -228,8 +228,8 @@ def test_failed_local_image_write_does_not_leave_uncharged_files(client, monkeyp
 
 
 def test_old_avatar_purge_releases_physical_space_and_keeps_current_avatar(client):
-    from app.services.attachments import purge_deleted_attachments
-    from app.services.image_storage import ImageStorage
+    from app.infra.services.attachments import purge_deleted_attachments
+    from app.infra.services.image_storage import ImageStorage
 
     auth = headers(login(client, **ADMIN)["access_token"])
     picture = io.BytesIO()

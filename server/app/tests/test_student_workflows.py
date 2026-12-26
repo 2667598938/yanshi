@@ -9,8 +9,8 @@ import pytest
 
 from app.errors import ApiError
 from app.models import LearningRecord
-from app.services import ai
-from app.services.ai_context import account_context
+from app.modules.ai.services import ai
+from app.modules.ai.services.ai_context import account_context
 from app.tests.ai_history_fixtures import historical_reply, history_owner
 from app.tests.test_ai import friend
 from app.tests.test_current_workflows import admin, me
