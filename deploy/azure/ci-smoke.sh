@@ -26,8 +26,8 @@ ENV
 sudo chmod 0600 /etc/yanshi/server.env
 dc config --quiet
 source_revision=$(git rev-parse HEAD)
-docker build --build-arg "SOURCE_REVISION=$source_revision" -f deploy/azure/Dockerfile.api -t "$API_IMAGE" .
-docker build --build-arg "SOURCE_REVISION=$source_revision" -f deploy/azure/Dockerfile.web -t "$WEB_IMAGE" .
+docker build --build-arg "SOURCE_REVISION=$source_revision" -f deploy/images/Dockerfile.api -t "$API_IMAGE" .
+docker build --build-arg "SOURCE_REVISION=$source_revision" -f deploy/images/Dockerfile.web -t "$WEB_IMAGE" .
 docker run --rm -i --network none "$API_IMAGE" python - <<'PY'
 import subprocess
 
