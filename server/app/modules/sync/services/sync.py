@@ -218,6 +218,19 @@ def _used_bytes(db, user_id: int) -> int:
     )
 
 
+def _conflict_data(record_id, old):
+    """The outbox needs the locked server snapshot to isolate just this record."""
+    return {
+        "conflicts": [
+            {
+                "id": record_id,
+                "revision": old.revision if old else 0,
+                "record": json.loads(old.body) if old and not old.deleted else None,
+            }
+        ]
+    }
+
+
 def execute_commands(
     db, user_id: int, command_dict: dict, before_commit=None, *, build_changes=None
 ) -> dict:
@@ -274,22 +287,11 @@ def execute_commands(
                     except (ValueError, TypeError):
                         old_task_done = False
                 if old_revision != expected:
-                    conflict_record = None
-                    if old and not old.deleted:
-                        conflict_record = json.loads(old.body)
                     raise ApiError(
                         409,
                         40902,
                         "记录已在其他设备更新，请先处理冲突",
-                        data={
-                            "conflicts": [
-                                {
-                                    "id": record_id,
-                                    "revision": old_revision,
-                                    "record": conflict_record,
-                                }
-                            ]
-                        },
+                        data=_conflict_data(record_id, old),
                     )
 
                 if record is None:
@@ -316,7 +318,13 @@ def execute_commands(
                     if record_type == "mistake":
                         from app.modules.study.services.repetition import validate_progress
 
-                        validate_progress(record, old_record)
+                        try:
+                            validate_progress(record, old_record)
+                        except ApiError as exc:
+                            # An offline rebase can match the revision but fork the answer history.
+                            if exc.code == 40902 and build_changes is None:
+                                exc.data = _conflict_data(record_id, old)
+                            raise
                     if record_type == "task":
                         # Older clients can edit a task without knowing its scheduling fields.
                         if "scheduledDay" in old_record:

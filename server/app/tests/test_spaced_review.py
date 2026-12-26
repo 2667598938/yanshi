@@ -140,3 +140,56 @@ def test_review_queue_seeds_new_cards_and_stale_answer_cannot_advance(client, mo
         assert sorted(pool.map(answer, ["phone", "desktop"])) == [200, 409]
     records = client.get("/api/v1/sync/records", headers=me).json()["data"]["records"]
     assert len(records[0]["record"]["history"]) == 1
+
+
+def test_rebased_offline_answer_reports_only_own_conflict_and_unblocks_other_writes(client):
+    admin = headers(client)
+    owner = register_friend(client, admin, "offline@test.invalid", "离线复习")
+    now = repetition.now_ms() - 600_000
+    row = {
+        "id": "q",
+        "type": "mistake",
+        "content": "我的问题",
+        "nextReviewAt": now,
+        "stage": 0,
+        "history": [],
+    }
+    push(client, admin, [dict(row, content="另一账号的记录")])
+    push(client, owner, [row])
+    cloud = repetition.advance(row, True, now)
+    local = repetition.advance(row, False, now)
+
+    def change(record, revision):
+        return {"id": record["id"], "expectedRevision": revision, "record": record}
+
+    assert send(client, owner, op_id(), [change(cloud, 1)]).status_code == 200
+    task = change({"id": "other", "type": "task", "title": "今日任务"}, 0)
+    stale = send(client, owner, op_id(), [task, change(local, 1)])
+    assert stale.status_code == 409
+    conflict = {"id": "q", "revision": 2, "record": cloud}
+    assert stale.json()["data"] == {"conflicts": [conflict]}
+    cursor = client.get("/api/v1/sync/records", headers=owner).json()["data"]["cursor"]
+
+    # Choosing local rebases its original history onto the latest revision.
+    for draft in (
+        local,
+        dict(cloud, stage=6),
+        dict(cloud, history=[*cloud["history"], {"at": now, "remembered": True}]),
+    ):
+        result = send(client, owner, op_id(), [task, change(draft, 2)])
+        assert result.status_code == 409
+        assert result.json()["code"] == 40902
+        assert result.json()["data"] == {"conflicts": [conflict]}
+    delta = client.get(f"/api/v1/sync/records?since={cursor}", headers=owner).json()["data"]
+    assert delta["records"] == [] and delta["cursor"] == cursor
+    invalid = send(client, owner, op_id(), [change(dict(cloud, history="bad"), 2)])
+    assert invalid.status_code == 400 and invalid.json()["data"] is None
+    operation = op_id()
+    saved = send(client, owner, operation, [task])
+    assert saved.status_code == 200
+    assert send(client, owner, operation, [task]).json() == saved.json()
+    records = client.get("/api/v1/sync/records", headers=owner).json()["data"]["records"]
+    assert {r["id"]: r for r in records} == {
+        "q": conflict,
+        "other": {"id": "other", "record": task["record"], "revision": 1},
+    }

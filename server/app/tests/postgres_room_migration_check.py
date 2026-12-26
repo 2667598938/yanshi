@@ -150,9 +150,11 @@ def _exercise_learning_queries(engine):
 
 
 def _exercise_study_cycle(engine):
+    import pytest
     from sqlalchemy.orm import Session
 
-    from app.models import User
+    from app.errors import ApiError
+    from app.models import LearningRecord, User
     from app.modules.study.routes.review import (
         PaperInput,
         ReviewAnswer,
@@ -160,7 +162,7 @@ def _exercise_study_cycle(engine):
         review_mistake,
     )
     from app.modules.study.routes.schedule import WeeklySelection, confirm_week, preview_week
-    from app.modules.study.services.repetition import now_ms
+    from app.modules.study.services.repetition import advance, now_ms
     from app.modules.sync.services.sync import execute_commands
 
     with Session(engine, expire_on_commit=False) as db:
@@ -211,7 +213,29 @@ def _exercise_study_cycle(engine):
         answer = ReviewAnswer(
             mistake_id="question", expected_revision=1, operation_id="answer", remembered=False
         )
-        assert review_mistake(answer, learner, db) == review_mistake(answer, learner, db)
+        reviewed = review_mistake(answer, learner, db)
+        assert reviewed == review_mistake(answer, learner, db)
+        # A second device retries its different answer against the latest revision.
+        task = {"id": "offline", "type": "task", "title": "复习"}
+        with pytest.raises(ApiError) as conflict:
+            execute_commands(
+                db,
+                learner.id,
+                {
+                    "operationId": "rebased-answer",
+                    "changes": [
+                        {"id": task["id"], "expectedRevision": 0, "record": task},
+                        {
+                            "id": "question",
+                            "expectedRevision": 2,
+                            "record": advance(records[1], True, now),
+                        },
+                    ],
+                },
+            )
+        assert conflict.value.code == 40902
+        assert conflict.value.data == {"conflicts": [reviewed["data"]]}
+        assert db.get(LearningRecord, (learner.id, task["id"])) is None
         draft = preview_week(learner, db)["data"]
         assert draft["subjects"][0]["gap"] == 17
         assert draft["subjects"][0]["forgotten"] == 1
