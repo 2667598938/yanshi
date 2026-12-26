@@ -1,0 +1,58 @@
+{
+  "repository": "2667598938/yanshi",
+  "task_id": "RELEASE-CHECK-20261226",
+  "prior_register": "HANDOFF-REGISTER.json",
+  "prior_handoff": "0692f5ae240880b9433996e5dfa6e1d21b19f9de",
+  "note": "本分册仅登记 RELEASE-CHECK-20261226 自 L7 起的检查点。此前检查点与历史记录保留在原台账。",
+  "current_checkpoint": {
+    "references": [
+      {
+        "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-26",
+        "role": "codex-current",
+        "state": "submitted",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
+        "code_base_ref": "0692f5ae240880b9433996e5dfa6e1d21b19f9de",
+        "head_sha": "ab07511d7b3e37337aa9e5d19e689a4916917977",
+        "implementation_sha": "ab07511d7b3e37337aa9e5d19e689a4916917977",
+        "scope": "L7 重考可比性、对应成绩编号及历史补录",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "file_paths": [
+          "docs/development/backend-readiness.md",
+          "server/app/modules/study/services/assessment.py",
+          "server/app/tests/test_study_analysis.py"
+        ],
+        "sha256": "b70403b0c0dd1f1f91bb26d04c5ab242ea5da3a7a848691f68879a5bb566a18b",
+        "digest_input": "git ls-tree -rz ab07511d7b3e37337aa9e5d19e689a4916917977",
+        "diff": "git diff 0692f5ae240880b9433996e5dfa6e1d21b19f9de ab07511d7b3e37337aa9e5d19e689a4916917977",
+        "test_commands": [
+          "cd server && python -m pytest -q app/tests/test_study_analysis.py -k retest",
+          "cd server && python -m pytest -q app/tests/test_{study_analysis,weekly_plan,study_recovery,migration_consistency,v3_endpoints}.py",
+          "cd server && PYTHONPATH=$PWD/app/tests bash $Q/pgcheck l7 $Q/pgstudy.py $Q/pgperf.py -s",
+          "cd server && PYTHONPATH=$PWD/app/tests bash $Q/pgcheck l7b $Q/pgstudy.py $Q/pgperf.py -s",
+          "bash $Q/recoverpg l2",
+          "python tools/codex_queue.py && python -m unittest discover -s tools -p 'test_codex_*.py'"
+        ],
+        "exit_codes": [
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "runtime_results": [
+          "修前缺字段 2 项失败。修后 SQLite 40 项通过。隔离 PostgreSQL 首轮 18 项通过，性能脚本误引入 SQLite 夹具，守卫拒绝；修正临时脚本后全新库 19 项通过。",
+          "20、200、1000 对同章数据各 4 SQL。临时库停库复制后 98 张表内容摘要一致。两个 Python 变更 Ruff 及管理检查 33 项通过。$Q 仅本地临时脚本。"
+        ],
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "核对 PR #244 远端头与每次交接 CI，再核实 L8 逐题证据和旧掌握记录遮蔽新失分。 前端冻结，未合并、未部署，外部渠道、部署开关及独立审查待核。",
+        "acceptance_candidate": "本条实施提交之后的交接提交，精确 SHA 与 Actions 在 PR #244 回读。"
+      }
+    ]
+  }
+}
