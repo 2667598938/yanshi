@@ -467,6 +467,51 @@
         "branch": "refactor/yanshi-modules-20261226",
         "workspace": "/workspace/yanshi",
         "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
+        "code_base_ref": "2ee987b475538796a61ed187c75166e950c04e8e",
+        "head_sha": "89a1a39eb8fc403f46e91d82bbeb8c4bae744041",
+        "implementation_sha": "89a1a39eb8fc403f46e91d82bbeb8c4bae744041",
+        "scope": "模考关联、成绩分析与薄弱反馈",
+        "authorization_id": "AUTH-OWNER-SINGLE-20261207",
+        "file_paths": [
+          "docs/development/backend-readiness.md",
+          "server/alembic/versions/ea2c9bd047d1_mock_session.py",
+          "server/app/models/v3.py",
+          "server/app/modules/ai/services/ai_context.py",
+          "server/app/modules/study/routes/review.py",
+          "server/app/modules/study/services/assessment.py",
+          "server/app/modules/study/services/records.py",
+          "server/app/tests/test_migration_consistency.py",
+          "server/app/tests/test_study_analysis.py"
+        ],
+        "sha256": "2a846e419853763a3e105f9241d9384e120cfd3062536e04d9c0c003c6df0a82",
+        "digest_input": "git ls-tree -rz 89a1a39eb8fc403f46e91d82bbeb8c4bae744041",
+        "diff": "git diff 2ee987b475538796a61ed187c75166e950c04e8e 89a1a39eb8fc403f46e91d82bbeb8c4bae744041",
+        "test_commands": [
+          "cd server && python -m pytest -q app/tests/test_migration_consistency.py",
+          "bash server/scripts/check_postgres_room_migration.sh",
+          "cd server && python -m pytest -q app/tests/test_study_analysis.py app/tests/test_v3_endpoints.py app/tests/test_group_v1.py app/tests/test_ai_tools_mydata.py"
+        ],
+        "exit_codes": [
+          0,
+          0,
+          0
+        ],
+        "runtime_results": [
+          "新增可空模考关联与账号内唯一索引 ea2c9bd047d1。手工录分保留，旧数据不推定模考。有模考关联时拒绝降级。SQLite 迁移 3 项、PostgreSQL 17.12 旧库升级及业务检查、成绩与相关回归 35 项通过。详见 [后端清单](../../development/backend-readiness.md)。"
+        ],
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "仅继续后端院校、周计划预览与确认，复验全量回归与上线条件，前端暂缓。"
+      },
+      {
+        "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-26",
+        "role": "codex-current",
+        "state": "submitted",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
         "code_base_ref": "d2035fb12165365d498259c50b50fa19a16c6d7b",
         "head_sha": "7805472960bf7573fd2c328c76f19308c9cab9a1",
         "implementation_sha": "7805472960bf7573fd2c328c76f19308c9cab9a1",
