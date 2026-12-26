@@ -25,7 +25,8 @@ def primary(devices):
         max(
             devices,
             key=lambda d: (
-                {"focusing": 3, "resting": 2}.get(d.status, 1),
+                # 后台保留共学位置，但不能盖过另一台仍在前台的设备。
+                {"focusing": 3, "resting": 2, "away": 0}.get(d.status, 1),
                 bool(d.room_id),
                 d.entered_at,
                 d.heartbeat_at,

@@ -7,13 +7,17 @@ from sqlalchemy import text
 
 from app.tests import postgres_commerce_check as isolated
 from app.tests import postgres_recovery
+from app.tests import test_account_ai as account
+from app.tests import test_ai_task_import_lifecycle as plans
 from app.tests import test_global_audit as resources
 from app.tests import test_help_integrity as help_checks
 from app.tests import test_notice_delivery as delivery
+from app.tests import test_room_device_presence_projection as presence
 from app.tests import test_study_recovery as recovery
 
 # Reuse the original private-socket guard and a fresh schema per test.
 postgres_client = isolated.postgres_client
+history_owner = plans.history_owner
 
 
 def test_notice_concurrent_delivery(postgres_client):
@@ -100,3 +104,21 @@ def test_corrupt_study_archive_cleans_only_new_database(postgres_client, monkeyp
 
 def test_resource_search_uses_visible_version(postgres_client):
     resources.test_resource_search_filters_before_limit_and_uses_approved_version(postgres_client)
+
+
+def test_ai_plan_completion(postgres_client, history_owner):
+    plans.test_only_completed_replies_can_import(postgres_client, history_owner)
+
+
+def test_ai_plan_receipt_after_deletion(postgres_client, history_owner):
+    plans.test_new_plan_after_conversation_deletion_has_its_own_receipt(
+        postgres_client, history_owner
+    )
+
+
+def test_error_type_last_slot(postgres_client):
+    account.test_concurrent_custom_error_types_respect_last_slot(postgres_client)
+
+
+def test_foreground_presence(postgres_client):
+    presence.test_background_device_does_not_displace_foreground_room(postgres_client)

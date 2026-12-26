@@ -28,11 +28,15 @@ from app.modules.ai.schemas.ai import (
     MistakeExtractInput,
     MistakeExtraction,
 )
-from app.serializers import iso
 from app.modules.ai.services import ai as ai_service
-from app.modules.ai.services import ai_agent, ai_audio, ai_documents, ai_search, ai_usage, task_imports
-from app.modules.commerce.services import billing
-from app.modules.operations.services import features as feature_service
+from app.modules.ai.services import (
+    ai_agent,
+    ai_audio,
+    ai_documents,
+    ai_search,
+    ai_usage,
+    task_imports,
+)
 from app.modules.ai.services.ai_context import TASK_INSTRUCTION, account_context, subject_catalog
 from app.modules.ai.services.ai_images import user_content
 from app.modules.ai.services.ai_stream import (
@@ -43,6 +47,9 @@ from app.modules.ai.services.ai_stream import (
     encode_event,
 )
 from app.modules.ai.services.ai_tasks import SuggestedTask, message_tasks
+from app.modules.commerce.services import billing
+from app.modules.operations.services import features as feature_service
+from app.serializers import iso
 from app.time import utcnow
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
@@ -82,13 +89,13 @@ def msg_dict(row, db=None, uid=None):
         "completion_tokens": row.completion_tokens,
         "latency_ms": row.latency_ms,
         "image_keys": json.loads(row.image_keys or "[]"),
+        **trace,
         "suggested_tasks": tasks,
         "draft_tasks": tasks if source == "tool" else [],
         "task_source": source if row.role == "assistant" else "none",
         "task_import": task_imports.status(db, uid, row.id)
         if db is not None and row.role == "assistant"
         else {"state": "not_imported"},
-        **trace,
         **({"state": state} if state else {}),
         "created_at": iso(row.created_at),
     }
