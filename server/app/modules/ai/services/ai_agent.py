@@ -33,6 +33,7 @@ from app.modules.ai.services.ai_stream import OutputTruncated
 from app.modules.ai.services.ai_tasks import CreateTasksArgs
 from app.modules.ai.services.ai_usage import day_key
 from app.modules.study.services.records import record_type, task_day
+from app.modules.study.services.repetition import due_ms
 from app.time import utcnow
 
 CN = timezone(timedelta(hours=8))
@@ -165,20 +166,6 @@ def tool_definitions(search, learning_tools=True):
     ]
 
 
-def _mistake_due(data, today, now_ms):
-    """未掌握且已到复习时间（含逾期）；兼容旧版日期字符串 nextReviewAt。"""
-    if data.get("mastered"):
-        return False
-    nxt = data.get("nextReviewAt")
-    if isinstance(nxt, bool):
-        return False
-    if isinstance(nxt, (int, float)):
-        return int(nxt) <= now_ms
-    if isinstance(nxt, str):
-        return nxt[:10] <= today
-    return False
-
-
 def _reviewed_on(data, today):
     """history 里有当天（北京时间日期）的复习记录。"""
     for entry in data.get("history") or []:
@@ -268,7 +255,7 @@ def learning_summary(db, user_id, days):
                 today_out["mistakes"]["reviewed_today"] += 1
             if not data.get("mastered"):
                 today_out["mistakes"]["unmastered"] += 1
-                if _mistake_due(data, today, now_ms):
+                if (due := due_ms(data)) is not None and due <= now_ms:
                     today_out["mistakes"]["due"] += 1
     return result
 

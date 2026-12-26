@@ -1,3 +1,4 @@
+import json
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -7,11 +8,15 @@ from sqlalchemy import select
 from app.deps import get_current_user, get_db
 from app.errors import ApiError, ok
 from app.infra.services.write_guard import account_write
+from app.models import LearningRecord
 from app.models.v3 import (
     ClozeCard,
     PaperScore,
 )
 from app.modules.study.routes.study_records import _owned
+from app.modules.study.services import repetition
+from app.modules.study.services.records import record_type
+from app.modules.sync.services.sync import execute_commands
 from app.serializers import iso
 from app.time import utcnow
 
@@ -168,3 +173,60 @@ def delete_paper(score_id: int, user=Depends(get_current_user), db=Depends(get_d
         db.delete(_owned(db, PaperScore, score_id, user.id))
         db.commit()
         return ok()
+
+
+class ReviewAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    operation_id: str = Field(min_length=1, max_length=80)
+    mistake_id: str = Field(min_length=1, max_length=500)
+    expected_revision: int = Field(ge=1)
+    remembered: bool
+
+
+@router.get("/mistakes/due")
+def due_mistakes(
+    limit: int = Query(50, ge=1, le=200),
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    now = repetition.now_ms()
+    due = []
+    for row in db.scalars(
+        select(LearningRecord).where(
+            LearningRecord.user_id == user.id,
+            LearningRecord.deleted == 0,
+            record_type(db) == "mistake",
+        )
+    ):
+        value = json.loads(row.body)
+        at = repetition.due_ms(value)
+        if at is not None and at <= now:
+            due.append(
+                {
+                    "id": row.id,
+                    "revision": row.revision,
+                    "due_at": at,
+                    "stage": repetition.stage_of(value),
+                    "subject_id": str(value.get("subjectId") or "other")[:100],
+                    "chapter": str(value.get("chapter") or "")[:100],
+                    "question": str(value.get("content") or "")[:500],
+                }
+            )
+    due.sort(key=lambda item: (item["due_at"], item["id"]))
+    return ok({"server_time": now, "total": len(due), "items": due[:limit]})
+
+
+@router.post("/mistakes/review")
+def review_mistake(body: ReviewAnswer, user=Depends(get_current_user), db=Depends(get_db)):
+    def build_changes():
+        row = db.get(LearningRecord, (user.id, body.mistake_id), populate_existing=True)
+        if not row or row.deleted or (value := json.loads(row.body)).get("type") != "mistake":
+            raise ApiError(404, 40401, "错题不存在")
+        if row.revision != body.expected_revision:
+            raise ApiError(409, 40902, "错题已更新，请刷新后再作答")
+        updated = repetition.advance(value, body.remembered, repetition.now_ms())
+        return [{"id": row.id, "expectedRevision": row.revision, "record": updated}]
+
+    command = {"operationId": "review:" + body.operation_id, "review": body.model_dump()}
+    result = execute_commands(db, user.id, command, build_changes=build_changes)
+    return ok(result["changed"][0])

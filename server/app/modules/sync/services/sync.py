@@ -218,11 +218,10 @@ def _used_bytes(db, user_id: int) -> int:
     )
 
 
-def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -> dict:
-    changes = command_dict["changes"]
-    if len({c["id"] for c in changes}) != len(changes):
-        raise ApiError(400, 40004, "一次命令中记录 ID 不可重复")
-
+def execute_commands(
+    db, user_id: int, command_dict: dict, before_commit=None, *, build_changes=None
+) -> dict:
+    """Lock and check the original request before deriving any time-sensitive changes."""
     signature = canonical_signature(command_dict)
 
     with sync_write_lock:
@@ -245,6 +244,9 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                     raise ApiError(409, 40903, "同一操作 ID 不能提交不同内容")
                 return json.loads(previous.result)
 
+            changes = build_changes() if build_changes else command_dict["changes"]
+            if len({c["id"] for c in changes}) != len(changes):
+                raise ApiError(400, 40004, "一次命令中记录 ID 不可重复")
             changed = []
             for change in changes:
                 record_id = change["id"]
@@ -311,6 +313,10 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                             for key in PRESERVE_IF_OMITTED:
                                 if previous_preferences.get(key) is not None:
                                     record["value"].setdefault(key, previous_preferences[key])
+                    if record_type == "mistake":
+                        from app.modules.study.services.repetition import validate_progress
+
+                        validate_progress(record, old_record)
                     if record_type == "task":
                         # Older clients can edit a task without knowing its scheduling fields.
                         if "scheduledDay" in old_record:
