@@ -10,7 +10,7 @@ import secrets
 import time
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -51,6 +51,50 @@ class WebhookEvent:
     currency: str
     paid: bool
     payload: dict
+
+
+def _check_success(order_no, trade_no, expected_order=None):
+    if (
+        not isinstance(order_no, str)
+        or not order_no.strip()
+        or not isinstance(trade_no, str)
+        or not trade_no.strip()
+        or (expected_order is not None and order_no != expected_order)
+    ):
+        raise PaymentError("支付成功回执缺少交易号或订单不符")
+
+
+def _wechat_amount(data, expected_order=None):
+    amount = data.get("amount") or {}
+    if data.get("trade_state") == "SUCCESS":
+        _check_success(data.get("out_trade_no"), data.get("transaction_id"), expected_order)
+        if (
+            not isinstance(amount, dict)
+            or type(amount.get("total")) is not int
+            or amount["total"] <= 0
+            or amount.get("currency") != "CNY"
+        ):
+            raise PaymentError("微信支付金额或币种无效")
+    return amount
+
+
+def _alipay_cents(value, *, required=True):
+    # Only decimal yuan with up to two fractional digits. Never round payment evidence.
+    if not required and value in (None, ""):
+        return 0
+    whole, dot, fraction = str(value).partition(".")
+    if (
+        not whole.isascii()
+        or not whole.isdigit()
+        or len(whole) > 12
+        or len(fraction) > 2
+        or (dot and (not fraction.isascii() or not fraction.isdigit()))
+    ):
+        raise PaymentError("支付宝金额无效")
+    cents = int(whole) * 100 + int(fraction.ljust(2, "0"))
+    if required and cents <= 0:
+        raise PaymentError("支付宝金额无效")
+    return cents
 
 
 def _pem_value(value):
@@ -205,9 +249,7 @@ class WechatPayAdapter:
             raise PaymentError("微信支付回调商户号不一致")
         if data.get("appid") != self.settings.wechat_pay_app_id:
             raise PaymentError("微信支付回调应用号不一致")
-        if data.get("trade_state") == "SUCCESS" and not data.get("transaction_id"):
-            raise PaymentError("微信支付成功回调缺少支付单号")
-        amount = data.get("amount") or {}
+        amount = _wechat_amount(data)
         paid = data.get("trade_state") == "SUCCESS"
         return WebhookEvent(
             event_id=str(outer.get("id") or f"wechat:{data.get('transaction_id', '')}"),
@@ -330,7 +372,7 @@ class WechatPayAdapter:
             raise PaymentError("微信查单网络请求失败") from exc
         if data.get("mchid") != self.settings.wechat_pay_mch_id:
             raise PaymentError("微信查单商户号不一致")
-        amount = data.get("amount") or {}
+        amount = _wechat_amount(data, order_no)
         return WebhookEvent(
             event_id="wechat:query:" + str(data.get("transaction_id") or order_no),
             order_no=str(data.get("out_trade_no") or order_no),
@@ -422,15 +464,9 @@ class AlipayAdapter:
             raise PaymentError("支付宝回调验签失败") from exc
         if str(params.get("app_id") or "") != self.settings.alipay_app_id:
             raise PaymentError("支付宝回调应用号不一致")
-        try:
-            amount_cents = int(
-                (Decimal(str(params.get("total_amount") or "0")) * 100).quantize(Decimal("1"))
-            )
-        except (InvalidOperation, ValueError) as exc:
-            raise PaymentError("支付宝回调金额无效") from exc
-        if not params.get("out_trade_no") or not params.get("trade_no"):
-            raise PaymentError("支付宝回调缺少订单号")
+        _check_success(params.get("out_trade_no"), params.get("trade_no"))
         paid = params.get("trade_status") in {"TRADE_SUCCESS", "TRADE_FINISHED"}
+        amount_cents = _alipay_cents(params.get("total_amount"), required=paid)
         return WebhookEvent(
             event_id=str(params.get("notify_id") or f"alipay:{params.get('trade_no')}"),
             order_no=str(params["out_trade_no"]),
@@ -510,19 +546,7 @@ class AlipayAdapter:
             or node.get("out_request_no", refund_no) != refund_no
         ):
             raise PaymentError("支付宝退款单号无效")
-        value = str(node.get(amount_field, ""))
-        whole, _, fraction = value.partition(".")
-        if (
-            not whole.isascii()
-            or not whole.isdigit()
-            or len(whole) > 12
-            or len(fraction) > 2
-            or (fraction and (not fraction.isascii() or not fraction.isdigit()))
-        ):
-            raise PaymentError("支付宝退款金额无效")
-        amount = int(whole) * 100 + int(fraction.ljust(2, "0"))
-        if amount <= 0:
-            raise PaymentError("支付宝退款金额无效")
+        amount = _alipay_cents(node.get(amount_field))
         return RefundResult("alipay", refund_no, trade_no, status, amount, node)
 
     def query_refund(self, refund_no, client=None):
@@ -598,21 +622,25 @@ class AlipayAdapter:
             raise
         except Exception as exc:
             raise PaymentError("支付宝查单回包验签失败") from exc
-        try:
-            amount_cents = int(
-                (Decimal(str(node.get("total_amount") or "0")) * 100).quantize(Decimal("1"))
-            )
-        except (InvalidOperation, ValueError) as exc:
-            raise PaymentError("支付宝查单金额无效") from exc
-        status = str(node.get("trade_status") or "")
+        paid = node.get("code") == "10000" and node.get("trade_status") in {
+            "TRADE_SUCCESS",
+            "TRADE_FINISHED",
+        }
+        if paid:
+            _check_success(node.get("out_trade_no"), node.get("trade_no"), order_no)
+        amount_cents = _alipay_cents(node.get("total_amount"), required=paid)
         return WebhookEvent(
             event_id="alipay:query:" + str(node.get("trade_no") or order_no),
             order_no=str(node.get("out_trade_no") or order_no),
             provider_trade_no=str(node.get("trade_no") or order_no),
             amount_cents=amount_cents,
             currency="CNY",
-            paid=node.get("code") == "10000" and status in {"TRADE_SUCCESS", "TRADE_FINISHED"},
-            payload={"source": "query", "code": node.get("code"), "trade_status": status},
+            paid=paid,
+            payload={
+                "source": "query",
+                "code": node.get("code"),
+                "trade_status": node.get("trade_status"),
+            },
         )
 
 

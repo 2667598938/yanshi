@@ -86,7 +86,9 @@ def pay(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    payment = commerce.start_payment(db, request.app.state.settings, user, order_no, body.provider)
+    payment, expires_in = commerce.start_payment(
+        db, request.app.state.settings, user, order_no, body.provider
+    )
     audit(db, request, "commerce.payment.start", user.id, detail=f"{order_no}:{body.provider}")
     db.commit()
     return ok(
@@ -95,7 +97,7 @@ def pay(
             "provider_trade_no": payment.provider_trade_no,
             "payment_url": payment.payment_url,
             "amount_cents": payment.amount_cents,
-            "expires_in": 900,
+            "expires_in": expires_in,
         }
     )
 
