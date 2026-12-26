@@ -34,6 +34,7 @@ def admin_create(
 ):
     row = notices.create(db, body, admin.id)
     audit(db, request, "admin.notice.create", admin.id, detail=str(row["id"]))
+    db.commit()
     return ok(row)
 
 
@@ -45,13 +46,9 @@ def admin_patch(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(Notice, notice_id)
-    if not row:
-        raise ApiError(404, 40401, "公告不存在")
-    if row.status == "published":
-        raise ApiError(409, 40901, "已发布公告请先撤回再编辑")
-    data = notices.patch(db, row, body)
+    data = notices.patch(db, notice_id, body)
     audit(db, request, "admin.notice.update", admin.id, detail=str(notice_id))
+    db.commit()
     return ok(data)
 
 
@@ -62,11 +59,9 @@ def admin_publish(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(Notice, notice_id)
-    if not row:
-        raise ApiError(404, 40401, "公告不存在")
-    data, sent = notices.publish(db, row)
+    data, sent = notices.publish(db, notice_id)
     audit(db, request, "admin.notice.publish", admin.id, detail=f"{notice_id}:notified={sent}")
+    db.commit()
     return ok({**data, "notified_users": sent})
 
 
@@ -77,11 +72,9 @@ def admin_revoke(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(Notice, notice_id)
-    if not row:
-        raise ApiError(404, 40401, "公告不存在")
-    data = notices.revoke(db, row)
+    data = notices.revoke(db, notice_id)
     audit(db, request, "admin.notice.revoke", admin.id, detail=str(notice_id))
+    db.commit()
     return ok(data)
 
 

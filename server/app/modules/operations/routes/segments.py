@@ -29,6 +29,7 @@ def create_segment(
 ):
     row = segments.create_segment(db, body, admin.id)
     audit(db, request, "admin.segment.create", admin.id, detail=str(row["id"]))
+    db.commit()
     return ok(row)
 
 
@@ -38,13 +39,12 @@ def preview_segment(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    users = segments.members_for_rules(db, body.rules)
+    total, users = segments.member_page(db, body.rules, limit=10)
     return ok(
         {
-            "member_count": len(users),
+            "member_count": total,
             "sample": [
-                {"id": user.id, "nickname": user.nickname, "email": user.email}
-                for user in users[:10]
+                {"id": user.id, "nickname": user.nickname, "email": user.email} for user in users
             ],
         }
     )
@@ -55,7 +55,7 @@ def get_segment(segment_id: int, db=Depends(get_db), admin=Depends(get_admin)):
     row = db.get(UserSegment, segment_id)
     if not row:
         raise ApiError(404, 40401, "分群不存在")
-    count = len(segments.members_for_rules(db, row.rules or {})) if row.enabled else 0
+    count = segments.member_page(db, row.rules or {})[0] if row.enabled else 0
     return ok(segments.segment_payload(row, count))
 
 
@@ -72,6 +72,7 @@ def patch_segment(
         raise ApiError(404, 40401, "分群不存在")
     data = segments.patch_segment(db, row, body, admin.id)
     audit(db, request, "admin.segment.update", admin.id, detail=str(segment_id))
+    db.commit()
     return ok(data)
 
 
@@ -87,6 +88,7 @@ def disable_segment(
         raise ApiError(404, 40401, "分群不存在")
     data = segments.disable_segment(db, row, admin.id)
     audit(db, request, "admin.segment.disable", admin.id, detail=str(segment_id))
+    db.commit()
     return ok(data)
 
 

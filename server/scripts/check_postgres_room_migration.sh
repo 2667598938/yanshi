@@ -41,4 +41,5 @@ export YANSHI_TEST_POSTGRES_MIGRATION_URL="postgresql+psycopg://fixture@/$databa
 # Separate database for concurrent HTTP transactions. Never reuse the legacy fixture.
 docker exec "$container" createdb -h /fixture-socket -U fixture yanshi_commerce_synthetic
 export YANSHI_TEST_COMMERCE_URL="postgresql+psycopg://fixture@/yanshi_commerce_synthetic?host=$socket_dir"
-python -m pytest -q app/tests/postgres_room_migration_check.py app/tests/postgres_commerce_check.py "$@"
+python -m pytest -q app/tests/postgres_room_migration_check.py app/tests/postgres_commerce_check.py \
+    app/tests/postgres_operations_check.py "$@"
