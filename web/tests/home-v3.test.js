@@ -44,12 +44,12 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: state.push }),
   useRoute: () => ({ query: {} }),
 }))
-vi.mock('../src/stores/auth', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({
   useAuthStore: () => ({ user: { id: 1, nickname: '研友', exam_date: '2026-11-06' } }),
 }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: state.save }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: state.toast }) }))
-vi.mock('../src/api/http', () => {
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: state.save }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: state.toast }) }))
+vi.mock('../src/platform/http/client', () => {
   const clone = (v) => JSON.parse(JSON.stringify(v))
   const get = vi.fn(async (path) => {
     if (path === '/v3/bio-clock') return clone(state.fixtures.bio)
@@ -104,11 +104,11 @@ vi.mock('../src/api/http', () => {
   return { http: { get, post, del } }
 })
 
-import { http } from '../src/api/http'
-import { useClockStore } from '../src/stores/clock'
-import { useTasksStore } from '../src/stores/tasks'
-import HomeView from '../src/views/HomeView.vue'
-import OverviewBoardView from '../src/views/OverviewBoardView.vue'
+import { http } from '../src/platform/http/client'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useTasksStore } from '../src/features/study/stores/tasks'
+import HomeView from '../src/features/study/pages/HomeView.vue'
+import OverviewBoardView from '../src/features/study/pages/OverviewBoardView.vue'
 
 let wrapper
 let pinia

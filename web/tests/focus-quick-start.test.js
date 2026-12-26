@@ -2,15 +2,15 @@
 // 番茄页保留两步开始计时；科目、活动和时长可在「更多设置」调整。
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, beforeEach } from 'vitest'
-import FocusView from '../src/views/FocusView.vue'
-import SubjectManageView from '../src/views/SubjectManageView.vue'
-import { localAccountScope } from '../src/db'
-import { useLearningSettingsStore } from '../src/stores/learningSettings'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useTimerStore } from '../src/stores/timer'
+import FocusView from '../src/features/study/pages/FocusView.vue'
+import SubjectManageView from '../src/features/study/pages/SubjectManageView.vue'
+import { localAccountScope } from '../src/platform/db'
+import { useLearningSettingsStore } from '../src/features/study/stores/learningSettings'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useTimerStore } from '../src/features/study/stores/timer'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), query: {} }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: mocks.query }),
   useRouter: () => ({ push: vi.fn() }),

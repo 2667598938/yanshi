@@ -3,9 +3,9 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it } from 'vitest'
 
-import { activeNavigation, desktopLinks, mobileLinks } from '../src/router/navigation'
+import { activeNavigation, desktopLinks, mobileLinks } from '../src/app/router/navigation'
 
-const aiCSS = readFileSync('src/assets/styles/ai-neural.css', 'utf8')
+const aiCSS = readFileSync('src/features/ai/styles/ai-neural.css', 'utf8')
 let style
 let host
 

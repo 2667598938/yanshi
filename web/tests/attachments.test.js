@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db } from '../src/db'
+import { db } from '../src/platform/db'
 import { attachmentApi } from '../src/api'
-import { flushMistakeImages } from '../src/sync/attachments'
+import { flushMistakeImages } from '../src/platform/sync/attachments'
 
 vi.mock('../src/api', () => ({ attachmentApi: { uploadImage: vi.fn() } }))
 beforeEach(async () => {

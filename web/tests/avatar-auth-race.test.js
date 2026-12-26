@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { useAuthStore } from '../src/stores/auth'
+import { useAuthStore } from '../src/features/account/stores/auth'
 import { authApi } from '../src/api'
 vi.mock('../src/api', () => ({ authApi: { me: vi.fn(), refresh: vi.fn() } }))
 it.each(['fetchMe', 'tryRefresh'])('%s 的旧响应不能覆盖刚上传的新头像', async (action) => {

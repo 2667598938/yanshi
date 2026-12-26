@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import AuthView from '../src/views/auth/AuthView.vue'
+import AuthView from '../src/features/account/pages/AuthView.vue'
 import { authApi, publicApi } from '../src/api'
 const state = vi.hoisted(() => ({
   route: { query: {} },
@@ -19,8 +19,8 @@ vi.mock('vue-router', () => ({
   useRoute: () => state.route,
   useRouter: () => ({ replace: state.replace, push: state.push }),
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => state.auth }))
-vi.mock('../src/sync/engine', () => ({ initSyncForUser: vi.fn() }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => state.auth }))
+vi.mock('../src/platform/sync/engine', () => ({ initSyncForUser: vi.fn() }))
 vi.mock('../src/api', () => ({
   authApi: {
     sendCode: vi.fn(),

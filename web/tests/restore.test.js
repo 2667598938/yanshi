@@ -1,9 +1,9 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db } from '../src/db'
-import { restoreBackup, inspectBackup } from '../src/utils/restore'
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: true }) }))
+import { db } from '../src/platform/db'
+import { restoreBackup, inspectBackup } from '../src/platform/sync/utils/restore'
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: true }) }))
 vi.mock('../src/api', () => ({ syncApi: {}, attachmentApi: {} }))
-vi.mock('../src/sync/community', () => ({ flushCommunity: vi.fn() }))
+vi.mock('../src/platform/sync/community', () => ({ flushCommunity: vi.fn() }))
 const backup = () => ({
   app: 'yanshi',
   version: 4,

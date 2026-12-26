@@ -3,10 +3,10 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { activateAccount, db } from '../src/db'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { resetSyncRuntime } from '../src/sync/engine'
-import MistakesView from '../src/views/MistakesView.vue'
+import { activateAccount, db } from '../src/platform/db'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { resetSyncRuntime } from '../src/platform/sync/engine'
+import MistakesView from '../src/features/study/pages/MistakesView.vue'
 
 const userId = 709
 let wrapper

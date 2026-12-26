@@ -2,12 +2,12 @@
 import { File as NodeFile } from 'node:buffer'
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import AiView from '../src/views/AiView.vue'
+import AiView from '../src/features/ai/pages/AiView.vue'
 import { aiApi, attachmentApi } from '../src/api'
-import { aiPlatform } from '../src/api/aiPlatform'
-import { db } from '../src/db'
-import * as syncEngine from '../src/sync/engine'
-import { useSubjectsStore } from '../src/stores/subjects'
+import { aiPlatform } from '../src/features/ai/api/aiPlatform'
+import { db } from '../src/platform/db'
+import * as syncEngine from '../src/platform/sync/engine'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
 
 it('同步失败明确提示摘要过期；普通答疑不显示任务导入失败提示', async () => {
   vi.spyOn(syncEngine, 'syncNow').mockResolvedValue(false)
@@ -135,9 +135,9 @@ it('预览可修正科目、日期、标题和时长，只有确认后发送修�
 })
 const mocks = vi.hoisted(() => ({ toast: vi.fn(), push: vi.fn(), askConfirm: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 } }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 } }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
 vi.mock('../src/api', () => ({
   aiApi: {
     enabled: vi.fn(),
@@ -153,7 +153,7 @@ vi.mock('../src/api', () => ({
   },
   attachmentApi: { uploadImage: vi.fn() },
 }))
-vi.mock('../src/api/aiPlatform', () => ({
+vi.mock('../src/features/ai/api/aiPlatform', () => ({
   aiPlatform: {
     catalog: vi.fn(),
     chatStream: vi.fn(),
@@ -1138,7 +1138,7 @@ it('服务端撤销个人 API 后目录刷新失败也不会回退到个人服�
 })
 
 it('平台适配器使用正式 run 路径，只发送用户端允许的字段', async () => {
-  const { aiPlatform: client } = await vi.importActual('../src/api/aiPlatform')
+  const { aiPlatform: client } = await vi.importActual('../src/features/ai/api/aiPlatform')
   const fetch = vi.fn().mockResolvedValue(new Response('data: {"type":"done"}\n\n'))
   vi.stubGlobal('fetch', fetch)
   const onEvent = vi.fn()
@@ -1179,7 +1179,7 @@ it('平台适配器使用正式 run 路径，只发送用户端允许的字段',
 })
 
 it('平台适配器未确认关闭学习记录时不会发出请求', async () => {
-  const { aiPlatform: client } = await vi.importActual('../src/api/aiPlatform')
+  const { aiPlatform: client } = await vi.importActual('../src/features/ai/api/aiPlatform')
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
   await expect(
@@ -1594,7 +1594,7 @@ it('支持独立公开搜索的平台模型可在学习记录关闭时联网', a
 })
 
 it('文档和音频适配器生成后端契约要求的 multipart 字段', async () => {
-  const { aiPlatform: client } = await vi.importActual('../src/api/aiPlatform')
+  const { aiPlatform: client } = await vi.importActual('../src/features/ai/api/aiPlatform')
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ code: 0, data: { reply: '摘要' } })))

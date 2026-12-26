@@ -1,8 +1,8 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db, currentKey } from '../src/db'
-import { useTimerStore } from '../src/stores/timer'
+import { db, currentKey } from '../src/platform/db'
+import { useTimerStore } from '../src/features/study/stores/timer'
 
-vi.mock('../src/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
+vi.mock('../src/platform/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
 const base = 1767268800000
 let timer
 beforeEach(async () => {

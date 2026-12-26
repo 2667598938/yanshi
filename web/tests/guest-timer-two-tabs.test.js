@@ -1,8 +1,8 @@
 // 游客计时：两个已打开的标签页不能同时开始同一账号的专注，避免产生重叠记录。
 import { createPinia, setActivePinia } from 'pinia'
 import { expect, it } from 'vitest'
-import { activateAccount, currentKey } from '../src/db'
-import { useTimerStore } from '../src/stores/timer'
+import { activateAccount, currentKey } from '../src/platform/db'
+import { useTimerStore } from '../src/features/study/stores/timer'
 
 function newTab() {
   setActivePinia(createPinia())

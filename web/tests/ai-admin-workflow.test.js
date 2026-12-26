@@ -2,8 +2,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AdminAIView from '../src/views/AdminAIView.vue'
-import { confirmOk } from '../src/composables/useConfirm'
+import AdminAIView from '../src/admin/ai/AdminAIView.vue'
+import { confirmOk } from '../src/shared/composables/useConfirm'
 
 const base = '/api/v1/admin/ai'
 const envelope = (data) => ({ ok: true, status: 200, json: async () => ({ code: 0, data }) })

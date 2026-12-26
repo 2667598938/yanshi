@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { calibrateClock, clockNow, resetClockAnchor } from '../src/utils/clock'
+import { calibrateClock, clockNow, resetClockAnchor } from '../src/shared/utils/clock'
 afterEach(resetClockAnchor)
 
 it('校准后修改系统时间不会改变有效计时，使用单调时钟推进', () => {

@@ -4,10 +4,10 @@ import { nextTick } from 'vue'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { parse, compileStyle } from '@vue/compiler-sfc'
-import BrandOpening from '../src/components/BrandOpening.vue'
-import { BRAND } from '../src/config/brand'
-import { createOpeningGate } from '../src/utils/openingPolicy'
-const source = parse(readFileSync('src/components/BrandOpening.vue', 'utf8')).descriptor.styles
+import BrandOpening from '../src/app/components/BrandOpening.vue'
+import { BRAND } from '../src/app/config/brand'
+import { createOpeningGate } from '../src/app/utils/openingPolicy'
+const source = parse(readFileSync('src/app/components/BrandOpening.vue', 'utf8')).descriptor.styles
 const css = source
   .map(
     (style) =>

@@ -5,15 +5,15 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, beforeEach } from 'vitest'
-import TimeNodesView from '../src/views/TimeNodesView.vue'
-import { askConfirm } from '../src/composables/useConfirm'
+import TimeNodesView from '../src/features/study/pages/TimeNodesView.vue'
+import { askConfirm } from '../src/shared/composables/useConfirm'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ back: vi.fn() }) }))
 const nodes = { list: [], load: vi.fn(), save: vi.fn(), remove: vi.fn() }
-vi.mock('../src/stores/timeNodes', () => ({ useTimeNodesStore: () => nodes }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { custom_motto: '' } }) }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
+vi.mock('../src/features/study/stores/timeNodes', () => ({ useTimeNodesStore: () => nodes }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { custom_motto: '' } }) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
 
 beforeEach(() => {
   vi.clearAllMocks()

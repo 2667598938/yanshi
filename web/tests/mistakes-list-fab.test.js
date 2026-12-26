@@ -15,12 +15,12 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.push, back: mocks.back }),
   useRoute: () => ({ query: {} }),
 }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
-vi.mock('../src/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/platform/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
 
-import MistakesView from '../src/views/MistakesView.vue'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useMistakesStore } from '../src/stores/mistakes'
+import MistakesView from '../src/features/study/pages/MistakesView.vue'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
 
 let wrapper
 beforeEach(async () => {
@@ -85,7 +85,7 @@ it('列表容器底部留白盖过浮动按钮高度，最后一条卡片能滑�
   // 直接断言组件源码里的 .mk-list 规则。像素级验证另见 Playwright 真机截图。
   // 留白 ≥ 按钮高 50px + 底边距 20px + 间距，覆盖手机端按钮顶边
   // （视口底 136px）与桌面端（74px）
-  const source = readFileSync('src/views/MistakesView.vue', 'utf8')
+  const source = readFileSync('src/features/study/pages/MistakesView.vue', 'utf8')
   const mkListRule = source.match(/\.mk-list\s*\{[^}]*\}/)?.[0] || ''
   expect(mkListRule).toContain('padding-bottom: calc(96px + env(safe-area-inset-bottom))')
   // 按钮本身的规则未被改动

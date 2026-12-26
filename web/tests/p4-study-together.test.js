@@ -19,14 +19,14 @@ const apiState = vi.hoisted(() => ({
   cacheGet: vi.fn(),
   cachePut: vi.fn(),
 }))
-vi.mock('../src/stores/auth', async () => {
+vi.mock('../src/features/account/stores/auth', async () => {
   const { reactive } = await import('vue')
   const auth = reactive(authState)
   return { useAuthStore: () => auth }
 })
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({}) }))
-vi.mock('../src/stores/notifications', () => ({ useNotificationsStore: () => ({ unread: 0 }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => ({}) }))
+vi.mock('../src/features/notifications/stores/notifications', () => ({ useNotificationsStore: () => ({ unread: 0 }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('../src/api', () => ({
   postApi: { list: (...a) => apiState.postList(...a) },
   resourceApi: {
@@ -38,7 +38,7 @@ vi.mock('../src/api', () => ({
   adminApi: {},
   inspirationApi: {},
 }))
-vi.mock('../src/sync/community', () => ({
+vi.mock('../src/platform/sync/community', () => ({
   pendingPosts: vi.fn().mockResolvedValue([]),
   queuePost: vi.fn(),
   cachedPosts: () => apiState.postCache(),
@@ -46,19 +46,19 @@ vi.mock('../src/sync/community', () => ({
   favoriteRows: () => apiState.favoriteRows(),
   SYNCED_EVENT: 'yanshi-synced',
 }))
-vi.mock('../src/sync/engine', () => ({ scheduleSync: vi.fn() }))
-vi.mock('../src/db', () => {
+vi.mock('../src/platform/sync/engine', () => ({ scheduleSync: vi.fn() }))
+vi.mock('../src/platform/db', () => {
   const db = { kv: { put: apiState.cachePut, get: apiState.cacheGet } }
   return { db, localAccountScope: () => ({ db, isCurrent: () => true }) }
 })
 
-import { routes } from '../src/router/index.js'
-import TabBar from '../src/components/TabBar.vue'
-import DesktopNav from '../src/components/DesktopNav.vue'
-import MeView from '../src/views/MeView.vue'
-import PostsView from '../src/views/PostsView.vue'
-import ResourcesView from '../src/views/ResourcesView.vue'
-import { useAuthStore } from '../src/stores/auth'
+import { routes } from '../src/app/router/index.js'
+import TabBar from '../src/app/components/TabBar.vue'
+import DesktopNav from '../src/app/components/DesktopNav.vue'
+import MeView from '../src/features/account/pages/MeView.vue'
+import PostsView from '../src/features/community/pages/PostsView.vue'
+import ResourcesView from '../src/features/community/pages/ResourcesView.vue'
+import { useAuthStore } from '../src/features/account/stores/auth'
 
 const Dummy = { template: '<div/>' }
 async function mountWithRouter(comp, path = '/rooms', stubs = {}) {

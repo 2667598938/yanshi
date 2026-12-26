@@ -1,10 +1,10 @@
 import Dexie from 'dexie'
 import { reactive } from 'vue'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db, activateAccount } from '../src/db'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { afterLogin } from '../src/sync/account'
-import { enqueueRecord } from '../src/sync/engine'
+import { db, activateAccount } from '../src/platform/db'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { afterLogin } from '../src/platform/sync/account'
+import { enqueueRecord } from '../src/platform/sync/engine'
 
 it('未到期的自由练习不推进节点；同一到期轮次并发确认只写一次', async () => {
   const store = useMistakesStore()
@@ -19,7 +19,7 @@ it('未到期的自由练习不推进节点；同一到期轮次并发确认只�
   expect(saved.history).toHaveLength(1)
 })
 
-vi.mock('../src/sync/engine', () => ({
+vi.mock('../src/platform/sync/engine', () => ({
   enqueueRecord: vi.fn(),
   enqueueDelete: vi.fn(),
   initSyncForUser: vi.fn(),
@@ -29,7 +29,7 @@ beforeEach(async () => {
   await activateAccount(null)
 })
 afterEach(async () => {
-  const { useTimerStore } = await import('../src/stores/timer')
+  const { useTimerStore } = await import('../src/features/study/stores/timer')
   useTimerStore().current = null
   useTimerStore().stopTicker()
   db.close()

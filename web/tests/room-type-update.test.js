@@ -2,16 +2,16 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { defineComponent, onBeforeUnmount } from 'vue'
-import RoomView from '../src/views/RoomView.vue'
+import RoomView from '../src/features/rooms/pages/RoomView.vue'
 import { roomApi } from '../src/api'
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '7' }, name: 'room-detail' }),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }),
 }))
 vi.mock('../src/api', () => ({ roomApi: { get: vi.fn(), applies: vi.fn(), update: vi.fn() } }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
-vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
+vi.mock('../src/features/study/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
 let wrapper, current
 const closed = vi.fn()
 const Media = defineComponent({

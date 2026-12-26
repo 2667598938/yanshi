@@ -3,9 +3,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { useClockStore } from '../src/stores/clock'
-import { useTasksStore } from '../src/stores/tasks'
-import TasksView from '../src/views/TasksView.vue'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useTasksStore } from '../src/features/study/stores/tasks'
+import TasksView from '../src/features/study/pages/TasksView.vue'
 
 let wrapper
 

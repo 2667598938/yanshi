@@ -3,10 +3,10 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { activateAccount, activeAccountId, currentKey, db } from '../src/db'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useTimerStore } from '../src/stores/timer'
-import FocusView from '../src/views/FocusView.vue'
+import { activateAccount, activeAccountId, currentKey, db } from '../src/platform/db'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import FocusView from '../src/features/study/pages/FocusView.vue'
 
 const localUserId = 723
 let wrapper

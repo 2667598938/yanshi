@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import { db } from '../src/db'
+import { db } from '../src/platform/db'
 import { syncApi, attachmentApi } from '../src/api'
 import {
   enqueueRecord,
@@ -9,17 +9,17 @@ import {
   resetSyncRuntime,
   syncState,
   waitForSync,
-} from '../src/sync/engine'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { useLearningSettingsStore, DEFAULT_LEARNING_SETTINGS } from '../src/stores/learningSettings'
-import { DEFAULT_SUBJECTS } from '../src/data/subjects'
+} from '../src/platform/sync/engine'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { useLearningSettingsStore, DEFAULT_LEARNING_SETTINGS } from '../src/features/study/stores/learningSettings'
+import { DEFAULT_SUBJECTS } from '../src/features/study/data/subjects'
 
 vi.mock('../src/api', () => ({
   syncApi: { commands: vi.fn(), records: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() },
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: true }) }))
-vi.mock('../src/sync/community', () => ({ flushCommunity: vi.fn() }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: true }) }))
+vi.mock('../src/platform/sync/community', () => ({ flushCommunity: vi.fn() }))
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   await db.open()

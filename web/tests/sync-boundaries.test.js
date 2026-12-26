@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db } from '../src/db'
+import { db } from '../src/platform/db'
 import { syncApi } from '../src/api'
 import {
   writeRecord,
@@ -10,14 +10,14 @@ import {
   resetSyncRuntime,
   initSyncForUser,
   resolveConflict,
-} from '../src/sync/engine'
+} from '../src/platform/sync/engine'
 
 vi.mock('../src/api', () => ({
   syncApi: { commands: vi.fn(), records: vi.fn() },
   attachmentApi: {},
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: true }) }))
-vi.mock('../src/sync/community', () => ({ flushCommunity: vi.fn() }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: true }) }))
+vi.mock('../src/platform/sync/community', () => ({ flushCommunity: vi.fn() }))
 const ack = (changes) => ({
   changed: changes.map((item) => ({
     id: item.id,

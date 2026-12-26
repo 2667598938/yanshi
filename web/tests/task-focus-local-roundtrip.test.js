@@ -3,12 +3,12 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
-import { activateAccount, activeAccountId, db } from '../src/db'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useTasksStore } from '../src/stores/tasks'
-import { useTimerStore } from '../src/stores/timer'
-import FocusView from '../src/views/FocusView.vue'
-import TasksView from '../src/views/TasksView.vue'
+import { activateAccount, activeAccountId, db } from '../src/platform/db'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useTasksStore } from '../src/features/study/stores/tasks'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import FocusView from '../src/features/study/pages/FocusView.vue'
+import TasksView from '../src/features/study/pages/TasksView.vue'
 
 const userId = 721
 const elapsedSeconds = 125

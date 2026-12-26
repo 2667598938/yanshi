@@ -3,18 +3,18 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, beforeEach } from 'vitest'
 import { nextTick } from 'vue'
-import FocusView from '../src/views/FocusView.vue'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useTimerStore } from '../src/stores/timer'
-import { http } from '../src/api/http'
+import FocusView from '../src/features/study/pages/FocusView.vue'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import { http } from '../src/platform/http/client'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), query: {} }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: mocks.query }),
   useRouter: () => ({ push: vi.fn() }),
 }))
-vi.mock('../src/api/http', () => ({ http: { post: vi.fn() } }))
+vi.mock('../src/platform/http/client', () => ({ http: { post: vi.fn() } }))
 
 class MockAudioContext {
   constructor() {

@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
-import AiSettingsView from '../src/views/AiSettingsView.vue'
+import AiSettingsView from '../src/features/ai/pages/AiSettingsView.vue'
 import { aiApi } from '../src/api'
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isVip: false }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ isVip: false }) }))
 const askConfirm = vi.hoisted(() => vi.fn())
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('../src/api', () => ({
   aiApi: { enabled: vi.fn(), key: vi.fn(), usage: vi.fn(), deleteKey: vi.fn() },
 }))

@@ -4,15 +4,15 @@ import Dexie from 'dexie'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { getActivePinia } from 'pinia'
-import MistakeEditView from '../src/views/MistakeEditView.vue'
-import { db, activateAccount } from '../src/db'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { useAuthStore } from '../src/stores/auth'
+import MistakeEditView from '../src/features/study/pages/MistakeEditView.vue'
+import { db, activateAccount } from '../src/platform/db'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { useAuthStore } from '../src/features/account/stores/auth'
 import { aiApi, attachmentApi } from '../src/api'
-import { enqueueRecord } from '../src/sync/engine'
+import { enqueueRecord } from '../src/platform/sync/engine'
 import { readFileSync } from 'node:fs'
-import { todayKey, mdWeekLabel } from '../src/utils/date'
+import { todayKey, mdWeekLabel } from '../src/shared/utils/date'
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), toast: vi.fn(), query: {} }))
 vi.mock('vue-router', () => ({
@@ -24,8 +24,8 @@ vi.mock('../src/api', () => ({
   aiApi: { enabled: vi.fn().mockResolvedValue({ enabled: false }), extractMistake: vi.fn() },
   attachmentApi: { uploadImage: vi.fn(), remove: vi.fn().mockResolvedValue({}) },
 }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
-vi.mock('../src/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/platform/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
 
 let wrapper
 beforeEach(async () => {
@@ -168,7 +168,7 @@ it('AI 录入错题预填：查询参数只填表单，不保存', async () => {
   expect(wrapper.get('input[placeholder^="如：极限"]').element.value).toBe('第三章')
   expect(wrapper.get('textarea[placeholder^="这道题的关键"]').element.value).toBe('我的思路')
   expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe('解析')
-  const { useMistakesStore } = await import('../src/stores/mistakes')
+  const { useMistakesStore } = await import('../src/features/study/stores/mistakes')
   expect(useMistakesStore().list).toHaveLength(0)
 })
 
@@ -276,7 +276,7 @@ it('移动端底部留白不被无底栏规则压回 34px，日期提示不被�
   // 栏锚定在内容底部而非视口；全局 .app-main.no-tab .page（34px）
   // 会以更高特异度压过本页 scoped 的 128px 规则，提示会被盖住。
   // 本仓库 vitest 不注入 SFC <style>，按既有先例直接断言源码规则。
-  const source = readFileSync('src/views/MistakeEditView.vue', 'utf8').replace(/\s+/g, ' ')
+  const source = readFileSync('src/features/study/pages/MistakeEditView.vue', 'utf8').replace(/\s+/g, ' ')
   expect(source).toContain(
     '.app-main.no-tab .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }',
   )

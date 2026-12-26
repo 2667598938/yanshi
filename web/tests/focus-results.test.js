@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
-import FocusView from '../src/views/FocusView.vue'
-import { useAppStore } from '../src/stores/app'
-import { useTimerStore } from '../src/stores/timer'
-import { useTasksStore } from '../src/stores/tasks'
+import FocusView from '../src/features/study/pages/FocusView.vue'
+import { useAppStore } from '../src/app/stores/app'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import { useTasksStore } from '../src/features/study/stores/tasks'
 const mocks = vi.hoisted(() => ({ save: vi.fn() }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
   useRouter: () => ({ push: vi.fn() }),

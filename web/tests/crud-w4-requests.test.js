@@ -3,7 +3,7 @@
 // 本批只补一处——理由不足 5 字时提交按钮禁用，不再靠点后 toast 拦截。
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
-import RequestsView from '../src/views/RequestsView.vue'
+import RequestsView from '../src/features/account/pages/RequestsView.vue'
 import { requestApi } from '../src/api'
 
 const toast = vi.hoisted(() => vi.fn())
@@ -11,9 +11,9 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
   useRoute: () => ({ query: {} }),
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isVip: false }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ isVip: false }) }))
 vi.mock('../src/api', () => ({ requestApi: { mine: vi.fn(), create: vi.fn(), withdraw: vi.fn() } }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast }) }))
 
 let wrapper
 beforeEach(() => {

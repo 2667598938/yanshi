@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { useAuthStore } from '../src/stores/auth'
+import { useAuthStore } from '../src/features/account/stores/auth'
 import { authApi } from '../src/api'
 vi.mock('../src/api', () => ({ authApi: { refresh: vi.fn() } }))
 it('会话明确过期时清除缓存身份，不能以昵称缓存绕过登录页', async () => {

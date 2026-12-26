@@ -25,7 +25,7 @@ vi.mock('../src/api', () => ({
   attachmentApi: {},
   messageApi: { unread: vi.fn().mockResolvedValue({ count: 0 }) },
 }))
-vi.mock('../src/db', () => {
+vi.mock('../src/platform/db', () => {
   const db = {
     kv: { get: vi.fn(), put: vi.fn() },
     syncMeta: { get: vi.fn().mockResolvedValue(undefined) },
@@ -37,16 +37,16 @@ vi.mock('../src/db', () => {
     currentKey: () => 'test',
   }
 })
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/composables/useNotificationPreference', () => ({
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/features/notifications/composables/useNotificationPreference', () => ({
   useNotificationPreference: () => ({ toggle: vi.fn(), busy: false }),
 }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn(), askInput: vi.fn() }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => authState }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: vi.fn(), askInput: vi.fn() }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => authState }))
 
 import { publicApi } from '../src/api'
-import { db } from '../src/db'
-import SettingsCategoryView from '../src/views/SettingsCategoryView.vue'
+import { db } from '../src/platform/db'
+import SettingsCategoryView from '../src/features/account/pages/SettingsCategoryView.vue'
 
 let wrapper
 let pinia

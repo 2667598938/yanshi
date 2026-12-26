@@ -1,12 +1,12 @@
 import { beforeEach, it, expect, vi } from 'vitest'
-import { http, fetchBlob } from '../src/api/http'
+import { http, fetchBlob } from '../src/platform/http/client'
 const auth = vi.hoisted(() => ({
   user: { id: 1 },
   accessToken: 'old-token',
   canRefresh: true,
   tryRefresh: vi.fn(),
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => auth }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => auth }))
 beforeEach(() => {
   auth.user = { id: 1 }
   auth.accessToken = 'old-token'

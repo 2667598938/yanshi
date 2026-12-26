@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
-import AdminView from '../src/views/AdminView.vue'
+import AdminView from '../src/admin/overview/AdminView.vue'
 import { adminApi } from '../src/api'
 vi.mock('vue-router', () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isAdmin: true }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ isAdmin: true }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 vi.mock('../src/api', () => ({
   adminApi: { overview: vi.fn(), members: vi.fn(), invites: vi.fn(), announcements: vi.fn() },
   inspirationApi: {},

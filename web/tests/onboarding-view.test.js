@@ -10,7 +10,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
 }))
 vi.mock('../src/api', () => ({ schoolApi: { list: vi.fn() } }))
-vi.mock('../src/db', () => {
+vi.mock('../src/platform/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
   return {
     db,
@@ -18,14 +18,14 @@ vi.mock('../src/db', () => {
     localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
   }
 })
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
 
 import { schoolApi } from '../src/api'
-import { db } from '../src/db'
-import { useAuthStore } from '../src/stores/auth'
-import { useSubjectsStore } from '../src/stores/subjects'
-import OnboardingView from '../src/views/OnboardingView.vue'
+import { db } from '../src/platform/db'
+import { useAuthStore } from '../src/features/account/stores/auth'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import OnboardingView from '../src/features/account/pages/OnboardingView.vue'
 
 let wrapper
 let pinia

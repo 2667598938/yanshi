@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
-import SessionIssues from '../src/components/SessionIssues.vue'
+import SessionIssues from '../src/features/account/components/SessionIssues.vue'
 import { timerApi } from '../src/api'
-vi.mock('../src/stores/auth', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({
   useAuthStore: () => ({ isLoggedIn: true, user: { id: 8 } }),
 }))
 vi.mock('../src/api', () => ({
@@ -11,8 +11,8 @@ vi.mock('../src/api', () => ({
   syncApi: { commands: vi.fn() },
 }))
 const askConfirm = vi.hoisted(() => vi.fn())
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm }))
-vi.mock('../src/sync/engine', () => ({
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm }))
+vi.mock('../src/platform/sync/engine', () => ({
   waitForSync: vi.fn().mockResolvedValue(),
   syncNow: vi.fn().mockResolvedValue(),
 }))

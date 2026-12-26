@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import { db, activateAccount, localAccountScope } from '../src/db'
-import { cacheImage, resolveCachedImage } from '../src/db/imageCache'
+import { db, activateAccount, localAccountScope } from '../src/platform/db'
+import { cacheImage, resolveCachedImage } from '../src/platform/db/imageCache'
 beforeEach(async () => {
   await activateAccount(901)
   await db.imageCache.clear()

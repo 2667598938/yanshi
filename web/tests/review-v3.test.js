@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import ClozeView from '../src/views/ClozeView.vue'
-import PapersView from '../src/views/PapersView.vue'
-import RetestView from '../src/views/RetestView.vue'
+import ClozeView from '../src/features/study/pages/ClozeView.vue'
+import PapersView from '../src/features/study/pages/PapersView.vue'
+import RetestView from '../src/features/study/pages/RetestView.vue'
 
 const mocks = vi.hoisted(() => ({
   http: { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() },
 }))
-vi.mock('../src/api/http', () => ({ http: mocks.http }))
+vi.mock('../src/platform/http/client', () => ({ http: mocks.http }))
 
 const clozeSeed = [
   {

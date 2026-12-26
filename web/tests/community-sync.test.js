@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { reactive } from 'vue'
-import { db } from '../src/db'
+import { db } from '../src/platform/db'
 import { postApi, resourceApi } from '../src/api'
 import {
   queuePost,
@@ -10,7 +10,7 @@ import {
   favoriteRows,
   cachedPosts,
   resolveCommunityIssue,
-} from '../src/sync/community'
+} from '../src/platform/sync/community'
 vi.mock('../src/api', () => ({
   postApi: { create: vi.fn(), update: vi.fn(), mirror: vi.fn() },
   resourceApi: { setFavorite: vi.fn(), favoriteMirror: vi.fn() },

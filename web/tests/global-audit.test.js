@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import { db, activateAccount, localAccountScope } from '../src/db'
-import { useTasksStore } from '../src/stores/tasks'
-import { useLearningSettingsStore } from '../src/stores/learningSettings'
-import { useProfileStore } from '../src/stores/profile'
-import { writeRecord } from '../src/sync/engine'
+import { db, activateAccount, localAccountScope } from '../src/platform/db'
+import { useTasksStore } from '../src/features/study/stores/tasks'
+import { useLearningSettingsStore } from '../src/features/study/stores/learningSettings'
+import { useProfileStore } from '../src/features/account/stores/profile'
+import { writeRecord } from '../src/platform/sync/engine'
 import { timeNodeApi } from '../src/api'
-import { useTimeNodesStore } from '../src/stores/timeNodes'
-import TasksView from '../src/views/TasksView.vue'
-import { todayKey } from '../src/utils/date'
-vi.mock('../src/sync/engine', () => ({
+import { useTimeNodesStore } from '../src/features/study/stores/timeNodes'
+import TasksView from '../src/features/study/pages/TasksView.vue'
+import { todayKey } from '../src/shared/utils/date'
+vi.mock('../src/platform/sync/engine', () => ({
   writeRecord: vi.fn(),
   patchRecord: vi.fn(),
   enqueueDelete: vi.fn(),
@@ -74,7 +74,7 @@ it('换账号后旧学习设置读取不能覆盖当前设置', async () => {
   expect(settings.value.focusMin).toBe(30)
 })
 it('换账号期间的旧个人资料保存不能写进新账号库', async () => {
-  const { useAuthStore } = await import('../src/stores/auth')
+  const { useAuthStore } = await import('../src/features/account/stores/auth')
   const auth = useAuthStore()
   auth.user = { id: 701, nickname: '原同学' }
   let resolve
@@ -95,7 +95,7 @@ it('换账号期间的旧个人资料保存不能写进新账号库', async () =
 })
 
 it('时间节点刷新保留待裁决的本地冲突版本', async () => {
-  const { useAuthStore } = await import('../src/stores/auth')
+  const { useAuthStore } = await import('../src/features/account/stores/auth')
   useAuthStore().user = { id: 701 }
   const value = {
     node_name: '本地改名',
