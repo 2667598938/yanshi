@@ -84,16 +84,19 @@ export const useAuthStore = defineStore('auth', {
     // 启动/刷新时用 httpOnly Cookie 恢复会话；离线时保留本地缓存资料
     async restore() {
       localStorage.removeItem(LEGACY_KEY) // 清理旧版本遗留的 token
+      const owner = this.user
+      const token = this.accessToken
+      const stillRestoring = () => this.user === owner && this.accessToken === token
       try {
         const data = await authApi.refresh()
+        if (!stillRestoring()) return false
         this.accessToken = data.access_token
         if (data.user) this.user = data.user
         this.persist()
         return true
       } catch (error) {
-        this.accessToken = ''
-        // 明确失效不能把缓存昵称当登录凭证；断网才保留已有账号的离线入口。
-        if (error.status && error.status < 500) this.clear()
+        // 旧请求不能覆盖新登录。限流或离线时保留本人缓存，后续请求可重试。
+        if (stillRestoring() && [401, 403].includes(error.status)) this.clear()
         return false
       }
     },

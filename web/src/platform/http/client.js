@@ -75,6 +75,12 @@ async function request(method, path, { body, query, auth = true, raw = false } =
     const ok = await refreshPromise
     refreshPromise = null
     if (auth) accountGuard(authStore, owner)
+    // 续期明确失效时 tryRefresh 已清除身份。保留原账号说明凭证尚可重试。
+    if (!ok && authStore.user) {
+      const error = new Error('暂时无法刷新登录状态，请稍后重试')
+      error.refreshDeferred = true
+      throw error
+    }
     if (ok) {
       headers['Authorization'] = 'Bearer ' + authStore.accessToken
       options = buildOptions(method, body, headers)

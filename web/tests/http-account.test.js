@@ -71,3 +71,10 @@ it('退出请求保留当前访问凭证，且失败时不在Cookie锁内重新�
   expect(auth.tryRefresh).not.toHaveBeenCalled()
   expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer old-token')
 })
+
+it('续期暂时失败且仍保留身份时，不能把第一次 401 当成明确退出', async () => {
+  auth.tryRefresh.mockResolvedValueOnce(false)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })))
+  await expect(http.get('/users/me')).rejects.toMatchObject({ refreshDeferred: true })
+  expect(auth.user.id).toBe(1)
+})

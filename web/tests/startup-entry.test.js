@@ -107,3 +107,14 @@ it('已在首页时会话失效，立即卸载学习内容并返回登录', asyn
   await vi.waitFor(() => expect(state.router.currentRoute.value.path).toBe('/login'))
   expect(document.getElementById('app').textContent).not.toContain('本人学习工作台')
 })
+
+it('启动时本人资料请求被限流，仍可进入原账号首页', async () => {
+  authApi.refresh.mockResolvedValueOnce({ access_token: 'test-access', user: oldUser(94) })
+  authApi.me.mockRejectedValueOnce({ status: 429 })
+  await import('../src/main.js?startup=limited')
+  await vi.waitFor(() =>
+    expect(document.getElementById('app').textContent).toContain('本人学习工作台'),
+  )
+  expect(useAuthStore().user.id).toBe(94)
+  expect(useAuthStore().accessToken).toBe('test-access')
+})

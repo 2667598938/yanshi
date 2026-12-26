@@ -81,14 +81,15 @@ export function bootstrap() {
   async function boot() {
     await auth.restore().catch(() => {})
     if (auth.user) {
-      await afterLogin(auth.user.id)
+      const owner = auth.user.id
+      await afterLogin(owner)
       try {
         await auth.fetchMe()
         if (!auth.isSuperAdmin) await useProfileStore().load(true)
       } catch (e) {
-        // access 确实失效：清理登录态；纯离线/网络错误则保留缓存用户
-        if (e.status && e.status < 500) {
-          auth.clear()
+        // 仅清理当前启动所恢复的身份，429 等暂时错误允许重试。
+        if (!auth.user || (auth.user.id === owner && [401, 403].includes(e.status))) {
+          if (auth.user) auth.clear()
           await afterLogout()
         }
       }
