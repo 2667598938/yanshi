@@ -1,6 +1,6 @@
 # 运行手册
 
-[阿里云 ECS](../../deploy/aliyun/README.md) · [Azure](../../deploy/azure/README.md) · [自管服务器](../../deploy/systemd/部署步骤.md)
+[镜像构建](../../deploy/README.md) · [阿里云 ECS](../../deploy/aliyun/README.md) · [Azure](../../deploy/azure/README.md) · [自管服务器](../../deploy/systemd/部署步骤.md)
 
 发布前核对同一提交的镜像摘要、数据库版本、备份和附件恢复。只能使用隔离副本演练恢复。回退镜像前先确认旧程序可读当前数据库。不同环境不能同时写入同一份数据。
 

@@ -48,10 +48,10 @@
 
 ## 相关代码位置
 
-- 后端：`server/app/services/room.py`（`room_state` 席号、
+- 后端：`server/app/modules/rooms/services/room.py`（`room_state` 席号、
   `join_room` / `leave_room` / `kick_member`）、
-  `server/app/services/room.py::room_type_options`（容量档位）。
-- 前端：`web/src/views/RoomView.vue`（`orderedMembers` / `seats` /
+  `server/app/modules/rooms/services/room.py::room_type_options`（容量档位）。
+- 前端：`web/src/features/rooms/pages/RoomView.vue`（`orderedMembers` / `seats` /
   `.seat-no`）。
 - 测试：`server/app/tests/test_room_seats.py`、
   `web/tests/room-lifecycle.test.js`（席位顺序用例）。

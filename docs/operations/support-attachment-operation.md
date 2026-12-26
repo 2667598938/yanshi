@@ -32,9 +32,9 @@
 
 ## 前端
 
-- `web/src/views/SupportView.vue`：上传、预览、移除、提交；详情只读展示。
-- `web/src/views/AdminSupportView.vue`：后台详情和回复附图。
-- `web/src/components/ProofAttachmentUploader.vue`：上传、预览、移除、最多 9 张。
+- `web/src/features/support/pages/SupportView.vue`：上传、预览、移除、提交；详情只读展示。
+- `web/src/admin/support/AdminSupportView.vue`：后台详情和回复附图。
+- `web/src/features/support/components/ProofAttachmentUploader.vue`：上传、预览、移除、最多 9 张。
 - 图片统一用 `BlobImage` 带 Authorization 拉取，避免把受保护截图变成公开静态资源。
 
 ## 限制与后续
