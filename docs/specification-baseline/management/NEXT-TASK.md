@@ -4,7 +4,9 @@
 
 单执行者接续 [PR #244](https://github.com/2667598938/yanshi/pull/244) 的 `refactor/yanshi-modules-20261226`。先回读远端和工作树，按[授权记录](AUTHORIZATION-LEDGER.json) AUTH-OWNER-PR244-FULL 与[队列](FOUR-CODEX-QUEUE.json) single_writer 串行工作。前端已解冻。接手基准 `4fbed552df086b4652442a9057bb7e6bd539ef80`。查[当前状态及顺序](PROJECT-STATUS.md)、[交接分册](HANDOFF-REGISTER-RELEASE-CHECK-20261226.json)。不合并、不部署、不启用真实渠道。
 
-实施至 1651aba5fff65de7acbf9d0afe2ed6ef336bb11b。续期、备份换号、社区冲突、邮件领取、模考计时、薄弱章节、周计划及撤权增量已定向复验，未放行。先回读 #244 最新候选和 CI，再核旧客户端差异、L1–L8 跨日换机、实机和独立审查缺口。 见[最新证据](../../development/backend-readiness.md)。
+实施至 141ea49e09f9a27bb0d104ef0edcaf14776dccd6。AI 对话分支、长文本整轮计价、超时释放、异端来源删除与备份恢复已定向核验，未放行。先核 #244 最新候选和 CI，再核旧端续期与共享、身份和权益、L1–L8 跨日换机、历史分支剩余差异、实机和独立审查。
+
+前次记录。实施至 1651aba5fff65de7acbf9d0afe2ed6ef336bb11b。续期、备份换号、社区冲突、邮件领取、模考计时、薄弱章节、周计划及撤权增量已定向复验，未放行。先回读 #244 最新候选和 CI，再核旧客户端差异、L1–L8 跨日换机、实机和独立审查缺口。 见[最新证据](../../development/backend-readiness.md)。
 
 前次记录。P05 无键续期拒绝和回执查询、P02 指定房间在场隔离与迟到增量定向自测通过，未放行。回读 #244 最新 CI，复验跨标签异键丢包、旧端与撤权并发，再核身份管理、交易、恢复与 L1–L8。 见[证据](../../development/backend-readiness.md)。
 

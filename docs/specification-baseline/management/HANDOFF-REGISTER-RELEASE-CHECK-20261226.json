@@ -16,9 +16,9 @@
         "authorization_id": "AUTH-OWNER-PR244-FULL",
         "code_base_ref": "4fbed552df086b4652442a9057bb7e6bd539ef80",
         "scope": "单执行者全项目增量研发，web/ 已解冻。允许前后端、迁移、联调、测试和发布准备。不得合并、部署或操作真实渠道。",
-        "next_action": "先回读 #244 最新候选和 CI，再核旧客户端差异、L1–L8 跨日换机、实机和独立审查缺口。",
+        "next_action": "先核 #244 最新候选和 CI，再核旧端续期与共享、身份和权益、L1–L8 跨日换机、历史分支剩余差异、实机和独立审查。",
         "audit_status": "pending",
-        "candidate_sha": "1651aba5fff65de7acbf9d0afe2ed6ef336bb11b",
+        "candidate_sha": "141ea49e09f9a27bb0d104ef0edcaf14776dccd6",
         "evidence": "docs/development/backend-readiness.md",
         "implementation_refs": [
           "f5ca520101f20c7313816157abfd384b8d87eb24",
@@ -40,7 +40,11 @@
           "9a83dbcca79e5f4486f5c60aa6f7f4e7e94dc943",
           "5d97c8155a7e468d2b9272a8fb38b7aff1efcf37",
           "7256a849c2d71dfc36b9b45c4ef5bce59d0a9a3c",
-          "1651aba5fff65de7acbf9d0afe2ed6ef336bb11b"
+          "1651aba5fff65de7acbf9d0afe2ed6ef336bb11b",
+          "b94dfb5e9e5f7fc3b6db777b275b23cfeddc7b33",
+          "e291478719fc39185af69af0ad0c5a02a12e6e98",
+          "db037a4255466241d61c5d0ce82145e66df5cf2d",
+          "141ea49e09f9a27bb0d104ef0edcaf14776dccd6"
         ],
         "previous_candidate": "b33f3b419f5d263e8d1eabb6d258478b8df0c708"
       },

@@ -16,8 +16,8 @@
     "code_base_ref": "4fbed552df086b4652442a9057bb7e6bd539ef80",
     "scope": "单执行者全项目增量研发，web/ 已解冻。允许前后端、迁移、联调、测试和发布准备。不得合并、部署或操作真实渠道。",
     "task_id": "RELEASE-CHECK-20261226",
-    "current_action": "实施至 1651aba5fff65de7acbf9d0afe2ed6ef336bb11b。续期、备份换号、社区冲突、邮件领取、模考计时、薄弱章节、周计划及撤权增量已定向复验，未放行。",
-    "next_action": "先回读 #244 最新候选和 CI，再核旧客户端差异、L1–L8 跨日换机、实机和独立审查缺口。"
+    "current_action": "实施至 141ea49e09f9a27bb0d104ef0edcaf14776dccd6。AI 对话分支、长文本整轮计价、超时释放、异端来源删除与备份恢复已定向核验，未放行。",
+    "next_action": "先核 #244 最新候选和 CI，再核旧端续期与共享、身份和权益、L1–L8 跨日换机、历史分支剩余差异、实机和独立审查。"
   },
   "branch_evidence": {
     "observed_heads": {
