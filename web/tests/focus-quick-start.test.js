@@ -9,11 +9,11 @@ import { useLearningSettingsStore } from '../src/features/study/stores/learningS
 import { useSubjectsStore } from '../src/features/study/stores/subjects'
 import { useTimerStore } from '../src/features/study/stores/timer'
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), query: {} }))
+const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), query: {} }))
 vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: mocks.query }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: mocks.push }),
 }))
 
 beforeEach(() => {
@@ -225,5 +225,27 @@ it('真题入口按选定科目预填三小时模考，手动开始后按刷题�
     }))
   } finally {
     wrapper.unmount()
+  }
+})
+
+it('完成模考后将本次计时编号带到录分页', async () => {
+  setupSubjects()
+  const timer = useTimerStore()
+  timer.lastFinished = {
+    visualMode: 'mock',
+    session: {
+      id: 'test-session', subjectId: 's1', status: 'done', mode: 'timer', plannedMin: 180,
+      actualSec: 9300, learningContent: '2025 年真题模考',
+    },
+  }
+  const view = mount(FocusView)
+  try {
+    await view.findAll('button').find((b) => b.text().includes('录入本次模考成绩')).trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith({
+      path: '/papers',
+      query: expect.objectContaining({ mockSessionId: 'test-session', elapsed: '155' }),
+    })
+  } finally {
+    view.unmount()
   }
 })

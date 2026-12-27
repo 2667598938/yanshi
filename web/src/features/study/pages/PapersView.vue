@@ -64,6 +64,7 @@
           <input
             v-model.number="form.elapsed"
             aria-label="用时"
+            :disabled="linkMock"
             type="number"
             min="1"
             max="1440"
@@ -71,6 +72,10 @@
           />
         </label>
       </div>
+      <label v-if="availableMock" class="hint">
+        <input v-model="linkMock" type="checkbox" aria-label="关联本次模考" :disabled="busy" />
+        关联本次模考，按已同步的净用时录分。未勾选时使用手填分钟数。
+      </label>
       <details class="extras">
         <summary>补充失分原因与知识点{{ form.point || form.reason ? '（已填写）' : '' }}</summary>
         <div class="form-grid">
@@ -221,7 +226,9 @@
             <strong v-if="row.total_score">
               / {{ row.total_score }} · {{ scoreRate(row).toFixed(1) }}%</strong
             >
-            <small v-if="row.elapsed_min"> · {{ row.elapsed_min }} 分钟</small>
+            <small v-if="row.elapsed_min">
+              · {{ row.mock_session_id ? '录分时净用时 ' : '' }}{{ row.elapsed_min }} 分钟
+            </small>
             <small class="paper-feedback">{{
               [row.weak_point, REASON_MAP[row.error_reason]?.name].filter(Boolean).join(' · ')
             }}</small>
@@ -292,7 +299,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { http } from '../../../platform/http/client'
 import { loadPaperScores } from '../api/paperScores'
 import { askConfirm } from '../../../shared/composables/useConfirm'
@@ -331,6 +338,17 @@ const mockSubject = computed(() => {
   const matches = subjects.active.filter((s) => s.name === form.value.subject.trim())
   return matches.length === 1 ? matches[0] : null
 })
+const linkMock = ref(false)
+const availableMock = computed(() => {
+  const key = query.mockSessionId
+  return query.mode === 'mock' && typeof key === 'string' && key.length > 0 && key.length <= 500 &&
+    !!mockSubject.value && mockSubject.value.id === query.subjectId &&
+    (!query.paperYear || Number(query.paperYear) === form.value.year) &&
+    !records.value.some((row) => row.mock_session_id === key)
+})
+watch(availableMock, (available) => {
+  if (!available) linkMock.value = false
+})
 function startMock() {
   if (!mockSubject.value || !validYear.value) return
   router.push({
@@ -355,7 +373,7 @@ const validScale = computed(
     optionalInt(form.value.total, 1000) &&
     (form.value.total === '' || form.value.score <= form.value.total),
 )
-const validTime = computed(() => optionalInt(form.value.elapsed, 1440))
+const validTime = computed(() => linkMock.value || optionalInt(form.value.elapsed, 1440))
 const validYear = computed(
   () => Number.isInteger(form.value.year) && form.value.year >= 1900 && form.value.year <= 2100,
 )
@@ -454,6 +472,7 @@ function selectPaper(year, subject) {
   scoreInput.value?.focus()
 }
 function pickCell(year, subject) {
+  linkMock.value = false
   form.value.year = year
   form.value.subject = subject
   const last = cellScores(year, subject).at(-1)
@@ -540,7 +559,9 @@ async function saveScore() {
       score: Number(form.value.score),
       attempt: Number(form.value.attempt),
       ...(form.value.total ? { total_score: form.value.total } : {}),
-      ...(form.value.elapsed ? { elapsed_min: form.value.elapsed } : {}),
+      ...(linkMock.value && availableMock.value
+        ? { mock_session_id: query.mockSessionId }
+        : form.value.elapsed ? { elapsed_min: form.value.elapsed } : {}),
       ...(form.value.point ? { weak_point: form.value.point } : {}),
       ...(form.value.reason ? { error_reason: form.value.reason } : {}),
     })

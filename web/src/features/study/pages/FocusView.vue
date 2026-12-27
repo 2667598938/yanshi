@@ -432,7 +432,7 @@ function enterScore() {
   const year = /^(\d{4}) 年真题模考$/.exec(session.learningContent || '')?.[1]
   router.push({
     path: '/papers',
-    query: { mode: 'mock', subjectId: session.subjectId, paperYear: year,
+    query: { mode: 'mock', subjectId: session.subjectId, paperYear: year, mockSessionId: session.id,
       elapsed: String(Math.max(1, Math.round(session.actualSec / 60))) },
   })
 }
