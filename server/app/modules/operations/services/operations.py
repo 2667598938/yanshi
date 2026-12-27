@@ -16,7 +16,7 @@ from app.errors import ApiError
 from app.models import Attachment, CommerceProduct, User
 from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
-from app.modules.commerce.services import coupon, terms
+from app.modules.commerce.services import coupon, credits, terms
 from app.modules.commerce.services.billing import is_vip
 from app.modules.commerce.services.commerce import check_purchase, payment_mode, product_payload
 from app.serializers import iso
@@ -278,7 +278,9 @@ def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
     if include_admin:
         user = db.get(User, row.user_id) if db is not None else None
         data["user"] = (
-            {"id": user.id, "email": user.email, "nickname": user.nickname} if user else None
+            {"id": user.id, "email": user.contact_email, "nickname": user.nickname}
+            if user
+            else None
         )
         data["reviewer_id"] = row.reviewer_id
     return data
@@ -426,8 +428,8 @@ def _grant_manual_token(db, order, snapshot):
                 reserved_delta=0,
             )
         )
-    elif bucket.available != units:
-        raise ApiError(409, 40901, "人工订单额度已发生变化，需人工核对")
+    else:
+        raise ApiError(409, 40901, "人工订单额度标识已占用，需人工核对")
     return grant_key
 
 
@@ -563,18 +565,8 @@ def _refund_manual(db, admin, order, note):
             )
         )
     elif kind == "token":
-        grant_key = f"manual:{order.order_no}"[:80]
-        bucket = db.scalar(
-            select(AIWalletBucket).where(
-                AIWalletBucket.user_id == order.user_id,
-                AIWalletBucket.grant_key == grant_key,
-            )
-        )
-        if bucket is None:
-            raise ApiError(409, 40901, "找不到发放的 Token 批次，需人工核对")
-        if bucket.reserved or bucket.available != int(snapshot.get("token_units") or 0):
-            raise ApiError(409, 40901, "Token 已使用或存在预占，需人工处理退款")
-        units = bucket.available
+        units = int(snapshot.get("token_units") or 0)
+        bucket = credits.refundable(db, order, "manual", units)
         bucket.available = 0
         db.add(
             AIWalletEvent(

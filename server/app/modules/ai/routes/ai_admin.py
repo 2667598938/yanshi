@@ -33,8 +33,19 @@ from app.modules.ai.schemas.ai import (
     AIStatementEntryInput,
     AIWalletRunInput,
 )
+from app.modules.ai.services import (
+    ai_capability_probe,
+    ai_free_budget,
+    ai_gateway,
+    ai_model_governance,
+    ai_model_registry,
+    ai_platform_connections,
+    ai_probe_budget,
+    ai_usage,
+    ai_wallet,
+    ai_wallet_stream,
+)
 from app.serializers import iso
-from app.modules.ai.services import ai_capability_probe, ai_free_budget, ai_gateway, ai_model_governance, ai_model_registry, ai_platform_connections, ai_probe_budget, ai_usage, ai_wallet, ai_wallet_stream
 from app.time import utcnow
 
 router = APIRouter(prefix="/api/v1/admin/ai", tags=["admin-ai"], dependencies=[Depends(get_admin)])
@@ -143,6 +154,8 @@ def cancel_wallet_run(
 @router.post("/wallet/grants")
 def grant_wallet(body: WalletGrant, request: Request, actor=Depends(get_admin), db=Depends(get_db)):
     require_isolated_wallet(request)
+    if body.grant_key.startswith(("commerce:", "manual:", "campaign:", "coupon:")):
+        raise ApiError(400, 40022, "请使用独立的赠额标识，不能占用订单或营销流水")
     if body.expires_at.tzinfo is None:
         raise ApiError(400, 40022, "到期时间须带时区")
     expiry = body.expires_at.astimezone(UTC).replace(tzinfo=None)

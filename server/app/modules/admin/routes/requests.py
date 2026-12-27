@@ -30,7 +30,7 @@ def admin_request_dict(row, user):
         "review_note": row.review_note or "",
         "reviewed_at": iso(row.reviewed_at),
         "created_at": iso(row.created_at),
-        "user": {"id": user.id, "nickname": user.nickname, "email": user.email},
+        "user": {"id": user.id, "nickname": user.nickname, "email": user.contact_email},
     }
 
 

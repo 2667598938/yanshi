@@ -13,6 +13,7 @@ import {
 } from 'lucide-vue-next'
 import { taskDay } from '../utils/weeklyPlan'
 import SubjectIcon from '../components/SubjectIcon.vue'
+import TaskSeries from '../components/TaskSeries.vue'
 import TaskWeekPlanner from '../components/TaskWeekPlanner.vue'
 import { useTasksStore } from '../stores/tasks'
 import { useSubjectsStore } from '../stores/subjects'
@@ -34,6 +35,7 @@ const { toast } = useToast()
 const changingCompletion = reactive(new Set())
 
 const saving = ref(false)
+const repeating = ref(false)
 const scheduleDate = computed(() => {
   const day = router.currentRoute?.value?.query?.schedule
   return isDayKey(day) ? day : ''
@@ -121,6 +123,7 @@ function dateLabel(key) {
 }
 
 function openAdd(scheduledDay = '') {
+  repeating.value = false
   editingId.value = null
   fTitle.value = ''
   fSubject.value = subjects.active[0]?.id || 'other'
@@ -132,6 +135,7 @@ function openAdd(scheduledDay = '') {
   sheet.value = true
 }
 function openEdit(t) {
+  repeating.value = false
   editingId.value = t.id
   fTitle.value = t.title
   fSubject.value = t.subjectId
@@ -469,6 +473,7 @@ async function remove(id) {
           v-if="editedTask?.originalScheduledDay || editedTask?.scheduledDay"
           class="task-schedule-summary"
         >
+          <span v-if="editedTask.recurringSeries">仅编辑本次 · </span>
           排期 {{ editedTask.scheduledDay ? mdWeekLabel(editedTask.scheduledDay) : '待排' }}
           <span v-if="editedTask.originalScheduledDay">
             · 原定 {{ mdWeekLabel(editedTask.originalScheduledDay) }}
@@ -525,8 +530,11 @@ async function remove(id) {
           placeholder="如：极限章节课后习题全做完、错题能独立讲清"
         ></textarea>
 
+        <label v-if="!guest && !editingId" class="repeat-toggle">
+          <input v-model="repeating" type="checkbox" :disabled="saving" />创建重复任务
+        </label>
         <div class="form-grid">
-          <label class="form-field">
+          <label v-if="!repeating" class="form-field">
             <span class="f-label">截止日期</span>
             <input v-model="fDue" type="date" class="input" />
             <span v-if="dueLabel" class="date-hint">{{ dueLabel }}</span>
@@ -545,11 +553,25 @@ async function remove(id) {
           </div>
         </div>
 
-        <label v-if="scheduleAfterDeadline" class="schedule-warning">
+        <label v-if="!repeating && scheduleAfterDeadline" class="schedule-warning">
           <input v-model="confirmedLateSchedule" type="checkbox" />
           排期晚于截止日，仍按所选日期排期
         </label>
+        <TaskSeries
+          v-if="repeating && !guest && !editingId"
+          :initial-day="fScheduledDay"
+          :task="{
+            title: fTitle,
+            subjectId: fSubject,
+            phase: fPhase,
+            acceptCriteria: fCriteria,
+            estimatedMin: fEstimated,
+          }"
+          @busy="saving = $event"
+          @saved="sheet = false"
+        />
         <button
+          v-else
           class="btn btn-primary btn-block mt16"
           :disabled="saving || (scheduleAfterDeadline && !confirmedLateSchedule)"
           @click="save"
@@ -883,6 +905,13 @@ async function remove(id) {
   padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
   max-height: 86vh;
   overflow-y: auto;
+}
+.repeat-toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
 }
 .sheet-title {
   font-size: 16px;

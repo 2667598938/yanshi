@@ -17,7 +17,7 @@ def export_data(db=Depends(get_db)):
     users = [
         {
             "id": u.id,
-            "email": u.email,
+            "email": u.contact_email,
             "nickname": u.nickname,
             "role": u.role,
             "status": u.status,

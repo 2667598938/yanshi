@@ -7,7 +7,7 @@ from app.deps import get_current_user, get_db
 from app.errors import ApiError, ok
 from app.infra.services.write_guard import account_write
 from app.modules.study.routes.study_records import _create_time_node, _exam_date
-from app.modules.study.services import repetition, weekly
+from app.modules.study.services import recurring, repetition, weekly
 
 router = APIRouter()
 
@@ -173,3 +173,18 @@ def confirm_week(body: WeeklySelection, user=Depends(get_current_user), db=Depen
     if min(body.indexes) < 0:
         raise ApiError(400, 40004, "任务序号必须从零开始")
     return ok(weekly.confirm(db, user, body))
+
+
+@router.post("/task-series/preview")
+def preview_series(body: recurring.Rule, user=Depends(get_current_user)):
+    return ok({"zone": recurring.ZONE, "dates": recurring.occurrences(body)})
+
+
+@router.post("/task-series")
+def create_series(body: recurring.Confirmation, user=Depends(get_current_user), db=Depends(get_db)):
+    return ok(recurring.confirm(db, user.id, body))
+
+
+@router.get("/task-series/{series_id}")
+def series_receipt(series_id: str, user=Depends(get_current_user), db=Depends(get_db)):
+    return ok(recurring.lookup(db, user.id, series_id))

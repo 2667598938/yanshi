@@ -121,7 +121,7 @@ def user_payload(user, settings=None):
         "is_super_admin": user.role == "admin"
         and user.email.casefold() == settings.admin_email.casefold(),
         "id": user.id,
-        "email": "" if user.email.startswith("external:") else user.email,
+        "email": user.contact_email,
         "nickname": user.nickname,
         "phone": user.phone or "",
         "avatar_key": user.avatar_key,

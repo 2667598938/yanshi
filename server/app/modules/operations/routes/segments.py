@@ -44,7 +44,8 @@ def preview_segment(
         {
             "member_count": total,
             "sample": [
-                {"id": user.id, "nickname": user.nickname, "email": user.email} for user in users
+                {"id": user.id, "nickname": user.nickname, "email": user.contact_email}
+                for user in users
             ],
         }
     )

@@ -284,7 +284,7 @@ def member_profiles(db, row, offset=0, limit=100):
             {
                 "id": user.id,
                 "nickname": user.nickname,
-                "email": user.email,
+                "email": user.contact_email,
                 "vip_state": _vip_state(user, now),
                 "last_seen_at": user.last_seen_at.isoformat() if user.last_seen_at else None,
                 "created_at": user.created_at.isoformat() if user.created_at else None,

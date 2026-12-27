@@ -51,7 +51,7 @@ def invite_dict(row):
 def member_dict(row):
     return {
         "id": row.id,
-        "email": "" if row.email.startswith("external:") else row.email,
+        "email": row.contact_email,
         "nickname": row.nickname,
         "role": row.role,
         "status": row.status,

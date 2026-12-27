@@ -28,7 +28,7 @@ from app.models import (
 )
 from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
-from app.modules.commerce.services import coupon, payment_adapters, terms
+from app.modules.commerce.services import coupon, credits, payment_adapters, terms
 from app.modules.commerce.services.billing import VIP_PLANS_DEFAULT
 from app.time import utcnow
 
@@ -439,8 +439,8 @@ def _grant_token(db, user_id, order, snapshot):
                 reserved_delta=0,
             )
         )
-    elif bucket.available != units:
-        raise ApiError(409, 40901, "订单额度已发生变化，需人工核对")
+    else:
+        raise ApiError(409, 40901, "订单额度标识已占用，需人工核对")
 
 
 def _fulfill(db, order):
@@ -787,14 +787,7 @@ def _reverse_fulfillment(db, order, refund):
         )
     elif snapshot.get("kind") == "token":
         units = int(snapshot.get("token_units") or 0)
-        grant_key = f"commerce:{order.order_no}"[:80]
-        bucket = db.scalar(
-            select(AIWalletBucket).where(
-                AIWalletBucket.user_id == user.id, AIWalletBucket.grant_key == grant_key
-            )
-        )
-        if bucket is None or bucket.available != units or bucket.reserved > 0:
-            raise ApiError(409, 40901, "Token 已使用，无法自动全额退款，请人工处理")
+        bucket = credits.refundable(db, order, "commerce", units)
         bucket.available -= units
         db.add(
             AIWalletEvent(
@@ -882,17 +875,7 @@ def _assert_refundable_fulfillment(db, order):
     if snapshot.get("kind") != "token" or units <= 0:
         raise ApiError(409, 40901, "无法核实订单权益，请人工核对")
     db.scalar(select(User.id).where(User.id == order.user_id).with_for_update())
-    bucket = db.scalar(
-        select(AIWalletBucket)
-        .where(
-            AIWalletBucket.user_id == order.user_id,
-            AIWalletBucket.grant_key == f"commerce:{order.order_no}"[:80],
-        )
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if bucket is None or bucket.available != units or bucket.reserved > 0:
-        raise ApiError(409, 40901, "Token 已使用或预占，无法自动全额退款，请人工处理")
+    credits.refundable(db, order, "commerce", units)
 
 
 def _settle_refund_success(db, order, refund, payment, provider_refund_no):

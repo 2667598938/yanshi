@@ -168,7 +168,7 @@ def _finish_login(db, request, user, provider, response):
     db.add(
         LoginLog(
             user_id=user.id,
-            email=user.email,
+            email=user.contact_email,
             result="success",
             ip=request.client.host,
             user_agent=request.headers.get("user-agent", ""),

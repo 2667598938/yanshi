@@ -233,6 +233,8 @@ def execute_commands(
     db, user_id: int, command_dict: dict, before_commit=None, *, build_changes=None
 ) -> dict:
     """Lock and check the original request before deriving any time-sensitive changes."""
+    if build_changes is None and command_dict["operationId"].startswith("task-series:"):
+        raise ApiError(400, 40004, "请使用重复任务入口")
     signature = canonical_signature(command_dict)
 
     with sync_write_lock:
@@ -326,6 +328,37 @@ def execute_commands(
                             if exc.code == 40902 and build_changes is None:
                                 exc.data = _conflict_data(record_id, old)
                             raise
+                    creating_series = build_changes is not None and "series" in command_dict
+                    if (
+                        not creating_series
+                        and record_id.startswith("task_occ_")
+                        and "recurringSeries" not in old_record
+                    ):
+                        raise ApiError(409, 40902, "请勿重建已删除的重复任务")
+                    if record_type == "task" and not creating_series:
+                        meta = old_record.get("recurringSeries")
+                        if meta and (not isinstance(meta, dict) or "exception" not in meta):
+                            raise ApiError(409, 40902, "旧记录的系列信息无法核实，请先核对")
+                        if "recurringSeries" in record and record["recurringSeries"] != meta:
+                            raise ApiError(409, 40902, "不能修改重复任务的系列和原始实例键")
+                        if meta:
+                            edited = any(
+                                field in record and record[field] != old_record.get(field)
+                                for field in (
+                                    "title",
+                                    "scheduledDay",
+                                    "dueDate",
+                                    "dayPeriod",
+                                    "subjectId",
+                                    "phase",
+                                    "estimatedMin",
+                                    "acceptCriteria",
+                                )
+                            )
+                            record["recurringSeries"] = {
+                                **meta,
+                                "exception": meta["exception"] or edited,
+                            }
                     if record_type == "task":
                         # Older clients can edit a task without knowing its scheduling fields.
                         if "scheduledDay" in old_record:

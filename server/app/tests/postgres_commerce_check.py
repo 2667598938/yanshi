@@ -212,3 +212,39 @@ def test_reschedule_replay(postgres_client, monkeypatch):
     from app.tests.test_review_schedule import test_review_schedule_history_is_scoped_and_cas
 
     test_review_schedule_history_is_scoped_and_cas(postgres_client, monkeypatch)
+
+
+def test_series_materialization(postgres_client):
+    from app.tests.test_task_series import test_confirm_repeat_concurrently_and_reschedule_one
+
+    test_confirm_repeat_concurrently_and_reschedule_one(postgres_client)
+
+
+def test_recovery_business_data(postgres_client):
+    from app.tests.test_identity_boundaries import (
+        test_recovery_preserves_study_order_binding_and_balance,
+    )
+
+    test_recovery_preserves_study_order_binding_and_balance(postgres_client)
+
+
+def test_two_rooms_context(postgres_client):
+    from app.tests.test_identity_boundaries import (
+        test_shared_task_never_becomes_personal_context_or_export,
+    )
+
+    test_shared_task_never_becomes_personal_context_or_export(postgres_client)
+
+
+@pytest.mark.parametrize("manual", [False, True])
+@pytest.mark.parametrize("issue", ["collision", "ledger", "clean"])
+def test_order_credit_origin(postgres_client, manual, issue):
+    from app.tests.test_wallet_source import test_payment_reconciles_only_own_bucket
+
+    test_payment_reconciles_only_own_bucket(postgres_client, manual, issue)
+
+
+def test_protected_grant_key(postgres_client):
+    from app.tests.test_wallet_source import test_admin_grant_cannot_claim_order_or_campaign_key
+
+    test_admin_grant_cannot_claim_order_or_campaign_key(postgres_client)

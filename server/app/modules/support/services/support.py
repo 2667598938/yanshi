@@ -551,4 +551,4 @@ def list_agents(db):
     rows = db.scalars(
         select(User).where(User.role == "admin", User.status == "active").order_by(User.id)
     ).all()
-    return [{"id": row.id, "nickname": row.nickname, "email": row.email} for row in rows]
+    return [{"id": row.id, "nickname": row.nickname, "email": row.contact_email} for row in rows]

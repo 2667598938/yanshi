@@ -20,6 +20,11 @@ def now():
 class User(Base):
     __tablename__ = "users"
 
+    @property
+    def contact_email(self):
+        """旧表的非空内部标识不可用作公开联系方式。"""
+        return "" if self.email.startswith("external:") else self.email
+
     id = Column(Integer, primary_key=True)
     email = Column(String(254), unique=True, nullable=False)
     phone = Column(String(20), unique=True, nullable=True)
