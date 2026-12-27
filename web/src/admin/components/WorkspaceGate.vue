@@ -9,7 +9,7 @@ const path = '/owner/workspace-session'
 const form = reactive({ subject: '', password: '', otp: '' })
 const unlocked = ref(false)
 const summary = ref(null)
-const busy = ref(false)
+const busy = ref(true)
 const error = ref('')
 let timer
 let alive = true
@@ -23,7 +23,7 @@ function lock() {
   emit('ready', false)
 }
 async function open(initial = false) {
-  if (busy.value) return
+  if (busy.value && !initial) return
   const current = ++generation
   busy.value = true
   error.value = ''
@@ -88,10 +88,16 @@ onBeforeUnmount(() => {
     <p>请使用独立后台账号及动态口令。验证成功后，本次登录可访问后台 15 分钟。</p>
     <form @submit.prevent="open(false)">
       <label
-        >后台账号<input v-model="form.subject" autocomplete="username" required maxlength="64"
+        >后台账号<input
+          :disabled="busy"
+          v-model="form.subject"
+          autocomplete="username"
+          required
+          maxlength="64"
       /></label>
       <label
         >后台密码<input
+          :disabled="busy"
           v-model="form.password"
           type="password"
           autocomplete="current-password"
@@ -100,6 +106,7 @@ onBeforeUnmount(() => {
       /></label>
       <label
         >后台动态口令<input
+          :disabled="busy"
           v-model="form.otp"
           inputmode="numeric"
           autocomplete="one-time-code"
