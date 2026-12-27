@@ -154,7 +154,7 @@ def propagate_deletions(db):
             WHERE a.user_id=u.id AND a.confirmed_at IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM ref.registration_proofs b WHERE b.user_id=a.user_id
             AND b.intent_hash=a.intent_hash AND b.email_hash=a.email_hash
-            AND b.confirmed_at=a.confirmed_at))""")
+            AND b.confirmed_at=a.confirmed_at AND b.legal_version=a.legal_version))""")
     db.execute("""DELETE FROM main.registration_proofs AS a
         WHERE a.confirmed_at IS NULL OR NOT EXISTS (
             SELECT 1 FROM main.users u WHERE u.id=a.user_id AND u.status='active')""")
@@ -164,12 +164,28 @@ def propagate_deletions(db):
         AND b.provider_uid=a.provider_uid AND b.created_at=a.created_at)""")
     # 仅接收显式墓碑。对同一账号和记录同时处理同步增量、派生表与旧操作回执。
     removed = {}
-    for uid, rid, revision, body in db.execute("""
+    candidates = {
+        (uid, rid): (low, high)
+        for uid, rid, low, high in db.execute("""
+            SELECT a.user_id,a.id,a.revision,b.revision FROM main.learning_records a
+            JOIN ref.learning_records b ON b.user_id=a.user_id AND b.id=a.id
+            JOIN main.users u ON u.id=a.user_id
+            JOIN ref.users v ON v.id=u.id AND v.created_at=u.created_at
+            WHERE a.deleted=0 AND b.deleted=0 AND b.revision>a.revision+1""")
+    }
+    recreated = deletion_evidence.confirmed_deletions(db, candidates, restoring=True)
+    tombstones = db.execute("""
         SELECT a.user_id,a.id,max(a.revision+1,b.revision),a.body FROM main.learning_records a
         JOIN ref.learning_records b ON b.user_id=a.user_id AND b.id=a.id
         JOIN main.users u ON u.id=a.user_id
         JOIN ref.users v ON v.id=u.id AND v.created_at=u.created_at
-        WHERE a.deleted=0 AND b.deleted=1""").fetchall():
+        WHERE a.deleted=0 AND b.deleted=1""").fetchall()
+    for (uid, rid), revision in recreated.items():
+        (body,) = db.execute(
+            "SELECT body FROM main.learning_records WHERE user_id=? AND id=?", (uid, rid)
+        ).fetchone()
+        tombstones.append((uid, rid, revision, body))
+    for uid, rid, revision, body in tombstones:
         removed.setdefault(uid, {})[rid] = revision
         db.execute(
             """UPDATE main.learning_records SET body='null',deleted=1,revision=?,

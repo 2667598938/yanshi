@@ -194,3 +194,56 @@ def test_revoked_registration_proof_cannot_return_in_copy(client, tmp_path):
             "SELECT 1 FROM registration_proofs WHERE user_id=?", (uid,)
         ).fetchone()
         assert db.execute("SELECT status FROM users WHERE id=?", (uid,)).fetchone() == ("banned",)
+
+
+def test_delete_then_recreate_between_full_backups(client, tmp_path):
+    from app.tests.test_group_v1 import push
+    from app.tests.test_sync import op_id, send, task
+
+    settings = client.app.state.settings
+    first, other, _ = pair(client)
+    push(client, first, [task("same", "旧内容不可恢复"), task("kept", "保留普通修改")])
+    push(client, other, [task("same", "他人的同名记录")])
+    old = create_backup(settings, tmp_path)
+    for version in (1, 2):
+        changes = [
+            {
+                "id": "same",
+                "record": None if version == 1 else task("same", "重新创建"),
+                "expectedRevision": version,
+            },
+            {"id": "kept", "record": task("kept", f"编辑{version}"), "expectedRevision": version},
+        ]
+        assert send(client, first, op_id(), changes).is_success
+    ref = create_backup(settings, tmp_path)
+    target = tmp_path / "recreated"
+    info = verify_and_restore(old, target, privacy_reference=ref)
+    assert info["privacy"]["records_deleted"] == 1
+    with closing(sqlite3.connect(target / "database.sqlite")) as db:
+        assert db.execute(
+            "SELECT deleted,body,revision FROM learning_records WHERE user_id=1 AND id='same'"
+        ).fetchone() == (1, "null", 2)
+        assert not db.execute(
+            "SELECT 1 FROM learning_operations WHERE result LIKE '%旧内容不可恢复%'"
+        ).fetchone()
+        assert (
+            db.execute(
+                "SELECT count(*) FROM learning_records WHERE deleted=0 AND (id='kept' OR id='same')"
+            ).fetchone()[0]
+            == 2
+        )
+
+
+def test_changed_consent_version_quarantines_older_binding(client, tmp_path):
+    from app.models.account import RegistrationProof
+    from app.tests.test_identity_consent import REGISTER, pending
+
+    uid = client.post(REGISTER, json=pending(client)).json()["data"]["user_id"]
+    settings = client.app.state.settings
+    old = create_backup(settings, tmp_path)
+    with client.app.state.session_factory.begin() as db:
+        db.query(RegistrationProof).filter_by(user_id=uid).one().legal_version = "changed"
+    target = tmp_path / "changed"
+    verify_and_restore(old, target, privacy_reference=create_backup(settings, tmp_path))
+    with closing(sqlite3.connect(target / "database.sqlite")) as db:
+        assert db.execute("SELECT status FROM users WHERE id=?", (uid,)).fetchone() == ("banned",)

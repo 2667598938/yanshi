@@ -16,6 +16,27 @@ from app.infra.services.restore_isolation import MARKER
 MAX_BYTES = 20 * 1024**2
 
 
+def confirmed_deletions(db, candidates, *, restoring):
+    """只使用新版库明确记录的本人删除操作。两次普通修改也会产生版本跳号。"""
+    query = (
+        "SELECT result FROM ref.learning_operations WHERE user_id=?"
+        if restoring
+        else "SELECT result FROM main.learning_operations WHERE user_id=?"
+    )
+    recreated = {}
+    for uid in {key[0] for key in candidates}:
+        for (text,) in db.execute(query, (uid,)):
+            for change in json.loads(text).get("changed", []):
+                key = (uid, change["id"])
+                if key not in candidates or "record" not in change or change["record"] is not None:
+                    continue
+                low, high = candidates[key]
+                revision = change.get("revision")
+                if type(revision) is int and low < revision < high:
+                    recreated[key] = max(revision, recreated.get(key, 0))
+    return recreated
+
+
 def collect(settings, reference, manifest, output):
     if not settings.is_sqlite:
         raise ValueError("删除清单仅支持 SQLite")
@@ -55,22 +76,7 @@ def collect(settings, reference, manifest, output):
                 WHERE a.deleted=0 AND b.deleted=0 AND b.revision>a.revision+1
             """)
         }
-        recreated = {}
-        for uid in {key[0] for key in candidates}:
-            for (text,) in db.execute(
-                "SELECT result FROM main.learning_operations WHERE user_id=?", (uid,)
-            ):
-                for change in json.loads(text).get("changed", []):
-                    key = (uid, change["id"])
-                    if (
-                        key not in candidates
-                        or "record" not in change
-                        or change["record"] is not None
-                    ):
-                        continue
-                    low, high = candidates[key]
-                    if low < change["revision"] < high:
-                        recreated[key] = max(change["revision"], recreated.get(key, 0))
+        recreated = confirmed_deletions(db, candidates, restoring=False)
         records.extend((*key, revision) for key, revision in recreated.items())
         attachments = db.execute("""
             SELECT a.uploader_id,a.object_key FROM ref.attachments a
