@@ -282,8 +282,24 @@ async def callback(
         uid, nickname, avatar = await _qq_profile(settings, code, _callback_url(request, provider))
 
     link = _bound_link(db, provider, uid)
-    user = db.get(User, link.user_id) if link else None
-    if link and (not user or user.status != "active"):
+    if link:
+        begin_development_transaction(db)
+    user = db.get(User, link.user_id, with_for_update=True) if link else None
+    if link and (
+        not user
+        or user.status != "active"
+        or not db.scalar(
+            select(UserAuth.id)
+            .where(
+                UserAuth.id == link.id,
+                UserAuth.user_id == user.id,
+                UserAuth.provider == provider,
+                UserAuth.provider_uid == uid,
+                UserAuth.created_at == link.created_at,
+            )
+            .with_for_update()
+        )
+    ):
         raise ApiError(403, 40302, "账号不可用")
     pending = (
         None
@@ -317,6 +333,7 @@ async def callback(
         "version": user.token_version,
         "binding": link.created_at.isoformat(),
     }
+    db.commit()  # 释放账号锁后再写独立的临时票据，消费时重新核验。
     request.app.state.transient.set("oauth-ticket:" + digest(ticket), json.dumps(result), 120)
     return redirect
 
@@ -387,24 +404,25 @@ def phone_verify_code(
         raise ApiError(400, 40001, "验证码错误或过期")
 
     response.headers["Cache-Control"] = "no-store"
-    user = _bound_user(db, "phone", body.phone)
-    if not user:
-        # 历史账号已具备同一手机号时保留原登录路径，冻结状态不得补绑。
-        user = db.scalar(select(User).where(User.phone == body.phone).with_for_update())
-        if not user:
-            return ok(
-                _pending(
-                    db, request, "phone", body.phone, "研友" + body.phone[-4:], body.accepted_terms
-                )
+    begin_development_transaction(db)
+    # 与登录后换绑保持相同锁序。资料中的号码本身不能证明曾同意用它登录。
+    user = db.scalar(select(User).where(User.phone == body.phone).with_for_update())
+    link = db.scalar(
+        select(UserAuth)
+        .where(UserAuth.provider == "phone", UserAuth.provider_uid == body.phone)
+        .with_for_update()
+    )
+    if not user and not link:
+        db.rollback()
+        return ok(
+            _pending(
+                db, request, "phone", body.phone, "研友" + body.phone[-4:], body.accepted_terms
             )
-        if user.status != "active":
-            raise ApiError(403, 40302, "账号不可用")
-        db.add(UserAuth(user_id=user.id, provider="phone", provider_uid=body.phone))
-        try:
-            db.flush()
-        except IntegrityError:
-            db.rollback()
-            raise ApiError(409, 40901, "手机号归属已变化，请重新验证") from None
+        )
+    if not user or user.status != "active" or (link and link.user_id != user.id):
+        raise ApiError(403, 40302, "账号不可用")
+    if not link:
+        raise ApiError(409, 40901, "缺少有效绑定。请用原登录方式进入账号后重新验证，或联系支持核验")
     return ok(_finish_login(db, request, user, "phone", response))
 
 

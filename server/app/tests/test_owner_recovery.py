@@ -122,3 +122,52 @@ def test_delivery_failure(client, monkeypatch):
     res = client.post(REQUESTS, headers=owner, json=body)
     assert res.json()["data"]["status"] == "failed"
     assert client.get("/api/v1/auth/me", headers=member).is_success
+
+
+def test_delayed_delivery_cannot_activate_expired_queue(client, monkeypatch):
+    from app.models.account import RecoveryRequest
+    from app.modules.account.routes import recovery
+
+    _, owner, body = setup(client)
+    deliveries = []
+
+    def late(*_):
+        deliveries.append(1)
+        with client.app.state.session_factory.begin() as db:
+            db.query(RecoveryRequest).one().created_at -= timedelta(minutes=2)
+
+    monkeypatch.setattr(recovery, "deliver", late)
+    first = client.post(REQUESTS, json=body, headers=owner).json()["data"]
+    assert first["status"] == "failed"
+    for reply in [
+        client.get(REQUESTS + "/" + first["id"], headers=owner),
+        client.get(REQUESTS + "/latest/" + str(body["user_id"]), headers=owner),
+        client.post(REQUESTS, headers=owner, json=body),
+    ]:
+        assert reply.json()["data"] == first
+    assert deliveries == [1]
+    with client.app.state.session_factory() as db:
+        assert db.query(Audit).filter_by(action="owner.recovery_failed").count() == 1
+        assert db.query(Audit).filter_by(action="owner.recovery_sent").count() == 0
+
+
+def test_delivery_after_identity_rotation_is_revoked(client, monkeypatch):
+    from app.models import Message
+    from app.modules.account.routes import recovery
+
+    _, owner, body = setup(client)
+
+    def rotate(*_):
+        with client.app.state.session_factory.begin() as db:
+            db.get(User, body["user_id"]).token_version += 1
+
+    monkeypatch.setattr(recovery, "deliver", rotate)
+    first = client.post(REQUESTS, json=body, headers=owner).json()["data"]
+    assert first["status"] == "revoked"
+    assert client.post(REQUESTS, json=body, headers=owner).json()["data"] == first
+    with client.app.state.session_factory() as db:
+        assert (
+            db.query(Message).filter_by(user_id=body["user_id"], title="恢复工单已撤销").count()
+            == 1
+        )
+        assert db.query(Audit).filter_by(action="owner.recovery_revoked").count() == 1

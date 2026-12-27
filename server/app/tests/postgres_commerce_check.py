@@ -338,3 +338,21 @@ def test_indexed_receipt_cleanup(postgres_client, monkeypatch):
 
     deletion.test_receipt_cleanup_only_decodes_relevant_commands(postgres_client, monkeypatch)
     deletion.test_single_escaped_legacy_receipt_is_removed_before_recreation(postgres_client)
+
+
+def test_phone_without_proven_binding(postgres_client):
+    from app.tests.test_channel_consent import test_profile_phone_is_not_a_login_binding
+
+    test_profile_phone_is_not_a_login_binding(postgres_client)
+
+
+def test_recovery_delivery_deadline(postgres_client, monkeypatch):
+    from app.tests.test_owner_recovery import test_delayed_delivery_cannot_activate_expired_queue
+
+    test_delayed_delivery_cannot_activate_expired_queue(postgres_client, monkeypatch)
+
+
+def test_recovery_rotated_during_delivery(postgres_client, monkeypatch):
+    from app.tests.test_owner_recovery import test_delivery_after_identity_rotation_is_revoked
+
+    test_delivery_after_identity_rotation_is_revoked(postgres_client, monkeypatch)

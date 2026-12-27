@@ -204,3 +204,30 @@ def test_legacy_exchange_rechecks_link(client, monkeypatch):
     second = ticket()
     assert client.post(path, json=second).json()["data"]["user"]["id"] == 1
     assert client.post(path, json=second).status_code == 400
+
+
+def test_profile_phone_is_not_a_login_binding(client):
+    """旧资料或已撤销绑定仅余号码，必须先用既有身份再次核验。"""
+    from app.tests.test_sync import headers
+
+    with client.app.state.session_factory.begin() as db:
+        db.get(User, 1).phone = PHONE
+    result = phone(client)
+    assert result.status_code == 409
+    assert "access_token" not in result.text and "refresh" not in result.headers.get(
+        "set-cookie", ""
+    )
+    with client.app.state.session_factory() as db:
+        assert db.query(UserAuth).count() == db.query(RefreshToken).count() == 0
+        assert db.query(RegistrationProof).count() == 0
+    logged_in = headers(client)
+    client.app.state.transient.set("bind-phone:1:" + digest(PHONE), digest("123456"), 300)
+    assert client.put(
+        "/api/v1/users/me/phone", headers=logged_in, json={"phone": PHONE, "code": "123456"}
+    ).is_success
+    assert phone(client).json()["data"]["user"]["id"] == 1
+    with client.app.state.session_factory.begin() as db:
+        db.delete(db.query(UserAuth).one())
+    assert phone(client).status_code == 409
+    with client.app.state.session_factory() as db:
+        assert db.query(UserAuth).count() == 0

@@ -144,6 +144,9 @@ def logout(request: Request, owner=Depends(require_owner)):
     return ok()
 
 
+DELIVERY_LIMIT = timedelta(minutes=2)
+
+
 def receipt(ticket, now):
     status = ticket.status
     if status in ("queued", "sent") and ticket.expires_at <= now:
@@ -257,8 +260,14 @@ def create(
     except (ApiError, OSError):
         result = "failed"
     begin_development_transaction(db)
+    # 外部投递不持有数据库锁。返回后按申请时相同顺序先核账号、再核工单。
+    db.refresh(user, with_for_update=True)
     db.refresh(ticket, with_for_update=True)
     if ticket.status == "queued":
+        if not _same_identity(ticket, user):
+            result = "revoked"
+        elif ticket.created_at + DELIVERY_LIMIT <= clock(request):
+            result = "failed"
         ticket.status = result
         event(db, request, ticket)
         db.commit()
@@ -267,7 +276,7 @@ def create(
 
 def current_receipt(db, request, ticket, now):
     # 进程中断后未知投递结果仅允许失效，绝不根据猜测将旧凭证置为可用。
-    if ticket.status == "queued" and ticket.created_at + timedelta(minutes=2) <= now:
+    if ticket.status == "queued" and ticket.created_at + DELIVERY_LIMIT <= now:
         ticket.status = "failed"
         event(db, request, ticket)
         db.commit()
@@ -314,6 +323,16 @@ def revoke(rid: str, request: Request, owner=Depends(require_owner), db=Depends(
     return receipt(ticket, clock(request))
 
 
+def _same_identity(ticket, user):
+    return (
+        ticket.user_id == user.id
+        and ticket.version == user.token_version
+        and ticket.email_hash == digest(user.email)
+        and user.status == "active"
+        and user.role == "member"
+    )
+
+
 def consume(db, request, user, value):
     # 调用方已锁住账号，凭证消费与密码、旧会话、审计共用一个事务。
     ticket = db.scalar(
@@ -326,11 +345,7 @@ def consume(db, request, user, value):
         not ticket
         or ticket.status != "sent"
         or ticket.expires_at <= now
-        or ticket.user_id != user.id
-        or ticket.version != user.token_version
-        or ticket.email_hash != digest(user.email)
-        or user.status != "active"
-        or user.role != "member"
+        or not _same_identity(ticket, user)
     ):
         raise ApiError(400, 40001, "恢复凭证错误或过期")
     ticket.status = "completed"
