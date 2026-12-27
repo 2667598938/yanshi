@@ -190,3 +190,51 @@ def test_template_version_pins_old_plan(client, monkeypatch):
         ).status_code
         == 409
     )
+
+
+def test_template_preview_binds_owner_date_and_content(client, monkeypatch):
+    from app.models import User
+    from app.modules.study.routes import schedule
+
+    admin = headers(client)
+    other = register_friend(client, admin, "preview@test.invalid", "另一学员")
+    path = "/api/v1/v3/schedule-templates"
+    apply = path + "/foundation/apply"
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        db.query(User).update({"exam_date": "2028-12-23"})
+
+    def preview():
+        res = client.get(path, headers=admin)
+        assert res.headers.get("cache-control") == "no-store"
+        return res.json()["data"][0]["preview"]
+
+    first = preview()
+    assert first["exam_date"] == "2028-12-23"
+    assert first["dates"][0] == "2027-12-24"
+    choice = {"version": 1, "snapshot": first["snapshot"]}
+    assert client.post(apply, headers=other, json=choice).status_code == 409
+    with factory.begin() as db:
+        db.get(User, 1).exam_date = "2029-12-22"
+    assert client.post(apply, headers=admin, json=choice).status_code == 409
+    second = preview()
+    assert second["exam_date"] == "2029-12-22"
+    item = schedule.SCHEDULE_TEMPLATES[0]["items"][0]
+    monkeypatch.setitem(item, "title", "更新后的节点")
+    choice["snapshot"] = second["snapshot"]
+    assert client.post(apply, headers=admin, json=choice).status_code == 409
+    for actor in (admin, other):
+        rows = client.get("/api/v1/sync/records", headers=actor).json()["data"]["records"]
+        assert not any(row["id"].startswith("tpl-") for row in rows)
+    final = preview()
+    choice["snapshot"] = final["snapshot"]
+    saved = client.post(apply, headers=admin, json=choice).json()["data"]
+    assert [node["target_date"] for node in saved["nodes"]] == final["dates"]
+    assert saved["nodes"][0]["title"] == "更新后的节点"
+    assert client.post(apply, headers=admin, json=choice).json()["data"]["created"] == 0
+    for day in ("0001-01-01", ""):
+        with factory.begin() as db:
+            db.get(User, 1).exam_date = day
+        assert preview() is None
+        assert client.post(apply, headers=admin, json=choice).status_code == 409
+        assert client.post(apply, headers=admin, json={}).status_code == 422

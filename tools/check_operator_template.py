@@ -17,6 +17,7 @@ def main():
     state = {}
 
     def prepare(client):
+        state["factory"] = client.app.state.session_factory
         state["settings"] = client.app.state.settings
         with client.app.state.session_factory.begin() as db:
             db.query(User).filter_by(email=LEARNER[0]).one().exam_date = "2028-12-23"
@@ -98,7 +99,13 @@ def main():
                 card.get_by_role("button", name="应用模板").click()
             return result.value
 
+        expect(card).to_contain_text("2027-12-24")
+        with state["factory"].begin() as db:
+            db.query(User).filter_by(email=LEARNER[0]).one().exam_date = "2029-12-22"
+        assert apply().status == 409
+        expect(card).to_contain_text("2028-12-22")
         first = apply()
+        assert first.json()["data"]["nodes"][0]["target_date"] == "2028-12-22"
         assert first.ok and first.json()["data"]["created"] == 5
         old = copies[0]["items"][0]["title"]
         copies[0]["version"] = 2
@@ -111,7 +118,7 @@ def main():
         assert apply().json()["data"]["created"] == 0
         browser.close()
         print(
-            "后台概览只读，撤权刷新回到验证页。模板 V1、旧请求 409、V2 新旧并存，重复采纳无新增。"
+            "后台概览只读，撤权刷新回到验证页。考试日期变化 409、模板 V1、旧请求 409、V2 新旧并存，重复采纳无新增。"
         )
 
 

@@ -1,10 +1,11 @@
 <script setup>
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, CalendarClock, Pencil, Plus, Trash2, X, LayoutTemplate } from 'lucide-vue-next'
 import { useTimeNodesStore } from '../stores/timeNodes'
 import { useProfileStore } from '../../account/stores/profile'
 import { useAuthStore } from '../../account/stores/auth'
+import { localAccountScope } from '../../../platform/db'
 import { http } from '../../../platform/http/client'
 import { useToast } from '../../../shared/composables/useToast'
 import { askConfirm } from '../../../shared/composables/useConfirm'
@@ -32,6 +33,12 @@ const motto = ref(auth.user?.custom_motto || '')
 const templates = ref([])
 const templatesFailed = ref(false)
 const applyingKey = ref(null)
+const scope = localAccountScope()
+let mounted = true
+const current = () => mounted && scope.isCurrent()
+onBeforeUnmount(() => {
+  mounted = false
+})
 
 onMounted(() => {
   nodes.load(true)
@@ -39,25 +46,32 @@ onMounted(() => {
 })
 
 async function loadTemplates() {
+  if (!current()) return
+  templates.value = []
+  templatesFailed.value = false
   try {
-    templates.value = await http.get('/v3/schedule-templates')
+    const result = await http.get('/v3/schedule-templates')
+    if (current()) templates.value = result
   } catch {
-    templatesFailed.value = true
+    if (current()) templatesFailed.value = true
   }
 }
 
 async function applyTemplate(tpl) {
-  if (applyingKey.value) return
+  if (!current() || applyingKey.value || tpl.preview === null) return
   applyingKey.value = tpl.key
   try {
-    const res = await http.post(`/v3/schedule-templates/${tpl.key}/apply`, tpl.version ? { version: tpl.version } : {})
+    const choice = tpl.version ? { version: tpl.version } : {}
+    if (tpl.preview) choice.snapshot = tpl.preview.snapshot
+    const res = await http.post(`/v3/schedule-templates/${tpl.key}/apply`, choice)
+    if (!current()) return
     toast(
       `已按考研日期生成 ${res.created} 个节点${res.skipped ? `，跳过 ${res.skipped} 个已建节点` : ''}`,
     )
     await nodes.load(true)
   } catch (e) {
     if (e.status === 409) await loadTemplates()
-    toast(e.message || '应用模板失败')
+    if (current()) toast(e.message || '应用模板失败')
   } finally {
     applyingKey.value = null
   }
@@ -198,13 +212,17 @@ async function saveMotto() {
             <div class="tn-tpl-main">
               <strong>{{ tpl.name }} <span v-if="tpl.version">· 版本 {{ tpl.version }}</span> · {{ tpl.items?.length || 0 }} 个节点</strong>
               <p>{{ tpl.description }}</p>
+              <p v-if="tpl.preview">考试日期 {{ tpl.preview.exam_date }}</p>
+              <p v-else-if="tpl.preview === null">请先在个人资料设置有效的考试日期。</p>
               <ul v-if="tpl.items?.length">
-                <li v-for="item in tpl.items" :key="item.title">{{ item.title }}</li>
+                <li v-for="(item, i) in tpl.items" :key="item.title">
+                  <time v-if="tpl.preview">{{ tpl.preview.dates[i] }} · </time>{{ item.title }}
+                </li>
               </ul>
             </div>
             <button
               class="btn btn-primary btn-sm tn-tpl-apply"
-              :disabled="applyingKey === tpl.key"
+              :disabled="!!applyingKey || tpl.preview === null"
               @click="applyTemplate(tpl)"
             >
               {{ applyingKey === tpl.key ? '生成中…' : '应用模板' }}

@@ -286,13 +286,14 @@ def test_waiting_refund(postgres_client):
         "test_edit_scoped_future_and_all",
         "test_range_rechecks_new_facts_and_lease",
         "test_template_version_pins_old_plan",
+        "test_template_preview_binds_owner_date_and_content",
     ],
 )
 def test_series_scope(postgres_client, monkeypatch, case):
     from app.tests import test_series_scope as cases
 
-    if case == "test_template_version_pins_old_plan":
-        cases.test_template_version_pins_old_plan(postgres_client, monkeypatch)
+    if case.startswith("test_template_"):
+        getattr(cases, case)(postgres_client, monkeypatch)
     else:
         getattr(cases, case)(postgres_client)
 

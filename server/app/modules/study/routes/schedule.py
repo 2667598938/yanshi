@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.deps import get_current_user, get_db
@@ -8,6 +8,7 @@ from app.errors import ApiError, ok
 from app.infra.services.write_guard import account_write
 from app.modules.study.routes.study_records import _create_time_node, _exam_date
 from app.modules.study.services import recurring, repetition, weekly
+from app.modules.sync.services.sync import canonical_signature
 
 router = APIRouter()
 
@@ -127,23 +128,54 @@ SCHEDULE_TEMPLATES = [
 ]
 
 
+def _preview_template(user, exam, template):
+    day = exam.isoformat()
+    try:
+        dates = [
+            (exam - timedelta(days=item["offset_days_before_exam"])).isoformat()
+            for item in template["items"]
+        ]
+    except OverflowError:
+        raise ApiError(422, 42201, "请先调整考试日期，再应用计划模板") from None
+    return {
+        "exam_date": day,
+        "dates": dates,
+        "snapshot": canonical_signature(
+            {"owner": user.id, "exam_date": day, "template": template, "dates": dates}
+        ),
+    }
+
+
 @router.get("/schedule-templates")
-def list_templates(user=Depends(get_current_user), db=Depends(get_db)):
-    return ok(SCHEDULE_TEMPLATES)
+def list_templates(response: Response, user=Depends(get_current_user), db=Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    result = []
+    for template in SCHEDULE_TEMPLATES:
+        try:
+            preview = _preview_template(user, _exam_date(db, user), template)
+        except ApiError as exc:
+            if exc.code != 42201:
+                raise
+            preview = None
+        result.append({**template, "preview": preview})
+    return ok(result)
 
 
 class TemplateSelection(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     version: int = Field(default=1, ge=1)
+    snapshot: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 @router.post("/schedule-templates/{key}/apply")
 def apply_template(
     key: str,
+    response: Response,
     body: TemplateSelection | None = None,
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
+    response.headers["Cache-Control"] = "no-store"
     template = next((t for t in SCHEDULE_TEMPLATES if t["key"] == key), None)
     if template is None:
         raise ApiError(404, 40401, "模板不存在")
@@ -154,15 +186,22 @@ def apply_template(
     created, skipped = [], 0
     with account_write(db, user.id):
         db.refresh(user)
-        exam = _exam_date(db, user)
+        try:
+            preview = _preview_template(user, _exam_date(db, user), template)
+        except ApiError as exc:
+            if not (body and body.snapshot and exc.code == 42201):
+                raise
+            raise ApiError(409, 40902, "请重新设置考试日期并核对排期") from None
+        if body and body.snapshot and body.snapshot != preview["snapshot"]:
+            raise ApiError(409, 40902, "排期已变化，请核对最新日期和模板后重新应用")
         for idx, item in enumerate(template["items"]):
-            target = (exam - timedelta(days=item["offset_days_before_exam"])).isoformat()
+            target = preview["dates"][idx]
             record_id = f"tpl-{key}-{idx}" if version == 1 else f"tpl-{key}-v{version}-{idx}"
             source = {
                 "key": key,
                 "version": version,
                 "index": idx,
-                "examDate": exam.isoformat(),
+                "examDate": preview["exam_date"],
                 "item": item,
             }
             if _create_time_node(db, user.id, record_id, item["title"], target, source=source):
@@ -174,7 +213,7 @@ def apply_template(
             {
                 "template": key,
                 "version": version,
-                "exam_date": exam.isoformat(),
+                "exam_date": preview["exam_date"],
                 "created": len(created),
                 "skipped": skipped,
                 "nodes": created,

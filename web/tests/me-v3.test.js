@@ -367,3 +367,60 @@ describe('排程模板（时间节点页）', () => {
     wrapper.unmount()
   })
 })
+
+it('考试日期变化时展示最新排期，重新点击前不创建节点', async () => {
+  const template = (date, target, snapshot) => ({
+    ...templatesFixture[0],
+    version: 1,
+    preview: { exam_date: date, dates: [target], snapshot },
+  })
+  http.get
+    .mockResolvedValueOnce([template('2028-12-23', '2027-12-24', 'first')])
+    .mockResolvedValueOnce([template('2029-12-22', '2028-12-22', 'second')])
+  http.post.mockRejectedValueOnce({ status: 409, message: '请重新核对' })
+  const wrapper = mount(TimeNodesView)
+  await flushPromises()
+  expect(wrapper.text()).toContain('2028-12-23')
+  expect(wrapper.text()).toContain('2027-12-24')
+  await findButton(wrapper, '应用模板').trigger('click')
+  await flushPromises()
+  expect(http.post).toHaveBeenCalledWith('/v3/schedule-templates/foundation/apply', {
+    version: 1,
+    snapshot: 'first',
+  })
+  expect(http.post).toHaveBeenCalledTimes(1)
+  expect(wrapper.text()).toContain('2029-12-22')
+  expect(wrapper.text()).toContain('2028-12-22')
+  expect(wrapper.text()).not.toContain('2027-12-24')
+  wrapper.unmount()
+})
+
+it('缺少有效考试日期时保留模板说明并禁用应用', async () => {
+  http.get.mockResolvedValueOnce([{ ...templatesFixture[0], version: 1, preview: null }])
+  const wrapper = mount(TimeNodesView)
+  await flushPromises()
+  expect(wrapper.text()).toContain('设置有效的考试日期')
+  expect(findButton(wrapper, '应用模板').element.disabled).toBe(true)
+  wrapper.unmount()
+})
+
+it('排期失效且刷新失败时清除过期预览', async () => {
+  http.get
+    .mockResolvedValueOnce([
+      {
+        ...templatesFixture[0],
+        version: 1,
+        preview: { exam_date: '2029-12-22', dates: ['2028-12-22'], snapshot: 'stale' },
+      },
+    ])
+    .mockRejectedValueOnce(new Error('离线'))
+  http.post.mockRejectedValueOnce({ status: 409 })
+  const wrapper = mount(TimeNodesView)
+  await flushPromises()
+  await findButton(wrapper, '应用模板').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('2029-12-22')
+  expect(wrapper.text()).toContain('官方模板暂不可用')
+  expect(wrapper.find('.tn-tpl-apply').exists()).toBe(false)
+  wrapper.unmount()
+})
