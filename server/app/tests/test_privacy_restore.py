@@ -247,3 +247,112 @@ def test_changed_consent_version_quarantines_older_binding(client, tmp_path):
     verify_and_restore(old, target, privacy_reference=create_backup(settings, tmp_path))
     with closing(sqlite3.connect(target / "database.sqlite")) as db:
         assert db.execute("SELECT status FROM users WHERE id=?", (uid,)).fetchone() == ("banned",)
+
+
+def test_plain_restore_requires_fresh_login_in_each_generation(client, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from app.modules.account.services.security import REFRESH_COOKIE
+    from app.tests.conftest import login
+    from app.tests.test_identity_consent import EMAIL, PROFILE
+    from app.tests.test_owner_recovery import RESET, issue, setup
+
+    member, owner, body = setup(client)
+    _, payload = issue(client, owner, body)
+    settings = client.app.state.settings
+    me = "/api/v1/auth/me"
+    old = member
+    cookie = client.cookies[REFRESH_COOKIE]
+    for generation in range(2):
+        archive = create_backup(settings, tmp_path / "archives")
+        target = tmp_path / str(generation)
+        info = verify_and_restore(archive, target)
+        assert "privacy" not in info
+        url = "sqlite:///" + str(target / "database.sqlite")
+        copy = create_app(settings.model_copy(update={"database_url": url}))
+        try:
+            with TestClient(copy) as recovered:
+                assert recovered.get(me, headers=old).status_code == 401
+                refresh = recovered.post("/api/v1/auth/refresh", json={"refresh_token": cookie})
+                assert refresh.status_code == 401
+                assert recovered.post(RESET, json=payload).status_code == 400
+                with closing(sqlite3.connect(target / "database.sqlite")) as db:
+                    assert db.execute("SELECT status FROM recovery_requests").fetchall() == [
+                        ("revoked",)
+                    ]
+                    assert not db.execute(
+                        "SELECT 1 FROM refresh_tokens WHERE revoked_at IS NULL"
+                    ).fetchone()
+                    assert not db.execute(
+                        "SELECT 1 FROM room_members WHERE sharing_confirmed"
+                    ).fetchone()
+                    assert not db.execute(
+                        "SELECT 1 FROM users WHERE NOT is_private_mode"
+                    ).fetchone()
+                fresh = login(recovered, EMAIL, PROFILE["password"])
+                assert fresh["user"]["id"] == body["user_id"]
+                old = {"Authorization": "Bearer " + fresh["access_token"]}
+                cookie = recovered.cookies[REFRESH_COOKIE]
+                assert recovered.get(me, headers=old).is_success
+                assert client.get(me, headers=old).status_code == 401
+                settings = copy.state.settings
+        finally:
+            copy.state.engine.dispose()
+    assert client.get(me, headers=member).is_success
+    assert client.post(RESET, json=payload).is_success
+
+
+def test_copy_does_not_reuse_source_channels_or_signing_key(client, tmp_path, monkeypatch):
+    from app.main import create_app
+
+    settings = client.app.state.settings
+    target = tmp_path / "copy"
+    verify_and_restore(create_backup(settings, tmp_path), target)
+    monkeypatch.setenv("COMMERCE_ONLINE_ENABLED", "true")
+    inherited = settings.model_copy(
+        update={
+            "database_url": "sqlite:///" + str(target / "database.sqlite"),
+            "jwt_secret": client.app.state.secret,
+            "ai_key_enc_secret": "synthetic",
+            "workspace_subject": "synthetic",
+            "owner_subject": "synthetic",
+            "auth_channels": "email,phone,github",
+            "github_client_secret": "synthetic",
+            "sms_provider": "tencent",
+            "smtp_password": "synthetic",
+            "commerce_online_enabled": True,
+            "commerce_payment_mode": "wechat",
+            "ai_isolated_wallet_enabled": True,
+            "room_sfu_enabled": True,
+        }
+    )
+    copy = create_app(inherited)
+    try:
+        cfg = copy.state.settings
+        assert copy.state.secret and copy.state.secret != client.app.state.secret
+        assert not cfg.ai_key_enc_secret and not cfg.ai_isolated_wallet_ready
+        assert cfg.workspace_operators == [] and not cfg.owner_subject and not cfg.workspace_subject
+        assert cfg.auth_channels == "email" and not cfg.github_client_secret
+        assert not cfg.smtp_password and not cfg.sms_provider and not cfg.room_sfu_enabled
+        assert not cfg.commerce_online_enabled and cfg.commerce_payment_mode == "disabled"
+        assert inherited.commerce_online_enabled and inherited.owner_subject
+    finally:
+        copy.state.engine.dispose()
+
+
+def test_rebackup_of_copy_ignores_original_upload_directory(client, tmp_path):
+    settings = client.app.state.settings
+    settings.image_directory.mkdir(parents=True, exist_ok=True)
+    target = tmp_path / "copy"
+    verify_and_restore(create_backup(settings, tmp_path), target)
+    (settings.image_directory / "source-only.jpg").write_bytes(b"source")
+    uploads = target / "uploads"
+    uploads.mkdir(exist_ok=True)
+    (uploads / "local.jpg").write_bytes(b"local")
+    inherited = settings.model_copy(
+        update={"database_url": "sqlite:///" + str(target / "database.sqlite")}
+    )
+    with ZipFile(create_backup(inherited, tmp_path)) as archive:
+        assert "uploads/source-only.jpg" not in archive.namelist()
+        assert archive.read("uploads/local.jpg") == b"local"

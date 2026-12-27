@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.infra.services.backup import create_backup, verify_and_restore
 from app.main import create_app
 from app.modules.study.services import repetition
+from app.tests.conftest import login
 from app.tests.postgres_recovery import restored_postgres_url
 from app.tests.test_attachment import register_friend
 from app.tests.test_group_v1 import headers, push
@@ -35,8 +36,8 @@ def test_replace_device_after_offline_study_and_restore(client, tmp_path, monkey
     learner = register_friend(client, admin, "cycle@test.invalid", "复验账号")
     peer = register_friend(client, admin, "cycle-b@test.invalid", "另一账号")
 
-    def read(path, *, api=client, account=learner):
-        response = api.get(path, headers=account)
+    def read(path, *, api=client, account=None):
+        response = api.get(path, headers=learner if account is None else account)
         assert response.status_code == 200
         return response.json()["data"]
 
@@ -120,6 +121,16 @@ def test_replace_device_after_offline_study_and_restore(client, tmp_path, monkey
             assert app.state.engine.dialect.name == source.dialect.name
             assert app.state.engine.url.database != source.url.database
             with TestClient(app) as recovered:
+                if restored.is_sqlite:
+                    for previous in (learner, peer):
+                        assert recovered.get(SYNC, headers=previous).status_code == 401
+
+                    def relogin(email):
+                        token = login(recovered, email, "Friend2028")["access_token"]
+                        return {"Authorization": "Bearer " + token}
+
+                    learner = relogin("cycle@test.invalid")
+                    peer = relogin("cycle-b@test.invalid")
                 assert read(SYNC, api=recovered)["records"] == before["records"]
                 assert read(REPORT, api=recovered) == report
                 assert read(REPORT, api=recovered, account=peer)["scores_total"] == 0

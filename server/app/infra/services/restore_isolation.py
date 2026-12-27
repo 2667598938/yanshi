@@ -1,10 +1,13 @@
 """恢复副本的标识跟随数据库。隔离演练不复用原对象存储或后台投递。"""
 
+import secrets
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
 from sqlalchemy.engine import make_url
+
+from app.config import Settings
 
 MARKER = "restore:isolated"
 
@@ -29,11 +32,25 @@ def isolate_copy(staging):
                    deleted_at=coalesce(deleted_at,CURRENT_TIMESTAMP)
                    WHERE storage_backend IS NOT 'local'"""
             ).rowcount
+        # 仅在最终发布隔离副本时收紧一次。内部参照库须保留原始版本以比对身份。
+        if "users" in tables:
+            db.execute("UPDATE users SET token_version=token_version+1, is_private_mode=1")
+        if "refresh_tokens" in tables:
+            db.execute(
+                "UPDATE refresh_tokens SET revoked_at=CURRENT_TIMESTAMP WHERE revoked_at IS NULL"
+            )
+        if "recovery_requests" in tables:
+            db.execute(
+                "UPDATE recovery_requests SET status='revoked' WHERE status IN ('queued','sent')"
+            )
+        if "room_members" in tables:
+            db.execute("""UPDATE room_members SET sharing_confirmed=0,
+                          share_grant=NULL, share_revision=lower(hex(randomblob(16)))""")
         if "transient_states" in tables:
             db.execute("DELETE FROM transient_states")
         if db.execute("PRAGMA foreign_key_check").fetchone():
             raise ValueError("隔离后外键检查失败")
-    return {"external_objects": external, "maintenance_disabled": True}
+    return {"external_objects": external, "maintenance_disabled": True, "login_required": True}
 
 
 def isolated(db):
@@ -64,14 +81,19 @@ def local_settings(settings):
     uploads, mail = path.parent / "uploads", path.parent / "mail"
     if uploads.is_symlink() or mail.is_symlink():
         raise RuntimeError("恢复副本目录不允许符号链接")
-    return settings.model_copy(
-        update={
-            "image_storage": "local",
-            "image_directory": uploads,
-            "qiniu_access_key": "",
-            "qiniu_secret_key": "",
-            "smtp_host": "",
-            "mail_directory": mail,
-            "mail_console": False,
-        }
+    # 仅沿用已验证的本地参数，其余取字段默认值，不再从环境或 .env 载入渠道凭据。
+    # 演练只在单进程内保留会话。每次启动都与原实例和其他副本隔离。
+    return Settings.model_construct(
+        database_url=settings.database_url,
+        environment=settings.environment,
+        jwt_secret=secrets.token_hex(48),
+        admin_email="",
+        workspace_operators=[],
+        auth_password_only=True,
+        registration_open=False,
+        commerce_payment_mode="disabled",
+        room_ice_servers="[]",
+        image_directory=uploads,
+        mail_directory=mail,
+        mail_console=False,
     )

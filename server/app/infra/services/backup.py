@@ -14,7 +14,7 @@ from sqlalchemy.engine import make_url
 
 from app.infra.services import deletion_evidence
 from app.infra.services.deletion_receipts import scrub
-from app.infra.services.restore_isolation import isolate_copy
+from app.infra.services.restore_isolation import isolate_copy, local_settings
 
 
 def sha256(path):
@@ -39,6 +39,7 @@ def write_backup_file(archive, name, path):
 def create_backup(settings, output, *, verify_restore=False):
     if not settings.is_sqlite:
         raise ValueError("此工具只备份SQLite；MySQL请使用事务一致性数据库备份工具")
+    settings = local_settings(settings)
     source = Path(make_url(settings.database_url).database).resolve()
     if not source.is_file():
         raise ValueError("数据库文件不存在")
@@ -237,7 +238,7 @@ def propagate_deletions(db):
     return count
 
 
-def reconcile_privacy(staging, original, reference, latest, *, previous_at, final):
+def reconcile_privacy(staging, original, reference, latest, *, previous_at):
     """可信同源新快照只用于收紧旧副本权限。新副本隔离，仍须核对其余业务变更。"""
     if datetime.fromisoformat(latest["created_at"]) <= datetime.fromisoformat(previous_at):
         raise ValueError("必须提供较新的同源隐私参照备份")
@@ -259,16 +260,6 @@ def reconcile_privacy(staging, original, reference, latest, *, previous_at, fina
                 AND v.phone IS u.phone AND v.role=u.role AND v.token_version=u.token_version)""")
             propagate_privileged_policy(db)
             deleted = propagate_deletions(db)
-            if final:
-                db.execute("UPDATE main.users SET token_version=token_version+1, is_private_mode=1")
-            db.execute(
-                "UPDATE main.refresh_tokens SET revoked_at=CURRENT_TIMESTAMP WHERE revoked_at IS NULL"
-            )
-            db.execute(
-                "UPDATE main.recovery_requests SET status='revoked' WHERE status IN ('queued','sent')"
-            )
-            db.execute("""UPDATE main.room_members SET sharing_confirmed=0,
-                          share_grant=NULL, share_revision=lower(hex(randomblob(16)))""")
             db.execute("""UPDATE main.attachments AS a SET deleted_at=CURRENT_TIMESTAMP
                 WHERE deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM ref.attachments b
                 JOIN main.users u ON u.id=a.uploader_id AND u.status='active'
@@ -419,7 +410,6 @@ def _restore(
                             reference,
                             latest,
                             previous_at=previous_at,
-                            final=i == len(privacy_updates),
                         )
                     previous_at = report["reference_at"]
                     removed += report["files_removed"]

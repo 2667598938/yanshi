@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from app.models import Attachment
 from app.infra.services.backup import create_backup, verify_and_restore
+from app.models import Attachment
 
 
 def test_backup_integrity_restore_and_no_overwrite(client, tmp_path):
@@ -116,3 +116,22 @@ def test_release_backup_checks_recovery_before_pruning(client, tmp_path, monkeyp
     assert list(output.glob("yanshi-backup-*.zip")) == [verified]
     [unverified] = output.glob("yanshi-backup-*.zip.unverified")
     assert sorted(output.iterdir()) == [verified, unverified]
+
+
+def test_copy_backup_retention_cannot_prune_source(client, tmp_path, monkeypatch):
+    settings = client.app.state.settings
+    source = tmp_path / "original"
+    first = create_backup(settings, source)
+    target = tmp_path / "isolated"
+    verify_and_restore(first, target)
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///" + str(target / "database.sqlite"))
+    monkeypatch.setenv("IMAGE_DIRECTORY", str(settings.image_directory))
+    command = [sys.executable, "scripts/backup.py", "--keep", "1", "--verify-restore"]
+    refused = subprocess.run([*command, "--output", str(source)], capture_output=True, timeout=20)
+    assert refused.returncode == 1
+    assert sorted(source.iterdir()) == [first]
+    for _ in range(2):
+        subprocess.run(command, capture_output=True, check=True, timeout=20)
+    [second] = (target / "backups").glob("yanshi-backup-*.zip")
+    assert verify_and_restore(second)["storage"] == "local"
+    assert sorted(source.iterdir()) == [first]
