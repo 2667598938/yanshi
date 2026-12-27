@@ -12,6 +12,27 @@ const config = ref(null)
 const products = ref([])
 const orders = ref([])
 const refunds = ref([])
+const differencesOnly = ref(false)
+const loadingRefunds = ref(false)
+const hasMore = ref(false)
+
+async function listRefunds(only, append = false) {
+  if (loadingRefunds.value) return
+  loadingRefunds.value = true
+  try {
+    const query = only ? { differences_only: true } : {}
+    if (append) query.before_id = refunds.value.at(-1).cursor
+    const page = await adminCommerceApi.refunds(query)
+    refunds.value = append ? [...refunds.value, ...page] : page
+    differencesOnly.value = only
+    hasMore.value = page.length === 100
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    loadingRefunds.value = false
+  }
+}
+
 const finance = ref(null)
 const mode = ref('manual')
 const saving = ref(false)
@@ -49,7 +70,7 @@ async function load() {
       adminCommerceApi.config(),
       adminCommerceApi.products(),
       adminCommerceApi.orders(),
-      adminCommerceApi.refunds(),
+      adminCommerceApi.refunds(differencesOnly.value ? { differences_only: true } : {}),
       adminCommerceApi.finance(),
     ])
     config.value = cfg
@@ -57,6 +78,7 @@ async function load() {
     products.value = prod
     orders.value = ord
     refunds.value = ref
+    hasMore.value = ref.length === 100
     finance.value = fin
   } catch (e) {
     toast(e.message)
@@ -150,12 +172,18 @@ async function addProduct() {
   }
 }
 
+function refundMessage(r) {
+  if (r.benefit_reconciliation_pending) return '渠道已退款，原权益待核对'
+  if (r.status === 'success') return '退款已确认，原权益已收回'
+  if (r.status === 'rejected') return '退款已驳回'
+  if (r.status === 'failed') return '渠道退款失败，请人工核对'
+  return '渠道退款处理中，稍后同步结果'
+}
+
 async function review(refund, decision) {
   try {
     const result = await adminCommerceApi.reviewRefund(refund.refund_no, decision, '后台审核')
-    if (decision === 'reject') toast('退款已驳回')
-    else if (result.status === 'processing') toast('渠道退款处理中，稍后同步结果')
-    else toast('退款已到账并收回权益')
+    toast(refundMessage(result))
   } catch (e) {
     toast(e.message)
   } finally {
@@ -166,13 +194,7 @@ async function review(refund, decision) {
 async function syncRefund(refund) {
   try {
     const result = await adminCommerceApi.syncRefund(refund.refund_no)
-    toast(
-      result.status === 'success'
-        ? '渠道退款已到账，权益已收回'
-        : result.status === 'failed'
-          ? '渠道退款失败，请人工核对'
-          : '渠道仍在处理中',
-    )
+    toast(refundMessage(result))
     await load()
   } catch (e) {
     toast(e.message)
@@ -243,6 +265,9 @@ onMounted(load)
             <span>净额</span><b>{{ fmt(finance.net_cents) }}</b>
           </div>
         </div>
+        <p v-if="finance?.pending_reconciliation_cents" class="hint">
+          退款中有 {{ fmt(finance.pending_reconciliation_cents) }} 已由渠道确认，原权益待核对。已计入净额。
+        </p>
         <p v-if="finance" class="hint">
           {{ finance.note }} 在线订单 {{ finance.online_orders }} / 人工订单
           {{ finance.manual_orders }}；在线实收 {{ fmt(finance.online_paid_cents) }}，人工实收
@@ -336,14 +361,28 @@ onMounted(load)
 
         <div class="card">
           <div class="section-title"><RotateCcw :size="18" />退款</div>
-          <div v-if="!refunds.length" class="empty small">暂无退款申请</div>
+          <button class="ghost small" :disabled="loadingRefunds" @click="listRefunds(!differencesOnly)">
+            {{ differencesOnly ? '查看全部退款' : '仅看待核对权益' }}
+          </button>
+          <div v-if="!refunds.length" class="empty small">
+            {{ differencesOnly ? '没有待核对的权益差异' : '暂无退款申请' }}
+          </div>
           <div v-for="r in refunds" :key="r.refund_no" class="row">
             <div>
               <div class="title">{{ fmt(r.amount_cents) }} · {{ r.reason }}</div>
-              <div class="sub">{{ r.refund_no }} ·
+              <div v-if="r.benefit_reconciliation_pending" class="sub">
+                {{ r.refund_no }} · {{ refundMessage(r) }}<br />
+                原订单 {{ r.order_no }} · 核对时不会再次发起退款
+              </div>
+              <div v-else class="sub">{{ r.refund_no }} ·
                 {{ r.status === 'processing' && !r.provider_refund_no ? '退款结果待核对，请同步原单' : r.status }}</div>
             </div>
-            <div v-if="r.status === 'requested'" class="actions">
+            <div v-if="r.benefit_reconciliation_pending" class="actions">
+              <button class="primary small" :disabled="loadingRefunds" @click="syncRefund(r)">
+                重新核对原权益
+              </button>
+            </div>
+            <div v-else-if="r.status === 'requested'" class="actions">
               <button class="primary small" @click="review(r, 'approve')">通过</button>
               <button class="ghost small" @click="review(r, 'reject')">驳回</button>
             </div>
@@ -358,6 +397,9 @@ onMounted(load)
               </button>
             </div>
           </div>
+          <button v-if="hasMore" class="ghost small" :disabled="loadingRefunds" @click="listRefunds(differencesOnly, true)">
+            加载更多退款
+          </button>
         </div>
       </template>
     </div>

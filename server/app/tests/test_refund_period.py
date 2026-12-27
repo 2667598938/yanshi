@@ -108,3 +108,75 @@ def test_refund_order_chain_rolls_back_only_latest_period(client):
     with client.app.state.session_factory() as db:
         assert db.query(MembershipTerm).filter_by(reversed_at=None).count() == 0
         assert db.query(CommerceLedger).filter_by(direction="debit").count() == 4
+
+
+def test_confirmed_refund_waits_for_original_term(client, monkeypatch):
+    """COM-D11-R05 / COM12-T59。渠道已退款，本地会员期在查单前改变。"""
+    from app.models import CommercePaymentEvent
+    from app.tests.test_refund_integrity import race
+
+    admin, buyer, body = paid_order(client)
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        payment(db).provider = "wechat"
+        uid = db.query(CommerceOrder).one().user_id
+        original = db.get(User, uid).vip_until
+    number = submit(client, buyer, body)
+    calls = []
+
+    class Pending:
+        def create_refund(self, *args):
+            calls.append("send")
+            return payment_adapters.RefundResult("wechat", number, "ref-1", "processing", 1900, {})
+
+        def query_refund(self, rid):
+            calls.append("query")
+            assert rid == number
+            return payment_adapters.RefundResult("wechat", rid, "ref-1", "success", 1900, {})
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Pending())
+    assert approve(client, admin, number).json()["data"]["status"] == "processing"
+    later = original + timedelta(days=30)
+    with factory.begin() as db:
+        db.get(User, uid).vip_until = later
+    url = ADMIN + number + "/sync"
+    queue = ADMIN[:-1] + "?differences_only=true"
+    finance = "/api/v1/admin/commerce/finance"
+    assert client.post(url, headers=buyer).status_code == 403
+    assert client.get(queue, headers=buyer).status_code == 403
+    result = client.post(url, headers=admin)
+    assert result.status_code == 200
+    item = result.json()["data"]
+    assert item["status"] == "processing" and item["benefit_reconciliation_pending"]
+    assert item["provider_refund_no"] == "ref-1"
+    assert client.get(queue, headers=admin).json()["data"] == [item]
+    assert client.get(queue + f"&before_id={item['cursor']}", headers=admin).json()["data"] == []
+    own = client.get("/api/v1/commerce/orders/" + body["order_no"], headers=buyer)
+    receipt = own.json()["data"]["refunds"][0]
+    assert receipt["benefit_reconciliation_pending"] and "cursor" not in receipt
+    assert approve(client, admin, number).status_code == 409
+    assert client.post(url, headers=admin).status_code == 409
+    summary = client.get(finance, headers=admin).json()["data"]
+    assert summary["pending_reconciliation_cents"] == summary["refunded_cents"] == 1900
+    assert summary["net_cents"] == 0
+    with factory.begin() as db:
+        assert db.get(User, uid).vip_until == later
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 0
+        assert db.query(CommercePaymentEvent).filter_by(provider="refund_difference").count() == 1
+        db.get(User, uid).vip_until = original
+        trade = payment(db).provider_trade_no
+        payment(db).provider_trade_no = "unrelated"
+    assert client.post(url, headers=admin).status_code == 409
+    with factory.begin() as db:
+        payment(db).provider_trade_no = trade
+    results = race(lambda: client.post(url, headers=admin))
+    assert sorted(r.status_code for r in results) == [200, 409]
+    assert calls == ["send", "query"]
+    assert client.get(queue, headers=admin).json()["data"] == []
+    summary = client.get(finance, headers=admin).json()["data"]
+    assert summary["pending_reconciliation_cents"] == 0
+    assert summary["refunded_cents"] == 1900 and summary["net_cents"] == 0
+    with factory() as db:
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 2
+        assert db.query(CommerceRefund).one().status == "success"
+        assert db.query(CommercePaymentEvent).filter_by(provider="refund_difference").count() == 1

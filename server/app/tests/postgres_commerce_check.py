@@ -248,3 +248,9 @@ def test_protected_grant_key(postgres_client):
     from app.tests.test_wallet_source import test_admin_grant_cannot_claim_order_or_campaign_key
 
     test_admin_grant_cannot_claim_order_or_campaign_key(postgres_client)
+
+
+def test_confirmed_refund_difference(postgres_client, monkeypatch):
+    from app.tests.test_refund_period import test_confirmed_refund_waits_for_original_term
+
+    test_confirmed_refund_waits_for_original_term(postgres_client, monkeypatch)

@@ -236,7 +236,8 @@ onMounted(load)
             <span class="label">金额</span><span>{{ fmt(refund.amount_cents) }}</span>
           </div>
           <div class="row">
-            <span class="label">状态</span><span>{{ refund.status }}</span>
+            <span class="label">状态</span>
+            <span>{{ refund.benefit_reconciliation_pending ? '渠道已退款，原权益待核对' : refund.status }}</span>
           </div>
         </div>
       </template>

@@ -17,9 +17,10 @@ from app.tests.conftest import login
 from app.tests.test_rooms import ADMIN, h, make_member
 
 
-def _member(client, email, name):
-    admin = login(client, **ADMIN)
-    ah = h(admin["access_token"])
+def _member(client, email, name, *, ah=None):
+    # 同一客户端创建多名成员时复用已验证的管理员会话，避免替换后台 Cookie。
+    if ah is None:
+        ah = h(login(client, **ADMIN)["access_token"])
     member = make_member(client, ah, email, name)
     headers = h(login(client, email, "Friend2028")["access_token"])
     return ah, member, headers
@@ -239,7 +240,7 @@ def test_permanent_vip_no_longer_issued_but_legacy_is_flagged_for_admin(client):
 # ---------------------------------------------------------------- 精品资料
 def test_premium_resource_needs_review_and_only_then_hints_paywall(client):
     ah, pub, ph = _member(client, "p5-pub@test.com", "精品发布")
-    _, _, viewer = _member(client, "p5-viewer@test.com", "免费查看")
+    _, _, viewer = _member(client, "p5-viewer@test.com", "免费查看", ah=ah)
     _grant_vip(client, ah, pub["id"], days=30)
     created = client.post(
         "/api/v1/resources",
@@ -299,7 +300,7 @@ def test_premium_resource_needs_review_and_only_then_hints_paywall(client):
 # ---------------------------------------------------------------- 自习室高级容量
 def test_large_room_is_vip_only_while_base_capacity_stays_free(client):
     ah, _, free_h = _member(client, "p5-room@test.com", "开房同学")
-    _, vip_member, vip_h = _member(client, "p5-roomvip@test.com", "VIP 房主")
+    _, vip_member, vip_h = _member(client, "p5-roomvip@test.com", "VIP 房主", ah=ah)
     _grant_vip(client, ah, vip_member["id"], days=30)
     base = {"accept_sharing": True, "visibility": "private"}
     r = client.post(

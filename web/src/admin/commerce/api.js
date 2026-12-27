@@ -34,7 +34,7 @@ export const adminCommerceApi = {
   createProduct: (body) => http.post('/admin/commerce/products', body),
   patchProduct: (sku, body) => http.patch(`/admin/commerce/products/${sku}`, body),
   orders: () => http.get('/admin/commerce/orders'),
-  refunds: () => http.get('/admin/commerce/refunds'),
+  refunds: (query = {}) => http.get('/admin/commerce/refunds', { query }),
   reviewRefund: (refundNo, decision, note = '') =>
     http.post(`/admin/commerce/refunds/${refundNo}/review`, { decision, note }),
   syncRefund: (refundNo) => http.post(`/admin/commerce/refunds/${refundNo}/sync`, {}),

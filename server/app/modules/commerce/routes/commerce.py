@@ -289,8 +289,13 @@ def admin_orders(db=Depends(get_db), admin=Depends(get_admin)):
 
 
 @router.get("/admin/commerce/refunds")
-def admin_refunds(db=Depends(get_db), admin=Depends(get_admin)):
-    return ok(commerce.admin_refunds(db))
+def admin_refunds(
+    differences_only: bool = False,
+    before_id: int | None = None,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    return ok(commerce.admin_refunds(db, differences_only=differences_only, before_id=before_id))
 
 
 @router.post("/admin/commerce/refunds/{refund_no}/review")

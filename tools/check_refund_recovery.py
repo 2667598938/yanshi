@@ -1,6 +1,7 @@
 """合成支付隔离联调。模拟无回执，后台只查原单。"""
 
 import os
+from datetime import timedelta
 from unittest.mock import patch
 
 from check_release_ui import ADMIN, server, unlock
@@ -8,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def main():
-    from app.models import CommerceLedger
+    from app.models import CommerceLedger, CommerceOrder, User
     from app.modules.commerce.services import payment_adapters
     from app.tests.test_refund_integrity import paid_order, payment, submit
 
@@ -66,12 +67,30 @@ def main():
         row.get_by_role("button", name="通过", exact=True).click()
         expect(row).to_contain_text("退款结果待核对")
         expect(row.get_by_role("button")).to_have_count(1)
+        with state["factory"].begin() as db:
+            uid = db.query(CommerceOrder).one().user_id
+            original = db.get(User, uid).vip_until
+            db.get(User, uid).vip_until = original + timedelta(days=30)
         row.get_by_role("button", name="同步渠道结果").click()
+        expect(row).to_contain_text("渠道已退款，原权益待核对")
+        page.reload()
+        page.get_by_role("button", name="仅看待核对权益").click()
+        expect(page.get_by_role("button", name="查看全部退款")).to_be_visible()
+        expect(row.get_by_role("button")).to_have_count(1)
+        with state["factory"].begin() as db:
+            assert db.get(User, uid).vip_until == original + timedelta(days=30)
+            assert db.query(CommerceLedger).filter_by(direction="debit").count() == 0
+            db.get(User, uid).vip_until = original
+        row.get_by_role("button", name="重新核对原权益").click()
+        expect(page.get_by_text("没有待核对的权益差异")).to_be_visible()
+        page.get_by_role("button", name="查看全部退款").click()
         expect(row).to_contain_text("success")
         assert calls == ["send", "query"]
         with state["factory"]() as db:
             assert db.query(CommerceLedger).filter_by(direction="debit").count() == 2
-        print("模拟渠道无回执，后台只提供查单，确认后两条冲正、一次提交")
+        print(
+            "模拟渠道无回执，查单确认后跨期差异可回查。仅一次提交、一次查单、原期恢复后两条冲正"
+        )
         browser.close()
 
 

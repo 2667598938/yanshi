@@ -179,20 +179,21 @@ def order_payload(row, *, include_payments=False, db=None):
             }
             for p in payments
         ]
-        refunds = db.scalars(
-            select(CommerceRefund)
+        refunds = db.execute(
+            select(CommerceRefund, _pending_difference())
             .where(CommerceRefund.order_id == row.id)
             .order_by(CommerceRefund.id)
         ).all()
         data["refunds"] = [
             {
                 "refund_no": r.refund_no,
+                "benefit_reconciliation_pending": pending,
                 "amount_cents": r.amount_cents,
                 "status": r.status,
                 "reason": r.reason,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
             }
-            for r in refunds
+            for r, pending in refunds
         ]
     return data
 
@@ -890,6 +891,60 @@ def _settle_refund_success(db, order, refund, payment, provider_refund_no):
     return refund
 
 
+# 内部事件由已核准的渠道成功回执产生。外部回调只能写真实渠道命名空间。
+_DIFFERENCE = "refund_difference"
+
+
+def _difference(db, refund):
+    return db.scalar(
+        select(CommercePaymentEvent).where(
+            CommercePaymentEvent.provider == _DIFFERENCE,
+            CommercePaymentEvent.event_id == refund.refund_no,
+        )
+    )
+
+
+def _receipt(order, refund, payment):
+    # 只保留核对原交易和原权益需要的字段，不存第三方原始响应。
+    product = order.product_snapshot or {}
+    return {
+        "order_no": order.order_no,
+        "user_id": order.user_id,
+        "refund_id": refund.id,
+        "payment_id": payment.id,
+        "provider": payment.provider,
+        "trade_no": payment.provider_trade_no,
+        "provider_refund_no": refund.provider_refund_no,
+        "amount_cents": refund.amount_cents,
+        "currency": payment.currency,
+        "kind": product.get("kind"),
+        "days": product.get("days"),
+        "token_units": product.get("token_units"),
+    }
+
+
+def _settle_or_record_difference(db, order, refund, payment, provider_refund_no):
+    try:
+        _assert_refundable_fulfillment(db, order)
+    except ApiError as exc:
+        if exc.status != 409:
+            raise
+        # 退款已获渠道确认，本地只允许复核原权益，禁止再次发款或降级为渠道失败。
+        refund.status = "processing"
+        refund.provider_refund_no = provider_refund_no
+        db.add(
+            CommercePaymentEvent(
+                provider=_DIFFERENCE,
+                event_id=refund.refund_no,
+                order_id=order.id,
+                payload=_receipt(order, refund, payment),
+            )
+        )
+        db.flush()
+        return refund
+    return _settle_refund_success(db, order, refund, payment, provider_refund_no)
+
+
 def _apply_refund_result(db, order, refund, payment, result):
     raw = result.raw
     if (
@@ -912,7 +967,7 @@ def _apply_refund_result(db, order, refund, payment, result):
             db.commit()
         raise ApiError(502, 50201, "渠道退款信息与原申请不一致，请人工核对")
     if result.status == "success":
-        return _settle_refund_success(db, order, refund, payment, result.provider_refund_no)
+        return _settle_or_record_difference(db, order, refund, payment, result.provider_refund_no)
     refund.provider_refund_no = result.provider_refund_no
     refund.status = result.status
     db.flush()
@@ -967,6 +1022,16 @@ def sync_refund(db, settings, admin, refund_no):
     if refund.status not in {"processing", "failed"}:
         raise ApiError(409, 40901, "退款单当前状态无需同步")
     payment = _paid_for_refund(db, order, refund)
+    event = _difference(db, refund)
+    if event is not None:
+        if (
+            refund.status != "processing"
+            or event.order_id != order.id
+            or event.payload != _receipt(order, refund, payment)
+        ):
+            raise ApiError(409, 40901, "原交易与差异记录不符，请人工核对")
+        _assert_refundable_fulfillment(db, order)
+        return _settle_refund_success(db, order, refund, payment, refund.provider_refund_no)
     if payment.provider not in REAL_PROVIDERS:
         raise ApiError(409, 40901, "该退款单不是在线渠道退款")
     try:
@@ -978,13 +1043,15 @@ def sync_refund(db, settings, admin, refund_no):
     return _apply_refund_result(db, order, refund, payment, result)
 
 
-def refund_payload(row, db=None):
-    order_no = None
+def refund_payload(row, db=None, *, order_no=None, pending=False):
     if db is not None:
         order = db.get(CommerceOrder, row.order_id)
         order_no = order.order_no if order else None
+        pending = row.status == "processing" and _difference(db, row) is not None
     return {
+        "cursor": row.id,
         "refund_no": row.refund_no,
+        "benefit_reconciliation_pending": pending,
         "order_no": order_no,
         "amount_cents": row.amount_cents,
         "status": row.status,
@@ -1002,20 +1069,28 @@ def admin_orders(db, limit=100):
     return [order_payload(row, include_payments=True, db=db) for row in rows]
 
 
-def admin_refunds(db, limit=100):
-    rows = db.scalars(select(CommerceRefund).order_by(CommerceRefund.id.desc()).limit(limit)).all()
-    orders = {
-        row.id: row.order_no
-        for row in db.scalars(
-            select(CommerceOrder).where(CommerceOrder.id.in_([r.order_id for r in rows] or [-1]))
-        ).all()
-    }
-    data = []
-    for row in rows:
-        item = refund_payload(row, db)
-        item["order_no"] = orders.get(row.order_id, "")
-        data.append(item)
-    return data
+def _pending_difference():
+    return (
+        select(CommercePaymentEvent.id)
+        .where(
+            CommercePaymentEvent.provider == _DIFFERENCE,
+            CommercePaymentEvent.event_id == CommerceRefund.refund_no,
+            CommerceRefund.status == "processing",
+        )
+        .exists()
+    )
+
+
+def admin_refunds(db, limit=100, differences_only=False, before_id=None):
+    query = select(CommerceRefund, CommerceOrder.order_no, _pending_difference()).join(
+        CommerceOrder, CommerceOrder.id == CommerceRefund.order_id
+    )
+    if differences_only:
+        query = query.where(_pending_difference())
+    if before_id is not None:
+        query = query.where(CommerceRefund.id < before_id)
+    rows = db.execute(query.order_by(CommerceRefund.id.desc()).limit(limit))
+    return [refund_payload(row, order_no=number, pending=pending) for row, number, pending in rows]
 
 
 def finance_summary(db):
@@ -1029,6 +1104,11 @@ def finance_summary(db):
             CommerceRefund.status == "success"
         )
     )
+    # 净收款按已核实的渠道退款计算。权益冲正完成后由 success 接替，不能重复扣。
+    pending = db.scalar(
+        select(func.coalesce(func.sum(CommerceRefund.amount_cents), 0)).where(_pending_difference())
+    )
+    refunded = int(refunded or 0) + int(pending or 0)
     manual_paid = db.scalar(
         select(func.coalesce(func.sum(CommerceManualLedger.amount_cents), 0)).where(
             CommerceManualLedger.account == "cash",
@@ -1071,6 +1151,7 @@ def finance_summary(db):
         "manual_paid_cents": int(manual_paid or 0),
         "refunded_cents": total_refunded,
         "online_refunded_cents": int(refunded or 0),
+        "pending_reconciliation_cents": int(pending or 0),
         "manual_refunded_cents": int(manual_refunded or 0),
         "net_cents": total_paid - total_refunded,
         "currency": "CNY",
