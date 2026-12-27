@@ -92,7 +92,9 @@ def open_workspace(
 @router.get("/workspace-session")
 def workspace_status(request: Request, response: Response, admin=Depends(get_admin)):
     response.headers["Cache-Control"] = "no-store"
-    return ok({"expires_at": request.state.workspace_until, "access": request.state.workspace_access})
+    return ok(
+        {"expires_at": request.state.workspace_until, "access": request.state.workspace_access}
+    )
 
 
 @router.delete("/workspace-session")
