@@ -73,3 +73,25 @@ it('校验失败不丢稿，用户修改后可以重新提交', async () => {
   expect(postApi.create).toHaveBeenLastCalledWith('corrected draft', row.id)
   expect(await db.localPosts.count()).toBe(0)
 })
+
+it('换号后旧响应不能推进同号队列版本，也不再发送旧账号的下一条', async () => {
+  const { activateAccount } = await import('../src/platform/db')
+  await queuePost('第一条合成草稿')
+  await queuePost('第二条合成草稿')
+  let finish
+  postApi.create.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
+  const running = flushCommunity()
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
+  await activateAccount(123)
+  try {
+    await queuePost('新账号草稿')
+    finish({ id: 9, revision: 7 })
+    await running
+    const row = await db.outbox.toCollection().first()
+    expect.soft(row.expectedRevision).toBeUndefined()
+    expect(postApi.create).toHaveBeenCalledTimes(1)
+  } finally {
+    await db.delete()
+    await activateAccount(null)
+  }
+})

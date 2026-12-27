@@ -1,6 +1,6 @@
 // 社区离线队列与账号内镜像。网络请求之外的本地状态变更均在同一事务内完成。
 import { reactive } from 'vue'
-import { db, uid, activeAccountId } from '../db'
+import { db, uid, activeAccountId, localAccountScope } from '../db'
 import { postApi, resourceApi } from '../../api'
 
 export const SYNCED_EVENT = 'yanshi:community-synced'
@@ -131,12 +131,13 @@ async function allPages(fetch) {
 }
 
 export async function pullCommunityMirrors() {
-  const account = activeAccountId()
+  const scope = localAccountScope()
+  const db = scope.db
   const [posts, favorites] = await Promise.all([
     allPages(postApi.mirror),
     allPages(resourceApi.favoriteMirror),
   ])
-  if (account !== activeAccountId()) return
+  if (!scope.isCurrent()) return
   await db.transaction('rw', db.kv, db.localFavs, db.outbox, async () => {
     const pending = await db.outbox.toArray()
     const edits = new Map(
@@ -168,20 +169,27 @@ export async function pullCommunityMirrors() {
 }
 
 async function refreshIssues() {
+  const scope = localAccountScope()
+  const rows = await scope.db.outbox.toArray()
+  if (!scope.isCurrent()) return
   communityState.accountId = activeAccountId()
-  communityState.issues = (await db.outbox.toArray()).filter(
+  communityState.issues = rows.filter(
     (p) => p.error && ['post', 'postEdit', 'postDelete', 'favorite'].includes(p.type),
   )
 }
 
-export async function resolveCommunityIssue(id, choice, content) {
+export async function resolveCommunityIssue(id, choice, content, version) {
+  const scope = localAccountScope()
+  const db = scope.db
   const item = await db.outbox.get(id)
-  if (!item) return
+  if (!scope.isCurrent() || !item || (version && item.version !== version)) return
   if (choice === 'local' && item.type === 'postEdit' && item.errorStatus === 404) {
     await queuePost(content || item.record.content)
     choice = 'cloud' // 云端已删除时以新帖保存，不复活原帖。
   }
+  if (!scope.isCurrent()) return
   await db.transaction('rw', db.outbox, db.localPosts, db.localFavs, db.kv, async () => {
+    if ((await db.outbox.get(id))?.version !== item.version) return
     if (choice === 'local') {
       await db.outbox.update(id, {
         error: '',
@@ -212,16 +220,20 @@ export async function resolveCommunityIssue(id, choice, content) {
       }
     }
   })
+  if (!scope.isCurrent()) return
   await refreshIssues()
-  emit()
+  if (scope.isCurrent()) emit()
 }
 
 export async function flushCommunity() {
+  const scope = localAccountScope()
+  const db = scope.db
   let changed = false
   const items = (await db.outbox.toArray()).filter((p) =>
     ['post', 'postEdit', 'postDelete', 'favorite'].includes(p.type),
   )
   for (const item of items) {
+    if (!scope.isCurrent()) return changed
     if (item.error) continue
     try {
       let response
@@ -238,6 +250,7 @@ export async function flushCommunity() {
           item.record.favorited,
           item.expectedRevision,
         )
+      if (!scope.isCurrent()) return changed
       await db.transaction('rw', db.outbox, db.localPosts, db.localFavs, async () => {
         const current = await db.outbox.get(item.id)
         if (!current) return
@@ -254,6 +267,7 @@ export async function flushCommunity() {
       })
       changed = true
     } catch (e) {
+      if (!scope.isCurrent()) return changed
       if (!e.status) break
       if ([400, 404, 409, 422].includes(e.status)) {
         // 保留原文与队列，由用户明确选择；不因校验或删除目标而悄悄丢稿。
@@ -272,6 +286,7 @@ export async function flushCommunity() {
             /* 下次重试仍保留本机内容 */
           }
         }
+        if (!scope.isCurrent()) return changed
         const current = await db.outbox.get(item.id)
         if (current?.version === item.version)
           await db.outbox.update(item.id, {
@@ -282,12 +297,14 @@ export async function flushCommunity() {
       }
     }
   }
+  if (!scope.isCurrent()) return changed
   try {
     await pullCommunityMirrors()
   } catch {
     /* 离线保留上次完整镜像，学习同步可继续 */
   }
+  if (!scope.isCurrent()) return changed
   await refreshIssues()
-  if (changed) emit()
+  if (changed && scope.isCurrent()) emit()
   return changed
 }

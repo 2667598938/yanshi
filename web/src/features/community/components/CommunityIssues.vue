@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { communityState, resolveCommunityIssue } from '../../../platform/sync/community'
 import { scheduleSync } from '../../../platform/sync/engine'
 import { useAuthStore } from '../../account/stores/auth'
@@ -8,21 +8,30 @@ import { askConfirm } from '../../../shared/composables/useConfirm'
 const auth = useAuthStore()
 const { toast } = useToast()
 const drafts = ref({})
+let generation = 0
+function clearDrafts() {
+  generation++
+  drafts.value = {}
+}
+watch(() => auth.user?.id, clearDrafts, { flush: 'sync' })
+onBeforeUnmount(clearDrafts)
 const issues = computed(() =>
   Number(auth.user?.id) === communityState.accountId ? communityState.issues : [],
 )
 async function choose(item, choice) {
+  const current = generation
   if (
     choice === 'cloud' &&
     !item.cloud &&
     !(await askConfirm('确认移除这条待同步修改？请先复制需要保留的文字。'))
   )
     return
+  if (generation !== current || !issues.value.includes(item)) return
   try {
-    await resolveCommunityIssue(item.id, choice, drafts.value[item.id] ?? item.record.content)
-    scheduleSync(0)
+    await resolveCommunityIssue(item.id, choice, drafts.value[item.id] ?? item.record.content, item.version)
+    if (generation === current) scheduleSync(0)
   } catch (e) {
-    toast(e.message)
+    if (generation === current) toast(e.message)
   }
 }
 </script>
