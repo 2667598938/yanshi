@@ -1,12 +1,12 @@
 验收编号	组	优先级	组内指定范围	测试定位	核对边界或待验场景
-T01	A01	P0	外部阻塞	test_auth.py::test_full_register_login_refresh_flow | test_auth_channels_gating.py::test_github_still_gated_by_credentials | test_password_only.py::test_qq_email_registration_password_and_code_login | auth-view.test.js	QQ密码及验证码，GitHub等按启用条件另测
-T02	A01	P0	外部阻塞	test_auth.py::test_bad_password_and_reset | test_preferences.py::test_email_three_requests_per_five_minutes	重置邮件限流及真实投递
-T03	A01	P0	外部阻塞	test_auth.py::test_email_code_five_minutes_and_attempt_limit | test_open_channels.py::test_shared_state_restart_atomic_consumption_and_limits	另核过期与已消费找回码
+T01	A01	P0	外部阻塞	test_auth.py::test_full_register_login_refresh_flow | test_auth_channels_gating.py::test_github_still_gated_by_credentials | test_password_only.py::test_qq_email_registration_password_and_code_login | auth-view.test.js | test_identity_consent.py::test_registration_confirmed_once	QQ密码及验证码，GitHub等按启用条件另测，首次邮箱验证与本人确认分离
+T02	A01	P0	外部阻塞	test_auth.py::test_bad_password_and_reset | test_preferences.py::test_email_three_requests_per_five_minutes | test_owner_recovery.py::test_delivery_failure | test_identity_consent.py::test_admin_never_sets_password	重置邮件限流及真实投递，拒绝后台代设及投递失败保持原口令
+T03	A01	P0	外部阻塞	test_auth.py::test_email_code_five_minutes_and_attempt_limit | test_open_channels.py::test_shared_state_restart_atomic_consumption_and_limits | test_owner_recovery.py::test_revoke_and_expire | test_owner_recovery.py::test_independent_mfa_and_recovery	另核过期与已消费找回码，工单过期、撤销及并发单次消费
 T04	A01	P0	外部阻塞	test_auth.py::test_remember_me_rotates_persistent_cookie | test_auth.py::test_not_remember_me_uses_session_cookie | auth-restore.test.js	关闭窗口与恢复会话分别实测
 T05	A02	P0	通过	auth-switch.test.js | mistake-legacy-outbox-roundtrip.test.js	两账号待发任务切回重放
 T06	A05	P0	外部阻塞	test_attachment.py::test_avatar_upload_and_view_permission | test_community_sync.py::test_direct_profile_changes_advance_sync_revision | avatar-auth-race.test.js	昵称签名及头像跨设备刷新
 T07	A21	P1	失败	avatar-stability.test.js | group-presence.test.js	头像加载失败降级仍有缺口
-T08	A01	P0	外部阻塞	auth-view.test.js	协议逐页可读与注册拒绝
+T08	A01	P0	外部阻塞	auth-view.test.js | test_identity_consent.py::test_version_and_expiry | test_identity_consent.py::test_atomic_consent	协议逐页可读与注册拒绝，版本变化拒绝与写入失败回滚
 T09	A17	P1	未测	focus-quick-start.test.js | task-focus-local-roundtrip.test.js	任务带入科目与说明
 T10	A17	P1	未测	timer.test.js | focus-v3.test.js	计时暂停后核净时长
 T11	A17	P1	未测	test_preferences.py::test_learning_preferences_defaults_and_long_break_boundary | timer.test.js	长短休循环现场计时
@@ -24,7 +24,7 @@ T22	A02	P0	通过	test_sync.py::test_user_isolation | http-account.test.js | syn
 T23	A04	P0	通过	test_backup_restore.py::test_backup_integrity_restore_and_no_overwrite | test_study_recovery.py::test_replace_device_after_offline_study_and_restore | restore.test.js	服务端恢复与浏览器导入分别验
 T24	A04	P0	通过	test_sync_conflict.py::test_soft_delete_tombstone_then_reactivate | backup.test.js	本地清缓存与显式云删除分开
 T25	A06	P0	通过	test_room_sharing.py::test_public_room_requires_invitation_or_owner_approval_before_any_member_data | test_rooms.py::test_public_room_apply_and_owner_review | room-list-visibility.test.js	公开列表不自动授予成员资格
-T26	A06	P0	通过	test_rooms.py::test_private_room_requires_code | test_room_sharing.py::test_explicit_consent_required_on_all_sharing_operations | room-sharing-consent.test.js	私房码和共享同意须分别核对
+T26	A06	P0	通过	test_rooms.py::test_private_room_requires_code | test_room_sharing.py::test_explicit_consent_required_on_all_sharing_operations | room-sharing-consent.test.js | test_room_grants.py::test_revoke_during_page_projection	私房码和共享同意须分别核对，快照与增量组装期间撤权
 T27	A21	P1	失败	test_room.py::test_room_detail_distinguishes_unknown_stale_and_offline | test_room_device_presence_projection.py::test_room_device_timeout_survives_other_device_refresh | group-presence.test.js	前台切换与九十秒过期
 T28	A06	P0	通过	test_room.py::test_privacy_mode_masks_learning_and_excludes_ranking | test_group_v1.py::test_group_privacy_owner_admin_and_public_room_boundaries	隐私开启后榜单与成员页联查
 T29	A06	P0	通过	test_room_sharing.py::test_explicit_consent_required_on_all_sharing_operations | test_room_sharing.py::test_old_pending_application_cannot_be_approved_until_applicant_reconfirms | group-admission.test.js	邀请链接与房主审批
@@ -34,7 +34,7 @@ T32	A06	P0	通过	test_room_sharing.py::test_leaving_last_common_room_revokes_ac
 T33	A29	P2	外部阻塞	test_open_channels.py::test_room_type_closed_open_authorized_and_all_api_gates | test_room_ice.py::test_turn_secret_stays_server_side_and_credentials_expire | room-media-lifecycle.test.js	需多机真实媒体与撤权
 T34	A07	P0	通过	test_entitlements_jobs.py::test_same_code_race_only_one_user_can_redeem | test_vip.py::test_vip_redeem_and_admin_adjust	同码双账号只核销一次
 T35	A07	P0	通过	test_entitlements_jobs.py::test_permanent_no_longer_issued_and_explicit_expiry_vip | test_entitlements_jobs.py::test_two_codes_same_user_extend_without_lost_update	旧永久会员预期与现行禁止新发规则有差异
-T36	A07	P0	通过	test_vip.py::test_member_grant_is_audited_without_granting_room_or_admin | test_messages_resources.py::test_apply_and_vip_notifications	操作短备注边界及通知
+T36	A07	P0	通过	test_vip.py::test_member_grant_is_audited_without_granting_room_or_admin | test_messages_resources.py::test_apply_and_vip_notifications | test_vip_retry.py::test_different_key_missing_snapshot	操作短备注边界及通知，异键省略原到期状态与旧回执兼容
 T37	A07	P0	通过	test_vip.py::test_feature_request_flow | test_vip.py::test_approved_feature_grants_and_revoke	审批后的权限范围
 T38	A07	P0	通过	test_vip.py::test_feature_request_flow | test_entitlements_jobs.py::test_rejection_requires_reason_and_concurrent_review_only_once	撤回与拒绝后重申
 T39	A07	P0	通过	test_vip.py::test_approved_feature_grants_and_revoke | test_entitlements_jobs.py::test_expiry_notice_once_and_vip_auto_approval_expires	撤权与有效会员叠加
