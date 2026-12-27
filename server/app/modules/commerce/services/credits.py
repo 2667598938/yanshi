@@ -3,7 +3,7 @@
 from sqlalchemy import case, func, select
 
 from app.errors import ApiError
-from app.models.ai import AIWalletBucket, AIWalletEvent
+from app.models.ai import AIWalletBucket, AIWalletEvent, AIWalletRun
 
 
 def refundable(db, order, source, units):
@@ -45,5 +45,29 @@ def refundable(db, order, source, units):
         ).where(event.bucket_id == bucket.id)
     ).one()
     if tuple(totals) != (units, 0, 1, 1, 0):
+        raise error
+    # 全局相抵不证明本人的每一笔预占都已释放。拒绝跨账号、无原请求或错配的退回。
+    activity = (
+        (event.actor_id == order.user_id)
+        & (AIWalletRun.user_id == order.user_id)
+        & (event.available_delta + event.reserved_delta == 0)
+        & (
+            ((event.kind == "reserve") & (event.reserved_delta > 0))
+            | ((event.kind == "release") & (event.reserved_delta < 0))
+        )
+    )
+    invalid = db.execute(
+        select(event.run_id)
+        .outerjoin(AIWalletRun, AIWalletRun.id == event.run_id)
+        .where(event.bucket_id == bucket.id, event.kind.in_(("reserve", "release")))
+        .group_by(event.run_id)
+        .having(
+            (func.count() != 2)
+            | (func.sum(case((activity, 1), else_=0)) != 2)
+            | (func.sum(event.reserved_delta) != 0)
+        )
+        .limit(1)
+    ).first()
+    if invalid is not None:
         raise error
     return bucket

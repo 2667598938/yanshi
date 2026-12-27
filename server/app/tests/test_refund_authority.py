@@ -210,3 +210,108 @@ def test_query_inflight_cannot_reenter_or_retry(client, monkeypatch):
     monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
     assert client.post(url, headers=admin).is_success
     assert log == [number]
+
+
+def test_historical_settlement_blocks_repeat_refund(client):
+    from app.models import CommercePayment
+
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        original = db.query(CommerceRefund).one()
+        db.add(
+            CommerceRefund(
+                refund_no="historic-partial",
+                order_id=original.order_id,
+                user_id=original.user_id,
+                amount_cents=100,
+                reason="历史部分退款",
+                status="success",
+            )
+        )
+    assert approve(client, admin, number).status_code == 409
+    with factory.begin() as db:
+        db.query(CommerceRefund).filter_by(refund_no="historic-partial").one().status = "rejected"
+        db.add(
+            CommercePayment(
+                order_id=payment(db).order_id,
+                provider="sandbox",
+                provider_trade_no="earlier-payment",
+                amount_cents=1900,
+                status="refunded",
+            )
+        )
+    assert approve(client, admin, number).status_code == 409
+    unchanged(client, buyer)
+
+
+def test_unverified_payment_is_not_refundable(client):
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    with client.app.state.session_factory.begin() as db:
+        payment(db).verified_at = None
+    assert approve(client, admin, number).status_code == 409
+    unchanged(client, buyer)
+
+
+def test_pending_refund_pins_original_payment(client, monkeypatch):
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        payment(db).provider = "wechat"
+        original = payment(db).provider_trade_no
+    calls = []
+
+    class Stub:
+        def create_refund(self, *args):
+            calls.append("send")
+            raise payment_adapters.PaymentError("timeout")
+
+        def query_refund(self, rid):
+            calls.append("query")
+            return payment_adapters.RefundResult("wechat", rid, "once", "success", 1900, {})
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    assert approve(client, admin, number).status_code == 503
+    with factory.begin() as db:
+        payment(db).provider_trade_no = "replacement"
+    url = ADMIN + number + "/sync"
+    assert client.post(url, headers=admin).status_code == 409
+    unchanged(client, buyer)
+    assert calls == ["send"]
+    with factory.begin() as db:
+        payment(db).provider_trade_no = original
+    assert client.post(url, headers=admin).is_success
+    assert calls == ["send", "query"]
+
+
+def test_receipt_during_payment_replacement_retains_original(client, monkeypatch):
+    from app.models import CommercePaymentEvent
+
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        payment(db).provider = "wechat"
+        original = payment(db).provider_trade_no
+
+    class Stub:
+        def create_refund(self, *args):
+            with factory.begin() as db:
+                payment(db).provider_trade_no = "replacement"
+            return payment_adapters.RefundResult("wechat", number, "once", "success", 1900, {})
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    response = approve(client, admin, number)
+    assert response.json()["data"]["benefit_reconciliation_pending"]
+    unchanged(client, buyer)
+    url = ADMIN + number + "/sync"
+    assert client.post(url, headers=admin).status_code == 409
+    with factory.begin() as db:
+        event = db.query(CommercePaymentEvent).filter_by(provider="refund_difference").one()
+        assert event.payload["trade_no"] == original
+        payment(db).provider_trade_no = original
+    assert client.post(url, headers=admin).is_success
+    assert client.post(url, headers=admin).status_code == 409

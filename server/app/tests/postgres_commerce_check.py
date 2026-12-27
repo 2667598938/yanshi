@@ -547,3 +547,33 @@ def test_admin_rotation_rolls_back(postgres_client, monkeypatch, path):
     from app.tests import test_inflight_admin as cases
 
     cases.test_admin_rotation_rolls_back(postgres_client, monkeypatch, path)
+
+
+def test_historical_settlement_blocks_repeat_refund(postgres_client):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_historical_settlement_blocks_repeat_refund(postgres_client)
+
+
+def test_unverified_payment_is_not_refundable(postgres_client):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_unverified_payment_is_not_refundable(postgres_client)
+
+
+def test_pending_refund_pins_original_payment(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_pending_refund_pins_original_payment(postgres_client, monkeypatch)
+
+
+def test_receipt_during_payment_replacement_retains_original(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_receipt_during_payment_replacement_retains_original(postgres_client, monkeypatch)
+
+
+def test_other_actor_cannot_balance_wallet_history(postgres_client, monkeypatch):
+    from app.tests import test_refund_wallet as cases
+
+    cases.test_other_actor_cannot_balance_wallet_history(postgres_client, monkeypatch)

@@ -141,3 +141,24 @@ def test_expiry_respects_pending_refund(client, monkeypatch, status, expired):
         )
         assert db.query(AIWalletEvent).filter_by(kind="refund").count() == int(status == "success")
         assert ai_wallet.reconcile_buckets(db, uid, 0, 10)["items"][0]["consistent"]
+
+
+def test_other_actor_cannot_balance_wallet_history(client, monkeypatch):
+    uid, url, admin = processing(client, monkeypatch, ["success"])
+    with client.app.state.session_factory.begin() as db:
+        bucket = db.query(AIWalletBucket).filter_by(user_id=uid).one()
+        for kind, value in (("reserve", -10), ("release", 10)):
+            db.add(
+                AIWalletEvent(
+                    bucket_id=bucket.id,
+                    actor_id=1,
+                    kind=kind,
+                    available_delta=value,
+                    reserved_delta=-value,
+                )
+            )
+    result = client.post(url, headers=admin).json()["data"]
+    assert result["benefit_reconciliation_pending"]
+    with client.app.state.session_factory() as db:
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 0
+        assert db.query(AIWalletBucket).filter_by(user_id=uid).one().available == 100000
