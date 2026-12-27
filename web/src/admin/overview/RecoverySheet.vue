@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, reactive, ref } from 'vue'
+import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { adminApi } from './api'
 
 const props = defineProps({ member: { type: Object, required: true } })
@@ -19,53 +19,83 @@ const labels = {
 }
 let key = crypto.randomUUID()
 const token = ref('')
-let closed = false
+const channel = ref('')
+const guidance = {
+  verified_email: '已核实本人邮箱。请确认账号和申请原因后再发送。',
+  needs_review: '缺少可靠的邮箱绑定，请转人工核验身份。此处无法发送凭证或代设密码。',
+  original_provider: '请由本人通过原登录方式找回账号。此处无法重置密码。',
+  unavailable: '当前账号不可申请恢复，请核对账号状态。',
+}
+let generation = 0
 
 function prepareNext() {
   key = crypto.randomUUID()
   ticket.value = null
+  channel.value = ''
 }
 
 function release() {
   if (token.value) adminApi.recoveryLogout(token.value).catch(() => {})
   token.value = ''
+  channel.value = ''
 }
 
-onBeforeUnmount(() => {
-  closed = true
+function clearAccount() {
+  generation++
   release()
-})
+  prepareNext()
+  proof.subject = proof.password = proof.otp = ''
+  reason.value = 'user_request'
+  error.value = ''
+  busy.value = false
+}
+
+watch(() => props.member.id, clearAccount, { flush: 'sync' })
+onBeforeUnmount(clearAccount)
 
 async function run(action) {
   if (busy.value) return
+  const uid = props.member.id
+  const current = generation
   busy.value = true
   error.value = ''
   try {
     if (!token.value) {
       const result = await adminApi.recoveryLogin({ ...proof })
+      if (generation !== current) {
+        adminApi.recoveryLogout(result.token).catch(() => {})
+        return
+      }
       token.value = result.token
       proof.password = proof.otp = ''
-      if (closed) return release()
     }
+    if (action === 'check') {
+      const data = await adminApi.recoveryEligibility(uid, token.value)
+      if (generation === current) channel.value = data.channel || 'unavailable'
+      return
+    }
+    let data
     if (action === 'latest') {
-      const data = await adminApi.recoveryLatest(props.member.id, token.value)
-      if (data.status === 'none') error.value = '此账号没有由你创建的恢复工单'
-      else ticket.value = data
+      data = await adminApi.recoveryLatest(uid, token.value)
     } else if (action === 'create') {
-      ticket.value = await adminApi.recoveryCreate(
-        { user_id: props.member.id, reason: reason.value, key },
-        token.value,
-      )
+      if (channel.value !== 'verified_email') return
+      data = await adminApi.recoveryCreate({ user_id: uid, reason: reason.value, key }, token.value)
     } else {
       const request = action === 'revoke' ? adminApi.recoveryRevoke : adminApi.recoveryStatus
-      ticket.value = await request(ticket.value.id, token.value)
+      data = await request(ticket.value.id, token.value)
     }
+    if (generation !== current) return
+    if (data.status === 'none') error.value = '此账号没有由你创建的恢复工单'
+    else ticket.value = data
   } catch (e) {
+    if (generation !== current) return
     error.value = e.message
     if (e.status === 403) release()
   } finally {
-    proof.password = proof.otp = ''
-    busy.value = false
+    if (generation === current) {
+      proof.password = proof.otp = ''
+      busy.value = false
+    }
   }
 }
 </script>
@@ -73,7 +103,9 @@ async function run(action) {
 <template>
   <div class="sheet-title">协助恢复 · {{ member.nickname }}（账号 {{ member.id }}）</div>
   <p>仅向本人已验证的邮箱发送一次性凭证。本人完成重置后，旧会话将失效。</p>
-  <form @submit.prevent="run(ticket ? 'status' : 'create')">
+  <form
+    @submit.prevent="run(ticket ? 'status' : channel === 'verified_email' ? 'create' : 'check')"
+  >
     <label v-if="!ticket" class="sf">
       <span>申请原因</span>
       <select v-model="reason" :disabled="busy">
@@ -104,9 +136,10 @@ async function run(action) {
       <div>工单 {{ ticket.id }}</div>
       <div>有效期至 {{ new Date(ticket.expires_at).toLocaleString('zh-CN') }}</div>
     </div>
+    <p v-if="channel && !ticket" role="status">{{ guidance[channel] || guidance.unavailable }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <button class="btn btn-primary btn-block mt16" :disabled="busy" type="submit">
-      {{ ticket ? '刷新工单' : '验证并发送恢复凭证' }}
+      {{ ticket ? '刷新工单' : channel === 'verified_email' ? '确认发送恢复凭证' : '核对恢复方式' }}
     </button>
     <button
       v-if="!ticket"

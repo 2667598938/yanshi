@@ -442,3 +442,27 @@ def test_future_rows_in_review_queue(postgres_client, monkeypatch):
     test_due_queue.test_queue_excludes_future_numeric_rows_before_decoding(
         postgres_client, monkeypatch
     )
+
+
+def test_missing_proof_never_sends_login_or_reset(postgres_client, monkeypatch):
+    from app.tests import test_email_binding as cases
+
+    cases.test_missing_proof_never_sends_login_or_reset(postgres_client, monkeypatch)
+
+
+def test_codes_do_not_follow_replaced_binding(postgres_client):
+    from app.tests import test_email_binding as cases
+
+    cases.test_codes_do_not_follow_replaced_binding(postgres_client)
+
+
+def test_owner_logout_before_send_cancels_queued_ticket(postgres_client, monkeypatch):
+    from app.tests import test_email_binding as cases
+
+    cases.test_owner_logout_before_send_cancels_queued_ticket(postgres_client, monkeypatch)
+
+
+def test_provider_only_cannot_receive_owner_ticket(postgres_client):
+    from app.tests import test_email_binding as cases
+
+    cases.test_provider_only_cannot_receive_owner_ticket(postgres_client)

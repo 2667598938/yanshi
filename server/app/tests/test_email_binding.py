@@ -1,0 +1,89 @@
+"""历史地址、已验证注册和在途撤销必须分别处理。"""
+
+from sqlalchemy import delete
+
+from app.infra.services.transient import digest
+from app.models import TransientState, User
+from app.models.account import RegistrationProof
+from app.modules.account.routes import auth, recovery
+from app.tests.test_identity_consent import EMAIL, REGISTER, code_for, pending
+from app.tests.test_owner_recovery import REQUESTS, RESET, setup
+
+CODE = "/api/v1/auth/email-code"
+LOGIN = "/api/v1/auth/email-login"
+
+
+def clear_limit(client):
+    client.app.state.transient.consume("email-minute:" + digest(EMAIL))
+
+
+def test_missing_proof_never_sends_login_or_reset(client, monkeypatch):
+    member, owner, body = setup(client)
+    uid = body["user_id"]
+    with client.app.state.session_factory() as db:
+        db.execute(delete(RegistrationProof).where(RegistrationProof.user_id == uid))
+        db.commit()
+    mails = []
+    monkeypatch.setattr(auth, "deliver", lambda *args: mails.append(args))
+    for scene in ("login", "reset"):
+        clear_limit(client)
+        result = client.post(CODE, json={"email": EMAIL, "scene": scene})
+        assert result.json()["data"] == {"sent": True}
+    assert not mails
+    path = f"{REQUESTS}/eligibility/{uid}"
+    assert client.get(path, headers=member).status_code == 403
+    response = client.get(path, headers=owner)
+    assert response.json()["data"] == {"channel": "needs_review"}
+    assert response.headers["cache-control"] == "no-store"
+    assert client.post(REQUESTS, headers=owner, json=body).status_code == 403
+
+
+def test_codes_do_not_follow_replaced_binding(client):
+    uid = client.post(REGISTER, json=pending(client)).json()["data"]["user_id"]
+    clear_limit(client)
+    login = code_for(client, "login")
+    clear_limit(client)
+    reset = code_for(client, "reset")
+    with client.app.state.session_factory() as db:
+        db.query(RegistrationProof).filter_by(user_id=uid).one().intent_hash = digest("replacement")
+        db.commit()
+    response = client.post(LOGIN, json={"email": EMAIL, "accepted_terms": True, "code": login})
+    assert response.status_code == 400 and "set-cookie" not in response.headers
+    assert (
+        client.post(
+            RESET, json={"email": EMAIL, "password": "NewSecret2028", "code": reset}
+        ).status_code
+        == 400
+    )
+
+
+def test_owner_logout_before_send_cancels_queued_ticket(client, monkeypatch):
+    _, owner, body = setup(client)
+    event = recovery.event
+
+    def logout(db, request, ticket):
+        event(db, request, ticket)
+        if ticket.status == "queued":
+            db.execute(
+                delete(TransientState).where(
+                    TransientState.state_key == recovery.session_key(request)
+                )
+            )
+
+    sent = []
+    monkeypatch.setattr(recovery, "event", logout)
+    monkeypatch.setattr(recovery, "deliver", lambda *args: sent.append(args))
+    result = client.post(REQUESTS, headers=owner, json=body)
+    assert not sent
+    assert result.json()["data"]["status"] == "revoked"
+
+
+def test_provider_only_cannot_receive_owner_ticket(client):
+    _, owner, body = setup(client)
+    uid = body["user_id"]
+    with client.app.state.session_factory() as db:
+        db.get(User, uid).password_hash = "!"
+        db.commit()
+    assert client.post(REQUESTS, headers=owner, json=body).status_code == 403
+    result = client.get(f"{REQUESTS}/eligibility/{uid}", headers=owner)
+    assert result.json()["data"] == {"channel": "original_provider"}

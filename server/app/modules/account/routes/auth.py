@@ -24,6 +24,7 @@ from app.modules.account.schemas.account import (
     ResetVerifyInput,
     TokenInput,
 )
+from app.modules.account.services.email_identity import binding
 from app.modules.account.services.profile import profile_write
 from app.modules.account.services.security import (
     REFRESH_COOKIE,
@@ -77,20 +78,15 @@ def email_code(body: EmailCodeInput, request: Request):
     store.limit("email-day:" + digest(email), 10, 86400)
     store.limit("email-ip:" + request.client.host, 20, 3600)
 
-    # 注册邮箱的归属判断发生在验证码校验之后。
-    if body.scene == "reset":
-        with request.app.state.session_factory() as db:
-            subject = db.scalar(select(User).where(User.email == email, User.status != "deleted"))
-        # 不公开注册类型。仅第三方身份的账号没有可重置的本地密码。
-        if not subject or subject.password_hash == "!":
-            return ok({"sent": True})
-
+    # 对外保留相同回执。注册仍在验码后核对占用情况。
     value = f"{secrets.randbelow(1000000):06}"
-    value_hash = (
-        digest(f"{subject.id}:{subject.token_version}:{value}")
-        if body.scene == "reset"
-        else digest(value)
-    )
+    value_hash = digest(value)
+    if body.scene in ("login", "reset"):
+        with request.app.state.session_factory() as db:
+            _, stamp = binding(db, settings, email, body.scene)
+        if not stamp:
+            return ok({"sent": True})
+        value_hash = digest(f"{stamp}:{value}")
     store.set(f"{body.scene}-code:" + digest(email), value_hash, CODE_TTL)
     title = {
         "register": "注册验证码",
@@ -248,6 +244,21 @@ def registration_receipt(proof):
 # ----------------------------- 验证码登录 / 首次验证 -----------------------------
 
 
+def consume_bound_code(db, request, body, scene, invalid):
+    # 验码存储使用独立事务，先消费，再在账号锁内重新核对来源直至签发或改密。
+    settings = request.app.state.settings
+    _, stamp = binding(db, settings, body.email, scene)
+    if not stamp or not verify_code(
+        request.app.state.transient, f"{scene}-code:" + digest(body.email), f"{stamp}:{body.code}"
+    ):
+        raise invalid
+    begin_development_transaction(db)
+    user, current = binding(db, settings, body.email, scene, lock=True)
+    if stamp != current:
+        raise invalid
+    return user
+
+
 @router.post("/auth/email-login")
 def email_login(body: EmailLoginInput, request: Request, response: Response, db=Depends(get_db)):
     if request.app.state.settings.auth_password_only:
@@ -257,12 +268,9 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
     store.limit("email-login:" + digest(body.email), 10, 900)
     ensure_email_domain(request, body.email)
 
-    if not verify_code(store, "login-code:" + digest(body.email), body.code):
-        raise ApiError(400, 40001, "验证码错误或过期")
-
+    user = consume_bound_code(db, request, body, "login", ApiError(400, 40001, "验证码错误或过期"))
     now = clock(request)
     ua = request.headers.get("user-agent", "")
-    user = db.scalar(select(User).where(User.email == body.email, User.status != "deleted"))
     if user is None:
         if not config_get(db, "registration_open", False):
             raise ApiError(403, 40301, "注册已关闭，请联系管理员创建账号")
@@ -274,19 +282,6 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
         return ok(
             {"registration_required": True, "intent": token, "legal_version": proof.legal_version}
         )
-    if user.status in ("banned", "deleted"):
-        db.add(
-            LoginLog(
-                user_id=user.id,
-                email=body.email,
-                result="banned",
-                ip=request.client.host,
-                user_agent=ua,
-            )
-        )
-        db.commit()
-        raise ApiError(403, 40302, "账号不可用", user.status_reason or "请联系管理员")
-
     user.last_login_at = now
     db.add(
         LoginLog(
@@ -304,7 +299,6 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
         user_id=user.id,
         detail="login",
     )
-    db.commit()
     result = issue_session(request, db, user, response, now, remember=body.remember)
     db.commit()
     return ok({**result, "registered": False})
@@ -560,33 +554,15 @@ def reset_password(
     invalid = ApiError(400, 40001, "验证码或恢复凭证错误或过期")
     if assisted:
         store.limit("recovery-ip:" + request.client.host, 30, 900)
-    else:
-        # 校验时绑定发码时的账号和凭据版本，防止重置成功后仍可使用旧验证码。
-        subject = db.scalar(select(User).where(User.email == body.email, User.status != "deleted"))
-        if not subject:
+        begin_development_transaction(db)
+        user = db.scalar(
+            select(User).where(User.email == body.email, User.status != "deleted").with_for_update()
+        )
+        if not user:
             raise invalid
-        version = (subject.id, subject.token_version)
-        if not verify_code(
-            store,
-            "reset-code:" + digest(body.email),
-            f"{subject.id}:{subject.token_version}:{body.code}",
-        ):
-            raise invalid
-    begin_development_transaction(db)
-    user = db.scalar(
-        select(User)
-        .where(User.email == body.email, User.status != "deleted")
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if (
-        not user
-        or user.password_hash == "!"
-        or (not assisted and (user.id, user.token_version) != version)
-    ):
-        raise invalid
-    if assisted:
         recovery.consume(db, request, user, body.code)
+    else:
+        user = consume_bound_code(db, request, body, "reset", invalid)
     recovery.invalidate(db, request, user.id)
     user.password_hash = hash_password(body.password)
     user.token_version += 1

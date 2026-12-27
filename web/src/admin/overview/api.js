@@ -19,6 +19,8 @@ export const adminApi = {
   recoveryLogin: (body) => http.post('/owner/recovery-session', body, { auth: false }),
   recoveryLogout: (recoveryToken) =>
     http.del('/owner/recovery-session', { auth: false, recoveryToken }),
+  recoveryEligibility: (uid, recoveryToken) =>
+    http.get('/owner/recovery-requests/eligibility/' + uid, { auth: false, recoveryToken }),
   recoveryCreate: (body, recoveryToken) =>
     http.post('/owner/recovery-requests', body, { auth: false, recoveryToken }),
   recoveryLatest: (uid, recoveryToken) =>

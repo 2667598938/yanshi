@@ -200,6 +200,31 @@ def invalidate(db, request, uid):
         event(db, request, ticket)
 
 
+def channel(user, proof):
+    if not user or user.role != "member" or user.status != "active":
+        return "unavailable"
+    if user.password_hash == "!" or not user.contact_email:
+        return "original_provider"
+    return "verified_email" if proof else "needs_review"
+
+
+@router.get("/recovery-requests/eligibility/{uid}")
+def eligibility(uid: int, response: Response, owner=Depends(require_owner), db=Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    user = db.get(User, uid)
+    return ok({"channel": channel(user, verified_email(db, user) if user else None)})
+
+
+def may_dispatch(db, request, ticket, user):
+    state = request.app.state
+    if not privileged_policy.current(state, db) or not _same_identity(db, ticket, user):
+        return False
+    try:
+        return state.transient.read_locked(db, session_key(request)) == scope(state.settings)
+    except ApiError:
+        return False
+
+
 @router.post("/recovery-requests")
 def create(
     body: CreateRecovery, request: Request, owner=Depends(require_owner), db=Depends(get_db)
@@ -209,7 +234,7 @@ def create(
     begin_development_transaction(db)
     user = db.get(User, body.user_id, with_for_update=True)
     proof = verified_email(db, user) if user else None
-    if not user or user.role != "member" or user.status != "active" or not proof:
+    if channel(user, proof) != "verified_email":
         raise ApiError(403, 40301, "该账号无可用的已验证恢复渠道，请转人工核验")
     operation = digest(owner + ":" + body.key)
     now = clock(request)
@@ -251,10 +276,26 @@ def create(
         db.rollback()
         raise ApiError(409, 40901, "工单标识冲突，请核对工单记录") from None
 
+    # 入队提交和实际投递之间可能发生退出、撤销、换绑或超时。
+    begin_development_transaction(db)
+    db.refresh(user, with_for_update=True)
+    db.refresh(ticket, with_for_update=True)
+    if ticket.status != "queued":
+        return receipt(ticket, clock(request))
+    if not may_dispatch(db, request, ticket, user) or ticket.created_at + DELIVERY_LIMIT <= clock(
+        request
+    ):
+        ticket.status = "revoked"
+        event(db, request, ticket)
+        db.commit()
+        return receipt(ticket, clock(request))
+    address = user.email
+    db.commit()
+
     try:
         deliver(
             request.app.state.settings.model_copy(update={"mail_console": False}),
-            user.email,
+            address,
             "研时 · 本人恢复密码",
             f"请在找回密码页粘贴恢复凭证，15 分钟内有效。请勿转发给任何人。\n{value}",
         )
@@ -266,9 +307,7 @@ def create(
     db.refresh(user, with_for_update=True)
     db.refresh(ticket, with_for_update=True)
     if ticket.status == "queued":
-        if not privileged_policy.current(request.app.state, db) or not _same_identity(
-            db, ticket, user
-        ):
+        if not may_dispatch(db, request, ticket, user):
             result = "revoked"
         elif ticket.created_at + DELIVERY_LIMIT <= clock(request):
             result = "failed"
@@ -345,8 +384,7 @@ def _same_identity(db, ticket, user):
         ticket.user_id == user.id
         and ticket.version == user.token_version
         and ticket.email_hash == verified_email(db, user)
-        and user.status == "active"
-        and user.role == "member"
+        and channel(user, ticket.email_hash) == "verified_email"
     )
 
 

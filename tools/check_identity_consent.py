@@ -118,7 +118,10 @@ def main():
         owner.get_by_label("动态口令").fill(
             TOTP(seed, 6, SHA1(), 30).generate(int(time.time())).decode()
         )
-        owner.get_by_text("验证并发送恢复凭证", exact=True).click()
+        owner.get_by_text("核对恢复方式", exact=True).click()
+        expect(owner.get_by_text("已核实本人邮箱。", exact=False)).to_be_visible()
+        assert not any("恢复凭证" in path.read_text() for path in state["mail"].glob("*.txt"))
+        owner.get_by_text("确认发送恢复凭证", exact=True).click()
         expect(owner.get_by_text("已发送，等待本人完成", exact=True)).to_be_visible()
         capture(owner, "waiting.png")
         mail = next(
