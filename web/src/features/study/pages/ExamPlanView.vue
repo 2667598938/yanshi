@@ -102,9 +102,30 @@ const preview = ref(null)
 const chosen = computed(
   () => preview.value?.days.flatMap((d) => d.items.filter((t) => t.include)) || [],
 )
+const explanations = {
+  existing_task: '当天已有同科任务',
+  original_slot: '保留原排期，不重复添加',
+  insufficient_time: '剩余时间不足 5 分钟',
+  daily_limit: '当天已排满 3 项',
+}
+const coverage = computed(() => {
+  if (!preview.value) return []
+  return analysis.value.map(({ id, name }) => {
+    const days = preview.value.days.map((day) => {
+      const entry = day.coverage.find((row) => row.id === id)
+      return { date: day.date, ...entry }
+    })
+    return {
+      id, name, days,
+      suggested: days.reduce((sum, row) => sum + row.minutes, 0),
+      selected: chosen.value.filter((item) => item.subjectId === id)
+        .reduce((sum, item) => sum + item.estimatedMin, 0),
+    }
+  })
+})
 const totalMinutes = computed(() => chosen.value.reduce((sum, t) => sum + t.estimatedMin, 0))
 watch(
-  [rows, major, budget, examDate, () => clock.today, papers],
+  [rows, major, budget, examDate, () => clock.today, papers, () => settings.value.focusMin, () => subjects.active.map((s) => [s.id, s.name])],
   () => {
     preview.value = null
     message.value = ''
@@ -307,6 +328,13 @@ async function apply() {
             {{ preview ? '重新预览' : '预览分科任务' }}
           </button>
           <template v-if="preview">
+            <details v-for="row in coverage" :key="row.id" class="subject-coverage">
+              <summary>{{ row.name }} · 建议 {{ row.suggested }} 分钟，已选 {{ row.selected }} 分钟</summary>
+              <p v-for="day in row.days" :key="day.date">
+                {{ mdWeekLabel(day.date) }} ·
+                {{ day.minutes ? '建议 ' + day.minutes + ' 分钟' : explanations[day.reason] }}
+              </p>
+            </details>
             <article v-for="day in preview.days" :key="day.date">
               <div class="between">
                 <strong>{{ mdWeekLabel(day.date) }}</strong><span>可用 {{ day.free }} 分钟</span>

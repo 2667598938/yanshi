@@ -85,7 +85,15 @@ export function assessSubjects(targets, active, mistakes, papers, now) {
         : null
     const gap = latest ? Math.max(0, target.target - latest.score) : null
     const weight = 1 + Math.min(2, due * 0.5 + failed * 0.5) + (3 * (gap || 0)) / target.total
-    const topic = chapters[0]?.name || latest?.weak_point || ''
+    const weak = latest?.weak_point?.trim() || ''
+    const recorded = Date.parse(latest?.created_at)
+    const resolved = weak && mistakes.some((item) => {
+      if (!item.mastered || item.subjectId !== subject.id || item.chapter?.trim() !== weak)
+        return false
+      const at = item.history?.at(-1)?.at || item.updatedAt
+      return Number.isInteger(at) && at > 0 && recorded <= at
+    })
+    const topic = chapters[0]?.name || (resolved ? '' : weak)
     return [{ ...target, name: subject.name, due, failed, latest, gap, weight, topic }]
   })
 }
@@ -168,6 +176,18 @@ export function weeklyPlan({
       used.set(s.id, used.get(s.id) + minutes)
       free -= minutes
     }
+    // Match the server's coverage reasons without changing which items are scheduled.
+    day.coverage = subjects.map(({ id }) => {
+      const item = day.items.find((row) => row.subjectId === id)
+      let reason
+      if (item) reason = 'suggested'
+      else if (booked.some((row) => row.subjectId === id)) reason = 'existing_task'
+      else if (tasks.some((row) =>
+        row.weeklyPractice && row.originalScheduledDay === date && row.subjectId === id
+      )) reason = 'original_slot'
+      else reason = free < 5 ? 'insufficient_time' : 'daily_limit'
+      return { id, reason, minutes: item?.estimatedMin || 0 }
+    })
   }
   return days
 }

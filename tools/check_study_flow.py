@@ -50,6 +50,8 @@ def check_flow(browser, origin, destination):
             page.set_viewport_size({"width": width, "height": 860})
             page.evaluate("document.fonts.ready")
             page.evaluate("window.scrollTo(0,0)")
+            if name == "coverage":
+                loc(".subject-coverage").first.evaluate("el => el.scrollIntoView({block: 'center'})")
             page.wait_for_timeout(150)
             dimensions = page.evaluate("""() => {
               const box = s => document.querySelector(s)?.getBoundingClientRect()
@@ -135,6 +137,11 @@ def check_flow(browser, origin, destination):
         capture("plan")
         button("预览分科任务").click()
         expect(loc(".proposal").first).to_be_visible()
+        expect(loc(".subject-coverage")).to_have_count(2)
+        expect(loc(".subject-coverage").first).to_contain_text("数学 · 建议")
+        loc(".subject-coverage summary").first.click()
+        expect(loc(".subject-coverage").first.locator("p")).to_have_count(7)
+        capture("coverage")
         items = loc(".proposal input")
         count = items.count()
         assert 12 <= count <= 14, count

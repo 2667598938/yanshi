@@ -144,6 +144,7 @@ it('预览不写入，选中项与同步草稿原子保存，另一个标签的�
   await button('预览分科任务').trigger('click')
   expect(await db.tasks.count()).toBe(0)
   const choices = wrapper.findAll('.proposal input')
+  expect(wrapper.findAll('.subject-coverage')).toHaveLength(2)
   const count = choices.length - 1
   expect(count).toBeGreaterThan(0)
   await choices[0].setValue(false)
@@ -182,4 +183,30 @@ it('切换目标院校后核对旧分数，保存的零预算不回填为每日�
   await button('预览分科任务').trigger('click')
   expect(wrapper.get('[role=alert]').text()).toContain('可用的学习时间')
   expect(await db.tasks.count()).toBe(0)
+})
+
+it('同科同章掌握后不再推荐旧失分，后续新失分重新纳入', () => {
+  const time = Date.parse('2026-12-01T12:00:00Z')
+  const known = [{ subjectId: 'm', chapter: '极限', mastered: 1, history: [{ at: time }] }]
+  const paper = { ...papers[1], weak_point: '极限' }
+  const topic = (ms) => assessSubjects(
+    targets, active, known, [{ ...paper, created_at: new Date(ms).toISOString() }], time + 100,
+  )[0].topic
+  expect(topic(time)).toBe('')
+  expect(topic(time + 1)).toBe('极限')
+})
+
+it('周计划逐科解释已有任务、原排期、剩余时间与每日三项上限', () => {
+  const extra = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, weight: 1 }))
+  const rows = [
+    { subjectId: 'm', dueDate: options.today, done: true },
+    { subjectId: 'e', originalScheduledDay: options.today, weeklyPractice: true },
+  ]
+  const first = (budget) => weeklyPlan({
+    ...options, budget, subjects: [...subjects, ...extra], tasks: rows,
+  })[0]
+  expect(first(120).coverage.map((s) => s.reason)).toEqual([
+    'existing_task', 'original_slot', 'suggested', 'suggested', 'suggested', 'daily_limit',
+  ])
+  expect(first(5).coverage.at(-1).reason).toBe('insufficient_time')
 })
