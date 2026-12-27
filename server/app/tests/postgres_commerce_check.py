@@ -650,3 +650,10 @@ def test_ai_rotation_rolls_back(postgres_client, monkeypatch, path):
     from app.tests import test_inflight_admin as cases
 
     cases.test_ai_rotation_rolls_back(postgres_client, monkeypatch, path)
+
+
+@pytest.mark.parametrize("fault", ["missing", "duplicate", "reserved", "snapshot"])
+def test_grant_retry_requires_consistent_original_entry(postgres_client, fault):
+    from app.tests import test_wallet_source as cases
+
+    cases.test_grant_retry_requires_consistent_original_entry(postgres_client, fault)

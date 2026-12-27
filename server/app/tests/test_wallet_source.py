@@ -112,3 +112,50 @@ def test_payment_reconciles_only_own_bucket(client, manual, issue):
         if not manual and issue == "ledger":
             assert db.query(CommerceRefund).one().status == "requested"
             assert not db.query(CommerceLedger).filter_by(direction="debit").count()
+
+
+@pytest.mark.parametrize("fault", ["missing", "duplicate", "reserved", "snapshot"])
+def test_grant_retry_requires_consistent_original_entry(client, fault):
+    admin = headers(client)
+    state = client.app.state
+    state.settings.ai_isolated_wallet_enabled = True
+    body = dict(
+        grant_key="retry:original",
+        user_id=1,
+        units=100,
+        expires_at=(utcnow() + timedelta(days=1)).isoformat() + "Z",
+    )
+    reply = client.post(GRANTS, headers=admin, json=body)
+    assert reply.is_success
+    bucket_id = reply.json()["data"]["bucket_id"]
+    with state.session_factory.begin() as db:
+        entry = db.query(AIWalletEvent).filter_by(bucket_id=bucket_id).one()
+        bucket = db.get(AIWalletBucket, bucket_id)
+        if fault == "missing":
+            db.delete(entry)
+        elif fault == "duplicate":
+            db.add(
+                AIWalletEvent(
+                    bucket_id=bucket_id,
+                    actor_id=1,
+                    kind="grant",
+                    available_delta=100,
+                    reserved_delta=0,
+                )
+            )
+            bucket.available += 100
+        elif fault == "reserved":
+            entry.reserved_delta = bucket.reserved = 1
+        else:
+            bucket.available += 1
+
+    def snapshot():
+        with state.session_factory() as db:
+            bucket = db.get(AIWalletBucket, bucket_id)
+            return bucket.available, bucket.reserved, db.query(AIWalletEvent).count()
+
+    before = snapshot()
+    assert client.post(GRANTS, headers=admin, json=body).status_code == 409
+    assert snapshot() == before
+    check = client.get("/api/v1/admin/ai/wallet/reconciliation?user_id=1", headers=admin)
+    assert check.json()["data"]["items"][0]["consistent"] is False

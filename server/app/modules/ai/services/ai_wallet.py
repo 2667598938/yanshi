@@ -74,14 +74,13 @@ def stage_grant(db, user_id, admin_id, key, units, expires_at, *, scope="general
         )
     )
     if bucket is not None:
-        entry = db.scalar(
-            select(AIWalletEvent).where(
-                AIWalletEvent.bucket_id == bucket.id,
-                AIWalletEvent.kind == "grant",
-            )
-        )
+        totals = db.execute(
+            select(*_ledger_columns()).where(AIWalletEvent.bucket_id == bucket.id)
+        ).one()
+        if not _consistent(bucket, totals):
+            raise ApiError(409, 40922, "原赠额或余额流水不一致，请先核对")
         if (
-            entry.available_delta != units
+            totals.granted != units
             or bucket.expires_at != expires_at
             or bucket.scope != scope
         ):
@@ -163,6 +162,30 @@ def _reserve(db, user_id, run_id, maximum, at):
     return allocation
 
 
+def _ledger_columns():
+    event = AIWalletEvent
+    grant = event.kind == "grant"
+    original = (
+        grant & (event.available_delta > 0) & (event.reserved_delta == 0) & event.run_id.is_(None)
+    )
+    return (
+        func.count(case((grant, 1))).label("grant_count"),
+        func.max(case((original, event.available_delta))).label("granted"),
+        func.coalesce(func.sum(event.available_delta), 0).label("ledger_available"),
+        func.coalesce(func.sum(event.reserved_delta), 0).label("ledger_reserved"),
+    )
+
+
+def _consistent(bucket, totals):
+    # 余额相等也不能替代唯一、可归属的原始发放流水。缺证不补造，不重新发放。
+    return (
+        totals.grant_count == 1
+        and totals.granted is not None
+        and bucket.available == totals.ledger_available
+        and bucket.reserved == totals.ledger_reserved
+    )
+
+
 def reconcile_buckets(db, user_id, after_id, limit):
     # Read snapshots and event totals in one statement so concurrent settlement cannot cause false drift.
     page = (
@@ -186,9 +209,7 @@ def reconcile_buckets(db, user_id, after_id, limit):
             page.c.scope,
             page.c.available,
             page.c.reserved,
-            func.count(AIWalletEvent.id).label("event_count"),
-            func.coalesce(func.sum(AIWalletEvent.available_delta), 0).label("ledger_available"),
-            func.coalesce(func.sum(AIWalletEvent.reserved_delta), 0).label("ledger_reserved"),
+            *_ledger_columns(),
         )
         .outerjoin(AIWalletEvent, AIWalletEvent.bucket_id == page.c.id)
         .group_by(
@@ -207,11 +228,7 @@ def reconcile_buckets(db, user_id, after_id, limit):
             "reserved": row.reserved,
             "ledger_available": int(row.ledger_available),
             "ledger_reserved": int(row.ledger_reserved),
-            "consistent": bool(
-                row.event_count
-                and row.available == row.ledger_available
-                and row.reserved == row.ledger_reserved
-            ),
+            "consistent": _consistent(row, row),
         }
         for row in rows[:limit]
     ]
