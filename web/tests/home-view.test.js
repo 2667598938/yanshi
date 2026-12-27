@@ -84,3 +84,9 @@ it('账号日期未知时只显示设置入口，输入框不会预填默认日�
   await wrapper.get('.exam-edit-btn').trigger('click')
   expect(wrapper.get('.exam-date-input').element.value).toBe('')
 })
+
+it('T76 首页单独展示本人全局寄语', async () => {
+  mocks.user.custom_motto = '把每次复习都写进计划'
+  await render()
+  expect(wrapper.text()).toContain(mocks.user.custom_motto)
+})

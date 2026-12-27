@@ -6,7 +6,7 @@ import BlobImage from '../../../shared/ui/BlobImage.vue'
 import MistakeImageCapture from '../components/MistakeImageCapture.vue'
 import { useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
-import { errorTypeApi } from '../../../api'
+import { loadTypes } from '../utils/errorTypeCache'
 import { MISTAKE_REASONS, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
 import { todayKey, mdWeekLabel } from '../../../shared/utils/date'
 import { useToast } from '../../../shared/composables/useToast'
@@ -41,6 +41,7 @@ const fDate = ref(todayKey())
 const sessionId = ref(null)
 const tagInput = ref('')
 const customReasons = ref([])
+const cachedReasons = ref(false)
 const saving = ref(false)
 const committed = ref(false)
 
@@ -64,7 +65,8 @@ const dateLabel = computed(() => {
 
 onMounted(async () => {
   try {
-    const data = await errorTypeApi.list()
+    const data = await loadTypes()
+    cachedReasons.value = !!data.cached
     customReasons.value = data.custom || []
   } catch {
     customReasons.value = []
@@ -264,6 +266,7 @@ async function save() {
 
       <div class="f-label">错误原因</div>
       <div class="pill-row">
+        <small v-if="cachedReasons">当前使用上次同步的错因</small>
         <button
           v-for="r in reasonOptions"
           :key="r.value"

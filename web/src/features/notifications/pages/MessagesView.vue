@@ -30,6 +30,13 @@ const detail = ref(null)
 const PAGE_SIZE = 50
 let refreshPending = false
 let active = true
+const listError = ref('')
+let retryTimer = null
+let failures = 0
+function cancelRetry() {
+  clearTimeout(retryTimer)
+  retryTimer = null
+}
 const loadedUnread = computed(() => rows.value.filter((m) => !m.is_read).length)
 const unreadHint = computed(() => notifications.unread > loadedUnread.value)
 
@@ -47,9 +54,13 @@ function fmtTime(v) {
 async function refreshWhenIdle() {
   if (!active || !refreshPending || detail.value || loadingMore.value || refreshing.value) return
   refreshPending = false
+  cancelRetry()
   refreshing.value = true
   try {
     const next = await messageApi.list(PAGE_SIZE)
+    if (!active) return
+    failures = 0
+    listError.value = ''
     const readIds = new Set(rows.value.filter((row) => row.is_read).map((row) => row.id))
     for (const row of next) {
       if (readIds.has(row.id)) row.is_read = true
@@ -57,7 +68,11 @@ async function refreshWhenIdle() {
     rows.value = next
     hasMore.value = next.length === PAGE_SIZE
   } catch (e) {
-    toast(e.message)
+    if (!active) return
+    listError.value = e.message || '消息加载失败'
+    if ((!e.status || e.status >= 500 || e.status === 408) && failures < 4) {
+      retryTimer = setTimeout(requestRefresh, 2000 * 2 ** failures++)
+    }
   } finally {
     loading.value = false
     refreshing.value = false
@@ -122,9 +137,14 @@ function goLink() {
   router.push(link)
 }
 
-onMounted(requestRefresh)
+onMounted(() => {
+  requestRefresh()
+  window.addEventListener('online', requestRefresh)
+})
 onBeforeUnmount(() => {
   active = false
+  cancelRetry()
+  window.removeEventListener('online', requestRefresh)
 })
 watch(() => live.messagesSeq, requestRefresh)
 watch(detail, refreshWhenIdle)
@@ -146,8 +166,12 @@ watch(detail, refreshWhenIdle)
           unreadHint ? '，其中包含尚未加载的更早消息' : ''
         }}。“全部已读”会标记账号内全部消息（含未加载）。
       </p>
+      <div v-if="listError" role="status">
+        {{ listError }}
+        <button class="btn btn-outline" :disabled="refreshing" @click="requestRefresh">重新加载消息</button>
+      </div>
       <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!rows.length" class="empty">还没有消息</div>
+      <div v-else-if="!rows.length && !listError" class="empty">还没有消息</div>
       <div v-else class="card list">
         <div v-for="m in rows" :key="m.id" class="msg-row" :class="{ 'ub-unread': !m.is_read }" role="button" tabindex="0" :aria-label="`${m.is_read ? '已读' : '未读'}：${m.title}`" @keydown.enter.self.prevent="open(m)" @keydown.space.self.prevent="open(m)" @click="open(m)">
           <span class="msg-ic" :class="KIND[m.kind]?.cls">

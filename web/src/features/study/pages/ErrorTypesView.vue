@@ -3,12 +3,16 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Plus, Pencil, Trash2, Check, X } from 'lucide-vue-next'
 import { errorTypeApi } from '../../../api'
+import { localAccountScope } from '../../../platform/db'
+import { loadTypes, saveTypes } from '../utils/errorTypeCache'
 import { useToast } from '../../../shared/composables/useToast'
 import { askConfirm } from '../../../shared/composables/useConfirm'
 
 const router = useRouter()
 const { toast } = useToast()
 
+const scope = localAccountScope()
+const cached = ref(false)
 const presets = ref([])
 const custom = ref([])
 const newName = ref('')
@@ -19,7 +23,8 @@ const saving = ref(false)
 
 async function load() {
   try {
-    const data = await errorTypeApi.list()
+    const data = await loadTypes()
+    cached.value = !!data.cached
     presets.value = data.presets || []
     custom.value = data.custom || []
   } catch (e) {
@@ -35,7 +40,9 @@ async function add() {
   saving.value = true
   try {
     const row = await errorTypeApi.create(name)
+    scope.assertCurrent()
     custom.value.push(row)
+    await saveTypes(scope, presets.value, custom.value)
     newName.value = ''
     toast('已添加')
   } catch (e) {
@@ -55,7 +62,9 @@ async function saveEdit(row) {
   if (!name) return toast('名称不能为空')
   try {
     const next = await errorTypeApi.rename(row.id, name)
+    scope.assertCurrent()
     Object.assign(row, next)
+    await saveTypes(scope, presets.value, custom.value)
     editingId.value = null
     toast('已重命名')
   } catch (e) {
@@ -67,7 +76,9 @@ async function remove(row) {
   if (!(await askConfirm(`删除错误类型「${row.name}」？历史错题仍保留原名称。`))) return
   try {
     await errorTypeApi.remove(row.id)
+    scope.assertCurrent()
     custom.value = custom.value.filter((x) => x.id !== row.id)
+    await saveTypes(scope, presets.value, custom.value)
     toast('已删除')
   } catch (e) {
     toast(e.message)
@@ -85,6 +96,7 @@ onMounted(load)
     </div>
 
     <div class="page">
+      <p v-if="cached" role="status">当前显示上次同步的类型，新增、改名和删除需要联网。</p>
       <div class="card">
         <div class="card-title">新增自定义类型</div>
         <div class="add-row">

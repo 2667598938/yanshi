@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { fmtDateTime } from '../../shared/utils/time'
 import { ArrowLeft, ImagePlus, Pencil, Plus, Power, Trash2 } from 'lucide-vue-next'
 import { adminCommerceApi, attachmentApi } from '../../api'
 import BlobImage from '../../shared/ui/BlobImage.vue'
@@ -61,7 +62,17 @@ const form = ref(blank())
 const isEditing = computed(() => Boolean(editing.value))
 
 function toLocal(value) {
-  return value ? String(value).slice(0, 16) : ''
+  return fmtDateTime(value).replace(' ', 'T')
+}
+
+function asInstant(field) {
+  const value = form.value[field]
+  if (!value) return null
+  const original = contacts.value.find((item) => item.id === editing.value)?.[field]
+  if (original && toLocal(original) === value) return original
+  const date = new Date(value)
+  if (toLocal(date) !== value) throw new Error('本地时间无效，请重新选择')
+  return date.toISOString()
 }
 
 function openCreate() {
@@ -106,14 +117,14 @@ async function save() {
     return
   }
   saving.value = true
-  const body = {
-    ...form.value,
-    sort_order: Number(form.value.sort_order || 0),
-    starts_at: form.value.starts_at ? new Date(form.value.starts_at).toISOString() : null,
-    ends_at: form.value.ends_at ? new Date(form.value.ends_at).toISOString() : null,
-  }
-  if (!body.placements?.length) body.placements = ['all']
   try {
+    const body = {
+      ...form.value,
+      sort_order: Number(form.value.sort_order || 0),
+      starts_at: asInstant('starts_at'),
+      ends_at: asInstant('ends_at'),
+    }
+    if (!body.placements?.length) body.placements = ['all']
     if (isEditing.value) {
       await adminCommerceApi.updateContact(editing.value, body)
     } else {

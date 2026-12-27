@@ -426,7 +426,7 @@ async function finish() {
           </svg>
           <div class="lead-copy">
             <span class="lead-label"><Target :size="16"/>{{ timer.current ? '正在进行' : nextTask ? '下一项任务' : '今日专注' }}</span>
-            <h2>{{timer.current ? '保持自己的节奏' : nextTask?.title || (doneCount ? '今天的计划已完成' : '从一次专注开始')}}</h2>
+            <h2 :title="timer.current ? undefined : nextTask?.title">{{timer.current ? '保持自己的节奏' : nextTask?.title || (doneCount ? '今天的计划已完成' : '从一次专注开始')}}</h2>
             <p v-if="!timer.current">{{ nextTask?.acceptCriteria || (nextTask ? '完成后回到这里，勾选已完成的任务。' : dueCount ? '还有 ' + dueCount + ' 道到期错题，适合先复习。' : '选好任务，开始一轮专注。') }}</p>
     <section class="focus-card" aria-label="专注计时">
       <template v-if="timer.current">
@@ -542,6 +542,7 @@ async function finish() {
         </nav>
       </div>
       <div class="study-column metrics">
+    <p v-if="auth.user?.custom_motto?.trim()" class="card personal-motto" aria-label="我的专属寄语">{{ auth.user.custom_motto }}</p>
     <div class="exam-strip">
       <router-link class="exam-strip-link" to="/settings/time-nodes">
         <template v-if="examDate">

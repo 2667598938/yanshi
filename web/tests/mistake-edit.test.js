@@ -304,3 +304,21 @@ it.each(['blocked', 'throw'])(
     expect(enqueueRecord).toHaveBeenCalledTimes(1)
   },
 )
+
+it('T17 离线重开仍能选择本人错因，换号不显示上个账号的选项', async () => {
+  const { errorTypeApi } = await import('../src/api')
+  await activateAccount(71)
+  errorTypeApi.list.mockResolvedValueOnce({ custom: [{ id: 9, name: '漏掉负号' }] })
+  render()
+  await vi.waitFor(() => expect(wrapper.text()).toContain('漏掉负号'))
+  wrapper.unmount()
+  errorTypeApi.list.mockRejectedValueOnce(new TypeError('offline'))
+  render()
+  await vi.waitFor(() => expect(wrapper.text()).toContain('漏掉负号'))
+  wrapper.unmount()
+  await activateAccount(72)
+  errorTypeApi.list.mockRejectedValueOnce(new TypeError('offline'))
+  render()
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('漏掉负号')
+})
