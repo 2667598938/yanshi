@@ -1,5 +1,15 @@
 # 考研后端验收清单
 
+## 2026-12-28 · #244 原注册确认与私人 PDF 页码
+
+从 ef1e11a8148653f8533cca3d7a702f81ac69bdc5 接续。下列均为隔离研发自测。估算仍为 748 / 1411（53.0%），剩余 663 点，正式验收新增 0。独审未签，不合并、不部署。
+
+- 023c825fafae59350d8cfed21609f998ebc33d3a 对应 AUTH-D04、AUTH-D09。空协议记录仍触发两次模拟投递，修改登记协议后旧登录码仍返回成功。修前 2 项失败。登录、重置与受控恢复共用原确认校验，拒绝空协议、无效意向摘要和到期后才确认的记录。验证码绑定登记协议，不要求旧账号同意现行版本才能保留历史确认。测试曾在同一夹具内连发多次触发五分钟限额，拆成独立合成账号后 SQLite 35 项、PostgreSQL 9 项通过，未放宽限额。缺证据的历史账号仍需另核，不自动补绑定。
+- 4728a8a5ff3bd03d5f401062a1bedaf32ce6e18a 对应 MAT-D01、MAT-D02。修前上传 405，界面缺原页选择，前后端各 1 项失败。复用有大小上限的表单解析，独立进程读取 PDF 文字，解析后持锁复核会话和版本。按本人及版本保存文字、文件摘要、从 1 起算的真实物理页号和码点区间。页间用一个换行连接，空白页保留编号，书签页号由服务端根据选区计算。用户手动另存纯文本时不沿用 PDF 页码。原文件不持久化，不执行外部问答，不支持纯扫描件、版面坐标和外部附件授权。后续核对版面、导出、撤权和原件访问。
+- 唯一新头 ce46b8a31d72 接续 91eb2c8493d7。SQLite heads、history、升级、alembic check、旧原文保留、空表降级再升级、唯一性和外键约束、已有 PDF 拒绝降级均通过。旧自评拒绝有损降级保护未改。先迁移再启用入口。回退时停用相关写入口，用正常反向补丁保留页码、正文和审计，不得回退到宽松的身份判断。
+- 复验 server 下 python -m pytest -q app/tests/test_passage_pdf.py app/tests/test_study_sources.py app/tests/test_ai_multimodal.py app/tests/test_migration_consistency.py，26 通过、42 警告。根目录 bash server/scripts/check_postgres_room_migration.sh -k 'pdf_pages or pdf_import or migration_check or passage or incomplete_confirmation or bound_codes_reject'，8 通过、7 警告，含解析中撤权。前端 Node 5、Vitest 893 通过、默认跳过 1，末次选区调整后定向 2 项、构建通过。PYTHONPATH=server AI_ADMIN_CHROMIUM=/usr/bin/chromium python tools/check_private_text.py 两轮实测 320 空页、重复引文和跨页书签刷新回跳，390 文字选区及 1366 卡片历史。前批隔离界面 189 组合无失败、消息首次 503 恢复复跑两次、专注 3 秒回读成功。旧进程全量 SQLite 在工作树更新期间出现 3 个失败标记，迁移及关联组单跑 16 项通过，尚需以固定头全量结果判定，详见 PR。
+- cf10ce2751a7f33a7a5ea749df22ece519560fa0 补录 ef1e11a8 已终结的 6 个成功作业。CI 710 前端 5 和 892 通过、1 跳过，容器与队列成功，后端 161217563875 登记时仍在运行。PG 76 制品 17988040315 共 187 项，身份 136 制品 17986582890 共 73 项，快照 1870 成功。已校验两份 ZIP 的 SHA256、XML 总数和逐项唯一性。仓库至此 83 作业、24 份制品、260 个不同专项用例、2510 次通过。后续以 PR #244 终态为准，补登时逐作业和制品去重。
+
 ## 2026-12-28 · #244 恢复隔离、撤权、排程与复习策略
 
 本轮基准 53acccd9f4c85acea94c76bb37e4d704307f8686。规范、单执行者和授权沿用 RELEASE-CHECK-20261226。需求、文件、提交与阻断逐行见 [交付矩阵](../specification-baseline/management/DELIVERY-CROSSWALK.tsv)。原始估算 748 / 1411（53.0%），剩余 663 点。正式验收新增 0，待独立审查。无合并、部署或真实业务渠道操作。
