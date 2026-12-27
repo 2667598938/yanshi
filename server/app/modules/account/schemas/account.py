@@ -2,7 +2,7 @@ import re
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 EMAIL_RE = re.compile(r"^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$")
 PHONE_RE = re.compile(r"^1[3-9]\d{9}$")
@@ -45,11 +45,14 @@ class EmailCodeInput(Strict):
 
 class RegisterInput(Strict):
     email: str = Field(max_length=254)
-    code: str = Field(pattern=r"^\d{6}$")
+    code: str = Field(default="", pattern=r"^\d{6}$")
+    intent: str = Field(default="", pattern=r"^[A-Za-z0-9_-]{43}$")
+    confirmed: StrictBool = False
+    legal_version: str = Field(default="", max_length=64)
     password: str = Field(min_length=8, max_length=64)
     nickname: str = Field(min_length=2, max_length=40)
     invite_code: str = Field(default="", max_length=32)
-    accepted_terms: bool = False
+    accepted_terms: StrictBool = False
 
     _email = field_validator("email")(email_value)
     _password = field_validator("password")(password_value)
@@ -139,7 +142,7 @@ class ChangePasswordInput(Strict):
 
 class ResetVerifyInput(Strict):
     email: str = Field(max_length=254)
-    code: str = Field(pattern=r"^\d{6}$")
+    code: str = Field(pattern=r"^(?:[0-9]{6}|[A-Za-z0-9_-]{43})$")
     password: str = Field(min_length=8, max_length=64)
 
     _email = field_validator("email")(email_value)
@@ -194,12 +197,6 @@ class AdminMemberUpdate(Strict):
     vip_days: int | None = Field(default=None, ge=1, le=3650)
     vip_until: datetime | None = None
     note: str | None = Field(default=None, max_length=300)
-
-
-class AdminResetPassword(Strict):
-    new_password: str = Field(min_length=8, max_length=64)
-
-    _new = field_validator("new_password")(password_value)
 
 
 class AnnouncementInput(Strict):

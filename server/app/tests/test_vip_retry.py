@@ -18,7 +18,12 @@ def setup_member(client):
     admin = headers(client)
     owner = member(client, admin, "renew@test.invalid")
     uid = owner["user"]["id"]
-    return uid, f"/api/v1/admin/members/{uid}", admin | KEY, h(owner["access_token"])
+    return (
+        uid,
+        f"/api/v1/admin/members/{uid}",
+        admin | KEY | {"X-Vip-Expected-Expiry": "none"},
+        h(owner["access_token"]),
+    )
 
 
 def counts(client, uid):
@@ -123,3 +128,15 @@ def test_renew_stale_tab_and_lost_response(client):
     updated = second | {"X-Vip-Expected-Expiry": first["vip_until"]}
     assert client.put(path, headers=updated, json=RENEW).is_success
     assert counts(client, uid) == (2, 2, 2)
+
+
+def test_different_key_missing_snapshot(client):
+    uid, path, admin, _ = setup_member(client)
+    tab = admin | {"X-Vip-Expected-Expiry": "none"}
+    assert client.put(path, headers=tab, json=RENEW).is_success
+    legacy = {k: v for k, v in admin.items() if k != "X-Vip-Expected-Expiry"}
+    assert client.put(path, headers=legacy, json=RENEW).json()["data"]["replayed"]
+    another = legacy | {"Idempotency-Key": "another-legacy-retry"}
+    assert client.put(path, headers=another, json=RENEW).status_code == 412
+    assert not client.get(path + "/vip-receipt", headers=another).json()["data"]["recorded"]
+    assert counts(client, uid) == (1, 1, 1)

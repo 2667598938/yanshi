@@ -3,12 +3,17 @@ import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
+from app.database import begin_development_transaction
 from app.deps import audit, clock, decode, get_current_user, get_db
 from app.errors import ApiError, ok
+from app.infra.services.transient import deliver, digest
 from app.models import Invite, LoginLog, RefreshToken, User
+from app.models.account import RegistrationProof
+from app.modules.account import legal_text
+from app.modules.account.routes import recovery
 from app.modules.account.schemas.account import (
     ChangePasswordInput,
     EmailCodeInput,
@@ -28,7 +33,6 @@ from app.modules.account.services.security import (
     user_payload,
     verify_password,
 )
-from app.infra.services.transient import deliver, digest
 from app.modules.operations.services.site_config import config_get
 
 router = APIRouter(prefix="/api/v1", tags=["auth"])
@@ -76,12 +80,17 @@ def email_code(body: EmailCodeInput, request: Request):
     # 注册邮箱的归属判断发生在验证码校验之后。
     if body.scene == "reset":
         with request.app.state.session_factory() as db:
-            exists = db.scalar(select(User.id).where(User.email == email, User.status != "deleted"))
-        if not exists:
+            subject = db.scalar(select(User).where(User.email == email, User.status != "deleted"))
+        if not subject:
             return ok({"sent": True})
 
     value = f"{secrets.randbelow(1000000):06}"
-    store.set(f"{body.scene}-code:" + digest(email), digest(value), CODE_TTL)
+    value_hash = (
+        digest(f"{subject.id}:{subject.token_version}:{value}")
+        if body.scene == "reset"
+        else digest(value)
+    )
+    store.set(f"{body.scene}-code:" + digest(email), value_hash, CODE_TTL)
     title = {
         "register": "注册验证码",
         "reset": "重置密码验证码",
@@ -112,8 +121,29 @@ def register(body: RegisterInput, request: Request, response: Response, db=Depen
     store = request.app.state.transient
     store.limit("register-ip:" + request.client.host, 10, 3600)
 
-    if not verify_code(store, "register-code:" + digest(body.email), body.code):
-        raise ApiError(400, 40001, "邮箱验证码错误或过期")
+    if body.legal_version != legal_text.LEGAL_VERSION:
+        raise ApiError(409, 40902, "协议版本已更新，请刷新后重新阅读并同意")
+    if body.intent:
+        if body.code or not body.confirmed:
+            raise ApiError(400, 40001, "请本人明确确认注册")
+        begin_development_transaction(db)
+        proof = db.get(RegistrationProof, digest(body.intent), with_for_update=True)
+        if (
+            not proof
+            or proof.email_hash != digest(body.email)
+            or proof.expires_at <= clock(request)
+        ):
+            raise ApiError(400, 40001, "注册验证已失效，请重新验证邮箱")
+        if proof.legal_version != body.legal_version:
+            raise ApiError(409, 40902, "协议版本已更新，请重新验证邮箱")
+        if proof.confirmed_at:
+            return registration_receipt(proof)
+    else:
+        if not body.code or not verify_code(
+            store, "register-code:" + digest(body.email), body.code
+        ):
+            raise ApiError(400, 40001, "邮箱验证码错误或过期")
+        proof = new_proof(db, body.email, secrets.token_urlsafe(32), clock(request))
     if db.scalar(select(User.id).where(User.email == body.email, User.status != "deleted")):
         raise ApiError(409, 40901, "该邮箱已注册，请直接登录")
 
@@ -170,7 +200,15 @@ def register(body: RegisterInput, request: Request, response: Response, db=Depen
         if invite.vip_days:
             user.vip_until = now + timedelta(days=invite.vip_days)
 
-    audit(db, request, "auth.register", user_id=user.id)
+    proof.user_id = user.id
+    proof.confirmed_at = now
+    audit(
+        db, request, "auth.register", user_id=user.id, detail=f"legal_version={proof.legal_version}"
+    )
+    if body.intent:
+        db.commit()
+        return registration_receipt(proof)
+
     db.add(
         LoginLog(
             user_id=user.id,
@@ -186,7 +224,27 @@ def register(body: RegisterInput, request: Request, response: Response, db=Depen
     return ok(result)
 
 
-# ----------------------------- 验证码登录 / 自动注册 -----------------------------
+def new_proof(db, email, token, now):
+    db.execute(
+        delete(RegistrationProof).where(
+            RegistrationProof.confirmed_at.is_(None), RegistrationProof.expires_at <= now
+        )
+    )
+    proof = RegistrationProof(
+        intent_hash=digest(token),
+        email_hash=digest(email),
+        legal_version=legal_text.LEGAL_VERSION,
+        expires_at=now + timedelta(seconds=CODE_TTL),
+    )
+    db.add(proof)
+    return proof
+
+
+def registration_receipt(proof):
+    return ok({"registered": True, "user_id": proof.user_id, "legal_version": proof.legal_version})
+
+
+# ----------------------------- 验证码登录 / 首次验证 -----------------------------
 
 
 @router.post("/auth/email-login")
@@ -204,37 +262,17 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
     now = clock(request)
     ua = request.headers.get("user-agent", "")
     user = db.scalar(select(User).where(User.email == body.email, User.status != "deleted"))
-    registered = False
     if user is None:
         if not config_get(db, "registration_open", False):
             raise ApiError(403, 40301, "注册已关闭，请联系管理员创建账号")
         if not body.accepted_terms:
             raise ApiError(400, 40001, "请先同意用户协议与隐私政策")
-        nickname = body.nickname.strip() or body.email.split("@")[0][:20] or "研友"
-        if len(nickname) < 2:
-            nickname = "研友"
-        from app.modules.account.services.admission import check_capacity
-
-        check_capacity(db, request.app.state.settings)
-        user = User(
-            email=body.email,
-            nickname=nickname,
-            password_hash=hash_password(secrets.token_urlsafe(18)),
-            daily_goal_min=300,
-            # 同上：新用户 exam_date / exam_year 留空，等引导里用户自己设。
-            exam_year=None,
-            exam_date=None,
+        token = secrets.token_urlsafe(32)
+        proof = new_proof(db, body.email, token, now)
+        db.commit()
+        return ok(
+            {"registration_required": True, "intent": token, "legal_version": proof.legal_version}
         )
-        try:
-            db.add(user)
-            db.flush()
-        except IntegrityError:
-            raise ApiError(409, 40901, "该邮箱已注册") from None
-        # 同上：INSERT 时的 None 会被列默认值覆盖，flush 后显式置空才写 NULL。
-        user.exam_date = None
-        user.exam_year = None
-        db.flush()
-        registered = True
     if user.status in ("banned", "deleted"):
         db.add(
             LoginLog(
@@ -263,12 +301,12 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
         request,
         "auth.email_login",
         user_id=user.id,
-        detail="register" if registered else "login",
+        detail="login",
     )
     db.commit()
     result = issue_session(request, db, user, response, now, remember=body.remember)
     db.commit()
-    return ok({**result, "registered": registered})
+    return ok({**result, "registered": False})
 
 
 # ----------------------------- 登录 -----------------------------
@@ -489,8 +527,12 @@ def change_password(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    if not verify_password(body.old_password, user.password_hash):
+    version = user.token_version
+    begin_development_transaction(db)
+    db.refresh(user, with_for_update=True)
+    if user.token_version != version or not verify_password(body.old_password, user.password_hash):
         raise ApiError(400, 40001, "原密码错误")
+    recovery.invalidate(db, user.id)
     user.password_hash = hash_password(body.new_password)
     user.token_version += 1
     db.execute(
@@ -513,11 +555,34 @@ def reset_password(
     body: ResetVerifyInput, request: Request, response: Response, db=Depends(get_db)
 ):
     store = request.app.state.transient
-    if not verify_code(store, "reset-code:" + digest(body.email), body.code):
-        raise ApiError(400, 40001, "验证码错误或过期")
-    user = db.scalar(select(User).where(User.email == body.email, User.status != "deleted"))
-    if not user:
-        raise ApiError(400, 40001, "账号不存在")
+    assisted = len(body.code) == 43
+    invalid = ApiError(400, 40001, "验证码或恢复凭证错误或过期")
+    if assisted:
+        store.limit("recovery-ip:" + request.client.host, 30, 900)
+    else:
+        # 校验时绑定发码时的账号和凭据版本，防止重置成功后仍可使用旧验证码。
+        subject = db.scalar(select(User).where(User.email == body.email, User.status != "deleted"))
+        if not subject:
+            raise invalid
+        version = (subject.id, subject.token_version)
+        if not verify_code(
+            store,
+            "reset-code:" + digest(body.email),
+            f"{subject.id}:{subject.token_version}:{body.code}",
+        ):
+            raise invalid
+    begin_development_transaction(db)
+    user = db.scalar(
+        select(User)
+        .where(User.email == body.email, User.status != "deleted")
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if not user or (not assisted and (user.id, user.token_version) != version):
+        raise invalid
+    if assisted:
+        recovery.consume(db, request, user, body.code)
+    recovery.invalidate(db, user.id)
     user.password_hash = hash_password(body.password)
     user.token_version += 1
     db.execute(

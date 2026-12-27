@@ -1,6 +1,7 @@
 """账号与 AI：验证码登录、开放注册、资料、错误类型、历史密钥。"""
 
 from app.models import UserAIKey
+from app.modules.account.legal_text import LEGAL_VERSION
 from app.tests.ai_history_fixtures import historical_key
 from app.tests.conftest import login, read_latest_code
 
@@ -11,7 +12,7 @@ def h(token):
     return {"Authorization": "Bearer " + token}
 
 
-def test_code_login_auto_register(client):
+def test_code_login_confirm_register(client):
     email = "newbie@test.com"
     assert (
         client.post("/api/v1/auth/email-code", json={"email": email, "scene": "login"}).status_code
@@ -23,10 +24,24 @@ def test_code_login_auto_register(client):
         "/api/v1/auth/email-login", json={"email": email, "code": code, "accepted_terms": True}
     )
     assert r.status_code == 200, r.text
-    data = r.json()["data"]
-    assert data["registered"] is True
-    assert data["user"]["email"] == email
-    assert data["user"]["figure_id"] == "figure-1"
+    pending = r.json()["data"]
+    assert pending["registration_required"]
+    confirmed = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "intent": pending["intent"],
+            "legal_version": pending["legal_version"],
+            "accepted_terms": True,
+            "confirmed": True,
+            "nickname": "新同学",
+            "password": "Example2028",
+        },
+    )
+    assert confirmed.json()["data"]["registered"]
+    data = login(client, email, "Example2028")
+    assert data["user"]["email"] == email and data["user"]["figure_id"] == "figure-1"
+    assert data["user"]["exam_date"] is None and data["user"]["exam_year"] is None
 
     # 已注册账号走验证码登录：不重复建号
     admin_email = "admin@test.com"
@@ -56,6 +71,7 @@ def test_register_without_invite_and_profile(client):
             "code": code,
             "password": "Friend2028",
             "nickname": "自由注册",
+            "legal_version": LEGAL_VERSION,
             "accepted_terms": True,
         },
     )

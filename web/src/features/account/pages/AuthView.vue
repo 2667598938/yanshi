@@ -38,6 +38,7 @@ const info = ref('')
 const codeSending = ref(false)
 const passwordVisible = ref(false)
 const registrationOpen = ref(null)
+const pending = ref(null)
 const configError = ref(false)
 let alive = true
 const redirectTarget = computed(() =>
@@ -244,12 +245,22 @@ async function submit() {
           loading.value = false
           return
         }
-        await auth.emailLogin({
+        const verified = await auth.emailLogin({
           email: form.email.trim().toLowerCase(),
           code: form.code,
           accepted_terms: true,
           remember: form.remember,
         })
+        if (verified?.registration_required) {
+          mode.value = 'register'
+          pending.value = verified
+          form.code = form.password = form.confirm = ''
+          form.accepted = false
+          passwordVisible.value = false
+          info.value = '邮箱已验证，尚未创建账号。请在 5 分钟内确认注册，或返回登录取消。'
+          await loadLegal()
+          return
+        }
       } else {
         await auth.login(form.email.trim().toLowerCase(), form.password, form.remember)
       }
@@ -263,14 +274,35 @@ async function submit() {
         loading.value = false
         return
       }
-      await auth.register({
+      if (
+        !legal.value?.version ||
+        (pending.value && legal.value.version !== pending.value.legal_version)
+      ) {
+        form.accepted = false
+        error.value = '无法确认当前协议版本，请刷新页面后重新验证'
+        return
+      }
+      const registered = await auth.register({
         email: form.email.trim().toLowerCase(),
-        code: form.code,
+        ...(pending.value
+          ? { intent: pending.value.intent, confirmed: true }
+          : { code: form.code }),
+        legal_version: legal.value.version,
         password: form.password,
         nickname: form.nickname.trim(),
         invite_code: form.invite_code.trim().toUpperCase(),
         accepted_terms: true,
       })
+      if (pending.value && registered?.registered) {
+        pending.value = null
+        mode.value = 'login'
+        loginMode.value = 'password'
+        form.code = form.password = form.confirm = ''
+        form.accepted = false
+        passwordVisible.value = false
+        info.value = '注册成功，请用密码登录'
+        return
+      }
     } else {
       if (!passwordResetAvailable.value) return
       await authApi.resetPassword({
@@ -298,13 +330,18 @@ async function submit() {
 }
 
 function switchMode(m) {
+  if (m === 'register' && pending.value) return
   if (loading.value) return
   if (m === 'forgot' && !passwordResetAvailable.value) return
   if (m === 'register' && registrationOpen.value !== true) {
     error.value = '注册暂未开放，请联系管理员创建账号'
     return
   }
+  pending.value = null
+  form.accepted = false
+  form.password = form.confirm = form.code = ''
   mode.value = m
+  if (m === 'register') loadLegal()
   error.value = ''
   info.value = ''
   passwordVisible.value = false
@@ -327,6 +364,7 @@ const showAgree = computed(
 const submitLabel = computed(() => {
   if (mode.value === 'login') return isCodeLogin.value ? '验证并登录' : '登录'
   if (mode.value === 'phone') return '验证手机号并登录'
+  if (pending.value) return '本人确认注册'
   return mode.value === 'register' ? '创建账号' : '重置密码'
 })
 const heading = computed(
@@ -360,6 +398,9 @@ async function openLegal(tab) {
   legalTab.value = tab
   await nextTick()
   if (!legalDialog.value?.open) legalDialog.value?.showModal()
+  await loadLegal()
+}
+async function loadLegal() {
   if (legal.value || legalBusy.value) return
   legalBusy.value = true
   try {
@@ -399,6 +440,7 @@ async function loadPublicConfig() {
     registrationOpen.value = !passwordOnly.value && cfg.registration_open === true
     if (registrationOpen.value && route.query.mode === 'register' && mode.value === 'login')
       mode.value = 'register'
+    if (mode.value === 'register') await loadLegal()
     if (!registrationOpen.value && mode.value === 'register') switchMode('login')
   } catch {
     if (alive) {
@@ -507,6 +549,7 @@ function usePasswordLogin() {
                   ><span>邮箱</span
                   ><input
                     id="auth-email"
+                    :readonly="!!pending"
                     v-model="form.email"
                     name="email"
                     type="email"
@@ -543,22 +586,25 @@ function usePasswordLogin() {
                   >
                 </template>
                 <div
-                  v-if="isCodeLogin || mode === 'register' || mode === 'forgot'"
+                  v-if="!pending && (isCodeLogin || mode === 'register' || mode === 'forgot')"
                   class="field code-field"
                 >
-                  <label for="auth-email-code">邮箱验证码</label>
+                  <label for="auth-email-code">{{
+                    mode === 'forgot' ? '邮箱验证码或恢复凭证' : '邮箱验证码'
+                  }}</label>
                   <div class="code-row">
                     <input
                       id="auth-email-code"
                       v-model="form.code"
                       name="email_code"
-                      inputmode="numeric"
+                      :inputmode="mode === 'forgot' ? 'text' : 'numeric'"
                       autocomplete="one-time-code"
-                      pattern="[0-9]{6}"
-                      maxlength="6"
+                      :type="mode === 'forgot' ? 'password' : 'text'"
+                      :pattern="mode === 'forgot' ? '[0-9]{6}|[A-Za-z0-9_\\-]{43}' : '[0-9]{6}'"
+                      :maxlength="mode === 'forgot' ? 43 : 6"
                       required
                       :disabled="loading"
-                      placeholder="输入 6 位验证码"
+                      :placeholder="mode === 'forgot' ? '输入验证码或粘贴凭证' : '输入 6 位验证码'"
                     />
                     <button
                       type="button"
@@ -677,7 +723,7 @@ function usePasswordLogin() {
                   id="auth-agree"
                   v-model="form.accepted"
                   type="checkbox"
-                  :disabled="loading"
+                  :disabled="loading || (mode === 'register' && !legal?.version)"
                 />
                 <div>
                   <label for="auth-agree">{{
@@ -690,6 +736,17 @@ function usePasswordLogin() {
                     隐私政策</button
                   >及<button type="button" class="legal-link" @click="openLegal('disclaimer')">
                     免责声明
+                  </button>
+                  <span v-if="mode === 'register' && legal?.version"
+                    >（版本 {{ legal.version }}）</span
+                  >
+                  <button
+                    v-else-if="mode === 'register' && !legalBusy"
+                    type="button"
+                    class="legal-link"
+                    @click="loadLegal"
+                  >
+                    重新读取协议
                   </button>
                 </div>
               </div>

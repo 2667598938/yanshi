@@ -50,26 +50,25 @@ def test_member_lifecycle(client):
     )
     assert login(client, "adm1@test.com", "Friend2028")["access_token"]
 
-    # 重置密码：旧密码失败、新密码成功
+    # 旧版重置入口不可代设成员密码，原口令保持有效。
     assert (
         client.post(
             f"/api/v1/admin/members/{mid}/reset-password",
             headers=ah,
             json={"new_password": "NewPass2028"},
         ).status_code
-        == 200
+        == 403
     )
     assert client.post(
-        "/api/v1/auth/login", json={"email": "adm1@test.com", "password": "Friend2028"}
+        "/api/v1/auth/login", json={"email": "adm1@test.com", "password": "NewPass2028"}
     ).status_code in (403, 401)
-    assert login(client, "adm1@test.com", "NewPass2028")["access_token"]
 
     # 账号只可封禁，不能清理学习数据。
     assert client.delete(f"/api/v1/admin/members/{mid}", headers=ah).status_code == 403
     assert any(
         x["id"] == mid for x in client.get("/api/v1/admin/members", headers=ah).json()["data"]
     )
-    assert login(client, "adm1@test.com", "NewPass2028")["access_token"]
+    assert login(client, "adm1@test.com", "Friend2028")["access_token"]
 
 
 def test_announcement_crud_and_public(client):

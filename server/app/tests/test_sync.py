@@ -2,6 +2,7 @@
 
 import uuid
 
+from app.modules.account.legal_text import LEGAL_VERSION
 from app.tests.conftest import login, read_latest_code
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
@@ -300,6 +301,7 @@ def test_user_isolation(client):
             "password": "Friend2028",
             "nickname": "研友",
             "invite_code": invite,
+            "legal_version": LEGAL_VERSION,
             "accepted_terms": True,
         },
     ).json()["data"]

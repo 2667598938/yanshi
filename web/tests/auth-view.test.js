@@ -41,6 +41,7 @@ beforeEach(() => {
     registration_open: false,
   })
   publicApi.legal.mockResolvedValue({
+    version: 'v1',
     terms: '用户协议内容',
     privacy: '隐私政策内容',
     disclaimer: '免责声明内容',
@@ -144,7 +145,7 @@ it('按实际配置登记全部 13 项方式，只为已有能力展示登录按
   ).toEqual(['邮箱密码', '手机号验证码'])
   expect(wrapper.findAll('.tp-btn').map((button) => button.text())).toEqual(['手机号'])
   expect(wrapper.find('#auth-password').exists()).toBe(true)
-  await methods.find(item => item.text().includes('手机号验证码')).trigger('click')
+  await methods.find((item) => item.text().includes('手机号验证码')).trigger('click')
   expect(wrapper.get('#auth-phone').exists()).toBe(true)
 })
 it('登录方式读取失败时区分未知与内测，确认后更新状态', async () => {
@@ -234,6 +235,7 @@ it('注册校验确认密码，保留昵称、邀请码与邮箱验证参数', a
     password: 'Password2026',
     nickname: '新研友',
     invite_code: 'INVITE001',
+    legal_version: 'v1',
     accepted_terms: true,
   })
 })
@@ -393,4 +395,46 @@ it('忘记密码入口在登录页醒目展示，点击后走通一次完整找�
   })
   expect(wrapper.get('#auth-heading').text()).toBe('欢迎回来')
   expect(wrapper.get('[role="status"]').text()).toContain('密码已重置')
+})
+
+it('首次邮箱验证只显示本人确认，重新同意当前版本并注册后返回密码登录', async () => {
+  publicApi.config.mockResolvedValue({
+    auth_password_only: false,
+    email_code_available: true,
+    registration_open: true,
+  })
+  publicApi.legal.mockResolvedValue({ version: 'v2', terms: '现行条款' })
+  state.auth.emailLogin.mockResolvedValue({
+    registration_required: true,
+    intent: 'temporary',
+    legal_version: 'v2',
+  })
+  await render()
+  await wrapper.get('#auth-email').setValue('new@example.com')
+  await wrapper.get('#auth-email-code').setValue('123456')
+  await wrapper.get('#auth-agree').setValue(true)
+  await submit()
+  expect(state.replace).not.toHaveBeenCalled()
+  expect(wrapper.get('#auth-agree').element.checked).toBe(false)
+  expect(wrapper.find('#auth-email-code').exists()).toBe(false)
+  expect(wrapper.text()).toContain('v2')
+  await wrapper.get('#auth-nickname').setValue('新同学')
+  await wrapper.get('#auth-password').setValue('Password2028')
+  await wrapper.get('#auth-confirm').setValue('Password2028')
+  await submit()
+  expect(state.auth.register).not.toHaveBeenCalled()
+  await wrapper.get('#auth-agree').setValue(true)
+  state.auth.register.mockResolvedValue({ registered: true, user_id: 5, legal_version: 'v2' })
+  await submit()
+  expect(state.auth.register).toHaveBeenCalledWith(
+    expect.objectContaining({
+      intent: 'temporary',
+      confirmed: true,
+      accepted_terms: true,
+      legal_version: 'v2',
+    }),
+  )
+  expect(state.replace).not.toHaveBeenCalled()
+  expect(wrapper.get('#auth-password').element.value).toBe('')
+  expect(wrapper.text()).toContain('请用密码登录')
 })

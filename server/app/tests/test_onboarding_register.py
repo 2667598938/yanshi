@@ -6,6 +6,7 @@ shouldAutoShowOnboarding 见 exam_date 非空即不弹，导致新用户
 直到用户在引导里自己设了考研时间才落库；老用户行不动。
 """
 
+from app.modules.account.legal_text import LEGAL_VERSION
 from app.tests.conftest import login, read_latest_code
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
@@ -26,6 +27,7 @@ def _register(client, email):
             "code": code,
             "password": "Friend2028",
             "nickname": "新研友",
+            "legal_version": LEGAL_VERSION,
             "accepted_terms": True,
         },
     )
@@ -52,7 +54,7 @@ def test_register_new_user_exam_fields_null(client):
         assert user.exam_year is None
 
 
-def test_email_login_auto_register_exam_fields_null(client):
+def test_email_login_confirm_register_exam_fields_null(client):
     email = "onboard-code@test.com"
     assert (
         client.post("/api/v1/auth/email-code", json={"email": email, "scene": "login"}).status_code
@@ -63,9 +65,24 @@ def test_email_login_auto_register_exam_fields_null(client):
         "/api/v1/auth/email-login", json={"email": email, "code": code, "accepted_terms": True}
     )
     assert r.status_code == 200, r.text
-    assert r.json()["data"]["registered"] is True
-    assert r.json()["data"]["user"]["exam_date"] is None
-    assert r.json()["data"]["user"]["exam_year"] is None
+    pending = r.json()["data"]
+    assert pending["registration_required"]
+    confirmed = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "intent": pending["intent"],
+            "legal_version": pending["legal_version"],
+            "accepted_terms": True,
+            "confirmed": True,
+            "nickname": "新同学",
+            "password": "Example2028",
+        },
+    )
+    assert confirmed.json()["data"]["registered"]
+    data = login(client, email, "Example2028")
+    assert data["user"]["email"] == email and data["user"]["figure_id"] == "figure-1"
+    assert data["user"]["exam_date"] is None and data["user"]["exam_year"] is None
 
 
 def test_existing_user_exam_date_unchanged(client):

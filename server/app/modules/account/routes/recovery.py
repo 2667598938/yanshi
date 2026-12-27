@@ -1,0 +1,249 @@
+"""独立 Owner 恢复会话。只授予工单权限，禁止签发或读取普通账号会话。"""
+
+import base64
+import secrets
+import time
+from datetime import timedelta
+from typing import Literal
+
+from cryptography.hazmat.primitives.hashes import SHA1
+from cryptography.hazmat.primitives.twofactor import InvalidToken
+from cryptography.hazmat.primitives.twofactor.totp import TOTP
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import Field
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+
+from app.database import begin_development_transaction
+from app.deps import audit, clock, get_db
+from app.errors import ApiError, ok
+from app.infra.services.transient import deliver, digest
+from app.models import User
+from app.models.account import RecoveryRequest, RegistrationProof
+from app.modules.account.schemas.account import Strict
+from app.modules.account.services.security import verify_password
+from app.serializers import iso
+
+router = APIRouter(prefix="/api/v1/owner", tags=["owner recovery"])
+SESSION = "owner-recovery:"
+
+
+class OwnerLogin(Strict):
+    subject: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=72)
+    otp: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class CreateRecovery(Strict):
+    user_id: int = Field(gt=0)
+    reason: Literal["user_request", "suspected_compromise"]
+    key: str = Field(pattern=r"^[A-Za-z0-9_-]{16,64}$")
+
+
+def denied():
+    return ApiError(403, 40301, "需要已授权的独立恢复账号和有效动态口令")
+
+
+def scope(settings):
+    # 配置撤销或轮换后，之前通过双因素验证的短会话随即失效。
+    if not (settings.owner_subject and settings.owner_password_hash and settings.owner_totp_secret):
+        raise denied()
+    return digest(
+        "|".join((settings.owner_subject, settings.owner_password_hash, settings.owner_totp_secret))
+    )
+
+
+def session_key(request):
+    auth = request.headers.get("authorization", "")
+    if not auth.startswith("Bearer ") or len(auth) != 50:
+        raise denied()
+    return SESSION + digest(auth[7:])
+
+
+def require_owner(request: Request):
+    settings = request.app.state.settings
+    if request.app.state.transient.get(session_key(request)) != scope(settings):
+        raise denied()
+    return settings.owner_subject
+
+
+@router.post("/recovery-session")
+def start(body: OwnerLogin, request: Request, response: Response, db=Depends(get_db)):
+    settings, store = request.app.state.settings, request.app.state.transient
+    store.limit("owner-ip:" + request.client.host, 10, 300)
+    grant = scope(settings)
+    store.limit("owner-login:" + grant, 20, 300)
+    try:
+        if body.subject != settings.owner_subject or not verify_password(
+            body.password, settings.owner_password_hash
+        ):
+            raise denied()
+        now = int(time.time())
+        key = base64.b32decode(settings.owner_totp_secret, casefold=True)
+        if len(key) < 20:
+            raise denied()
+        TOTP(key, 6, SHA1(), 30).verify(body.otp.encode(), now)
+        if not store.set_once(f"owner-step:{grant}:{now // 30}", "1", 90):
+            raise denied()
+    except (InvalidToken, ValueError, ApiError):
+        audit(db, request, "owner.mfa_denied")
+        db.commit()
+        raise denied() from None
+    token = secrets.token_urlsafe(32)
+    audit(db, request, "owner.mfa", detail=settings.owner_subject)
+    db.commit()
+    store.set(SESSION + digest(token), grant, 300)
+    response.headers["Cache-Control"] = "no-store"
+    return ok({"token": token, "expires_in": 300})
+
+
+@router.delete("/recovery-session")
+def logout(request: Request, owner=Depends(require_owner)):
+    request.app.state.transient.consume(session_key(request))
+    return ok()
+
+
+def receipt(ticket, now):
+    status = ticket.status
+    if status in ("queued", "sent") and ticket.expires_at <= now:
+        status = "expired"
+    return ok({"id": ticket.id, "status": status, "expires_at": iso(ticket.expires_at)})
+
+
+def event(db, request, ticket):
+    audit(
+        db,
+        request,
+        "owner.recovery_" + ticket.status,
+        user_id=ticket.user_id,
+        detail=f"{ticket.owner}/{ticket.id}/{ticket.reason}",
+    )
+
+
+def invalidate(db, uid):
+    db.execute(
+        update(RecoveryRequest)
+        .where(RecoveryRequest.user_id == uid, RecoveryRequest.status.in_(("sent", "queued")))
+        .values(status="revoked")
+    )
+
+
+@router.post("/recovery-requests")
+def create(
+    body: CreateRecovery, request: Request, owner=Depends(require_owner), db=Depends(get_db)
+):
+    store = request.app.state.transient
+    store.limit("owner-issue:" + digest(owner), 20, 3600)
+    begin_development_transaction(db)
+    user = db.get(User, body.user_id, with_for_update=True)
+    proof = db.scalar(select(RegistrationProof).where(RegistrationProof.user_id == body.user_id))
+    if (
+        not user
+        or user.role != "member"
+        or user.status != "active"
+        or not proof
+        or not proof.confirmed_at
+        or proof.email_hash != digest(user.email)
+    ):
+        raise ApiError(403, 40301, "该账号无可用的已验证恢复渠道，请转人工核验")
+    operation = digest(owner + ":" + body.key)
+    now = clock(request)
+    previous = db.scalar(select(RecoveryRequest).where(RecoveryRequest.operation == operation))
+    if previous:
+        if (previous.user_id, previous.reason) != (body.user_id, body.reason):
+            raise ApiError(409, 40901, "工单标识已使用")
+        return receipt(previous, now)
+    recent = db.scalar(
+        select(RecoveryRequest.id).where(
+            RecoveryRequest.user_id == user.id,
+            RecoveryRequest.created_at > now - timedelta(minutes=1),
+        )
+    )
+    if recent:
+        raise ApiError(429, 42901, "请稍后再申请恢复")
+    invalidate(db, user.id)
+    value = secrets.token_urlsafe(32)
+    ticket = RecoveryRequest(
+        id=secrets.token_hex(16),
+        operation=operation,
+        owner=owner,
+        user_id=user.id,
+        email_hash=proof.email_hash,
+        credential_hash=digest(value),
+        version=user.token_version,
+        reason=body.reason,
+        status="queued",
+        created_at=now,
+        expires_at=now + timedelta(minutes=15),
+    )
+    db.add(ticket)
+    event(db, request, ticket)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 40901, "工单标识冲突，请核对工单记录") from None
+
+    try:
+        deliver(
+            request.app.state.settings.model_copy(update={"mail_console": False}),
+            user.email,
+            "研时 · 本人恢复密码",
+            f"请在找回密码页粘贴恢复凭证，15 分钟内有效。请勿转发给任何人。\n{value}",
+        )
+        result = "sent"
+    except (ApiError, OSError):
+        result = "failed"
+    begin_development_transaction(db)
+    db.refresh(ticket, with_for_update=True)
+    if ticket.status == "queued":
+        ticket.status = result
+        event(db, request, ticket)
+        db.commit()
+    return receipt(ticket, clock(request))
+
+
+@router.get("/recovery-requests/{rid}")
+def status(rid: str, request: Request, owner=Depends(require_owner), db=Depends(get_db)):
+    ticket = db.get(RecoveryRequest, rid)
+    if not ticket or ticket.owner != owner:
+        raise ApiError(404, 40401, "工单不存在")
+    return receipt(ticket, clock(request))
+
+
+@router.post("/recovery-requests/{rid}/revoke")
+def revoke(rid: str, request: Request, owner=Depends(require_owner), db=Depends(get_db)):
+    begin_development_transaction(db)
+    ticket = db.get(RecoveryRequest, rid, with_for_update=True)
+    if not ticket or ticket.owner != owner:
+        raise ApiError(404, 40401, "工单不存在")
+    if ticket.status in ("queued", "sent"):
+        ticket.status = "revoked"
+        event(db, request, ticket)
+        db.commit()
+    return receipt(ticket, clock(request))
+
+
+def consume(db, request, user, value):
+    # 调用方已锁住账号，凭证消费与密码、旧会话、审计共用一个事务。
+    ticket = db.scalar(
+        select(RecoveryRequest)
+        .where(RecoveryRequest.credential_hash == digest(value))
+        .with_for_update()
+    )
+    now = clock(request)
+    if (
+        not ticket
+        or ticket.status != "sent"
+        or ticket.expires_at <= now
+        or ticket.user_id != user.id
+        or ticket.version != user.token_version
+        or ticket.email_hash != digest(user.email)
+        or user.status != "active"
+        or user.role != "member"
+    ):
+        raise ApiError(400, 40001, "恢复凭证错误或过期")
+    ticket.status = "completed"
+    ticket.used_at = now
+    event(db, request, ticket)
+    db.flush()

@@ -16,8 +16,15 @@ export const adminApi = {
     http.get(`/admin/members/${id}/vip-receipt`, { idempotencyKey }),
   updateMember: (id, body, idempotencyKey, expectedVipExpiry) =>
     http.put(`/admin/members/${id}`, body, { idempotencyKey, expectedVipExpiry }),
-  resetMemberPassword: (id, new_password) =>
-    http.post(`/admin/members/${id}/reset-password`, { new_password }),
+  recoveryLogin: (body) => http.post('/owner/recovery-session', body, { auth: false }),
+  recoveryLogout: (recoveryToken) =>
+    http.del('/owner/recovery-session', { auth: false, recoveryToken }),
+  recoveryCreate: (body, recoveryToken) =>
+    http.post('/owner/recovery-requests', body, { auth: false, recoveryToken }),
+  recoveryStatus: (id, recoveryToken) =>
+    http.get('/owner/recovery-requests/' + id, { auth: false, recoveryToken }),
+  recoveryRevoke: (id, recoveryToken) =>
+    http.post('/owner/recovery-requests/' + id + '/revoke', {}, { auth: false, recoveryToken }),
   deleteMember: (id) => http.del(`/admin/members/${id}`),
   requests: (status = 'pending') => http.get('/admin/requests', { query: { status } }),
   reviewRequest: (id, body) => http.post(`/admin/requests/${id}/review`, body),

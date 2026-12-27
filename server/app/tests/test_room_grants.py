@@ -258,3 +258,31 @@ def test_deleted_offline_history_does_not_leak_identifier(client):
     assert items(client, b) == []
     change(client, a, "sensitive", 1, None)
     assert items(client, b, BASE + "/changes") == []
+
+
+def test_revoke_during_page_projection(client, monkeypatch):
+    """快照及增量在读取授权后、序列化返回前发生撤权。"""
+    from app.modules.rooms.services import group
+
+    a, b, r = pair(client)
+    original = group._project_page
+    rid = r["id"]
+    results = []
+
+    def withdraw(*args):
+        projected = original(*args)
+        assert projected
+        grant(client, a, rid, [])
+        return projected
+
+    monkeypatch.setattr(group, "_project_page", withdraw)
+    for index, url in enumerate((BASE, BASE + "/changes")):
+        grant(client, a, rid, ["task_title"])
+        push(client, a, [{"type": "task", "id": f"sensitive-{index}", "title": "仅供授权成员"}])
+        response = client.get(url, headers=b, params={"room_id": rid})
+        assert response.status_code == 200
+        results.append(response.json()["data"])
+    assert [data["items"] for data in results] == [[], []]
+    assert results[0]["next"] is None and not results[1]["has_more"]
+    assert results[1]["reset"] is True
+    assert all(not data["cursor"] for data in results)

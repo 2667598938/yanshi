@@ -150,6 +150,14 @@ def _project_page(db, owner_id, rows, grants):
     }
 
 
+def _scope_changed(db, viewer, owner_id, room_id, grants):
+    # 翻页期间可能更换授权、过期或退房。只比对最初读取的范围，不合并后来新增的许可。
+    if grants is None:
+        return False
+    current = sharing.audience(db, viewer.id, owner_id, room_id)
+    return sharing.version(grants) != sharing.version(current)
+
+
 def shared_records(db, viewer, owner_id, after="", kind=None, room_id=None):
     grants = _scope(db, viewer, owner_id, room_id)
     if grants == []:
@@ -182,6 +190,8 @@ def shared_records(db, viewer, owner_id, after="", kind=None, room_id=None):
         if len(rows) < 200:
             break
         after = rows[-1].id
+    if _scope_changed(db, viewer, owner_id, room_id, grants):
+        return {"items": [], "next": None, "cursor": 0, "scope": sharing.version([])}
     # Never expose an unshared row's identifier as a continuation token.
     return {
         "items": items[:200],
@@ -242,6 +252,14 @@ def shared_changes(db, viewer, owner_id, since, room_id=None):
             reset = reset or bool(grants and (c.revision > 1 or not row))
             continue
         items[c.record_id] = {"id": c.record_id, "record": item}
+    if _scope_changed(db, viewer, owner_id, room_id, grants):
+        return {
+            "items": [],
+            "cursor": 0,
+            "has_more": False,
+            "scope": sharing.version([]),
+            "reset": True,
+        }
     return {
         "items": list(items.values()),
         "cursor": changes[-1].id if changes else since,

@@ -116,6 +116,7 @@ def main():
                     "nickname": "冒烟研友",
                     "invite_code": invite_code,
                     "accepted_terms": True,
+                    "legal_version": must(http.get("/legal"), "读取协议版本")["version"],
                 },
             ),
             "注册",

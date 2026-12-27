@@ -3,6 +3,7 @@
 import pytest
 
 from app.models import Config
+from app.modules.account.legal_text import LEGAL_VERSION
 from app.tests.conftest import login, read_latest_code
 
 
@@ -49,6 +50,7 @@ def test_closed_registration_rejects_even_valid_invite(client):
             "password": "Password2026",
             "nickname": "待注册同学",
             "invite_code": invite,
+            "legal_version": LEGAL_VERSION,
             "accepted_terms": True,
         },
     )

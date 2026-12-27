@@ -151,3 +151,21 @@ def test_claim_retry_after_pause(postgres_client):
 @pytest.mark.parametrize("mode", ["manual", "sandbox"])
 def test_order_retry_binds_discount(postgres_client, mode):
     replay.test_order_retry_binds_discount(postgres_client, mode)
+
+
+def test_consent_confirmation(postgres_client):
+    from app.tests.test_identity_consent import test_registration_confirmed_once
+
+    test_registration_confirmed_once(postgres_client)
+
+
+def test_controlled_recovery(postgres_client, capsys):
+    from app.tests.test_owner_recovery import test_independent_mfa_and_recovery
+
+    test_independent_mfa_and_recovery(postgres_client, capsys)
+
+
+def test_legacy_renew_snapshot(postgres_client):
+    from app.tests.test_vip_retry import test_different_key_missing_snapshot
+
+    test_different_key_missing_snapshot(postgres_client)

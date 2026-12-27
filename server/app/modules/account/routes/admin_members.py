@@ -18,7 +18,6 @@ from app.models.account import VipAdjustmentReceipt
 from app.modules.account.schemas.account import (
     AdminCreateMember,
     AdminMemberUpdate,
-    AdminResetPassword,
     InviteCreate,
 )
 from app.modules.account.services.profile import profile_write
@@ -187,7 +186,7 @@ def update_member(
             db.refresh(user)
             return ok({**member_dict(user), "replayed": True})
     # Check only new renewals under the member lock. A committed retry wins first.
-    if body.vip_action == "renew" and x_vip_expected_expiry is not None:
+    if body.vip_action == "renew" and idempotency_key is not None:
         current = "permanent" if user.vip_permanent else (iso(user.vip_until) or "none")
         if x_vip_expected_expiry != current:
             raise ApiError(412, 41201, "会员状态已变化，本次未续期。请刷新并核对操作记录")
@@ -301,13 +300,11 @@ def update_member(
 
 
 @router.post("/members/{uid}/reset-password")
-def reset_member_password(uid: int, body: AdminResetPassword, request: Request, db=Depends(get_db)):
-    user = _get_member(db, uid)
-    user.password_hash = hash_password(body.new_password)
-    user.token_version += 1  # 旧 token 全部失效
-    audit(db, request, "admin.reset_password", user_id=uid)
+def reset_member_password(uid: int, request: Request, db=Depends(get_db)):
+    # 旧客户端即使携带合法管理员会话也不得代替用户选择密码。
+    audit(db, request, "admin.password_write_denied", detail=f"target={uid}")
     db.commit()
-    return ok()
+    raise ApiError(403, 40301, "管理员不能设置成员密码，请使用本人验证恢复")
 
 
 @router.delete("/members/{uid}")

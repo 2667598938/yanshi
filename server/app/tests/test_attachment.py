@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.infra.services.images import solid_image
 from app.models import Attachment, LearningRecord, User
+from app.modules.account.legal_text import LEGAL_VERSION
 from app.tests.conftest import login, read_latest_code
 from app.time import utcnow
 
@@ -32,6 +33,7 @@ def register_friend(client, headers, email, name):
             "password": "Friend2028",
             "nickname": name,
             "invite_code": invite,
+            "legal_version": LEGAL_VERSION,
             "accepted_terms": True,
         },
     )

@@ -60,6 +60,7 @@ export const useAuthStore = defineStore('auth', {
       await sync.pauseSyncForAccountSwitch()
       try {
         const data = await request()
+        if (data?.registration_required || (data?.registered && !data.access_token)) return data
         await this.acceptSession(data)
         return data
       } finally {

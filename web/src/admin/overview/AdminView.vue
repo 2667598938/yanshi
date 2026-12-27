@@ -1,4 +1,5 @@
 <script setup>
+import RecoverySheet from './RecoverySheet.vue'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -94,7 +95,6 @@ const inviteForm = ref({ remark: '', expires_days: '', vip_days: '' })
 const memberForm = ref({ email: '', nickname: '', password: '' })
 const announcementForm = ref('')
 const resetTarget = ref(null)
-const newPwd = ref('')
 const vipTarget = ref(null)
 const vipBusy = ref(false)
 // A single unresolved adjustment per operator and member in this tab.
@@ -450,19 +450,6 @@ async function toggleBan(m) {
   }
 }
 
-async function submitReset() {
-  if (!resetTarget.value || newPwd.value.length < 8) return toast('新密码至少 8 位含字母数字')
-  try {
-    await adminApi.resetMemberPassword(resetTarget.value.id, newPwd.value)
-    toast('密码已重置')
-    sheet.value = null
-    resetTarget.value = null
-    newPwd.value = ''
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
 async function createAnnouncement() {
   if (!announcementForm.value.trim()) return
   try {
@@ -523,7 +510,6 @@ async function toggleAnnouncement(row) {
 function openReset(m) {
   sheet.value = 'reset'
   resetTarget.value = m
-  newPwd.value = ''
 }
 </script>
 
@@ -703,7 +689,7 @@ function openReset(m) {
           </div>
           <div class="member-actions">
             <button class="mini" title="会员调整" @click="openVip(m)"><Crown :size="15" /></button>
-            <button class="mini" title="重置密码" @click="openReset">
+            <button class="mini" title="协助恢复" @click="openReset(m)">
               <KeyRound :size="15" />
             </button>
             <button v-if="m.role !== 'admin'" class="mini" title="封禁/恢复" @click="toggleBan(m)">
@@ -896,14 +882,7 @@ function openReset(m) {
           <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
         </template>
 
-        <template v-else-if="sheet === 'reset'">
-          <div class="sheet-title">重置「{{ resetTarget?.nickname }}」密码</div>
-          <label class="sf"
-            ><span>新密码</span><input v-model="newPwd" placeholder="8-64 位含字母数字"
-          /></label>
-          <button class="btn btn-primary btn-block mt16" @click="submitReset">确认重置</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
-        </template>
+        <RecoverySheet v-else-if="sheet === 'reset'" :member="resetTarget" @close="sheet = null" />
 
         <template v-else-if="sheet === 'vip'">
           <div class="sheet-title">会员调整 · {{ vipTarget?.nickname }}</div>

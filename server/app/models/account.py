@@ -59,6 +59,36 @@ class User(Base):
     deleted_at = Column(DateTime)
 
 
+class RegistrationProof(Base):
+    """未完成时只保留短期验证摘要，完成后同时作为协议同意与邮箱验证凭据。"""
+
+    __tablename__ = "registration_proofs"
+
+    intent_hash = Column(String(64), primary_key=True)
+    email_hash = Column(String(64), nullable=False)
+    legal_version = Column(String(64), nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True)
+    confirmed_at = Column(DateTime)
+
+
+class RecoveryRequest(Base):
+    __tablename__ = "recovery_requests"
+
+    id = Column(String(32), primary_key=True)
+    operation = Column(String(64), unique=True, nullable=False)
+    owner = Column(String(64), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    email_hash = Column(String(64), nullable=False)
+    credential_hash = Column(String(64), unique=True, nullable=False)
+    version = Column(Integer, nullable=False)
+    reason = Column(String(32), nullable=False)
+    status = Column(String(16), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime)
+
+
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
 

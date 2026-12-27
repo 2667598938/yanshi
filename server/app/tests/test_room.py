@@ -4,6 +4,7 @@ import time
 import uuid
 from datetime import UTC, datetime, timedelta, timezone
 
+from app.modules.account.legal_text import LEGAL_VERSION
 from app.tests.conftest import login, read_latest_code
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
@@ -28,6 +29,7 @@ def register_friend(client, admin_headers, email, name, password="Friend2028"):
             "password": password,
             "nickname": name,
             "invite_code": invite,
+            "legal_version": LEGAL_VERSION,
             "accepted_terms": True,
         },
     )

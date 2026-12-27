@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.infra.routes import attachments
 from app.infra.services.persistent_transient import PersistentTransientStore
-from app.modules.account.routes import auth, oauth, phone
+from app.modules.account.routes import auth, oauth, phone, recovery
 from app.modules.admin.routes import admin
 from app.modules.ai.routes import ai, ai_admin
 from app.modules.ai.services import ai_gateway, ai_key, ai_wallet
@@ -156,6 +156,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(timer.router)
     app.include_router(public.router)
     app.include_router(auth.router)
+    app.include_router(recovery.router)
     app.include_router(room_media.router)
     app.include_router(oauth.router)
     app.include_router(phone.router)

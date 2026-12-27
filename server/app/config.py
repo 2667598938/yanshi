@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     # seed 初始管理员
     admin_email: str = "2667598938@qq.com"
     admin_password: str = ""
+    # 专用于独立恢复工单。任一项缺失即拒绝，绝不回退到业务管理员。
+    owner_subject: str = Field(default="", pattern=r"^[A-Za-z0-9._-]{1,64}$|^$")
+    owner_password_hash: str = Field(default="", repr=False)
+    owner_totp_secret: str = Field(default="", repr=False)
 
     # 图片存储：本地开发用 data/uploads；生产切七牛 Kodo（私有 bucket + S3 签名 URL）
     image_storage: Literal["local", "qiniu"] = "local"

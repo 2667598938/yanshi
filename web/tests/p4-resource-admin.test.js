@@ -34,7 +34,7 @@ vi.mock('../src/api', () => ({
     deleteInvite: vi.fn(),
     createMember: vi.fn(),
     updateMember: vi.fn(),
-    resetMemberPassword: vi.fn(),
+    recoveryLogin: vi.fn(),
     createAnnouncement: vi.fn(),
     deleteAnnouncement: vi.fn(),
     updateAnnouncement: vi.fn(),
