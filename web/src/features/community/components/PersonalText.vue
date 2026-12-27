@@ -33,6 +33,32 @@
           </button>
         </div>
         <h3>{{ page.title }}</h3>
+        <template v-if="page.pdf">
+          <label
+            >PDF 文字层 · 共 {{ page.pdf.pages.length }} 页
+            <select
+              aria-label="跳转 PDF 原页"
+              :value="pdfPage"
+              @change="goPage(Number($event.target.value))"
+            >
+              <option value="">选择原页</option>
+              <option v-for="part in page.pdf.pages" :key="part.page" :value="part.page">
+                第 {{ part.page }} 页{{ part.start === part.end ? '（无文字）' : '' }}
+              </option>
+            </select>
+          </label>
+          <p class="hint" aria-live="polite" v-if="pdfPage">
+            {{
+              page.pdf.pages[pdfPage - 1].start === page.pdf.pages[pdfPage - 1].end
+                ? '本页未提取到文字'
+                : '已定位到第 ' + pdfPage + ' 页，请核对选区'
+            }}
+          </p>
+          <details>
+            <summary>查看原文件摘要</summary>
+            <p>SHA-256 {{ page.pdf.sha256 }}</p>
+          </details>
+        </template>
         <textarea
           ref="reader"
           aria-label="资料原文"
@@ -44,10 +70,23 @@
         <p class="hint">
           选择原文后可添加书签或批注。换版会保留原标注。复制时请核对新版位置。存在多处相同引文时，须重新选中目标文字。
         </p>
+        <p class="hint" v-if="range && range.end - range.start > 2000" role="status">
+          请缩小选区，每条标注最多 2000 字。
+        </p>
         <input v-model="note" maxlength="1000" placeholder="输入批注" />
         <div class="actions">
-          <button :disabled="busy || !range" @click="mark('bookmark')">添加书签</button>
-          <button :disabled="busy || !range || !note.trim()" @click="mark('note')">保存批注</button>
+          <button
+            :disabled="busy || !range || range.end - range.start > 2000"
+            @click="mark('bookmark')"
+          >
+            添加书签
+          </button>
+          <button
+            :disabled="busy || !range || range.end - range.start > 2000 || !note.trim()"
+            @click="mark('note')"
+          >
+            保存批注
+          </button>
         </div>
         <div class="actions">
           <button :disabled="busy" @click="loadTargets">选择关联任务或错题</button>
@@ -58,13 +97,23 @@
                 {{ t.type === 'task' ? '任务' : '错题' }} · {{ t.label }}
               </option>
             </select>
-            <button :disabled="busy || !range || !target" @click="mark('link')">
+            <button
+              :disabled="busy || !range || range.end - range.start > 2000 || !target"
+              @click="mark('link')"
+            >
               关联所选文字
             </button>
           </template>
         </div>
         <ul>
           <li v-for="m in page.marks" :key="m.id">
+            <span v-if="m.pages?.length">
+              {{
+                m.pages.length > 1
+                  ? '第 ' + m.pages[0] + ' 至 ' + m.pages.at(-1) + ' 页'
+                  : '第 ' + m.pages[0] + ' 页'
+              }}
+            </span>
             <button @click="locate(m)">
               {{ m.kind === 'bookmark' ? '书签' : m.kind === 'link' ? '关联' : '批注' }} ·
               {{ m.quote }}
@@ -109,12 +158,33 @@
       </template>
       <template v-else>
         <input v-model="title" maxlength="120" placeholder="私人文本标题" />
+        <details class="pdf-import">
+          <summary>从 PDF 导入文字与页码</summary>
+          <p class="hint">
+            请仅选择有权使用的
+            PDF。仅保存文字层、物理页码和文件摘要。原文件不会保留，纯扫描件暂不支持。最多 8 MiB、80
+            页、50000 字。
+          </p>
+          <input
+            ref="picker"
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label="选择私人 PDF"
+            :disabled="busy"
+            @change="pickFile"
+          />
+          <button v-if="pdfFile" :disabled="busy" @click="clearFile">取消选择文件</button>
+          <button :disabled="busy || !title.trim() || !pdfFile" @click="importPDF">
+            {{ page ? '导入 PDF 为新版' : '导入私人 PDF' }}
+          </button>
+        </details>
+        <p v-if="page?.pdf" class="hint">手工保存文字将创建不含 PDF 页码的新版，原版仍可回看。</p>
         <textarea v-model="content" maxlength="50000" rows="6" placeholder="粘贴需要阅读的文字" />
         <div class="actions">
-          <button :disabled="busy || !content.trim() || !title.trim()" @click="save">
+          <button :disabled="busy || !!pdfFile || !content.trim() || !title.trim()" @click="save">
             {{ page ? '保存新版' : '保存私人文本' }}
           </button>
-          <button v-if="page" :disabled="busy" @click="editing = false">取消</button>
+          <button v-if="page" :disabled="busy" @click="cancelEdit">取消</button>
         </div>
       </template>
       <p v-if="error" role="alert">{{ error }}</p>
@@ -128,6 +198,59 @@ import { activeAccountId, localAccountScope } from '../../../platform/db'
 import { useAuthStore } from '../../account/stores/auth'
 import { http } from '../../../platform/http/client'
 import { askConfirm } from '../../../shared/composables/useConfirm'
+const picker = ref(null)
+const pdfFile = ref(null)
+function clearFile() {
+  pdfFile.value = null
+  if (picker.value) picker.value.value = ''
+}
+const pdfPage = ref('')
+function cancelEdit() {
+  pdfFile.value = null
+  editing.value = false
+}
+function pickFile(event) {
+  pdfFile.value = event.target.files[0] || null
+}
+function importPDF() {
+  return run(async (same) => {
+    const file = pdfFile.value
+    if (!file || !title.value.trim()) return
+    if (file.size > 8 * 1024 * 1024) throw new Error('PDF 不能超过 8 MiB')
+    if (content.value.trim() && content.value !== page.value?.text) {
+      const allow = await askConfirm('导入后将放弃当前未保存的文字，仍要继续吗？', {
+        confirmLabel: '继续导入',
+      })
+      if (!allow || !same()) return
+    }
+    const meta = { title: title.value.trim() }
+    if (page.value) {
+      meta.key = page.value.key
+      meta.expected = page.value.version
+    }
+    const form = new FormData()
+    form.append('file', file, 'source.pdf')
+    form.append('selection', JSON.stringify(meta))
+    const result = await http.post(api + '/pdf/import', form)
+    if (!same()) return
+    await refresh()
+    if (same()) await reload(result.key, result.version)
+  })
+}
+function goPage(number) {
+  const part = page.value.pdf?.pages[number - 1]
+  if (!part) {
+    pdfPage.value = ''
+    return
+  }
+  const text = Array.from(page.value.text)
+  const start = text.slice(0, part.start).join('').length
+  const el = reader.value
+  el.focus()
+  el.setSelectionRange(start, text.slice(0, part.end).join('').length)
+  select()
+  pdfPage.value = number
+}
 const targets = ref(null),
   target = ref('')
 function loadTargets() {
@@ -201,6 +324,8 @@ function clearSelection() {
   relocation.value = chosen.value = null
 }
 function clear() {
+  pdfPage.value = ''
+  pdfFile.value = null
   clearSelection()
   targets.value = null
   target.value = ''
@@ -226,6 +351,7 @@ function edit() {
   title.value = page.value.title
   content.value = page.value.text
   editing.value = true
+  pdfFile.value = null
 }
 function save() {
   return run(async (same) => {
@@ -243,9 +369,13 @@ function select() {
   const el = reader.value
   const quote = el.value.slice(el.selectionStart, el.selectionEnd)
   const start = Array.from(el.value.slice(0, el.selectionStart)).length
+  if (page.value?.pdf && quote.trim()) {
+    pdfPage.value = page.value.pdf.pages.find((part) => part.end > start)?.page || ''
+  }
   range.value = quote.trim() ? { start, end: start + Array.from(quote).length, quote } : null
 }
 function locate(m) {
+  pdfPage.value = m.pages?.[0] || ''
   const el = reader.value
   const start = Array.from(page.value.text).slice(0, m.start).join('').length
   el.focus()
@@ -372,6 +502,16 @@ function remove() {
   background: transparent;
   border: 1px solid currentColor;
   border-radius: 10px;
+}
+.pdf-import {
+  min-width: 0;
+}
+.pdf-import summary {
+  cursor: pointer;
+}
+.pdf-import input {
+  box-sizing: border-box;
+  margin-bottom: 10px;
 }
 .notebook textarea {
   line-height: 1.7;

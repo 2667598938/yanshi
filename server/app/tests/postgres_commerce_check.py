@@ -698,3 +698,15 @@ def test_bound_codes_reject_changed_legal_record(postgres_client):
     from app.tests import test_email_binding as cases
 
     cases.test_bound_codes_reject_changed_legal_record(postgres_client)
+
+
+def test_pdf_pages_marks_and_versions(postgres_client):
+    from app.tests import test_passage_pdf as cases
+
+    cases.test_pdf_pages_marks_and_versions(postgres_client)
+
+
+def test_pdf_import_rechecks_current_login_after_extraction(postgres_client, monkeypatch):
+    from app.tests import test_passage_pdf as cases
+
+    cases.test_pdf_import_rechecks_current_login_after_extraction(postgres_client, monkeypatch)

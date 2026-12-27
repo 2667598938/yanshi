@@ -281,3 +281,19 @@ class ClozeAttempt(Base):
     occurrence = Column(String(32), nullable=True)
     signature = Column(String(64), nullable=False)
     receipt = Column(Text, nullable=False)
+
+
+class PassagePDF(Base):
+    __tablename__ = "study_passage_pdfs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "key", "version"],
+            ["study_passages.user_id", "study_passages.key", "study_passages.version"],
+            ondelete="CASCADE",
+        ),
+    )
+    user_id = Column(Integer, primary_key=True)
+    key = Column(String(32), primary_key=True)
+    version = Column(Integer, primary_key=True)
+    source_hash = Column(String(64), nullable=False)
+    pages = Column(Text, nullable=False)

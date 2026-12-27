@@ -1,18 +1,23 @@
-"""本人纯文本。原文不可改写，选区按 Unicode 码点计，左闭右开。"""
+"""本人文本与 PDF 文字层。原文不可改写，选区按 Unicode 码点计，左闭右开。"""
 
+import hashlib
 import json
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy import delete, func, select
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
 
 from app.deps import get_current_user, get_db
 from app.errors import ApiError, ok
+from app.infra.services.upload_form import upload_form
 from app.infra.services.write_guard import account_write
 from app.models import LearningRecord
-from app.models.v3 import Passage, PassageMark
+from app.models.v3 import Passage, PassageMark, PassagePDF
+from app.modules.study.services import pdf_text
 from app.modules.study.services.records import record_type
 
 router = APIRouter(prefix="/passages")
@@ -120,6 +125,63 @@ def targets(user=Depends(get_current_user), db=Depends(get_db)):
     return ok(result)
 
 
+class PDFSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=120, pattern=r"^[^\x00]+$")
+    key: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    expected: int | None = Field(default=None, ge=1, le=2147483646)
+
+
+def _save_pdf(db, request, uid, selection, data):
+    source = pdf_text.extract(data)
+    with account_write(db, uid):
+        # 解析可能耗时。没有持锁等待解析，写入前按最新账号、会话和版本再核对。
+        db.expire_all()
+        if get_current_user(request, db).id != uid:
+            raise ApiError(401, 40101, "请重新登录")
+        if selection.key:
+            check(db, uid, selection.key, selection.expected)
+        key = selection.key or uuid4().hex
+        version = (selection.expected or 0) + 1
+        ref = dict(user_id=uid, key=key, version=version)
+        db.add(Passage(**ref, title=selection.title, content=source["text"]))
+        db.flush()
+        db.add(
+            PassagePDF(
+                **ref,
+                source_hash=hashlib.sha256(data).hexdigest(),
+                pages=json.dumps(source["pages"]),
+            )
+        )
+        db.commit()
+        return ok(dict(key=key, version=version))
+
+
+@router.post("/pdf/import")
+async def import_pdf(
+    request: Request, response: Response, user=Depends(get_current_user), db=Depends(get_db)
+):
+    response.headers["Cache-Control"] = "no-store"
+    uid = user.id
+    db.rollback()
+    request.app.state.transient.limit(f"passage-pdf:{uid}", 8, 60)
+    form = await upload_form(request, pdf_text.MAX_BYTES, 1)
+    try:
+        file = form.get("file")
+        if not isinstance(file, UploadFile) or not isinstance(form.get("selection"), str):
+            raise ApiError(400, 40001, "请上传 PDF 并填写标题")
+        try:
+            selection = PDFSelection.model_validate_json(form["selection"])
+        except ValidationError:
+            raise ApiError(400, 40001, "请检查标题与资料版本") from None
+        if bool(selection.key) != bool(selection.expected):
+            raise ApiError(400, 40001, "请同时指定资料和原版本")
+        data = await file.read(pdf_text.MAX_BYTES + 1)
+    finally:
+        await form.close()
+    return await run_in_threadpool(_save_pdf, db, request, uid, selection, data)
+
+
 @router.post("")
 def create(body: Text, user=Depends(get_current_user), db=Depends(get_db)):
     with account_write(db, user.id):
@@ -148,13 +210,28 @@ def remove(
 
 
 @router.get("/{key}/{version}")
-def read(key: str, version: int, user=Depends(get_current_user), db=Depends(get_db)):
+def read(
+    key: str, version: int, response: Response, user=Depends(get_current_user), db=Depends(get_db)
+):
+    response.headers["Cache-Control"] = "no-store"
     row = get(db, user.id, key, version)
+    source = db.get(PassagePDF, (user.id, key, version))
+    pdf = {"sha256": source.source_hash, "pages": json.loads(source.pages)} if source else None
     marks = db.scalars(
         select(PassageMark).where(
             PassageMark.user_id == user.id, PassageMark.key == key, PassageMark.version == version
         )
     )
+    saved = []
+    for mark in marks:
+        item = dict(id=mark.id, **json.loads(mark.payload))
+        if pdf:
+            item["pages"] = [
+                p["page"]
+                for p in pdf["pages"]
+                if max(p["start"], item["start"]) < min(p["end"], item["end"])
+            ]
+        saved.append(item)
     return ok(
         dict(
             key=key,
@@ -162,7 +239,8 @@ def read(key: str, version: int, user=Depends(get_current_user), db=Depends(get_
             text=row.content,
             version=version,
             latest=latest(db, user.id, key),
-            marks=[dict(id=m.id, **json.loads(m.payload)) for m in marks],
+            marks=saved,
+            **({"pdf": pdf} if pdf else {}),
         )
     )
 

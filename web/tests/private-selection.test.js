@@ -56,3 +56,40 @@ it('重复引文须重选，补充字符前后按码点提交，换版清除上�
   expect(view.find('[aria-label="新版原文选区"]').exists()).toBe(false)
   view.unmount()
 })
+
+it('PDF 按物理页跳转，重复文字定位在原位置，空白页保留且跨页书签标明始末', async () => {
+  const item = {
+    key: 'p',
+    version: 1,
+    latest: 1,
+    title: '页码',
+    text: '📖Repeat\n\nRepeat\nEnd',
+    pdf: {
+      pages: [
+        { page: 1, start: 0, end: 7 },
+        { page: 2, start: 8, end: 8 },
+        { page: 3, start: 9, end: 15 },
+        { page: 4, start: 16, end: 19 },
+      ],
+    },
+    marks: [{ id: 'm', kind: 'bookmark', start: 9, end: 19, quote: 'Repeat\nEnd', pages: [3, 4] }],
+  }
+  http.get.mockResolvedValueOnce([item]).mockResolvedValueOnce(item)
+  const w = mount(PersonalText)
+  await w.get('button').trigger('click')
+  await flushPromises()
+  await w.get('[aria-label="我的文本"]').setValue('p')
+  await flushPromises()
+  await w.get('[aria-label="跳转 PDF 原页"]').setValue('3')
+  const el = w.get('[aria-label="资料原文"]').element
+  expect(el.selectionStart).toBe(10)
+  expect(el.selectionEnd).toBe(16)
+  expect(w.text()).toContain('第 3 至 4 页')
+  await w.get('[aria-label="跳转 PDF 原页"]').setValue('2')
+  expect(el.selectionStart).toBe(el.selectionEnd)
+  expect(w.text()).toContain('本页未提取到文字')
+  await w.get('li button').trigger('click')
+  expect(el.selectionStart).toBe(10)
+  expect(el.selectionEnd).toBe(20)
+  w.unmount()
+})

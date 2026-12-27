@@ -109,7 +109,10 @@ def main():
         expect(original).to_have_value(newest)
         expect(target).to_have_count(0)
         p.locator(".notebook li button").first.click()
-        assert original.evaluate("el => [el.selectionStart, el.selectionEnd]") == [9, 13]
+        assert original.evaluate("el => [el.selectionStart, el.selectionEnd]") == [
+            9,
+            13,
+        ]
         p.goto("/cloze")
         click("用原文制作多空卡")
         source = p.get_by_label("制卡原文")
@@ -132,8 +135,46 @@ def main():
         click("上一版")
         expect(source).to_have_value(text)
         expect(source).not_to_be_editable()
+        from app.tests.test_passage_pdf import pdf_bytes
+
+        p.set_viewport_size({"width": 320, "height": 640})
+        p.goto("/resources")
+        click("我的私人文本")
+        p.get_by_placeholder("私人文本标题").fill("页码验证")
+        p.get_by_text("从 PDF 导入文字与页码", exact=True).click()
+        p.get_by_label("选择私人 PDF").set_input_files(
+            {
+                "name": "pages.pdf",
+                "mimeType": "application/pdf",
+                "buffer": pdf_bytes("Same", "", "Same", "End"),
+            }
+        )
+        click("导入私人 PDF")
+        expect(original).to_have_value("Same\n\nSame\nEnd")
+        pdf = p.get_by_label("跳转 PDF 原页")
+        pdf.select_option("2")
+        expect(p.get_by_text("本页未提取到文字", exact=True)).to_be_visible()
+        pdf.select_option("3")
+        assert original.evaluate("el => [el.selectionStart, el.selectionEnd]") == [
+            6,
+            10,
+        ]
+        choose(original, 6, 14)
+        click("添加书签")
+        expect(p.locator(".notebook li")).to_contain_text("第 3 至 4 页")
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        p.reload()
+        click("我的私人文本")
+        p.get_by_label("我的文本", exact=True).select_option(label="页码验证")
+        p.locator(".notebook li button").first.click()
+        assert original.evaluate("el => [el.selectionStart, el.selectionEnd]") == [
+            6,
+            14,
+        ]
         browser.close()
-        print("390 码点选区批注、换版保留及重选重复引文，多空初始隐藏、揭示，1366 改版后只读历史。")
+        print(
+            "320 PDF 空页、重复引文与跨页书签重载，390 码点选区批注、换版保留及重选重复引文，多空初始隐藏、揭示，1366 改版后只读历史。"
+        )
 
 
 if __name__ == "__main__":

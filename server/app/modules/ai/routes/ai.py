@@ -15,10 +15,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import delete, or_, select, update
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
-from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.deps import audit, get_current_user, get_db
 from app.errors import ApiError, ok
+from app.infra.services.upload_form import upload_form
 from app.models import AIConversation, AIMessage, UserAIKey
 from app.models.ai import AIConversationBranch
 from app.modules.ai.schemas.ai import (
@@ -828,28 +828,6 @@ async def chat_stream(
 
 class SpeechRequest(ModelSelection):
     text: str = Field(min_length=1, max_length=3000)
-
-
-async def upload_form(request, limit, max_files):
-    if not request.headers.get("content-type", "").lower().startswith("multipart/form-data;"):
-        raise ApiError(415, 41501, "请求须为 multipart/form-data")
-
-    async def bounded_body():
-        total = 0
-        async for chunk in request.stream():
-            total += len(chunk)
-            if total > limit + 64 * 1024:
-                raise MultiPartException("upload limit exceeded")
-            yield chunk
-
-    try:
-        return await MultiPartParser(
-            request.headers, bounded_body(), max_files=max_files, max_fields=1, max_part_size=24000
-        ).parse()
-    except MultiPartException as error:
-        if error.message == "upload limit exceeded":
-            raise ApiError(413, 41301, "文件总大小超限") from None
-        raise ApiError(400, 40001, "上传格式无效或文件数量超限") from None
 
 
 @router.post("/chat/documents")

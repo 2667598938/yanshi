@@ -421,3 +421,46 @@ def test_strict_score_migration_preserves_seal_and_refuses_loss(tmp_path, monkey
     with sessions() as db:
         assert db.scalar(select(StrictExamScore.version)) == 1
     engine.dispose()
+
+
+def test_passage_pdf_upgrade_preserves_old_text_and_protects_pages(tmp_path, monkeypatch):
+    import pytest
+    from sqlalchemy.exc import IntegrityError
+
+    from app.models.v3 import Passage, PassagePDF
+
+    root = Path(__file__).resolve().parents[2]
+    url = "sqlite:///" + (tmp_path / "passage-pdf.sqlite").as_posix()
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "alembic"))
+    command.upgrade(config, "91eb2c8493d7")
+    engine, sessions = make_database(url)
+    with sessions.begin() as db:
+        db.add(User(id=1, email="legacy@test.invalid", password_hash="!", nickname="学员"))
+        db.flush()
+        db.add(Passage(user_id=1, key="text", version=1, title="旧资料", content="保留原文"))
+    command.upgrade(config, "head")
+    command.downgrade(config, "91eb2c8493d7")
+    command.upgrade(config, "head")
+    with sessions.begin() as db:
+        assert db.get(Passage, (1, "text", 1)).content == "保留原文"
+        assert not db.scalar(select(PassagePDF))
+        db.add(Passage(user_id=1, key="pdf", version=1, title="新资料", content="正文"))
+    data = dict(
+        user_id=1,
+        key="pdf",
+        version=1,
+        source_hash="a" * 64,
+        pages='[{"page":1,"start":0,"end":2}]',
+    )
+    with sessions.begin() as db:
+        db.add(PassagePDF(**data))
+    for invalid in (data, data | {"version": 2}, data | {"user_id": 2}):
+        with pytest.raises(IntegrityError), sessions.begin() as db:
+            db.add(PassagePDF(**invalid))
+    with pytest.raises(RuntimeError, match="已有 PDF"):
+        command.downgrade(config, "91eb2c8493d7")
+    with sessions() as db:
+        assert db.get(PassagePDF, (1, "pdf", 1)).pages == data["pages"]
+    engine.dispose()
