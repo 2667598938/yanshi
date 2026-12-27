@@ -1,0 +1,128 @@
+// @vitest-environment happy-dom
+import { mount, flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, it, expect, vi } from 'vitest'
+import { activateAccount, localAccountScope } from '../src/platform/db'
+import { useAuthStore } from '../src/features/account/stores/auth'
+import { http } from '../src/platform/http/client'
+import StrictExam from '../src/features/study/components/StrictExam.vue'
+import { examDrafts } from '../src/features/study/utils/examDrafts'
+
+vi.mock('../src/platform/http/client', () => ({ http: { get: vi.fn(), post: vi.fn() } }))
+const current = {
+  state: 'open',
+  writable: true,
+  attempt_id: 'first-exam-2026',
+  subject: '数学',
+  year: 2026,
+  revision: 3,
+  answer: '原始稿',
+  deadline: 100000,
+  server_now: 0,
+}
+let view, auth
+function button(label) {
+  return view.findAll('button').find((b) => b.text() === label)
+}
+async function show() {
+  view = mount(StrictExam, { props: { subject: '数学', year: 2026, valid: true } })
+  await button('开始或回查').trigger('click')
+  await vi.waitFor(() => expect(button('回查场次').element.disabled).toBe(false))
+}
+beforeEach(async () => {
+  vi.resetAllMocks()
+  auth = useAuthStore()
+  auth.user = { id: 71 }
+  await activateAccount(71)
+  await localAccountScope().db.syncMeta.clear()
+  http.get.mockResolvedValue(current)
+})
+afterEach(async () => {
+  view?.unmount()
+  view = null
+  await activateAccount(null)
+})
+it('同账号迟到的删除请求不能删掉另一版，换号也不能复用候选', async () => {
+  const db = examDrafts(localAccountScope(), 71)
+  const old = db.make(current, '旧稿')
+  const fresh = db.make(current, '新稿', old.key)
+  await db.put(old)
+  await db.put(fresh)
+  await db.remove(old)
+  expect(await db.list()).toEqual([fresh])
+  auth.user = { id: 72 }
+  await activateAccount(72)
+  await expect(db.list()).rejects.toThrow('账号已切换')
+  expect(await examDrafts(localAccountScope(), 72).list()).toEqual([])
+})
+it('自动保存等待服务器时继续输入，下一次使用确认后的版本', async () => {
+  await show()
+  let ack
+  http.post
+    .mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          ack = r
+        }),
+    )
+    .mockResolvedValueOnce({ ...current, revision: 5, answer: '继续补充' })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const field = view.get('textarea')
+  await field.setValue('第一版')
+  await vi.advanceTimersByTimeAsync(1999)
+  expect(http.post).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(field.element.readOnly).toBe(false)
+  await field.setValue('继续补充')
+  ack({ ...current, revision: 4, answer: '第一版' })
+  await flushPromises()
+  expect(field.element.value).toBe('继续补充')
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(http.post).toHaveBeenCalledTimes(2)
+  expect(http.post.mock.calls[1][1]).toMatchObject({
+    action: 'save',
+    answer: '继续补充',
+    revision: 4,
+  })
+})
+it('换号即清空旧考场，禁止迟到保存回执恢复旧答题稿', async () => {
+  await show()
+  let ack
+  http.post.mockImplementationOnce(
+    () =>
+      new Promise((r) => {
+        ack = r
+      }),
+  )
+  await view.get('textarea').setValue('隔离稿')
+  await button('保存答题稿').trigger('click')
+  auth.user = { id: 72 }
+  await activateAccount(72)
+  ack({ ...current, answer: '隔离稿', revision: 4 })
+  await flushPromises()
+  expect(view.find('textarea').exists()).toBe(false)
+  expect(view.text()).not.toContain('隔离稿')
+  expect(await examDrafts(localAccountScope(), 72).list()).toEqual([])
+})
+it('封卷后仅可查看和清除自己未确认的空白候选，不得自动提交', async () => {
+  const db = examDrafts(localAccountScope(), 71)
+  await db.put(db.make(current, ''))
+  http.get.mockResolvedValue({ ...current, writable: false, state: 'expired' })
+  await show()
+  expect(view.get('pre').text()).toContain('空白稿')
+  expect(button('采用本地稿')).toBeUndefined()
+  expect(button('提前交卷')).toBeUndefined()
+  expect(http.post).not.toHaveBeenCalled()
+})
+it('回查失败不重发答卷，确认前不再次提交', async () => {
+  await show()
+  http.post.mockRejectedValue(new Error('响应丢失'))
+  await view.get('textarea').setValue('未确认')
+  await button('保存答题稿').trigger('click')
+  await flushPromises()
+  expect(button('提前交卷').element.disabled).toBe(true)
+  http.get.mockRejectedValue(new Error('连接失败'))
+  window.dispatchEvent(new Event('online'))
+  await flushPromises()
+  expect(http.post).toHaveBeenCalledTimes(1)
+  expect(view.get('textarea').element.value).toBe('未确认')
+})

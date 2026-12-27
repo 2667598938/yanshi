@@ -13,11 +13,18 @@ def main():
             executable_path=os.environ.get("AI_ADMIN_CHROMIUM")
         )
         lost = []
+        offline = []
+        saves = []
 
         def route_request(route):
             req = route.request
             if not req.url.startswith(origin + "/"):
                 return route.abort()
+            if "/v3/strict-exams/" in req.url and req.method == "POST":
+                if req.post_data_json["action"] == "save":
+                    saves.append(req.post_data_json["command_id"])
+                if offline:
+                    return route.abort("internetdisconnected")
             if not lost and "/v3/strict-exams/" in req.url and req.method == "POST":
                 lost.append(req.post_data_json["command_id"])
                 assert route.fetch().ok
@@ -53,6 +60,25 @@ def main():
         phone.reload()
         phone.get_by_role("button", name="开始或回查").click()
         expect(phone.locator(".strict-exam textarea")).to_have_value("一 A，二 C")
+        # 自动保存需要服务端确认。离线写失败后，刷新只能显示本账号的候选稿。
+        phone.locator(".strict-exam textarea").fill("一 A，二 B")
+        expect(phone.locator(".strict-exam")).to_contain_text("第 3 版", timeout=5500)
+        assert len(saves) == 2
+        offline.append(True)
+        phone.locator(".strict-exam textarea").fill("离线未确认")
+        expect(phone.locator(".strict-exam [role=alert]")).to_contain_text("回查")
+        phone.reload()
+        phone.get_by_role("button", name="开始或回查").click()
+        expect(phone.locator(".strict-exam textarea")).to_have_value("一 A，二 B")
+        expect(phone.locator(".strict-exam pre")).to_have_text("离线未确认")
+        offline.clear()
+        assert len(saves) == 3
+        phone.get_by_role("button", name="采用本地稿").click()
+        expect(phone.locator(".strict-exam textarea")).to_have_value("离线未确认")
+        phone.locator(".strict-exam textarea").fill("一 A，二 C")
+        phone.get_by_role("button", name="保存答题稿").click()
+        expect(phone.locator(".strict-exam")).to_contain_text("第 4 版")
+        expect(phone.locator(".strict-exam pre")).to_have_count(0)
         desktop = device(1366)
         expect(desktop.locator(".strict-exam textarea")).not_to_be_editable()
         desktop.get_by_role("button", name="接管答题").click()
@@ -69,9 +95,17 @@ def main():
         phone.get_by_role("button", name="回查场次").click()
         expect(phone.locator(".strict-exam")).to_contain_text("已交卷")
         expect(phone.locator(".strict-exam textarea")).to_have_value("一 A，二 C")
-        assert len(lost) == 1
+        phone.reload()
+        phone.get_by_role("button", name="开始或回查").click()
+        expect(phone.locator(".strict-exam pre")).to_have_text("未确认草稿")
+        expect(phone.get_by_role("button", name="采用本地稿")).to_have_count(0)
+        phone.get_by_role("button", name="清除本地稿").click()
+        expect(phone.locator(".strict-exam pre")).to_have_count(0)
+        assert len(lost) == 1 and len(saves) == 5
         browser.close()
-        print("390 回执丢失后刷新回查，1366 接管，旧端拒写保留候选，双端同一封卷。")
+        print(
+            "390 自动保存、断网刷新恢复、回执丢失后刷新回查，1366 接管，旧端拒写保留候选，双端同一封卷。"
+        )
 
 
 if __name__ == "__main__":

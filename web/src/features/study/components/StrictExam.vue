@@ -2,12 +2,31 @@
   <section class="glass-card strict-exam" aria-label="严格纸笔模考">
     <div class="exam-row">
       <h2>严格纸笔模考</h2>
-      <button class="btn btn-outline" :disabled="busy" @click="query">
+      <button class="btn btn-outline" :disabled="!!busy" @click="query">
         {{ ready ? '回查场次' : '开始或回查' }}
       </button>
     </div>
     <p class="hint">自备试卷，连续计时 180 分钟。普通模考和手工录分相互独立。</p>
     <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="localError" role="alert">{{ localError }}</p>
+    <details v-for="item in candidates" :key="item.key" open>
+      <summary>
+        本地未确认稿 · {{ item.year }} 年 {{ item.subject }} · 依据第 {{ item.revision }} 版 ·
+        不计入正式答卷
+      </summary>
+      <pre>{{ item.answer || '（空白稿）' }}</pre>
+      <div class="exam-row">
+        <button
+          v-if="editable && item.attempt === row?.attempt_id"
+          class="btn btn-outline"
+          :disabled="!!busy || dirty || uncertain"
+          @click="adopt(item)"
+        >
+          采用本地稿
+        </button>
+        <button class="btn-ghost" :disabled="!!busy" @click="remove(item)">清除本地稿</button>
+      </div>
+    </details>
     <template v-if="ready">
       <template v-if="row">
         <strong>{{ row.year }} 年 · {{ row.subject }} · 第 {{ row.revision }} 版</strong>
@@ -17,35 +36,44 @@
         <label class="field"
           >答题稿
           <textarea
-            v-model="draft"
-            :readonly="!editable || busy"
+            :value="draft"
+            @input="edit($event.target.value, $event.isComposing)"
+            @compositionend="schedule"
+            :readonly="!editable || (!!busy && busy !== 'save')"
             maxlength="10000"
             rows="5"
             placeholder="按题号填写，可留空。纸面作答请自行保管。"
           ></textarea>
         </label>
         <p role="status">
-          {{ dirty ? '本页有未确认内容，离开前请保存或复制。' : '已取得服务器版本' }}
+          {{
+            busy === 'save'
+              ? '正在保存答题稿…'
+              : dirty
+                ? '尚未收到服务器确认。停笔两秒后自动保存，离线稿需回查后手动采用。'
+                : '已取得服务器版本'
+          }}
         </p>
         <div v-if="editable" class="exam-row">
-          <button class="btn btn-outline" :disabled="busy || !dirty" @click="change('save')">
+          <button
+            class="btn btn-outline"
+            :disabled="!!busy || uncertain || !dirty"
+            @click="change('save')"
+          >
             保存答题稿
           </button>
-          <button class="btn-primary" :disabled="busy" @click="change('submit')">提前交卷</button>
+          <button class="btn-primary" :disabled="!!busy || uncertain" @click="change('submit')">
+            提前交卷
+          </button>
         </div>
         <button
           v-else-if="open && remaining > 0"
           class="btn btn-outline"
-          :disabled="busy"
+          :disabled="!!busy || uncertain"
           @click="change('takeover')"
         >
           接管答题
         </button>
-        <details v-if="candidate" open>
-          <summary>本地未确认稿 · 不计入正式答卷</summary>
-          <pre>{{ candidate }}</pre>
-          <button class="btn-ghost" @click="candidate = ''">清除本地稿</button>
-        </details>
       </template>
       <template v-if="!open">
         <p class="hint">
@@ -54,7 +82,7 @@
         </p>
         <button
           class="btn-primary"
-          :disabled="busy || !valid || !subject.trim() || !!candidate"
+          :disabled="!!busy || uncertain || !valid || !subject.trim() || candidates.length > 0"
           @click="start"
         >
           确认开始严格模考
@@ -65,7 +93,10 @@
 </template>
 
 <script setup>
-import { computed, ref, onBeforeUnmount } from 'vue'
+import { computed, ref, onBeforeUnmount, watch } from 'vue'
+import { activeAccountId, localAccountScope } from '../../../platform/db'
+import { useAuthStore } from '../../account/stores/auth'
+import { examDrafts } from '../utils/examDrafts'
 import { http } from '../../../platform/http/client'
 import { askConfirm } from '../../../shared/composables/useConfirm'
 
@@ -77,11 +108,13 @@ const props = defineProps({
 const api = '/v3/strict-exams'
 const row = ref(null),
   draft = ref(''),
-  candidate = ref(''),
+  candidates = ref([]),
   error = ref(''),
-  busy = ref(false),
-  ready = ref(false)
-const remaining = ref(0)
+  busy = ref(''),
+  ready = ref(false),
+  uncertain = ref(false),
+  localError = ref(''),
+  remaining = ref(0)
 const open = computed(() => row.value?.state === 'open')
 const editable = computed(() => open.value && row.value.writable && remaining.value > 0)
 const dirty = computed(() => !!row.value && draft.value !== row.value.answer)
@@ -91,14 +124,115 @@ const clock = computed(() => {
     .map((n) => String(n).padStart(2, '0'))
     .join(':')
 })
+
 let interval,
-  live = true
-function accept(value) {
+  idle,
+  scope,
+  store,
+  stop,
+  owner,
+  local,
+  live = true,
+  writes = Promise.resolve()
+function reset() {
+  clearTimeout(idle)
   clearInterval(interval)
-  if (dirty.value && draft.value !== value?.answer) candidate.value = draft.value
+  scope = store = local = null
+  row.value = null
+  draft.value = error.value = localError.value = busy.value = ''
+  ready.value = uncertain.value = false
+  candidates.value = []
+  stop?.()
+  stop = null
+}
+function current(captured) {
+  return (
+    live && captured && captured === scope && captured.isCurrent() && owner === activeAccountId()
+  )
+}
+function connect() {
+  if (current(scope)) return true
+  reset()
+  const auth = useAuthStore()
+  owner = activeAccountId()
+  if (!owner || owner !== auth.user?.id) {
+    error.value = '请先登录并等待账号切换完成'
+    return false
+  }
+  scope = localAccountScope()
+  store = examDrafts(scope, owner)
+  stop = watch(() => auth.user?.id, reset, { flush: 'sync' })
+  return current(scope)
+}
+
+function persist(task) {
+  const captured = scope,
+    db = store
+  writes = writes
+    .then(async () => {
+      if (captured.isCurrent()) await task(db)
+    })
+    .catch(() => {
+      if (current(captured)) localError.value = '本机草稿读写失败，离开前请另行保管答题稿。'
+    })
+  return writes
+}
+function remove(entry) {
+  const captured = scope
+  return persist(async (db) => {
+    await db.remove(entry)
+    if (current(captured))
+      candidates.value = candidates.value.filter((x) => x.version !== entry.version)
+  })
+}
+
+function schedule() {
+  clearTimeout(idle)
+  if (dirty.value && !uncertain.value && editable.value) {
+    idle = setTimeout(() => change('save'), 2000)
+  }
+}
+function edit(answer, composing = false, source = null) {
+  if (!current(scope) || !editable.value) return
+  draft.value = answer
+  // 保存途中即使改回上一版也应保留，直到服务器回执到达。
+  if (!dirty.value && !busy.value && !uncertain.value) {
+    if (local) remove(local)
+    local = null
+  } else {
+    const entry = store.make(row.value, answer, local?.key)
+    local = entry
+    persist(async (db) => {
+      await db.put(entry)
+      if (source) {
+        await db.remove(source)
+        if (db === store)
+          candidates.value = candidates.value.filter((x) => x.version !== source.version)
+      }
+    })
+  }
+  if (composing) clearTimeout(idle)
+  else schedule()
+}
+function adopt(entry) {
+  if (
+    !current(scope) ||
+    entry.attempt !== row.value?.attempt_id ||
+    busy.value ||
+    !editable.value ||
+    dirty.value ||
+    uncertain.value
+  )
+    return
+  // 新稿先落库，成功后才能移除旧候选。
+  edit(entry.answer, false, entry)
+}
+function accept(value, newerInput) {
+  clearInterval(interval)
   row.value = value
-  draft.value = value?.answer ?? ''
+  if (!newerInput) draft.value = value?.answer ?? ''
   ready.value = true
+  uncertain.value = false
   if (!open.value) return
   const end = performance.now() + value.deadline - value.server_now
   function tick() {
@@ -111,21 +245,52 @@ function accept(value) {
   tick()
   interval = setInterval(tick, 500)
 }
-async function request(run) {
-  if (busy.value || !live) return
-  busy.value = true
+
+async function request(kind, run) {
+  const captured = scope
+  if (!current(captured) || busy.value) return
+  clearTimeout(idle)
+  const sent = local
+  busy.value = kind
   error.value = ''
   try {
     const value = await run()
-    if (live) accept(value)
+    if (!current(captured)) return
+    const newer = kind === 'save' && local !== sent && value?.writable && value.state === 'open'
+    const pending = local
+    if (!newer) {
+      local = null
+      if (pending && pending.answer !== value?.answer) {
+        candidates.value = [...candidates.value.filter((x) => x.key !== pending.key), pending]
+      }
+    }
+    accept(value, newer)
+    if (sent && value?.attempt_id === sent.attempt && sent.answer === value.answer) remove(sent)
+    if (kind === 'query') {
+      await persist(async (db) => {
+        const saved = await db.list()
+        const drafts = new Map(candidates.value.map((x) => [x.key, x]))
+        for (const item of saved) {
+          if (item.attempt === value?.attempt_id && item.answer === value.answer) {
+            await db.remove(item)
+            drafts.delete(item.key)
+          } else drafts.set(item.key, item)
+        }
+        if (current(captured)) candidates.value = [...drafts.values()]
+      })
+    }
+    if (current(captured) && newer) schedule()
   } catch (e) {
-    error.value = (e.message || '未收到确认') + '。请回查场次核对服务器版本。'
+    if (current(captured)) {
+      uncertain.value = true
+      error.value = (e.message || '未收到确认') + '。请回查场次核对服务器版本。'
+    }
   } finally {
-    busy.value = false
+    if (current(captured)) busy.value = ''
   }
 }
 function query() {
-  return request(() => http.get(api + '/latest'))
+  if (connect()) return request('query', () => http.get(api + '/latest'))
 }
 function start() {
   const data = {
@@ -134,10 +299,14 @@ function start() {
     subject: props.subject.trim(),
     confirmed: true,
   }
-  return request(() => http.post(api, data))
+  return request('start', () => http.post(api, data))
 }
 async function change(action) {
-  const original = row.value
+  const original = row.value,
+    captured = scope
+  if (!current(captured) || !open.value || busy.value || uncertain.value) return
+  if (action === 'save' && (!dirty.value || !editable.value)) return
+  clearTimeout(idle)
   if (
     action !== 'save' &&
     !(await askConfirm(
@@ -146,24 +315,34 @@ async function change(action) {
         : '确认接管？其他设备未保存的内容不会自动转移。',
       { confirmLabel: action === 'submit' ? '确认交卷' : '确认接管' },
     ))
+  ) {
+    if (current(captured)) schedule()
+    return
+  }
+  if (
+    !current(captured) ||
+    row.value !== original ||
+    !open.value ||
+    !remaining.value ||
+    uncertain.value
   )
     return
-  if (row.value !== original || !open.value || !remaining.value) return
   const command = { command_id: crypto.randomUUID(), action, revision: original.revision }
   if (action !== 'takeover') command.answer = draft.value
-  await request(() => http.post(api + '/' + original.attempt_id, command))
+  await request(action, () => http.post(api + '/' + original.attempt_id, command))
 }
 function refresh() {
-  if (open.value && !document.hidden) query()
+  if (current(scope) && !document.hidden && (open.value || uncertain.value)) query()
 }
 document.addEventListener('visibilitychange', refresh)
+window.addEventListener('online', refresh)
 onBeforeUnmount(() => {
   live = false
-  clearInterval(interval)
+  reset()
   document.removeEventListener('visibilitychange', refresh)
+  window.removeEventListener('online', refresh)
 })
 </script>
-
 <style scoped>
 .strict-exam {
   display: grid;
