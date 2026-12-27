@@ -16,8 +16,8 @@
     "code_base_ref": "4fbed552df086b4652442a9057bb7e6bd539ef80",
     "scope": "单执行者全项目增量研发，web/ 已解冻。允许前后端、迁移、联调、测试和发布准备。不得合并、部署或操作真实渠道。",
     "task_id": "RELEASE-CHECK-20261226",
-    "current_action": "P05 无键续期拒绝和回执查询、P02 指定房间在场隔离与迟到增量定向自测通过，未放行。",
-    "next_action": "回读 #244 最新 CI，复验跨标签异键丢包、旧端与撤权并发，再核身份管理、交易、恢复与 L1–L8。"
+    "current_action": "实施至 1651aba5fff65de7acbf9d0afe2ed6ef336bb11b。续期、备份换号、社区冲突、邮件领取、模考计时、薄弱章节、周计划及撤权增量已定向复验，未放行。",
+    "next_action": "先回读 #244 最新候选和 CI，再核旧客户端差异、L1–L8 跨日换机、实机和独立审查缺口。"
   },
   "branch_evidence": {
     "observed_heads": {
