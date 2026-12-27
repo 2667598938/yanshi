@@ -1885,6 +1885,7 @@
         "identity": "codex-2",
         "learning": "codex-3"
       }
-    }
+    },
+    "active_register": "HANDOFF-REGISTER-RELEASE-CHECK-20261226.json"
   }
 }
