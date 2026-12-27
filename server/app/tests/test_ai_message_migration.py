@@ -58,13 +58,15 @@ def test_upgrade_retains_message_ids_and_receipts(tmp_path, monkeypatch, legacy)
         )
         # 最高编号对应的会话已删除。旧版本只留下同步操作，新版另存撤销回执。
         if legacy:
-            db.add(
-                LearningOperation(
-                    user_id=1,
-                    operation_id="ai-task-import-42",
-                    signature="0" * 64,
-                    result='{"changed":[{"id":"ai-task-42-0","revision":1}]}',
-                )
+            # ea2c9bd047d1 尚无 refs_indexed，不能让当前 ORM 读取后来增加的默认列。
+            legacy_receipt = '{"changed":[{"id":"ai-task-42-0","revision":1}]}'
+            db.execute(
+                text(
+                    """INSERT INTO learning_operations
+                    (user_id, operation_id, signature, result, created_at)
+                    VALUES (1, 'ai-task-import-42', :signature, :receipt, CURRENT_TIMESTAMP)"""
+                ),
+                {"signature": "0" * 64, "receipt": legacy_receipt},
             )
         else:
             db.add(
@@ -91,7 +93,15 @@ def test_upgrade_retains_message_ids_and_receipts(tmp_path, monkeypatch, legacy)
         with sessions.begin() as db:
             assert db.execute(text("PRAGMA foreign_key_check")).all() == []
             if legacy:
-                assert db.get(LearningOperation, (1, "ai-task-import-42"))
+                receipt = db.get(LearningOperation, (1, "ai-task-import-42"))
+                assert receipt and receipt.result == legacy_receipt
+                assert receipt.signature == "0" * 64 and receipt.refs_indexed == 1
+                assert not db.scalar(
+                    text(
+                        """SELECT count(*) FROM learning_operation_refs
+                        WHERE user_id=1 AND operation_id='ai-task-import-42'"""
+                    )
+                )
             else:
                 assert db.get(AIMessage, 7).content == "保留回复"
                 assert db.get(AIWalletRun, "r").message_id == 7

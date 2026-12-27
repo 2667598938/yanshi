@@ -285,6 +285,7 @@ def check_receipt_backfill(config, engine):
                 changes = [
                     {"id": "中文_%", "record": {"title": "原文"}, "revision": 1},
                     {"id": "gone", "record": None, "revision": 2},
+                    {"id": "legacy-revision-only", "revision": 1},
                 ]
                 rows.append(
                     {

@@ -44,9 +44,10 @@ def upgrade():
         entries = []
         for user, operation, text in rows:
             changes = json.loads(text)["changed"]
+            # 早期 AI 导入仅存编号和版本，无正文可索引。原回执仍用于消息编号保护。
             entries.extend(
                 dict(user_id=user, operation_id=operation, record_id=k)
-                for k in {row["id"] for row in changes if row["record"] is not None}
+                for k in {row["id"] for row in changes if row.get("record") is not None}
             )
         if entries:
             db.execute(refs.insert(), entries)
