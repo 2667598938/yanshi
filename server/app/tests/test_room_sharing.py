@@ -24,17 +24,23 @@ def admin(client):
     }
 
 
+def circle_credentials(n):
+    return {"email": f"circle-{n}@test.com", "password": "Circle2026!"}
+
+
+def circle_login(client, n):
+    token = login(client, **circle_credentials(n))["access_token"]
+    return {"Authorization": "Bearer " + token}
+
+
 def account(client, owner, n):
-    email = f"circle-{n}@test.com"
     r = client.post(
         "/api/v1/admin/members",
         headers=owner,
-        json={"email": email, "nickname": f"好友{n}", "password": "Circle2026!"},
+        json={**circle_credentials(n), "nickname": f"好友{n}"},
     )
     assert r.status_code == 200, r.text
-    return r.json()["data"]["id"], {
-        "Authorization": "Bearer " + login(client, email, "Circle2026!")["access_token"]
-    }
+    return r.json()["data"]["id"], circle_login(client, n)
 
 
 def room(client, h, name="好友房间", visibility="private"):
