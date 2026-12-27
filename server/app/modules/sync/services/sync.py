@@ -14,7 +14,7 @@ import threading
 from datetime import UTC
 
 from pydantic import ValidationError
-from sqlalchemy import BLOB, cast, func, select
+from sqlalchemy import BLOB, cast, delete, func, insert, select
 
 from app.database import begin_development_transaction
 from app.errors import ApiError
@@ -27,6 +27,7 @@ from app.models import (
     TimerLease,
     User,
 )
+from app.models.learning import LearningOperationRef
 from app.modules.account.schemas.account import ProfileUpdate
 from app.modules.account.services.session_records import (
     display_record,
@@ -230,18 +231,37 @@ def _conflict_data(record_id, old):
     }
 
 
+def _index_receipt(db, uid, operation_id, changes):
+    rows = [
+        {"user_id": uid, "operation_id": operation_id, "record_id": c["id"]}
+        for c in changes
+        if c["record"] is not None
+    ]
+    if rows:
+        db.execute(insert(LearningOperationRef), rows)
+
+
 def _scrub_receipts(db, uid, revisions):
     if not revisions:
         return
-    # 在用户写锁内分批读取。单项删除预筛选，真实匹配仍按 JSON 中完整 ID 判定。
-    query = select(LearningOperation).where(LearningOperation.user_id == uid)
-    if len(revisions) == 1:
-        needle = json.dumps(next(iter(revisions)), ensure_ascii=False)
-        query = query.where(LearningOperation.result.contains(needle, autoescape=True))
+    # 旧客户端可能以 Unicode 转义写入回执，不能按原文子串筛选。
+    matched = (LearningOperationRef.user_id == uid, LearningOperationRef.record_id.in_(revisions))
+    indexed = select(LearningOperationRef.operation_id).where(*matched)
+    legacy = select(LearningOperation.operation_id).where(
+        LearningOperation.user_id == uid, LearningOperation.refs_indexed == 0
+    )
+    query = select(LearningOperation).where(
+        LearningOperation.user_id == uid,
+        LearningOperation.operation_id.in_(indexed.union(legacy)),
+    )
     for batch in db.scalars(query.execution_options(yield_per=32)).partitions():
         for entry in batch:
             entry.result = scrub(entry.result, revisions)
+            if not entry.refs_indexed:
+                _index_receipt(db, uid, entry.operation_id, json.loads(entry.result)["changed"])
+                entry.refs_indexed = 1
         db.flush()
+    db.execute(delete(LearningOperationRef).where(*matched))
 
 
 def execute_commands(
@@ -288,6 +308,7 @@ def execute_commands(
                 raise ApiError(400, 40004, "一次命令中记录 ID 不可重复")
             lease = db.get(TimerLease, user_id)
             changed = []
+            tombstones = {}
             for change in changes:
                 record_id = change["id"]
                 record = change["record"]
@@ -446,6 +467,11 @@ def execute_commands(
                         for key, value in record["value"].items():
                             setattr(node, key, value)
                 new_revision = old_revision + 1
+                if deleted:
+                    tombstones[record_id] = new_revision
+                elif old and old.deleted:
+                    # 旧库的墓碑可能早于回执清理。在编号复用前保护历史正文。
+                    tombstones[record_id] = old_revision
                 if old:
                     old.body = body_text
                     old.revision = new_revision
@@ -507,21 +533,20 @@ def execute_commands(
             if op_count >= MAX_OPERATIONS:
                 raise ApiError(413, 41302, "操作记录达到账号限额，请联系管理员")
 
-            _scrub_receipts(
-                db,
-                user_id,
-                {row["id"]: row["revision"] for row in changed if row["record"] is None},
-            )
+            _scrub_receipts(db, user_id, tombstones)
             result = {"operationId": command_dict["operationId"], "changed": changed}
             db.add(
                 LearningOperation(
                     user_id=user_id,
                     operation_id=command_dict["operationId"],
                     signature=signature,
+                    refs_indexed=1,
                     result=json.dumps(result, ensure_ascii=False),
                     created_at=utcnow(),
                 )
             )
+            db.flush()
+            _index_receipt(db, user_id, command_dict["operationId"], changed)
             if before_commit:
                 before_commit(result)
             db.commit()

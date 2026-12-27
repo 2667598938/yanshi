@@ -269,3 +269,67 @@ def test_vip_receipt_must_survive_rollback(tmp_path, monkeypatch):
     with sessions() as db:
         assert db.get(VipAdjustmentReceipt, "a" * 64).signature == "b" * 64
     engine.dispose()
+
+
+def check_receipt_backfill(config, engine):
+    """跨过两页和账号边界，正文保持逐字节一致，空墓碑不建立引用。"""
+    import json
+
+    command.upgrade(config, "b085f1fc2c41")
+    with engine.begin() as conn:
+        users = conn.scalars(text("SELECT id FROM users ORDER BY id LIMIT 2")).all()
+        assert users
+        rows = []
+        for uid in users:
+            for i in range(35):
+                changes = [
+                    {"id": "中文_%", "record": {"title": "原文"}, "revision": 1},
+                    {"id": "gone", "record": None, "revision": 2},
+                ]
+                rows.append(
+                    {
+                        "uid": uid,
+                        "oid": f"migrate-{i:03}",
+                        "txt": json.dumps({"changed": changes}, ensure_ascii=i % 2 == 0),
+                    }
+                )
+        conn.execute(
+            text(
+                "INSERT INTO learning_operations (user_id,operation_id,result,signature,created_at) VALUES (:uid,:oid,:txt,'synthetic',CURRENT_TIMESTAMP)"
+            ),
+            rows,
+        )
+    command.upgrade(config, "head")
+    with engine.connect() as conn:
+        assert conn.execute(
+            text("""SELECT a.user_id,a.operation_id,a.result,b.record_id FROM learning_operations a JOIN learning_operation_refs b
+         ON a.user_id=b.user_id AND a.operation_id=b.operation_id
+         WHERE a.refs_indexed=1 AND a.operation_id LIKE 'migrate-%' ORDER BY a.user_id,a.operation_id""")
+        ).all() == [(r["uid"], r["oid"], r["txt"], "中文_%") for r in rows]
+
+
+def test_receipt_backfill_and_rebuild(tmp_path, monkeypatch):
+    server = Path(__file__).resolve().parents[2]
+    url = "sqlite:///" + (tmp_path / "receipts.sqlite").as_posix()
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(server / "alembic.ini"))
+    config.set_main_option("script_location", str(server / "alembic"))
+    command.upgrade(config, "b085f1fc2c41")
+    engine, _ = make_database(url)
+    with engine.begin() as db:
+        for i in range(2):
+            db.execute(
+                text(
+                    """INSERT INTO users (email,password_hash,nickname,role,status,created_at) VALUES (:email,'unused','Fixture','member','active',CURRENT_TIMESTAMP)"""
+                ),
+                {"email": f"test-{i}@example.invalid"},
+            )
+    check_receipt_backfill(config, engine)
+    command.check(config)
+    command.downgrade(config, "b085f1fc2c41")
+    with engine.connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM learning_operations")) == 70
+    command.upgrade(config, "head")
+    with engine.connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM learning_operation_refs")) == 70
+    engine.dispose()

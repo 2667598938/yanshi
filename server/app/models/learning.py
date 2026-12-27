@@ -7,7 +7,16 @@
 import json
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    String,
+    Text,
+)
 
 from ..database import Base
 from ..time import utcnow
@@ -52,12 +61,33 @@ class LearningRecord(Base):
 
 class LearningOperation(Base):
     __tablename__ = "learning_operations"
+    __table_args__ = (
+        Index("ix_learning_operations_refs_indexed", "user_id", "refs_indexed", "operation_id"),
+    )
+    refs_indexed = Column(Integer, nullable=False, server_default="0")
 
     user_id = Column(ForeignKey("users.id"), primary_key=True)
     operation_id = Column(String(100), primary_key=True)
     signature = Column(String(64), nullable=False)  # 命令语义内容的 sha256
     result = Column(Text, nullable=False)  # JSON：首次成功的返回，用于幂等重放
     created_at = Column(DateTime, default=now, nullable=False, index=True)
+
+
+class LearningOperationRef(Base):
+    """只记录正文所在的操作，不复制正文。"""
+
+    __tablename__ = "learning_operation_refs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "operation_id"],
+            ["learning_operations.user_id", "learning_operations.operation_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    user_id = Column(Integer, primary_key=True)
+    record_id = Column(String(500), primary_key=True)
+    operation_id = Column(String(100), primary_key=True)
 
 
 class LearningChange(Base):

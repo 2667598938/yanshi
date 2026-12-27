@@ -331,3 +331,10 @@ def test_blank_versions(postgres_client):
     from app.tests.test_study_sources import test_cloze_blanks_and_legacy_versions
 
     test_cloze_blanks_and_legacy_versions(postgres_client)
+
+
+def test_indexed_receipt_cleanup(postgres_client, monkeypatch):
+    from app.tests import test_private_deletion as deletion
+
+    deletion.test_receipt_cleanup_only_decodes_relevant_commands(postgres_client, monkeypatch)
+    deletion.test_single_escaped_legacy_receipt_is_removed_before_recreation(postgres_client)

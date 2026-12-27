@@ -88,7 +88,9 @@ def test_postgres_room_capacity_preserves_legacy_memberships(monkeypatch):
         assert "media_mode" not in {
             column["name"] for column in inspect(engine).get_columns("rooms")
         }
-        command.upgrade(config, "head")
+        from app.tests.test_migration_consistency import check_receipt_backfill
+
+        check_receipt_backfill(config, engine)
         with engine.connect() as connection:
             assert connection.execute(projection).all() == expected
             assert connection.execute(memberships).all() == before

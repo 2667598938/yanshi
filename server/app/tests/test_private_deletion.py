@@ -102,3 +102,80 @@ def test_reference_clears_removed_passages_and_marks(client, tmp_path):
     with closing(sqlite3.connect(target / "database.sqlite")) as db:
         assert db.execute("SELECT title FROM study_passages").fetchall() == [("保留资料",)]
         assert not db.execute("SELECT 1 FROM study_passage_marks").fetchone()
+
+
+def test_receipt_cleanup_only_decodes_relevant_commands(client, monkeypatch):
+    """批删两条时不读取无关回执，旧客户端用转义 JSON 写入的未建索引回执仍需覆盖。"""
+    from app.modules.sync.services import sync
+    from app.tests.test_sync import headers
+
+    h = headers(client)
+    keys = ["中文_%", "另一条"]
+    calls = []
+    original = sync.scrub
+
+    def observe(text, revisions):
+        calls.append(json.loads(text)["operationId"])
+        return original(text, revisions)
+
+    with client.app.state.session_factory() as db:
+        for i in range(64):
+            rid = f"keep-{i}"
+            sync.execute_commands(
+                db,
+                1,
+                {
+                    "operationId": op_id(),
+                    "changes": [{"id": rid, "record": task(rid), "expectedRevision": 0}],
+                },
+            )
+    cmd = op_id()
+    changes = [{"id": k, "record": task(k, "仅此正文"), "expectedRevision": 0} for k in keys]
+    assert send(client, h, cmd, changes).is_success
+    legacy = op_id()
+    with client.app.state.session_factory.begin() as db:
+        stored = json.loads(db.get(LearningOperation, (1, cmd)).result)
+        stored["operationId"] = legacy
+        db.add(
+            LearningOperation(
+                user_id=1, operation_id=legacy, result=json.dumps(stored), signature="a" * 64
+            )
+        )
+    monkeypatch.setattr(sync, "scrub", observe)
+    assert send(
+        client, h, op_id(), [{"id": k, "record": None, "expectedRevision": 1} for k in keys]
+    ).is_success
+    assert sorted(calls) == sorted([cmd, legacy])
+    with client.app.state.session_factory() as db:
+        for oid in (legacy, cmd):
+            assert all(
+                row["record"] is None
+                for row in json.loads(db.get(LearningOperation, (1, oid)).result)["changed"]
+            )
+
+
+def test_single_escaped_legacy_receipt_is_removed_before_recreation(client):
+    from app.tests.test_sync import headers
+
+    h = headers(client)
+    k = "旧记录"
+    cmd = op_id()
+    body = [{"id": k, "record": task(k, "不应再次展示"), "expectedRevision": 0}]
+    assert send(client, h, cmd, body).is_success
+    with client.app.state.session_factory.begin() as db:
+        op = db.get(LearningOperation, (1, cmd))
+        op.result = json.dumps(json.loads(op.result))
+        from sqlalchemy import text
+
+        db.execute(
+            text("DELETE FROM learning_operation_refs WHERE user_id=1 AND operation_id=:key"),
+            {"key": cmd},
+        )
+        op.refs_indexed = 0
+    assert send(client, h, op_id(), [{"id": k, "record": None, "expectedRevision": 1}]).is_success
+    assert send(
+        client, h, op_id(), [{"id": k, "record": task(k, "重新创建"), "expectedRevision": 2}]
+    ).is_success
+    assert send(client, h, cmd, body).json()["data"]["changed"] == [
+        {"id": k, "record": None, "revision": 2}
+    ]
