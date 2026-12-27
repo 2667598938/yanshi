@@ -16,8 +16,8 @@
     "code_base_ref": "4fbed552df086b4652442a9057bb7e6bd539ef80",
     "scope": "单执行者全项目增量研发，web/ 已解冻。允许前后端、迁移、联调、测试和发布准备。不得合并、部署或操作真实渠道。",
     "task_id": "RELEASE-CHECK-20261226",
-    "current_action": "先执行 SOC-D05，按当前状态页风险顺序串行处理，未放行。",
-    "next_action": "按 NEXT-TASK.md 接续，复核 PR 头与工作流，分别登记独审、实机和外部条件。"
+    "current_action": "SOC-D05、后台会员调整幂等、六组前端缺陷子场景及只读发布核对已做隔离或自动化验证，未放行。",
+    "next_action": "先回读 #244 候选及 Actions。重现跨房位置、旧标签与撤权并发和续期跨标签丢包和旧客户端无键重发，再核主站会话、附件、支付对账、恢复与 L1–L8。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4486,7 +4486,7 @@
       "pr": 244,
       "base_branch": "main",
       "depends_on": [],
-      "candidate_sha": "4fbed552df086b4652442a9057bb7e6bd539ef80",
+      "candidate_sha": "9434d70f69e26f90d8694650f7fae2408f8cbdb4",
       "reviewed_sha": null,
       "write_paths": [
         "web/",
@@ -4499,7 +4499,7 @@
         "业务回归与迁移",
         "发布风险逐项说明"
       ],
-      "next_action": "按 NEXT-TASK.md 接续，复核 PR 头与工作流，分别登记独审、实机和外部条件。"
+      "next_action": "先回读 #244 候选及 Actions。重现跨房位置、旧标签与撤权并发和续期跨标签丢包和旧客户端无键重发，再核主站会话、附件、支付对账、恢复与 L1–L8。"
     }
   ],
   "required_workflows_by_pr": {

@@ -1,5 +1,13 @@
 # 首发前的第一阶段核对单
 
+## 当前只读核对
+
+在候选检出目录执行 `python tools/check_release_snapshot.py` 查看缺项。加 `--stdin` 时只接受脱敏 JSON，示例结构见 [sample](../../tools/test_release_snapshot.py)。不得传入环境文件、凭据或用户记录。commit 和 tree 应对应本地 HEAD，api/web 的 digest 来自构建记录，observed_digest 来自独立镜像清单，source_sha 来自各自版本标记。target 只能指定一个。分别核对 Azure 镜像发布与部署条件，核实数据库和附件恢复，使用远端对象时另核恢复。两套备份脚本均调用 SQLite 工具，PostgreSQL 迁移成功不证明生产备份可用。
+
+退出码 0 仅表示所填声明自洽，1 表示证据缺失或冲突，2 表示输入或仓库异常。工具不拉取镜像、不读生产开关、不签发放行。合并前仍须另核目标、审批与实际发布条件。迁移限制见[当前增量证据](backend-readiness.md)。
+
+## 历史记录
+
 > 以下为对应提交的历史复核。前端已解冻，当前顺序和后续验证见[项目状态](../specification-baseline/management/PROJECT-STATUS.md)。旧冻结范围、计数和结论不外推。
 
 本次实施 `1734f083934afbbb88e959b18ced7647505f09bd`，接手头 `c898e25d9fa8ff804c49d9a50c04c45d7e31fe6a` 包含上轮实施 `168ce511df8a03873a15b45842a790b0863b6397`。原 42 项清单中，本轮负责 01、04–07、14、16、22、25、34、37、42。这里只记录单执行者可核对的部分。交接头、最终 CI 与人工审查分别回读。首发仍未获放行。

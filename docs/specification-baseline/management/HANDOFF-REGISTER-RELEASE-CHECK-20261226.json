@@ -16,8 +16,17 @@
         "authorization_id": "AUTH-OWNER-PR244-FULL",
         "code_base_ref": "4fbed552df086b4652442a9057bb7e6bd539ef80",
         "scope": "单执行者全项目增量研发，web/ 已解冻。允许前后端、迁移、联调、测试和发布准备。不得合并、部署或操作真实渠道。",
-        "next_action": "按 NEXT-TASK.md 接续，复核 PR 头与工作流，分别登记独审、实机和外部条件。",
-        "audit_status": "pending"
+        "next_action": "先回读 #244 候选及 Actions。重现跨房位置、旧标签与撤权并发和续期跨标签丢包和旧客户端无键重发，再核主站会话、附件、支付对账、恢复与 L1–L8。",
+        "audit_status": "pending",
+        "candidate_sha": "9434d70f69e26f90d8694650f7fae2408f8cbdb4",
+        "evidence": "docs/development/backend-readiness.md",
+        "implementation_refs": [
+          "f5ca520101f20c7313816157abfd384b8d87eb24",
+          "820230e217a3c86de43ff770ae2c1f4641959ecc",
+          "bceabca5f9c31466d348e7035633db198d0eaa4c",
+          "b6ba5fcc645abd18775a3deba4e3dfa72ceb1b73",
+          "9434d70f69e26f90d8694650f7fae2408f8cbdb4"
+        ]
       },
       {
         "task_id": "RELEASE-CHECK-20261226",
