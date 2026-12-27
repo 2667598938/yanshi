@@ -96,6 +96,14 @@ const announcementForm = ref('')
 const resetTarget = ref(null)
 const newPwd = ref('')
 const vipTarget = ref(null)
+const vipBusy = ref(false)
+// An ambiguous response can be retried after closing and reopening this sheet.
+// Do not persist administrator notes in browser storage.
+const vipPending = new Map()
+watch(() => auth.user?.id, () => {
+  vipPending.clear()
+  if (sheet.value === 'vip') sheet.value = null
+})
 const vipForm = ref({ action: 'grant', days: 30, until: '', note: '' })
 const reviewTarget = ref(null)
 const reviewNote = ref('')
@@ -209,6 +217,7 @@ function openVip(m) {
 }
 
 async function submitVip() {
+  if (vipBusy.value) return
   const f = vipForm.value
   if (f.note.trim().length < 5) return toast('请填写至少 5 个字的操作备注')
   const payload = { vip_action: f.action, note: f.note.trim() }
@@ -217,14 +226,26 @@ async function submitVip() {
     if (!f.until) return toast('请选择到期日期')
     payload.vip_until = new Date(`${f.until}T23:59:59+08:00`).toISOString()
   }
+  const target = vipTarget.value
+  const signature = JSON.stringify([auth.user?.id, target.id, payload])
+  const current = () => sheet.value === 'vip' && vipForm.value === f
+  vipBusy.value = true
   try {
-    const row = await adminApi.updateMember(vipTarget.value.id, payload)
-    Object.assign(vipTarget.value, row)
+    if (!vipPending.has(signature)) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16))
+      vipPending.set(signature, Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(''))
+    }
+    const row = await adminApi.updateMember(target.id, payload, vipPending.get(signature))
+    vipPending.delete(signature)
+    if (!current()) return
+    Object.assign(target, row)
     if (overview.value) overview.value.vip_count = members.value.filter((x) => x.is_vip).length
     sheet.value = null
-    toast(`${row.nickname} ${f.action === 'revoke' ? '已降级' : '会员已更新'}`)
+    toast(row.replayed ? '该调整已处理，已读取当前会员状态' : `${row.nickname} ${payload.vip_action === 'revoke' ? '已降级' : '会员已更新'}`)
   } catch (e) {
-    toast(e.message)
+    if (current()) toast(e.status && e.status < 500 ? e.message : '未确认处理结果。请原样重试，或先核对会员记录。')
+  } finally {
+    vipBusy.value = false
   }
 }
 
@@ -739,7 +760,7 @@ function openReset(m) {
     </div>
 
     <!-- 弹层 -->
-    <div v-if="sheet" class="mask" @click.self="sheet = null">
+    <div v-if="sheet" class="mask" @click.self="!vipBusy && (sheet = null)">
       <div class="sheet">
         <template v-if="sheet === 'invite'">
           <div class="sheet-title">生成邀请码</div>
@@ -806,6 +827,7 @@ function openReset(m) {
                   : '未开通'
             }}
           </div>
+          <fieldset :disabled="vipBusy" class="vip-adjustment">
           <div class="seg" style="margin-bottom: 12px">
             <button :class="{ on: vipForm.action === 'grant' }" @click="vipForm.action = 'grant'">
               开通
@@ -834,8 +856,9 @@ function openReset(m) {
             <span>操作备注（必填 ≥5 字）</span>
             <input v-model="vipForm.note" maxlength="300" placeholder="如：研友续期一个月" />
           </label>
-          <button class="btn btn-primary btn-block mt16" @click="submitVip">确认调整</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+          </fieldset>
+          <button class="btn btn-primary btn-block mt16" :disabled="vipBusy" @click="submitVip">确认调整</button>
+          <button :disabled="vipBusy" class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
         </template>
 
         <template v-else-if="sheet === 'reject'">
@@ -913,6 +936,7 @@ function openReset(m) {
 </template>
 
 <style scoped>
+.vip-adjustment { border: 0; padding: 0; margin: 0; min-width: 0; }
 .nav {
   display: flex;
   align-items: center;
@@ -1306,6 +1330,7 @@ function openReset(m) {
 </style>
 
 <style scoped>
+.vip-adjustment { border: 0; padding: 0; margin: 0; min-width: 0; }
 .ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 .ub-studio .ov-grid{gap:10px;}.ub-studio .ov{border:1px solid var(--line);border-radius:13px;background:var(--card,#fff);}.ub-studio .ov-n{font-variant-numeric:tabular-nums;font-weight:650;letter-spacing:-.035em;}.ub-studio .admin-list-tools{gap:8px;flex-wrap:wrap;}.ub-studio :is(.member-row,.invite-row){padding-block:13px;gap:10px;}.ub-studio :is(.member-main,.invite-main){min-width:0;}.ub-studio :is(.member-name,.invite-code){overflow-wrap:anywhere;}.ub-studio .member-actions{flex-wrap:wrap;gap:6px;}.ub-studio .req-card{border:1px solid var(--line);border-radius:13px;}
 </style>

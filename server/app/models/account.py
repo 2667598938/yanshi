@@ -132,3 +132,14 @@ class UserAuth(Base):
     nickname = Column(String(40), default="", server_default="")
     avatar_url = Column(String(500), default="", server_default="")
     created_at = Column(DateTime, default=now, nullable=False)
+
+
+class VipAdjustmentReceipt(Base):
+    """Stable operation identifier, never the raw key or a copy of the member profile."""
+
+    __tablename__ = "vip_adjustment_receipts"
+    operation = Column(String(64), primary_key=True)
+    signature = Column(String(64), nullable=False)
+    actor_id = Column(ForeignKey("users.id"), nullable=False)
+    user_id = Column(ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)

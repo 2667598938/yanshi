@@ -233,3 +233,39 @@ def test_paper_history_survives_upgrade_and_protects_feedback(tmp_path, monkeypa
             )
     finally:
         engine.dispose()
+
+
+def test_vip_receipt_must_survive_rollback(tmp_path, monkeypatch):
+    import pytest
+
+    from app.models.account import VipAdjustmentReceipt
+
+    server = Path(__file__).resolve().parents[2]
+    url = "sqlite:///" + (tmp_path / "vip-retry.sqlite").as_posix()
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(server / "alembic.ini"))
+    config.set_main_option("script_location", str(server / "alembic"))
+    command.upgrade(config, "head")
+    engine, sessions = make_database(url)
+    with sessions() as db:
+        seed(
+            db,
+            Settings(
+                _env_file=None,
+                database_url=url,
+                admin_email="vip@test.invalid",
+                admin_password="Migration2028",
+            ),
+            echo=lambda *args: None,
+        )
+        db.flush()
+        uid = db.scalar(select(User.id))
+        db.add(
+            VipAdjustmentReceipt(actor_id=uid, user_id=uid, operation="a" * 64, signature="b" * 64)
+        )
+        db.commit()
+    with pytest.raises(RuntimeError, match="会员调整回执"):
+        command.downgrade(config, "f9a2c807d145")
+    with sessions() as db:
+        assert db.get(VipAdjustmentReceipt, "a" * 64).signature == "b" * 64
+    engine.dispose()

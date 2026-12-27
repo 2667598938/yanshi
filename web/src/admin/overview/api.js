@@ -12,7 +12,8 @@ export const adminApi = {
   overview: () => http.get('/admin/overview'),
   members: () => http.get('/admin/members'),
   createMember: (body) => http.post('/admin/members', body),
-  updateMember: (id, body) => http.put(`/admin/members/${id}`, body),
+  updateMember: (id, body, idempotencyKey) =>
+    http.put(`/admin/members/${id}`, body, { idempotencyKey }),
   resetMemberPassword: (id, new_password) =>
     http.post(`/admin/members/${id}/reset-password`, { new_password }),
   deleteMember: (id) => http.del(`/admin/members/${id}`),

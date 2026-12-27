@@ -39,7 +39,7 @@ function buildOptions(method, body, headers) {
   return options
 }
 
-async function request(method, path, { body, query, auth = true, raw = false } = {}) {
+async function request(method, path, { body, query, auth = true, raw = false, idempotencyKey } = {}) {
   const authStore = useAuthStore()
   const owner = authStore.user?.id
   // undefined / null 的 query 值直接丢掉：URLSearchParams 会把它们拼成
@@ -56,6 +56,7 @@ async function request(method, path, { body, query, auth = true, raw = false } =
       ? '?' + new URLSearchParams(cleanQuery).toString()
       : '')
   const headers = {}
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
   if (auth && authStore.accessToken) {
     headers['Authorization'] = 'Bearer ' + authStore.accessToken
   }

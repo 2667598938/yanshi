@@ -1,9 +1,12 @@
 import json
 from datetime import UTC, timedelta
+from hashlib import sha256
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
+from app.database import begin_development_transaction
 from app.deps import audit, get_admin, get_db
 from app.errors import ApiError, ok
 from app.infra.services.transient import digest
@@ -11,6 +14,7 @@ from app.models import (
     Invite,
     User,
 )
+from app.models.account import VipAdjustmentReceipt
 from app.modules.account.schemas.account import (
     AdminCreateMember,
     AdminMemberUpdate,
@@ -19,9 +23,9 @@ from app.modules.account.schemas.account import (
 )
 from app.modules.account.services.profile import profile_write
 from app.modules.account.services.security import hash_password, new_invite_code
-from app.modules.operations.services.site_config import config_get
 from app.modules.notifications.services.messages import create_message
 from app.modules.operations.services import features as feature_service
+from app.modules.operations.services.site_config import config_get
 from app.serializers import iso
 from app.time import utcnow
 
@@ -111,13 +115,57 @@ def legacy_permanent_vip(db=Depends(get_db)):
     return ok([member_dict(u) for u in rows])
 
 
+def _reserve_adjustment(db, actor, uid, body, key):
+    operation = sha256(f"{actor}:{key}".encode()).hexdigest()
+    payload = json.dumps([uid, body.model_dump(mode="json", exclude_none=True)], sort_keys=True)
+    signature = sha256(payload.encode()).hexdigest()
+    receipt = db.get(VipAdjustmentReceipt, operation)
+    if receipt is None:
+        try:
+            with db.begin_nested():
+                db.add(
+                    VipAdjustmentReceipt(
+                        operation=operation, signature=signature, actor_id=actor, user_id=uid
+                    )
+                )
+                db.flush()
+            return operation, False
+        except IntegrityError:
+            receipt = db.get(VipAdjustmentReceipt, operation)
+            if receipt is None:
+                raise
+    if receipt.signature != signature:
+        raise ApiError(409, 40901, "本次调整标识已用于其他内容，请核对会员记录")
+    return operation, True
+
+
 @router.put("/members/{uid}")
 @profile_write
-def update_member(uid: int, body: AdminMemberUpdate, request: Request, db=Depends(get_db)):
+def update_member(
+    uid: int,
+    body: AdminMemberUpdate,
+    request: Request,
+    db=Depends(get_db),
+    idempotency_key: str | None = Header(None, pattern=r"^[a-zA-Z0-9_-]{16,100}$"),
+):
+    if idempotency_key is not None:
+        # SQLite must start a real write transaction before the receipt savepoint.
+        begin_development_transaction(db)
     user = _get_member(db, uid)
     db.refresh(user, with_for_update=True)
     if body.target_school is not None or body.daily_goal_min is not None:
         raise ApiError(403, 40301, "管理员不能修改成员学习偏好")
+    operation = None
+    if idempotency_key is not None:
+        if not body.vip_action:
+            raise ApiError(400, 40001, "仅会员调整支持此操作标识")
+        operation, replay = _reserve_adjustment(
+            db, request.state.actor_id, uid, body, idempotency_key
+        )
+        if replay:
+            # Return current truth. A later downgrade must never be undone by a retry.
+            db.refresh(user)
+            return ok({**member_dict(user), "replayed": True})
     before = {
         "status": user.status,
         "nickname": user.nickname,
@@ -200,6 +248,7 @@ def update_member(uid: int, body: AdminMemberUpdate, request: Request, db=Depend
         user_id=uid,
         detail=json.dumps(
             {
+                **({"receipt": operation} if operation else {}),
                 "before": before,
                 "after": {
                     "status": user.status,

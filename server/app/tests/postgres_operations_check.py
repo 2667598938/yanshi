@@ -212,3 +212,21 @@ def test_room_consent_concurrency(postgres_client, monkeypatch):
     from app.tests import test_room_grants
 
     test_room_grants.test_same_revision_race_and_audit_rollback(postgres_client, monkeypatch)
+
+
+def test_admin_renew_retry(postgres_client):
+    from app.tests.test_vip_retry import test_admin_renew_retry
+
+    test_admin_renew_retry(postgres_client)
+
+
+def test_concurrent_renew(postgres_client):
+    from app.tests.test_vip_retry import test_concurrent_renew
+
+    test_concurrent_renew(postgres_client)
+
+
+def test_renew_rollback(postgres_client, monkeypatch):
+    from app.tests.test_vip_retry import test_renew_rollback
+
+    test_renew_rollback(postgres_client, monkeypatch)
