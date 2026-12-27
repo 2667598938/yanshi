@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -207,3 +208,35 @@ class AdmissionChoice(Base):
     major = Column(String(200), nullable=False)
     locked_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class Passage(Base):
+    __tablename__ = "study_passages"
+    user_id = Column(ForeignKey("users.id"), primary_key=True)
+    key = Column(String(32), primary_key=True)
+    version = Column(Integer, primary_key=True)
+    title = Column(String(120), nullable=False)
+    content = Column(Text, nullable=False)
+
+
+class PassageMark(Base):
+    __tablename__ = "study_passage_marks"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "key", "version"],
+            ["study_passages.user_id", "study_passages.key", "study_passages.version"],
+            ondelete="CASCADE",
+        ),
+    )
+    user_id = Column(Integer, primary_key=True)
+    id = Column(String(32), primary_key=True)
+    key = Column(String(32), nullable=False)
+    version = Column(Integer, nullable=False)
+    payload = Column(Text, nullable=False)
+
+
+class ClozeVersion(Base):
+    __tablename__ = "v3_cloze_versions"
+    card_id = Column(ForeignKey("v3_cloze_cards.id", ondelete="CASCADE"), primary_key=True)
+    version = Column(Integer, primary_key=True)
+    payload = Column(Text, nullable=False)

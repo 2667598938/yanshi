@@ -70,3 +70,35 @@ def test_restore_excludes_removed_study_rows_and_old_receipts(client, tmp_path):
         assert not db.execute(
             "SELECT 1 FROM learning_operations WHERE result LIKE '%历史残留正文%'"
         ).fetchone()
+
+
+def test_reference_clears_removed_passages_and_marks(client, tmp_path):
+    from app.tests.test_sync import headers
+
+    h = headers(client)
+    api = "/api/v1/v3/passages"
+
+    def create(title):
+        key = client.post(api, headers=h, json={"title": title, "text": "待清理的标注"}).json()[
+            "data"
+        ]["key"]
+        return api + "/" + key
+
+    keep = create("保留资料")
+    gone = create("删除资料")
+    marks = keep + "/1/marks"
+    mid = client.post(
+        marks,
+        headers=h,
+        json={"kind": "note", "start": 0, "end": 1, "quote": "待", "note": "私有内容"},
+    ).json()["data"]["id"]
+    settings = client.app.state.settings
+    first = create_backup(settings, tmp_path)
+    assert client.delete(marks + "/" + mid, headers=h).is_success
+    assert client.delete(gone + "?expected=1", headers=h).is_success
+    later = create_backup(settings, tmp_path)
+    target = tmp_path / "shadow"
+    verify_and_restore(first, target, privacy_reference=later)
+    with closing(sqlite3.connect(target / "database.sqlite")) as db:
+        assert db.execute("SELECT title FROM study_passages").fetchall() == [("保留资料",)]
+        assert not db.execute("SELECT 1 FROM study_passage_marks").fetchone()

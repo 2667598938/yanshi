@@ -1,4 +1,5 @@
 <script setup>
+import PersonalText from '../components/PersonalText.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -138,6 +139,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="page">
+      <PersonalText />
       <div class="tabs">
         <button v-for="t in TAB" :key="t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
           {{ t.label }}

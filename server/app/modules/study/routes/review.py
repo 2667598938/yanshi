@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.deps import get_current_user, get_db
 from app.errors import ApiError, ok
@@ -11,15 +11,15 @@ from app.infra.services.write_guard import account_write
 from app.models import LearningRecord
 from app.models.v3 import (
     ClozeCard,
+    ClozeVersion,
     PaperScore,
 )
 from app.modules.study.routes.study_records import _owned
-from app.modules.study.services import repetition
+from app.modules.study.services import cloze, repetition
 from app.modules.study.services.assessment import assessment, mock_minutes
 from app.modules.study.services.records import record_type
 from app.modules.sync.services.sync import execute_commands
 from app.serializers import iso
-from app.time import utcnow
 
 router = APIRouter()
 
@@ -34,15 +34,28 @@ class ClozeInput(BaseModel):
     subject: str | None = Field(default=None, max_length=100)
 
 
-def _cloze_payload(row):
-    return {
-        "id": row.id,
-        "front": row.front,
-        "answer": row.answer,
-        "subject": row.subject,
-        "created_at": iso(row.created_at),
-        "updated_at": iso(row.updated_at),
-    }
+@router.post("/cloze-cards/blanks")
+def create_blanks(body: cloze.Blanks, user=Depends(get_current_user), db=Depends(get_db)):
+    with account_write(db, user.id):
+        item = cloze.compose(db, user.id, body)
+        db.commit()
+        return ok(item)
+
+
+@router.put("/cloze-cards/{card_id}/blanks")
+def change_blanks(
+    card_id: int, body: cloze.Revision, user=Depends(get_current_user), db=Depends(get_db)
+):
+    with account_write(db, user.id):
+        row = _owned(db, ClozeCard, card_id, user.id)
+        item = cloze.compose(db, user.id, body, row)
+        db.commit()
+        return ok(item)
+
+
+@router.get("/cloze-cards/{card_id}/versions/{version}")
+def card_version(card_id: int, version: int, user=Depends(get_current_user), db=Depends(get_db)):
+    return ok(cloze.read(db, _owned(db, ClozeCard, card_id, user.id), version))
 
 
 @router.get("/cloze-cards")
@@ -51,7 +64,8 @@ def list_cloze(subject: str | None = None, user=Depends(get_current_user), db=De
     if subject:
         query = query.where(ClozeCard.subject == subject)
     rows = db.scalars(query.order_by(ClozeCard.id.desc()).limit(200)).all()
-    return ok([_cloze_payload(r) for r in rows])
+    versions = cloze.versions(db, rows)
+    return ok([cloze.payload(r, versions.get(r.id, 1)) for r in rows])
 
 
 @router.post("/cloze-cards")
@@ -61,12 +75,13 @@ def create_cloze(body: ClozeInput, user=Depends(get_current_user), db=Depends(ge
         db.add(row)
         db.commit()
         db.refresh(row)
-        return ok(_cloze_payload(row))
+        return ok(cloze.payload(row))
 
 
 @router.get("/cloze-cards/{card_id}")
 def get_cloze(card_id: int, user=Depends(get_current_user), db=Depends(get_db)):
-    return ok(_cloze_payload(_owned(db, ClozeCard, card_id, user.id)))
+    row = _owned(db, ClozeCard, card_id, user.id)
+    return ok(cloze.payload(row, cloze.versions(db, [row]).get(row.id, 1)))
 
 
 @router.put("/cloze-cards/{card_id}")
@@ -75,16 +90,17 @@ def update_cloze(
 ):
     with account_write(db, user.id):
         row = _owned(db, ClozeCard, card_id, user.id)
-        row.front, row.answer, row.subject = body.front, body.answer, body.subject
-        row.updated_at = utcnow()
+        result = cloze.revise_legacy(db, row, body)
         db.commit()
-        return ok(_cloze_payload(row))
+        return ok(result)
 
 
 @router.delete("/cloze-cards/{card_id}")
 def delete_cloze(card_id: int, user=Depends(get_current_user), db=Depends(get_db)):
     with account_write(db, user.id):
-        db.delete(_owned(db, ClozeCard, card_id, user.id))
+        row = _owned(db, ClozeCard, card_id, user.id)
+        db.execute(delete(ClozeVersion).where(ClozeVersion.card_id == card_id))
+        db.delete(row)
         db.commit()
         return ok()
 

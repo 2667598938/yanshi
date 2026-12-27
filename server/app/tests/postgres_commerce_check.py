@@ -319,3 +319,15 @@ def test_strict_exam_transfer(postgres_client):
     from app.tests.test_strict_exam import test_strict_session_transfer_and_concurrent_submit
 
     test_strict_session_transfer_and_concurrent_submit(postgres_client)
+
+
+def test_passage_versions(postgres_client):
+    from app.tests.test_study_sources import test_versioned_passage_marks
+
+    test_versioned_passage_marks(postgres_client)
+
+
+def test_blank_versions(postgres_client):
+    from app.tests.test_study_sources import test_cloze_blanks_and_legacy_versions
+
+    test_cloze_blanks_and_legacy_versions(postgres_client)

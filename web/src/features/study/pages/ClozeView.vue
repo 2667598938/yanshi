@@ -45,6 +45,7 @@
       </div>
       <p v-if="error" class="error">{{ error }}</p>
     </section>
+    <BlankEditor ref="blankEditor" :subject="form.subject" @saved="receiveCard" />
 
     <section class="glass-card list-card">
       <div class="list-head">
@@ -78,6 +79,7 @@
             <button class="btn-ghost" :aria-expanded="revealed.has(card.id)" @click="toggleReveal(card.id)">
               {{ revealed.has(card.id) ? '隐藏答案' : '揭示答案' }}
             </button>
+            <button v-if="card.version" class="btn-ghost" :disabled="busy" @click="blankEditor.load(card)">查看版本 · {{ card.version }}</button>
             <button class="btn-danger" :disabled="busy" @click="removeCard(card)">删除</button>
           </div>
         </li>
@@ -87,6 +89,7 @@
 </template>
 
 <script setup>
+import BlankEditor from '../components/BlankEditor.vue'
 import { ref, computed, onMounted } from 'vue'
 import { http } from '../../../platform/http/client'
 import { useToast } from '../../../shared/composables/useToast'
@@ -98,7 +101,14 @@ const subjectNames = computed(() =>
   [...new Set([...subjects.active.map((s) => s.name), ...cards.value.map((c) => c.subject).filter(Boolean)])],
 )
 
+const blankEditor = ref(null)
 const cards = ref([])
+function receiveCard(row) {
+  cards.value = [row, ...cards.value.filter((c) => c.id !== row.id)]
+  revealed.value.delete(row.id)
+  filterSubject.value = ''
+  toast('卡片已保存')
+}
 const loading = ref(false)
 const busy = ref(false)
 const error = ref('')

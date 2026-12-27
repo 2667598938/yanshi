@@ -10,6 +10,7 @@ from app.modules.study.routes import (
     focus_review,
     highlights,
     overview,
+    passages,
     quick_tasks,
     review,
     rewards,
@@ -30,3 +31,4 @@ router.include_router(schedule.router)
 router.include_router(overview.router)
 
 router.include_router(exams.router)
+router.include_router(passages.router)

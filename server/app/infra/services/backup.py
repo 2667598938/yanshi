@@ -169,6 +169,16 @@ def propagate_deletions(db):
                 ON v.id=u.id AND v.created_at=u.created_at WHERE u.id=a.user_id)
             AND NOT EXISTS (SELECT 1 FROM ref.{table} b
                 WHERE b.user_id=a.user_id AND b.id=a.id AND b.created_at=a.created_at)""").rowcount
+    if db.execute(
+        "SELECT 1 FROM main.sqlite_master WHERE type='table' AND name='study_passages'"
+    ).fetchone():
+        # 新表只在含这些功能的旧快照中存在。资料键与标注键均为服务端随机标识。
+        for table, extra in (("study_passage_marks", " AND a.id=b.id"), ("study_passages", "")):
+            count += db.execute(f"""DELETE FROM main.{table} AS a
+                WHERE EXISTS (SELECT 1 FROM main.users u JOIN ref.users v
+                    ON v.id=u.id AND v.created_at=u.created_at WHERE u.id=a.user_id)
+                AND NOT EXISTS (SELECT 1 FROM ref.{table} b WHERE b.user_id=a.user_id
+                    AND a.key=b.key AND a.version=b.version{extra})""").rowcount
     return count
 
 

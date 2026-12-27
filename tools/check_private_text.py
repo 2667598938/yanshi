@@ -1,0 +1,111 @@
+"""私人原文、多空卡和历史版本，使用隔离的本机浏览器。"""
+
+import os
+
+from check_release_ui import LEARNER, server
+from playwright.sync_api import expect, sync_playwright
+
+
+def choose(el, start, end):
+    el.focus()
+    el.evaluate(
+        "(el,a) => { el.setSelectionRange(a[0], a[1]);el.dispatchEvent(new Event('select')) }",
+        [start, end],
+    )
+
+
+def main():
+    expect.set_options(timeout=15000)
+    with server() as origin, sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            executable_path=os.environ.get("AI_ADMIN_CHROMIUM")
+        )
+        ctx = browser.new_context(
+            base_url=origin,
+            service_workers="block",
+            reduced_motion="reduce",
+            viewport={"width": 390, "height": 844},
+        )
+        ctx.route(
+            "**/*",
+            lambda r: (
+                r.continue_() if r.request.url.startswith(origin + "/") else r.abort()
+            ),
+        )
+        login = ctx.request.post(
+            "/api/v1/auth/login", data={"email": LEARNER[0], "password": LEARNER[1]}
+        )
+        assert login.ok
+        p = ctx.new_page()
+        p.set_default_timeout(15000)
+        p.add_init_script("sessionStorage.setItem('yanshi:brand-opening:v2','seen')")
+
+        def click(label):
+            p.get_by_role("button", name=label, exact=True).click()
+
+        from app.tests.test_sync import task, op_id
+
+        assert ctx.request.post(
+            "/api/v1/sync/commands",
+            headers={"Authorization": "Bearer " + login.json()["data"]["access_token"]},
+            data={
+                "operationId": op_id(),
+                "changes": [
+                    {"id": "link-me", "expectedRevision": 0, "record": task("link-me")}
+                ],
+            },
+        ).ok
+        p.goto("/resources")
+        click("我的私人文本")
+        p.get_by_placeholder("私人文本标题").fill("极限定义")
+        text = "📖极限存在，当且仅当左右极限相等。"
+        p.get_by_placeholder("粘贴需要阅读的文字").fill(text)
+        click("保存私人文本")
+        original = p.get_by_label("资料原文")
+        expect(original).to_have_value(text)
+        choose(original, 2, 4)
+        click("选择关联任务或错题")
+        p.get_by_label("最近同步的任务或错题").select_option("link-me")
+        click("关联所选文字")
+        expect(p.locator(".notebook li")).to_contain_text("关联 · 极限")
+        click("移除标注")
+        expect(p.locator(".notebook li")).to_have_count(0)
+        choose(original, 2, 4)
+        p.get_by_placeholder("输入批注").fill("原文是第一版")
+        click("保存批注")
+        expect(p.locator(".notebook li")).to_contain_text("批注 · 极限")
+        click("编辑为新版")
+        p.get_by_placeholder("粘贴需要阅读的文字").fill("前言" + text)
+        click("保存新版")
+        expect(original).to_have_value("前言" + text)
+        expect(p.locator(".notebook li")).to_have_count(0)
+        click("上一版")
+        expect(p.locator(".notebook li")).to_contain_text("原文是第一版")
+        p.goto("/cloze")
+        click("用原文制作多空卡")
+        source = p.get_by_label("制卡原文")
+        source.fill(text)
+        for a, b in [(2, 4), (4, 6)]:
+            choose(source, a, b)
+            click("设为空位")
+        click("保存多空卡")
+        expect(p.locator(".cloze-front").first).to_contain_text("〔1〕〔2〕")
+        expect(p.locator(".cloze-meta").first).not_to_contain_text("极限 / 存在")
+        click("揭示答案")
+        expect(p.locator(".cloze-meta").first).to_contain_text("极限 / 存在")
+        p.set_viewport_size({"width": 1366, "height": 900})
+        click("查看版本 · 1")
+        source.fill(text + "复查")
+        choose(source, 2, 4)
+        click("设为空位")
+        click("保存卡片新版")
+        click("查看版本 · 2")
+        click("上一版")
+        expect(source).to_have_value(text)
+        expect(source).not_to_be_editable()
+        browser.close()
+        print("390 码点选区批注和换版保留，多空初始隐藏、揭示，1366 改版后只读历史。")
+
+
+if __name__ == "__main__":
+    main()
