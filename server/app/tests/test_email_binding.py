@@ -1,5 +1,6 @@
 """历史地址、已验证注册和在途撤销必须分别处理。"""
 
+import pytest
 from sqlalchemy import delete
 
 from app.infra.services.transient import digest
@@ -131,3 +132,59 @@ def test_owner_policy_rotation_cannot_revoke_live_ticket(client, monkeypatch):
         response = client.post(path + "/revoke", headers=owner)
     assert response.status_code == 403
     assert client.post(RESET, json=payload).is_success
+
+
+@pytest.mark.parametrize("field", ["legal_version", "intent_hash", "expires_at"])
+def test_incomplete_confirmation_cannot_authorize_recovery(client, monkeypatch, field):
+    from datetime import timedelta
+
+    _, owner, body = setup(client)
+    uid = body["user_id"]
+    factory = client.app.state.session_factory
+    mails = []
+    monkeypatch.setattr(auth, "deliver", lambda *args: mails.append(args))
+    with factory() as db:
+        proof = db.query(RegistrationProof).filter_by(user_id=uid).one()
+        original = dict(
+            legal_version=proof.legal_version,
+            intent_hash=proof.intent_hash,
+            expires_at=proof.expires_at,
+        )
+        confirmed = proof.confirmed_at
+    fault = {
+        field: {"legal_version": "  ", "intent_hash": "invalid", "expires_at": confirmed}[field]
+    }
+    with factory.begin() as db:
+        db.query(RegistrationProof).filter_by(user_id=uid).update(original | fault)
+    for scene in ("login", "reset"):
+        clear_limit(client)
+        result = client.post(CODE, json={"email": EMAIL, "scene": scene})
+        assert result.json()["data"] == {"sent": True}
+    assert len(mails) == 0
+    path = f"{REQUESTS}/eligibility/{uid}"
+    assert client.get(path, headers=owner).json()["data"]["channel"] == "needs_review"
+    assert client.post(REQUESTS, headers=owner, json=body).status_code == 403
+    # 注册确认后短期意向过期，不影响已完成确认的有效性。
+    with factory.begin() as db:
+        db.query(RegistrationProof).filter_by(user_id=uid).update(
+            original | {"expires_at": confirmed + timedelta(microseconds=1)}
+        )
+    assert client.get(path, headers=owner).json()["data"]["channel"] == "verified_email"
+
+
+def test_bound_codes_reject_changed_legal_record(client):
+    uid = client.post(REGISTER, json=pending(client)).json()["data"]["user_id"]
+    clear_limit(client)
+    login = code_for(client, "login")
+    clear_limit(client)
+    reset = code_for(client, "reset")
+    with client.app.state.session_factory.begin() as db:
+        db.query(RegistrationProof).filter_by(user_id=uid).one().legal_version = "changed"
+    response = client.post(LOGIN, json={"email": EMAIL, "accepted_terms": True, "code": login})
+    assert response.status_code == 400 and "set-cookie" not in response.headers
+    assert (
+        client.post(
+            RESET, json={"email": EMAIL, "password": "NewSecret2028", "code": reset}
+        ).status_code
+        == 400
+    )

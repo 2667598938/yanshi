@@ -683,3 +683,18 @@ def test_long_answer_exact_cutoff_after_relogin(postgres_client, monkeypatch):
     from app.tests import test_strict_exam as cases
 
     cases.test_long_answer_exact_cutoff_after_relogin(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize("field", ["legal_version", "intent_hash", "expires_at"])
+def test_incomplete_confirmation_cannot_authorize_recovery(postgres_client, monkeypatch, field):
+    from app.tests import test_email_binding as cases
+
+    cases.test_incomplete_confirmation_cannot_authorize_recovery(
+        postgres_client, monkeypatch, field
+    )
+
+
+def test_bound_codes_reject_changed_legal_record(postgres_client):
+    from app.tests import test_email_binding as cases
+
+    cases.test_bound_codes_reject_changed_legal_record(postgres_client)

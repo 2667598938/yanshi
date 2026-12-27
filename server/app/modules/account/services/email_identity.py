@@ -1,10 +1,36 @@
 """给短期验证码绑定用途、账号和邮箱来源，资料字段本身不能证明归属。"""
 
+import re
+
 from sqlalchemy import select
 
 from app.infra.services.transient import digest
 from app.models import Audit, User
 from app.models.account import RegistrationProof
+
+
+def confirmation(db, uid, *, lock=False):
+    query = select(
+        RegistrationProof.email_hash,
+        RegistrationProof.intent_hash,
+        RegistrationProof.confirmed_at,
+        RegistrationProof.expires_at,
+        RegistrationProof.legal_version,
+    ).where(RegistrationProof.user_id == uid)
+    return db.execute(query.with_for_update(read=True) if lock else query).first()
+
+
+def valid_confirmation(proof, email):
+    # 核对当时的确认事实，不因当前协议升级或短期注册意向已到期而改变历史。
+    return bool(
+        proof
+        and proof.email_hash == digest(email)
+        and proof.confirmed_at
+        and proof.expires_at
+        and proof.confirmed_at < proof.expires_at
+        and (proof.legal_version or "").strip()
+        and re.fullmatch("[0-9a-f]{64}", proof.intent_hash or "")
+    )
 
 
 def binding(db, settings, email, scene, *, lock=False):
@@ -17,14 +43,11 @@ def binding(db, settings, email, scene, *, lock=False):
     if user.status != "active" or not user.contact_email or user.password_hash == "!":
         return user, None
 
-    proof_query = select(
-        RegistrationProof.email_hash, RegistrationProof.intent_hash, RegistrationProof.confirmed_at
-    ).where(RegistrationProof.user_id == user.id)
-    proof = db.execute(proof_query.with_for_update(read=True) if lock else proof_query).first()
+    proof = confirmation(db, user.id, lock=lock)
     if proof:
-        if not proof.confirmed_at or proof.email_hash != digest(email):
+        if not valid_confirmation(proof, email):
             return user, None
-        source = f"confirmed:{proof.intent_hash}:{proof.confirmed_at}"
+        source = f"confirmed:{proof.intent_hash}:{proof.confirmed_at}:{proof.legal_version}"
     elif user.role == "admin" and email.casefold() == settings.admin_email.casefold():
         source = "bootstrap"
     elif scene == "login" and user.role == "member":

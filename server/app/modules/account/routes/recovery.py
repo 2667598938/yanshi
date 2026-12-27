@@ -19,9 +19,10 @@ from app.deps import audit, clock, get_admin, get_admin_account, get_db
 from app.errors import ApiError, ok
 from app.infra.services.transient import deliver, digest
 from app.models import User
-from app.models.account import RecoveryRequest, RegistrationProof
+from app.models.account import RecoveryRequest
 from app.modules.account.schemas.account import Strict
 from app.modules.account.services import privileged_policy, workspace
+from app.modules.account.services.email_identity import confirmation, valid_confirmation
 from app.modules.account.services.security import verify_password
 from app.modules.notifications.services.messages import create_message
 from app.serializers import iso
@@ -379,21 +380,8 @@ def revoke(rid: str, request: Request, owner=Depends(require_owner), db=Depends(
 
 def verified_email(db, user):
     # 工单绑定本次确认和账号实例。同地址重新验证也须重开，旧版仅含地址摘要的工单失效。
-    proof = db.execute(
-        select(
-            RegistrationProof.email_hash,
-            RegistrationProof.intent_hash,
-            RegistrationProof.confirmed_at,
-            RegistrationProof.legal_version,
-        )
-        .where(
-            RegistrationProof.user_id == user.id,
-            RegistrationProof.confirmed_at.is_not(None),
-            RegistrationProof.email_hash == digest(user.email),
-        )
-        .with_for_update(read=True)
-    ).first()
-    if not proof or not proof.intent_hash:
+    proof = confirmation(db, user.id, lock=True)
+    if not valid_confirmation(proof, user.email):
         return None
     return digest(
         f"recovery:v2:{user.id}:{user.created_at}:{proof.email_hash}:"
