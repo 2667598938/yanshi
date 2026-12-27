@@ -306,8 +306,7 @@ def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupo
         )
     )
     if existing is not None:
-        if existing.product_snapshot.get("sku") != sku:
-            raise ApiError(409, 40901, "幂等键已用于另一件商品")
+        coupon.check_order_replay(existing, sku, coupon_code)
         return existing
     product = _product_for_order(db, sku)
     check_purchase(db, product, user)

@@ -17,6 +17,14 @@ ONLINE_LOCK_MINUTES = 30
 MANUAL_LOCK_MINUTES = 60 * 24 * 7
 
 
+def check_order_replay(order, sku, coupon_code):
+    """同一幂等键只能取回同商品、同券的原报价，不重新锁券。"""
+    if order.product_snapshot.get("sku") != sku:
+        raise ApiError(409, 40901, "幂等键已用于另一件商品")
+    if (order.coupon_code or "").strip().upper() != (coupon_code or "").strip().upper():
+        raise ApiError(409, 40901, "幂等键已用于不同的折扣券选择")
+
+
 def discount_terms(value):
     """列表、活动配置和结算共用同一组规则，不推算旧券的缺失比例。"""
     if not isinstance(value, dict):

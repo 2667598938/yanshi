@@ -14,6 +14,7 @@ from app.tests import test_help_integrity as help_checks
 from app.tests import test_notice_delivery as delivery
 from app.tests import test_room_device_presence_projection as presence
 from app.tests import test_study_recovery as recovery
+from app.tests import test_support_transactions as tickets
 
 # Reuse the original private-socket guard and a fresh schema per test.
 postgres_client = isolated.postgres_client
@@ -168,3 +169,24 @@ def test_contact_qr_attachment_scope(postgres_client):
     from app.tests import test_contact_windows as contacts
 
     contacts.test_contact_qr_requires_live_ops_attachment(postgres_client)
+
+
+def test_support_audited_lifecycle(postgres_client):
+    tickets.test_support_audited_lifecycle(postgres_client)
+
+
+@pytest.mark.parametrize(
+    "check",
+    [
+        tickets.test_support_create_and_clock_rollback,
+        tickets.test_support_reply_rollback,
+        tickets.test_support_follow_up_is_private_and_atomic,
+    ],
+    ids=lambda check: check.__name__,
+)
+def test_support_rollback(postgres_client, monkeypatch, check):
+    check(postgres_client, monkeypatch)
+
+
+def test_support_concurrent_shifts(postgres_client):
+    tickets.test_support_concurrent_shifts(postgres_client)

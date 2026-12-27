@@ -7,6 +7,7 @@ import conftest
 import pytest
 from sqlalchemy import create_engine, make_url, text
 
+from app.tests import test_checkout_replay as replay
 from app.tests import test_refund_integrity as checks
 from app.tests import test_release_commerce as release
 
@@ -141,3 +142,12 @@ def test_release_invariants(postgres_client, case):
 )
 def test_release_rollback(postgres_client, case, monkeypatch):
     case(postgres_client, monkeypatch)
+
+
+def test_claim_retry_after_pause(postgres_client):
+    replay.test_claim_retry_after_pause(postgres_client)
+
+
+@pytest.mark.parametrize("mode", ["manual", "sandbox"])
+def test_order_retry_binds_discount(postgres_client, mode):
+    replay.test_order_retry_binds_discount(postgres_client, mode)

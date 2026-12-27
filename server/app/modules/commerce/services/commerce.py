@@ -303,8 +303,7 @@ def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
         )
     )
     if existing is not None:
-        if existing.product_snapshot.get("sku") != sku:
-            raise ApiError(409, 40901, "幂等键已用于另一件商品")
+        coupon.check_order_replay(existing, sku, coupon_code)
         return existing
     product = db.scalar(
         select(CommerceProduct).where(CommerceProduct.sku == sku, CommerceProduct.active == 1)

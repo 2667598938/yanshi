@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from app.deps import audit, get_admin, get_current_user, get_db
 from app.errors import ok
 from app.models import User
+from app.modules.notifications.services.messages import create_message
 from app.modules.support.schemas.support import (
     ShiftInput,
     TicketFollowUpInput,
@@ -14,7 +15,6 @@ from app.modules.support.schemas.support import (
     TicketUpdateInput,
 )
 from app.modules.support.services import support
-from app.modules.notifications.services.messages import create_message
 
 router = APIRouter(prefix="/api/v1", tags=["support"])
 
@@ -34,6 +34,7 @@ def create_ticket(
         auto_dispatch=request.app.state.settings.support_auto_dispatch,
     )
     audit(db, request, "support.ticket.create", user.id, detail=row.ticket_no)
+    db.commit()
     return ok(support.ticket_payload(db, row))
 
 
@@ -58,6 +59,7 @@ def rate(
     row = support.get_ticket(db, ticket_no, user)
     support.rate_ticket(db, row, user, body.rating, body.comment)
     audit(db, request, "support.ticket.rate", user.id, detail=ticket_no)
+    db.commit()
     return ok(support.ticket_payload(db, row))
 
 
@@ -79,6 +81,7 @@ def reply(
         attachment_keys=body.attachment_keys,
     )
     audit(db, request, "support.ticket.reply", user.id, detail=ticket_no)
+    db.commit()
     return ok(support.ticket_payload(db, row))
 
 
@@ -121,6 +124,7 @@ def admin_clock_in(
 ):
     row = support.clock_in(db, admin, body.note)
     audit(db, request, "support.shift.clock_in", admin.id, detail=str(row["id"]))
+    db.commit()
     return ok(row)
 
 
@@ -128,6 +132,7 @@ def admin_clock_in(
 def admin_clock_out(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
     row = support.clock_out(db, admin)
     audit(db, request, "support.shift.clock_out", admin.id, detail=str(row["id"]))
+    db.commit()
     return ok(row)
 
 
@@ -165,8 +170,8 @@ def admin_reply(
             link=f"/support/{row.ticket_no}",
             dedupe_key=None,
         )
-        db.commit()
     audit(db, request, "support.ticket.admin_reply", admin.id, detail=ticket_no)
+    db.commit()
     return ok(support.ticket_payload(db, row, include_internal=True))
 
 
@@ -182,6 +187,7 @@ def admin_follow_up(
         db, support.get_ticket(db, ticket_no), admin, body.status, body.note
     )
     audit(db, request, "support.ticket.follow_up", admin.id, detail=f"{ticket_no}:{body.status}")
+    db.commit()
     return ok(support.ticket_payload(db, row, include_internal=True))
 
 
@@ -203,4 +209,5 @@ def admin_update(
         assignee_id=body.assignee_id,
     )
     audit(db, request, "support.ticket.update", admin.id, detail=ticket_no)
+    db.commit()
     return ok(support.ticket_payload(db, row, include_internal=True))

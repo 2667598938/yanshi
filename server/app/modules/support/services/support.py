@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from sqlalchemy import func, or_, select, update
 
+from app.database import begin_development_transaction
 from app.errors import ApiError
 from app.models import Attachment, SupportMessage, SupportShift, SupportTicket, User
 from app.time import utcnow
@@ -132,7 +133,7 @@ def create_ticket(
     db.flush()
     if auto_dispatch:
         auto_assign_ticket(db, row)
-    db.commit()
+    db.flush()
     db.refresh(row)
     return row
 
@@ -186,7 +187,14 @@ def shift_payload(row, at=None):
     }
 
 
+def _lock_shift_owner(db, admin):
+    # 首次打卡还没有班次行，按同一客服串行检查与写入。
+    begin_development_transaction(db)
+    db.scalar(select(User.id).where(User.id == admin.id).with_for_update())
+
+
 def clock_in(db, admin, note=""):
+    _lock_shift_owner(db, admin)
     opened = db.scalar(
         select(SupportShift)
         .where(SupportShift.admin_id == admin.id, SupportShift.ended_at.is_(None))
@@ -196,12 +204,13 @@ def clock_in(db, admin, note=""):
         raise ApiError(409, 40901, "已处于上班状态，请先下班")
     row = SupportShift(admin_id=admin.id, started_at=utcnow(), note=(note or "").strip()[:200])
     db.add(row)
-    db.commit()
+    db.flush()
     db.refresh(row)
     return shift_payload(row)
 
 
 def clock_out(db, admin):
+    _lock_shift_owner(db, admin)
     row = db.scalar(
         select(SupportShift)
         .where(SupportShift.admin_id == admin.id, SupportShift.ended_at.is_(None))
@@ -212,7 +221,7 @@ def clock_out(db, admin):
     row.ended_at = utcnow()
     if row.ended_at <= row.started_at:
         row.ended_at = row.started_at + timedelta(seconds=60)
-    db.commit()
+    db.flush()
     db.refresh(row)
     return shift_payload(row)
 
@@ -263,8 +272,8 @@ def ticket_payload(db, row, *, include_internal=False):
         "assignee": assignee,
         "assignment_source": row.assignment_source or "manual",
         "follow_up_status": row.follow_up_status or "none",
-        "follow_up_note": row.follow_up_note or "",
-        "followed_up_by": row.followed_up_by,
+        "follow_up_note": (row.follow_up_note or "") if include_internal else "",
+        "followed_up_by": row.followed_up_by if include_internal else None,
         "followed_up_at": row.followed_up_at.isoformat() if row.followed_up_at else None,
         "first_response_at": row.first_response_at.isoformat() if row.first_response_at else None,
         "first_response_minutes": _minutes(row.created_at, row.first_response_at),
@@ -320,7 +329,7 @@ def add_message(
         row.status = "processing" if row.status != "closed" else row.status
     row.updated_at = utcnow()
     db.add(msg)
-    db.commit()
+    db.flush()
     return msg
 
 
@@ -352,7 +361,7 @@ def rate_ticket(db, row, user, rating, comment=""):
     if result.rowcount != 1:
         db.rollback()
         raise ApiError(409, 40902, "该工单已评价或状态已变化")
-    db.commit()
+    db.flush()
     db.refresh(row)
     return row
 
@@ -367,7 +376,7 @@ def follow_up_ticket(db, row, admin, status, note=""):
     row.followed_up_by = admin.id
     row.followed_up_at = utcnow() if status == "done" else None
     row.updated_at = utcnow()
-    db.commit()
+    db.flush()
     db.refresh(row)
     return row
 
@@ -399,7 +408,7 @@ def update_ticket(db, row, admin, *, status=None, priority=None, assignee_id=Non
             row.assignee_id = assignee_id
             row.assignment_source = "manual"
     row.updated_at = utcnow()
-    db.commit()
+    db.flush()
     return row
 
 

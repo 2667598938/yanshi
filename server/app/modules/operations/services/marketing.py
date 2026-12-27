@@ -359,8 +359,6 @@ def claim_campaign(db, user, campaign_id, idempotency_key):
     row = locked_campaign(db, campaign_id)
     if not row:
         raise ApiError(404, 40401, "活动不存在")
-    if not _active_window(row):
-        raise ApiError(409, 40901, "活动不在进行中")
     existing = db.scalar(
         select(MarketingClaim).where(
             MarketingClaim.user_id == user.id,
@@ -370,6 +368,8 @@ def claim_campaign(db, user, campaign_id, idempotency_key):
     )
     if existing:
         return claim_payload(existing, db)
+    if not _active_window(row):
+        raise ApiError(409, 40901, "活动不在进行中")
     user = db.get(User, user.id, with_for_update=True, populate_existing=True)
     eligible, reason = _eligible(db, row, user)
     if not eligible:
