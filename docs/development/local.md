@@ -135,3 +135,21 @@ SQLite 隔离恢复可在 `--privacy-reference` 之后按时间升序多次给�
 `PRIVILEGED_POLICY_REVISION` 默认 0。共享库尚未启用版本时沿用原配置。所有服务实例先完成迁移、升级到支持校验的版本并使用相同的受控密钥来源。旧代码不会识别新门禁。验证时在隔离副本为全部实例指定相同的正整数版本和相同配置。首个实例在启动时登记版本与配置指纹，后续请求在后台 MFA、后台权限、独立恢复登录及工单入口校验。旧版本、同版不同配置以及回退到 0 的实例不能签发或沿用高权限会话。普通账号登录不受此门禁影响。
 
 凭据、角色、名单、恢复主体或签名密钥变化时，先在隔离环境验证后再统一提高版本。移除人员必须同步更新名单。保留普通用户登录和现有业务回归，检查旧工作进程授权拒绝、新工作进程重新 MFA 及审计。门禁不撤销已进入执行的事务。配置有误时只能用更高版本重新验证，不能清表或降级。恢复时用可信参照同步最高有效版本，老快照缺表需先在独立副本升级。恢复点之后的变化须另行核对。真实配置和流量操作另批。
+
+### 核对最后参照之后的删除
+
+仅在隔离合成数据上操作。以下命令在 server 目录中运行。旧包、参照和后续 SQLite 库必须来自同一实例，完整参照按时间升序排列。导出前先独立核实来源和备份时间。将输出的摘要另行保管，恢复端从可信记录取得摘要。清单含用户和记录标识，需要限制访问。
+
+```bash
+DATABASE_URL=sqlite:////absolute/path/later.sqlite python scripts/export_deletions.py \
+  --reference last.zip --output deleted.json
+python scripts/restore.py old.zip --target new-isolated-copy \
+  --privacy-reference newer.zip --privacy-update last.zip \
+  --deletions deleted.json --deletions-sha256 "$TRUSTED_SHA256"
+```
+
+只有一个参照时，将它用于导出和 `--privacy-reference`，省略 `--privacy-update`。密钥、账号及授权变化仍需可信完整快照。清单仅收录可核对的学习删除和参照中已不再有效的附件。遇到同号重建时，只有明确的删除回执才视为曾删除。没有更晚可信数据时，记录恢复缺口，不能把旧状态认定为当前有效。
+
+恢复发布到新目录后会标记隔离数据库，限制在本机开发或测试环境使用。外部对象没有打包，非本地附件只保留不可投递的隔离记录。不要将副本指向原存储，不要给演练进程配置真实渠道或网络出口。关闭演练服务后按保管规则处置演练数据，保留原备份和独立删除证据。
+
+核验后台在途撤权可运行 `python -m pytest -q app/tests/test_workspace_security.py -k another_process`。在仓库根用 `bash server/scripts/check_postgres_room_migration.sh -k rotation_in_another_process` 核对隔离 PostgreSQL。两个解释器共享临时测试库，第二个进程在原请求通过验证后提交撤权。旧请求应返回 403，配置和版本均不改变。
