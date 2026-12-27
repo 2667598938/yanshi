@@ -65,3 +65,57 @@ def test_mixed_due_queue_is_scoped_current_and_stable(client, monkeypatch):
         ).status_code
         == 409
     )
+
+
+def test_queue_excludes_future_numeric_rows_before_decoding(client, monkeypatch):
+    import json
+
+    from sqlalchemy import insert
+
+    from app.models import LearningRecord
+    from app.tests.test_sync import headers
+
+    now = 1780000000000
+    monkeypatch.setattr(repetition, "now_ms", lambda: now)
+    h = headers(client)
+    original = repetition.due_ms
+    seen = []
+
+    def track(row):
+        seen.append(row.get("nextReviewAt"))
+        return original(row)
+
+    monkeypatch.setattr(repetition, "due_ms", track)
+    stamps = ["2024-01-01"] + [now - 30] * 130 + [now + 1] * 500
+    with client.app.state.session_factory.begin() as db:
+        db.execute(
+            insert(LearningRecord),
+            [
+                {
+                    "user_id": 1,
+                    "id": f"q{i:04d}",
+                    "body": json.dumps(
+                        dict(
+                            type="mistake",
+                            stage=0,
+                            content="复习",
+                            nextReviewAt=stamp,
+                            mastered=0,
+                            reviewPaused=i == 2,
+                        )
+                    ),
+                }
+                for i, stamp in enumerate(stamps)
+            ],
+        )
+    ids = []
+    params = {"limit": 50}
+    for _ in range(3):
+        row = client.get(QUEUE, params=params, headers=h).json()["data"]
+        assert row["total"] == 130
+        ids.extend(x["id"] for x in row["items"])
+        params["after"] = row["next"]
+    assert params["after"] is None
+    assert ids == [f"q{i:04d}" for i in range(131) if i != 2]
+    assert now + 1 not in seen
+    assert seen.count("2024-01-01") == 3

@@ -2,6 +2,8 @@
 
 import json
 from base64 import b64decode, urlsafe_b64encode
+from heapq import nsmallest
+from itertools import chain
 
 from sqlalchemy import func, select
 
@@ -27,9 +29,7 @@ def cursor(value):
     raise ApiError(400, 40004, "复习列表位置无效，请重新加载")
 
 
-def page(db, uid, now, mistakes, limit, after):
-    start = cursor(after) if after is not None else None
-    items = [dict(row, kind="mistake") for row in mistakes]
+def _cards(db, uid, now):
     current = (
         select(func.max(ClozeVersion.version))
         .where(ClozeVersion.card_id == ClozeCard.id)
@@ -37,34 +37,55 @@ def page(db, uid, now, mistakes, limit, after):
         .scalar_subquery()
     )
     rows = db.execute(
-        select(ClozeCard.id, ClozeCard.front, ClozeCard.created_at, ClozeCycle)
+        select(
+            ClozeCard.id,
+            ClozeCard.front,
+            ClozeCard.created_at,
+            ClozeCycle.version,
+            ClozeCycle.state,
+            ClozeCycle.occurrence,
+        )
         .join(ClozeCycle, ClozeCycle.card_id == ClozeCard.id)
         .where(
             ClozeCard.user_id == uid,
             ClozeCycle.version == current,
             ClozeCycle.occurrence.is_not(None),
         )
+        .execution_options(yield_per=256)
     )
-    for cid, front, created, cycle in rows:
-        state = json.loads(cycle.state)
+    for cid, front, created, version, payload, occurrence in rows:
+        state = json.loads(payload)
         due = repetition.due_ms(state)
         if due is not None and due <= now:
-            items.append(
-                dict(
-                    kind="cloze",
-                    id=cid,
-                    question=front,
-                    version=cycle.version,
-                    created_at=iso(created),
-                    due_at=due,
-                    stage=repetition.stage_of(state),
-                    occurrence=cycle.occurrence,
-                )
+            yield dict(
+                kind="cloze",
+                id=cid,
+                question=front,
+                version=version,
+                created_at=iso(created),
+                due_at=due,
+                stage=repetition.stage_of(state),
+                occurrence=occurrence,
             )
-    eligible = [row for row in items if start is None or key(row) > start]
-    eligible.sort(key=key)
+
+
+def page(db, uid, now, mistakes, limit, after):
+    start = cursor(after) if after is not None else None
+    total = 0
+
+    def eligible():
+        nonlocal total
+        questions = (dict(row, kind="mistake") for row in mistakes)
+        for item in chain(questions, _cards(db, uid, now)):
+            total += 1
+            if start is None or key(item) > start:
+                yield item
+
+    # 仍返回本人全部到期数，只在内存保留本页和用来判断下一页的一项。
+    rows = nsmallest(limit + 1, eligible(), key=key)
     token = None
-    if len(eligible) > limit:
-        value = json.dumps(key(eligible[limit - 1]), ensure_ascii=False).encode()
+    if len(rows) > limit:
+        rows.pop()
+        value = json.dumps(key(rows[-1]), ensure_ascii=False).encode()
         token = urlsafe_b64encode(value).decode()
-    return {"server_time": now, "total": len(items), "items": eligible[:limit], "next": token}
+    return {"server_time": now, "total": total, "items": rows, "next": token}

@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import delete, select
+from sqlalchemy import JSON, Numeric, case, cast, delete, func, select
 
 from app.deps import get_current_user, get_db
 from app.errors import ApiError, ok
@@ -251,35 +251,41 @@ def due_mistakes(
     db=Depends(get_db),
 ):
     now = repetition.now_ms()
-    due = _due_mistakes(db, user.id, now)
+    due = list(_due_mistakes(db, user.id, now))
     due.sort(key=lambda item: (item["due_at"], item["id"]))
     return ok({"server_time": now, "total": len(due), "items": due[:limit]})
 
 
 def _due_mistakes(db, user_id, now):
-    due = []
-    for row in db.scalars(
-        select(LearningRecord).where(
-            LearningRecord.user_id == user_id,
-            LearningRecord.deleted == 0,
-            record_type(db) == "mistake",
-        )
-    ):
+    query = select(LearningRecord.id, LearningRecord.revision, LearningRecord.body).where(
+        LearningRecord.user_id == user_id,
+        LearningRecord.deleted == 0,
+        record_type(db) == "mistake",
+    )
+    # 只在数据库排除明确在将来的数值。旧日期字符串须按北京时间解析。
+    dialect = db.get_bind().dialect.name
+    if dialect == "sqlite":
+        value = func.json_extract(LearningRecord.body, "$.nextReviewAt")
+        numeric = func.json_type(LearningRecord.body, "$.nextReviewAt") == "integer"
+        query = query.where(case((numeric, value), else_=0) <= now)
+    elif dialect == "postgresql":
+        value = cast(LearningRecord.body, JSON)["nextReviewAt"]
+        numeric = func.json_typeof(value) == "number"
+        query = query.where(case((numeric, cast(value.as_string(), Numeric)), else_=0) <= now)
+
+    for row in db.execute(query.execution_options(yield_per=256)):
         value = json.loads(row.body)
         at = repetition.due_ms(value)
         if at is not None and at <= now:
-            due.append(
-                {
-                    "id": row.id,
-                    "revision": row.revision,
-                    "due_at": at,
-                    "stage": repetition.stage_of(value),
-                    "subject_id": str(value.get("subjectId") or "other")[:100],
-                    "chapter": str(value.get("chapter") or "")[:100],
-                    "question": str(value.get("content") or "")[:500],
-                }
-            )
-    return due
+            yield {
+                "id": row.id,
+                "revision": row.revision,
+                "due_at": at,
+                "stage": repetition.stage_of(value),
+                "subject_id": str(value.get("subjectId") or "other")[:100],
+                "chapter": str(value.get("chapter") or "")[:100],
+                "question": str(value.get("content") or "")[:500],
+            }
 
 
 @router.get("/reviews/due")

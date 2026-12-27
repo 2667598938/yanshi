@@ -434,3 +434,11 @@ def test_rotation_in_another_process(postgres_client, monkeypatch):
     from app.tests import test_workspace_security as security
 
     security.test_rotation_in_another_process_blocks_inflight_config(postgres_client, monkeypatch)
+
+
+def test_future_rows_in_review_queue(postgres_client, monkeypatch):
+    from app.tests import test_due_queue
+
+    test_due_queue.test_queue_excludes_future_numeric_rows_before_decoding(
+        postgres_client, monkeypatch
+    )
