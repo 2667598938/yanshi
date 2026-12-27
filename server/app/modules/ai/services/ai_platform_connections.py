@@ -6,7 +6,12 @@ from sqlalchemy import select
 from app.errors import ApiError
 from app.models.ai import AIPlatformConnection, AIPlatformModel
 from app.modules.ai.services import ai_key
-from app.modules.ai.services.ai_model_governance import lock_configuration, record_change, remove_route, routing_view
+from app.modules.ai.services.ai_model_governance import (
+    lock_configuration,
+    record_change,
+    remove_route,
+    routing_view,
+)
 from app.modules.ai.services.ai_providers import Provider, ProviderError, normalize_base_url
 
 
@@ -83,7 +88,6 @@ def create(db, settings, actor_id, body):
     db.add(row)
     view = connection_view(row)
     record_change(db, actor_id, "connection.create", row.id, {"after": view})
-    db.commit()
     return view
 
 
@@ -132,5 +136,4 @@ def update(db, settings, actor_id, connection_id, fields, *, rotate=False):
             "routing_after": routing_view(routing),
         },
     )
-    db.commit()
     return result

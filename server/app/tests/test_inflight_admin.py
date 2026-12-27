@@ -42,3 +42,53 @@ def test_admin_rotation_rolls_back(client, monkeypatch, path):
         assert counts == (db.query(Audit).count(), db.query(Message).count())
         if path.startswith("marketing/"):
             assert db.get(MarketingCampaign, campaign["id"]).status == "draft"
+
+
+@pytest.mark.parametrize("path", ["wallet/grants", "free-ai/policies/platform/default", "routing"])
+def test_ai_rotation_rolls_back(client, monkeypatch, path):
+    from datetime import timedelta
+
+    from app.models import Config
+    from app.models.ai import AIPlatformAudit, AIPlatformRouting, AIWalletBucket, AIWalletEvent
+    from app.time import utcnow
+
+    admin = headers(client)
+    state = client.app.state
+    state.settings.ai_isolated_wallet_enabled = True
+    payload = {
+        "wallet/grants": {
+            "grant_key": "synthetic-grant",
+            "user_id": 1,
+            "units": 45,
+            "expires_at": (utcnow() + timedelta(days=2)).isoformat() + "Z",
+        },
+        "free-ai/policies/platform/default": {
+            "daily_minor": 900,
+            "currency": "CNY",
+            "warning_percent": 80,
+        },
+        "routing": {"default_model_id": None, "fallback_model_id": None},
+    }[path]
+    original = workspace.verify
+
+    def verified(*args):
+        result = original(*args)
+        rotate_in_another_process(state)
+        return result
+
+    def snapshot():
+        with state.session_factory() as db:
+            return (
+                db.get(Config, "ai_free_limits:platform") is not None,
+                db.query(AIPlatformRouting).count(),
+                db.query(AIPlatformAudit).count(),
+                db.query(AIWalletBucket).count(),
+                db.query(AIWalletEvent).count(),
+            )
+
+    before = snapshot()
+    monkeypatch.setattr(workspace, "verify", verified)
+    send = client.post if path == "wallet/grants" else client.put
+    response = send("/api/v1/admin/ai/" + path, headers=admin, json=payload)
+    assert response.status_code == 403
+    assert snapshot() == before

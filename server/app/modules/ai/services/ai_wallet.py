@@ -60,6 +60,12 @@ def _event(db, bucket, actor, kind, available, reserved, run_id=None):
 
 
 def grant(db, user_id, admin_id, key, units, expires_at, *, scope="general"):
+    bucket_id = stage_grant(db, user_id, admin_id, key, units, expires_at, scope=scope)
+    db.commit()
+    return bucket_id
+
+
+def stage_grant(db, user_id, admin_id, key, units, expires_at, *, scope="general"):
     lock_wallet(db, user_id)
     bucket = db.scalar(
         select(AIWalletBucket).where(
@@ -94,7 +100,6 @@ def grant(db, user_id, admin_id, key, units, expires_at, *, scope="general"):
         db.add(bucket)
         db.flush()
         _event(db, bucket, admin_id, "grant", units, 0)
-    db.commit()
     return bucket.id
 
 

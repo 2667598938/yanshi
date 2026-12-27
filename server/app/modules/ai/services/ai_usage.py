@@ -12,11 +12,16 @@ from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.errors import ApiError
-from app.models.ai import AIFreeReservation, AIPlatformAttempt, AIPlatformStatementEntry, AIUsageDaily
-from app.serializers import iso
-from app.time import utcnow
+from app.models.ai import (
+    AIFreeReservation,
+    AIPlatformAttempt,
+    AIPlatformStatementEntry,
+    AIUsageDaily,
+)
 from app.modules.ai.services.ai_model_governance import lock_configuration, record_change
 from app.modules.ai.services.ai_platform_connections import get_connection
+from app.serializers import iso
+from app.time import utcnow
 
 PLATFORM_ATTEMPT_TIMEOUT = timedelta(minutes=2)
 
@@ -255,7 +260,6 @@ def record_statement_entry(db, actor_id, connection_id, body):
     if row is not None and any(getattr(row, field) != value for field, value in fields.items()):
         raise ApiError(409, 40924, "该账单行已录入，金额或请求标识不同")
     if row is not None and (row.attempt_id is not None or row.free_run_id is not None):
-        db.commit()
         return statement_entry_view(row)
 
     before = row.status if row is not None else None
@@ -344,5 +348,4 @@ def record_statement_entry(db, actor_id, connection_id, body):
                 "free_run_id": row.free_run_id,
             },
         )
-    db.commit()
     return statement_entry_view(row)

@@ -643,3 +643,10 @@ def test_ambiguous_copy_requires_explicit_current_selection(postgres_client):
     from app.tests import test_study_sources as cases
 
     cases.test_ambiguous_copy_requires_explicit_current_selection(postgres_client)
+
+
+@pytest.mark.parametrize("path", ["wallet/grants", "free-ai/policies/platform/default", "routing"])
+def test_ai_rotation_rolls_back(postgres_client, monkeypatch, path):
+    from app.tests import test_inflight_admin as cases
+
+    cases.test_ai_rotation_rolls_back(postgres_client, monkeypatch, path)

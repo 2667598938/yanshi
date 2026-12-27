@@ -62,7 +62,6 @@ def set_routing(db, actor_id, body):
     routing.fallback_model_id = body.fallback_model_id
     after = routing_view(routing)
     record_change(db, actor_id, "routing.update", "routing", {"before": before, "after": after})
-    db.commit()
     return after
 
 

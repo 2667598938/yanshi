@@ -5,7 +5,6 @@ from sqlalchemy import select
 from app.errors import ApiError
 from app.models import User
 from app.models.ai import AIPlatformModel, AIPlatformModelGrant
-from app.time import utcnow
 from app.modules.ai.services.ai_model_governance import (
     get_model,
     lock_configuration,
@@ -15,6 +14,7 @@ from app.modules.ai.services.ai_model_governance import (
 )
 from app.modules.ai.services.ai_platform_connections import get_connection, open_provider
 from app.modules.ai.services.ai_providers import ProviderError
+from app.time import utcnow
 
 
 def model_view(row):
@@ -75,7 +75,6 @@ def discover(db, settings, actor_id, connection_id):
         {"created_model_ids": created, "discovered": len(found)},
     )
     view = [model_view(row) for row in found]
-    db.commit()
     return view
 
 
@@ -96,7 +95,6 @@ def register(db, actor_id, body):
     db.flush()
     view = model_view(row)
     record_change(db, actor_id, "model.create", row.id, {"after": view})
-    db.commit()
     return view
 
 
@@ -138,7 +136,6 @@ def update(db, actor_id, model_id, body):
             "routing_after": routing_view(routing),
         },
     )
-    db.commit()
     return view
 
 
@@ -160,7 +157,6 @@ def update_user_credit_pricing(db, actor_id, model_id, *, draft=None, expected_v
         action = "model.user_credit_publish"
     row.user_credit_pricing = updated
     record_change(db, actor_id, action, row.id, {"before": previous, "after": updated})
-    db.commit()
     return updated
 
 
@@ -182,5 +178,4 @@ def grant(db, actor_id, model_id, user_id, allowed):
         model_id,
         {"user_id": user_id, "before": row is not None, "after": allowed},
     )
-    db.commit()
     return {"allowed": allowed}

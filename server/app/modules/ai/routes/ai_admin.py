@@ -20,6 +20,7 @@ from app.models.ai import (
     AIPlatformStatementEntry,
     AIWalletRun,
 )
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.ai.schemas.ai import (
     AIConnectionCreate,
     AIConnectionPatch,
@@ -151,15 +152,26 @@ def cancel_wallet_run(
     return ok({"state": run.state, "run_id": run.id, "message_id": message_id})
 
 
+def workspace_write(request: Request, db=Depends(get_db)):
+    # 仅包围单次本地提交。先完成路由逻辑，再于发送响应前统一复核并提交业务与审计。
+    yield db
+    commit_workspace(db, request)
+
+
 @router.post("/wallet/grants")
-def grant_wallet(body: WalletGrant, request: Request, actor=Depends(get_admin), db=Depends(get_db)):
+def grant_wallet(
+    body: WalletGrant,
+    request: Request,
+    actor=Depends(get_admin),
+    db=Depends(workspace_write, scope="function"),
+):
     require_isolated_wallet(request)
     if body.grant_key.startswith(("commerce:", "manual:", "campaign:", "coupon:")):
         raise ApiError(400, 40022, "请使用独立的赠额标识，不能占用订单或营销流水")
     if body.expires_at.tzinfo is None:
         raise ApiError(400, 40022, "到期时间须带时区")
     expiry = body.expires_at.astimezone(UTC).replace(tzinfo=None)
-    bucket_id = ai_wallet.grant(
+    bucket_id = ai_wallet.stage_grant(
         db, body.user_id, actor.id, body.grant_key, body.units, expiry, scope=body.scope
     )
     return ok({"bucket_id": bucket_id})
@@ -238,7 +250,6 @@ def save_free_ai_policy(db, actor_id, scope, target, policy):
             "after": after,
         },
     )
-    db.commit()
     return ok(after)
 
 
@@ -260,7 +271,10 @@ def get_free_ai_policy(
 
 @router.put("/free-ai/policies/users/{target}")
 def put_free_ai_user_limits(
-    target: str, body: FreeAIUserLimits, actor=Depends(get_admin), db=Depends(get_db)
+    target: str,
+    body: FreeAIUserLimits,
+    actor=Depends(get_admin),
+    db=Depends(workspace_write, scope="function"),
 ):
     return save_free_ai_policy(db, actor.id, "users", target, body)
 
@@ -285,7 +299,7 @@ def put_free_ai_budget(
     target: str,
     body: FreeAIBudget,
     actor=Depends(get_admin),
-    db=Depends(get_db),
+    db=Depends(workspace_write, scope="function"),
 ):
     if scope != "models" and body.max_request_minor is not None:
         raise ApiError(400, 40022, "单次成本上限只能设置在模型策略")
@@ -317,7 +331,10 @@ def connections(db=Depends(get_db)):
 
 @router.post("/connections")
 def create_connection(
-    body: AIConnectionCreate, request: Request, actor=Depends(get_admin), db=Depends(get_db)
+    body: AIConnectionCreate,
+    request: Request,
+    actor=Depends(get_admin),
+    db=Depends(workspace_write, scope="function"),
 ):
     return ok(ai_platform_connections.create(db, request.app.state.settings, actor.id, body))
 
@@ -328,7 +345,7 @@ def update_connection(
     body: AIConnectionPatch,
     request: Request,
     actor=Depends(get_admin),
-    db=Depends(get_db),
+    db=Depends(workspace_write, scope="function"),
 ):
     return ok(
         ai_platform_connections.update(
@@ -347,7 +364,7 @@ def rotate_connection(
     body: AIKeyRotation,
     request: Request,
     actor=Depends(get_admin),
-    db=Depends(get_db),
+    db=Depends(workspace_write, scope="function"),
 ):
     return ok(
         ai_platform_connections.update(
@@ -370,7 +387,10 @@ def test_connection(connection_id: str, request: Request, db=Depends(get_db)):
 
 @router.post("/connections/{connection_id}/discover")
 def discover_models(
-    connection_id: str, request: Request, actor=Depends(get_admin), db=Depends(get_db)
+    connection_id: str,
+    request: Request,
+    actor=Depends(get_admin),
+    db=Depends(workspace_write, scope="function"),
 ):
     return ok(
         {
@@ -390,12 +410,19 @@ def models(connection_id: str | None = None, db=Depends(get_db)):
 
 
 @router.post("/models")
-def register_model(body: AIModelCreate, actor=Depends(get_admin), db=Depends(get_db)):
+def register_model(
+    body: AIModelCreate, actor=Depends(get_admin), db=Depends(workspace_write, scope="function")
+):
     return ok(ai_model_registry.register(db, actor.id, body))
 
 
 @router.patch("/models/{model_id}")
-def update_model(model_id: str, body: AIModelPatch, actor=Depends(get_admin), db=Depends(get_db)):
+def update_model(
+    model_id: str,
+    body: AIModelPatch,
+    actor=Depends(get_admin),
+    db=Depends(workspace_write, scope="function"),
+):
     return ok(ai_model_registry.update(db, actor.id, model_id, body))
 
 
@@ -408,7 +435,10 @@ class UserCreditDraft(BaseModel):
 
 @router.put("/models/{model_id}/user-credit-pricing/draft")
 def save_user_credit_draft(
-    model_id: str, body: UserCreditDraft, actor=Depends(get_admin), db=Depends(get_db)
+    model_id: str,
+    body: UserCreditDraft,
+    actor=Depends(get_admin),
+    db=Depends(workspace_write, scope="function"),
 ):
     return ok(
         ai_model_registry.update_user_credit_pricing(
@@ -424,7 +454,10 @@ class UserCreditPublish(BaseModel):
 
 @router.post("/models/{model_id}/user-credit-pricing/publish")
 def publish_user_credit_price(
-    model_id: str, body: UserCreditPublish, actor=Depends(get_admin), db=Depends(get_db)
+    model_id: str,
+    body: UserCreditPublish,
+    actor=Depends(get_admin),
+    db=Depends(workspace_write, scope="function"),
 ):
     return ok(
         ai_model_registry.update_user_credit_pricing(
@@ -439,7 +472,7 @@ def set_grant(
     user_id: int,
     body: AIModelGrantInput,
     actor=Depends(get_admin),
-    db=Depends(get_db),
+    db=Depends(workspace_write, scope="function"),
 ):
     return ok(ai_model_registry.grant(db, actor.id, model_id, user_id, body.allowed))
 
@@ -459,7 +492,9 @@ def probe_model(
 
 
 @router.put("/routing")
-def update_routing(body: AIRoutingInput, actor=Depends(get_admin), db=Depends(get_db)):
+def update_routing(
+    body: AIRoutingInput, actor=Depends(get_admin), db=Depends(workspace_write, scope="function")
+):
     return ok(ai_model_governance.set_routing(db, actor.id, body))
 
 
@@ -494,7 +529,10 @@ def attempts(
 
 @router.post("/connections/{connection_id}/statement-entries")
 def record_statement_entry(
-    connection_id: str, body: AIStatementEntryInput, actor=Depends(get_admin), db=Depends(get_db)
+    connection_id: str,
+    body: AIStatementEntryInput,
+    actor=Depends(get_admin),
+    db=Depends(workspace_write, scope="function"),
 ):
     return ok(ai_usage.record_statement_entry(db, actor.id, connection_id, body))
 
