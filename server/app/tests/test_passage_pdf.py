@@ -97,3 +97,49 @@ def test_pdf_import_rechecks_current_login_after_extraction(client, monkeypatch)
     with factory() as db:
         assert db.query(Passage).count() == 0
         assert db.query(PassagePDF).count() == 0
+
+
+def test_pdf_restore_reconciles_deletion_by_owner(client, tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    from app.infra.services.backup import create_backup, verify_and_restore
+
+    settings = client.app.state.settings
+    assert settings.is_sqlite
+    me, other, _ = pair(client)
+    source = pdf_bytes("One", "", "Two")
+
+    def upload(actor):
+        response = client.post(
+            API + "/pdf/import",
+            data={"selection": json.dumps({"title": "同一原件"})},
+            files={"file": ("notes.pdf", source, "application/pdf")},
+            headers=actor,
+        )
+        assert response.is_success
+        key = response.json()["data"]["key"]
+        mark = dict(kind="bookmark", quote="Two", start=5, end=8)
+        assert client.post(f"{API}/{key}/1/marks", headers=actor, json=mark).is_success
+        return key
+
+    removed = upload(me)
+    retained = upload(other)
+    before = create_backup(settings, tmp_path / "sets")
+    assert client.delete(f"{API}/{removed}?expected=1", headers=me).is_success
+    after = create_backup(settings, tmp_path / "sets")
+
+    # 旧包本身无法证明后续删除。可信参照只清理被删除的那份资料。
+    for name, reference in (("before", None), ("reconciled", after)):
+        folder = tmp_path / name
+        verify_and_restore(before, folder, privacy_reference=reference)
+        with closing(sqlite3.connect(folder / "database.sqlite")) as db:
+            assert not db.execute("PRAGMA foreign_key_check").fetchall()
+            for table in ("study_passages", "study_passage_pdfs", "study_passage_marks"):
+                query = f"SELECT count(*) FROM {table} WHERE key=?"
+                assert db.execute(query, (retained,)).fetchone() == (1,)
+                assert db.execute(query, (removed,)).fetchone() == (int(reference is None),)
+            pages = db.execute(
+                "SELECT pages FROM study_passage_pdfs WHERE key=?", (retained,)
+            ).fetchone()[0]
+            assert len(json.loads(pages)) == 3
