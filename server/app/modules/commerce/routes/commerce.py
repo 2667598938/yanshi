@@ -1,6 +1,6 @@
 """商业化接口：商品、订单、沙箱支付、退款、财务与后台商品管理。"""
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import select
 
@@ -291,11 +291,16 @@ def admin_orders(db=Depends(get_db), admin=Depends(get_admin)):
 @router.get("/admin/commerce/refunds")
 def admin_refunds(
     differences_only: bool = False,
+    waiting_days: int | None = Query(default=None, ge=1, le=3650),
     before_id: int | None = None,
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    return ok(commerce.admin_refunds(db, differences_only=differences_only, before_id=before_id))
+    return ok(
+        commerce.admin_refunds(
+            db, differences_only=differences_only, before_id=before_id, waiting_days=waiting_days
+        )
+    )
 
 
 @router.post("/admin/commerce/refunds/{refund_no}/review")

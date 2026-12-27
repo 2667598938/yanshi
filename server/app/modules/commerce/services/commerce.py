@@ -1081,12 +1081,20 @@ def _pending_difference():
     )
 
 
-def admin_refunds(db, limit=100, differences_only=False, before_id=None):
+def admin_refunds(db, limit=100, differences_only=False, before_id=None, waiting_days=None):
     query = select(CommerceRefund, CommerceOrder.order_no, _pending_difference()).join(
         CommerceOrder, CommerceOrder.id == CommerceRefund.order_id
     )
     if differences_only:
         query = query.where(_pending_difference())
+    if waiting_days is not None:
+        # 人工筛选，不改变退款时限、权益或重试资格。已确定渠道结果的差异另列。
+        query = query.where(
+            CommerceRefund.status == "processing",
+            ~_pending_difference(),
+            func.coalesce(CommerceRefund.reviewed_at, CommerceRefund.created_at)
+            <= utcnow() - timedelta(days=waiting_days),
+        )
     if before_id is not None:
         query = query.where(CommerceRefund.id < before_id)
     rows = db.execute(query.order_by(CommerceRefund.id.desc()).limit(limit))

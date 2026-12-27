@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def main():
-    from app.models import CommerceLedger, CommerceOrder, User
+    from app.models import CommerceLedger, CommerceOrder, CommerceRefund, User
     from app.modules.commerce.services import payment_adapters
     from app.tests.test_refund_integrity import paid_order, payment, submit
 
@@ -68,9 +68,15 @@ def main():
         expect(row).to_contain_text("退款结果待核对")
         expect(row.get_by_role("button")).to_have_count(1)
         with state["factory"].begin() as db:
+            db.query(CommerceRefund).one().reviewed_at -= timedelta(days=8)
             uid = db.query(CommerceOrder).one().user_id
             original = db.get(User, uid).vip_until
             db.get(User, uid).vip_until = original + timedelta(days=30)
+        page.get_by_role("button", name="渠道待确认满 7 天").click()
+        expect(row).to_contain_text("原订单")
+        expect(row.get_by_role("button")).to_have_count(1)
+        page.get_by_role("button", name="查看全部退款").click()
+        expect(page.get_by_role("button", name="渠道待确认满 7 天")).to_be_visible()
         row.get_by_role("button", name="同步渠道结果").click()
         expect(row).to_contain_text("渠道已退款，原权益待核对")
         page.reload()

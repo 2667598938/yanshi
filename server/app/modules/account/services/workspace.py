@@ -8,6 +8,7 @@ from cryptography.hazmat.primitives.hashes import SHA1
 from cryptography.hazmat.primitives.twofactor import InvalidToken
 from cryptography.hazmat.primitives.twofactor.totp import TOTP
 
+from app.config import WorkspaceOperator
 from app.errors import ApiError
 from app.infra.services.transient import digest
 from app.modules.account.services.security import verify_password
@@ -20,18 +21,34 @@ def denied():
     return ApiError(403, 40318, "请验证独立后台身份和动态口令")
 
 
-def fingerprint(settings):
-    identity = settings.workspace_subject
-    password = settings.workspace_password_hash
-    secret = settings.workspace_totp_secret
-    if not identity or not password or not secret:
-        raise denied()
-    return digest("|".join(("workspace", identity, password, secret)))
+def operator(settings, admin):
+    # 显式名单优先，空名单表示全撤销。旧配置仅绑定初始化管理员。
+    if settings.workspace_operators is None:
+        if not settings.admin_email or admin.email.casefold() != settings.admin_email.casefold():
+            raise denied()
+        try:
+            return WorkspaceOperator(
+                admin_id=admin.id,
+                subject=settings.workspace_subject,
+                password_hash=settings.workspace_password_hash,
+                totp_secret=settings.workspace_totp_secret,
+                access="full",
+            )
+        except ValueError:
+            raise denied() from None
+    rows = settings.workspace_operators
+    for field in ("admin_id", "subject", "totp_secret"):
+        if len({str(getattr(row, field)).casefold() for row in rows}) != len(rows):
+            raise denied()
+    for row in rows:
+        if row.admin_id == admin.id:
+            return row
+    raise denied()
 
 
-def binding(request, admin):
+def binding(request, admin, row):
     return digest(
-        f"{fingerprint(request.app.state.settings)}:{admin.id}:{admin.token_version}:{request.state.session_id}"
+        f"workspace:{row.model_dump_json()}:{admin.token_version}:{request.state.session_id}"
     )
 
 
@@ -45,29 +62,36 @@ def key(request):
 def verify(request, admin):
     store = request.app.state.transient
     record = store.get(key(request))
-    expected = binding(request, admin)
+    row = operator(request.app.state.settings, admin)
+    expected = binding(request, admin, row)
+    if row.access == "overview" and (request.method, request.scope["path"]) not in {
+        ("GET", "/api/v1/admin/overview"),
+        ("GET", "/api/v1/owner/workspace-session"),
+        ("DELETE", "/api/v1/owner/workspace-session"),
+    }:
+        raise denied()
     if not record:
         raise denied()
     grant, _, until = record.partition(":")
     if grant != expected or not until.isdecimal() or int(until) <= time.time():
         raise denied()
-    request.state.owner_subject = request.app.state.settings.workspace_subject
+    request.state.workspace_access = row.access
+    request.state.owner_subject = row.subject
     return int(until)
 
 
 def open_session(request, response, admin, body):
     settings = request.app.state.settings
     store = request.app.state.transient
-    grant = binding(request, admin)
+    row = operator(settings, admin)
+    grant = binding(request, admin, row)
     store.limit("workspace-ip:" + request.client.host, 10, 300)
-    store.limit("workspace-login:" + fingerprint(settings), 20, 300)
-    if body.subject != settings.workspace_subject or not verify_password(
-        body.password, settings.workspace_password_hash
-    ):
+    store.limit("workspace-login:" + digest(row.subject), 20, 300)
+    if body.subject != row.subject or not verify_password(body.password, row.password_hash):
         raise denied()
     now = int(time.time())
     try:
-        seed = base64.b32decode(settings.workspace_totp_secret, casefold=True)
+        seed = base64.b32decode(row.totp_secret, casefold=True)
         if len(seed) < 20:
             raise denied()
         TOTP(seed, 6, SHA1(), 30).verify(body.otp.encode(), now)
@@ -86,4 +110,6 @@ def open_session(request, response, admin, body):
         path="/api/v1",
         max_age=TTL,
     )
+    request.state.workspace_access = row.access
+    request.state.owner_subject = row.subject
     return now + TTL

@@ -46,12 +46,17 @@ def _callback_url(request: Request, provider: str) -> str:
     return f"{origin}/api/v1/auth/oauth/{provider}/callback"
 
 
-def _bound_user(db, provider, uid):
+def _bound_link(db, provider, uid):
     if not uid or len(uid) > 128:
         raise ApiError(400, 40001, "身份信息无效")
     row = db.scalar(
         select(UserAuth).where(UserAuth.provider == provider, UserAuth.provider_uid == uid)
     )
+    return row
+
+
+def _bound_user(db, provider, uid):
+    row = _bound_link(db, provider, uid)
     if not row:
         return None
     user = db.get(User, row.user_id)
@@ -175,7 +180,6 @@ def _finish_login(db, request, user, provider, response):
         )
     )
     audit(db, request, f"auth.oauth_{provider}", user_id=user.id)
-    db.commit()
     result = issue_session(request, db, user, response, now)
     db.commit()
     return result
@@ -277,7 +281,10 @@ async def callback(
     else:
         uid, nickname, avatar = await _qq_profile(settings, code, _callback_url(request, provider))
 
-    user = _bound_user(db, provider, uid)
+    link = _bound_link(db, provider, uid)
+    user = db.get(User, link.user_id) if link else None
+    if link and (not user or user.status != "active"):
+        raise ApiError(403, 40302, "账号不可用")
     pending = (
         None
         if user
@@ -302,13 +309,22 @@ async def callback(
     redirect.delete_cookie("yanshi_oauth_state", path="/api/v1/auth/oauth")
     redirect.headers["Cache-Control"] = "no-store"
     redirect.headers["Referrer-Policy"] = "no-referrer"
-    result = pending or _finish_login(db, request, user, provider, redirect)
+    # 回调与换票之间可能解绑、冻结或轮换。票中不保存个人资料或预签发会话。
+    result = pending or {
+        "provider": provider,
+        "uid": uid,
+        "user_id": user.id,
+        "version": user.token_version,
+        "binding": link.created_at.isoformat(),
+    }
     request.app.state.transient.set("oauth-ticket:" + digest(ticket), json.dumps(result), 120)
     return redirect
 
 
 @router.post("/oauth/exchange")
-def exchange_ticket(body: OAuthTicketInput, request: Request, response: Response):
+def exchange_ticket(
+    body: OAuthTicketInput, request: Request, response: Response, db=Depends(get_db)
+):
     response.headers["Cache-Control"] = "no-store"
     if request.app.state.settings.auth_password_only:
         raise ApiError(403, 40301, "内测期间仅支持账号密码登录")
@@ -318,9 +334,33 @@ def exchange_ticket(body: OAuthTicketInput, request: Request, response: Response
     if not raw:
         raise ApiError(400, 40001, "登录票据无效或已过期")
     try:
-        return ok(json.loads(raw))
-    except ValueError:
+        ticket = json.loads(raw)
+        provider = ticket["provider"]
+        _require_channel(request, provider)
+        if ticket.get("registration_required"):
+            return ok(ticket)
+        begin_development_transaction(db)
+        user = db.get(User, ticket["user_id"], with_for_update=True)
+        link = db.scalar(
+            select(UserAuth)
+            .where(
+                UserAuth.provider == provider,
+                UserAuth.provider_uid == ticket["uid"],
+                UserAuth.user_id == ticket["user_id"],
+            )
+            .with_for_update()
+        )
+        if (
+            not link
+            or not user
+            or user.status != "active"
+            or user.token_version != ticket["version"]
+            or link.created_at.isoformat() != ticket["binding"]
+        ):
+            raise ApiError(403, 40302, "身份已变化，请重新登录")
+    except (ValueError, KeyError, TypeError):
         raise ApiError(400, 40001, "登录票据无效") from None
+    return ok(_finish_login(db, request, user, provider, response))
 
 
 # ---------------------------------------------------------------- 手机号

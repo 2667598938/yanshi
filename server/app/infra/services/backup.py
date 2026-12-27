@@ -116,11 +116,53 @@ def create_backup(settings, output, *, verify_restore=False):
     return destination
 
 
-def reconcile_privacy(staging, original, reference, latest):
+def propagate_deletions(db):
+    # 完整同源参照中已撤销的绑定不能在旧副本重新成为登录凭据。
+    db.execute("""DELETE FROM main.user_auth AS a WHERE NOT EXISTS (
+        SELECT 1 FROM ref.user_auth b WHERE b.user_id=a.user_id AND b.provider=a.provider
+        AND b.provider_uid=a.provider_uid AND b.created_at=a.created_at)""")
+    # 仅接收显式墓碑。对同一账号和记录同时处理同步增量、派生表与旧操作回执。
+    removed = {}
+    for uid, rid, revision, body in db.execute("""
+        SELECT a.user_id,a.id,max(a.revision+1,b.revision),a.body FROM main.learning_records a
+        JOIN ref.learning_records b ON b.user_id=a.user_id AND b.id=a.id
+        JOIN main.users u ON u.id=a.user_id
+        JOIN ref.users v ON v.id=u.id AND v.created_at=u.created_at
+        WHERE a.deleted=0 AND b.deleted=1""").fetchall():
+        removed.setdefault(uid, {})[rid] = revision
+        db.execute(
+            """UPDATE main.learning_records SET body='null',deleted=1,revision=?,
+                    updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND id=?""",
+            (revision, uid, rid),
+        )
+        db.execute(
+            """INSERT INTO main.learning_changes (user_id,record_id,record_type,revision)
+                    VALUES (?,?,?,?)""",
+            (uid, rid, json.loads(body).get("type"), revision),
+        )
+        db.execute("DELETE FROM main.time_nodes WHERE user_id=? AND id=?", (uid, rid))
+        db.execute("DELETE FROM main.session_facts WHERE user_id=? AND record_id=?", (uid, rid))
+    for uid, revisions in removed.items():
+        for key, text in db.execute(
+            "SELECT operation_id,result FROM main.learning_operations WHERE user_id=?", (uid,)
+        ):
+            receipt = json.loads(text)
+            changed = False
+            for item in receipt.get("changed", []):
+                if item["id"] in revisions:
+                    item.update(record=None, revision=revisions[item["id"]])
+                    changed = True
+            if changed:
+                db.execute(
+                    "UPDATE main.learning_operations SET result=? WHERE user_id=? AND operation_id=?",
+                    (json.dumps(receipt, ensure_ascii=False), uid, key),
+                )
+    return sum(map(len, removed.values()))
+
+
+def reconcile_privacy(staging, original, reference, latest, *, previous_at, final):
     """可信同源新快照只用于收紧旧副本权限。新副本隔离，仍须核对其余业务变更。"""
-    if datetime.fromisoformat(latest["created_at"]) <= datetime.fromisoformat(
-        original["created_at"]
-    ):
+    if datetime.fromisoformat(latest["created_at"]) <= datetime.fromisoformat(previous_at):
         raise ValueError("必须提供较新的同源隐私参照备份")
     with closing(sqlite3.connect(staging / "database.sqlite", uri=True)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
@@ -138,7 +180,9 @@ def reconcile_privacy(staging, original, reference, latest):
                 (SELECT 1 FROM ref.users v WHERE u.id=v.id AND u.created_at=v.created_at
                 AND v.status='active' AND v.password_hash=u.password_hash AND v.email=u.email
                 AND v.phone IS u.phone AND v.role=u.role AND v.token_version=u.token_version)""")
-            db.execute("UPDATE main.users SET token_version=token_version+1, is_private_mode=1")
+            deleted = propagate_deletions(db)
+            if final:
+                db.execute("UPDATE main.users SET token_version=token_version+1, is_private_mode=1")
             db.execute(
                 "UPDATE main.refresh_tokens SET revoked_at=CURRENT_TIMESTAMP WHERE revoked_at IS NULL"
             )
@@ -149,8 +193,10 @@ def reconcile_privacy(staging, original, reference, latest):
                           share_grant=NULL, share_revision=lower(hex(randomblob(16)))""")
             db.execute("""UPDATE main.attachments AS a SET deleted_at=CURRENT_TIMESTAMP
                 WHERE deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM ref.attachments b
+                JOIN main.users u ON u.id=a.uploader_id AND u.status='active'
+                JOIN ref.users v ON v.id=u.id AND v.created_at=u.created_at AND v.status='active'
                 WHERE a.object_key=b.object_key AND a.storage_backend=b.storage_backend
-                AND a.uploader_id=b.uploader_id AND a.created_at=b.created_at AND b.deleted_at IS NULL)""")
+                AND a.uploader_id=b.uploader_id AND a.biz_type=b.biz_type AND a.created_at=b.created_at AND b.deleted_at IS NULL)""")
             allowed = {
                 "uploads/" + row[0]
                 for row in db.execute(
@@ -165,19 +211,22 @@ def reconcile_privacy(staging, original, reference, latest):
                 raise ValueError("参照附件内容不一致")
             removed = 0
             for key in original["files"]:
-                if key.startswith("uploads/") and key not in allowed:
+                if key.startswith("uploads/") and key not in allowed and (staging / key).is_file():
                     (staging / key).unlink()
                     removed += 1
             if db.execute("PRAGMA main.foreign_key_check").fetchone():
                 raise ValueError("恢复后外键检查失败")
     return {
         "files_removed": removed,
+        "records_deleted": deleted,
         "reference_at": latest["created_at"],
         "isolation_required": True,
     }
 
 
-def verify_and_restore(archive_path, target=None, *, privacy_reference=None):
+def verify_and_restore(archive_path, target=None, *, privacy_reference=None, privacy_updates=()):
+    if privacy_updates and not privacy_reference:
+        raise ValueError("追加快照需要初始隐私参照")
     if privacy_reference and not target:
         raise ValueError("隐私参照只用于隔离恢复")
     target = Path(target).resolve() if target else None
@@ -236,9 +285,29 @@ def verify_and_restore(archive_path, target=None, *, privacy_reference=None):
                 if db.execute("PRAGMA foreign_key_check").fetchone():
                     raise ValueError("数据库外键校验失败")
             if privacy_reference:
-                reference = Path(scratch) / "reference"
-                latest = verify_and_restore(privacy_reference, reference)
-                manifest["privacy"] = reconcile_privacy(staging, manifest, reference, latest)
+                previous_at = manifest["created_at"]
+                removed = deleted = 0
+                for i, source in enumerate([privacy_reference, *privacy_updates]):
+                    with tempfile.TemporaryDirectory(dir=scratch) as temp:
+                        reference = Path(temp) / "reference"
+                        latest = verify_and_restore(source, reference)
+                        report = reconcile_privacy(
+                            staging,
+                            manifest,
+                            reference,
+                            latest,
+                            previous_at=previous_at,
+                            final=i == len(privacy_updates),
+                        )
+                    previous_at = report["reference_at"]
+                    removed += report["files_removed"]
+                    deleted += report["records_deleted"]
+                manifest["privacy"] = {
+                    **report,
+                    "files_removed": removed,
+                    "records_deleted": deleted,
+                    "references": 1 + len(privacy_updates),
+                }
             if target:
                 staging.rename(target)
     return manifest

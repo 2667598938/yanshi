@@ -168,3 +168,39 @@ def test_external_identity_reset_does_not_enable_local_password(client, monkeypa
     assert result.status_code == 400
     with client.app.state.session_factory() as db:
         assert db.get(User, uid).password_hash == "!"
+
+
+def test_legacy_exchange_rechecks_link(client, monkeypatch):
+    # 模拟旧绑定。回调后、换票前解绑，原票不得登录或回传个人资料。
+    with client.app.state.session_factory.begin() as db:
+        db.add(UserAuth(user_id=1, provider="qq", provider_uid="51617"))
+
+    async def profile(*args):
+        return "51617", "旧账号", ""
+
+    monkeypatch.setattr(oauth, "_qq_profile", profile)
+    settings = client.app.state.settings
+    settings.auth_channels = "email,qq"
+    settings.qq_app_id = settings.qq_app_secret = "test"
+
+    def ticket():
+        path = BASE + "oauth/qq"
+        state = client.get(path + "/authorize").json()["data"]["state"]
+        result = client.get(
+            path + "/callback", params={"code": "fixture", "state": state}, follow_redirects=False
+        )
+        assert result.is_redirect
+        return {"ticket": parse_qs(urlsplit(result.headers["location"]).query)["oauth_ticket"][0]}
+
+    first = ticket()
+    with client.app.state.session_factory.begin() as db:
+        db.delete(db.query(UserAuth).one())
+    path = BASE + "oauth/exchange"
+    result = client.post(path, json=first)
+    assert result.status_code == 403 and "access_token" not in result.text
+    with client.app.state.session_factory.begin() as db:
+        assert db.query(RefreshToken).count() == 0
+        db.add(UserAuth(user_id=1, provider="qq", provider_uid="51617"))
+    second = ticket()
+    assert client.post(path, json=second).json()["data"]["user"]["id"] == 1
+    assert client.post(path, json=second).status_code == 400

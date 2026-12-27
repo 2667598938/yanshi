@@ -16,10 +16,19 @@ def main():
     parser.add_argument(
         "--privacy-reference", help="同一实例较新的可信完整备份，隔离恢复时仅用于收紧权限和清理附件"
     )
+    parser.add_argument(
+        "--privacy-update",
+        action="append",
+        default=[],
+        help="参照之后的同源可信完整快照，可按时间顺序重复指定，仅传播撤销和删除",
+    )
     args = parser.parse_args()
     try:
         manifest = verify_and_restore(
-            args.archive, args.target, privacy_reference=args.privacy_reference
+            args.archive,
+            args.target,
+            privacy_reference=args.privacy_reference,
+            privacy_updates=args.privacy_update,
         )
         print(
             json.dumps(

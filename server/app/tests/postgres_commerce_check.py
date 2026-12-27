@@ -254,3 +254,27 @@ def test_confirmed_refund_difference(postgres_client, monkeypatch):
     from app.tests.test_refund_period import test_confirmed_refund_waits_for_original_term
 
     test_confirmed_refund_waits_for_original_term(postgres_client, monkeypatch)
+
+
+def test_legacy_exchange(postgres_client, monkeypatch):
+    from app.tests.test_channel_consent import test_legacy_exchange_rechecks_link
+
+    test_legacy_exchange_rechecks_link(postgres_client, monkeypatch)
+
+
+def test_operator_rotation(postgres_client):
+    from app.tests.test_workspace_security import test_named_operators_and_rotation
+
+    test_named_operators_and_rotation(postgres_client)
+
+
+def test_recovery_notice(postgres_client):
+    from app.tests.test_workspace_security import test_replacement_notifies_revocation_once
+
+    test_replacement_notifies_revocation_once(postgres_client)
+
+
+def test_waiting_refund(postgres_client):
+    from app.tests.test_refund_period import test_filter_unconfirmed_refunds_by_wait
+
+    test_filter_unconfirmed_refunds_by_wait(postgres_client)

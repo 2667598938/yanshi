@@ -118,3 +118,85 @@ def test_all_declared_admin_endpoints_require_workspace(client):
     assert len(checked) >= 50
     print("后台方法数", len(checked))
     assert not errors, errors
+
+
+def test_replacement_notifies_revocation_once(client):
+    _, owner, body = setup(client)
+    path, old = issue(client, owner, body)
+    with client.app.state.session_factory.begin() as db:
+        db.query(RecoveryRequest).one().created_at -= timedelta(minutes=3)
+    second = body | {"key": secrets.token_hex(16)}
+    for _ in range(2):
+        assert client.post(REQUESTS, json=second, headers=owner).is_success
+    assert client.get(path, headers=owner).json()["data"]["status"] == "revoked"
+    assert client.post(RESET, json=old).status_code == 400
+    with client.app.state.session_factory() as db:
+        assert (
+            db.query(Message).filter_by(user_id=body["user_id"], title="恢复工单已撤销").count()
+            == 1
+        )
+
+
+def test_named_operators_and_rotation(client):
+    from app.config import WorkspaceOperator
+    from app.models import Audit, User
+
+    user = raw(client)
+    with client.app.state.session_factory.begin() as db:
+        db.add(
+            User(
+                email="second@example.invalid",
+                password_hash=db.get(User, 1).password_hash,
+                role="admin",
+                nickname="审阅",
+            )
+        )
+    settings = client.app.state.settings
+
+    def profile(uid, name, access):
+        return WorkspaceOperator.model_validate(
+            {
+                "admin_id": uid,
+                "subject": name,
+                "access": access,
+                "password_hash": bcrypt.hashpw(b"fixture", bcrypt.gensalt(rounds=4)).decode(),
+                "totp_secret": base64.b32encode(secrets.token_bytes(20)).decode(),
+            }
+        )
+
+    def proof(row):
+        seed = base64.b32decode(row.totp_secret)
+        return {
+            "subject": row.subject,
+            "password": "fixture",
+            "otp": TOTP(seed, 6, SHA1(), 30).generate(int(time.time())).decode(),
+        }
+
+    staff = profile(1, "finance", "full")
+    reader = profile(2, "observer", "overview")
+    settings.workspace_operators = [staff, reader]
+    assert client.post(WORK, headers=user, json=proof(reader)).status_code == 403
+    assert client.post(WORK, headers=user, json=proof(staff)).is_success
+    assert client.get(ROOT + "/admin/export", headers=user).is_success
+    settings.workspace_operators = [profile(1, "finance", "full"), reader]
+    assert client.get(ROOT + "/admin/export", headers=user).status_code == 403
+    data = client.post(
+        ROOT + "/auth/login", json={**ADMIN, "email": "second@example.invalid"}
+    ).json()["data"]
+    second = {"Authorization": "Bearer " + data["access_token"]}
+    assert client.post(WORK, headers=second, json=proof(reader)).is_success
+    assert client.get(ROOT + "/admin/overview", headers=second).is_success
+    assert client.get(ROOT + "/admin/export", headers=second).status_code == 403
+    assert (
+        client.put(
+            ROOT + "/admin/config", headers=second, json={"registration_open": False}
+        ).status_code
+        == 403
+    )
+    settings.workspace_operators = []
+    assert client.get(WORK, headers=second).status_code == 403
+    with client.app.state.session_factory() as db:
+        assert {r.detail for r in db.query(Audit).filter_by(action="workspace.mfa")} == {
+            "finance",
+            "observer",
+        }

@@ -1,11 +1,20 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_AI_GENERATION_TIMEOUT = 180
 BASE_DIR = Path(__file__).resolve().parents[1]
+
+
+class WorkspaceOperator(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    admin_id: int = Field(gt=0)
+    subject: str = Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")
+    password_hash: str = Field(repr=False, min_length=1)
+    totp_secret: str = Field(repr=False, min_length=1)
+    access: Literal["overview", "full"]
 
 
 class Settings(BaseSettings):
@@ -79,6 +88,7 @@ class Settings(BaseSettings):
     admin_password: str = ""
     # 专用于独立恢复工单。任一项缺失即拒绝，绝不回退到业务管理员。
     # 独立后台与恢复操作分别配置；任一身份未配置均拒绝对应操作。
+    workspace_operators: list[WorkspaceOperator] | None = Field(default=None, repr=False)
     workspace_subject: str = Field(default="", pattern=r"^[A-Za-z0-9._-]{1,64}$|^$")
     workspace_password_hash: str = Field(default="", repr=False)
     workspace_totp_secret: str = Field(default="", repr=False)

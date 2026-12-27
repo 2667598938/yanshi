@@ -8,6 +8,7 @@ const auth = useAuthStore()
 const path = '/owner/workspace-session'
 const form = reactive({ subject: '', password: '', otp: '' })
 const unlocked = ref(false)
+const summary = ref(null)
 const busy = ref(false)
 const error = ref('')
 let timer
@@ -17,6 +18,7 @@ let generation = 0
 function lock() {
   ++generation
   clearTimeout(timer)
+  summary.value = null
   unlocked.value = false
   emit('ready', false)
 }
@@ -28,10 +30,14 @@ async function open(initial = false) {
   try {
     const result = initial ? await http.get(path) : await http.post(path, { ...form })
     if (!alive || current !== generation) return
+    const stats = result.access === 'overview' ? await http.get('/admin/overview') : null
+    if (!alive || current !== generation) return
+    if (result.access === 'overview' && !stats) throw new Error('无法读取后台概览')
     const remaining = result.expires_at * 1000 - Date.now()
     if (!Number.isFinite(remaining) || remaining <= 0) throw new Error('会话已过期，请重新验证')
     unlocked.value = true
-    emit('ready', true)
+    summary.value = stats
+    emit('ready', !stats)
     timer = setTimeout(lock, remaining)
   } catch (e) {
     if (!initial || e.status !== 403) error.value = e.message
@@ -68,7 +74,14 @@ onBeforeUnmount(() => {
     <div class="workspace-session">
       <button type="button" class="btn btn-ghost" @click="close">锁定后台</button>
     </div>
-    <slot />
+    <section v-if="summary" class="workspace-gate" aria-label="后台只读概览">
+      <h1>后台概览</h1>
+      <p>当前身份仅可查看汇总数据。</p>
+      <p>学员 {{ summary.member_count }} 人 · 会员 {{ summary.vip_count }} 人</p>
+      <p>今日新增 {{ summary.new_today }} 人 · 待处理工单 {{ summary.support_open }} 件</p>
+      <button type="button" class="btn btn-ghost" @click="auth.logout()">退出账号</button>
+    </section>
+    <slot v-else />
   </template>
   <section v-else class="workspace-gate" aria-labelledby="workspace-heading">
     <h1 id="workspace-heading">验证后台身份</h1>

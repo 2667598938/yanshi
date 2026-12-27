@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.twofactor import InvalidToken
 from cryptography.hazmat.primitives.twofactor.totp import TOTP
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import Field
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.database import begin_development_transaction
@@ -84,15 +84,15 @@ def open_workspace(
         audit(db, request, "workspace.mfa_denied")
         db.commit()
         raise
-    audit(db, request, "workspace.mfa", detail=request.app.state.settings.workspace_subject)
+    audit(db, request, "workspace.mfa", detail=request.state.owner_subject)
     db.commit()
-    return ok({"expires_at": until})
+    return ok({"expires_at": until, "access": request.state.workspace_access})
 
 
 @router.get("/workspace-session")
 def workspace_status(request: Request, response: Response, admin=Depends(get_admin)):
     response.headers["Cache-Control"] = "no-store"
-    return ok({"expires_at": request.state.workspace_until})
+    return ok({"expires_at": request.state.workspace_until, "access": request.state.workspace_access})
 
 
 @router.delete("/workspace-session")
@@ -175,12 +175,15 @@ def event(db, request, ticket):
     )
 
 
-def invalidate(db, uid):
-    db.execute(
-        update(RecoveryRequest)
+def invalidate(db, request, uid):
+    # 账号锁内逐张撤销，复用显式撤销的审计和去重通知，与原事务一起提交。
+    for ticket in db.scalars(
+        select(RecoveryRequest)
         .where(RecoveryRequest.user_id == uid, RecoveryRequest.status.in_(("sent", "queued")))
-        .values(status="revoked")
-    )
+        .with_for_update()
+    ):
+        ticket.status = "revoked"
+        event(db, request, ticket)
 
 
 @router.post("/recovery-requests")
@@ -218,7 +221,7 @@ def create(
     )
     if recent:
         raise ApiError(429, 42901, "请稍后再申请恢复")
-    invalidate(db, user.id)
+    invalidate(db, request, user.id)
     value = secrets.token_urlsafe(32)
     ticket = RecoveryRequest(
         id=secrets.token_hex(16),

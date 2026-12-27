@@ -533,7 +533,7 @@ def change_password(
     db.refresh(user, with_for_update=True)
     if user.token_version != version or not verify_password(body.old_password, user.password_hash):
         raise ApiError(400, 40001, "原密码错误")
-    recovery.invalidate(db, user.id)
+    recovery.invalidate(db, request, user.id)
     user.password_hash = hash_password(body.new_password)
     user.token_version += 1
     db.execute(
@@ -587,7 +587,7 @@ def reset_password(
         raise invalid
     if assisted:
         recovery.consume(db, request, user, body.code)
-    recovery.invalidate(db, user.id)
+    recovery.invalidate(db, request, user.id)
     user.password_hash = hash_password(body.password)
     user.token_version += 1
     db.execute(

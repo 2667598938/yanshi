@@ -52,3 +52,58 @@ def test_older_restore_reconciles_with_trusted_reference(client, tmp_path):
         ).fetchone()
     assert (client.app.state.settings.image_directory / key).is_file()
     assert verify_and_restore(old)["files"]["uploads/" + key]
+
+
+def test_followup_deletions_are_scoped_and_monotone(client, tmp_path):
+    from app.models import LearningRecord, UserAuth
+    from app.tests.test_group_v1 import push
+    from app.tests.test_sync import op_id, send
+
+    settings = client.app.state.settings
+    first, other, _ = pair(client)
+    for account, title in [(first, "已撤回的内容"), (other, "他人同键保留")]:
+        push(client, account, [{"type": "task", "id": "same", "title": title}])
+    key = "mistake/1/later.jpg"
+    path = settings.image_directory / key
+    path.parent.mkdir(exist_ok=True, parents=True)
+    path.write_bytes(b"later")
+    with client.app.state.session_factory.begin() as db:
+        db.add(Attachment(object_key=key, uploader_id=1, biz_type="mistake", size_bytes=5))
+        db.add(UserAuth(user_id=1, provider="qq", provider_uid="legacy"))
+    old = create_backup(settings, tmp_path)
+    ref = create_backup(settings, tmp_path)
+    assert send(
+        client, first, op_id(), [{"id": "same", "record": None, "expectedRevision": 1}]
+    ).is_success
+    with client.app.state.session_factory.begin() as db:
+        db.query(Attachment).one().deleted_at = utcnow()
+        db.delete(db.query(UserAuth).one())
+        assert db.get(LearningRecord, (1, "same")).deleted
+    later = create_backup(settings, tmp_path)
+    target = tmp_path / "followup"
+    with pytest.raises(ValueError, match="较新"):
+        verify_and_restore(old, target, privacy_reference=later, privacy_updates=[ref])
+    assert not target.exists()
+    report = verify_and_restore(old, target, privacy_reference=ref, privacy_updates=[later])
+    assert report["privacy"]["files_removed"] == 1
+    assert not (target / "uploads" / key).exists()
+    with closing(sqlite3.connect(target / "database.sqlite")) as db:
+        assert not db.execute("SELECT 1 FROM user_auth").fetchone()
+        assert db.execute(
+            "SELECT deleted,body,revision FROM learning_records WHERE user_id=1 AND id='same'"
+        ).fetchone() == (1, "null", 2)
+        assert (
+            "他人同键保留"
+            in db.execute(
+                "SELECT body FROM learning_records WHERE user_id<>1 AND id='same'"
+            ).fetchone()[0]
+        )
+        assert not db.execute(
+            "SELECT 1 FROM learning_operations WHERE result LIKE '%已撤回的内容%'"
+        ).fetchone()
+        assert (
+            db.execute(
+                "SELECT revision FROM learning_changes WHERE user_id=1 AND record_id='same' ORDER BY id DESC"
+            ).fetchone()[0]
+            == 2
+        )

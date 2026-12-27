@@ -123,3 +123,9 @@ bash server/scripts/check_postgres_room_migration.sh -vv
 - 在 web 完成 `npm run build`，以装有后端测试依赖、Playwright 和本机 Chromium 的 Python 从仓库根运行 `python tools/check_channel_consent.py`、`python tools/check_identity_consent.py`、`python tools/check_refund_recovery.py`、`python tools/check_room_consent.py`、`python tools/check_review_schedule.py`。可用 `AI_ADMIN_CHROMIUM` 指定 Chromium 可执行文件。合成渠道、沙箱订单与测试目录均不作为外部验收。
 - 单独校验 SQLite 备份可在 server 运行 `python scripts/restore.py 旧备份.zip`。要补查已删除本机附件和共享授权，追加 `--target 全新隔离目录 --privacy-reference 较新可信备份.zip`。参照须由同一实例提供且覆盖目标撤权时间。两包均先校验，旧副本撤销全部刷新令牌、在途工单与房间明细授权，开启隐私模式，隔离账户凭据不一致者，清理参照中失效的本机文件。仅输出目录发生变化。返回的 files 属于原始备份清单，privacy 单列收紧范围。缺参照时普通还原仅复现历史时点。
 - 两份压缩包的内部哈希不能证明来源可信。恢复目录始终保持隔离。另行核查删除日志、第三方绑定、外部对象、资金和其他新写入事实，再按流程决定是否可用。不得将历史库直接切换为线上库。旧订单没有可归属会员期的，自动冲正会拒绝，需人工核对原始履约单。
+
+### 隔离联调中的后台授权与恢复
+
+后台名单由受控配置 `WORKSPACE_OPERATORS` 传入 JSON 数组。每项含唯一的 `admin_id`、独立 `subject`、`password_hash`、独立 `totp_secret` 与 `access`（仅汇总 `overview` 或原有后台权限 `full`）。仍需对应管理员的有效业务会话和 MFA。配置生效后凭据或权限变化会令旧授权不匹配。空数组全部停用，未配置仅允许初始化管理员使用原单主体配置。不要把名单或凭据写入仓库。恢复工单另行授权。
+
+SQLite 隔离恢复可在 `--privacy-reference` 之后按时间升序多次给出 `--privacy-update`，每个参数指定同源可信完整快照。只向尚不存在的新目录恢复，逐次收紧权限，传播明确的学习记录删除墓碑和附件撤销。不能据此推断最后一个快照后的删除、外部对象状态或生产可切换性。

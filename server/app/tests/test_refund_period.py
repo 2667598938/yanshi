@@ -180,3 +180,24 @@ def test_confirmed_refund_waits_for_original_term(client, monkeypatch):
         assert db.query(CommerceLedger).filter_by(direction="debit").count() == 2
         assert db.query(CommerceRefund).one().status == "success"
         assert db.query(CommercePaymentEvent).filter_by(provider="refund_difference").count() == 1
+
+
+def test_filter_unconfirmed_refunds_by_wait(client):
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    url = ADMIN[:-1] + "?waiting_days=7"
+
+    def pending():
+        return client.get(url, headers=admin).json()["data"]
+
+    assert pending() == []
+    with client.app.state.session_factory.begin() as db:
+        row = db.query(CommerceRefund).one()
+        row.status = "processing"
+        row.reviewed_at = utcnow() - timedelta(days=8)
+        row.created_at = row.reviewed_at - timedelta(days=1)
+    (row,) = pending()
+    assert row["refund_no"] == number and not row["benefit_reconciliation_pending"]
+    assert client.get(url + "&before_id=" + str(row["cursor"]), headers=admin).json()["data"] == []
+    assert client.get(url, headers=buyer).status_code == 403
+    assert approve(client, admin, number).status_code == 409

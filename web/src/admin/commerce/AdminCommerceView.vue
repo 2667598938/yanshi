@@ -12,7 +12,13 @@ const config = ref(null)
 const products = ref([])
 const orders = ref([])
 const refunds = ref([])
-const differencesOnly = ref(false)
+const filter = ref('all')
+const differencesOnly = computed(() => filter.value === 'difference')
+function refundQuery(mode) {
+  if (mode === 'difference') return { differences_only: true }
+  if (mode === 'waiting') return { waiting_days: 7 }
+  return {}
+}
 const loadingRefunds = ref(false)
 const hasMore = ref(false)
 
@@ -20,11 +26,11 @@ async function listRefunds(only, append = false) {
   if (loadingRefunds.value) return
   loadingRefunds.value = true
   try {
-    const query = only ? { differences_only: true } : {}
+    const query = refundQuery(only)
     if (append) query.before_id = refunds.value.at(-1).cursor
     const page = await adminCommerceApi.refunds(query)
     refunds.value = append ? [...refunds.value, ...page] : page
-    differencesOnly.value = only
+    filter.value = only
     hasMore.value = page.length === 100
   } catch (e) {
     toast(e.message)
@@ -70,7 +76,7 @@ async function load() {
       adminCommerceApi.config(),
       adminCommerceApi.products(),
       adminCommerceApi.orders(),
-      adminCommerceApi.refunds(differencesOnly.value ? { differences_only: true } : {}),
+      adminCommerceApi.refunds(refundQuery(filter.value)),
       adminCommerceApi.finance(),
     ])
     config.value = cfg
@@ -361,15 +367,20 @@ onMounted(load)
 
         <div class="card">
           <div class="section-title"><RotateCcw :size="18" />退款</div>
-          <button class="ghost small" :disabled="loadingRefunds" @click="listRefunds(!differencesOnly)">
+          <button class="ghost small" :disabled="loadingRefunds" @click="listRefunds(differencesOnly ? 'all' : 'difference')">
             {{ differencesOnly ? '查看全部退款' : '仅看待核对权益' }}
           </button>
+          <button class="ghost small" :disabled="loadingRefunds" @click="listRefunds(filter === 'waiting' ? 'all' : 'waiting')">
+            {{ filter === 'waiting' ? '查看全部退款' : '渠道待确认满 7 天' }}
+          </button>
+          <div v-if="filter === 'waiting'" class="sub">仅核对原退款单，无回执时请勿再次发款。</div>
           <div v-if="!refunds.length" class="empty small">
-            {{ differencesOnly ? '没有待核对的权益差异' : '暂无退款申请' }}
+            {{ differencesOnly ? '没有待核对的权益差异' : filter === 'waiting' ? '没有符合条件的未决退款' : '暂无退款申请' }}
           </div>
           <div v-for="r in refunds" :key="r.refund_no" class="row">
             <div>
               <div class="title">{{ fmt(r.amount_cents) }} · {{ r.reason }}</div>
+              <div v-if="filter === 'waiting'" class="sub">原订单 {{ r.order_no }} · 自 {{ (r.reviewed_at || r.created_at)?.slice(0,10) }} 起待确认</div>
               <div v-if="r.benefit_reconciliation_pending" class="sub">
                 {{ r.refund_no }} · {{ refundMessage(r) }}<br />
                 原订单 {{ r.order_no }} · 核对时不会再次发起退款
@@ -397,7 +408,7 @@ onMounted(load)
               </button>
             </div>
           </div>
-          <button v-if="hasMore" class="ghost small" :disabled="loadingRefunds" @click="listRefunds(differencesOnly, true)">
+          <button v-if="hasMore" class="ghost small" :disabled="loadingRefunds" @click="listRefunds(filter, true)">
             加载更多退款
           </button>
         </div>
