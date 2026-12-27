@@ -76,6 +76,17 @@ bash server/scripts/check_postgres_room_migration.sh -vv
 
 固定入口另含旧计时批次、错因旧编号、重新入房、旧计划回执与撤销、公告时段、慢批次邮件、运营素材回收与二维码附件。回收前应核对当前和历史引用以及对象备份，不能用删除引用的方式修复缺失的文件。
 
+## 订单、营销及凭证核对
+
+从仓库根目录执行。沿用上文隔离入口，PostgreSQL 完整套件现收集 56 项，其中 19 项与 SQLite 共用订单、营销及附件断言。专库要求单独的临时库和 socket，普通 pytest 不传真实地址。
+
+```bash
+(cd server && python -m pytest -q app/tests/test_release_commerce.py app/tests/test_order_coupons.py app/tests/test_marketing.py app/tests/test_operations.py)
+bash server/scripts/check_postgres_room_migration.sh -vv
+```
+
+[首发核对单](release-phase-one.md)说明如何在只读副本核账。遇到已付未履约、凭证缺失或券锁冲突时，保留流水并交由授权人员复核。不能直接重放扣款、自动补发或解除其他订单的锁。
+
 ## 配置说明（server/.env）
 
 `.env` 已被统一忽略，仓库只保留 `.env.example`。常用项：
