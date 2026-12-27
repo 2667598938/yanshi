@@ -78,10 +78,10 @@ bash server/scripts/check_postgres_room_migration.sh -vv
 
 ## 订单、营销及凭证核对
 
-从仓库根目录执行。沿用上文隔离入口，PostgreSQL 完整套件现收集 56 项，其中 19 项与 SQLite 共用订单、营销及附件断言。专库要求单独的临时库和 socket，普通 pytest 不传真实地址。
+从仓库根目录执行。沿用上文隔离入口，PostgreSQL 完整套件现收集 64 项。保留前 56 项，新增工单与打卡 5 项、换券与领取重试 3 项。专库要求单独的临时库和 socket，普通 pytest 不传真实地址。
 
 ```bash
-(cd server && python -m pytest -q app/tests/test_release_commerce.py app/tests/test_order_coupons.py app/tests/test_marketing.py app/tests/test_operations.py)
+(cd server && python -m pytest -q app/tests/test_support_transactions.py app/tests/test_checkout_replay.py app/tests/test_release_commerce.py app/tests/test_order_coupons.py app/tests/test_marketing.py app/tests/test_operations.py)
 bash server/scripts/check_postgres_room_migration.sh -vv
 ```
 

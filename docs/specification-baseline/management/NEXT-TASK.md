@@ -2,12 +2,13 @@
 
 ## 当前任务
 
-接手 [PR #244](https://github.com/2667598938/yanshi/pull/244)，分支 `refactor/yanshi-modules-20261226`，单执行者 `RELEASE-CHECK-20261226`。规范 `0e45e53738a219c49726c89f35d9193d4c517bb7`，最新实现 `168ce511df8a03873a15b45842a790b0863b6397`，代码父提交 `334a6c81e2b616626c0540074084e1b0990bb230`。验收候选为其后独立的交接提交，以远端 PR #244 头和对应 Actions 为准。按[后端验收报告](../../development/backend-readiness.md)继续，只改后端、测试和交接文档。历史前端步骤待解冻。
+接手 [PR #244](https://github.com/2667598938/yanshi/pull/244)，分支 `refactor/yanshi-modules-20261226`，单执行者 `RELEASE-CHECK-20261226`。规范 `0e45e53738a219c49726c89f35d9193d4c517bb7`，最新实现 `1734f083934afbbb88e959b18ced7647505f09bd`，代码父提交 `c898e25d9fa8ff804c49d9a50c04c45d7e31fe6a`。验收候选为其后独立的交接提交，以远端 PR #244 头和对应 Actions 为准。按[后端验收报告](../../development/backend-readiness.md)继续，只改后端、测试和交接文档。历史前端步骤待解冻。
 
 ### 本轮交接
 
 **交接台账** 自 L7 起先读[本次发布检查分册](HANDOFF-REGISTER-RELEASE-CHECK-20261226.json)，更早记录保留在[原台账](HANDOFF-REGISTER.json)。
 
+- **16、22、37 证据与工单、下单重试** 实施 `1734f083934afbbb88e959b18ced7647505f09bd`。先读[首发核对单](../../development/release-phase-one.md)、[229 条定位](../../development/release-evidence.tsv)与[历史路径](../../development/release-paths.tsv)。修后定向 18 和 45、PostgreSQL 64 通过，收集 741。最终精确交接头看 PR #244。独审和真实验收未完成。
 - **修复历史附件错链、人工凭证回收、订单限购、券锁失效后履约及活动发放与审计** 实施 `168ce511df8a03873a15b45842a790b0863b6397`，固定 PostgreSQL 入口 56 项，迁移头仍为 `d61c7a930ef2`。见[首发核对单](../../development/release-phase-one.md)、[验收台账](../../development/backend-readiness.md)及 PR #244。15 组在原范围通过，1 未测、9 外部阻塞、7 失败、1 待独审，未放行。
 - **修复计时结算、错因编号、退房在场、旧回执撤销、邮件领取、公告刷新、运营图片回收与二维码校验** `c78be009c70d204baa1cf239ed1e10e3040c7fed`。新迁移 `d61c7a930ef2` 仅重建 SQLite 错因表，保留历史数据。PostgreSQL 固定入口增至 37 项。精确结果见 PR 和[台账](../../development/backend-readiness.md)。15 组通过、1 未测、9 外部阻塞、7 失败、1 待独立审查。单执行者自测。
 - **修复 A25 未完成回复导入与删除后回执串用、A19 错因并发超额、A21 后台设备覆盖前台位置** `0335830f69bab7720c37a471410b68a1ea746dfe`。SQLite 升级至 `c5f0312de7b9` 并恢复验证，已有回执时禁止直接降级。PostgreSQL 固定入口 28 通过。接手头 4 个工作流与 7 个作业全绿。当前 15 通过、1 未测、9 外部阻塞、7 失败、1 待独立审查。单执行者自测，详见[续验结果](../../development/backend-readiness.md)。
