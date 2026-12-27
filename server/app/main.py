@@ -43,6 +43,10 @@ def resolve_secret(settings: Settings) -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from app.modules.account.services.privileged_policy import activate
+
+    await asyncio.to_thread(activate, app.state)
+
     async def maintenance_loop():
         from app.infra.services.maintenance import run_maintenance
 

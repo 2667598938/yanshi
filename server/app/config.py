@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     admin_password: str = ""
     # 专用于独立恢复工单。任一项缺失即拒绝，绝不回退到业务管理员。
     # 独立后台与恢复操作分别配置；任一身份未配置均拒绝对应操作。
+    privileged_policy_revision: int = Field(default=0, ge=0, le=2147483647)
     workspace_operators: list[WorkspaceOperator] | None = Field(default=None, repr=False)
     workspace_subject: str = Field(default="", pattern=r"^[A-Za-z0-9._-]{1,64}$|^$")
     workspace_password_hash: str = Field(default="", repr=False)

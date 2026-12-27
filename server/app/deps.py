@@ -64,16 +64,16 @@ def get_admin_account(user=Depends(get_current_user)):
     return user
 
 
-def get_admin(request: Request, user=Depends(get_admin_account)):
+def get_admin(request: Request, user=Depends(get_admin_account), db=Depends(get_db)):
     from app.modules.account.services.workspace import verify
 
-    request.state.workspace_until = verify(request, user)
+    request.state.workspace_until = verify(request, user, db)
     return user
 
 
-def get_moderated_user(request: Request, user=Depends(get_current_user)):
+def get_moderated_user(request: Request, user=Depends(get_current_user), db=Depends(get_db)):
     if user.role == "admin":
-        return get_admin(request, user)
+        return get_admin(request, user, db)
     return user
 
 

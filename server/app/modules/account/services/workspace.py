@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.twofactor.totp import TOTP
 from app.config import WorkspaceOperator
 from app.errors import ApiError
 from app.infra.services.transient import digest
+from app.modules.account.services.privileged_policy import current
 from app.modules.account.services.security import verify_password
 
 COOKIE = "yanshi_workspace"
@@ -47,8 +48,10 @@ def operator(settings, admin):
 
 
 def binding(request, admin, row):
+    revision = request.app.state.settings.privileged_policy_revision
+    prefix = f"v{revision}:" if revision else ""
     return digest(
-        f"workspace:{row.model_dump_json()}:{admin.token_version}:{request.state.session_id}"
+        f"{prefix}workspace:{row.model_dump_json()}:{admin.token_version}:{request.state.session_id}"
     )
 
 
@@ -59,7 +62,9 @@ def key(request):
     return "workspace:" + digest(value)
 
 
-def verify(request, admin):
+def verify(request, admin, db):
+    if not current(request.app.state, db):
+        raise denied()
     store = request.app.state.transient
     record = store.get(key(request))
     row = operator(request.app.state.settings, admin)
@@ -80,7 +85,9 @@ def verify(request, admin):
     return int(until)
 
 
-def open_session(request, response, admin, body):
+def open_session(request, response, admin, body, db):
+    if not current(request.app.state, db):
+        raise denied()
     settings = request.app.state.settings
     store = request.app.state.transient
     row = operator(settings, admin)

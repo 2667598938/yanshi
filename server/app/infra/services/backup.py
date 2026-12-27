@@ -118,6 +118,33 @@ def create_backup(settings, output, *, verify_restore=False):
     return destination
 
 
+def propagate_privileged_policy(db):
+    # 仅在较新的可信完整参照含有生效版本时推进。不能把旧授权带回新实例。
+    if not db.execute(
+        "SELECT 1 FROM ref.sqlite_master WHERE type='table' AND name='privileged_policy'"
+    ).fetchone():
+        return
+    policy = db.execute(
+        "SELECT revision,fingerprint FROM ref.privileged_policy WHERE id=1"
+    ).fetchone()
+    if not policy:
+        return
+    if not db.execute(
+        "SELECT 1 FROM main.sqlite_master WHERE type='table' AND name='privileged_policy'"
+    ).fetchone():
+        raise ValueError("旧快照不支持高权限配置版本，请先在隔离副本升级结构")
+    current = db.execute(
+        "SELECT revision,fingerprint FROM main.privileged_policy WHERE id=1"
+    ).fetchone()
+    if current and current != policy and current[0] >= policy[0]:
+        raise ValueError("高权限配置版本冲突，请核对可信参照")
+    db.execute(
+        """INSERT INTO main.privileged_policy (id, revision, fingerprint) VALUES (1, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,fingerprint=excluded.fingerprint""",
+        policy,
+    )
+
+
 def propagate_deletions(db):
     # 完整同源参照中已撤销的绑定不能在旧副本重新成为登录凭据。
     db.execute("""DELETE FROM main.user_auth AS a WHERE NOT EXISTS (
@@ -202,6 +229,7 @@ def reconcile_privacy(staging, original, reference, latest, *, previous_at, fina
                 (SELECT 1 FROM ref.users v WHERE u.id=v.id AND u.created_at=v.created_at
                 AND v.status='active' AND v.password_hash=u.password_hash AND v.email=u.email
                 AND v.phone IS u.phone AND v.role=u.role AND v.token_version=u.token_version)""")
+            propagate_privileged_policy(db)
             deleted = propagate_deletions(db)
             if final:
                 db.execute("UPDATE main.users SET token_version=token_version+1, is_private_mode=1")

@@ -21,7 +21,7 @@ from app.infra.services.transient import deliver, digest
 from app.models import User
 from app.models.account import RecoveryRequest, RegistrationProof
 from app.modules.account.schemas.account import Strict
-from app.modules.account.services import workspace
+from app.modules.account.services import privileged_policy, workspace
 from app.modules.account.services.security import verify_password
 from app.modules.notifications.services.messages import create_message
 from app.serializers import iso
@@ -50,8 +50,13 @@ def scope(settings):
     # 配置撤销或轮换后，之前通过双因素验证的短会话随即失效。
     if not (settings.owner_subject and settings.owner_password_hash and settings.owner_totp_secret):
         raise denied()
+    revision = settings.privileged_policy_revision
+    prefix = f"v{revision}:" if revision else ""
     return digest(
-        "|".join((settings.owner_subject, settings.owner_password_hash, settings.owner_totp_secret))
+        prefix
+        + "|".join(
+            (settings.owner_subject, settings.owner_password_hash, settings.owner_totp_secret)
+        )
     )
 
 
@@ -62,7 +67,9 @@ def session_key(request):
     return SESSION + digest(auth[7:])
 
 
-def require_owner(request: Request):
+def require_owner(request: Request, db=Depends(get_db)):
+    if not privileged_policy.current(request.app.state, db):
+        raise denied()
     settings = request.app.state.settings
     if request.app.state.transient.get(session_key(request)) != scope(settings):
         raise denied()
@@ -79,7 +86,7 @@ def open_workspace(
 ):
     response.headers["Cache-Control"] = "no-store"
     try:
-        until = workspace.open_session(request, response, admin, body)
+        until = workspace.open_session(request, response, admin, body, db)
     except ApiError:
         audit(db, request, "workspace.mfa_denied")
         db.commit()
@@ -112,6 +119,8 @@ def close_workspace(
 def start(body: OwnerLogin, request: Request, response: Response, db=Depends(get_db)):
     settings, store = request.app.state.settings, request.app.state.transient
     store.limit("owner-ip:" + request.client.host, 10, 300)
+    if not privileged_policy.current(request.app.state, db):
+        raise denied()
     grant = scope(settings)
     store.limit("owner-login:" + grant, 20, 300)
     try:

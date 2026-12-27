@@ -200,3 +200,74 @@ def test_named_operators_and_rotation(client):
             "finance",
             "observer",
         }
+
+
+def test_privileged_rotation_across_app_instances(client):
+    """不同连接池共用一套隔离库，更新后旧服务不能继续签发或验证。"""
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from app.tests.conftest import workspace_fixture, workspace_proof
+
+    _, owner, body = setup(client)
+    lookup = REQUESTS + "/latest/" + str(body["user_id"])
+    settings = client.app.state.settings
+    user = raw(client)
+    seed = workspace_fixture(settings)
+    assert client.post(WORK, headers=user, json=workspace_proof(seed)).is_success
+    assert client.get(WORK, headers=user).is_success
+    assert client.get(lookup, headers=owner).is_success
+    fresh = settings.model_copy(update={"privileged_policy_revision": 2})
+    new_seed = workspace_fixture(fresh)
+    with TestClient(create_app(fresh)) as current:
+        assert client.get(WORK, headers=user).status_code == 403
+        assert client.get(lookup, headers=owner).status_code == 403
+        assert (
+            client.post(
+                WORK, headers=user, json=workspace_proof(workspace_fixture(settings))
+            ).status_code
+            == 403
+        )
+        assert current.post(WORK, headers=user, json=workspace_proof(new_seed)).is_success
+        assert current.get(ROOT + "/admin/overview", headers=user).is_success
+        assert current.get(lookup, headers=owner).status_code == 403
+        # 同版本异配置与旧版本滚回均不得覆盖当前授权。
+        for version in (2, 1, 0):
+            other = settings.model_copy(update={"privileged_policy_revision": version})
+            other_seed = workspace_fixture(other)
+            with TestClient(create_app(other)) as older:
+                assert (
+                    older.post(WORK, headers=user, json=workspace_proof(other_seed)).status_code
+                    == 403
+                )
+            assert current.get(WORK, headers=user).is_success
+        with TestClient(
+            create_app(
+                fresh.model_copy(
+                    update={"privileged_policy_revision": 3, "workspace_operators": []}
+                )
+            )
+        ) as revoked:
+            assert revoked.get(ROOT + "/auth/me", headers=user).is_success
+            assert current.get(WORK, headers=user).status_code == 403
+
+
+def test_private_restore_keeps_newer_policy(client, tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    from app.infra.services.backup import create_backup, verify_and_restore
+    from app.modules.account.services.privileged_policy import activate
+
+    settings = client.app.state.settings
+    settings.privileged_policy_revision = 1
+    activate(client.app.state)
+    old = create_backup(settings, tmp_path)
+    settings.privileged_policy_revision = 2
+    settings.workspace_operators = []
+    activate(client.app.state)
+    reference = create_backup(settings, tmp_path)
+    target = tmp_path / "fresh"
+    verify_and_restore(old, target, privacy_reference=reference)
+    with closing(sqlite3.connect(target / "database.sqlite")) as db:
+        assert db.execute("SELECT revision FROM privileged_policy").fetchone() == (2,)

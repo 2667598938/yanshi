@@ -333,3 +333,24 @@ def test_receipt_backfill_and_rebuild(tmp_path, monkeypatch):
     with engine.connect() as db:
         assert db.scalar(text("SELECT count(*) FROM learning_operation_refs")) == 70
     engine.dispose()
+
+
+def test_active_policy_blocks_unsafe_downgrade(tmp_path, monkeypatch):
+    import pytest
+
+    server = Path(__file__).resolve().parents[2]
+    url = "sqlite:///" + (tmp_path / "protected.sqlite").as_posix()
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(server / "alembic.ini"))
+    config.set_main_option("script_location", str(server / "alembic"))
+    command.upgrade(config, "head")
+    engine, _ = make_database(url)
+    with engine.begin() as db:
+        db.execute(
+            text("INSERT INTO privileged_policy (id,revision,fingerprint) VALUES(1, 2, 'fixture')")
+        )
+    with pytest.raises(RuntimeError, match="跨实例保护"):
+        command.downgrade(config, "c8d2e31f9a06")
+    with engine.connect() as db:
+        assert db.scalar(text("SELECT revision FROM privileged_policy")) == 2
+    engine.dispose()

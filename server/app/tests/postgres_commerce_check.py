@@ -356,3 +356,9 @@ def test_recovery_rotated_during_delivery(postgres_client, monkeypatch):
     from app.tests.test_owner_recovery import test_delivery_after_identity_rotation_is_revoked
 
     test_delivery_after_identity_rotation_is_revoked(postgres_client, monkeypatch)
+
+
+def test_privileged_policy_revision(postgres_client):
+    from app.tests.test_workspace_security import test_privileged_rotation_across_app_instances
+
+    test_privileged_rotation_across_app_instances(postgres_client)
