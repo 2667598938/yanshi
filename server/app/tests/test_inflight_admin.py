@@ -92,3 +92,54 @@ def test_ai_rotation_rolls_back(client, monkeypatch, path):
     response = send("/api/v1/admin/ai/" + path, headers=admin, json=payload)
     assert response.status_code == 403
     assert snapshot() == before
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_ai_probe_rotation_keeps_only_actual_receipt(client, monkeypatch, when):
+    from app.models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformModel
+    from app.modules.ai.services.ai_providers import Provider
+    from app.tests.test_ai_platform_gateway import ADMIN, connection, data, enable_probes
+
+    state = client.app.state
+    state.settings.ai_key_enc_secret = "synthetic-ai-configuration-for-probe"
+    state.settings.ai_probe_daily_limit = 5
+    state.settings.ai_probe_daily_budget_minor = 100
+    state.settings.ai_probe_currency = "USD"
+    admin = headers(client)
+    config = connection(client, admin)
+    payload = dict(name="合成模型", connection_id=config["id"], provider_model_id="model-test")
+    model = data(client.post(ADMIN + "/models", headers=admin, json=payload))
+    enable_probes(client, admin, model["id"], ["text"])
+    calls = []
+    original = workspace.verify
+
+    def verified(*args):
+        result = original(*args)
+        if when == "before":
+            rotate_in_another_process(state)
+        return result
+
+    def upstream(self, name, capability):
+        calls.append(name)
+        if when == "during":
+            rotate_in_another_process(state)
+        return "succeeded", (10, 5, {}), "fixture-receipt", name
+
+    monkeypatch.setattr(workspace, "verify", verified)
+    monkeypatch.setattr(Provider, "probe", upstream)
+    response = client.post(
+        f"{ADMIN}/models/{model['id']}/probe", headers=admin, json={"capability": "text"}
+    )
+    assert response.status_code == 403
+    with state.session_factory() as db:
+        assert not db.get(AIPlatformModel, model["id"]).verified_capabilities
+        assert db.query(AIPlatformAudit).filter_by(action="model.verification").count() == 0
+        if when == "before":
+            assert not calls and not db.query(AIPlatformAttempt).count()
+        else:
+            assert calls == ["model-test"]
+            attempt = db.query(AIPlatformAttempt).one()
+            assert attempt.status == "superseded"
+            assert attempt.provider_request_id == "fixture-receipt"
+            assert (attempt.input_tokens, attempt.output_tokens) == (10, 5)
+            assert attempt.estimated_cost_minor == 2

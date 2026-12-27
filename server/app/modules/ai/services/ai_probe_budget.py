@@ -118,5 +118,4 @@ def reserve(db, settings, actor_id, model, capability):
         reserved_currency=currency,
     )
     db.add(attempt)
-    db.commit()
     return attempt

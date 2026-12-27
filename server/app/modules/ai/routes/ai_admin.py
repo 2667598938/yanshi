@@ -485,9 +485,7 @@ def probe_model(
     actor=Depends(get_admin),
     db=Depends(get_db),
 ):
-    row = ai_capability_probe.probe(
-        db, request.app.state.settings, actor.id, model_id, body.capability
-    )
+    row = ai_capability_probe.probe(db, request, actor.id, model_id, body.capability)
     return ok(ai_usage.platform_attempt_view(row))
 
 

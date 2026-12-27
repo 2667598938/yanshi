@@ -126,30 +126,35 @@ def open_session(request, response, admin, body, db):
     return now + TTL
 
 
-def commit_workspace(db, request):
-    """仅用于不含外部调用的后台写事务。撤销已先提交时，业务、审计和发件箱一并回滚。"""
+def require_locked_workspace(db, request):
+    """在调用方的写事务内锁定并复核授权，调用方负责决定如何处理已返回的外部回执。"""
     from sqlalchemy import select
 
     from app.models import User
     from app.modules.account.services.session_security import require_active_session
 
     state = request.app.state
+    # SQLite 的实际写入已经持有写锁。PostgreSQL 同时覆盖零版还没有策略行的情况。
+    if not current(state, db, lock=True):
+        raise denied()
+    admin = db.scalar(
+        select(User)
+        .where(User.id == request.state.actor_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if not admin or admin.status != "active" or admin.role != "admin":
+        raise denied()
+    require_active_session(request, db, {"sid": request.state.session_id})
+    record = state.transient.read_locked(db, key(request))
+    check_grant(request, admin, record)
+
+
+def commit_workspace(db, request):
+    """仅用于不含外部调用的后台写事务。撤销已先提交时，业务、审计和发件箱一并回滚。"""
     try:
         db.flush()
-        # SQLite 的实际写入已经持有写锁。PostgreSQL 同时覆盖零版还没有策略行的情况。
-        if not current(state, db, lock=True):
-            raise denied()
-        admin = db.scalar(
-            select(User)
-            .where(User.id == request.state.actor_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-        if not admin or admin.status != "active" or admin.role != "admin":
-            raise denied()
-        require_active_session(request, db, {"sid": request.state.session_id})
-        record = state.transient.read_locked(db, key(request))
-        check_grant(request, admin, record)
+        require_locked_workspace(db, request)
         db.commit()
     except Exception:
         db.rollback()

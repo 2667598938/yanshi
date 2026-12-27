@@ -1,6 +1,7 @@
 import time
 
 from app.errors import ApiError
+from app.modules.account.services.workspace import commit_workspace, require_locked_workspace
 from app.modules.ai.services import ai_probe_budget
 from app.modules.ai.services.ai_model_governance import (
     get_model,
@@ -13,7 +14,8 @@ from app.modules.ai.services.ai_platform_connections import get_connection, open
 from app.modules.ai.services.ai_providers import ProviderError
 
 
-def probe(db, settings, actor_id, model_id, capability):
+def probe(db, request, actor_id, model_id, capability):
+    settings = request.app.state.settings
     lock_configuration(db)
     model = get_model(db, model_id)
     if model.status == "disabled" or capability not in model.capabilities:
@@ -23,6 +25,8 @@ def probe(db, settings, actor_id, model_id, capability):
     model_revision, connection_revision = model.revision, connection.revision
     provider_model_id = model.provider_model_id
     attempt = ai_probe_budget.reserve(db, settings, actor_id, model, capability)
+    # 探测可能产生费用。提交预算预占时复核，不跨上游调用持有锁。
+    commit_workspace(db, request)
     started = time.monotonic()
     outcome, request_id, error = "failed", None, None
     input_tokens, output_tokens, usage_details = None, None, {}
@@ -39,8 +43,15 @@ def probe(db, settings, actor_id, model_id, capability):
     db.refresh(attempt)
     db.refresh(model)
     db.refresh(connection)
+    # 已发出的请求必须保留真实回执。若已撤权，不得再改变模型能力和路由。
+    denied = None
+    try:
+        require_locked_workspace(db, request)
+    except ApiError as exc:
+        denied = exc
     unchanged = (
-        attempt.status == "dispatching"
+        denied is None
+        and attempt.status == "dispatching"
         and model.revision == model_revision
         and connection.revision == connection_revision
     )
@@ -94,4 +105,6 @@ def probe(db, settings, actor_id, model_id, capability):
                 },
             )
     db.commit()
+    if denied is not None:
+        raise denied
     return attempt

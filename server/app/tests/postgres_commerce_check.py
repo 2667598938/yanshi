@@ -663,3 +663,10 @@ def test_single_choice_requires_sealed_answer_and_explicit_key(postgres_client):
     from app.tests import test_exam_scores as cases
 
     cases.test_single_choice_requires_sealed_answer_and_explicit_key(postgres_client)
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_ai_probe_rotation_keeps_only_actual_receipt(postgres_client, monkeypatch, when):
+    from app.tests import test_inflight_admin as cases
+
+    cases.test_ai_probe_rotation_keeps_only_actual_receipt(postgres_client, monkeypatch, when)
