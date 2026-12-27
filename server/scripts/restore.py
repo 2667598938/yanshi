@@ -22,6 +22,8 @@ def main():
         default=[],
         help="参照之后的同源可信完整快照，可按时间顺序重复指定，仅传播撤销和删除",
     )
+    parser.add_argument("--deletions", help="绑定最后一份完整参照的可信删除清单")
+    parser.add_argument("--deletions-sha256", help="独立留存的删除清单 SHA-256")
     args = parser.parse_args()
     try:
         manifest = verify_and_restore(
@@ -29,6 +31,8 @@ def main():
             args.target,
             privacy_reference=args.privacy_reference,
             privacy_updates=args.privacy_update,
+            deletions=args.deletions,
+            deletions_sha256=args.deletions_sha256,
         )
         print(
             json.dumps(

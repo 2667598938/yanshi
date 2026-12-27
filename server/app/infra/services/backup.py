@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 
 from sqlalchemy.engine import make_url
 
+from app.infra.services import deletion_evidence
 from app.infra.services.deletion_receipts import scrub
 from app.infra.services.restore_isolation import isolate_copy
 
@@ -285,11 +286,47 @@ def reconcile_privacy(staging, original, reference, latest, *, previous_at, fina
     }
 
 
-def verify_and_restore(archive_path, target=None, *, privacy_reference=None, privacy_updates=()):
-    return _restore(archive_path, target, privacy_reference, privacy_updates, publish=True)
+def export_deletions(settings, reference, output):
+    with tempfile.TemporaryDirectory(dir=Path(output).resolve().parent) as scratch:
+        base = Path(scratch) / "reference"
+        manifest = _restore(reference, base, publish=False)
+        return deletion_evidence.collect(settings, base / "database.sqlite", manifest, output)
 
 
-def _restore(archive_path, target, privacy_reference=None, privacy_updates=(), *, publish):
+def verify_and_restore(
+    archive_path,
+    target=None,
+    *,
+    privacy_reference=None,
+    privacy_updates=(),
+    deletions=None,
+    deletions_sha256=None,
+):
+    if (deletions is not None or deletions_sha256 is not None) and not (
+        privacy_reference and deletions and deletions_sha256
+    ):
+        raise ValueError("删除清单需要可信参照和独立核对的摘要")
+    return _restore(
+        archive_path,
+        target,
+        privacy_reference,
+        privacy_updates,
+        publish=True,
+        deletions=deletions,
+        deletions_sha256=deletions_sha256,
+    )
+
+
+def _restore(
+    archive_path,
+    target,
+    privacy_reference=None,
+    privacy_updates=(),
+    *,
+    publish,
+    deletions=None,
+    deletions_sha256=None,
+):
     if privacy_updates and not privacy_reference:
         raise ValueError("追加快照需要初始隐私参照")
     if privacy_reference and not target:
@@ -334,7 +371,7 @@ def _restore(archive_path, target, privacy_reference=None, privacy_updates=(), *
             prefix=".yanshi-restore-", dir=target.parent if target else None
         ) as scratch:
             staging = Path(scratch) / "data"
-            staging.mkdir()
+            staging.mkdir(mode=0o700)
             for name, expected in manifest["files"].items():
                 path = staging.joinpath(*PurePosixPath(name).parts)
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -356,6 +393,10 @@ def _restore(archive_path, target, privacy_reference=None, privacy_updates=(), *
                     with tempfile.TemporaryDirectory(dir=scratch) as temp:
                         reference = Path(temp) / "reference"
                         latest = _restore(source, reference, publish=False)
+                        if deletions and i == len(privacy_updates):
+                            exported_at = deletion_evidence.apply(
+                                reference / "database.sqlite", latest, deletions, deletions_sha256
+                            )
                         report = reconcile_privacy(
                             staging,
                             manifest,
@@ -373,6 +414,10 @@ def _restore(archive_path, target, privacy_reference=None, privacy_updates=(), *
                     "records_deleted": deleted,
                     "references": 1 + len(privacy_updates),
                 }
+                if deletions:
+                    manifest["privacy"].update(
+                        deletions_sha256=deletions_sha256, deletions_exported_at=exported_at
+                    )
             if target:
                 if publish:
                     manifest["isolation"] = isolate_copy(staging)
