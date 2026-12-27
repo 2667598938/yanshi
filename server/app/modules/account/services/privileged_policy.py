@@ -50,7 +50,10 @@ def activate(state):
         )
 
 
-def current(state, db):
+def current(state, db, *, lock=False):
+    # 高权限写入与策略轮换串行，覆盖首次启用版本时尚无可锁行的情况。
+    if lock and db.get_bind().dialect.name == "postgresql":
+        db.connection().exec_driver_sql("LOCK TABLE privileged_policy IN SHARE MODE")
     revision = state.settings.privileged_policy_revision
     row = db.execute(
         select(PrivilegedPolicy.revision, PrivilegedPolicy.fingerprint).where(

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from app.deps import audit, get_admin, get_db
 from app.errors import ApiError, ok
 from app.models.appearance import SiteThemeVersion
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.operations.schemas.appearance import ThemeInput, ThemePatch, ThemePreview
 from app.modules.operations.services import appearance
 
@@ -17,7 +18,7 @@ def _commit_change(db, request, admin_id, action, theme, source_id=None):
     if source_id is not None:
         detail += f",source_id={source_id}"
     audit(db, request, f"admin.appearance.{action}", admin_id, detail=detail)
-    db.commit()
+    commit_workspace(db, request)
     return ok(theme)
 
 

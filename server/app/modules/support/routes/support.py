@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from app.deps import audit, get_admin, get_db, get_moderated_user
 from app.errors import ok
 from app.models import User
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.notifications.services.messages import create_message
 from app.modules.support.schemas.support import (
     ShiftInput,
@@ -124,7 +125,7 @@ def admin_clock_in(
 ):
     row = support.clock_in(db, admin, body.note)
     audit(db, request, "support.shift.clock_in", admin.id, detail=str(row["id"]))
-    db.commit()
+    commit_workspace(db, request)
     return ok(row)
 
 
@@ -132,7 +133,7 @@ def admin_clock_in(
 def admin_clock_out(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
     row = support.clock_out(db, admin)
     audit(db, request, "support.shift.clock_out", admin.id, detail=str(row["id"]))
-    db.commit()
+    commit_workspace(db, request)
     return ok(row)
 
 
@@ -171,7 +172,7 @@ def admin_reply(
             dedupe_key=None,
         )
     audit(db, request, "support.ticket.admin_reply", admin.id, detail=ticket_no)
-    db.commit()
+    commit_workspace(db, request)
     return ok(support.ticket_payload(db, row, include_internal=True))
 
 
@@ -187,7 +188,7 @@ def admin_follow_up(
         db, support.get_ticket(db, ticket_no), admin, body.status, body.note
     )
     audit(db, request, "support.ticket.follow_up", admin.id, detail=f"{ticket_no}:{body.status}")
-    db.commit()
+    commit_workspace(db, request)
     return ok(support.ticket_payload(db, row, include_internal=True))
 
 
@@ -209,5 +210,5 @@ def admin_update(
         assignee_id=body.assignee_id,
     )
     audit(db, request, "support.ticket.update", admin.id, detail=ticket_no)
-    db.commit()
+    commit_workspace(db, request)
     return ok(support.ticket_payload(db, row, include_internal=True))

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from app.deps import audit, get_admin, get_current_user, get_db
 from app.errors import ApiError, ok
 from app.models import HelpArticle, HelpCategory, HelpFeedback
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.support.schemas.help import (
     ArticleInput,
     ArticlePatch,
@@ -83,7 +84,7 @@ def bulk_feedback(
 ):
     data = help.bulk_handle_feedback(db, body.ids, admin, body.status, body.note)
     audit(db, request, "admin.help.feedback.bulk", admin.id, detail=f"{data['updated']} items")
-    db.commit()
+    commit_workspace(db, request)
     return ok(data)
 
 
@@ -116,7 +117,7 @@ def handle_feedback(
         raise ApiError(404, 40401, "反馈不存在")
     data = help.handle_feedback(db, row, admin, body.status, body.note)
     audit(db, request, "admin.help.feedback.handle", admin.id, detail=str(feedback_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(data)
 
 
@@ -145,7 +146,7 @@ def create_category(
 ):
     row = help.create_category(db, body)
     audit(db, request, "admin.help.category.create", admin.id, detail=str(row["id"]))
-    db.commit()
+    commit_workspace(db, request)
     return ok(row)
 
 
@@ -162,7 +163,7 @@ def patch_category(
         raise ApiError(404, 40401, "分类不存在")
     data = help.patch_category(db, row, body)
     audit(db, request, "admin.help.category.update", admin.id, detail=str(category_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(data)
 
 
@@ -188,7 +189,7 @@ def create_article(
 ):
     row = help.create_article(db, body, admin.id)
     audit(db, request, "admin.help.article.create", admin.id, detail=str(row["id"]))
-    db.commit()
+    commit_workspace(db, request)
     return ok(row)
 
 
@@ -205,7 +206,7 @@ def patch_article(
         raise ApiError(404, 40401, "文章不存在")
     data = help.patch_article(db, row, body, admin.id)
     audit(db, request, "admin.help.article.update", admin.id, detail=str(article_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(data)
 
 
@@ -234,7 +235,7 @@ def restore_article_revision(
         raise ApiError(404, 40401, "文章不存在")
     data = help.restore_revision(db, row, revision_id, admin.id)
     audit(db, request, "admin.help.article.restore", admin.id, detail=f"{article_id}:{revision_id}")
-    db.commit()
+    commit_workspace(db, request)
     return ok(data)
 
 
@@ -250,7 +251,7 @@ def publish_article(
         raise ApiError(404, 40401, "文章不存在")
     data = help.publish_article(db, row)
     audit(db, request, "admin.help.article.publish", admin.id, detail=str(article_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(data)
 
 
@@ -266,5 +267,5 @@ def unpublish_article(
         raise ApiError(404, 40401, "文章不存在")
     data = help.unpublish_article(db, row)
     audit(db, request, "admin.help.article.unpublish", admin.id, detail=str(article_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(data)

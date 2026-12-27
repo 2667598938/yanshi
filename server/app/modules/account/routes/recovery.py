@@ -215,14 +215,20 @@ def eligibility(uid: int, response: Response, owner=Depends(require_owner), db=D
     return ok({"channel": channel(user, verified_email(db, user) if user else None)})
 
 
-def may_dispatch(db, request, ticket, user):
+def require_locked_owner(db, request):
     state = request.app.state
-    if not privileged_policy.current(state, db) or not _same_identity(db, ticket, user):
-        return False
+    if not privileged_policy.current(state, db, lock=True):
+        raise denied()
+    if state.transient.read_locked(db, session_key(request)) != scope(state.settings):
+        raise denied()
+
+
+def may_dispatch(db, request, ticket, user):
     try:
-        return state.transient.read_locked(db, session_key(request)) == scope(state.settings)
+        require_locked_owner(db, request)
     except ApiError:
         return False
+    return _same_identity(db, ticket, user)
 
 
 @router.post("/recovery-requests")
@@ -242,6 +248,7 @@ def create(
         select(RecoveryRequest).where(RecoveryRequest.operation == operation).with_for_update()
     )
     if previous:
+        require_locked_owner(db, request)
         if (previous.user_id, previous.reason) != (body.user_id, body.reason):
             raise ApiError(409, 40901, "工单标识已使用")
         return current_receipt(db, request, previous, now)
@@ -254,6 +261,7 @@ def create(
     if recent:
         raise ApiError(429, 42901, "请稍后再申请恢复")
     invalidate(db, request, user.id)
+    require_locked_owner(db, request)
     value = secrets.token_urlsafe(32)
     ticket = RecoveryRequest(
         id=secrets.token_hex(16),
@@ -339,6 +347,7 @@ def latest(
         .limit(1)
         .with_for_update()
     )
+    require_locked_owner(db, request)
     if not ticket:
         return ok({"status": "none"})
     return current_receipt(db, request, ticket, clock(request))
@@ -348,6 +357,7 @@ def latest(
 def status(rid: str, request: Request, owner=Depends(require_owner), db=Depends(get_db)):
     begin_development_transaction(db)
     ticket = db.get(RecoveryRequest, rid, with_for_update=True)
+    require_locked_owner(db, request)
     if not ticket or ticket.owner != owner:
         raise ApiError(404, 40401, "工单不存在")
     return current_receipt(db, request, ticket, clock(request))
@@ -357,6 +367,7 @@ def status(rid: str, request: Request, owner=Depends(require_owner), db=Depends(
 def revoke(rid: str, request: Request, owner=Depends(require_owner), db=Depends(get_db)):
     begin_development_transaction(db)
     ticket = db.get(RecoveryRequest, rid, with_for_update=True)
+    require_locked_owner(db, request)
     if not ticket or ticket.owner != owner:
         raise ApiError(404, 40401, "工单不存在")
     if ticket.status in ("queued", "sent"):
@@ -367,15 +378,26 @@ def revoke(rid: str, request: Request, owner=Depends(require_owner), db=Depends(
 
 
 def verified_email(db, user):
-    # 明确重新读列，投递后不能沿用会话身份映射中旧的确认凭据。
-    return db.scalar(
-        select(RegistrationProof.email_hash)
+    # 工单绑定本次确认和账号实例。同地址重新验证也须重开，旧版仅含地址摘要的工单失效。
+    proof = db.execute(
+        select(
+            RegistrationProof.email_hash,
+            RegistrationProof.intent_hash,
+            RegistrationProof.confirmed_at,
+            RegistrationProof.legal_version,
+        )
         .where(
             RegistrationProof.user_id == user.id,
             RegistrationProof.confirmed_at.is_not(None),
             RegistrationProof.email_hash == digest(user.email),
         )
         .with_for_update(read=True)
+    ).first()
+    if not proof or not proof.intent_hash:
+        return None
+    return digest(
+        f"recovery:v2:{user.id}:{user.created_at}:{proof.email_hash}:"
+        f"{proof.intent_hash}:{proof.confirmed_at}:{proof.legal_version}"
     )
 
 

@@ -137,9 +137,7 @@ def commit_workspace(db, request):
     try:
         db.flush()
         # SQLite 的实际写入已经持有写锁。PostgreSQL 同时覆盖零版还没有策略行的情况。
-        if db.get_bind().dialect.name == "postgresql":
-            db.connection().exec_driver_sql("LOCK TABLE privileged_policy IN SHARE MODE")
-        if not current(state, db):
+        if not current(state, db, lock=True):
             raise denied()
         admin = db.scalar(
             select(User)

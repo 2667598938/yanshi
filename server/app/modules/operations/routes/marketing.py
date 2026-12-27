@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.deps import audit, get_admin, get_current_user, get_db
 from app.errors import ApiError, ok
 from app.models import MarketingCampaign, MarketingClaim, MarketingCoupon
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.commerce.services import coupon
 from app.modules.operations.schemas.marketing import (
     CampaignInput,
@@ -95,7 +96,7 @@ def admin_create_campaign(
 ):
     row = marketing.create_campaign(db, body, admin.id)
     audit(db, request, "admin.marketing.create", admin.id, detail=row["code"])
-    db.commit()
+    commit_workspace(db, request)
     return ok(row)
 
 
@@ -113,7 +114,7 @@ def admin_patch_campaign(
     data = marketing.patch_campaign(db, row, body, admin.id)
     sent = marketing.notify_campaign(db, row) if body.status == "published" else 0
     audit(db, request, "admin.marketing.update", admin.id, detail=str(campaign_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok({**data, "notified_users": sent})
 
 
@@ -139,7 +140,7 @@ def admin_campaign_status(
         admin.id,
         detail=f"{campaign_id}:{body.status}:notified={sent}",
     )
-    db.commit()
+    commit_workspace(db, request)
     return ok({**data, "notified_users": sent})
 
 
@@ -167,7 +168,7 @@ def admin_review_claim(
     audit(
         db, request, "admin.marketing.claim_review", admin.id, detail=f"{claim_no}:{body.decision}"
     )
-    db.commit()
+    commit_workspace(db, request)
     return ok(row)
 
 
@@ -180,9 +181,9 @@ def admin_stats(campaign_id: int, db=Depends(get_db), admin=Depends(get_admin)):
 
 
 @router.get("/admin/marketing/coupons")
-def admin_coupons(db=Depends(get_db), admin=Depends(get_admin)):
+def admin_coupons(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
     coupon.release_expired(db)
-    db.commit()
+    commit_workspace(db, request)
     rows = db.scalars(select(MarketingCoupon).order_by(MarketingCoupon.id.desc()).limit(200)).all()
     return ok([dict(marketing.coupon_payload(row), user_id=row.user_id) for row in rows])
 
@@ -202,5 +203,5 @@ def admin_revoke_coupon(
         raise ApiError(409, 40901, "已使用的优惠券不能撤销")
     row.status = "revoked"
     audit(db, request, "admin.marketing.coupon.revoke", admin.id, detail=str(coupon_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(marketing.coupon_payload(row))

@@ -520,3 +520,30 @@ def test_subject_mismatch_does_not_reduce_reservation(postgres_client, monkeypat
     from app.tests import test_weekly_plan as cases
 
     cases.test_subject_mismatch_does_not_reduce_reservation(postgres_client, monkeypatch)
+
+
+def test_replaced_confirmation_during_delivery_revokes_ticket(postgres_client, monkeypatch):
+    from app.tests import test_email_binding as cases
+
+    cases.test_replaced_confirmation_during_delivery_revokes_ticket(postgres_client, monkeypatch)
+
+
+def test_replaced_confirmation_after_delivery_rejects_ticket(postgres_client):
+    from app.tests import test_email_binding as cases
+
+    cases.test_replaced_confirmation_after_delivery_rejects_ticket(postgres_client)
+
+
+def test_owner_policy_rotation_cannot_revoke_live_ticket(postgres_client, monkeypatch):
+    from app.tests import test_email_binding as cases
+
+    cases.test_owner_policy_rotation_cannot_revoke_live_ticket(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize(
+    "path", ["segments", "appearance", "help/categories", "support/shifts/clock-in", "marketing"]
+)
+def test_admin_rotation_rolls_back(postgres_client, monkeypatch, path):
+    from app.tests import test_inflight_admin as cases
+
+    cases.test_admin_rotation_rolls_back(postgres_client, monkeypatch, path)

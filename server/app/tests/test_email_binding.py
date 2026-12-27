@@ -87,3 +87,47 @@ def test_provider_only_cannot_receive_owner_ticket(client):
     assert client.post(REQUESTS, headers=owner, json=body).status_code == 403
     result = client.get(f"{REQUESTS}/eligibility/{uid}", headers=owner)
     assert result.json()["data"] == {"channel": "original_provider"}
+
+
+def replace_confirmation(client, uid):
+    with client.app.state.session_factory.begin() as db:
+        proof = db.query(RegistrationProof).filter_by(user_id=uid).one()
+        proof.intent_hash = digest("same email, different confirmation")
+
+
+def test_replaced_confirmation_during_delivery_revokes_ticket(client, monkeypatch):
+    _, owner, body = setup(client)
+    monkeypatch.setattr(
+        recovery, "deliver", lambda *_: replace_confirmation(client, body["user_id"])
+    )
+    response = client.post(REQUESTS, headers=owner, json=body)
+    assert response.json()["data"]["status"] == "revoked"
+
+
+def test_replaced_confirmation_after_delivery_rejects_ticket(client):
+    from app.tests.test_owner_recovery import issue
+
+    member, owner, body = setup(client)
+    _, payload = issue(client, owner, body)
+    replace_confirmation(client, body["user_id"])
+    assert client.post(RESET, json=payload).status_code == 400
+    assert client.get("/api/v1/auth/me", headers=member).is_success
+
+
+def test_owner_policy_rotation_cannot_revoke_live_ticket(client, monkeypatch):
+    from app.tests.test_owner_recovery import issue
+    from app.tests.test_refund_authority import rotate
+
+    _, owner, body = setup(client)
+    path, payload = issue(client, owner, body)
+    original = recovery.begin_development_transaction
+
+    def rotate_after_authorization(db):
+        rotate(client)
+        original(db)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(recovery, "begin_development_transaction", rotate_after_authorization)
+        response = client.post(path + "/revoke", headers=owner)
+    assert response.status_code == 403
+    assert client.post(RESET, json=payload).is_success

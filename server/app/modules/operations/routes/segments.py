@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from app.deps import audit, get_admin, get_db
 from app.errors import ApiError, ok
 from app.models import UserSegment
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.operations.schemas.segment import SegmentInput, SegmentPatch, SegmentPreview
 from app.modules.operations.services import segments
 
@@ -29,7 +30,7 @@ def create_segment(
 ):
     row = segments.create_segment(db, body, admin.id)
     audit(db, request, "admin.segment.create", admin.id, detail=str(row["id"]))
-    db.commit()
+    commit_workspace(db, request)
     return ok(row)
 
 
@@ -73,7 +74,7 @@ def patch_segment(
         raise ApiError(404, 40401, "分群不存在")
     data = segments.patch_segment(db, row, body, admin.id)
     audit(db, request, "admin.segment.update", admin.id, detail=str(segment_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(data)
 
 
@@ -89,7 +90,7 @@ def disable_segment(
         raise ApiError(404, 40401, "分群不存在")
     data = segments.disable_segment(db, row, admin.id)
     audit(db, request, "admin.segment.disable", admin.id, detail=str(segment_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(data)
 
 

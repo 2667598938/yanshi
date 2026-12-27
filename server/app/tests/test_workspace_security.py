@@ -273,11 +273,36 @@ def test_private_restore_keeps_newer_policy(client, tmp_path):
         assert db.execute("SELECT revision FROM privileged_policy").fetchone() == (2,)
 
 
-def test_rotation_in_another_process_blocks_inflight_config(client, monkeypatch):
-    """配置请求已过入口验证。另一个解释器的撤销提交后，旧请求不得落库。"""
+def rotate_in_another_process(state):
     import subprocess
     import sys
 
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+from types import SimpleNamespace
+from app.config import Settings
+from app.database import make_database
+from app.modules.account.services.privileged_policy import activate
+settings = Settings(environment="test", database_url=sys.stdin.read(),
+            privileged_policy_revision=1, workspace_operators=[])
+engine, factory = make_database(settings.database_url)
+activate(SimpleNamespace(settings=settings, secret="isolated", session_factory=factory))
+engine.dispose()
+""",
+        ],
+        input=state.settings.database_url,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+
+
+def test_rotation_in_another_process_blocks_inflight_config(client, monkeypatch):
+    """配置请求已过入口验证。另一个解释器的撤销提交后，旧请求不得落库。"""
     from app.models import Config
     from app.modules.account.services import workspace
     from app.tests.conftest import workspace_fixture, workspace_proof
@@ -292,28 +317,7 @@ def test_rotation_in_another_process_blocks_inflight_config(client, monkeypatch)
     def verified(*args):
         result = original(*args)
         if not rotated:
-            subprocess.run(
-                [
-                    sys.executable,
-                    "-c",
-                    """
-import sys
-from types import SimpleNamespace
-from app.config import Settings
-from app.database import make_database
-from app.modules.account.services.privileged_policy import activate
-settings = Settings(environment="test", database_url=sys.stdin.read(),
-                    privileged_policy_revision=1, workspace_operators=[])
-engine, factory = make_database(settings.database_url)
-activate(SimpleNamespace(settings=settings, secret="isolated", session_factory=factory))
-engine.dispose()
-""",
-                ],
-                input=state.settings.database_url,
-                text=True,
-                timeout=30,
-                check=True,
-            )
+            rotate_in_another_process(state)
             rotated.append(True)
         return result
 
