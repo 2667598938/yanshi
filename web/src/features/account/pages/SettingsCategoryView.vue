@@ -41,7 +41,7 @@ import { useDailyGoalMinutes } from '../../study/composables/useStudyGoal'
 import { SCHOOL_MAP } from '../../schools/data/schools'
 import { fmtDate } from '../../../shared/utils/time'
 import { FIGURES, FIGURE_MAP } from '../../study/data/figures'
-import { db, currentKey } from '../../../platform/db'
+import { db, currentKey, localAccountScope } from '../../../platform/db'
 import {
   syncNow,
   enqueueDelete,
@@ -356,7 +356,10 @@ async function openLegal(tab) {
 
 async function exportBackup() {
   try {
-    const payload = await buildBackup(db, JSON.parse(localStorage.getItem('yanshi:app') || '{}'))
+    const scope = localAccountScope()
+    scope.assertCurrent()
+    const payload = await buildBackup(scope.db, JSON.parse(localStorage.getItem('yanshi:app') || '{}'))
+    scope.assertCurrent()
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -364,9 +367,9 @@ async function exportBackup() {
     a.download = `研时个人学习备份_${todayKey()}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast('已导出个人学习备份（不含全站数据库、图片二进制与管理员配置）')
-  } catch {
-    toast('导出失败，图片可能无法读取，请重试')
+    toast('已导出学习备份，含本机题图和解析图，云端图片仅保存引用')
+  } catch (error) {
+    toast(error.message?.includes('账号已切换') ? '账号已切换，请重新导出' : '导出失败，请检查本机图片后重试')
   }
 }
 
