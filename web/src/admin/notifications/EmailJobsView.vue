@@ -17,15 +17,19 @@ const labels = {
   failed: '发送失败',
   cancelled: '已取消',
 }
+let generation = 0
 function pick(next) {
+  rows.value = []
   status.value = next
   load()
 }
 async function load() {
+  const current = ++generation
   try {
-    rows.value = await adminApi.emailJobs(status.value)
+    const result = await adminApi.emailJobs(status.value)
+    if (generation === current) rows.value = result
   } catch (error) {
-    toast(error.message)
+    if (generation === current) toast(error.message)
   }
 }
 async function retry(row) {
@@ -37,6 +41,7 @@ async function retry(row) {
     await load()
   } catch (error) {
     toast(error.message)
+    if (error.status === 409) await load()
   } finally {
     busy.value = null
   }

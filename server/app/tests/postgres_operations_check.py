@@ -248,3 +248,9 @@ def test_renew_receipt_contract(postgres_client, name):
 
 def test_room_presence_scope(postgres_client):
     presence.test_scoped_members_do_not_project_another_room(postgres_client)
+
+
+def test_mail_retry_preserves_worker_lease(postgres_client, monkeypatch):
+    from app.tests.test_entitlements_jobs import test_manual_retry_cannot_steal_worker_lease
+
+    test_manual_retry_cannot_steal_worker_lease(postgres_client, monkeypatch)

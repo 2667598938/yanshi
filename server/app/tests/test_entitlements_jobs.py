@@ -231,3 +231,43 @@ def test_slow_mail_batch_does_not_expire_a_new_claim(client, monkeypatch):
     with factory() as db:
         jobs = db.scalars(select(EmailJob).order_by(EmailJob.id)).all()
         assert [(job.status, job.attempts) for job in jobs] == [("sent", 1), ("sent", 1)]
+
+
+def test_manual_retry_cannot_steal_worker_lease(client, monkeypatch):
+    owner, member, _ = setup_user(client)
+    factory = client.app.state.session_factory
+    with factory() as db:
+        user = db.get(User, member["id"])
+        create_message(
+            db, user, "system", "合成通知", "并发领取", email=True, settings=client.app.state.settings
+        )
+        db.flush()
+        job = db.scalar(select(EmailJob))
+        job.status = "retry"
+        job_id = job.id
+        db.commit()
+
+    session_type = factory.class_
+    original = session_type.get
+    claimed = False
+
+    def claim_after_read(self, model, key, *args, **kwargs):
+        nonlocal claimed
+        row = original(self, model, key, *args, **kwargs)
+        if model is EmailJob and key == job_id and not claimed:
+            claimed = True
+            with factory() as worker:
+                task = worker.get(EmailJob, job_id)
+                task.status = "sending"
+                task.lease_token = "worker-holds-lease"
+                task.locked_at = utcnow()
+                worker.commit()
+        return row
+
+    monkeypatch.setattr(session_type, "get", claim_after_read)
+    response = client.post(f"/api/v1/admin/email-jobs/{job_id}/retry", headers=owner)
+    assert claimed
+    assert response.status_code == 409
+    with factory() as db:
+        task = db.get(EmailJob, job_id)
+        assert (task.status, task.lease_token) == ("sending", "worker-holds-lease")

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.deps import audit, get_admin, get_db
 from app.errors import ApiError, ok
@@ -58,8 +58,19 @@ def retry_email_job(job_id: int, request: Request, db=Depends(get_db), admin=Dep
     user = db.get(User, row.user_id)
     if not user or user.status == "deleted":
         raise ApiError(400, 40001, "账号已注销，不能重发")
-    row.status, row.attempts, row.lease_token = "pending", 0, None
-    row.next_attempt_at, row.last_error = utcnow(), ""
+    # A worker can claim the task between reading the list and manual retry.
+    changed = db.execute(
+        update(EmailJob)
+        .where(
+            EmailJob.id == job_id,
+            EmailJob.status == row.status,
+            EmailJob.attempts == row.attempts,
+            EmailJob.lease_token.is_(None),
+        )
+        .values(status="pending", attempts=0, locked_at=None, next_attempt_at=utcnow(), last_error="")
+    ).rowcount
+    if changed != 1:
+        raise ApiError(409, 40901, "邮件任务已变化，请刷新后核对")
     audit(db, request, "email.retry", user_id=row.user_id, detail=str(job_id))
     db.commit()
     return ok({"queued": True})
