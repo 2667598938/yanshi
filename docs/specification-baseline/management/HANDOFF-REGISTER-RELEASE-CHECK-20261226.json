@@ -18,7 +18,7 @@
         "scope": "单执行者全项目增量研发，web/ 已解冻。允许前后端、迁移、联调、测试和发布准备。不得合并、部署或操作真实渠道。",
         "next_action": "先回读 #244 候选及 Actions。重现跨房位置、旧标签与撤权并发和续期跨标签丢包和旧客户端无键重发，再核主站会话、附件、支付对账、恢复与 L1–L8。",
         "audit_status": "pending",
-        "candidate_sha": "d3ecc19b7b09291b874c41f48a5aa1a2cca7d58d",
+        "candidate_sha": "dd540181d7a46498635083b759b33b4245077e3e",
         "evidence": "docs/development/backend-readiness.md",
         "implementation_refs": [
           "f5ca520101f20c7313816157abfd384b8d87eb24",
@@ -29,7 +29,8 @@
           "889cb528a107a9d7e377659be2d904d6ec5ee356",
           "ab18547db05aeab26ac0c6db9c1d2ab3fe61e950",
           "3355bda5cce078a08cd85aa670a91c7590298664",
-          "d3ecc19b7b09291b874c41f48a5aa1a2cca7d58d"
+          "d3ecc19b7b09291b874c41f48a5aa1a2cca7d58d",
+          "dd540181d7a46498635083b759b33b4245077e3e"
         ],
         "previous_candidate": "b33f3b419f5d263e8d1eabb6d258478b8df0c708"
       },
