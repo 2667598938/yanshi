@@ -4,7 +4,7 @@
 
 单执行者接续 [PR #244](https://github.com/2667598938/yanshi/pull/244) 的 `refactor/yanshi-modules-20261226`。先回读远端和工作树，按[授权记录](AUTHORIZATION-LEDGER.json) AUTH-OWNER-PR244-FULL 与[队列](FOUR-CODEX-QUEUE.json) single_writer 串行工作。前端已解冻。接手基准 `4fbed552df086b4652442a9057bb7e6bd539ef80`。查[当前状态及顺序](PROJECT-STATUS.md)、[交接分册](HANDOFF-REGISTER-RELEASE-CHECK-20261226.json)。不合并、不部署、不启用真实渠道。
 
-实施截止 `9434d70f69e26f90d8694650f7fae2408f8cbdb4`。SOC-D05、后台会员调整幂等、六组前端缺陷子场景及只读发布核对已做隔离或自动化验证，未放行。先回读 #244 候选及 Actions。重现跨房位置、旧标签与撤权并发和续期跨标签丢包和旧客户端无键重发，再核主站会话、附件、支付对账、恢复与 L1–L8。见[当前证据及回退边界](../../development/backend-readiness.md)。测试按[贡献指南](../../../CONTRIBUTING.md)运行。实现提交与证据分开，记录修前、修后、回退和未验边界。
+实施截止 `3355bda5cce078a08cd85aa670a91c7590298664`。SOC-D05、后台会员调整幂等、六组前端缺陷子场景及只读发布核对已做隔离或自动化验证，未放行。先回读 #244 候选及 Actions。重现跨房位置、旧标签与撤权并发和续期跨标签丢包和旧客户端无键重发，再核主站会话、附件、支付对账、恢复与 L1–L8。见[当前证据及回退边界](../../development/backend-readiness.md)。测试按[贡献指南](../../../CONTRIBUTING.md)运行。实现提交与证据分开，记录修前、修后、回退和未验边界。
 
 ## 历史交接快照
 
