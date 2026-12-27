@@ -1,6 +1,14 @@
-# 豆包下一任务领取合同（C2）
+# 研时当前任务
 
 ## 当前任务
+
+单执行者接续 [PR #244](https://github.com/2667598938/yanshi/pull/244) 的 `refactor/yanshi-modules-20261226`。先回读远端和工作树，按[授权记录](AUTHORIZATION-LEDGER.json) AUTH-OWNER-PR244-FULL 与[队列](FOUR-CODEX-QUEUE.json) single_writer 串行工作。前端已解冻。接手基准 `4fbed552df086b4652442a9057bb7e6bd539ef80`。查[当前状态及顺序](PROJECT-STATUS.md)、[交接分册](HANDOFF-REGISTER-RELEASE-CHECK-20261226.json)。不合并、不部署、不启用真实渠道。
+
+先复现 SOC-D05 的申请入房历史可见，再核对成员、附件、统计、变更流和前端缓存。测试按[贡献指南](../../../CONTRIBUTING.md)运行。实现提交与证据分开，记录修前、修后、回退和未验边界。
+
+## 历史交接快照
+
+以下限制与计数仅在原检查点有效。
 
 接手 [PR #244](https://github.com/2667598938/yanshi/pull/244)，分支 `refactor/yanshi-modules-20261226`，单执行者 `RELEASE-CHECK-20261226`。规范 `0e45e53738a219c49726c89f35d9193d4c517bb7`，最新实现 `1734f083934afbbb88e959b18ced7647505f09bd`，代码父提交 `c898e25d9fa8ff804c49d9a50c04c45d7e31fe6a`。验收候选为其后独立的交接提交，以远端 PR #244 头和对应 Actions 为准。按[后端验收报告](../../development/backend-readiness.md)继续，只改后端、测试和交接文档。历史前端步骤待解冻。
 

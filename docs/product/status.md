@@ -1,3 +1,5 @@
+当前研发状态以[项目状态](../specification-baseline/management/PROJECT-STATUS.md)和对应候选证据为准。以下为分期快照。
+
 # 当前实现状态
 
 > **2026-12-08 对账说明**：本页正文保留 2026-10 的历史记录，其中的测试计数、登录渠道和“PR #3 未合并”等表述已过时。当前代码基线、CI、已合并 PR、运行验收及外部阻断以仓库根 [README](../../README.md)、[PROJECT-STATUS](../specification-baseline/management/PROJECT-STATUS.md) 和最新 GitHub CI 为准；各表“已实现待验收”不等于正式验收完成。
