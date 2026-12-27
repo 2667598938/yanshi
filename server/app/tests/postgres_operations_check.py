@@ -230,3 +230,21 @@ def test_renew_rollback(postgres_client, monkeypatch):
     from app.tests.test_vip_retry import test_renew_rollback
 
     test_renew_rollback(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "test_legacy_retry_cannot_extend_again",
+        "test_adjustment_lookup",
+        "test_renew_stale_tab_and_lost_response",
+    ],
+)
+def test_renew_receipt_contract(postgres_client, name):
+    from app.tests import test_vip_retry
+
+    getattr(test_vip_retry, name)(postgres_client)
+
+
+def test_room_presence_scope(postgres_client):
+    presence.test_scoped_members_do_not_project_another_room(postgres_client)

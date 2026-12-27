@@ -14,8 +14,8 @@ export const adminApi = {
   createMember: (body) => http.post('/admin/members', body),
   vipReceipt: (id, idempotencyKey) =>
     http.get(`/admin/members/${id}/vip-receipt`, { idempotencyKey }),
-  updateMember: (id, body, idempotencyKey) =>
-    http.put(`/admin/members/${id}`, body, { idempotencyKey }),
+  updateMember: (id, body, idempotencyKey, expectedVipExpiry) =>
+    http.put(`/admin/members/${id}`, body, { idempotencyKey, expectedVipExpiry }),
   resetMemberPassword: (id, new_password) =>
     http.post(`/admin/members/${id}/reset-password`, { new_password }),
   deleteMember: (id) => http.del(`/admin/members/${id}`),

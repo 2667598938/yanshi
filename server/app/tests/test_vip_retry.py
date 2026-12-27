@@ -110,3 +110,16 @@ def test_adjustment_lookup(client):
         "data"
     ] == {"recorded": False}
     assert counts(client, uid) == (1, 1, 1)
+
+
+def test_renew_stale_tab_and_lost_response(client):
+    uid, path, admin, _ = setup_member(client)
+    tab = admin | {"X-Vip-Expected-Expiry": "none"}
+    first = client.put(path, headers=tab, json=RENEW).json()["data"]
+    second = tab | {"Idempotency-Key": "second-tab-action"}
+    assert client.put(path, headers=second, json=RENEW).status_code == 412
+    assert counts(client, uid) == (1, 1, 1)
+    assert client.put(path, headers=tab, json=RENEW).json()["data"]["replayed"]
+    updated = second | {"X-Vip-Expected-Expiry": first["vip_until"]}
+    assert client.put(path, headers=updated, json=RENEW).is_success
+    assert counts(client, uid) == (2, 2, 2)

@@ -165,6 +165,7 @@ def update_member(
     body: AdminMemberUpdate,
     request: Request,
     db=Depends(get_db),
+    x_vip_expected_expiry: str | None = Header(None, max_length=64),
     idempotency_key: str | None = Header(None, pattern=r"^[a-zA-Z0-9_-]{16,100}$"),
 ):
     if idempotency_key is not None:
@@ -185,6 +186,11 @@ def update_member(
             # Return current truth. A later downgrade must never be undone by a retry.
             db.refresh(user)
             return ok({**member_dict(user), "replayed": True})
+    # Check only new renewals under the member lock. A committed retry wins first.
+    if body.vip_action == "renew" and x_vip_expected_expiry is not None:
+        current = "permanent" if user.vip_permanent else (iso(user.vip_until) or "none")
+        if x_vip_expected_expiry != current:
+            raise ApiError(412, 41201, "会员状态已变化，本次未续期。请刷新并核对操作记录")
     before = {
         "status": user.status,
         "nickname": user.nickname,

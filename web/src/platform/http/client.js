@@ -42,7 +42,7 @@ function buildOptions(method, body, headers) {
 async function request(
   method,
   path,
-  { body, query, auth = true, raw = false, idempotencyKey } = {},
+  { body, query, auth = true, raw = false, idempotencyKey, expectedVipExpiry } = {},
 ) {
   const authStore = useAuthStore()
   const owner = authStore.user?.id
@@ -60,6 +60,7 @@ async function request(
       ? '?' + new URLSearchParams(cleanQuery).toString()
       : '')
   const headers = {}
+  if (expectedVipExpiry) headers['X-Vip-Expected-Expiry'] = expectedVipExpiry
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
   if (auth && authStore.accessToken) {
     headers['Authorization'] = 'Bearer ' + authStore.accessToken

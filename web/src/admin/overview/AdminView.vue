@@ -277,7 +277,13 @@ function openVip(m) {
   vipUncertain.value = !!pendingKey(vipSlot(m))
   vipConflict.value = false
   vipTarget.value = m
-  vipForm.value = { action: 'grant', days: 30, until: '', note: '' }
+  vipForm.value = {
+    action: 'grant',
+    days: 30,
+    until: '',
+    note: '',
+    expectedExpiry: m.vip_permanent ? 'permanent' : m.vip_until || 'none',
+  }
   sheet.value = 'vip'
 }
 
@@ -307,7 +313,8 @@ async function submitVip() {
         toast('无法保存重试标识。请勿刷新，结果不明时先核对操作记录。')
       }
     }
-    const row = await adminApi.updateMember(target.id, payload, key)
+    const expected = payload.vip_action === 'renew' ? f.expectedExpiry : undefined
+    const row = await adminApi.updateMember(target.id, payload, key, expected)
     clearKey(slot)
     if (!current()) return
     Object.assign(target, row)
@@ -316,6 +323,13 @@ async function submitVip() {
     toast(row.replayed ? '该调整已处理，已读取当前会员状态' : `${row.nickname} ${payload.vip_action === 'revoke' ? '已降级' : '会员已更新'}`)
   } catch (e) {
     if (!current()) return
+    if (e.status === 412 && e.code === 41201) {
+      clearKey(slot)
+      sheet.value = null
+      toast(e.message)
+      await loadAll()
+      return
+    }
     vipConflict.value = e.status === 409
     if (vipConflict.value || !e.status || e.status >= 500) vipUncertain.value = true
     toast(e.status && e.status < 500 ? e.message : '未确认处理结果。请原样重试，或先核对会员记录。')
