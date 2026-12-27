@@ -144,6 +144,29 @@ def test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_con
             )
         )
         db.commit()
+    import pytest
+
+    with pytest.raises(RuntimeError, match="旧版本会扩大共享权限"):
+        command.downgrade(config, "d61c7a930ef2")
+    # Construct the same pre-grant membership on the old schema. Never
+    # downgrade a populated real room to a version without consent checks.
+    with engine.begin() as conn:
+        original = (
+            conn.execute(
+                text("SELECT id,room_id,user_id,role,sharing_confirmed,joined_at FROM room_members")
+            )
+            .mappings()
+            .one()
+        )
+        conn.execute(text("DELETE FROM room_members WHERE id=:id"), {"id": original.id})
+    command.downgrade(config, "d61c7a930ef2")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO room_members(id,room_id,user_id,role,sharing_confirmed,joined_at) VALUES (:id,:room_id,:user_id,:role,:sharing_confirmed,:joined_at)"
+            ),
+            dict(original),
+        )
     command.downgrade(config, "c2e4f6a8b0d2")
     command.upgrade(config, "head")
     with sessions() as db:
@@ -151,6 +174,8 @@ def test_room_upgrade_preserves_history_and_members_but_requires_new_sharing_con
         assert db.scalar(select(Room)).code != "OLD001"
         assert db.scalar(select(Room)).visibility == "public"  # Existing visibility is preserved.
         assert db.scalar(select(RoomMember)).sharing_confirmed is False
+        assert db.scalar(select(RoomMember)).share_grant is None
+        assert db.get(LearningRecord, (1, "history")).share_origin_at is None
         assert json.loads(db.get(LearningRecord, (1, "history")).body)["title"] == "既有学习记录"
         assert db.get(SessionFact, (1, "validated")).actual_sec == 60
         assert db.execute(text("PRAGMA foreign_key_check")).all() == []

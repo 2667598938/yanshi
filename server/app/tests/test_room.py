@@ -2,7 +2,7 @@
 
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from app.tests.conftest import login, read_latest_code
 
@@ -128,6 +128,16 @@ def test_room_state_heartbeat_and_stats(client):
     owner = find_member(state, "管理员")
     assert owner["role"] == "owner"
 
+    from app.tests.test_room_grants import grant
+
+    grant(
+        client,
+        fh,
+        1,
+        ["live_subject", "live_timer", "ranking", "today_sec", "week_sec", "total_sec", "streak"],
+        history_from="2026-01-01T00:00:00Z",
+        history_to=datetime.now(UTC).isoformat(),
+    )
     # 研友一心跳：正在专注数学，已进行约 300 秒
     started = int(time.time() * 1000) - 300_000
     r = client.post(
@@ -215,6 +225,11 @@ def test_room_messages_and_goal(client):
     )
     assert r.status_code == 200, r.text
     state = client.get("/api/v1/room", headers=ah).json()["data"]
+    from app.tests.test_room_grants import grant
+
+    assert "goal" not in find_member(state, "留言同学")
+    grant(client, fh, 1, ["goal"])
+    state = client.get("/api/v1/room", headers=ah).json()["data"]
     me = find_member(state, "留言同学")
     assert me["goal"]["target_school"] == "复旦大学"
     assert me["goal"]["target_score"] == "450"
@@ -280,6 +295,16 @@ def test_room_detail_distinguishes_unknown_stale_and_offline(client, monkeypatch
     ah = auth_header(admin["access_token"])
     _, fh = _admin_create_member(client, ah, "hb@test.com", "心跳同学")
     room_id = client.get("/api/v1/room", headers=ah).json()["data"]["room"]["id"]
+    from app.tests.test_room_grants import grant
+
+    grant(
+        client,
+        fh,
+        1,
+        ["live_subject", "live_timer"],
+        history_from="2026-01-01T00:00:00Z",
+        history_to=datetime.now(UTC).isoformat(),
+    )
     detail_url = f"/api/v1/rooms/{room_id}"
     now = room_service.utcnow()
     monkeypatch.setattr(room_service, "utcnow", lambda: now)
@@ -345,6 +370,16 @@ def test_ranking_today_week_all_aggregation(client, monkeypatch):
     ah = auth_header(admin["access_token"])
     _, fh = _admin_create_member(client, ah, "rk@test.com", "排行同学")
 
+    from app.tests.test_room_grants import grant
+
+    grant(
+        client,
+        fh,
+        1,
+        ["today_sec", "week_sec", "total_sec", "ranking"],
+        history_from="2026-01-01T00:00:00Z",
+        history_to=datetime.now(UTC).isoformat(),
+    )
     old_str = (ranking_time.date() - timedelta(days=30)).isoformat()
     changes = [
         {

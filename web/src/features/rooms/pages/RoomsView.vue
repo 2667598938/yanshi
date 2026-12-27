@@ -164,7 +164,7 @@ function openJoinSheet() {
       <div v-else-if="!rows.length" class="empty-block">
         <div class="empty-ic"><Users :size="22" /></div>
         <div class="empty-title">还没有自习室</div>
-        <div class="empty-sub">创建房间或输入研友的 6 位房间码。确认加入前，请查看历史学习数据的共享范围。</div>
+        <div class="empty-sub">创建房间或输入研友的 6 位房间码。默认不共享学习详情和历史。</div>
       </div>
       <div v-else class="room-sections">
         <section v-for="section in sections" :key="section.title">
@@ -271,7 +271,7 @@ function openJoinSheet() {
         <template v-else>
           <div class="sheet-title">凭房间码加入</div>
           <p class="sheet-tip">
-            请输入研友提供的 6 位房间码。确认加入后会共享历史学习数据，可在「我的」开启隐私模式。
+            请输入研友提供的 6 位房间码。仅共享基本状态，学习详情和历史须另行授权，可在「我的」开启隐私模式。
           </p>
           <input
             v-model="codeInput"

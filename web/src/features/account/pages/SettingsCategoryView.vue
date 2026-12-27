@@ -904,7 +904,7 @@ function closeAndManageSchools() {
             </p>
             <p class="about-h">数据与隐私</p>
             <p>
-              按配置控制注册，无摄像头。同受邀小组默认共享错题及题图、任务、番茄、时长和自习状态；开启隐私模式后对组员隐藏。AI会话、Key和资料个人备注始终仅本人可见。可导出备份或退出登录。
+              按配置控制注册，无摄像头。入房只共享基本状态。学习详情、图片和历史由你在每个房间单独授权，可随时撤回。隐私模式下对成员隐藏。AI会话、Key和资料个人备注始终仅本人可见。可导出备份或退出登录。
             </p>
           </div>
           <button class="btn btn-primary btn-block mt16" @click="close">知道了</button>

@@ -61,7 +61,25 @@ def test_group_privacy_owner_admin_and_public_room_boundaries(client):
         ],
     )
     path = f"/api/v1/group/members/{uid}/learning"
+    from app.tests.test_room_grants import grant
+    from app.time import utcnow
+
+    assert client.get(path, headers=admin).json()["data"]["items"] == []
+    assert (
+        client.get("/api/v1/attachments/view", headers=admin, params={"key": key}).status_code
+        == 404
+    )
+    grant(
+        client,
+        owner,
+        1,
+        ["task_progress"],
+        history_from="2020-01-01T00:00:00Z",
+        history_to=utcnow().isoformat() + "Z",
+        mistakes=[{"id": "wrong-one", "revision": 1, "images": True}],
+    )
     visible = client.get(path, headers=admin).json()["data"]["items"]
+    assert all("title" not in item for item in visible)
     assert len(visible) == 2 and any(r.get("estimatedMin") == 40 for r in visible)
     assert (
         client.get("/api/v1/attachments/view", headers=admin, params={"key": key}).status_code

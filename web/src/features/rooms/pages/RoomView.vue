@@ -26,6 +26,7 @@ import { useSchoolsStore } from '../../schools/stores/schools'
 import { roomApi } from '../../../api'
 import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
 import BlobImage from '../../../shared/ui/BlobImage.vue'
+import RoomSharing from '../components/RoomSharing.vue'
 import RoomMedia from '../components/RoomMedia.vue'
 const RoomSfuMedia = defineAsyncComponent(() => import('../components/RoomSfuMedia.vue'))
 import { useToast } from '../../../shared/composables/useToast'
@@ -139,7 +140,7 @@ const joinRequired = computed(() => !!preview.value?.join_required)
 const myApply = computed(() => preview.value?.apply || null)
 
 function schoolLogo(key) {
-  return schools.logoFor(key)
+  return schools.logoFor(key) || '/brand/yanshi-symbol.svg'
 }
 function schoolName(key) {
   return schools.shortFor(key) || '未填写'
@@ -210,8 +211,10 @@ async function applyMessages(list, sourceRoomId) {
 
 async function pullRoom() {
   const destination = roomId.value
+  const actor = auth.user?.id
   const data = await roomApi.get(destination)
-  if (!alive || roomId.value !== destination) return
+  if (!alive || roomId.value !== destination || actor !== auth.user?.id || document.hidden) return
+  const roleChanged = room.value?.my_role !== data.room.my_role
   room.value = data.room
   if (route.name === 'room' && data.joined !== false) router.replace(`/rooms/${data.room.id}`)
   joined.value = data.joined !== false
@@ -223,7 +226,7 @@ async function pullRoom() {
   loadError.value = ''
   members.value = data.members || []
   pendingTransfer.value = joined.value ? data.transfer || null : null
-  if (!isOwner.value && showManage.value) showManage.value = false
+  if (roleChanged || !joined.value) showManage.value = false
   ranking.value = data.ranking || { today: [], week: [], all: [] }
   if (!joined.value) messageReceipts.clear()
   await applyMessages(data.messages || [], data.room.id)
@@ -248,6 +251,7 @@ function fetchRoom() {
           await pullRoom()
         } catch (e) {
           if (!alive) return
+          clearSharedDetails()
           if (e.status === 403) return loadPreview()
           if (e.status === 404) {
             if (studyRoom.room?.id === roomId.value) studyRoom.leave()
@@ -336,7 +340,7 @@ async function confirmRoomSharing() {
   try {
     await roomApi.confirmSharing(roomId.value)
     await fetchRoom()
-    toast('本房间共享已开启')
+    toast('已确认本房间基本状态共享')
   } catch (e) {
     toast(e.message)
   } finally {
@@ -676,7 +680,13 @@ onMounted(async () => {
   window.addEventListener('beforeunload', onLeave)
 })
 
+function clearSharedDetails() {
+  members.value = []
+  ranking.value = { today: [], week: [], all: [] }
+}
+
 function onVisibility() {
+  if (document.hidden) clearSharedDetails()
   if (!joined.value) return
   beat(document.visibilityState === 'visible' ? undefined : 'offline')
   // 回到前台立刻补一次，避免手机上放很久后看到过期状态
@@ -703,7 +713,7 @@ onBeforeUnmount(() => {
         <div class="nav-title">{{ room?.name || '一起学' }}</div>
         <div class="nav-sub">大雪深埋，与同道并肩</div>
       </div>
-      <button v-if="joined" class="switch-btn gear" aria-label="房间设置" @click="openManage">
+      <button v-if="joined && room" class="switch-btn gear" aria-label="房间设置" @click="openManage">
         <Settings :size="15" />
       </button>
       <button class="switch-btn" @click="router.push('/rooms')">换房间</button>
@@ -772,15 +782,22 @@ onBeforeUnmount(() => {
             <div class="rs-line"></div>
             <div>
               <div class="rs-num tnum">{{ fmtSec(todayTotal) }}</div>
-              <div class="rs-label">今日共学</div>
+              <div class="rs-label">今日可见时长</div>
             </div>
           </div>
         </div>
 
+        <RoomSharing
+          v-if="joined && room?.sharing_confirmed"
+          :key="`${auth.user?.id}-${room.id}`"
+          :room="room"
+          :private-mode="!!auth.user?.is_private_mode"
+          @saved="fetchRoom"
+        />
         <div v-if="joined && room?.sharing_confirmed === false" class="card sharing-consent">
           <strong>旧房间需要重新确认共享</strong>
           <p>
-            当前未向本房间开放你的学习数据。确认后，任务、错题、番茄记录、热力图、学习时长与状态对本房间已确认的成员可见；隐私模式仍可一键隐藏。
+            确认后仅展示基本状态。历史、错题和其他学习详情须另行授权，隐私模式可一键隐藏。
           </p>
           <button class="btn btn-primary" :disabled="joining" @click="confirmRoomSharing">
             了解并开启本房间共享
@@ -890,7 +907,7 @@ onBeforeUnmount(() => {
           <div class="ac-divider"></div>
           <div v-if="room?.visibility === 'public'" class="ac-title">申请加入公开房间</div>
           <p class="field-hint">
-            加入后与本房间已确认的成员默认互看历史学习数据；隐私模式可一键隐藏。账号密码、AI
+            加入只展示基本状态，学习详情与历史须单独授权；隐私模式可一键隐藏。账号密码、AI
             密钥和聊天、个人备注不共享。
           </p>
           <template

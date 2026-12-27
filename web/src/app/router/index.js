@@ -360,6 +360,12 @@ export const routes = [
         meta: { title: '一起学', workspaceTab: 'rooms' },
       },
       {
+        path: '/rooms/learning',
+        name: 'room-learning',
+        component: () => import('../../features/rooms/pages/GroupLearningView.vue'),
+        meta: { title: '学习互助', workspaceTab: 'rooms', requiresAuth: true },
+      },
+      {
         path: '/rooms/:id',
         name: 'room-detail',
         component: () => import('../../features/rooms/pages/RoomView.vue'),

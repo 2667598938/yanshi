@@ -18,10 +18,12 @@ let interval,
   generation = 0,
   alive = true,
   flight = null,
+  scope = null,
   cursor = null
 function clear() {
   records.value = []
   cursor = null
+  scope = null
 }
 function valid(seq, account) {
   return alive && seq === generation && account === auth.user?.id
@@ -46,7 +48,8 @@ async function load() {
       clear()
       return
     }
-    let nextCursor = cursor,
+    let nextScope = scope,
+      nextCursor = cursor,
       result = new Map(records.value.map((row) => [row.id, row]))
     if (nextCursor === null) {
       result = new Map()
@@ -55,7 +58,13 @@ async function load() {
         const data = await groupApi.learning(member.id, after, roomId.value)
         if (!valid(seq, account)) return
         // Keep the FIRST page's watermark: changes during pagination must replay.
-        if (nextCursor === null) nextCursor = data.cursor
+        if (nextCursor === null) {
+          nextCursor = data.cursor
+          nextScope = data.scope
+        } else if (data.scope !== nextScope) {
+          clear()
+          return
+        }
         for (const row of data.items) result.set(row.id, row)
         if (!data.next) break
         after = data.next
@@ -64,6 +73,10 @@ async function load() {
     for (;;) {
       const data = await groupApi.changes(member.id, nextCursor, roomId.value)
       if (!valid(seq, account)) return
+      if (data.reset || data.scope !== nextScope) {
+        clear()
+        return
+      }
       for (const change of data.items) {
         if (change.record) result.set(change.id, change.record)
         else result.delete(change.id)
@@ -73,6 +86,7 @@ async function load() {
     }
     if (valid(seq, account)) {
       records.value = [...result.values()]
+      scope = nextScope
       cursor = nextCursor
       error.value = ''
     }
@@ -196,7 +210,7 @@ onBeforeUnmount(() => {
       还没有可查看的共享成员。请先加入好友房间并确认共享；旧房间成员也需要分别确认。
     </p>
     <p>
-      仅与同一好友房间已确认共享的成员互看学习记录；不同房间互不开放，隐私模式一键停止共享。这里只读查看，不会导入或修改对方的数据。
+      仅展示本人主动授权给共同房间的学习记录，详细范围以当前授权为准。隐私模式会停止共享。这里只读查看，不会导入或修改对方的数据。
     </p>
     <button
       v-for="member in members"
@@ -239,7 +253,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-if="tab === 'stats'" class="card mt16">
           <p>
-            累计已同步时长：{{ Math.round(heat.reduce((sum, entry) => sum + entry[1], 0) / 60) }}
+            可见记录合计：{{ Math.round(heat.reduce((sum, entry) => sum + entry[1], 0) / 60) }}
             分钟
           </p>
           <div class="heat">
@@ -258,9 +272,9 @@ onBeforeUnmount(() => {
           }}</strong>
           <p v-if="row.subjectId">科目：{{ subjectNames[row.subjectId] || '其他/未同步科目' }}</p>
           <p v-if="row.type === 'task'">
-            {{ row.done ? '已完成' : '待完成' }} · {{ row.dueDate }} · 预计{{
-              row.estimatedMin || 0
-            }}分钟 · {{ row.acceptCriteria }}
+            <span v-if="row.done != null">{{ row.done ? '已完成' : '待完成' }}</span>
+            <span v-if="row.dueDate"> 到期 {{ row.dueDate }}</span>
+            <span v-if="row.estimatedMin != null"> 预计 {{ row.estimatedMin }} 分钟</span>
           </p>
           <template v-if="row.type === 'mistake'"
             ><p>
@@ -273,6 +287,7 @@ onBeforeUnmount(() => {
               v-for="key in [...(row.images || []), ...(row.answerImages || [])]"
               :key="key"
               :src="key"
+              :private-view="true"
               class="picture"
           /></template>
           <p v-if="row.type === 'session'">

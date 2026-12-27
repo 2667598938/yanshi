@@ -190,3 +190,25 @@ def test_support_rollback(postgres_client, monkeypatch, check):
 
 def test_support_concurrent_shifts(postgres_client):
     tickets.test_support_concurrent_shifts(postgres_client)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "test_grant_scope_time_revision_and_revocation",
+        "test_deleted_offline_history_does_not_leak_identifier",
+        "test_mistake_revision_and_separate_image_access",
+        "test_explicit_bounded_history_excludes_unknown_and_offline_old_records",
+        "test_rejoin_and_transfer_dont_inherit_another_members_grant",
+    ],
+)
+def test_room_consent(postgres_client, name):
+    from app.tests import test_room_grants
+
+    getattr(test_room_grants, name)(postgres_client)
+
+
+def test_room_consent_concurrency(postgres_client, monkeypatch):
+    from app.tests import test_room_grants
+
+    test_room_grants.test_same_revision_race_and_audit_rollback(postgres_client, monkeypatch)

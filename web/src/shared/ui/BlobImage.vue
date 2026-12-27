@@ -12,6 +12,7 @@ const props = defineProps({
   // 来源：附件 key / http(s) URL / 相对路径 / dataURL
   src: { type: String, default: '' },
   alt: { type: String, default: '' },
+  privateView: { type: Boolean, default: false },
   // 加载失败时的兜底图
   fallback: { type: String, default: '' },
 })
@@ -46,9 +47,8 @@ async function resolve() {
     if (isKey(props.src)) {
       // 附件对象 key，需要带鉴权头拉取
       try {
-        const blob = await resolveCachedImage(props.src, () =>
-          fetchBlob(attachmentApi.viewUrl(props.src)),
-        )
+        const read = () => fetchBlob(attachmentApi.viewUrl(props.src))
+        const blob = props.privateView ? await read() : await resolveCachedImage(props.src, read)
         if (current !== generation || !blob) return
         objectUrl = URL.createObjectURL(blob)
         url.value = objectUrl
@@ -56,7 +56,7 @@ async function resolve() {
         if (current !== generation) return
         failed.value = true
       }
-    } else {
+    } else if (!props.privateView) {
       url.value = props.src
     }
     return

@@ -8,10 +8,10 @@ import secrets
 import string
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from functools import wraps
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import aliased
 
 from app.errors import ApiError
@@ -28,6 +28,7 @@ from app.models import (
 from app.modules.commerce.services import billing
 from app.modules.notifications.services import messages as message_service
 from app.modules.operations.services.features import is_vip
+from app.modules.rooms.services import sharing
 from app.modules.rooms.services.group import shared_user_ids
 from app.modules.rooms.services.presence import WINDOW as ONLINE_WINDOW_SEC
 from app.modules.rooms.services.presence import detach_member
@@ -705,7 +706,7 @@ def _cn_bounds():
     return today.isoformat(), monday.isoformat()
 
 
-def _aggregate_sessions(db, member_ids):
+def _aggregate_sessions(db, member_ids, grants=None):
     """Aggregate validated facts by user/date; no per-record queries on polling."""
     from app.models import SessionFact
 
@@ -715,6 +716,33 @@ def _aggregate_sessions(db, member_ids):
     }
     if not member_ids:
         return result
+    filters = []
+    if grants is not None:
+        for uid in member_ids:
+            if uid not in grants:
+                filters.append(SessionFact.user_id == uid)
+                continue
+            g = grants[uid]
+            time_range = SessionFact.started_at * 1000 >= g["since"]
+            seen = LearningRecord.share_origin_at >= datetime.fromtimestamp(
+                g["since"] / 1000000, UTC
+            ).replace(tzinfo=None)
+            if g["history_from"] is not None:
+                lo, hi = g["history_from"], g["history_to"]
+                time_range = or_(
+                    time_range,
+                    and_(SessionFact.started_at * 1000 >= lo, SessionFact.started_at * 1000 < hi),
+                )
+                seen = or_(
+                    seen,
+                    and_(
+                        LearningRecord.share_origin_at
+                        >= datetime.fromtimestamp(lo / 1000000, UTC).replace(tzinfo=None),
+                        LearningRecord.share_origin_at
+                        < datetime.fromtimestamp(hi / 1000000, UTC).replace(tzinfo=None),
+                    ),
+                )
+            filters.append(and_(SessionFact.user_id == uid, time_range, seen))
     rows = db.execute(
         select(
             SessionFact.user_id,
@@ -727,7 +755,7 @@ def _aggregate_sessions(db, member_ids):
             & (LearningRecord.id == SessionFact.record_id),
         )
         .where(
-            SessionFact.user_id.in_(member_ids),
+            or_(*filters) if filters else SessionFact.user_id.in_(member_ids),
             SessionFact.conflict.is_(False),
             LearningRecord.deleted == 0,
         )
@@ -831,12 +859,20 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
     }
 
     peer_ids = set(db.scalars(shared_user_ids(current_user.id, room.id)).all())
-    readable_ids = [
-        u.id
-        for u in users.values()
-        if u.id == current_user.id or (not u.is_private_mode and u.id in peer_ids)
+    now_us = sharing.instant(utcnow())
+    grants = {
+        m.user_id: g
+        for m in members
+        if m.user_id in users
+        and m.user_id in peer_ids
+        and m.user_id != current_user.id
+        and not users[m.user_id].is_private_mode
+        and (g := sharing.active(m, membership, now_us))
+    }
+    readable_ids = [current_user.id] + [
+        uid for uid, g in grants.items() if sharing.STAT_FIELDS.intersection(g["fields"])
     ]
-    stats = _aggregate_sessions(db, readable_ids)
+    stats = _aggregate_sessions(db, readable_ids, grants)
     today_str, _ = _cn_bounds()
     now = utcnow()
     now_ms = int(time.time() * 1000)
@@ -920,23 +956,41 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
             ):
                 item.pop(key, None)
             item["presence"] = {"status": "private" if private else "unshared"}
+        fields = set(grants.get(u.id, {}).get("fields", []))
+        if u.id != current_user.id and not hide:
+            for key in sharing.STAT_FIELDS | {"target_school", "exam_year", "goal"}:
+                if key not in fields:
+                    item.pop(key, None)
+            if "live_subject" not in fields:
+                item["presence"].pop("subject_name", None)
+            if "live_timer" not in fields:
+                for key in ("focus_started_at", "focus_sec", "activity_type", "mode"):
+                    item["presence"].pop(key, None)
         member_payload.append(item)
-        if not hide and not private:
+        if not hide and not private and (u.id == current_user.id or "ranking" in fields):
             rankable.append(item)
 
     ranking = {
         "today": sorted(
-            ({"user_id": m["user_id"], "sec": m["today_sec"]} for m in rankable),
+            (
+                {"user_id": m["user_id"], "sec": m["today_sec"]}
+                for m in rankable
+                if "today_sec" in m
+            ),
             key=lambda x: x["sec"],
             reverse=True,
         ),
         "week": sorted(
-            ({"user_id": m["user_id"], "sec": m["week_sec"]} for m in rankable),
+            ({"user_id": m["user_id"], "sec": m["week_sec"]} for m in rankable if "week_sec" in m),
             key=lambda x: x["sec"],
             reverse=True,
         ),
         "all": sorted(
-            ({"user_id": m["user_id"], "sec": m["total_sec"]} for m in rankable),
+            (
+                {"user_id": m["user_id"], "sec": m["total_sec"]}
+                for m in rankable
+                if "total_sec" in m
+            ),
             key=lambda x: x["sec"],
             reverse=True,
         ),

@@ -124,23 +124,9 @@ def can_view(row, user, db=None):
     if row.biz_type in {"mistake", "ai"}:
         if row.biz_type == "ai" or db is None:
             return False
-        from app.models import LearningRecord, User
-        from app.modules.rooms.services.group import can_read
+        from app.modules.rooms.services.sharing import image_allowed
 
-        if not can_read(db, user, db.get(User, row.uploader_id)):
-            return False
-        for record in db.scalars(
-            select(LearningRecord).where(
-                LearningRecord.user_id == row.uploader_id, LearningRecord.deleted == 0
-            )
-        ).all():
-            value = json.loads(record.body)
-            if value.get("type") == "mistake" and row.object_key in [
-                *value.get("images", []),
-                *value.get("answerImages", []),
-            ]:
-                return True
-        return False
+        return image_allowed(db, user, row.uploader_id, row.object_key)
     if row.biz_type == "inspiration" and db is not None:
         if user.role == "admin":
             return True  # 管理员必须能查看待审配图；不扩大学习图片权限。

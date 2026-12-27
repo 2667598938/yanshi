@@ -1,5 +1,6 @@
 """多自习室：列表、创建、凭码加入、房主管理、房内状态与留言。"""
 
+import json
 from datetime import timedelta
 from typing import Literal
 
@@ -8,7 +9,7 @@ from sqlalchemy import select
 
 from app.deps import audit, get_current_user, get_db
 from app.errors import ApiError, ok
-from app.models import Room, User
+from app.models import LearningRecord, Room, User
 from app.modules.rooms.schemas.room import (
     ApplyReviewInput,
     GoalInput,
@@ -22,7 +23,8 @@ from app.modules.rooms.schemas.room import (
     TransferInput,
 )
 from app.modules.rooms.services import room as room_service
-from app.modules.rooms.services import room_sfu, room_transfer
+from app.modules.rooms.services import room_sfu, room_transfer, sharing
+from app.modules.study.services.records import record_type
 from app.time import utcnow
 
 router = APIRouter(prefix="/api/v1/rooms", tags=["rooms"])
@@ -288,7 +290,7 @@ def require_sharing(accepted):
         raise ApiError(
             400,
             40001,
-            "请先确认：加入后与本房间成员共享学习数据，随时可开启隐私模式隐藏",
+            "请先确认入房后展示基本状态。学习详情和历史需另行授权，可开启隐私模式",
         )
 
 
@@ -336,3 +338,53 @@ def decide_transfer(
     else:
         room_transfer.close(db, user, room, transfer_id, revision=body.revision, decision=decision)
     return ok({"id": transfer_id, "decision": decision})
+
+
+@router.get("/{room_id}/sharing")
+def get_sharing(room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
+    member = room_service.require_member(db, user, room_service.get_room(db, room_id))
+    return ok(sharing.read_grant(member))
+
+
+@router.put("/{room_id}/sharing")
+def set_sharing(
+    room_id: int,
+    body: sharing.GrantInput,
+    request: Request,
+    db=Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    member = room_service.require_member(db, user, room_service.get_room(db, room_id))
+    return ok(sharing.save_grant(db, request, member, body))
+
+
+@router.get("/{room_id}/sharing/mistakes")
+def sharing_mistakes(
+    room_id: int, after: str = "", db=Depends(get_db), user: User = Depends(get_current_user)
+):
+    """Only the creator may preview their own exact revisions before granting access."""
+    room_service.require_member(db, user, room_service.get_room(db, room_id))
+    rows = db.scalars(
+        select(LearningRecord)
+        .where(
+            LearningRecord.user_id == user.id,
+            LearningRecord.deleted == 0,
+            LearningRecord.id > after,
+            record_type(db) == "mistake",
+        )
+        .order_by(LearningRecord.id)
+        .limit(51)
+    ).all()
+    return ok(
+        {
+            "items": [
+                {
+                    "id": row.id,
+                    "revision": row.revision,
+                    "title": str(json.loads(row.body).get("content") or "图片错题")[:80],
+                }
+                for row in rows[:50]
+            ],
+            "next": rows[49].id if len(rows) > 50 else None,
+        }
+    )

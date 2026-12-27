@@ -142,3 +142,21 @@ it('减少动态偏好下文案静态显示', async () => {
   expect(wrapper.get('.bullet').text()).toBe('管理员的寄语')
   window.matchMedia = original
 })
+
+it('另一设备撤回授权后，即使增量为空也清掉旧明细并重新取快照', async () => {
+  groupApi.learning.mockResolvedValueOnce({
+    items: [{ id: 't', type: 'task', title: '待撤回' }],
+    cursor: 4, next: null, scope: 'first',
+  })
+  groupApi.changes.mockResolvedValueOnce({ items: [], cursor: 4, has_more: false, scope: 'first' })
+  await openGroup()
+  expect(wrapper.text()).toContain('待撤回')
+  groupApi.learning.mockResolvedValue({ items: [], cursor: 4, next: null, scope: 'second' })
+  groupApi.changes.mockResolvedValue({ items: [], cursor: 4, has_more: false, scope: 'second' })
+  await vi.advanceTimersByTimeAsync(5000)
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('待撤回')
+  await vi.advanceTimersByTimeAsync(5000)
+  await flushPromises()
+  expect(groupApi.learning).toHaveBeenCalledTimes(2)
+})

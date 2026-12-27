@@ -1,6 +1,9 @@
 """多房间自习室域：按房间管理成员与心跳，无摄像头或媒体推流。"""
 
+from uuid import uuid4
+
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     Column,
@@ -53,6 +56,9 @@ class RoomMember(Base):
     )  # owner|member
     sharing_confirmed = Column(Boolean, default=False, server_default="0", nullable=False)
     joined_at = Column(DateTime, default=now, nullable=False)
+    # Membership only confirms minimum presence. Old rows carry no detail consent.
+    share_revision = Column(String(32), default=lambda: uuid4().hex)
+    share_grant = Column(JSON(none_as_null=True))
 
 
 class RoomPresence(Base):

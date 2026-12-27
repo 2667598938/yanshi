@@ -66,7 +66,7 @@ def learning(
     db=Depends(get_db),
 ):
     require_room_scope(db, user, uid, room_id)
-    return ok(shared_records(db, user, uid, after, kind))
+    return ok(shared_records(db, user, uid, after, kind, room_id))
 
 
 @router.get("/group/members/{uid}/learning/changes")
@@ -78,7 +78,7 @@ def learning_changes(
     db=Depends(get_db),
 ):
     require_room_scope(db, user, uid, room_id)
-    return ok(shared_changes(db, user, uid, since))
+    return ok(shared_changes(db, user, uid, since, room_id))
 
 
 @router.post("/admin/group-members/{uid}")

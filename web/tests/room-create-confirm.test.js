@@ -51,7 +51,7 @@ it('点“创建并进入”后经应用内确认框确认，调 roomApi.create 
   await createBtn.trigger('click')
   await flushPromises()
   expect(askConfirm).toHaveBeenCalled()
-  expect(askConfirm.mock.calls[0][0]).toContain('互看任务、错题、番茄记录')
+  expect(askConfirm.mock.calls[0][0]).toContain('学习详情须逐项授权')
   expect(roomApi.create).toHaveBeenCalledWith(
     expect.objectContaining({
       name: '测试自习室',
