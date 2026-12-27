@@ -2,6 +2,7 @@
 
 import unittest
 from copy import deepcopy
+from unittest.mock import patch
 
 import handoff
 
@@ -62,4 +63,28 @@ class HandoffTest(unittest.TestCase):
                 r["测试名"] == "test_postgres_reserves_only_one_remaining_daily_request"
                 for r in names
             )
+        )
+
+    def test_job_must_not_reuse_another_jobs_artifact(self):
+        read = handoff.read
+        jobs = read(handoff.DEV / "ci-evidence.tsv")
+        sample = next(job for job in jobs if job["制品"] != "-")
+        jobs.append({**sample, "作业": "123"})
+
+        def altered(path):
+            return jobs if path.name == "ci-evidence.tsv" else read(path)
+
+        with (
+            patch.object(handoff, "read", altered),
+            self.assertRaisesRegex(ValueError, "制品重复"),
+        ):
+            handoff.collect()
+
+    def test_junit_summary_distinguishes_names_from_passes(self):
+        data = handoff.collect()
+        names = data["专项用例"]
+        records = [a for case in names for a in case["通过制品"].split("|")]
+        self.assertIn(
+            f"{len(set(records))} 份制品，{len(names)} 个不同用例，{len(records)} 次通过",
+            handoff.summary(data),
         )

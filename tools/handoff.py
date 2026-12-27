@@ -76,7 +76,13 @@ def collect(base=None):
             raise ValueError("专项用例重复或缺失")
         seen.add(key)
         observed.update(artifacts)
-    expected = {j["制品"] for j in jobs.values() if j["制品"] != "-"}
+    expected = set()
+    for job in jobs.values():
+        artifact = job["制品"]
+        if artifact != "-":
+            if artifact in expected:
+                raise ValueError("同一专项制品重复登记到不同作业")
+            expected.add(artifact)
     if observed.keys() != expected:
         raise ValueError("专项用例与制品编号不一致")
     for j in jobs.values():
@@ -198,6 +204,8 @@ def summary(data):
     ):
         raise ValueError("串行队列与当前交接不一致")
     jobs = data["验收证据"]
+    cases = data["专项用例"]
+    artifacts = [a for case in cases for a in case["通过制品"].split("|")]
     latest = jobs[-1]["候选"]
     batch = [j for j in jobs if j["候选"] == latest]
     report = [
@@ -218,6 +226,8 @@ def summary(data):
         *[f"- {k} {len(v)}" for k, v in data.items() if isinstance(v, list)],
     ]
     report += [
+        "",
+        f"专项 JUnit 共 {len(set(artifacts))} 份制品，{len(cases)} 个不同用例，{len(artifacts)} 次通过。跨制品重跑按模块和测试名去重。",
         "",
         "## 最近登记的作业",
         "",
