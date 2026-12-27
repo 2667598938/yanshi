@@ -123,6 +123,7 @@
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </section>
 
+    <StrictExam :subject="form.subject" :year="form.year" :valid="validYear" />
     <WeakChapterReview v-if="historyStatus === 'ready'" :key="records.length" :records="records" />
     <section v-if="historyStatus === 'ready' && records.length" class="glass-card">
       <div class="summary-row">
@@ -303,6 +304,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { http } from '../../../platform/http/client'
 import { loadPaperScores } from '../api/paperScores'
+import StrictExam from '../components/StrictExam.vue'
 import WeakChapterReview from '../components/WeakChapterReview.vue'
 import { askConfirm } from '../../../shared/composables/useConfirm'
 import { useToast } from '../../../shared/composables/useToast'

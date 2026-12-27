@@ -14,6 +14,7 @@ from app.infra.services.write_guard import account_write
 from app.models import LearningRecord, TimerLease
 from app.modules.account.schemas.session import MIN_START_MS
 from app.modules.account.services.session_records import conflict_groups, invalid_sessions
+from app.modules.study.services.exam import reject_during_exam
 from app.modules.study.services.records import overlap_operation_id
 from app.modules.sync.services.sync import execute_commands
 from app.serializers import iso
@@ -54,6 +55,7 @@ def start(
     db=Depends(get_db),
 ):
     with account_write(db, user.id):
+        reject_during_exam(db, user.id)
         now = utcnow()
         row = db.scalar(
             select(TimerLease)

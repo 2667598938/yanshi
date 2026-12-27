@@ -301,3 +301,21 @@ def test_review_policy_cycles_pg(postgres_client, monkeypatch):
     from app.tests.test_review_schedule import test_review_policy_cycles
 
     test_review_policy_cycles(postgres_client, monkeypatch)
+
+
+def test_deleted_command_receipt(postgres_client):
+    from app.tests.test_private_deletion import test_deleted_receipt_does_not_resurrect_body
+
+    test_deleted_receipt_does_not_resurrect_body(postgres_client)
+
+
+def test_strict_exam_deadline(postgres_client, monkeypatch):
+    from app.tests.test_strict_exam import test_strict_deadline_isolation_and_freeze
+
+    test_strict_deadline_isolation_and_freeze(postgres_client, monkeypatch)
+
+
+def test_strict_exam_transfer(postgres_client):
+    from app.tests.test_strict_exam import test_strict_session_transfer_and_concurrent_submit
+
+    test_strict_session_transfer_and_concurrent_submit(postgres_client)

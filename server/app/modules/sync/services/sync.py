@@ -3,7 +3,7 @@
 设计（ARCHITECTURE.md 附录 A）：
 - 服务端校验并归一学习记录，客户端不是时长、日期或权限的权威来源。
 - expectedRevision 乐观并发：客户端必须基于它读到的最新版本提交，否则 409 RECORD_CONFLICT。
-- operationId + 命令内容 sha256 幂等：同一 operationId 重放返回首次结果；同 ID 不同内容 409。
+- operationId + 命令内容 sha256 幂等：同一 operationId 重放返回首次结果（已删除正文改为墓碑）；同 ID 不同内容 409。
 - 记录类型不可变：避免用一个类型的 id 覆盖成另一类型。
 - 写事务使用用户行锁；SQLite显式BEGIN IMMEDIATE。进程内RLock仅用于减少本进程竞争，不作为跨进程正确性保证。
 """
@@ -18,6 +18,7 @@ from sqlalchemy import BLOB, cast, func, select
 
 from app.database import begin_development_transaction
 from app.errors import ApiError
+from app.infra.services.deletion_receipts import scrub
 from app.models import (
     LearningChange,
     LearningOperation,
@@ -229,6 +230,20 @@ def _conflict_data(record_id, old):
     }
 
 
+def _scrub_receipts(db, uid, revisions):
+    if not revisions:
+        return
+    # 在用户写锁内分批读取。单项删除预筛选，真实匹配仍按 JSON 中完整 ID 判定。
+    query = select(LearningOperation).where(LearningOperation.user_id == uid)
+    if len(revisions) == 1:
+        needle = json.dumps(next(iter(revisions)), ensure_ascii=False)
+        query = query.where(LearningOperation.result.contains(needle, autoescape=True))
+    for batch in db.scalars(query.execution_options(yield_per=32)).partitions():
+        for entry in batch:
+            entry.result = scrub(entry.result, revisions)
+        db.flush()
+
+
 def execute_commands(
     db, user_id: int, command_dict: dict, before_commit=None, *, build_changes=None
 ) -> dict:
@@ -255,7 +270,18 @@ def execute_commands(
             if previous is not None:
                 if previous.signature != signature:
                     raise ApiError(409, 40903, "同一操作 ID 不能提交不同内容")
-                return json.loads(previous.result)
+                # 旧版操作可能早于删除清理。重放时再次按当前账号核对。
+                ids = [c["id"] for c in json.loads(previous.result)["changed"]]
+                removed = dict(
+                    db.execute(
+                        select(LearningRecord.id, LearningRecord.revision).where(
+                            LearningRecord.user_id == user_id,
+                            LearningRecord.id.in_(ids),
+                            LearningRecord.deleted == 1,
+                        )
+                    ).all()
+                )
+                return json.loads(scrub(previous.result, removed))
 
             changes = build_changes() if build_changes else command_dict["changes"]
             if len({c["id"] for c in changes}) != len(changes):
@@ -481,6 +507,11 @@ def execute_commands(
             if op_count >= MAX_OPERATIONS:
                 raise ApiError(413, 41302, "操作记录达到账号限额，请联系管理员")
 
+            _scrub_receipts(
+                db,
+                user_id,
+                {row["id"]: row["revision"] for row in changed if row["record"] is None},
+            )
             result = {"operationId": command_dict["operationId"], "changed": changed}
             db.add(
                 LearningOperation(

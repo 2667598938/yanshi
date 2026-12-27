@@ -1,0 +1,94 @@
+"""EXM-D02 纸笔答题稿。所有角色与时间均为合成数据。"""
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from uuid import uuid4
+
+from app.tests.test_room_grants import pair
+from app.tests.test_sync import headers
+
+API = "/api/v1/v3/strict-exams"
+START = {"attempt_id": "strict_exam_case_01", "year": 2026, "subject": "数学", "confirmed": True}
+CMD = {"revision": 1, "action": "save", "command_id": "answer_saved_01", "answer": "第一题 A"}
+
+
+def test_strict_deadline_isolation_and_freeze(client, monkeypatch):
+    first, other, _ = pair(client)
+    assert client.post(API, headers=first, json=START).is_success
+    from app.modules.study.services import exam
+
+    start = client.post(API, headers=first, json=START).json()["data"]
+    path = API + "/" + START["attempt_id"]
+    assert start["deadline"] - start["started_at"] == 10800000
+    assert start["mode"] == "strict" and start["revision"] == 1
+    assert client.post(API, headers=first, json={**START, "subject": "英语"}).status_code == 409
+    assert client.get(API + "/latest", headers=other).json()["data"] is None
+    assert client.post(path, headers=other, json=CMD).status_code == 404
+    assert client.post(path, headers=first, json={**CMD, "action": "pause"}).status_code == 400
+    payload = {"session_id": "ordinary", "device_id": "phone", "started_at": start["started_at"]}
+    assert client.post("/api/v1/timer/start", headers=first, json=payload).status_code == 409
+    assert client.post(path, headers=first, json=CMD).json()["data"]["revision"] == 2
+    assert client.post(path, headers=first, json=CMD).json()["data"]["revision"] == 2
+    assert client.post(path, headers=first, json={**CMD, "answer": "另一题"}).status_code == 409
+    client.app.state.settings.ai_isolated_wallet_enabled = True
+    for endpoint in ("quotes", "runs"):
+        r = client.post(
+            "/api/v1/ai/" + endpoint,
+            headers=first,
+            json={"model_id": str(uuid4()), "content": "解释这道题"},
+        )
+        assert r.status_code == 409 and r.json()["code"] == 40948
+    now = exam.utcnow()
+    monkeypatch.setattr(exam, "utcnow", lambda: now + timedelta(hours=3))
+    from app.modules.study.routes import timer
+
+    monkeypatch.setattr(timer, "utcnow", exam.utcnow)
+    late = {
+        **CMD,
+        "command_id": "late_answer_01",
+        "revision": 2,
+        "action": "submit",
+        "answer": "迟到内容",
+    }
+    assert client.post(path, headers=first, json=late).status_code == 409
+    frozen = client.get(API + "/latest", headers=first).json()["data"]
+    assert frozen["sealed_at"] == start["deadline"] and frozen["state"] == "expired"
+    assert frozen["answer"] == CMD["answer"] and frozen["revision"] == 3
+    assert client.post(API, headers=first, json=START).json()["data"]["revision"] == 3
+    assert client.post("/api/v1/timer/start", headers=first, json=payload).is_success
+    assert (
+        client.post(
+            API, headers=first, json={**START, "attempt_id": "strict_exam_case_02"}
+        ).status_code
+        == 409
+    )
+
+
+def test_strict_session_transfer_and_concurrent_submit(client):
+    first = headers(client)
+    assert client.post(API, headers=first, json=START).is_success
+    path = API + "/" + START["attempt_id"]
+    second = headers(client)
+    assert client.get(API + "/latest", headers=second).json()["data"]["writable"] is False
+    assert client.post(path, headers=second, json=CMD).status_code == 409
+    transfer = {"action": "takeover", "command_id": "transfer_case_01", "revision": 1}
+    assert client.post(path, headers=second, json=transfer).json()["data"]["revision"] == 2
+    assert client.post(path, headers=first, json={**CMD, "revision": 2}).status_code == 409
+
+    def submit(i):
+        body = {
+            **CMD,
+            "command_id": f"submission_{i:03}",
+            "action": "submit",
+            "revision": 2,
+            "answer": str(i),
+        }
+        return body, client.post(path, headers=second, json=body)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(submit, [1, 2]))
+    assert sorted(res.status_code for _, res in results) == [200, 409]
+    winner = next(body for body, res in results if res.is_success)
+    sealed = client.post(path, headers=second, json=winner).json()["data"]
+    assert sealed["state"] == "submitted" and sealed["revision"] == 3
+    assert sealed["answer"] == winner["answer"] and sealed["sealed_at"] <= sealed["deadline"]

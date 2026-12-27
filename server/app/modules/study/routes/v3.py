@@ -6,6 +6,7 @@ from app.modules.schools.routes import admission
 from app.modules.study.routes import (
     bio_clock,
     checkins,
+    exams,
     focus_review,
     highlights,
     overview,
@@ -27,3 +28,5 @@ router.include_router(bio_clock.router)
 router.include_router(admission.router)
 router.include_router(schedule.router)
 router.include_router(overview.router)
+
+router.include_router(exams.router)

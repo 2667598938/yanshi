@@ -10,7 +10,6 @@ from sqlalchemy import case, delete, func, select
 from app.config import DEFAULT_AI_GENERATION_TIMEOUT
 from app.database import begin_development_transaction
 from app.errors import ApiError
-from app.modules.ai.services.ai_history import conversation_messages
 from app.models import AIConversation, AIMessage, CommerceOrder, CommerceRefund, User
 from app.models.ai import (
     AIFreeReservation,
@@ -22,7 +21,9 @@ from app.models.ai import (
     AIWalletRun,
 )
 from app.modules.ai.services import ai_free_budget, ai_model_governance, ai_platform_connections
+from app.modules.ai.services.ai_history import conversation_messages
 from app.modules.ai.services.ai_stream import assistant_message_state
+from app.modules.study.services.exam import reject_during_exam
 from app.time import utcnow
 
 # This version uses synthetic credits only. It is unreachable in production.
@@ -392,6 +393,7 @@ def _maximum(policy):
 def create_quote(db, user_id, body):
     _validate_text(body)
     lock_wallet(db, user_id)
+    reject_during_exam(db, user_id)
     at = utcnow()
     model = _eligible_model(db, user_id, str(body.model_id))
     _, messages, size = _prepare_context(db, user_id, body, at)
@@ -422,6 +424,7 @@ def create_quote(db, user_id, body):
 def begin_run(db, user, body, request_key, quote_id=None):
     _validate_text(body)
     lock_wallet(db, user.id)
+    reject_during_exam(db, user.id)
     fingerprint = _request_hash(body)
     previous = db.scalar(
         select(AIWalletRun).where(

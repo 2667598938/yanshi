@@ -21,7 +21,6 @@ from app.deps import audit, get_current_user, get_db
 from app.errors import ApiError, ok
 from app.models import AIConversation, AIMessage, UserAIKey
 from app.models.ai import AIConversationBranch
-from app.modules.ai.services import ai_history
 from app.modules.ai.schemas.ai import (
     AIPreferencesInput,
     ChatInput,
@@ -36,6 +35,7 @@ from app.modules.ai.services import (
     ai_agent,
     ai_audio,
     ai_documents,
+    ai_history,
     ai_search,
     ai_usage,
     task_imports,
@@ -52,6 +52,7 @@ from app.modules.ai.services.ai_stream import (
 from app.modules.ai.services.ai_tasks import SuggestedTask, message_tasks
 from app.modules.commerce.services import billing
 from app.modules.operations.services import features as feature_service
+from app.modules.study.services.exam import reject_during_exam
 from app.serializers import iso
 from app.time import utcnow
 
@@ -251,6 +252,7 @@ class ChatRequest(ChatInput, ModelSelection):
 
 
 def authorize_platform(db, user, selection, required):
+    reject_during_exam(db, user.id)
     module_name = f"{ai_service.__package__}.ai_gateway"
     try:
         gateway = import_module(module_name)

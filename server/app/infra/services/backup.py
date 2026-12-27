@@ -12,6 +12,8 @@ from pathlib import Path, PurePosixPath
 
 from sqlalchemy.engine import make_url
 
+from app.infra.services.deletion_receipts import scrub
+
 
 def sha256(path):
     digest = hashlib.sha256()
@@ -142,22 +144,32 @@ def propagate_deletions(db):
         )
         db.execute("DELETE FROM main.time_nodes WHERE user_id=? AND id=?", (uid, rid))
         db.execute("DELETE FROM main.session_facts WHERE user_id=? AND record_id=?", (uid, rid))
-    for uid, revisions in removed.items():
+    count = sum(map(len, removed.values()))
+    # 旧版本已经删除的学习记录也可能在回执中残留，不限于本次新删除的记录。
+    for (uid,) in db.execute("SELECT DISTINCT user_id FROM main.learning_records WHERE deleted=1"):
+        revisions = dict(
+            db.execute(
+                "SELECT id,revision FROM main.learning_records WHERE user_id=? AND deleted=1",
+                (uid,),
+            )
+        )
         for key, text in db.execute(
             "SELECT operation_id,result FROM main.learning_operations WHERE user_id=?", (uid,)
         ):
-            receipt = json.loads(text)
-            changed = False
-            for item in receipt.get("changed", []):
-                if item["id"] in revisions:
-                    item.update(record=None, revision=revisions[item["id"]])
-                    changed = True
-            if changed:
+            result = scrub(text, revisions)
+            if result != text:
                 db.execute(
                     "UPDATE main.learning_operations SET result=? WHERE user_id=? AND operation_id=?",
-                    (json.dumps(receipt, ensure_ascii=False), uid, key),
+                    (result, uid, key),
                 )
-    return sum(map(len, removed.values()))
+    # 完整快照中卡片、录分、高光和快捷槽是物理删除。主键可能已被复用。
+    for table in ("v3_cloze_cards", "v3_paper_scores", "v3_highlights", "v3_quick_task_slots"):
+        count += db.execute(f"""DELETE FROM main.{table} AS a
+            WHERE EXISTS (SELECT 1 FROM main.users u JOIN ref.users v
+                ON v.id=u.id AND v.created_at=u.created_at WHERE u.id=a.user_id)
+            AND NOT EXISTS (SELECT 1 FROM ref.{table} b
+                WHERE b.user_id=a.user_id AND b.id=a.id AND b.created_at=a.created_at)""").rowcount
+    return count
 
 
 def reconcile_privacy(staging, original, reference, latest, *, previous_at, final):
