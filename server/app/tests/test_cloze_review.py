@@ -120,3 +120,66 @@ def test_cloze_legacy_question_self_report_only(client):
         ).status_code
         == 409
     )
+
+
+def test_due_aid_survives_refresh_and_free_practice(client, monkeypatch):
+    now = 1780000000000
+    monkeypatch.setattr(repetition, "now_ms", lambda: now)
+    h, other, url, stamp, body = setup_card(client)
+    joined = client.post(
+        url + "/enroll",
+        headers=h,
+        json=stamp
+        | {
+            "rule": "all_independent",
+            "confirmed": True,
+        },
+    ).json()["data"]
+    now = joined["due_at"]
+    first, second = body["parts"]
+    assisted = body | {"parts": [first | {"aid": "revealed"}, second]}
+    assert client.post(url, headers=h, json=assisted).is_success
+    formal = body | {
+        "mode": "scheduled",
+        "command_id": uuid4().hex,
+        "occurrence": joined["occurrence"],
+    }
+    assert client.post(url, headers=other, json=formal).status_code == 404
+    result = client.post(url, headers=h, json=formal).json()["data"]
+    assert not result["advanced"] and result["independent"] == 1
+    assert result["parts"][0]["aid"] == "revealed"
+    assert client.post(url, headers=h, json=formal).json()["data"] == result
+    now = result["schedule"]["due_at"]
+    new = formal | {"command_id": uuid4().hex, "occurrence": result["schedule"]["occurrence"]}
+    assert client.post(url, headers=h, json=new).json()["data"]["advanced"]
+
+
+def test_due_aid_is_scoped_monotone_and_idempotent(client, monkeypatch):
+    now = 1780000000000
+    monkeypatch.setattr(repetition, "now_ms", lambda: now)
+    h, other, url, stamp, body = setup_card(client)
+    joined = client.post(
+        url + "/enroll",
+        headers=h,
+        json=stamp
+        | {
+            "rule": "all_independent",
+            "confirmed": True,
+        },
+    ).json()["data"]
+    key = body["parts"][0]["id"]
+    mark = stamp | {"occurrence": joined["occurrence"], "id": key, "aid": "hint"}
+    assert client.post(url + "/aid", headers=h, json=mark).status_code == 409
+    now = joined["due_at"]
+    assert client.post(url + "/aid", headers=other, json=mark).status_code == 404
+    for patch in [{"occurrence": "f" * 32}, {"version": 2}, {"id": "unknown"}]:
+        assert client.post(url + "/aid", headers=h, json=mark | patch).status_code == 409
+    for aid in ("hint", "revealed", "hint"):
+        assert client.post(url + "/aid", headers=h, json=mark | {"aid": aid}).is_success
+    state = client.get(url, headers=h).json()["data"]
+    assert state["occurrence_aids"] == {key: "revealed"} and state["last"] is None
+    formal = body | {"mode": "scheduled", "occurrence": joined["occurrence"]}
+    result = client.post(url, headers=h, json=formal).json()["data"]
+    assert not result["advanced"] and result["parts"][0]["aid"] == "revealed"
+    assert client.get(url, headers=h).json()["data"]["occurrence_aids"] == {}
+    assert client.post(url + "/aid", headers=h, json=mark).status_code == 409

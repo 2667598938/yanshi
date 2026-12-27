@@ -18,19 +18,46 @@ const state = ref(null),
   busy = ref(false),
   error = ref(''),
   pending = ref(null)
+const staleDraft = ref(false)
 const schedule = computed(() => state.value?.schedule)
 const due = computed(
-  () => schedule.value?.occurrence && schedule.value.due_at <= state.value.server_time,
+  () =>
+    !staleDraft.value &&
+    schedule.value?.occurrence &&
+    schedule.value.due_at <= state.value.server_time,
 )
 const ready = computed(
   () =>
     parts.value.length > 0 &&
     parts.value.every((p) => p.grade === 'skipped' || (p.grade && p.answer.trim())),
 )
-const locked = computed(() => busy.value || !!pending.value)
+const locked = computed(() => busy.value || !!pending.value || staleDraft.value)
 const aidLabels = { none: '未使用辅助', hint: '使用提示', revealed: '已揭示' }
 const grades = { remembered: '记得', again: '仍需巩固', skipped: '跳过' }
+async function useAid(part, aid) {
+  if (locked.value || !current()) return
+  if (due.value) {
+    busy.value = true
+    error.value = ''
+    try {
+      const occurrence = schedule.value.occurrence
+      const result = await http.post(api + '/aid', { ...stamp, occurrence, id: part.id, aid })
+      if (!current()) return
+      if (result.occurrence !== occurrence || !result.aids?.[part.id])
+        throw new Error('未核实本轮辅助记录')
+      state.value.occurrence_aids = result.aids
+    } catch (e) {
+      if (current()) error.value = (e.message || '辅助记录未确认') + '，请回查后重试。'
+      return
+    } finally {
+      busy.value = false
+    }
+  }
+  if (part.aid !== 'revealed') part.aid = aid
+}
 function reset() {
+  staleDraft.value = false
+  error.value = ''
   parts.value = state.value.parts.map(({ id }) => ({
     id,
     answer: '',
@@ -67,8 +94,19 @@ async function load() {
       error.value = '复习轮次已变化，请刷新到期列表。'
       return
     }
+    const confirmed =
+      pending.value?.command_id && value.last?.command_id === pending.value.command_id
+    if (
+      !confirmed &&
+      state.value &&
+      schedule.value?.occurrence !== value.schedule?.occurrence &&
+      parts.value.some((p) => p.answer || p.grade || p.aid !== 'none')
+    ) {
+      staleDraft.value = true
+      error.value = '复习轮次已变化，旧作答仅保留在本页，请先复制需要的内容。'
+    }
     state.value = value
-    if (pending.value?.command_id && value.last?.command_id === pending.value.command_id) {
+    if (confirmed) {
       pending.value = null
       reset()
     } else if (!parts.value.length) reset()
@@ -104,7 +142,7 @@ async function enroll() {
 async function submit(mode) {
   if (busy.value || !current()) return
   if (!pending.value) {
-    if (!ready.value || (mode === 'scheduled' && !due.value)) return
+    if (staleDraft.value || !ready.value || (mode === 'scheduled' && !due.value)) return
     pending.value = {
       ...stamp,
       command_id: crypto.randomUUID(),
@@ -119,6 +157,8 @@ async function submit(mode) {
     const result = await http.post(api, pending.value)
     if (!current()) return
     state.value.last = result
+    state.value.schedule = result.schedule
+    if (result.mode === 'scheduled') state.value.occurrence_aids = {}
     pending.value = null
     reset()
     busy.value = false
@@ -166,8 +206,15 @@ async function submit(mode) {
         加入固定间隔复习
       </button>
       <p>按题面顺序作答并自评。可输入答案或记录口述要点。使用提示或查看答案会标记为辅助。</p>
+      <p v-if="due">本轮到期后的逐项提示和揭示会保存到本轮记录，换设备后仍按辅助回忆结算。</p>
+      <button v-if="staleDraft && !pending" class="btn btn-outline" @click="reset">
+        清空旧作答，开始当前轮次
+      </button>
       <fieldset v-for="(part, i) in parts" :key="part.id" :disabled="locked">
         <legend>第 {{ i + 1 }} 项 · {{ aidLabels[part.aid] }}</legend>
+        <p v-if="due && state.occurrence_aids?.[part.id]">
+          本轮{{ aidLabels[state.occurrence_aids[part.id]] }}，本项按辅助回忆结算。
+        </p>
         <textarea
           v-model="part.answer"
           :aria-label="'第 ' + (i + 1) + ' 项作答'"
@@ -176,13 +223,13 @@ async function submit(mode) {
           maxlength="1000"
         ></textarea>
         <div class="row">
-          <button class="btn-ghost" :disabled="part.aid !== 'none'" @click="part.aid = 'hint'">
+          <button class="btn-ghost" :disabled="part.aid !== 'none'" @click="useAid(part, 'hint')">
             字数提示
           </button>
           <button
             class="btn-ghost"
             :disabled="part.aid === 'revealed'"
-            @click="part.aid = 'revealed'"
+            @click="useAid(part, 'revealed')"
           >
             揭示本项
           </button>
@@ -213,13 +260,13 @@ async function submit(mode) {
           重试同一次提交
         </button>
         <template v-else>
-          <button class="btn btn-outline" :disabled="busy || !ready" @click="submit('practice')">
+          <button class="btn btn-outline" :disabled="locked || !ready" @click="submit('practice')">
             记录自由练习
           </button>
           <button
             v-if="due"
             class="btn-primary"
-            :disabled="busy || !ready"
+            :disabled="locked || !ready"
             @click="submit('scheduled')"
           >
             提交到期复习

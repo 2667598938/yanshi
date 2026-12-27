@@ -96,9 +96,26 @@ def main():
             expect(box).to_contain_text("上次到期复习 · 未用辅助且自评记得 2 / 2 项")
             expect(box.get_by_role("button", name="提交到期复习")).to_have_count(0)
             assert len(set(commands)) == len(commands) == 2
+        with patch.object(
+            repetition, "now_ms", return_value=repetition.now_ms() + 37 * 60000
+        ):
+            p.reload()
+            click("逐项作答")
+            expect(box.get_by_role("button", name="提交到期复习")).to_be_visible()
+            box.get_by_role("button", name="字数提示").first.click()
+            expect(box).to_contain_text("共 1 个字符")
+            p.reload()
+            click("逐项作答")
+            expect(box).to_contain_text("本轮使用提示")
+            assert "甲" not in box.inner_text()
+            answer()
+            click("提交到期复习")
+            expect(box).to_contain_text("上次到期复习 · 未用辅助且自评记得 1 / 2 项")
+            expect(box).not_to_contain_text("已推进一轮")
+            assert len(set(commands)) == len(commands) == 3
         browser.close()
         print(
-            "320×568 逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、刷新核对通过。"
+            "320×568 逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、刷新后按原辅助记录结算通过。"
         )
 
 

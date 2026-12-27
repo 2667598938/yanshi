@@ -28,6 +28,16 @@ def enroll_card(
         return ok(result)
 
 
+@router.post("/aid")
+def mark_aid(
+    card_id: int, body: card_review.Aid, user=Depends(get_current_user), db=Depends(get_db)
+):
+    with account_write(db, user.id):
+        result = card_review.record_aid(db, _owned(db, ClozeCard, card_id, user.id), body)
+        db.commit()
+        return ok(result)
+
+
 @router.post("")
 def submit_card(
     card_id: int, body: card_review.Submission, user=Depends(get_current_user), db=Depends(get_db)

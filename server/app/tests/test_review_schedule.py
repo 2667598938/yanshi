@@ -146,3 +146,29 @@ def test_review_policy_cycles(client, monkeypatch):
     fixed = enroll(6, "fixed").json()["data"]["record"]
     assert fixed["reviewPolicy"]["minutes"] == [1, 2, 3] and fixed["stage"] == 0
     assert fixed["nextReviewAt"] == now + 60000
+
+
+def test_offline_edit_cannot_rewrite_history_or_settle_future(client, monkeypatch):
+    owner = headers(client)
+    now = 1780800000000
+    monkeypatch.setattr(repetition, "now_ms", lambda: now)
+    row = {
+        "id": "locked",
+        "type": "mistake",
+        "stage": 0,
+        "nextReviewAt": now + 60000,
+        "history": [{"remembered": False, "at": now - 600000}],
+    }
+    push(client, owner, [row])
+
+    def save(record):
+        return send(
+            client, owner, op_id(), [{"id": "locked", "expectedRevision": 1, "record": record}]
+        )
+
+    future = repetition.advance(row, True, now + 60000)
+    assert save(future).status_code == 409
+    altered = dict(row, history=[dict(row["history"][0], remembered=0)])
+    assert save(altered).status_code == 409
+    now += 60000
+    assert save(future).is_success

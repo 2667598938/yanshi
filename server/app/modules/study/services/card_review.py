@@ -33,6 +33,12 @@ class Part(BaseModel):
     aid: Literal["none", "hint", "revealed"]
 
 
+class Aid(Stamp):
+    occurrence: str = Field(pattern=r"^[0-9a-f]{32}$")
+    id: str = Field(min_length=1, max_length=32)
+    aid: Literal["hint", "revealed"]
+
+
 class Submission(Stamp):
     command_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{12,64}$")
     mode: Literal["practice", "scheduled"]
@@ -77,11 +83,13 @@ def state(db, card):
         .order_by(ClozeAttempt.id.desc())
         .limit(1)
     )
+    cycle = db.get(ClozeCycle, (card.id, version))
     return dict(
+        occurrence_aids=json.loads(cycle.state).get("aids", {}) if cycle else {},
         version=version,
         created_at=iso(card.created_at),
         parts=parts(data),
-        schedule=schedule(db.get(ClozeCycle, (card.id, version))),
+        schedule=schedule(cycle),
         server_time=repetition.now_ms(),
         last=json.loads(last.receipt) if last else None,
     )
@@ -118,6 +126,29 @@ def enroll(db, card, body):
     return schedule(cycle)
 
 
+def _remember_aid(state, key, aid):
+    if aid != "none":
+        aids = state.setdefault("aids", {})
+        if aids.get(key) != "revealed":
+            aids[key] = aid
+
+
+def record_aid(db, card, body):
+    require_version(db, card, body)
+    cycle = db.get(ClozeCycle, (card.id, body.version))
+    if not cycle or body.occurrence != cycle.occurrence:
+        raise ApiError(409, 40902, "复习轮次已变化，请回查")
+    state = json.loads(cycle.state)
+    due = repetition.due_ms(state)
+    if due is None or due > repetition.now_ms():
+        raise ApiError(409, 40902, "本轮尚未到期，请回查")
+    if body.id not in {part["id"] for part in parts(cloze.read(db, card, body.version))}:
+        raise ApiError(409, 40902, "空位已变化，请回查")
+    _remember_aid(state, body.id, body.aid)
+    cycle.state = json.dumps(state)
+    return {"occurrence": cycle.occurrence, "aids": state["aids"]}
+
+
 def submit(db, card, body):
     signature = digest(f"{card.id}:" + body.model_dump_json())
     old = db.scalar(
@@ -138,23 +169,36 @@ def submit(db, card, body):
             raise ApiError(400, 40004, "请填写作答内容，或留空并选择跳过")
     if (body.mode == "scheduled") != (body.occurrence is not None):
         raise ApiError(400, 40004, "正式复习须绑定实例，自由练习不能结算实例")
-    independent = sum(p.grade == "remembered" and p.aid == "none" for p in body.parts)
     now = repetition.now_ms()
     cycle = db.get(ClozeCycle, (card.id, body.version))
-    advanced = False
-    if body.mode == "scheduled":
+    previous = json.loads(cycle.state) if cycle else {}
+    due = repetition.due_ms(previous)
+    formal = body.mode == "scheduled"
+    if formal:
         if not cycle or body.occurrence != cycle.occurrence:
             raise ApiError(409, 40902, "复习轮次已变化，请回查")
-        previous = json.loads(cycle.state)
-        due = repetition.due_ms(previous)
         if due is None or due > now:
             raise ApiError(409, 40902, "尚未到期，可先做自由练习")
-        advanced = independent == len(expected)
+    # 本轮到期后的提示不能因刷新、换端、重复练习或客户端改报而消失。
+    # 签名仍按原请求计算，回执只写入本次结算实际采用的证据。
+    result = body.model_dump()
+    if cycle and cycle.occurrence and due is not None and due <= now:
+        for part in result["parts"]:
+            _remember_aid(previous, part["id"], part["aid"])
+            if formal:
+                part["aid"] = previous.get("aids", {}).get(part["id"], "none")
+        if not formal:
+            cycle.state = json.dumps(previous)
+    independent = sum(
+        part["grade"] == "remembered" and part["aid"] == "none" for part in result["parts"]
+    )
+    advanced = formal and independent == len(expected)
+    if formal:
+        previous.pop("aids", None)
         next_state = repetition.advance(previous, advanced, now)
         cycle.state = json.dumps(next_state)
         cycle.occurrence = None if next_state["mastered"] else uuid4().hex
-    result = dict(
-        **body.model_dump(),
+    result.update(
         at=now,
         independent=independent,
         advanced=advanced,

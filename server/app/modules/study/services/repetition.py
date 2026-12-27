@@ -1,5 +1,6 @@
 """One review occurrence per saved revision. Retain legacy, Beijing-date histories."""
 
+import json
 from datetime import UTC, date, datetime, time, timedelta, timezone
 
 from app.errors import ApiError
@@ -180,11 +181,13 @@ def validate_progress(record, old):
     past = old.get("history") or []
     if missing_policy and len(history) > len(past):
         raise ApiError(409, 40902, "复习策略已变化，请同步新周期")
-    if history[: len(past)] != past:
+    # Python 中 False 与 0 相等，原回忆记录不能被同值异型字段替换。
+    if json.dumps(history[: len(past)], sort_keys=True) != json.dumps(past, sort_keys=True):
         raise ApiError(409, 40902, "不能覆盖已有的复习历史")
     # Old clients can edit the text without resending the schedule or history.
     expected = {**old, "history": []}
-    at_limit = now_ms() + 300000
+    server_time = now_ms()
+    at_limit = server_time + 300000
     additions = []
     for event in history[len(past) :]:
         if old.get("reviewPolicy") and event.get("cycle") != old["reviewPolicy"]["cycle"]:
@@ -196,6 +199,10 @@ def validate_progress(record, old):
             or type(event.get("remembered")) is not bool
         ):
             raise ApiError(400, 40004, "复习时间或回答无效")
+        # 保留设备小幅时差容忍，但不能凭未来时间提前结算尚未到期的轮次。
+        due = due_ms(expected)
+        if due is not None and due > server_time:
+            raise ApiError(409, 40902, "该轮次在服务端尚未到期，请稍后核对")
         expected = advance(expected, event["remembered"], at)
         additions.append(expected["history"][0])
         expected["history"] = []

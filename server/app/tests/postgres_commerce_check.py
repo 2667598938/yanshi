@@ -601,3 +601,21 @@ def test_offline_weekly_all_occupied_slots_are_reported(postgres_client, monkeyp
     from app.tests import test_weekly_plan as cases
 
     cases.test_offline_weekly_all_occupied_slots_are_reported(postgres_client, monkeypatch)
+
+
+def test_due_aid_survives_refresh_and_free_practice(postgres_client, monkeypatch):
+    from app.tests import test_cloze_review as cases
+
+    cases.test_due_aid_survives_refresh_and_free_practice(postgres_client, monkeypatch)
+
+
+def test_due_aid_is_scoped_monotone_and_idempotent(postgres_client, monkeypatch):
+    from app.tests import test_cloze_review as cases
+
+    cases.test_due_aid_is_scoped_monotone_and_idempotent(postgres_client, monkeypatch)
+
+
+def test_offline_edit_cannot_rewrite_history_or_settle_future(postgres_client, monkeypatch):
+    from app.tests import test_review_schedule as cases
+
+    cases.test_offline_edit_cannot_rewrite_history_or_settle_future(postgres_client, monkeypatch)

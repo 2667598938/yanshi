@@ -37,7 +37,14 @@ it('逐项提示与跳过分记，未选择自评不能提交，重复点击只�
   expect(view.text()).not.toContain('第一空参考')
   await click('提交到期复习')
   expect(http.post).not.toHaveBeenCalled()
+  http.post.mockResolvedValueOnce({
+    occurrence: viewState.schedule.occurrence,
+    aids: { one: 'hint' },
+  })
   await click('字数提示')
+  await flushPromises()
+  expect(http.post.mock.calls[0][1].aid).toBe('hint')
+  http.post.mockClear()
   const fields = view.findAll('fieldset')
   await fields[0].get('textarea').setValue('自己的答案')
   await fields[0].get('select').setValue('remembered')
@@ -78,4 +85,38 @@ it('同编号换版或重建时拒绝显示另一版的答题区域', async () =
   await open()
   expect(view.get('[role=alert]').text()).toContain('版本已变化')
   expect(view.find('fieldset').exists()).toBe(false)
+})
+
+it('到期时先记录辅助，未收到确认不揭示答案，回查只提示证据', async () => {
+  await open()
+  http.post.mockRejectedValueOnce(new Error('未确认'))
+  await click('揭示本项')
+  await flushPromises()
+  expect(http.post).toHaveBeenCalledWith('/v3/cloze-cards/99/practice/aid', {
+    version: card.version,
+    created_at: card.created_at,
+    occurrence: viewState.schedule.occurrence,
+    id: 'one',
+    aid: 'revealed',
+  })
+  expect(view.text()).not.toContain('第一空参考')
+  http.get.mockResolvedValueOnce({ ...viewState, occurrence_aids: { one: 'revealed' } })
+  await click('回查记录')
+  await flushPromises()
+  expect(view.text()).toContain('本轮已揭示')
+  expect(view.text()).not.toContain('第一空参考')
+})
+
+it('回查不能把本机旧作答自动绑定到另一台设备推进后的新轮次', async () => {
+  await open()
+  await view.get('textarea').setValue('旧作答')
+  http.get.mockResolvedValueOnce({
+    ...viewState,
+    schedule: { ...viewState.schedule, occurrence: 'cc'.repeat(16) },
+  })
+  await click('回查记录')
+  await flushPromises()
+  expect(view.get('[role=alert]').text()).toContain('轮次已变化')
+  expect(view.get('textarea').element.value).toBe('旧作答')
+  expect(view.text()).not.toContain('提交到期复习')
 })

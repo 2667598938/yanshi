@@ -10,6 +10,20 @@ import { useClockStore } from '../../../shared/stores/clock'
 // 错题本：图片以 Blob 存 IndexedDB；艾宾浩斯 8 节点（5min → 15d）
 const OLD_TO_NEW_STAGE = [3, 4, 5, 6, 7, 7]
 
+function occurrence(row) {
+  const policy = row.reviewPolicy
+  return [
+    row.stage,
+    row.nextReviewAt,
+    row._rev,
+    row.updatedAt,
+    policy?.kind,
+    policy?.version,
+    policy?.cycle,
+    JSON.stringify(policy?.minutes),
+  ]
+}
+
 function scheduleAt(stage, base = Math.floor(clockNow())) {
   return base + REVIEW_INTERVALS[Math.min(stage, REVIEW_INTERVALS.length - 1)] * 60000
 }
@@ -30,7 +44,11 @@ async function loadRows(scope) {
       row.stage = row.mastered
         ? REVIEW_INTERVALS.length
         : OLD_TO_NEW_STAGE[Math.min(Math.max(row.stage || 0, 0), 5)]
-      row.nextReviewAt = row.mastered ? null : Number.isFinite(dueMs) ? dueMs : Math.floor(clockNow())
+      row.nextReviewAt = row.mastered
+        ? null
+        : Number.isFinite(dueMs)
+          ? dueMs
+          : Math.floor(clockNow())
       await mistakes.put(row)
       scope.assertCurrent()
       await enqueueRecord('mistakes', row)
@@ -131,7 +149,7 @@ export const useMistakesStore = defineStore('mistakes', {
       const now = Math.floor(clockNow())
       // Bind confirmation to the occurrence shown, then derive the write and
       // its sync draft from the same durable snapshot, never from a stale tab.
-      const expected = [m.stage, m.nextReviewAt, m._rev, m.updatedAt]
+      const expected = occurrence(m)
       let saved
       let reason = 'missing'
       await scope.db.transaction(
@@ -151,15 +169,15 @@ export const useMistakesStore = defineStore('mistakes', {
             reason = 'completed'
             return
           }
-          if (
-            [saved.stage, saved.nextReviewAt, saved._rev, saved.updatedAt].some(
-              (v, i) => v !== expected[i],
-            )
-          ) {
+          if (occurrence(saved).some((v, i) => v !== expected[i])) {
             reason = 'changed'
             return
           }
-          if (saved.nextReviewAt && saved.nextReviewAt > now) {
+          if (
+            !Number.isSafeInteger(saved.nextReviewAt) ||
+            saved.nextReviewAt <= 0 ||
+            saved.nextReviewAt > now
+          ) {
             reason = 'not_due'
             return
           }
@@ -211,7 +229,9 @@ export const useMistakesStore = defineStore('mistakes', {
     },
     unreviewedCount() {
       const now = Math.floor(clockNow())
-      return this.list.filter((x) => !x.mastered && !x.reviewPaused && x.nextReviewAt && x.nextReviewAt <= now).length
+      return this.list.filter(
+        (x) => !x.mastered && !x.reviewPaused && x.nextReviewAt && x.nextReviewAt <= now,
+      ).length
     },
   },
 })

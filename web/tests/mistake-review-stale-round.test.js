@@ -47,3 +47,21 @@ it('缺失、已完成与未到期分别返回事实，不写复习记录', asyn
   expect(await store.review(row.id)).toEqual({ advanced: false, reason: 'completed' })
   expect((await db.mistakes.get(row.id)).history).toEqual([])
 })
+
+it('未排期的错题不能结算，显示的策略版本和周期须与持久记录一致', async () => {
+  await activateAccount(714)
+  const store = useMistakesStore()
+  const row = await store.add({ content: '策略已切换' })
+  await store.update(row.id, { nextReviewAt: null })
+  expect(await store.review(row.id)).toEqual({ advanced: false, reason: 'not_due' })
+  const reviewPolicy = { kind: 'custom', version: 1, cycle: 2, minutes: [2, 90] }
+  await store.update(row.id, { nextReviewAt: Date.now() - 10000, reviewPolicy })
+  const saved = await db.mistakes.get(row.id)
+  for (const patch of [{ cycle: 1 }, { version: 2 }, { minutes: [2, 60] }]) {
+    const old = { ...saved, reviewPolicy: { ...reviewPolicy, ...patch } }
+    expect(await store.review(row.id, true, old)).toEqual({ advanced: false, reason: 'changed' })
+  }
+  expect((await db.mistakes.get(row.id)).history).toEqual([])
+  expect((await store.review(row.id, true, saved)).advanced).toBe(true)
+  expect((await db.mistakes.get(row.id)).history[0].cycle).toBe(2)
+})
