@@ -2,16 +2,23 @@
 // 多设备同步冲突裁决：40902 时由 sync/engine 把冲突记录挂起到 syncState.pendingConflicts，
 // 本组件弹层让用户选择「保留本机（覆盖云端）」或「采用云端（丢弃本机改动）」，
 // 保证冲突可收敛、不再无限重试。
+import { ref } from 'vue'
 import { syncState, resolveConflict } from '../engine'
 import { askConfirm } from '../../../shared/composables/useConfirm'
 
+const error = ref('')
 async function choose(entry, choice) {
+  error.value = ''
   if (
     entry.invalidSession &&
     !(await askConfirm('确认放弃这条本机无效修改？云端有效版本会保留，若云端没有则删除本机记录。'))
   )
     return
-  resolveConflict(entry.id, choice)
+  try {
+    await resolveConflict(entry.id, choice)
+  } catch (e) {
+    error.value = e.message || '未能保存选择，请稍后重试'
+  }
 }
 </script>
 
@@ -28,7 +35,11 @@ async function choose(entry, choice) {
         {{ c.invalidSession ? '计时校验未通过' : '同步冲突' }} · {{ c.label }}
       </div>
       <p class="cf-desc">
-        <template v-if="c.invalidSession"
+        <template v-if="c.weeklySlot">
+          {{ c.weeklySlot }} 已有同科排期。是否另存本机的「{{ c.localRecord?.title }}」？
+          两种选择都会保留云端原任务。
+        </template>
+        <template v-else-if="c.invalidSession"
           >{{ c.message }}。本机记录已挂起且不计入统计，其他记录仍可同步。</template
         ><template v-else
           >这条{{
@@ -36,7 +47,7 @@ async function choose(entry, choice) {
           }}在另一台设备上被改动过，与本机待同步内容不一致。请选择保留哪一份。</template
         >
       </p>
-      <div class="cf-hint">
+      <div v-if="!c.weeklySlot" class="cf-hint">
         <span class="chip" :class="{ del: !c.localRecord }">
           本机：{{ c.localRecord ? '已修改' : '已删除' }}
         </span>
@@ -77,16 +88,23 @@ async function choose(entry, choice) {
             : '未设置'
         }}
       </p>
+      <p v-if="error" role="alert">{{ error }}</p>
       <div class="cf-actions">
         <button class="cf-btn cloud" @click="choose(c, 'cloud')">
-          {{ c.invalidSession ? '确认后放弃本机无效修改' : '用云端' }}
+          {{
+            c.weeklySlot ? '只留云端原任务' : c.invalidSession ? '确认后放弃本机无效修改' : '用云端'
+          }}
           <small>{{
             c.invalidSession ? '云端有效版本保留；云端无此项则删除本机记录' : '丢弃本机改动'
           }}</small>
         </button>
-        <button v-if="!c.invalidSession" class="cf-btn local" @click="choose(c, 'local')">
-          保留本机
-          <small>覆盖云端</small>
+        <button
+          v-if="!c.invalidSession && (!c.weeklySlot || c.localRecord)"
+          class="cf-btn local"
+          @click="choose(c, 'local')"
+        >
+          {{ c.weeklySlot ? '另存独立任务' : '保留本机' }}
+          <small>{{ c.weeklySlot ? '保留本机排期和内容' : '覆盖云端' }}</small>
         </button>
       </div>
     </div>

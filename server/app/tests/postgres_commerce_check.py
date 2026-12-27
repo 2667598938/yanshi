@@ -577,3 +577,27 @@ def test_other_actor_cannot_balance_wallet_history(postgres_client, monkeypatch)
     from app.tests import test_refund_wallet as cases
 
     cases.test_other_actor_cannot_balance_wallet_history(postgres_client, monkeypatch)
+
+
+def test_offline_weekly_duplicate_is_held_without_overwriting(postgres_client, monkeypatch):
+    from app.tests import test_weekly_plan as cases
+
+    cases.test_offline_weekly_duplicate_is_held_without_overwriting(postgres_client, monkeypatch)
+
+
+def test_offline_weekly_conflict_in_one_batch(postgres_client, monkeypatch):
+    from app.tests import test_weekly_plan as cases
+
+    cases.test_offline_weekly_conflict_in_one_batch(postgres_client, monkeypatch)
+
+
+def test_offline_weekly_moved_to_occupied_day(postgres_client, monkeypatch):
+    from app.tests import test_weekly_plan as cases
+
+    cases.test_offline_weekly_moved_to_occupied_day(postgres_client, monkeypatch)
+
+
+def test_offline_weekly_all_occupied_slots_are_reported(postgres_client, monkeypatch):
+    from app.tests import test_weekly_plan as cases
+
+    cases.test_offline_weekly_all_occupied_slots_are_reported(postgres_client, monkeypatch)

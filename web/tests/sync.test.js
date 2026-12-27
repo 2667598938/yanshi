@@ -340,3 +340,80 @@ it('40902挂起的任务从outbox移除后仍阻止顺延，重试不擅自覆�
   expect(syncApi.commands).toHaveBeenCalledTimes(1)
   expect((await db.syncMeta.get('conflict:' + task.id)).value.localRecord.title).toBe('保留草稿')
 })
+
+it('同一分科排期冲突后，保留本机时转成独立任务，云端原任务不受影响', async () => {
+  const { resolveConflict } = await import('../src/platform/sync/engine')
+  const item = {
+    id: 'local-week',
+    title: '保留我的改动',
+    weeklyPractice: true,
+    subjectId: 'math',
+    scheduledDay: '2026-12-29',
+    originalScheduledDay: '2026-12-29',
+  }
+  await db.tasks.put(item)
+  await enqueueRecord('tasks', item)
+  syncApi.commands.mockRejectedValueOnce({
+    code: 40902,
+    data: {
+      conflicts: [{ id: item.id, record: null, revision: 0, weekly_slot: item.scheduledDay }],
+    },
+  })
+  await syncNow()
+  const conflict = syncState.pendingConflicts.find((c) => c.id === item.id)
+  expect(conflict?.weeklySlot).toBe(item.scheduledDay)
+  expect((await db.syncMeta.get('conflict:' + item.id)).value.weeklySlot).toBe(item.scheduledDay)
+  await resolveConflict(item.id, 'local')
+  expect((await db.outbox.toArray()).find((i) => i.recordId === item.id).record).toMatchObject({
+    id: item.id,
+    title: item.title,
+    weeklyPractice: false,
+    scheduledDay: item.scheduledDay,
+  })
+  expect((await db.tasks.get(item.id)).weeklyPractice).toBe(false)
+})
+
+it('刷新后恢复排期冲突，旧标签不能覆盖已生效的保留云端选择', async () => {
+  const { resolveConflict } = await import('../src/platform/sync/engine')
+  const item = { id: 'held-week', title: '原本的计划', weeklyPractice: true }
+  await db.tasks.put(item)
+  const key = 'conflict:' + item.id
+  const value = { id: item.id, type: 'task', weeklySlot: '2026-12-29', localRecord: item }
+  await db.syncMeta.put({ key, value })
+  await initSyncForUser()
+  expect(syncState.pendingConflicts.find((c) => c.id === item.id)?.weeklySlot).toBe('2026-12-29')
+  await db.syncMeta.delete(key)
+  await expect(resolveConflict(item.id, 'local')).rejects.toThrow('计划冲突已变化')
+  expect(await db.outbox.count()).toBe(0)
+  await db.syncMeta.put({ key, value })
+  await resolveConflict(item.id, 'cloud')
+  expect(await db.tasks.get(item.id)).toBeUndefined()
+  expect(await db.syncMeta.get(key)).toBeUndefined()
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('同批多个离线排期冲突均需立即挂起，不等待下个同步周期', async () => {
+  const values = ['first-held', 'second-held'].map((id) => ({
+    id,
+    title: id,
+    weeklyPractice: true,
+  }))
+  for (const item of values) {
+    await db.tasks.put(item)
+    await enqueueRecord('tasks', item)
+  }
+  syncApi.commands.mockRejectedValueOnce({
+    code: 40902,
+    data: {
+      conflicts: values.map(({ id }) => ({
+        id,
+        record: null,
+        revision: 0,
+        weekly_slot: '2026-12-29',
+      })),
+    },
+  })
+  await syncNow()
+  expect(syncState.pendingConflicts.map((c) => c.id)).toEqual(values.map((v) => v.id))
+  expect(await db.outbox.count()).toBe(0)
+})

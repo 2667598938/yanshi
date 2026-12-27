@@ -309,6 +309,7 @@ def execute_commands(
             lease = db.get(TimerLease, user_id)
             changed = []
             tombstones = {}
+            weekly_creations = {}
             for change in changes:
                 record_id = change["id"]
                 record = change["record"]
@@ -434,6 +435,10 @@ def execute_commands(
                         )
                         if original_day:
                             record["originalScheduledDay"] = original_day
+                        if old is None and build_changes is None and record.get("weeklyPractice"):
+                            weekly_creations[record_id] = record
+                        if old_record.get("weeklyPractice"):
+                            record["weeklyPractice"] = True
                     body_text = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
                     if len(body_text.encode("utf-8")) > MAX_RECORD_BYTES:
                         raise ApiError(413, 41301, "单条学习记录过大，请把图片改为附件上传")
@@ -507,6 +512,19 @@ def execute_commands(
                         record_type=record.get("type") if record else previous_type,
                     )
                 )
+
+            if weekly_creations:
+                from app.modules.study.services.weekly import conflicting_slots
+
+                db.flush()
+                collisions = conflicting_slots(db, user_id, weekly_creations)
+                if collisions:
+                    raise ApiError(
+                        409,
+                        40902,
+                        "当天已有同科排期，请核对离线周计划",
+                        data={"conflicts": collisions},
+                    )
 
             if any(
                 (c["record"] and c["record"].get("type") == "session")

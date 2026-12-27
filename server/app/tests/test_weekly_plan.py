@@ -313,3 +313,92 @@ def test_subject_mismatch_does_not_reduce_reservation(client, monkeypatch):
     assert data["spent"] == 10
     assert data["days"][0]["reserved"] == 20
     assert data["days"][0]["free"] == 30
+
+
+def test_offline_weekly_duplicate_is_held_without_overwriting(client, monkeypatch):
+    from app.tests.test_sync import op_id, send, task
+
+    h = setup(client, monkeypatch)
+    item = dict(
+        task("first"),
+        subjectId="math",
+        weeklyPractice=True,
+        scheduledDay=TODAY,
+        originalScheduledDay=TODAY,
+    )
+
+    def create(*items):
+        return send(
+            client, h, op_id(), [{"id": t["id"], "expectedRevision": 0, "record": t} for t in items]
+        )
+
+    moved = dict(item, scheduledDay="2026-11-21")
+    assert create(moved).is_success
+    duplicate = dict(item, id="second", title="离线计划")
+    res = create(task("unrelated"), duplicate)
+    assert res.status_code == 409
+    assert res.json()["code"] == 40902
+    (conflict,) = res.json()["data"]["conflicts"]
+    assert conflict["weekly_slot"] == TODAY
+    assert conflict["id"] == "second" and conflict["record"] is None and conflict["revision"] == 0
+    assert [t["id"] for t in records(client, h)] == ["first"]
+    assert create(dict(duplicate, weeklyPractice=False)).is_success
+    assert len(records(client, h)) == 2
+
+
+def test_offline_weekly_conflict_in_one_batch(client, monkeypatch):
+    from app.tests.test_sync import op_id, send, task
+
+    h = setup(client, monkeypatch)
+    changes = [
+        {
+            "id": key,
+            "expectedRevision": 0,
+            "record": dict(
+                task(key),
+                weeklyPractice=True,
+                subjectId="english",
+                scheduledDay=TODAY,
+                originalScheduledDay=TODAY,
+            ),
+        }
+        for key in ("one", "two")
+    ]
+    assert send(client, h, op_id(), changes).status_code == 409
+    assert not records(client, h)
+
+
+def test_offline_weekly_moved_to_occupied_day(client, monkeypatch):
+    from app.tests.test_sync import op_id, send, task
+
+    h = setup(client, monkeypatch)
+    day = "2026-11-21"
+    cloud = dict(task("cloud"), scheduledDay=day)
+    moved = dict(task("moved"), weeklyPractice=True, scheduledDay=day, originalScheduledDay=TODAY)
+    for entry, expected in ((cloud, 200), (moved, 409)):
+        result = send(
+            client, h, op_id(), [{"id": entry["id"], "expectedRevision": 0, "record": entry}]
+        )
+        assert result.status_code == expected
+    assert result.json()["data"]["conflicts"][0]["weekly_slot"] == day
+    assert [item["id"] for item in records(client, h)] == ["cloud"]
+
+
+def test_offline_weekly_all_occupied_slots_are_reported(client, monkeypatch):
+    from app.tests.test_sync import op_id, send, task
+
+    h = setup(client, monkeypatch)
+
+    def save(prefix):
+        changes = []
+        for i, day in enumerate((TODAY, "2026-11-21")):
+            entry = dict(task(prefix + str(i)), weeklyPractice=True, scheduledDay=day)
+            changes.append({"id": entry["id"], "expectedRevision": 0, "record": entry})
+        return send(client, h, op_id(), changes)
+
+    assert save("cloud").is_success
+    result = save("offline")
+    assert result.status_code == 409
+    conflicts = result.json()["data"]["conflicts"]
+    assert [item["id"] for item in conflicts] == ["offline0", "offline1"]
+    assert sorted(item["id"] for item in records(client, h)) == ["cloud0", "cloud1"]

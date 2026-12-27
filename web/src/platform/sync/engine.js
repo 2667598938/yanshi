@@ -169,6 +169,8 @@ async function holdConflict(conflict, items) {
     id,
     type: local.type,
     invalidSession: !!conflict.invalid_session,
+    weeklySlot:
+      local.type === 'task' && !serverRevision && !serverRecord ? conflict.weekly_slot : undefined,
     message: conflict.message || '',
     label: TYPE_LABEL[local.type] || '学习记录',
     localRecord: local.record, // 本地待发内容；null 表示本地删除（墓碑）
@@ -199,7 +201,23 @@ export async function resolveConflict(id, choice) {
     db.outbox,
     db.syncMeta,
     async () => {
-      if (choice === 'local') {
+      if (c.weeklySlot) {
+        // 同科排期占用者有自己的记录 ID，不覆盖它。另一标签可能已经完成裁决。
+        const saved = (await scope.db.syncMeta.get('conflict:' + id))?.value
+        if (
+          !saved ||
+          saved.weeklySlot !== c.weeklySlot ||
+          JSON.stringify(saved.localRecord) !== JSON.stringify(c.localRecord)
+        )
+          throw new Error('计划冲突已变化，请刷新后重新核对')
+        if (choice === 'local' && c.localRecord) {
+          const record = { ...c.localRecord, weeklyPractice: false }
+          await scope.db.tasks.update(id, { weeklyPractice: false })
+          await upsertOutbox(id, 'task', 0, record, true)
+        } else {
+          await scope.db.tasks.delete(id)
+        }
+      } else if (choice === 'local') {
         await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
         if (c.localRecord) {
           await upsertOutbox(c.id, c.type, c.serverRevision, c.localRecord, true)
@@ -310,10 +328,14 @@ async function pushOutbox() {
     return true
   } catch (e) {
     if (e.code === 40902) {
-      // 服务端在首个冲突处整批回滚、只回该条冲突；挂起它交用户裁决，其余下一轮再推
-      const conflict = e?.data?.conflicts?.[0]
-      if (conflict) await holdConflict(conflict, batch.items)
-      else console.warn('同步冲突缺少明细，稍后重试')
+      // 服务端整批回滚，离线周计划可能同时占用多个日期。
+      const conflicts = e?.data?.conflicts
+      if (Array.isArray(conflicts) && conflicts.length) {
+        for (const conflict of conflicts) {
+          if (batch.items.some((it) => it.recordId === conflict.id))
+            await holdConflict(conflict, batch.items)
+        }
+      } else console.warn('同步冲突缺少明细，稍后重试')
       await db.syncMeta.delete('pendingLearningCommand')
     } else if (e.code === 42201 && e.data?.record_id) {
       const id = e.data.record_id

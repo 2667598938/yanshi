@@ -245,3 +245,33 @@ def confirm(db, user, body):
 
     command = {"operationId": "week:" + body.operation_id, "weekly": body.model_dump()}
     return execute_commands(db, user.id, command, build_changes=selected_changes)
+
+
+def conflicting_slots(db, uid, created):
+    """锁内按账号合读一次。既有周任务移到别日后仍占用原排期。"""
+    occupied = set()
+    for rid, body in db.execute(
+        select(LearningRecord.id, LearningRecord.body).where(
+            LearningRecord.user_id == uid,
+            LearningRecord.deleted == 0,
+            record_type(db) == "task",
+        )
+    ):
+        if rid in created:
+            continue
+        task = json.loads(body)
+        subject = task.get("subjectId")
+        occupied.add((task_day(task), subject))
+        if task.get("weeklyPractice"):
+            occupied.add((task.get("originalScheduledDay"), subject))
+    conflicts = []
+    for rid, task in created.items():
+        subject = task.get("subjectId")
+        dates = (task.get("originalScheduledDay"), task_day(task))
+        for day in dates:
+            if day and (day, subject) in occupied:
+                conflicts.append({"id": rid, "record": None, "revision": 0, "weekly_slot": day})
+                break
+        else:
+            occupied.update((day, subject) for day in dates if day)
+    return conflicts
