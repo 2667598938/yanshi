@@ -16,9 +16,9 @@
         "authorization_id": "AUTH-OWNER-PR244-FULL",
         "code_base_ref": "4fbed552df086b4652442a9057bb7e6bd539ef80",
         "scope": "单执行者全项目增量研发，web/ 已解冻。允许前后端、迁移、联调、测试和发布准备。不得合并、部署或操作真实渠道。",
-        "next_action": "先回读 #244 候选及 Actions。重现跨房位置、旧标签与撤权并发和续期跨标签丢包和旧客户端无键重发，再核主站会话、附件、支付对账、恢复与 L1–L8。",
+        "next_action": "回读 #244 最新 CI，复验跨标签异键丢包、旧端与撤权并发，再核身份管理、交易、恢复与 L1–L8。",
         "audit_status": "pending",
-        "candidate_sha": "dd540181d7a46498635083b759b33b4245077e3e",
+        "candidate_sha": "c6513355d740be158199c4f87c083a7ac452fc43",
         "evidence": "docs/development/backend-readiness.md",
         "implementation_refs": [
           "f5ca520101f20c7313816157abfd384b8d87eb24",
@@ -30,7 +30,9 @@
           "ab18547db05aeab26ac0c6db9c1d2ab3fe61e950",
           "3355bda5cce078a08cd85aa670a91c7590298664",
           "d3ecc19b7b09291b874c41f48a5aa1a2cca7d58d",
-          "dd540181d7a46498635083b759b33b4245077e3e"
+          "dd540181d7a46498635083b759b33b4245077e3e",
+          "ad7b8710ed2a8bbfb2f9675e1b6663573282bd88",
+          "c6513355d740be158199c4f87c083a7ac452fc43"
         ],
         "previous_candidate": "b33f3b419f5d263e8d1eabb6d258478b8df0c708"
       },
