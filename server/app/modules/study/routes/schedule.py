@@ -228,3 +228,20 @@ def edit_series(
     series_id: str, body: recurring.ApplyEdit, user=Depends(get_current_user), db=Depends(get_db)
 ):
     return ok(recurring.apply_edit(db, user.id, series_id, body))
+
+
+@router.post("/task-series/{series_id}/roll/preview")
+def preview_window(
+    series_id: str, body: recurring.Window, user=Depends(get_current_user), db=Depends(get_db)
+):
+    return ok(recurring.plan_window(db, user.id, series_id, body.count))
+
+
+@router.post("/task-series/{series_id}/roll")
+def roll_window(
+    series_id: str,
+    body: recurring.ConfirmWindow,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    return ok(recurring.roll(db, user.id, series_id, body))

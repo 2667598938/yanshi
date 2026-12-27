@@ -496,8 +496,10 @@ async function remove(id) {
             <option value="single">仅本次</option>
             <option value="following">本次及此后</option>
             <option value="all_unstarted">全部未开始任务</option>
+            <option value="roll">续排下一批</option>
           </select>
         </label>
+        <template v-if="editScope !== 'roll'">
         <div class="f-label">任务标题</div>
         <input
           ref="titleInput"
@@ -572,6 +574,7 @@ async function remove(id) {
           <input v-model="confirmedLateSchedule" type="checkbox" />
           排期晚于截止日，仍按所选日期排期
         </label>
+        </template>
         <TaskSeries
           v-if="repeating && !guest && !editingId"
           :initial-day="fScheduledDay"
@@ -587,7 +590,7 @@ async function remove(id) {
         />
         <TaskSeriesEdit
           v-else-if="editingRange && !guest"
-          :key="original.id"
+          :key="original.id + editScope"
           :anchor="original"
           :scope="editScope"
           :task="{ title: fTitle, subjectId: fSubject, phase: fPhase, acceptCriteria: fCriteria, estimatedMin: fEstimated }"

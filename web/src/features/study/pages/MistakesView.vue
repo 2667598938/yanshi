@@ -12,6 +12,7 @@ import {
   RefreshCw,
   BookOpenCheck,
 } from 'lucide-vue-next'
+import DueQueue from '../components/DueQueue.vue'
 import BlobImage from '../../../shared/ui/BlobImage.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
 import { useMistakesStore } from '../stores/mistakes'
@@ -324,6 +325,8 @@ function resetFilters() {
         </div>
         <button v-if="dueList.length" class="btn btn-primary review-begin" @click="open(dueList[0])">开始复习</button>
       </div>
+
+      <DueQueue :reviewing="!!detail" @open="open" />
 
       <!-- 科目筛选 -->
       <div class="filter-row">

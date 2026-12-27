@@ -60,7 +60,11 @@ def main():
                 "sessionStorage.setItem('yanshi:brand-opening:v2','seen')"
             )
             page.goto("/mistakes")
-            page.locator(".mk-card").filter(has_text="定积分换元").click()
+            if width == 390:
+                page.get_by_role("button", name="一起复习错题和背诵卡").click()
+                page.locator(".queue-row").filter(has_text="定积分换元").click()
+            else:
+                page.locator(".mk-card").filter(has_text="定积分换元").click()
             return page
 
         def action(page, name):

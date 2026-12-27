@@ -79,13 +79,19 @@ def main():
         with patch.object(
             repetition, "now_ms", return_value=repetition.now_ms() + 360000
         ):
-            p.reload()
-            click("逐项作答")
+            p.goto("/mistakes")
+            click("一起复习错题和背诵卡")
+            row = p.locator(".queue-row").filter(has_text="背诵卡")
+            expect(row).to_have_count(1)
+            assert "甲" not in row.inner_text()
+            row.click()
             expect(box.get_by_role("button", name="提交到期复习")).to_be_visible()
             answer()
             click("提交到期复习")
             expect(box).to_contain_text("已推进一轮")
-            p.reload()
+            click("返回并刷新到期列表")
+            expect(p.locator(".queue-summary")).to_contain_text("当前没有到期")
+            p.goto("/cloze")
             click("逐项作答")
             expect(box).to_contain_text("上次到期复习 · 未用辅助且自评记得 2 / 2 项")
             expect(box.get_by_role("button", name="提交到期复习")).to_have_count(0)

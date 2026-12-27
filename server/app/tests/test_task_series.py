@@ -107,3 +107,62 @@ def test_confirm_repeat_concurrently_and_reschedule_one(client):
     assert current["recurringSeries"] == {**first["recurringSeries"], "exception": True}
     assert update(first, moved).status_code == 409
     assert update(third, third, 2).status_code == 409
+
+
+def test_roll_series_retains_calendar_and_stable_members(client):
+    from app.tests.test_room_grants import pair
+
+    admin, other, _ = pair(client)
+    key = op_id()
+    base = URL + "/" + key
+    rule = RULE | {"frequency": "monthly"}
+    body = {
+        "series_id": key,
+        "confirmed": True,
+        "rule": rule,
+        "dates": ["2028-01-31", "2028-03-31", "2028-05-31"],
+        "task": {"title": "月末复盘", "estimatedMin": 20},
+    }
+    original = client.post(URL, headers=admin, json=body).json()["data"]
+    anchor = original["task_ids"][0]
+    ask = {"count": 2}
+    preview = base + "/roll/preview"
+    response = client.post(preview, headers=admin, json=ask)
+    assert response.is_success, response.text
+    plan = response.json()["data"]
+    assert plan["dates"] == ["2028-07-31", "2028-08-31"]
+    assert plan["task"]["title"] == "月末复盘"
+    assert client.post(preview, headers=other, json=ask).status_code == 404
+    assert client.post(preview, headers=admin, json={"count": 31}).status_code == 400
+    payload = ask | {"confirmed": True, "snapshot": plan["snapshot"], "operation_id": op_id()}
+
+    def roll(arg):
+        return client.post(base + "/roll", headers=admin, json=arg)
+
+    assert roll(payload | {"count": 1}).status_code == 409
+    with ThreadPoolExecutor(2) as workers:
+        results = list(workers.map(roll, [payload, payload]))
+    assert results[0].is_success and results[0].json() == results[1].json()
+    assert roll(payload | {"operation_id": op_id()}).status_code == 409
+    ids = results[0].json()["data"]["task_ids"]
+    assert ids == ["task_occ_" + key + "_" + d for d in plan["dates"]]
+    assert client.get(base, headers=admin).json()["data"] == original
+    edit = {
+        "scope": "following",
+        "anchor": anchor,
+        "anchor_revision": 1,
+        "task": {"title": "新标题"},
+    }
+    changes = client.post(base + "/edit/preview", headers=admin, json=edit).json()["data"][
+        "changes"
+    ]
+    assert [c["id"] for c in changes] == original["task_ids"] + ids
+    assert send(
+        client, admin, op_id(), [{"id": ids[-1], "record": None, "expectedRevision": 1}]
+    ).is_success
+    assert roll(payload).json() == results[0].json()
+    next_plan = client.post(preview, headers=admin, json=ask).json()["data"]
+    assert next_plan["dates"] == ["2028-10-31", "2028-12-31"]
+    with client.app.state.session_factory() as db:
+        assert db.get(LearningRecord, (1, ids[-1])).deleted
+        assert db.get(LearningRecord, (1, anchor)).revision == 1

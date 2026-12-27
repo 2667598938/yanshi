@@ -404,3 +404,15 @@ def test_misbound_refund(postgres_client):
     from app.tests import test_refund_period as checks
 
     checks.test_order_detail_hides_misbound_refund(postgres_client)
+
+
+def test_rolling_series(postgres_client):
+    from app.tests.test_task_series import test_roll_series_retains_calendar_and_stable_members
+
+    test_roll_series_retains_calendar_and_stable_members(postgres_client)
+
+
+def test_mixed_due_queue(postgres_client, monkeypatch):
+    from app.tests.test_due_queue import test_mixed_due_queue_is_scoped_current_and_stable
+
+    test_mixed_due_queue_is_scoped_current_and_stable(postgres_client, monkeypatch)

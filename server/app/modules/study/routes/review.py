@@ -251,10 +251,16 @@ def due_mistakes(
     db=Depends(get_db),
 ):
     now = repetition.now_ms()
+    due = _due_mistakes(db, user.id, now)
+    due.sort(key=lambda item: (item["due_at"], item["id"]))
+    return ok({"server_time": now, "total": len(due), "items": due[:limit]})
+
+
+def _due_mistakes(db, user_id, now):
     due = []
     for row in db.scalars(
         select(LearningRecord).where(
-            LearningRecord.user_id == user.id,
+            LearningRecord.user_id == user_id,
             LearningRecord.deleted == 0,
             record_type(db) == "mistake",
         )
@@ -273,8 +279,20 @@ def due_mistakes(
                     "question": str(value.get("content") or "")[:500],
                 }
             )
-    due.sort(key=lambda item: (item["due_at"], item["id"]))
-    return ok({"server_time": now, "total": len(due), "items": due[:limit]})
+    return due
+
+
+@router.get("/reviews/due")
+def due_reviews(
+    limit: int = Query(30, ge=1, le=100),
+    after: str | None = Query(None, max_length=4096),
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    from app.modules.study.services.due_queue import page
+
+    now = repetition.now_ms()
+    return ok(page(db, user.id, now, _due_mistakes(db, user.id, now), limit, after))
 
 
 @router.post("/mistakes/review")

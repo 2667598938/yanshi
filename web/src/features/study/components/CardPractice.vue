@@ -59,6 +59,10 @@ async function load() {
       error.value = '卡片版本已变化，请刷新列表后再练习。'
       return
     }
+    if (props.card.occurrence && !state.value && value.schedule?.occurrence !== props.card.occurrence) {
+      error.value = '复习轮次已变化，请刷新到期列表。'
+      return
+    }
     state.value = value
     if (pending.value?.command_id && value.last?.command_id === pending.value.command_id) {
       pending.value = null

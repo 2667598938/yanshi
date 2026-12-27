@@ -91,9 +91,17 @@ def main():
         expect(
             third.locator(".task-row").filter(has_text="全部未开始统一调整")
         ).to_have_count(3)
+        third.get_by_role("button", name="编辑任务：全部未开始统一调整").first.click()
+        third.get_by_label("编辑范围").select_option("roll")
+        third.get_by_label("续排次数").fill("2")
+        third.get_by_role("button", name="预览续排").click()
+        expect(third.locator(".range .preview")).to_contain_text("2028-06-06")
+        third.get_by_role("button", name="确认续排 2 项").click()
+        expect(third.locator(".task-row").filter(has_text="全部未开始统一调整")).to_have_count(5)
+        assert third.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert len(calls) == 1
         print(
-            "390 月末跳过无效日期，回执丢失后查单，1366 只改后两项，390 按版本 3 调整全部未开始"
+            "390 月末跳过无效日期，回执丢失后查单，1366 只改后两项，390 按版本 3 调整全部未开始并续排两项"
         )
         browser.close()
 
