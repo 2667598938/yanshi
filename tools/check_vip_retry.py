@@ -40,7 +40,7 @@ def main():
                 assert response.ok
                 if len(keys) == 1:
                     return route.abort("connectionreset")
-                assert response.json()["data"]["replayed"] is True
+                fixture["replay"] = response.json()["data"].get("replayed")
                 return route.fulfill(response=response)
             return route.continue_()
 
@@ -61,9 +61,22 @@ def main():
             page.get_by_placeholder("如：研友续期一个月").fill("仅用于隔离回归")
             button("确认调整").click()
             expect(page.get_by_text("未确认处理结果", exact=False)).to_be_visible()
+            assert "仅用于隔离回归" not in page.evaluate(
+                "JSON.stringify(sessionStorage)"
+            )
+            page.reload()
+            button("成员").click()
+            member.locator('[title="会员调整"]').click()
+            expect(page.get_by_text("上次操作尚未确认", exact=False)).to_be_visible()
+            button("续期").click()
+            page.get_by_placeholder("如：研友续期一个月").fill("仅用于隔离回归")
             button("确认调整").click()
             expect(page.locator(".sheet-title")).to_have_count(0)
             assert len(keys) == 2 and keys[0] == keys[1]
+            assert fixture["replay"] is True
+            assert not page.evaluate(
+                "Object.keys(sessionStorage).some(k => k.startsWith('yanshi:vip-adjust:'))"
+            )
             page.reload()
             button("成员").click()
             expect(member.locator(".tag-vip")).to_be_visible()

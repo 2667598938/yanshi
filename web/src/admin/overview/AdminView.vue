@@ -97,13 +97,47 @@ const resetTarget = ref(null)
 const newPwd = ref('')
 const vipTarget = ref(null)
 const vipBusy = ref(false)
-// An ambiguous response can be retried after closing and reopening this sheet.
-// Do not persist administrator notes in browser storage.
+// A single unresolved adjustment per operator and member in this tab.
+// Store only an opaque key. The server checks the full payload on replay.
 const vipPending = new Map()
-watch(() => auth.user?.id, () => {
-  vipPending.clear()
-  if (sheet.value === 'vip') sheet.value = null
-})
+const vipUncertain = ref(false)
+const vipConflict = ref(false)
+const vipSlot = (target) => `yanshi:vip-adjust:${auth.user?.id}:${target.id}`
+
+function pendingKey(slot) {
+  try {
+    return vipPending.get(slot) || sessionStorage.getItem(slot)
+  } catch {
+    return vipPending.get(slot)
+  }
+}
+
+function clearKey(slot) {
+  vipPending.delete(slot)
+  try {
+    sessionStorage.removeItem(slot)
+  } catch {
+    // Storage may be disabled. Never report a failed adjustment after success.
+  }
+}
+
+async function startSeparateAdjustment() {
+  const form = vipForm.value
+  const slot = vipSlot(vipTarget.value)
+  if (!(await askConfirm('请先核对会员状态与操作记录。确认上次调整已处理，并另行发起新调整？'))) return
+  if (vipBusy.value || sheet.value !== 'vip' || vipForm.value !== form) return
+  clearKey(slot)
+  vipUncertain.value = vipConflict.value = false
+  vipForm.value.note = ''
+}
+
+watch(
+  () => auth.user?.id,
+  () => {
+    vipPending.clear()
+    if (sheet.value === 'vip') sheet.value = null
+  },
+)
 const vipForm = ref({ action: 'grant', days: 30, until: '', note: '' })
 const reviewTarget = ref(null)
 const reviewNote = ref('')
@@ -211,6 +245,8 @@ function switchTab(next) {
 }
 
 function openVip(m) {
+  vipUncertain.value = !!pendingKey(vipSlot(m))
+  vipConflict.value = false
   vipTarget.value = m
   vipForm.value = { action: 'grant', days: 30, until: '', note: '' }
   sheet.value = 'vip'
@@ -227,23 +263,33 @@ async function submitVip() {
     payload.vip_until = new Date(`${f.until}T23:59:59+08:00`).toISOString()
   }
   const target = vipTarget.value
-  const signature = JSON.stringify([auth.user?.id, target.id, payload])
+  const slot = vipSlot(target)
   const current = () => sheet.value === 'vip' && vipForm.value === f
   vipBusy.value = true
   try {
-    if (!vipPending.has(signature)) {
+    let key = pendingKey(slot)
+    if (!key) {
       const bytes = crypto.getRandomValues(new Uint8Array(16))
-      vipPending.set(signature, Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(''))
+      key = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+      vipPending.set(slot, key)
+      try {
+        sessionStorage.setItem(slot, key)
+      } catch {
+        toast('无法保存重试标识。请勿刷新，结果不明时先核对操作记录。')
+      }
     }
-    const row = await adminApi.updateMember(target.id, payload, vipPending.get(signature))
-    vipPending.delete(signature)
+    const row = await adminApi.updateMember(target.id, payload, key)
+    clearKey(slot)
     if (!current()) return
     Object.assign(target, row)
     if (overview.value) overview.value.vip_count = members.value.filter((x) => x.is_vip).length
     sheet.value = null
     toast(row.replayed ? '该调整已处理，已读取当前会员状态' : `${row.nickname} ${payload.vip_action === 'revoke' ? '已降级' : '会员已更新'}`)
   } catch (e) {
-    if (current()) toast(e.status && e.status < 500 ? e.message : '未确认处理结果。请原样重试，或先核对会员记录。')
+    if (!current()) return
+    vipConflict.value = e.status === 409
+    if (vipConflict.value || !e.status || e.status >= 500) vipUncertain.value = true
+    toast(e.status && e.status < 500 ? e.message : '未确认处理结果。请原样重试，或先核对会员记录。')
   } finally {
     vipBusy.value = false
   }
@@ -827,35 +873,44 @@ function openReset(m) {
                   : '未开通'
             }}
           </div>
+          <p v-if="vipUncertain" role="status">
+            上次操作尚未确认。按原内容重试会核对该操作，请勿在其他页面重复发放。
+          </p>
+          <button
+            v-if="vipConflict"
+            class="btn btn-outline btn-block"
+            :disabled="vipBusy"
+            @click="startSeparateAdjustment"
+          >已核对，开始新调整</button>
           <fieldset :disabled="vipBusy" class="vip-adjustment">
-          <div class="seg" style="margin-bottom: 12px">
-            <button :class="{ on: vipForm.action === 'grant' }" @click="vipForm.action = 'grant'">
-              开通
-            </button>
-            <button :class="{ on: vipForm.action === 'renew' }" @click="vipForm.action = 'renew'">
-              续期
-            </button>
-            <button :class="{ on: vipForm.action === 'revoke' }" @click="vipForm.action = 'revoke'">
-              降级
-            </button>
-            <button
-              :class="{ on: vipForm.action === 'set_expiry' }"
-              @click="vipForm.action = 'set_expiry'"
-            >
-              指定到期
-            </button>
-          </div>
-          <label v-if="['grant', 'renew'].includes(vipForm.action)" class="sf">
-            <span>会员天数</span>
-            <input v-model="vipForm.days" type="number" min="1" max="3650" placeholder="30" />
-          </label>
-          <label v-if="vipForm.action === 'set_expiry'" class="sf"
-            ><span>到期日期（当天23:59）</span><input v-model="vipForm.until" type="date"
-          /></label>
-          <label class="sf">
-            <span>操作备注（必填 ≥5 字）</span>
-            <input v-model="vipForm.note" maxlength="300" placeholder="如：研友续期一个月" />
-          </label>
+            <div class="seg" style="margin-bottom: 12px">
+              <button :class="{ on: vipForm.action === 'grant' }" @click="vipForm.action = 'grant'">
+                开通
+              </button>
+              <button :class="{ on: vipForm.action === 'renew' }" @click="vipForm.action = 'renew'">
+                续期
+              </button>
+              <button :class="{ on: vipForm.action === 'revoke' }" @click="vipForm.action = 'revoke'">
+                降级
+              </button>
+              <button
+                :class="{ on: vipForm.action === 'set_expiry' }"
+                @click="vipForm.action = 'set_expiry'"
+              >
+                指定到期
+              </button>
+            </div>
+            <label v-if="['grant', 'renew'].includes(vipForm.action)" class="sf">
+              <span>会员天数</span>
+              <input v-model="vipForm.days" type="number" min="1" max="3650" placeholder="30" />
+            </label>
+            <label v-if="vipForm.action === 'set_expiry'" class="sf"
+              ><span>到期日期（当天23:59）</span><input v-model="vipForm.until" type="date"
+            /></label>
+            <label class="sf">
+              <span>操作备注（必填 ≥5 字）</span>
+              <input v-model="vipForm.note" maxlength="300" placeholder="如：研友续期一个月" />
+            </label>
           </fieldset>
           <button class="btn btn-primary btn-block mt16" :disabled="vipBusy" @click="submitVip">确认调整</button>
           <button :disabled="vipBusy" class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
@@ -1330,7 +1385,6 @@ function openReset(m) {
 </style>
 
 <style scoped>
-.vip-adjustment { border: 0; padding: 0; margin: 0; min-width: 0; }
 .ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
 .ub-studio .ov-grid{gap:10px;}.ub-studio .ov{border:1px solid var(--line);border-radius:13px;background:var(--card,#fff);}.ub-studio .ov-n{font-variant-numeric:tabular-nums;font-weight:650;letter-spacing:-.035em;}.ub-studio .admin-list-tools{gap:8px;flex-wrap:wrap;}.ub-studio :is(.member-row,.invite-row){padding-block:13px;gap:10px;}.ub-studio :is(.member-main,.invite-main){min-width:0;}.ub-studio :is(.member-name,.invite-code){overflow-wrap:anywhere;}.ub-studio .member-actions{flex-wrap:wrap;gap:6px;}.ub-studio .req-card{border:1px solid var(--line);border-radius:13px;}
 </style>
