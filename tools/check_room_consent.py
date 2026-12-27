@@ -121,10 +121,31 @@ def main():
             expect(b.get_by_text("授权后的学习安排")).to_be_visible()
             expect(b.get_by_text("加入前的记录")).to_have_count(0)
             expect(b.get_by_text("预计37分钟")).to_have_count(0)
-            click(a, "撤回全部详情")
-            a.get_by_test_id("confirm-ok").click()
-            expect(a.get_by_text("已撤回本房间的学习详情授权")).to_be_visible()
+            b.evaluate("""() => {
+                window.lateVisible = false
+                new MutationObserver(() => {
+                    if (document.body.innerText.includes('迟到的合成任务')) window.lateVisible = true
+                }).observe(document.body, {subtree:true, childList:true, characterData:true})
+            }""")
+            delayed = []
+
+            def intercept(route):
+                response = route.fetch()
+                if not delayed and "迟到的合成任务" in response.text():
+                    delayed.append(True)
+                    click(a, "撤回全部详情")
+                    a.get_by_test_id("confirm-ok").click()
+                    expect(a.get_by_text("已撤回本房间的学习详情授权")).to_be_visible()
+                route.fulfill(response=response)
+
+            b.route("**/learning/changes?*", intercept)
+            push(
+                fixture["client"], fixture["headers"],
+                [{"id": "late", "type": "task", "title": "迟到的合成任务"}],
+            )
             expect(b.get_by_text("授权后的学习安排")).to_have_count(0, timeout=9000)
+            assert delayed and not b.evaluate("window.lateVisible")
+            print("撤权前生成的迟到增量未进入页面")
             b.reload()
             b.get_by_role("button", name="好友41").click()
             expect(b.get_by_text("授权后的学习安排")).to_have_count(0)

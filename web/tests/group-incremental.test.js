@@ -187,3 +187,44 @@ it('切房后丢弃旧房迟到的增量和后续分页', async () => {
   expect(wrapper.text()).not.toContain('旧房增量')
   expect(wrapper.text()).toContain('原任务')
 })
+
+it('最后一页增量送达前撤权，旧授权的新增记录不进入页面', async () => {
+  groupApi.learning.mockResolvedValueOnce({
+    items: [{ id: 'old', type: 'task', title: '已显示任务' }],
+    cursor: 4, next: null, scope: 'allowed',
+  })
+  groupApi.changes.mockResolvedValueOnce({ items: [], cursor: 4, scope: 'allowed' })
+  await openGroup()
+  let release
+  groupApi.changes.mockImplementationOnce(() => new Promise((resolve) => { release = resolve }))
+  await vi.advanceTimersByTimeAsync(5000)
+  await flushPromises()
+  groupApi.changes.mockResolvedValue({ items: [], cursor: 0, scope: 'revoked' })
+  release({
+    items: [{ id: 'new', record: { id: 'new', type: 'task', title: '迟到的敏感增量' } }],
+    cursor: 5, scope: 'allowed', has_more: false,
+  })
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('迟到的敏感增量')
+  expect(wrapper.text()).not.toContain('已显示任务')
+  expect(groupApi.changes).toHaveBeenLastCalledWith(2, 5, null)
+})
+
+it('复核权限不消费检查期间到达的新游标', async () => {
+  groupApi.learning.mockResolvedValueOnce({ items: [], cursor: 1, scope: 'ok' })
+  const page = (cursor, title) => ({
+    items: [{ id: 'task', record: { id: 'task', type: 'task', title } }],
+    cursor, scope: 'ok', has_more: false,
+  })
+  groupApi.changes
+    .mockResolvedValueOnce(page(2, '第一条'))
+    .mockResolvedValueOnce(page(3, '第二条'))
+    .mockResolvedValueOnce(page(3, '第二条'))
+    .mockResolvedValueOnce({ cursor: 3, scope: 'ok', items: [] })
+  await openGroup()
+  expect(wrapper.text()).toContain('第一条')
+  await vi.advanceTimersByTimeAsync(5000)
+  await flushPromises()
+  expect(groupApi.changes.mock.calls.map((call) => call[1])).toEqual([1, 2, 2, 3])
+  expect(wrapper.text()).toContain('第二条')
+})

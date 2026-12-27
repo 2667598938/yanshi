@@ -82,7 +82,19 @@ async function load() {
         else result.delete(change.id)
       }
       nextCursor = data.cursor
-      if (!data.has_more) break
+      if (!data.has_more) {
+        // A response generated before revocation may arrive after it. Check the
+        // last page before publishing new details. Leave newer changes for the next poll.
+        if (nextScope && data.items.some((change) => change.record)) {
+          const check = await groupApi.changes(member.id, nextCursor, roomId.value)
+          if (!valid(seq, account)) return
+          if (check.reset || check.scope !== nextScope) {
+            clear()
+            return
+          }
+        }
+        break
+      }
     }
     if (valid(seq, account)) {
       records.value = [...result.values()]
