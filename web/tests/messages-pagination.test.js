@@ -85,9 +85,10 @@ it('T194 列表 503 后自动补读，卸载后不再重试', async () => {
   vi.useFakeTimers()
   useLiveEventsStore.mockReturnValue(reactive({ messagesSeq: 0 }))
   const unavailable = Object.assign(new Error('暂时不可用'), { status: 503 })
-  messageApi.list.mockReset().mockRejectedValueOnce(unavailable).mockResolvedValueOnce([
-    { id: 88, title: '已恢复', kind: 'system', is_read: false },
-  ])
+  messageApi.list
+    .mockReset()
+    .mockRejectedValueOnce(unavailable)
+    .mockResolvedValueOnce([{ id: 88, title: '已恢复', kind: 'system', is_read: false }])
   const view = mount(MessagesView)
   try {
     await flushPromises()

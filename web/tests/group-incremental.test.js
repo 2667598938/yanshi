@@ -146,7 +146,9 @@ it('减少动态偏好下文案静态显示', async () => {
 it('另一设备撤回授权后，即使增量为空也清掉旧明细并重新取快照', async () => {
   groupApi.learning.mockResolvedValueOnce({
     items: [{ id: 't', type: 'task', title: '待撤回' }],
-    cursor: 4, next: null, scope: 'first',
+    cursor: 4,
+    next: null,
+    scope: 'first',
   })
   groupApi.changes.mockResolvedValueOnce({ items: [], cursor: 4, has_more: false, scope: 'first' })
   await openGroup()
