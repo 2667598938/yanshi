@@ -104,6 +104,8 @@ def main():
             expect(page.get_by_text("隔离新错因", exact=True)).to_be_visible()
             print("A19 自定义、服务不可达、重进编辑页及选中通过", flush=True)
             calls = []
+            pending = []
+            observed_error = False
 
             def fail_once(route):
                 if urlsplit(route.request.url).path != "/api/v1/messages":
@@ -113,11 +115,18 @@ def main():
                     return route.fulfill(
                         status=503, json={"code": 503, "message": "合成临时故障"}
                     )
+                # 实时事件可能立即补读。先让断言看见失败提示，再放行真实响应。
+                if not observed_error:
+                    pending.append(route)
+                    return
                 return route.continue_()
 
             page.route("**/api/v1/messages?*", fail_once)
             page.goto("/messages")
             expect(button(page, "重新加载消息")).to_be_visible()
+            observed_error = True
+            for waiting in pending:
+                waiting.continue_()
             expect(page.get_by_text("恢复补读验证", exact=True)).to_be_visible(
                 timeout=9500
             )
