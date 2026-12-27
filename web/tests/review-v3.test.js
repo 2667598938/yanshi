@@ -404,3 +404,27 @@ it('录分限制满分，按同一科目和知识点汇总错因', async () => {
   expect(wrapper.text()).toContain('政治 · 剩余价值 × 2')
   expect(wrapper.text()).toContain('73.0%')
 })
+
+it('到期整卡显示和查看版本须先确认，全部揭示只涉及当前筛选的卡片', async () => {
+  const cards = clozeSeed.map((row) => ({ ...row, version: 1 }))
+  await mountView(ClozeView, cards)
+  mocks.http.post.mockRejectedValueOnce(new Error('回执丢失'))
+  await buttonByText('揭示答案').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).not.toContain(cards[0].answer)
+  expect(wrapper.text()).toContain('回执丢失')
+  await wrapper.get('[aria-label="按科目筛选"]').setValue('数学')
+  mocks.http.post.mockResolvedValueOnce({ confirmed: [2] })
+  await buttonByText('全部揭示').trigger('click')
+  await flushPromises()
+  expect(mocks.http.post).toHaveBeenLastCalledWith('/v3/cloze-cards/reveal', {
+    cards: [{ id: 2, version: 1, created_at: cards[1].created_at }],
+  })
+  await wrapper.get('[aria-label="按科目筛选"]').setValue('')
+  expect(wrapper.text()).not.toContain(cards[0].answer)
+  expect(wrapper.text()).toContain(cards[1].answer)
+  mocks.http.post.mockResolvedValueOnce({ confirmed: [2] })
+  await buttonByText('查看版本 · 1').trigger('click')
+  await flushPromises()
+  expect(mocks.http.get).toHaveBeenCalledTimes(1)
+})

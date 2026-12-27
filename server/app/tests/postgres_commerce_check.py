@@ -619,3 +619,9 @@ def test_offline_edit_cannot_rewrite_history_or_settle_future(postgres_client, m
     from app.tests import test_review_schedule as cases
 
     cases.test_offline_edit_cannot_rewrite_history_or_settle_future(postgres_client, monkeypatch)
+
+
+def test_whole_card_reveal_due_version_and_account(postgres_client, monkeypatch):
+    from app.tests import test_cloze_review as cases
+
+    cases.test_whole_card_reveal_due_version_and_account(postgres_client, monkeypatch)

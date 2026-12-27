@@ -120,3 +120,18 @@ it('回查不能把本机旧作答自动绑定到另一台设备推进后的新�
   expect(view.get('textarea').element.value).toBe('旧作答')
   expect(view.text()).not.toContain('提交到期复习')
 })
+
+it('页面在到期前打开，停留至到期后揭示仍以服务端轮次为准', async () => {
+  http.get.mockResolvedValueOnce({ ...structuredClone(viewState), server_time: 990 })
+  await open()
+  http.post.mockResolvedValueOnce({
+    occurrence: viewState.schedule.occurrence,
+    server_time: 1001,
+    aids: { one: 'revealed' },
+  })
+  await click('揭示本项')
+  await flushPromises()
+  expect(http.post).toHaveBeenCalledTimes(1)
+  expect(view.text()).toContain('本轮已揭示')
+  expect(view.text()).toContain('提交到期复习')
+})

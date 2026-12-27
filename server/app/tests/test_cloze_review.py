@@ -183,3 +183,38 @@ def test_due_aid_is_scoped_monotone_and_idempotent(client, monkeypatch):
     assert not result["advanced"] and result["parts"][0]["aid"] == "revealed"
     assert client.get(url, headers=h).json()["data"]["occurrence_aids"] == {}
     assert client.post(url + "/aid", headers=h, json=mark).status_code == 409
+
+
+def test_whole_card_reveal_due_version_and_account(client, monkeypatch):
+    now = 1780000000000
+    monkeypatch.setattr(repetition, "now_ms", lambda: now)
+    h, other, url, stamp, body = setup_card(client)
+    cycle = client.post(
+        url + "/enroll",
+        headers=h,
+        json=stamp | {"confirmed": True, "rule": "all_independent"},
+    ).json()["data"]
+    item = stamp | {"id": int(url.split("/")[-2])}
+
+    def reveal(*items, actor=h):
+        return client.post(BASE + "/reveal", headers=actor, json={"cards": list(items)})
+
+    def evidence():
+        return client.get(url, headers=h).json()["data"]["occurrence_aids"]
+
+    assert reveal(item, actor=other).status_code == 404
+    assert reveal(item).json()["data"] == {"confirmed": [item["id"]]}
+    assert evidence() == {}
+    now = cycle["due_at"]
+    assert reveal(item, item | {"id": item["id"] + 1}).status_code == 404
+    assert reveal(item | {"version": 2}).status_code == 409
+    assert reveal(item | {"created_at": "旧卡"}).status_code == 409
+    assert reveal(item, item).status_code == 400
+    assert evidence() == {}
+    assert reveal(item).is_success and reveal(item).is_success
+    assert evidence() == {p["id"]: "revealed" for p in body["parts"]}
+    result = client.post(
+        url, headers=h, json=body | {"mode": "scheduled", "occurrence": cycle["occurrence"]}
+    ).json()["data"]
+    assert result["independent"] == 0 and not result["advanced"]
+    assert evidence() == {}

@@ -36,22 +36,31 @@ const aidLabels = { none: '未使用辅助', hint: '使用提示', revealed: '�
 const grades = { remembered: '记得', again: '仍需巩固', skipped: '跳过' }
 async function useAid(part, aid) {
   if (locked.value || !current()) return
-  if (due.value) {
-    busy.value = true
-    error.value = ''
-    try {
-      const occurrence = schedule.value.occurrence
-      const result = await http.post(api + '/aid', { ...stamp, occurrence, id: part.id, aid })
-      if (!current()) return
-      if (result.occurrence !== occurrence || !result.aids?.[part.id])
-        throw new Error('未核实本轮辅助记录')
-      state.value.occurrence_aids = result.aids
-    } catch (e) {
-      if (current()) error.value = (e.message || '辅助记录未确认') + '，请回查后重试。'
-      return
-    } finally {
-      busy.value = false
-    }
+  busy.value = true
+  error.value = ''
+  try {
+    const occurrence = schedule.value?.occurrence ?? null
+    const result = await http.post(api + '/aid', {
+      ...stamp,
+      occurrence,
+      id: part.id,
+      aid,
+      ...(!due.value && { if_due: true }),
+    })
+    if (!current()) return
+    if (Number.isSafeInteger(result.server_time)) state.value.server_time = result.server_time
+    if (
+      result.occurrence !== occurrence ||
+      (due.value && !result.aids?.[part.id]) ||
+      (!due.value && !Number.isSafeInteger(result.server_time))
+    )
+      throw new Error('未核实本轮辅助记录')
+    state.value.occurrence_aids = result.aids
+  } catch (e) {
+    if (current()) error.value = (e.message || '辅助记录未确认') + '，请回查后重试。'
+    return
+  } finally {
+    busy.value = false
   }
   if (part.aid !== 'revealed') part.aid = aid
 }

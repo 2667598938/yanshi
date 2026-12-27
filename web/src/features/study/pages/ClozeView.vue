@@ -51,15 +51,17 @@
       <div class="list-head">
         <h2>我的卡片（{{ cards.length }} 张）</h2>
         <div class="list-tools">
-          <select v-model="filterSubject" aria-label="按科目筛选">
+          <select v-model="filterSubject" :disabled="busy" aria-label="按科目筛选">
             <option value="">全部科目</option>
             <option v-for="name in subjectNames" :key="name" :value="name">{{ name }}</option>
           </select>
-          <button class="btn-ghost" :disabled="!cards.length" @click="revealAll">全部揭示</button>
-          <button v-if="revealed.size" class="btn-ghost" @click="hideAll">全部隐藏</button>
+          <button class="btn-ghost" :disabled="busy || !filtered.length" @click="revealAll">全部揭示</button>
+          <button v-if="revealed.size" :disabled="busy" class="btn-ghost" @click="hideAll">全部隐藏</button>
         </div>
       </div>
 
+      <p v-if="revealError" role="alert" class="error">{{ revealError }}</p>
+      <p v-if="filtered.length" class="empty">揭示答案或查看版本会将已到期卡片的所有空位记为辅助回忆。全部揭示只处理当前筛选。</p>
       <div v-if="!loading && filtered.length" class="ub-memory-progress">
         <div><span>当前科目筛选 · 已揭示 {{ filtered.filter(card => revealed.has(card.id)).length }} / {{ filtered.length }} 张</span><small>揭示不等于掌握</small></div>
         <div class="ub-memory-track" role="progressbar" aria-label="当前筛选卡片已揭示比例" :aria-valuenow="filtered.filter(card => revealed.has(card.id)).length" aria-valuemin="0" :aria-valuemax="filtered.length"><i :style="{ width: (filtered.filter(card => revealed.has(card.id)).length / filtered.length * 100) + '%' }"></i></div>
@@ -84,7 +86,7 @@
             >
               {{ practicing === card.id ? '收起自评' : '逐项作答' }}
             </button>
-            <button class="btn-ghost" :aria-expanded="revealed.has(card.id)" @click="toggleReveal(card.id)">
+            <button class="btn-ghost" :disabled="busy" :aria-expanded="revealed.has(card.id)" @click="toggleReveal(card)">
               {{ revealed.has(card.id) ? '隐藏答案' : '揭示答案' }}
             </button>
             <button v-if="card.version" class="btn-ghost" :disabled="busy" @click="showVersion(card)">查看版本 · {{ card.version }}</button>
@@ -100,11 +102,17 @@
 <script setup>
 import CardPractice from '../components/CardPractice.vue'
 import BlankEditor from '../components/BlankEditor.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { localAccountScope } from '../../../platform/db'
 import { http } from '../../../platform/http/client'
 import { useToast } from '../../../shared/composables/useToast'
 import { useSubjectsStore } from '../stores/subjects'
 
+const scope = localAccountScope()
+let live = true
+onBeforeUnmount(() => {
+  live = false
+})
 const { toast } = useToast()
 const subjects = useSubjectsStore()
 const subjectNames = computed(() =>
@@ -182,22 +190,47 @@ async function removeCard(card) {
   }
 }
 
-function showVersion(card) {
-  seen.value.add(card.id)
-  blankEditor.value.load(card)
-}
-function toggleReveal(id) {
-  const next = new Set(revealed.value)
-  if (next.has(id)) next.delete(id)
-  else {
-    next.add(id)
-    seen.value.add(id)
+const revealError = ref('')
+async function expose(rows, viewVersion = false) {
+  if (busy.value || !live || !scope.isCurrent() || !rows.length) return
+  busy.value = true
+  revealError.value = ''
+  try {
+    const stamped = rows.filter((card) => card.version).map(({ id, version, created_at }) => ({
+      id, version, created_at,
+    }))
+    if (stamped.length) {
+      const response = await http.post('/v3/cloze-cards/reveal', { cards: stamped })
+      if (!live || !scope.isCurrent()) return
+      if (
+        response?.confirmed?.length !== stamped.length ||
+        stamped.some(({ id }, index) => response.confirmed[index] !== id) ||
+        rows.some((row) => !cards.value.includes(row))
+      ) throw new Error('卡片已变化或确认不完整')
+    }
+    for (const row of rows) {
+      seen.value.add(row.id)
+      if (!viewVersion) revealed.value.add(row.id)
+    }
+    if (viewVersion) await blankEditor.value.load(rows[0])
+  } catch (e) {
+    if (live && scope.isCurrent()) {
+      revealError.value = (e.message || '未能确认辅助记录') + '，请刷新核对后再试。'
+    }
+  } finally {
+    busy.value = false
   }
-  revealed.value = next
+}
+
+function showVersion(card) {
+  return expose([card], true)
+}
+function toggleReveal(card) {
+  if (revealed.value.has(card.id)) revealed.value.delete(card.id)
+  else return expose([card])
 }
 function revealAll() {
-  revealed.value = new Set(cards.value.map((c) => c.id))
-  seen.value = new Set(revealed.value)
+  return expose(filtered.value.filter((card) => !revealed.value.has(card.id)))
 }
 function hideAll() {
   revealed.value = new Set()

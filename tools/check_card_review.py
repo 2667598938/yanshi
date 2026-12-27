@@ -113,9 +113,24 @@ def main():
             expect(box).to_contain_text("上次到期复习 · 未用辅助且自评记得 1 / 2 项")
             expect(box).not_to_contain_text("已推进一轮")
             assert len(set(commands)) == len(commands) == 3
+        with patch.object(
+            repetition, "now_ms", return_value=repetition.now_ms() + 43 * 60000
+        ):
+            p.reload()
+            click("揭示答案")
+            expect(p.locator(".cloze-meta").first).to_contain_text("甲 / 乙")
+            p.reload()
+            click("逐项作答")
+            expect(box.get_by_text("本轮已揭示", exact=False)).to_have_count(2)
+            assert "甲" not in box.inner_text()
+            answer()
+            click("提交到期复习")
+            expect(box).to_contain_text("上次到期复习 · 未用辅助且自评记得 0 / 2 项")
+            expect(box).not_to_contain_text("已推进一轮")
+            assert len(set(commands)) == len(commands) == 4
         browser.close()
         print(
-            "320×568 逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、刷新后按原辅助记录结算通过。"
+            "320×568 逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、逐空提示与整卡揭示刷新后分别按 1 / 2 和 0 / 2 结算。"
         )
 
 

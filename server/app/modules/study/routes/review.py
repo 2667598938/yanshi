@@ -15,7 +15,7 @@ from app.models.v3 import (
     PaperScore,
 )
 from app.modules.study.routes.study_records import _owned
-from app.modules.study.services import cloze, repetition
+from app.modules.study.services import card_review, cloze, repetition
 from app.modules.study.services.assessment import assessment, mock_minutes
 from app.modules.study.services.records import record_type
 from app.modules.sync.services.sync import execute_commands
@@ -32,6 +32,16 @@ class ClozeInput(BaseModel):
     front: str = Field(min_length=1, max_length=5000)
     answer: str = Field(min_length=1, max_length=500)
     subject: str | None = Field(default=None, max_length=100)
+
+
+@router.post("/cloze-cards/reveal")
+def reveal_cards(
+    body: card_review.Reveal, user=Depends(get_current_user), db=Depends(get_db)
+):
+    with account_write(db, user.id):
+        result = card_review.reveal_cards(db, user.id, body)
+        db.commit()
+        return ok(result)
 
 
 @router.post("/cloze-cards/blanks")

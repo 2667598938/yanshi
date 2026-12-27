@@ -5,11 +5,11 @@ from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 
 from app.errors import ApiError
 from app.infra.services.transient import digest
-from app.models.v3 import ClozeAttempt, ClozeCycle
+from app.models.v3 import ClozeAttempt, ClozeCard, ClozeCycle, ClozeVersion
 from app.modules.study.services import cloze, repetition
 from app.serializers import iso
 
@@ -33,8 +33,18 @@ class Part(BaseModel):
     aid: Literal["none", "hint", "revealed"]
 
 
+class VisibleCard(Stamp):
+    id: int = Field(ge=1, le=2147483647)
+
+
+class Reveal(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    cards: list[VisibleCard] = Field(min_length=1, max_length=200)
+
+
 class Aid(Stamp):
-    occurrence: str = Field(pattern=r"^[0-9a-f]{32}$")
+    if_due: bool = False
+    occurrence: str | None = Field(pattern=r"^[0-9a-f]{32}$")
     id: str = Field(min_length=1, max_length=32)
     aid: Literal["hint", "revealed"]
 
@@ -133,20 +143,67 @@ def _remember_aid(state, key, aid):
             aids[key] = aid
 
 
+def reveal_cards(db, uid, body):
+    """显示整卡或查看当前版本。锁内核对整个选择，只标记此刻已到期的当前版本。"""
+    ids = [row.id for row in body.cards]
+    if len(set(ids)) != len(ids):
+        raise ApiError(400, 40004, "卡片不能重复")
+    owned = {
+        card.id: card
+        for card in db.scalars(
+            select(ClozeCard).where(ClozeCard.user_id == uid, ClozeCard.id.in_(ids))
+        )
+    }
+    if len(owned) != len(ids):
+        raise ApiError(404, 40401, "未找到本人卡片")
+    versions = cloze.versions(db, owned.values())
+    for stamp in body.cards:
+        if stamp.version != versions.get(stamp.id, 1) or stamp.created_at != iso(
+            owned[stamp.id].created_at
+        ):
+            raise ApiError(409, 40902, "卡片版本已变化，请刷新列表")
+    # 一次合读每张卡的当前周期，避免逐卡查库和误写历史版本。
+    pairs = [(cid, versions.get(cid, 1)) for cid in ids]
+    cycles = db.execute(
+        select(ClozeCycle, ClozeVersion.payload)
+        .join(
+            ClozeVersion,
+            (ClozeVersion.card_id == ClozeCycle.card_id)
+            & (ClozeVersion.version == ClozeCycle.version),
+        )
+        .where(
+            tuple_(ClozeCycle.card_id, ClozeCycle.version).in_(pairs),
+            ClozeCycle.occurrence.is_not(None),
+        )
+    )
+    now = repetition.now_ms()
+    for cycle, payload in cycles:
+        state = json.loads(cycle.state)
+        due = repetition.due_ms(state)
+        if due is not None and due <= now:
+            for part in parts(json.loads(payload)):
+                _remember_aid(state, part["id"], "revealed")
+            cycle.state = json.dumps(state)
+    return {"confirmed": ids}
+
+
 def record_aid(db, card, body):
     require_version(db, card, body)
     cycle = db.get(ClozeCycle, (card.id, body.version))
-    if not cycle or body.occurrence != cycle.occurrence:
+    occurrence = cycle.occurrence if cycle else None
+    if body.occurrence != occurrence or (not body.if_due and not occurrence):
         raise ApiError(409, 40902, "复习轮次已变化，请回查")
-    state = json.loads(cycle.state)
-    due = repetition.due_ms(state)
-    if due is None or due > repetition.now_ms():
-        raise ApiError(409, 40902, "本轮尚未到期，请回查")
     if body.id not in {part["id"] for part in parts(cloze.read(db, card, body.version))}:
         raise ApiError(409, 40902, "空位已变化，请回查")
-    _remember_aid(state, body.id, body.aid)
-    cycle.state = json.dumps(state)
-    return {"occurrence": cycle.occurrence, "aids": state["aids"]}
+    state = json.loads(cycle.state) if cycle else {}
+    now = repetition.now_ms()
+    due = repetition.due_ms(state)
+    if occurrence and due is not None and due <= now:
+        _remember_aid(state, body.id, body.aid)
+        cycle.state = json.dumps(state)
+    elif not body.if_due:
+        raise ApiError(409, 40902, "本轮尚未到期，请回查")
+    return {"occurrence": occurrence, "aids": state.get("aids", {}), "server_time": now}
 
 
 def submit(db, card, body):
