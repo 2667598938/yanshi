@@ -201,3 +201,102 @@ def test_filter_unconfirmed_refunds_by_wait(client):
     assert client.get(url + "&before_id=" + str(row["cursor"]), headers=admin).json()["data"] == []
     assert client.get(url, headers=buyer).status_code == 403
     assert approve(client, admin, number).status_code == 409
+
+
+def test_late_reply_cannot_reopen_confirmed_refund(client, monkeypatch):
+    """原申请返回前，另一个连接已查到成功并登记历史会员期差异。"""
+    from app.models.commerce import MembershipTerm
+
+    admin, buyer, body = paid_order(client)
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        payment(db).provider = "wechat"
+    number = submit(client, buyer, body)
+    calls = []
+
+    class Delayed:
+        def create_refund(self, *_):
+            calls.append("submit")
+            with factory.begin() as db:
+                db.query(MembershipTerm).delete()
+            checked = client.post(ADMIN + number + "/sync", headers=admin)
+            assert checked.json()["data"]["benefit_reconciliation_pending"]
+            return payment_adapters.RefundResult("wechat", number, "confirmed", "failed", 1900, {})
+
+        def query_refund(self, rid):
+            calls.append("query")
+            return payment_adapters.RefundResult("wechat", rid, "confirmed", "success", 1900, {})
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Delayed())
+    reply = approve(client, admin, number)
+    assert reply.status_code == 409
+    assert approve(client, admin, number).status_code == 409
+    with factory() as db:
+        assert db.query(CommerceRefund).one().status == "processing"
+        assert not db.query(CommerceLedger).filter_by(direction="debit").count()
+    assert calls == ["submit", "query"]
+    summary = client.get("/api/v1/admin/commerce/finance", headers=admin).json()["data"]
+    assert summary["pending_reconciliation_cents"] == 1900
+    assert summary["net_cents"] == 0
+
+
+def test_long_wait_and_unattributed_period_are_separate(client):
+    from app.models.commerce import MembershipTerm
+
+    admin, buyer, body = paid_order(client)
+    submit(client, buyer, body)
+    with client.app.state.session_factory.begin() as db:
+        db.query(MembershipTerm).delete()
+        row = db.query(CommerceRefund).one()
+        row.status = "processing"
+        row.reviewed_at = utcnow() - timedelta(days=90)
+    finance = "/api/v1/admin/commerce/finance"
+    assert client.get(finance, headers=buyer).status_code == 403
+    summary = client.get(finance, headers=admin).json()["data"]
+    assert summary["unconfirmed_over_7_days"] == {"count": 1, "amount_cents": 1900}
+    assert summary["net_cents"] == 1900 and summary["refunded_cents"] == 0
+    (item,) = client.get(ADMIN[:-1] + "?waiting_days=7", headers=admin).json()["data"]
+    assert item["membership_evidence"] == "missing"
+    assert not item["benefit_reconciliation_pending"]
+    with client.app.state.session_factory() as db:
+        assert db.query(CommerceOrder).one().status == "fulfilled"
+        assert db.query(MembershipTerm).count() == 0
+
+
+def test_order_detail_hides_misbound_refund(client):
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    with client.app.state.session_factory.begin() as db:
+        row = db.query(CommerceRefund).one()
+        row.user_id = 1
+        row.reason = "属于另一账号的隐私"
+    detail = client.get("/api/v1/commerce/orders/" + body["order_no"], headers=buyer)
+    assert detail.is_success and detail.json()["data"]["refunds"] == []
+    assert "属于另一账号的隐私" not in detail.text
+    assert approve(client, admin, number).status_code == 409
+    assert (
+        client.get(ADMIN[:-1], headers=admin).json()["data"][0]["membership_evidence"] == "mismatch"
+    )
+
+
+def test_reconciliation_totals_share_one_refund_read(client):
+    """确认差异转为已结算时，不允许汇总读到两个不同版本。"""
+    from sqlalchemy import event
+
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    assert approve(client, admin, number).is_success
+    queries = []
+
+    def watch(_conn, _cursor, statement, *_args):
+        if "FROM commerce_refunds" in statement:
+            queries.append(statement)
+
+    engine = client.app.state.engine
+    event.listen(engine, "before_cursor_execute", watch)
+    try:
+        summary = client.get("/api/v1/admin/commerce/finance", headers=admin).json()["data"]
+    finally:
+        event.remove(engine, "before_cursor_execute", watch)
+    assert summary["refunded_cents"] == 1900 and summary["net_cents"] == 0
+    assert len(queries) == 1

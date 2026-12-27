@@ -386,3 +386,21 @@ def test_registration_proof_required_at_consumption(postgres_client):
     from app.tests import test_owner_recovery as recovery
 
     recovery.test_recovery_consumption_requires_current_registration_proof(postgres_client)
+
+
+def test_late_refund_reply(postgres_client, monkeypatch):
+    from app.tests import test_refund_period as checks
+
+    checks.test_late_reply_cannot_reopen_confirmed_refund(postgres_client, monkeypatch)
+
+
+def test_unconfirmed_finance(postgres_client):
+    from app.tests import test_refund_period as checks
+
+    checks.test_long_wait_and_unattributed_period_are_separate(postgres_client)
+
+
+def test_misbound_refund(postgres_client):
+    from app.tests import test_refund_period as checks
+
+    checks.test_order_detail_hides_misbound_refund(postgres_client)

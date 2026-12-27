@@ -11,7 +11,7 @@ import secrets
 from datetime import UTC, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.database import begin_development_transaction
@@ -27,6 +27,7 @@ from app.models import (
     User,
 )
 from app.models.ai import AIWalletBucket, AIWalletEvent
+from app.models.commerce import MembershipTerm
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.modules.commerce.services import coupon, credits, payment_adapters, terms
 from app.modules.commerce.services.billing import VIP_PLANS_DEFAULT
@@ -181,7 +182,7 @@ def order_payload(row, *, include_payments=False, db=None):
         ]
         refunds = db.execute(
             select(CommerceRefund, _pending_difference())
-            .where(CommerceRefund.order_id == row.id)
+            .where(CommerceRefund.order_id == row.id, CommerceRefund.user_id == row.user_id)
             .order_by(CommerceRefund.id)
         ).all()
         data["refunds"] = [
@@ -976,7 +977,7 @@ def _apply_refund_result(db, order, refund, payment, result):
 
 def review_refund(db, settings, admin, refund_no, decision, note=""):
     order, refund = _locked_refund(db, refund_no)
-    if refund.status not in {"requested", "failed"}:
+    if refund.status not in {"requested", "failed"} or _difference(db, refund) is not None:
         raise ApiError(409, 40901, "退款单已处理")
     refund.reviewer_id = admin.id
     refund.review_note = note
@@ -1010,7 +1011,8 @@ def review_refund(db, settings, admin, refund_no, decision, note=""):
     except payment_adapters.PaymentError as exc:
         raise ApiError(503, 50302, "退款结果待核对，请同步原退款单，不要重复提交") from exc
     order, refund = _locked_refund(db, refund_no)
-    if refund.status != "processing":
+    # 发送期间另一连接可能已查到成功，权益待核对的单据仍会显示 processing。
+    if refund.status != "processing" or _difference(db, refund) is not None:
         raise ApiError(409, 40901, "退款状态已变化，请刷新")
     payment = _paid_for_refund(db, order, refund)
     return _apply_refund_result(db, order, refund, payment, result)
@@ -1043,13 +1045,27 @@ def sync_refund(db, settings, admin, refund_no):
     return _apply_refund_result(db, order, refund, payment, result)
 
 
-def refund_payload(row, db=None, *, order_no=None, pending=False):
+def _membership_evidence(row, order, term, permanent, until):
+    if not order or row.user_id != order.user_id:
+        return "mismatch"
+    snapshot = order.product_snapshot or {}
+    if snapshot.get("kind") == "membership":
+        return terms.evidence(term, row.user_id, permanent, until, snapshot)
+    return None
+
+
+def refund_payload(row, db=None, *, order_no=None, pending=False, membership=None):
     if db is not None:
         order = db.get(CommerceOrder, row.order_id)
         order_no = order.order_no if order else None
         pending = row.status == "processing" and _difference(db, row) is not None
+        if order:
+            term = db.get(MembershipTerm, ("online", order_no))
+            user = db.get(User, order.user_id)
+            membership = _membership_evidence(row, order, term, user.vip_permanent, user.vip_until)
     return {
         "cursor": row.id,
+        "membership_evidence": membership,
         "refund_no": row.refund_no,
         "benefit_reconciliation_pending": pending,
         "order_no": order_no,
@@ -1081,24 +1097,53 @@ def _pending_difference():
     )
 
 
+def _waiting(days):
+    return (
+        (CommerceRefund.status == "processing")
+        & ~_pending_difference()
+        & (
+            func.coalesce(CommerceRefund.reviewed_at, CommerceRefund.created_at)
+            <= utcnow() - timedelta(days=days)
+        )
+    )
+
+
 def admin_refunds(db, limit=100, differences_only=False, before_id=None, waiting_days=None):
-    query = select(CommerceRefund, CommerceOrder.order_no, _pending_difference()).join(
-        CommerceOrder, CommerceOrder.id == CommerceRefund.order_id
+    query = (
+        select(
+            CommerceRefund,
+            CommerceOrder,
+            _pending_difference(),
+            MembershipTerm,
+            User.vip_permanent,
+            User.vip_until,
+        )
+        .select_from(CommerceRefund)
+        .join(CommerceOrder, CommerceOrder.id == CommerceRefund.order_id)
+        .join(User, User.id == CommerceOrder.user_id)
+        .outerjoin(
+            MembershipTerm,
+            (MembershipTerm.source == "online")
+            & (MembershipTerm.order_no == CommerceOrder.order_no),
+        )
     )
     if differences_only:
         query = query.where(_pending_difference())
     if waiting_days is not None:
         # 人工筛选，不改变退款时限、权益或重试资格。已确定渠道结果的差异另列。
-        query = query.where(
-            CommerceRefund.status == "processing",
-            ~_pending_difference(),
-            func.coalesce(CommerceRefund.reviewed_at, CommerceRefund.created_at)
-            <= utcnow() - timedelta(days=waiting_days),
-        )
+        query = query.where(_waiting(waiting_days))
     if before_id is not None:
         query = query.where(CommerceRefund.id < before_id)
     rows = db.execute(query.order_by(CommerceRefund.id.desc()).limit(limit))
-    return [refund_payload(row, order_no=number, pending=pending) for row, number, pending in rows]
+    return [
+        refund_payload(
+            row,
+            order_no=order.order_no,
+            pending=pending,
+            membership=_membership_evidence(row, order, term, permanent, until),
+        )
+        for row, order, pending, term, permanent, until in rows
+    ]
 
 
 def finance_summary(db):
@@ -1107,16 +1152,18 @@ def finance_summary(db):
             CommerceOrder.payment_status == "paid"
         )
     )
-    refunded = db.scalar(
-        select(func.coalesce(func.sum(CommerceRefund.amount_cents), 0)).where(
-            CommerceRefund.status == "success"
-        )
-    )
-    # 净收款按已核实的渠道退款计算。权益冲正完成后由 success 接替，不能重复扣。
-    pending = db.scalar(
-        select(func.coalesce(func.sum(CommerceRefund.amount_cents), 0)).where(_pending_difference())
-    )
-    refunded = int(refunded or 0) + int(pending or 0)
+    # 三类金额共享一次语句快照，避免核对完成恰好发生在两次汇总之间。
+    amount = CommerceRefund.amount_cents
+    waiting = _waiting(7)
+    settled, pending, overdue_count, overdue_amount = db.execute(
+        select(
+            func.coalesce(func.sum(case((CommerceRefund.status == "success", amount), else_=0)), 0),
+            func.coalesce(func.sum(case((_pending_difference(), amount), else_=0)), 0),
+            func.count(case((waiting, 1))),
+            func.coalesce(func.sum(case((waiting, amount), else_=0)), 0),
+        ).select_from(CommerceRefund)
+    ).one()
+    refunded = int(settled) + int(pending)
     manual_paid = db.scalar(
         select(func.coalesce(func.sum(CommerceManualLedger.amount_cents), 0)).where(
             CommerceManualLedger.account == "cash",
@@ -1160,6 +1207,10 @@ def finance_summary(db):
         "refunded_cents": total_refunded,
         "online_refunded_cents": int(refunded or 0),
         "pending_reconciliation_cents": int(pending or 0),
+        "unconfirmed_over_7_days": {
+            "count": int(overdue_count),
+            "amount_cents": int(overdue_amount),
+        },
         "manual_refunded_cents": int(manual_refunded or 0),
         "net_cents": total_paid - total_refunded,
         "currency": "CNY",

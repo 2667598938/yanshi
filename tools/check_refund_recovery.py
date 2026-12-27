@@ -72,13 +72,19 @@ def main():
             uid = db.query(CommerceOrder).one().user_id
             original = db.get(User, uid).vip_until
             db.get(User, uid).vip_until = original + timedelta(days=30)
+        page.reload()
+        expect(page.get_by_text("未从净额扣除", exact=False)).to_contain_text(
+            "1 笔共 ¥19.00"
+        )
         page.get_by_role("button", name="渠道待确认满 7 天").click()
+        expect(row).to_contain_text("会员期已变化")
         expect(row).to_contain_text("原订单")
         expect(row.get_by_role("button")).to_have_count(1)
         page.get_by_role("button", name="查看全部退款").click()
         expect(page.get_by_role("button", name="渠道待确认满 7 天")).to_be_visible()
         row.get_by_role("button", name="同步渠道结果").click()
         expect(row).to_contain_text("渠道已退款，原权益待核对")
+        expect(page.get_by_text("未从净额扣除", exact=False)).to_have_count(0)
         page.reload()
         page.get_by_role("button", name="仅看待核对权益").click()
         expect(page.get_by_role("button", name="查看全部退款")).to_be_visible()

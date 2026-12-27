@@ -178,6 +178,17 @@ async function addProduct() {
   }
 }
 
+const evidenceLabels = {
+  missing: '缺少原订单会员期凭据，请核对历史履约单',
+  mismatch: '账号或履约记录不符，请人工核对',
+  changed: '会员期已变化，请核对后续续期或调整',
+  expired: '原会员期已到期，请人工核对',
+  reversed: '原会员期已冲正',
+}
+function needsEvidence(r) {
+  return Boolean(evidenceLabels[r.membership_evidence])
+}
+
 function refundMessage(r) {
   if (r.benefit_reconciliation_pending) return '渠道已退款，原权益待核对'
   if (r.status === 'success') return '退款已确认，原权益已收回'
@@ -271,6 +282,9 @@ onMounted(load)
             <span>净额</span><b>{{ fmt(finance.net_cents) }}</b>
           </div>
         </div>
+        <p v-if="finance?.unconfirmed_over_7_days?.count" class="hint">
+          渠道待确认满 7 天的退款有 {{ finance.unconfirmed_over_7_days.count }} 笔共 {{ fmt(finance.unconfirmed_over_7_days.amount_cents) }}，未从净额扣除。请在退款列表查原单。
+        </p>
         <p v-if="finance?.pending_reconciliation_cents" class="hint">
           退款中有 {{ fmt(finance.pending_reconciliation_cents) }} 已由渠道确认，原权益待核对。已计入净额。
         </p>
@@ -380,6 +394,9 @@ onMounted(load)
           <div v-for="r in refunds" :key="r.refund_no" class="row">
             <div>
               <div class="title">{{ fmt(r.amount_cents) }} · {{ r.reason }}</div>
+              <div v-if="needsEvidence(r) && !['success', 'rejected'].includes(r.status)" class="sub">
+                {{ evidenceLabels[r.membership_evidence] }}
+              </div>
               <div v-if="filter === 'waiting'" class="sub">原订单 {{ r.order_no }} · 自 {{ (r.reviewed_at || r.created_at)?.slice(0,10) }} 起待确认</div>
               <div v-if="r.benefit_reconciliation_pending" class="sub">
                 {{ r.refund_no }} · {{ refundMessage(r) }}<br />
@@ -394,13 +411,13 @@ onMounted(load)
               </button>
             </div>
             <div v-else-if="r.status === 'requested'" class="actions">
-              <button class="primary small" @click="review(r, 'approve')">通过</button>
+              <button class="primary small" :disabled="needsEvidence(r)" @click="review(r, 'approve')">通过</button>
               <button class="ghost small" @click="review(r, 'reject')">驳回</button>
             </div>
             <div v-else-if="['processing', 'failed'].includes(r.status)" class="actions">
               <button class="primary small" @click="syncRefund(r)">同步渠道结果</button>
               <button
-                v-if="r.status === 'failed'"
+                v-if="r.status === 'failed' && !needsEvidence(r)"
                 class="ghost small"
                 @click="review(r, 'approve')"
               >

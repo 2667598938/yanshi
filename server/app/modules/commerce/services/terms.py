@@ -21,6 +21,28 @@ def record(db, user, order, source, start):
     )
 
 
+def evidence(term, user_id, permanent, until, snapshot):
+    """只读提示与写锁下冲正共用同一判断，不能据此反推缺失的会员期。"""
+    if term is None:
+        return "missing"
+    if term.user_id != user_id:
+        return "mismatch"
+    if term.reversed_at:
+        return "reversed"
+    days = snapshot.get("days")
+    if (
+        type(days) is not int
+        or not 0 < days <= timedelta.max.days
+        or term.ends_at - term.starts_at != timedelta(days=days)
+    ):
+        return "mismatch"
+    if term.superseded_at or permanent or term.ends_at != until:
+        return "changed"
+    if term.ends_at <= utcnow():
+        return "expired"
+    return "matched"
+
+
 def verify(db, user, order, source):
     term = db.scalar(
         select(MembershipTerm)
@@ -28,17 +50,9 @@ def verify(db, user, order, source):
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    days = int(order.product_snapshot.get("days") or 0)
     if (
-        not term
-        or term.user_id != user.id
-        or term.reversed_at
-        or term.superseded_at
-        or user.vip_permanent
-        or term.ends_at != user.vip_until
-        or term.ends_at <= utcnow()
-        or days <= 0
-        or term.starts_at + timedelta(days=days) != term.ends_at
+        evidence(term, user.id, user.vip_permanent, user.vip_until, order.product_snapshot)
+        != "matched"
     ):
         raise ApiError(
             409, 40901, "原订单会员期已变化、已过期或缺少履约证明，请人工核对，未扣减当前权益"
