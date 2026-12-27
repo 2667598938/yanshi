@@ -19,15 +19,19 @@ const newName = ref('')
 const editingId = ref(null)
 const editName = ref('')
 const loading = ref(true)
+const loadFailed = ref(false)
 const saving = ref(false)
 
 async function load() {
+  loading.value = true
+  loadFailed.value = false
   try {
     const data = await loadTypes()
     cached.value = !!data.cached
     presets.value = data.presets || []
     custom.value = data.custom || []
   } catch (e) {
+    loadFailed.value = true
     toast(e.message)
   } finally {
     loading.value = false
@@ -35,6 +39,7 @@ async function load() {
 }
 
 async function add() {
+  if (loading.value || saving.value || loadFailed.value || cached.value) return
   const name = newName.value.trim()
   if (!name) return toast('请输入类型名称')
   saving.value = true
@@ -91,12 +96,23 @@ onMounted(load)
 <template>
   <div>
     <div class="nav">
-      <button aria-label="返回" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.back()">
+        <ArrowLeft :size="20" />
+      </button>
       <div class="nav-title">错误类型管理</div>
     </div>
 
     <div class="page">
       <p v-if="cached" role="status">当前显示上次同步的类型，新增、改名和删除需要联网。</p>
+      <p v-if="loadFailed" role="alert">未能读取错误类型，请重试。</p>
+      <button
+        v-if="cached || loadFailed"
+        class="btn btn-outline btn-sm"
+        :disabled="loading"
+        @click="load"
+      >
+        重新读取类型
+      </button>
       <div class="card">
         <div class="card-title">新增自定义类型</div>
         <div class="add-row">
@@ -107,7 +123,11 @@ onMounted(load)
             placeholder="如：单位换算"
             @keyup.enter="add"
           />
-          <button class="btn btn-primary btn-sm" :disabled="saving" @click="add">
+          <button
+            class="btn btn-primary btn-sm"
+            :disabled="loading || loadFailed || cached || saving"
+            @click="add"
+          >
             <Plus :size="15" />添加
           </button>
         </div>
@@ -123,6 +143,7 @@ onMounted(load)
 
       <div class="section-title">我的自定义</div>
       <div v-if="loading" class="empty">读取中…</div>
+      <div v-else-if="loadFailed" class="empty">暂无可显示的列表</div>
       <div v-else-if="!custom.length" class="empty">还没有自定义类型</div>
       <div v-else class="card list">
         <div v-for="row in custom" :key="row.id" class="row">
@@ -138,8 +159,12 @@ onMounted(load)
           </template>
           <template v-else>
             <span class="row-name">{{ row.name }}</span>
-            <button class="mini" @click="startEdit(row)"><Pencil :size="15" /></button>
-            <button class="mini danger" @click="remove(row)"><Trash2 :size="15" /></button>
+            <button class="mini" :disabled="cached" @click="startEdit(row)">
+              <Pencil :size="15" />
+            </button>
+            <button class="mini danger" :disabled="cached" @click="remove(row)">
+              <Trash2 :size="15" />
+            </button>
           </template>
         </div>
       </div>
