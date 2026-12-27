@@ -374,3 +374,15 @@ def test_card_review_versions(postgres_client):
     from app.tests.test_cloze_review import test_cloze_attempt_validation_and_old_version
 
     test_cloze_attempt_validation_and_old_version(postgres_client)
+
+
+def test_policy_rotated_during_delivery(postgres_client, monkeypatch):
+    from app.tests import test_owner_recovery as recovery
+
+    recovery.test_policy_rotated_during_delivery_cannot_activate(postgres_client, monkeypatch)
+
+
+def test_registration_proof_required_at_consumption(postgres_client):
+    from app.tests import test_owner_recovery as recovery
+
+    recovery.test_recovery_consumption_requires_current_registration_proof(postgres_client)

@@ -35,6 +35,7 @@ def main():
                 {
                     "verified": True,
                     "privacy": manifest.get("privacy"),
+                    "isolation": manifest.get("isolation"),
                     "isolation_required": bool(args.target),
                     "restored": bool(args.target),
                     "storage": manifest["storage"],

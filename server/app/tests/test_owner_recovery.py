@@ -171,3 +171,40 @@ def test_delivery_after_identity_rotation_is_revoked(client, monkeypatch):
             == 1
         )
         assert db.query(Audit).filter_by(action="owner.recovery_revoked").count() == 1
+
+
+def test_policy_rotated_during_delivery_cannot_activate(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.modules.account.routes import recovery
+    from app.modules.account.services.privileged_policy import activate
+
+    _, owner, body = setup(client)
+    state = client.app.state
+    fresh = state.settings.model_copy(update={"privileged_policy_revision": 2})
+
+    def rotate(*_):
+        activate(
+            SimpleNamespace(
+                settings=fresh, secret=state.secret, session_factory=state.session_factory
+            )
+        )
+
+    monkeypatch.setattr(recovery, "deliver", rotate)
+    result = client.post(REQUESTS, headers=owner, json=body)
+    assert result.json()["data"]["status"] == "revoked"
+    assert client.post(REQUESTS, headers=owner, json=body).status_code == 403
+    with state.session_factory() as db:
+        assert db.query(Audit).filter_by(action="owner.recovery_revoked").count() == 1
+        assert not db.query(Audit).filter_by(action="owner.recovery_sent").count()
+
+
+def test_recovery_consumption_requires_current_registration_proof(client):
+    from app.models.account import RegistrationProof
+
+    member, owner, body = setup(client)
+    _, payload = issue(client, owner, body)
+    with client.app.state.session_factory.begin() as db:
+        db.query(RegistrationProof).filter_by(user_id=body["user_id"]).delete()
+    assert client.post(RESET, json=payload).status_code == 400
+    assert client.get("/api/v1/auth/me", headers=member).is_success

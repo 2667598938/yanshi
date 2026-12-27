@@ -273,3 +273,9 @@ def test_ai_branch_contract(postgres_client, history_owner, name):
     from app.tests import test_ai_history_branches
 
     getattr(test_ai_history_branches, name)(postgres_client, history_owner)
+
+
+def test_mail_claim_rechecks_recipient(postgres_client, monkeypatch):
+    from app.tests import test_entitlements_jobs as jobs
+
+    jobs.test_mail_claim_rechecks_recipient_and_active_account(postgres_client, monkeypatch)

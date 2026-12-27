@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from sqlalchemy import case, or_, select, update
 
+from app.infra.services.restore_isolation import isolated
 from app.infra.services.transient import deliver
 from app.models import EmailJob, FeatureRequest, User
 from app.modules.notifications.services.messages import create_message
@@ -55,6 +56,8 @@ def enqueue_expiry_notifications(session_factory, settings):
 def deliver_email_jobs(session_factory, settings, limit=20):
     now = utcnow()
     with session_factory() as db:
+        if isolated(db):
+            return
         # 进程中断的租约到期后重试，不让sending任务永久卡住。
         db.execute(
             update(EmailJob)
@@ -99,10 +102,21 @@ def deliver_email_jobs(session_factory, settings, limit=20):
             db.commit()
             if claimed != 1:
                 continue
-            job = db.get(EmailJob, job_id)
+            job = db.scalar(
+                select(EmailJob)
+                .where(
+                    EmailJob.id == job_id,
+                    EmailJob.lease_token == lease,
+                    EmailJob.status == "sending",
+                )
+                .with_for_update()
+            )
+            if not job:
+                continue
             user = db.get(User, job.user_id)
-            if not user or user.status == "deleted":
+            if not user or user.status != "active" or not user.email or user.email != job.recipient:
                 job.status = "cancelled"
+                job.lease_token = job.locked_at = None
                 db.commit()
                 continue
             recipient, subject, content = job.recipient, job.subject, job.content
@@ -149,6 +163,8 @@ def refresh_model_catalogs(session_factory, settings, secret):
 
     now = utcnow()
     with session_factory() as db:
+        if isolated(db):
+            return
         state = db.get(Config, "ai:model-catalog-weekly")
         if state and state.updated_at > now - timedelta(days=7):
             return
@@ -223,6 +239,8 @@ def run_maintenance(session_factory, settings, secret=None):
     from app.infra.services.persistent_transient import TransientState
 
     with session_factory() as db:
+        if isolated(db):
+            return
         db.execute(delete(TransientState).where(TransientState.expires_at < time.time()))
         db.commit()
     from app.infra.services.attachments import purge_deleted_attachments

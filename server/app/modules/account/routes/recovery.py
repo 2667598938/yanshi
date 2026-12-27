@@ -208,15 +208,8 @@ def create(
     store.limit("owner-issue:" + digest(owner), 20, 3600)
     begin_development_transaction(db)
     user = db.get(User, body.user_id, with_for_update=True)
-    proof = db.scalar(select(RegistrationProof).where(RegistrationProof.user_id == body.user_id))
-    if (
-        not user
-        or user.role != "member"
-        or user.status != "active"
-        or not proof
-        or not proof.confirmed_at
-        or proof.email_hash != digest(user.email)
-    ):
+    proof = verified_email(db, user) if user else None
+    if not user or user.role != "member" or user.status != "active" or not proof:
         raise ApiError(403, 40301, "该账号无可用的已验证恢复渠道，请转人工核验")
     operation = digest(owner + ":" + body.key)
     now = clock(request)
@@ -242,7 +235,7 @@ def create(
         operation=operation,
         owner=owner,
         user_id=user.id,
-        email_hash=proof.email_hash,
+        email_hash=proof,
         credential_hash=digest(value),
         version=user.token_version,
         reason=body.reason,
@@ -273,7 +266,9 @@ def create(
     db.refresh(user, with_for_update=True)
     db.refresh(ticket, with_for_update=True)
     if ticket.status == "queued":
-        if not _same_identity(ticket, user):
+        if not privileged_policy.current(request.app.state, db) or not _same_identity(
+            db, ticket, user
+        ):
             result = "revoked"
         elif ticket.created_at + DELIVERY_LIMIT <= clock(request):
             result = "failed"
@@ -332,11 +327,24 @@ def revoke(rid: str, request: Request, owner=Depends(require_owner), db=Depends(
     return receipt(ticket, clock(request))
 
 
-def _same_identity(ticket, user):
+def verified_email(db, user):
+    # 明确重新读列，投递后不能沿用会话身份映射中旧的确认凭据。
+    return db.scalar(
+        select(RegistrationProof.email_hash)
+        .where(
+            RegistrationProof.user_id == user.id,
+            RegistrationProof.confirmed_at.is_not(None),
+            RegistrationProof.email_hash == digest(user.email),
+        )
+        .with_for_update(read=True)
+    )
+
+
+def _same_identity(db, ticket, user):
     return (
         ticket.user_id == user.id
         and ticket.version == user.token_version
-        and ticket.email_hash == digest(user.email)
+        and ticket.email_hash == verified_email(db, user)
         and user.status == "active"
         and user.role == "member"
     )
@@ -354,7 +362,7 @@ def consume(db, request, user, value):
         not ticket
         or ticket.status != "sent"
         or ticket.expires_at <= now
-        or not _same_identity(ticket, user)
+        or not _same_identity(db, ticket, user)
     ):
         raise ApiError(400, 40001, "恢复凭证错误或过期")
     ticket.status = "completed"

@@ -15,6 +15,7 @@ from sqlalchemy import func, or_, select
 from app.errors import ApiError
 from app.infra.services.image_storage import KEY_RE
 from app.infra.services.images import decode, normalize
+from app.infra.services.restore_isolation import isolated
 from app.models import (
     AIConversation,
     AIMessage,
@@ -190,6 +191,8 @@ def purge_deleted_attachments(session_factory, settings, limit=100):
     from app.infra.services.image_storage import ImageStorage
 
     with session_factory() as db:
+        if isolated(db):
+            return 0
         rows = db.scalars(
             select(Attachment)
             .where(Attachment.deleted_at.is_not(None))

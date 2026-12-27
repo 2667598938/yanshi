@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 from sqlalchemy.engine import make_url
 
 from app.infra.services.deletion_receipts import scrub
+from app.infra.services.restore_isolation import isolate_copy
 
 
 def sha256(path):
@@ -147,7 +148,17 @@ def propagate_privileged_policy(db):
 
 def propagate_deletions(db):
     # 完整同源参照中已撤销的绑定不能在旧副本重新成为登录凭据。
+    db.execute("""UPDATE main.users AS u SET status='banned'
+        WHERE u.status='active' AND EXISTS (SELECT 1 FROM main.registration_proofs a
+            WHERE a.user_id=u.id AND a.confirmed_at IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM ref.registration_proofs b WHERE b.user_id=a.user_id
+            AND b.intent_hash=a.intent_hash AND b.email_hash=a.email_hash
+            AND b.confirmed_at=a.confirmed_at))""")
+    db.execute("""DELETE FROM main.registration_proofs AS a
+        WHERE a.confirmed_at IS NULL OR NOT EXISTS (
+            SELECT 1 FROM main.users u WHERE u.id=a.user_id AND u.status='active')""")
     db.execute("""DELETE FROM main.user_auth AS a WHERE NOT EXISTS (
+        SELECT 1 FROM main.users u WHERE u.id=a.user_id AND u.status='active') OR NOT EXISTS (
         SELECT 1 FROM ref.user_auth b WHERE b.user_id=a.user_id AND b.provider=a.provider
         AND b.provider_uid=a.provider_uid AND b.created_at=a.created_at)""")
     # 仅接收显式墓碑。对同一账号和记录同时处理同步增量、派生表与旧操作回执。
@@ -275,6 +286,10 @@ def reconcile_privacy(staging, original, reference, latest, *, previous_at, fina
 
 
 def verify_and_restore(archive_path, target=None, *, privacy_reference=None, privacy_updates=()):
+    return _restore(archive_path, target, privacy_reference, privacy_updates, publish=True)
+
+
+def _restore(archive_path, target, privacy_reference=None, privacy_updates=(), *, publish):
     if privacy_updates and not privacy_reference:
         raise ValueError("追加快照需要初始隐私参照")
     if privacy_reference and not target:
@@ -340,7 +355,7 @@ def verify_and_restore(archive_path, target=None, *, privacy_reference=None, pri
                 for i, source in enumerate([privacy_reference, *privacy_updates]):
                     with tempfile.TemporaryDirectory(dir=scratch) as temp:
                         reference = Path(temp) / "reference"
-                        latest = verify_and_restore(source, reference)
+                        latest = _restore(source, reference, publish=False)
                         report = reconcile_privacy(
                             staging,
                             manifest,
@@ -359,5 +374,7 @@ def verify_and_restore(archive_path, target=None, *, privacy_reference=None, pri
                     "references": 1 + len(privacy_updates),
                 }
             if target:
+                if publish:
+                    manifest["isolation"] = isolate_copy(staging)
                 staging.rename(target)
     return manifest

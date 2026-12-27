@@ -107,3 +107,90 @@ def test_followup_deletions_are_scoped_and_monotone(client, tmp_path):
             ).fetchone()[0]
             == 2
         )
+
+
+@pytest.mark.parametrize("with_reference", [False, True])
+def test_restored_copy_never_contacts_source_storage_or_jobs(
+    client, tmp_path, monkeypatch, with_reference
+):
+    from app.infra.services import maintenance
+    from app.infra.services.attachments import purge_deleted_attachments
+    from app.infra.services.image_storage import ImageStorage
+    from app.main import create_app
+    from app.models import User
+    from app.modules.notifications.services.messages import create_message
+
+    settings = client.app.state.settings
+    keys = [f"mistake/1/{i:032x}.jpg" for i in range(4)]
+    original = settings.image_directory / keys[3]
+    original.parent.mkdir(parents=True)
+    original.write_bytes(b"original")
+    with client.app.state.session_factory.begin() as db:
+        for i, key in enumerate(keys):
+            db.add(
+                Attachment(
+                    object_key=key,
+                    uploader_id=1,
+                    biz_type="mistake",
+                    storage_backend="local" if i == 3 else "qiniu",
+                    deleted_at=utcnow() if i >= 2 else None,
+                )
+            )
+        create_message(
+            db, db.get(User, 1), "system", "合成", "旧邮件", email=True, settings=settings
+        )
+    old = create_backup(settings, tmp_path)
+    with client.app.state.session_factory.begin() as db:
+        db.query(Attachment).filter_by(object_key=keys[1]).one().deleted_at = utcnow()
+    ref = create_backup(settings, tmp_path) if with_reference else None
+    target = tmp_path / "copy"
+    report = verify_and_restore(old, target, privacy_reference=ref)
+    inherited = settings.model_copy(
+        update={
+            "database_url": "sqlite:///" + str(target / "database.sqlite"),
+            "image_storage": "qiniu",
+        }
+    )
+    calls = []
+    monkeypatch.setattr(ImageStorage, "delete", lambda self, key: calls.append(key))
+    monkeypatch.setattr(maintenance, "deliver", lambda *args: calls.append("mail"))
+    monkeypatch.setattr(maintenance, "refresh_model_catalogs", lambda *args: calls.append("ai"))
+    copy = create_app(inherited)
+    try:
+        factory = copy.state.session_factory
+        maintenance.run_maintenance(factory, inherited, "synthetic")
+        maintenance.deliver_email_jobs(factory, inherited)
+        purge_deleted_attachments(factory, inherited)
+        assert calls == []
+        assert report["isolation"]["external_objects"] == 3
+        assert copy.state.settings.image_directory == target / "uploads"
+        assert copy.state.settings.image_storage == "local"
+        assert inherited.image_storage == "qiniu"
+        assert original.read_bytes() == b"original"
+        with factory() as db:
+            external = db.query(Attachment).filter_by(storage_backend="isolated").all()
+            assert len(external) == 3
+            assert all(row.deleted_at for row in external)
+        with client.app.state.session_factory() as db:
+            assert db.query(Attachment).filter_by(storage_backend="qiniu").count() == 3
+    finally:
+        copy.state.engine.dispose()
+
+
+def test_revoked_registration_proof_cannot_return_in_copy(client, tmp_path):
+    from app.models.account import RegistrationProof
+    from app.tests.test_identity_consent import REGISTER, pending
+
+    uid = client.post(REGISTER, json=pending(client)).json()["data"]["user_id"]
+    settings = client.app.state.settings
+    old = create_backup(settings, tmp_path)
+    with client.app.state.session_factory.begin() as db:
+        db.query(RegistrationProof).filter_by(user_id=uid).delete()
+    ref = create_backup(settings, tmp_path)
+    target = tmp_path / "proof"
+    verify_and_restore(old, target, privacy_reference=ref)
+    with closing(sqlite3.connect(target / "database.sqlite")) as db:
+        assert not db.execute(
+            "SELECT 1 FROM registration_proofs WHERE user_id=?", (uid,)
+        ).fetchone()
+        assert db.execute("SELECT status FROM users WHERE id=?", (uid,)).fetchone() == ("banned",)

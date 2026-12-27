@@ -271,3 +271,26 @@ def test_manual_retry_cannot_steal_worker_lease(client, monkeypatch):
     with factory() as db:
         task = db.get(EmailJob, job_id)
         assert (task.status, task.lease_token) == ("sending", "worker-holds-lease")
+
+
+def test_mail_claim_rechecks_recipient_and_active_account(client, monkeypatch):
+    from app.infra.services import maintenance
+
+    factory, settings = client.app.state.session_factory, client.app.state.settings
+    sent = []
+    monkeypatch.setattr(maintenance, "deliver", lambda *args: sent.append(args[1]))
+    with factory.begin() as db:
+        user = db.get(User, 1)
+        create_message(db, user, "system", "旧收件人", "不能转发", email=True, settings=settings)
+        user.email = "replaced@example.invalid"
+    maintenance.deliver_email_jobs(factory, settings)
+    with factory.begin() as db:
+        user = db.get(User, 1)
+        create_message(db, user, "system", "停用前", "不能发送", email=True, settings=settings)
+        user.status = "banned"
+    maintenance.deliver_email_jobs(factory, settings)
+    assert sent == []
+    with factory() as db:
+        jobs = db.scalars(select(EmailJob)).all()
+        assert len(jobs) == 2
+        assert all(j.status == "cancelled" and not j.lease_token and not j.locked_at for j in jobs)

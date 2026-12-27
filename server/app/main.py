@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.infra.routes import attachments
 from app.infra.services.persistent_transient import PersistentTransientStore
+from app.infra.services.restore_isolation import local_settings
 from app.modules.account.routes import auth, oauth, phone, recovery
 from app.modules.admin.routes import admin
 from app.modules.ai.routes import ai, ai_admin
@@ -89,7 +90,7 @@ def _omit_access_query(record: logging.LogRecord) -> bool:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     logging.getLogger("uvicorn.access").addFilter(_omit_access_query)
-    settings = settings or Settings()
+    settings = local_settings(settings or Settings())
     ai_key.validate_production_secret(settings)
     engine, sessions = make_database(settings.database_url)
     app = FastAPI(
