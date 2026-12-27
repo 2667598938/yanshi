@@ -214,9 +214,17 @@ def remove_mark(
         return ok()
 
 
+class Selection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    quote: str = Field(min_length=1, max_length=2000)
+
+
 class CopyMark(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     target_version: int = Field(ge=1)
+    selection: Selection | None = None
     start: int = Field(ge=0)
     confirmed: bool
 
@@ -240,16 +248,24 @@ def copy_mark(
         mark = Mark.model_validate_json(source.payload)
         original = get(db, uid, key, version).content
         text = get(db, uid, key, target).content
+        chosen = body.selection
+        if chosen is not None:
+            matched = (
+                chosen.start == body.start
+                and chosen.end == body.start + len(mark.quote)
+                and chosen.quote == mark.quote == text[chosen.start : chosen.end]
+            )
+        else:
+            matched = text.find(mark.quote) == body.start == text.rfind(mark.quote)
         if (
             not body.confirmed
             or version >= target
             or mark.kind == "link"
             or mark.target
             or original[mark.start : mark.end] != mark.quote
-            or text.find(mark.quote) != body.start
-            or text.rfind(mark.quote) != body.start
+            or not matched
         ):
-            raise ApiError(409, 40902, "请在新版核对唯一选区后确认复制，关联需重新选择")
+            raise ApiError(409, 40902, "请在新版核对选区后确认复制，关联需重新选择")
         mark.start = body.start
         mark.end = body.start + len(mark.quote)
         payload = mark.model_dump_json()

@@ -42,7 +42,7 @@
           @select="select"
         />
         <p class="hint">
-          选择原文后可添加书签或批注。换版会保留原标注。选文在新版中唯一时，可确认复制书签或批注。
+          选择原文后可添加书签或批注。换版会保留原标注。复制时请核对新版位置。存在多处相同引文时，须重新选中目标文字。
         </p>
         <input v-model="note" maxlength="1000" placeholder="输入批注" />
         <div class="actions">
@@ -80,6 +80,28 @@
             <button :disabled="busy" @click="erase(m)">移除标注</button>
           </li>
         </ul>
+        <section v-if="relocation" aria-label="选择新版中的位置">
+          <p>
+            请在第 {{ relocation.target.version }} 版中重新选中「{{ relocation.mark.quote }}」。
+          </p>
+          <textarea
+            ref="destination"
+            aria-label="新版原文选区"
+            rows="7"
+            readonly
+            :value="relocation.target.text"
+            @select="chooseRange"
+          />
+          <p aria-live="polite">
+            {{
+              chosen ? '已选中第 ' + (chosen.start + 1) + ' 字起的引文' : '须完整选中同一段文字。'
+            }}
+          </p>
+          <div class="actions">
+            <button :disabled="busy || !chosen" @click="confirmSelection">复制到此选区</button>
+            <button :disabled="busy" @click="clearSelection">取消复制</button>
+          </div>
+        </section>
         <div v-if="page.version === page.latest" class="actions">
           <button :disabled="busy" @click="edit">编辑为新版</button>
           <button :disabled="busy" @click="remove">删除所有版本</button>
@@ -101,7 +123,7 @@
 </template>
 
 <script setup>
-import { ref, onBeforeUnmount, watch } from 'vue'
+import { ref, nextTick, onBeforeUnmount, watch } from 'vue'
 import { activeAccountId, localAccountScope } from '../../../platform/db'
 import { useAuthStore } from '../../account/stores/auth'
 import { http } from '../../../platform/http/client'
@@ -172,7 +194,14 @@ function toggle() {
   opened.value = !opened.value
   if (opened.value) run(refresh)
 }
+const relocation = ref(null),
+  destination = ref(null),
+  chosen = ref(null)
+function clearSelection() {
+  relocation.value = chosen.value = null
+}
 function clear() {
+  clearSelection()
   targets.value = null
   target.value = ''
   page.value = null
@@ -236,39 +265,70 @@ function mark(kind) {
     await reload(page.value.key, page.value.version)
   })
 }
+function chooseRange() {
+  const el = destination.value
+  if (!el || !relocation.value) return
+  const quote = el.value.slice(el.selectionStart, el.selectionEnd)
+  const start = Array.from(el.value.slice(0, el.selectionStart)).length
+  chosen.value =
+    quote === relocation.value.mark.quote
+      ? { quote, start, end: start + Array.from(quote).length }
+      : null
+}
+function confirmSelection() {
+  if (!relocation.value || !chosen.value) return
+  const { mark, target } = relocation.value
+  const selection = chosen.value
+  return run((same) => confirmCopy(same, mark, target, selection.start, selection))
+}
 function copyMark(m) {
   return run(async (same) => {
+    clearSelection()
     const { key, latest } = page.value
     const target = await http.get(api + '/' + key + '/' + latest)
     if (!same()) return
-    if (target.latest !== latest) throw new Error('已有新版本，请重新查看。')
+    if (target.latest !== latest || target.version !== latest || target.key !== key)
+      throw new Error('已有新版本，请重新查看。')
     const index = target.text.indexOf(m.quote)
-    if (index < 0 || index !== target.text.lastIndexOf(m.quote))
-      throw new Error('新版中找不到唯一匹配，请在新版手动选取。')
-    const start = Array.from(target.text.slice(0, index)).length
-    const text = Array.from(target.text)
-    const end = start + Array.from(m.quote).length
-    const excerpt =
-      text.slice(Math.max(0, start - 12), start).join('') +
-      '【' +
-      m.quote +
-      '】' +
-      text.slice(end, end + 12).join('')
-    if (
-      !(await askConfirm(
-        '复制到第 ' + latest + ' 版第 ' + (start + 1) + ' 字起的位置？原标注会保留。\n' + excerpt,
-        { confirmLabel: '确认复制' },
-      )) ||
-      !same()
-    )
+    if (index < 0) throw new Error('新版未找到相同引文，请在新版另建标注。')
+    if (index !== target.text.lastIndexOf(m.quote)) {
+      relocation.value = { mark: m, target }
+      await nextTick()
+      destination.value?.focus()
       return
-    await http.post(base() + '/' + m.id + '/copy', {
-      target_version: latest,
-      start,
-      confirmed: true,
-    })
-    if (same()) await reload(key, latest)
+    }
+    return confirmCopy(same, m, target, Array.from(target.text.slice(0, index)).length)
   })
+}
+async function confirmCopy(same, m, target, start, selection) {
+  const text = Array.from(target.text)
+  const end = start + Array.from(m.quote).length
+  const excerpt =
+    text.slice(Math.max(0, start - 12), start).join('') +
+    '【' +
+    m.quote +
+    '】' +
+    text.slice(end, end + 12).join('')
+  if (
+    !(await askConfirm(
+      '复制到第 ' +
+        target.version +
+        ' 版第 ' +
+        (start + 1) +
+        ' 字起的位置？原标注会保留。\n' +
+        excerpt,
+      { confirmLabel: '确认复制' },
+    )) ||
+    !same()
+  )
+    return
+  await http.post(base() + '/' + m.id + '/copy', {
+    target_version: target.version,
+    start,
+    confirmed: true,
+    ...(selection && { selection }),
+  })
+  if (same()) await reload(target.key, target.version)
 }
 function erase(m) {
   return run(async (same) => {

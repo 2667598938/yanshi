@@ -125,3 +125,30 @@ def test_copy_verified_mark_to_latest_only(client):
         client.post(path, headers=me, json={**data, "target_version": 3, "start": 1}).status_code
         == 404
     )
+
+
+def test_ambiguous_copy_requires_explicit_current_selection(client):
+    me, other, _ = pair(client)
+    api = ROOT + "/passages"
+    original = {"title": "极限", "text": "📚极限"}
+    key = client.post(api, headers=me, json=original).json()["data"]["key"]
+    url = api + "/" + key
+    note = dict(start=1, end=3, quote="极限", note="选择后者", kind="note")
+    mid = client.post(url + "/1/marks", headers=me, json=note).json()["data"]["id"]
+    path = url + "/1/marks/" + mid + "/copy"
+    edition = original | {"text": "甲极限📚乙极限", "expected": 1}
+    assert client.post(url, headers=me, json=edition).is_success
+    copy = dict(confirmed=True, target_version=2, start=5)
+    assert client.post(path, headers=me, json=copy).status_code == 409
+    selection = dict(start=5, end=7, quote="极限")
+    payload = copy | {"selection": selection}
+    assert client.post(path, headers=other, json=payload).status_code == 404
+    for patch in [{"end": 8}, {"start": 1}, {"quote": "乙极"}]:
+        wrong = copy | {"selection": selection | patch}
+        assert client.post(path, headers=me, json=wrong).status_code == 409
+    result = client.post(path, headers=me, json=payload)
+    assert result.is_success and client.post(path, headers=me, json=payload).json() == result.json()
+    (mark,) = client.get(url + "/2", headers=me).json()["data"]["marks"]
+    assert mark["start"] == 5 and mark["end"] == 7 and mark["note"] == note["note"]
+    assert client.post(url, headers=me, json=edition | {"expected": 2}).is_success
+    assert client.post(path, headers=me, json=payload).status_code == 409

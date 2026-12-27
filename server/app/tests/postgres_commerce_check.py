@@ -637,3 +637,9 @@ def test_self_score_rejects_ambiguous_or_empty_sections(postgres_client):
     from app.tests import test_exam_scores as cases
 
     cases.test_self_score_rejects_ambiguous_or_empty_sections(postgres_client)
+
+
+def test_ambiguous_copy_requires_explicit_current_selection(postgres_client):
+    from app.tests import test_study_sources as cases
+
+    cases.test_ambiguous_copy_requires_explicit_current_selection(postgres_client)

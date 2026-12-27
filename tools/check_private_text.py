@@ -88,6 +88,28 @@ def main():
         click("上一版")
         expect(original).to_have_value(text)
         expect(p.locator(".notebook li")).to_contain_text("原文是第一版")
+        # 新版重复引文不预选第一处，必须手动定位并二次确认。
+        click("下一版")
+        click("编辑为新版")
+        newest = "📖极限存在，另证极限存在。"
+        p.get_by_placeholder("粘贴需要阅读的文字").fill(newest)
+        click("保存新版")
+        expect(original).to_have_value(newest)
+        click("上一版")
+        click("复制到最新版")
+        target = p.get_by_label("新版原文选区")
+        expect(target).to_be_visible()
+        choose(target, 2, 4)
+        confirm = p.get_by_role("button", name="复制到此选区")
+        expect(confirm).to_be_disabled()
+        choose(target, 9, 13)
+        expect(confirm).to_be_enabled()
+        confirm.click()
+        click("确认复制")
+        expect(original).to_have_value(newest)
+        expect(target).to_have_count(0)
+        p.locator(".notebook li button").first.click()
+        assert original.evaluate("el => [el.selectionStart, el.selectionEnd]") == [9, 13]
         p.goto("/cloze")
         click("用原文制作多空卡")
         source = p.get_by_label("制卡原文")
@@ -111,7 +133,7 @@ def main():
         expect(source).to_have_value(text)
         expect(source).not_to_be_editable()
         browser.close()
-        print("390 码点选区批注和换版保留，多空初始隐藏、揭示，1366 改版后只读历史。")
+        print("390 码点选区批注、换版保留及重选重复引文，多空初始隐藏、揭示，1366 改版后只读历史。")
 
 
 if __name__ == "__main__":
