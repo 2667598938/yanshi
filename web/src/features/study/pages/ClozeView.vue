@@ -76,12 +76,21 @@
             </span>
           </div>
           <div class="cloze-actions">
+            <button
+              v-if="card.version"
+              class="btn-ghost"
+              :aria-expanded="practicing === card.id"
+              @click="practicing = practicing === card.id ? null : card.id"
+            >
+              {{ practicing === card.id ? '收起自评' : '逐项作答' }}
+            </button>
             <button class="btn-ghost" :aria-expanded="revealed.has(card.id)" @click="toggleReveal(card.id)">
               {{ revealed.has(card.id) ? '隐藏答案' : '揭示答案' }}
             </button>
-            <button v-if="card.version" class="btn-ghost" :disabled="busy" @click="blankEditor.load(card)">查看版本 · {{ card.version }}</button>
+            <button v-if="card.version" class="btn-ghost" :disabled="busy" @click="showVersion(card)">查看版本 · {{ card.version }}</button>
             <button class="btn-danger" :disabled="busy" @click="removeCard(card)">删除</button>
           </div>
+          <CardPractice v-if="practicing === card.id" :key="card.id + ':' + card.version" :card="card" :seen="seen.has(card.id)" />
         </li>
       </ul>
     </section>
@@ -89,6 +98,7 @@
 </template>
 
 <script setup>
+import CardPractice from '../components/CardPractice.vue'
 import BlankEditor from '../components/BlankEditor.vue'
 import { ref, computed, onMounted } from 'vue'
 import { http } from '../../../platform/http/client'
@@ -102,9 +112,13 @@ const subjectNames = computed(() =>
 )
 
 const blankEditor = ref(null)
+const practicing = ref(null)
+const seen = ref(new Set())
 const cards = ref([])
 function receiveCard(row) {
   cards.value = [row, ...cards.value.filter((c) => c.id !== row.id)]
+  practicing.value = null
+  seen.value.delete(row.id)
   revealed.value.delete(row.id)
   filterSubject.value = ''
   toast('卡片已保存')
@@ -157,6 +171,8 @@ async function removeCard(card) {
   try {
     await http.del(`/v3/cloze-cards/${card.id}`)
     cards.value = cards.value.filter((c) => c.id !== card.id)
+    seen.value.delete(card.id)
+    if (practicing.value === card.id) practicing.value = null
     revealed.value.delete(card.id)
     toast('卡片已删除')
   } catch (e) {
@@ -166,14 +182,22 @@ async function removeCard(card) {
   }
 }
 
+function showVersion(card) {
+  seen.value.add(card.id)
+  blankEditor.value.load(card)
+}
 function toggleReveal(id) {
   const next = new Set(revealed.value)
   if (next.has(id)) next.delete(id)
-  else next.add(id)
+  else {
+    next.add(id)
+    seen.value.add(id)
+  }
   revealed.value = next
 }
 function revealAll() {
   revealed.value = new Set(cards.value.map((c) => c.id))
+  seen.value = new Set(revealed.value)
 }
 function hideAll() {
   revealed.value = new Set()

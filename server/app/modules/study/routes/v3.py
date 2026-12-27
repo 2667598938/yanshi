@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.modules.schools.routes import admission
 from app.modules.study.routes import (
     bio_clock,
+    card_review,
     checkins,
     exams,
     focus_review,
@@ -32,3 +33,4 @@ router.include_router(overview.router)
 
 router.include_router(exams.router)
 router.include_router(passages.router)
+router.include_router(card_review.router)

@@ -240,3 +240,44 @@ class ClozeVersion(Base):
     card_id = Column(ForeignKey("v3_cloze_cards.id", ondelete="CASCADE"), primary_key=True)
     version = Column(Integer, primary_key=True)
     payload = Column(Text, nullable=False)
+
+
+class ClozeCycle(Base):
+    """当前卡片版本的复习策略快照和待结算实例。"""
+
+    __tablename__ = "v3_cloze_cycles"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["card_id", "version"],
+            ["v3_cloze_versions.card_id", "v3_cloze_versions.version"],
+            ondelete="CASCADE",
+        ),
+    )
+    card_id = Column(Integer, primary_key=True)
+    version = Column(Integer, primary_key=True)
+    occurrence = Column(String(32), nullable=True)
+    state = Column(Text, nullable=False)
+
+
+class ClozeAttempt(Base):
+    """逐空自评和结算回执不拆分提交。自由练习永不占用正式实例。"""
+
+    __tablename__ = "v3_cloze_attempts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["card_id", "version"],
+            ["v3_cloze_versions.card_id", "v3_cloze_versions.version"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("user_id", "command_id", name="uq_cloze_command"),
+        UniqueConstraint("occurrence", name="uq_cloze_settlement"),
+        Index("ix_cloze_attempt_history", "card_id", "version", "id"),
+    )
+    id = Column(Integer, primary_key=True)
+    user_id = Column(ForeignKey("users.id"), nullable=False)
+    card_id = Column(Integer, nullable=False)
+    version = Column(Integer, nullable=False)
+    command_id = Column(String(64), nullable=False)
+    occurrence = Column(String(32), nullable=True)
+    signature = Column(String(64), nullable=False)
+    receipt = Column(Text, nullable=False)

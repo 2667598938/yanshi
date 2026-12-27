@@ -1,0 +1,81 @@
+// @vitest-environment happy-dom
+import { mount, flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, it, expect, vi } from 'vitest'
+import { http } from '../src/platform/http/client'
+import CardPractice from '../src/features/study/components/CardPractice.vue'
+
+vi.mock('../src/platform/http/client', () => ({ http: { get: vi.fn(), post: vi.fn() } }))
+const card = { id: 99, version: 2, created_at: '2026-08-01T00:00:00Z' }
+const viewState = {
+  ...card,
+  parts: [
+    { id: 'one', answer: '第一空参考' },
+    { id: 'two', answer: '第二空参考' },
+  ],
+  schedule: { due_at: 1000, occurrence: 'ab'.repeat(16) },
+  server_time: 1000,
+  last: null,
+}
+let view
+const click = async (name) =>
+  view
+    .findAll('button')
+    .find((b) => b.text() === name)
+    .trigger('click')
+async function open() {
+  view = mount(CardPractice, { props: { card } })
+  await flushPromises()
+}
+beforeEach(() => {
+  vi.resetAllMocks()
+  http.get.mockResolvedValue(structuredClone(viewState))
+})
+afterEach(() => view?.unmount())
+
+it('逐项提示与跳过分记，未选择自评不能提交，重复点击只发送一次', async () => {
+  await open()
+  expect(view.text()).not.toContain('第一空参考')
+  await click('提交到期复习')
+  expect(http.post).not.toHaveBeenCalled()
+  await click('字数提示')
+  const fields = view.findAll('fieldset')
+  await fields[0].get('textarea').setValue('自己的答案')
+  await fields[0].get('select').setValue('remembered')
+  await fields[1].get('select').setValue('skipped')
+  http.post.mockImplementation(() => new Promise(() => {}))
+  // 同一渲染帧连点。下一帧已经改为禁用的重试按钮。
+  await Promise.all([click('提交到期复习'), click('提交到期复习')])
+  expect(view.get('.card-practice button').element.disabled).toBe(true)
+  expect(http.post).toHaveBeenCalledTimes(1)
+  expect(http.post.mock.calls[0][1]).toMatchObject({
+    mode: 'scheduled',
+    occurrence: viewState.schedule.occurrence,
+    parts: [
+      { id: 'one', answer: '自己的答案', aid: 'hint', grade: 'remembered' },
+      { id: 'two', answer: '', aid: 'none', grade: 'skipped' },
+    ],
+  })
+})
+it('查看整卡后即使重新隐藏也不能把本次作答标为独立，重试复用命令', async () => {
+  await open()
+  await view.setProps({ seen: true })
+  await view.setProps({ seen: false })
+  for (const f of view.findAll('fieldset')) {
+    await f.get('textarea').setValue('自评')
+    await f.get('select').setValue('remembered')
+  }
+  http.post.mockRejectedValue(new Error('未确认'))
+  await click('记录自由练习')
+  await flushPromises()
+  await click('重试同一次提交')
+  expect(http.post.mock.calls[0][1]).toEqual(http.post.mock.calls[1][1])
+  const data = http.post.mock.calls[0][1]
+  expect(data.occurrence).toBeNull()
+  expect(data.parts.map((x) => x.aid)).toEqual(['revealed', 'revealed'])
+})
+it('同编号换版或重建时拒绝显示另一版的答题区域', async () => {
+  http.get.mockResolvedValue({ ...viewState, created_at: '新对象' })
+  await open()
+  expect(view.get('[role=alert]').text()).toContain('版本已变化')
+  expect(view.find('fieldset').exists()).toBe(false)
+})

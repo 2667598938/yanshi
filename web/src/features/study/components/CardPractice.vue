@@ -1,0 +1,274 @@
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { http } from '../../../platform/http/client'
+import { askConfirm } from '../../../shared/composables/useConfirm'
+import { localAccountScope } from '../../../platform/db'
+
+const props = defineProps({ card: { type: Object, required: true }, seen: Boolean })
+const api = '/v3/cloze-cards/' + props.card.id + '/practice'
+const stamp = { version: props.card.version, created_at: props.card.created_at }
+const scope = localAccountScope()
+let live = true
+onBeforeUnmount(() => {
+  live = false
+})
+const current = () => live && scope.isCurrent()
+const state = ref(null),
+  parts = ref([]),
+  busy = ref(false),
+  error = ref(''),
+  pending = ref(null)
+const schedule = computed(() => state.value?.schedule)
+const due = computed(
+  () => schedule.value?.occurrence && schedule.value.due_at <= state.value.server_time,
+)
+const ready = computed(
+  () =>
+    parts.value.length > 0 &&
+    parts.value.every((p) => p.grade === 'skipped' || (p.grade && p.answer.trim())),
+)
+const locked = computed(() => busy.value || !!pending.value)
+const aidLabels = { none: '未使用辅助', hint: '使用提示', revealed: '已揭示' }
+const grades = { remembered: '记得', again: '仍需巩固', skipped: '跳过' }
+function reset() {
+  parts.value = state.value.parts.map(({ id }) => ({
+    id,
+    answer: '',
+    grade: '',
+    aid: props.seen ? 'revealed' : 'none',
+  }))
+}
+watch(
+  () => props.seen,
+  (flag) => {
+    if (flag) for (const p of parts.value) p.aid = 'revealed'
+  },
+)
+function grade(part) {
+  if (part.grade === 'skipped') part.answer = ''
+}
+async function load() {
+  if (busy.value || !current()) return
+  busy.value = true
+  error.value = ''
+  try {
+    const value = await http.get(api)
+    if (!current()) return
+    if (value.version !== stamp.version || value.created_at !== stamp.created_at) {
+      state.value = null
+      error.value = '卡片版本已变化，请刷新列表后再练习。'
+      return
+    }
+    state.value = value
+    if (pending.value?.command_id && value.last?.command_id === pending.value.command_id) {
+      pending.value = null
+      reset()
+    } else if (!parts.value.length) reset()
+  } catch (e) {
+    if (current()) error.value = e.message || '未能读取本次记录'
+  } finally {
+    busy.value = false
+  }
+}
+onMounted(load)
+async function enroll() {
+  if (locked.value || !current()) return
+  const allowed = await askConfirm(
+    '本版按固定间隔复习，5 分钟后首次到期。所有空位都自评记得且未使用提示或揭示才前进一级，其他结果按原复习策略回退一级，最低为起始级。',
+    { confirmLabel: '确认加入复习' },
+  )
+  if (!allowed || !current() || locked.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    const data = await http.post(api + '/enroll', {
+      ...stamp,
+      rule: 'all_independent',
+      confirmed: true,
+    })
+    if (current()) state.value.schedule = data
+  } catch (e) {
+    if (current()) error.value = (e.message || '响应未确认') + '，请回查复习安排。'
+  } finally {
+    busy.value = false
+  }
+}
+async function submit(mode) {
+  if (busy.value || !current()) return
+  if (!pending.value) {
+    if (!ready.value || (mode === 'scheduled' && !due.value)) return
+    pending.value = {
+      ...stamp,
+      command_id: crypto.randomUUID(),
+      mode,
+      occurrence: mode === 'scheduled' ? schedule.value.occurrence : null,
+      parts: parts.value.map((p) => ({ ...p })),
+    }
+  }
+  busy.value = true
+  error.value = ''
+  try {
+    const result = await http.post(api, pending.value)
+    if (!current()) return
+    state.value.last = result
+    pending.value = null
+    reset()
+    busy.value = false
+    await load()
+  } catch (e) {
+    if (!current()) return
+    if (e.status === 409 || e.status === 400 || e.status === 404) pending.value = null
+    error.value = (e.message || '没有收到记录回执') + '，请先回查本版记录。'
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+<template>
+  <section aria-label="卡片自评" class="card-practice">
+    <div class="row">
+      <strong>逐项回忆 · 第 {{ card.version }} 版</strong>
+      <button class="btn-ghost" :disabled="busy" @click="load">回查记录</button>
+    </div>
+    <p role="alert" v-if="error">{{ error }}</p>
+    <template v-if="state">
+      <p v-if="state.last" role="status">
+        上次{{ state.last.mode === 'practice' ? '自由练习' : '到期复习' }} · 未用辅助且自评记得
+        {{ state.last.independent }} / {{ state.last.parts.length }} 项{{
+          state.last.advanced ? ' · 已推进一轮' : ''
+        }}
+      </p>
+      <details v-if="state.last">
+        <summary>查看上次作答</summary>
+        <p v-for="(part, i) in state.last.parts" :key="part.id">
+          {{ i + 1 }}. {{ part.answer || '未答' }} · {{ grades[part.grade] }} ·
+          {{ aidLabels[part.aid] }}
+        </p>
+      </details>
+      <p v-if="schedule">
+        {{
+          schedule.complete
+            ? '本周期已结束，不代表永久掌握'
+            : due
+              ? '本轮已到期'
+              : '下次复习 ' + new Date(schedule.due_at).toLocaleString()
+        }}
+      </p>
+      <button v-else class="btn btn-outline" :disabled="locked" @click="enroll">
+        加入固定间隔复习
+      </button>
+      <p>按题面顺序作答并自评。可输入答案或记录口述要点。使用提示或查看答案会标记为辅助。</p>
+      <fieldset v-for="(part, i) in parts" :key="part.id" :disabled="locked">
+        <legend>第 {{ i + 1 }} 项 · {{ aidLabels[part.aid] }}</legend>
+        <textarea
+          v-model="part.answer"
+          :aria-label="'第 ' + (i + 1) + ' 项作答'"
+          :disabled="part.grade === 'skipped'"
+          rows="2"
+          maxlength="1000"
+        ></textarea>
+        <div class="row">
+          <button class="btn-ghost" :disabled="part.aid !== 'none'" @click="part.aid = 'hint'">
+            字数提示
+          </button>
+          <button
+            class="btn-ghost"
+            :disabled="part.aid === 'revealed'"
+            @click="part.aid = 'revealed'"
+          >
+            揭示本项
+          </button>
+          <select
+            v-model="part.grade"
+            :aria-label="'第 ' + (i + 1) + ' 项自评'"
+            @change="grade(part)"
+          >
+            <option value="">选择自评</option>
+            <option v-for="(label, key) in grades" :key="key" :value="key">{{ label }}</option>
+          </select>
+        </div>
+        <p v-if="part.aid === 'hint'">
+          参考答案共 {{ Array.from(state.parts[i].answer).length }} 个字符
+        </p>
+        <p v-if="part.aid === 'revealed'">参考答案 · {{ state.parts[i].answer }}</p>
+      </fieldset>
+      <p>
+        提交后将按版本保留作答与自评。自由练习不消耗到期轮次。到期复习仅在全部自评记得且未用辅助时前进。
+      </p>
+      <div class="row">
+        <button
+          v-if="pending"
+          :disabled="busy"
+          class="btn btn-outline"
+          @click="submit(pending.mode)"
+        >
+          重试同一次提交
+        </button>
+        <template v-else>
+          <button class="btn btn-outline" :disabled="busy || !ready" @click="submit('practice')">
+            记录自由练习
+          </button>
+          <button
+            v-if="due"
+            class="btn-primary"
+            :disabled="busy || !ready"
+            @click="submit('scheduled')"
+          >
+            提交到期复习
+          </button>
+        </template>
+      </div>
+    </template>
+    <p v-else-if="busy" role="status">正在读取本版记录…</p>
+  </section>
+</template>
+<style scoped>
+.card-practice {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  grid-column: 1 / -1;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  border: 1px solid var(--ub-stroke);
+  border-radius: 12px;
+  padding: 12px;
+}
+textarea,
+select {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 10px;
+  border: 1px solid var(--ub-stroke);
+  background: var(--ub-panel);
+  color: inherit;
+  border-radius: 10px;
+  font: inherit;
+}
+textarea {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+}
+button,
+select,
+summary {
+  min-height: 40px;
+}
+summary {
+  cursor: pointer;
+}
+p {
+  margin: 0;
+  line-height: 1.65;
+}
+</style>

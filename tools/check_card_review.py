@@ -1,0 +1,100 @@
+"""本机合成卡片、自评、丢回执、到期与刷新。仅在隔离服务推进复习时钟。"""
+
+import os
+from unittest.mock import patch
+
+from check_release_ui import LEARNER, server
+from playwright.sync_api import expect, sync_playwright
+
+
+def main():
+    from app.modules.study.services import repetition
+
+    expect.set_options(timeout=10000)
+    with server() as origin, sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            executable_path=os.environ.get("AI_ADMIN_CHROMIUM")
+        )
+        ctx = browser.new_context(
+            base_url=origin,
+            service_workers="block",
+            viewport={"width": 320, "height": 568},
+            reduced_motion="reduce",
+        )
+        commands = []
+
+        def route(r):
+            if not r.request.url.startswith(origin + "/"):
+                return r.abort()
+            if r.request.method == "POST" and r.request.url.endswith("/practice"):
+                commands.append(r.request.post_data_json["command_id"])
+                if len(commands) == 1:
+                    assert r.fetch().ok
+                    return r.abort("connectionreset")
+            r.continue_()
+
+        ctx.route("**/*", route)
+        auth = ctx.request.post(
+            "/api/v1/auth/login", data={"email": LEARNER[0], "password": LEARNER[1]}
+        )
+        assert auth.ok
+        assert ctx.request.post(
+            "/api/v1/v3/cloze-cards/blanks",
+            headers={"Authorization": "Bearer " + auth.json()["data"]["access_token"]},
+            data={
+                "source": "若甲则乙",
+                "blanks": [{"start": 1, "end": 2}, {"start": 3, "end": 4}],
+            },
+        ).ok
+        p = ctx.new_page()
+        p.set_default_timeout(10000)
+        p.add_init_script("sessionStorage.setItem('yanshi:brand-opening:v2','seen')")
+        p.goto("/cloze")
+
+        def click(name):
+            p.get_by_role("button", name=name, exact=True).click()
+
+        def answer():
+            for i, value in enumerate(("甲", "乙"), 1):
+                p.get_by_label(f"第 {i} 项作答", exact=True).fill(value)
+                p.get_by_label(f"第 {i} 项自评", exact=True).select_option("remembered")
+
+        click("逐项作答")
+        box = p.locator(".card-practice")
+        expect(box.locator("textarea")).to_have_count(2)
+        assert "甲" not in box.inner_text()
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        click("加入固定间隔复习")
+        click("确认加入复习")
+        expect(box).to_contain_text("下次复习")
+        box.get_by_role("button", name="字数提示").nth(1).click()
+        expect(box).to_contain_text("共 1 个字符")
+        answer()
+        click("记录自由练习")
+        expect(box.get_by_role("alert")).to_contain_text("回查")
+        click("回查记录")
+        expect(box).to_contain_text("上次自由练习 · 未用辅助且自评记得 1 / 2 项")
+        assert len(commands) == 1
+        p.set_viewport_size({"width": 1366, "height": 900})
+        with patch.object(
+            repetition, "now_ms", return_value=repetition.now_ms() + 360000
+        ):
+            p.reload()
+            click("逐项作答")
+            expect(box.get_by_role("button", name="提交到期复习")).to_be_visible()
+            answer()
+            click("提交到期复习")
+            expect(box).to_contain_text("已推进一轮")
+            p.reload()
+            click("逐项作答")
+            expect(box).to_contain_text("上次到期复习 · 未用辅助且自评记得 2 / 2 项")
+            expect(box.get_by_role("button", name="提交到期复习")).to_have_count(0)
+            assert len(set(commands)) == len(commands) == 2
+        browser.close()
+        print(
+            "320×568 逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、刷新核对通过。"
+        )
+
+
+if __name__ == "__main__":
+    main()

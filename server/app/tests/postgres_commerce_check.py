@@ -362,3 +362,15 @@ def test_privileged_policy_revision(postgres_client):
     from app.tests.test_workspace_security import test_privileged_rotation_across_app_instances
 
     test_privileged_rotation_across_app_instances(postgres_client)
+
+
+def test_card_review_concurrent_settlement(postgres_client, monkeypatch):
+    from app.tests.test_cloze_review import test_cloze_review_formal_and_free
+
+    test_cloze_review_formal_and_free(postgres_client, monkeypatch)
+
+
+def test_card_review_versions(postgres_client):
+    from app.tests.test_cloze_review import test_cloze_attempt_validation_and_old_version
+
+    test_cloze_attempt_validation_and_old_version(postgres_client)
