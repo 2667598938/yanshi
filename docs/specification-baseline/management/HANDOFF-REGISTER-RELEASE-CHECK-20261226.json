@@ -16,9 +16,9 @@
         "authorization_id": "AUTH-OWNER-PR244-FULL",
         "code_base_ref": "4fbed552df086b4652442a9057bb7e6bd539ef80",
         "scope": "单执行者全项目增量研发，web/ 已解冻。允许前后端、迁移、联调、测试和发布准备。不得合并、部署或操作真实渠道。",
-        "next_action": "先回读 #244 精确头与 CI，确认迁移和房主转让原标准复验。接续核实手机与第三方首次身份确认、独立后台其余入口、历史账号恢复、退款与跨房撤权。",
+        "next_action": "回读 PR #244 精确头与 4 条工作流。核对历史第三方身份与恢复、异步退款跨期差异、参照快照后的删除传播。并行需求按单执行者顺序继续 PLAN-D05-R01 重复任务、REV-D04-R01 策略版本、EXM-D02、MAT-D02、CLZ-D01。",
         "audit_status": "pending",
-        "candidate_sha": "1179b84ba4042780813dac4c3e5227b68df2e9c1",
+        "candidate_sha": "3e7c99586eec0219f50daebafcd079a124108ad6",
         "evidence": "docs/development/backend-readiness.md",
         "implementation_refs": [
           "f5ca520101f20c7313816157abfd384b8d87eb24",
@@ -46,7 +46,8 @@
           "db037a4255466241d61c5d0ce82145e66df5cf2d",
           "141ea49e09f9a27bb0d104ef0edcaf14776dccd6",
           "059fb078c516e153f43ed9541a50b90f84c0f1f8",
-          "1179b84ba4042780813dac4c3e5227b68df2e9c1"
+          "1179b84ba4042780813dac4c3e5227b68df2e9c1",
+          "3e7c99586eec0219f50daebafcd079a124108ad6"
         ],
         "previous_candidate": "b33f3b419f5d263e8d1eabb6d258478b8df0c708"
       },
