@@ -69,3 +69,50 @@ it('无题号或题号重复时不创建分数', async () => {
   expect(view.find('input').exists()).toBe(false)
   expect(http.post).not.toHaveBeenCalled()
 })
+
+it('本人选择单选规则并提供答案键，按封卷复算，主观题仍独立自评', async () => {
+  await open('【第3题】\r\n b \r\n【第7题】\r\n推导过程')
+  const [choice, manual] = view.findAll('fieldset')
+  await choice.get('[aria-label$="满分"]').setValue('1.25')
+  await manual.get('[aria-label$="满分"]').setValue('1')
+  await manual.get('[aria-label$="自评分"]').setValue('0.25')
+  expect(manual.find('select').exists()).toBe(false)
+  await choice.get('select').setValue('single_exact_v1')
+  expect(choice.find('[aria-label$="自评分"]').exists()).toBe(false)
+  const key = choice.get('[aria-label$="答案键"]')
+  expect(button('确认保存自评').element.disabled).toBe(true)
+  await key.setValue('A')
+  expect(view.text()).toContain('0.25 / 2.25')
+  await key.setValue('b')
+  expect(view.text()).toContain('1.5 / 2.25')
+  http.post.mockRejectedValueOnce(new Error('未确认'))
+  await button('确认保存自评').trigger('click')
+  await flushPromises()
+  const body = http.post.mock.calls[0][1]
+  expect(body).toMatchObject({
+    rule: 'mixed_v1',
+    items: [
+      { number: 3, earned: 125, possible: 125, rule: 'single_exact_v1', key: 'B' },
+      { number: 7, earned: 25, possible: 100 },
+    ],
+  })
+  expect(body.items[0]).not.toHaveProperty('answer')
+  view.unmount()
+  http.get.mockResolvedValueOnce([
+    {
+      ...body,
+      attempt_id: row.attempt_id,
+      scale: 100,
+      source: 'self',
+      version: 1,
+      earned: 150,
+      possible: 225,
+      items: [{ ...body.items[0], answer: 'B' }, body.items[1]],
+    },
+  ])
+  await open('【第3题】\r\n b \r\n【第7题】\r\n推导过程')
+  expect(view.get('select').element.value).toBe('single_exact_v1')
+  expect(view.get('[aria-label$="答案键"]').element.value).toBe('B')
+  expect(view.get('details').text()).toContain('本人提供')
+  expect(view.get('details').text()).toContain('作答 B')
+})

@@ -657,3 +657,9 @@ def test_grant_retry_requires_consistent_original_entry(postgres_client, fault):
     from app.tests import test_wallet_source as cases
 
     cases.test_grant_retry_requires_consistent_original_entry(postgres_client, fault)
+
+
+def test_single_choice_requires_sealed_answer_and_explicit_key(postgres_client):
+    from app.tests import test_exam_scores as cases
+
+    cases.test_single_choice_requires_sealed_answer_and_explicit_key(postgres_client)

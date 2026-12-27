@@ -19,12 +19,20 @@ const history = ref(null),
   error = ref('')
 const headings = Array.from(paper.answer.matchAll(/^【第([1-9]\d{0,2})题】(?:\r?\n|$)/gm))
 const rows = ref(
-  headings.map((heading, i) => ({
-    number: Number(heading[1]),
-    blank: !paper.answer.slice(heading.index + heading[0].length, headings[i + 1]?.index).trim(),
-    earned: '',
-    possible: '',
-  })),
+  headings.map((heading, i) => {
+    const text = paper.answer
+      .slice(heading.index + heading[0].length, headings[i + 1]?.index)
+      .trim()
+    return {
+      number: Number(heading[1]),
+      blank: !text,
+      answer: /^[a-zA-Z]$/.test(text) ? text.toUpperCase() : '',
+      rule: 'manual_v1',
+      key: '',
+      earned: '',
+      possible: '',
+    }
+  }),
 )
 const duplicate = new Set(rows.value.map((r) => r.number)).size !== rows.value.length
 
@@ -34,24 +42,38 @@ function units(raw) {
   const [integer, fraction = ''] = value.split('.')
   return Number(integer) * 100 + Number(fraction.padEnd(2, '0'))
 }
+function singleKey(row) {
+  return /^[a-zA-Z]$/.test(row.key) ? row.key.toUpperCase() : ''
+}
+function score(row) {
+  if (row.rule === 'manual_v1') return units(row.earned)
+  const key = singleKey(row)
+  if (!row.answer || !key) return null
+  return key === row.answer ? units(row.possible) : 0
+}
 const proposal = computed(() => {
   const items = []
   let earned = 0,
     possible = 0
   for (const r of rows.value) {
-    const points = units(r.earned),
+    const points = score(r),
       max = units(r.possible)
     if (!max || points === null || points > max || (r.blank && points)) return null
-    items.push({ number: r.number, earned: points, possible: max })
+    const mark = { number: r.number, earned: points, possible: max }
+    if (r.rule === 'single_exact_v1') Object.assign(mark, { rule: r.rule, key: singleKey(r) })
+    items.push(mark)
     earned += points
     possible += max
   }
-  return items.length && possible <= 100000 ? { items, earned, possible } : null
+  const rule = items.some((item) => item.rule) ? 'mixed_v1' : 'manual_v1'
+  return items.length && possible <= 100000 ? { items, earned, possible, rule } : null
 })
 function fill(receipt) {
   for (const [index, r] of rows.value.entries()) {
     const item = receipt.items[index]
-    r.earned = String(item.earned / 100)
+    r.rule = item.rule || 'manual_v1'
+    r.key = item.key || ''
+    r.earned = item.rule ? '' : String(item.earned / 100)
     r.possible = String(item.possible / 100)
   }
 }
@@ -60,11 +82,23 @@ function matches(record) {
     record.attempt_id === paper.attempt_id &&
     record.revision === paper.revision &&
     record.sealed_at === paper.sealed_at &&
-    record.rule === 'manual_v1' &&
+    (record.rule === 'manual_v1' || record.rule === 'mixed_v1') &&
     record.scale === 100 &&
     record.source === 'self' &&
     record.items?.length === rows.value.length &&
-    record.items.every((item, i) => item.number === rows.value[i].number)
+    record.items.every((item, i) => {
+      const row = rows.value[i]
+      if (item.number !== row.number) return false
+      if (item.rule === undefined) return true
+      return (
+        record.rule === 'mixed_v1' &&
+        item.rule === 'single_exact_v1' &&
+        row.answer &&
+        item.answer === row.answer &&
+        /^[A-Z]$/.test(item.key) &&
+        item.earned === (item.key === row.answer ? item.possible : 0)
+      )
+    })
   )
 }
 async function load() {
@@ -100,7 +134,10 @@ async function save() {
       const version = history.value[0]?.version || 0
       if (
         !(await askConfirm(
-          '确认将分项小计 ' +
+          (summary.rule === 'mixed_v1'
+            ? '请确认单选题的题型、本人提供的答案键和全对计分规则。'
+            : '') +
+            '确认将分项小计 ' +
             summary.earned / 100 +
             ' / ' +
             summary.possible / 100 +
@@ -118,7 +155,7 @@ async function save() {
         revision: paper.revision,
         sealed_at: paper.sealed_at,
         confirmed: true,
-        rule: 'manual_v1',
+        rule: summary.rule,
         items: summary.items,
       }
     }
@@ -164,12 +201,23 @@ async function save() {
           </p>
           <p v-for="item in record.items" :key="item.number">
             第 {{ item.number }} 题 · {{ item.earned / 100 }} / {{ item.possible / 100 }}
+            <span v-if="item.rule === 'single_exact_v1'">
+              · 单选全对计分 v1 · 作答 {{ item.answer }} · 本人提供的答案键 {{ item.key }}
+            </span>
+            <span v-else> · 手动自评</span>
           </p>
         </details>
         <p v-if="history.length">上方保留最近 20 版。再次确认将新增一版自评。</p>
         <p>每题满分须大于零，分数最多两位小数。空白题请核对后填 0，满分合计上限为 1000。</p>
         <fieldset v-for="item in rows" :key="item.number" :disabled="busy || !!pending">
           <legend>第 {{ item.number }} 题{{ item.blank ? ' · 空白' : '' }}</legend>
+          <label v-if="item.answer" class="rule">
+            评分方式
+            <select v-model="item.rule" :aria-label="'第 ' + item.number + ' 题评分方式'">
+              <option value="manual_v1">手动自评</option>
+              <option value="single_exact_v1">单选 · 全对计分</option>
+            </select>
+          </label>
           <label
             >满分<input
               v-model="item.possible"
@@ -177,18 +225,36 @@ async function save() {
               maxlength="7"
               :aria-label="'第 ' + item.number + ' 题满分'"
           /></label>
-          <label
+          <label v-if="item.rule === 'manual_v1'"
             >自评分<input
               v-model="item.earned"
               inputmode="decimal"
               maxlength="7"
               :aria-label="'第 ' + item.number + ' 题自评分'"
           /></label>
+          <template v-else>
+            <label
+              >本人提供的答案键
+              <input
+                v-model="item.key"
+                placeholder="A 至 Z"
+                autocomplete="off"
+                :aria-label="'第 ' + item.number + ' 题答案键'"
+              />
+            </label>
+            <p class="rule">
+              封卷作答 {{ item.answer }}。请填写一个英文字母。与答案键相同得满分，不同得 0
+              分，忽略大小写。
+              <strong v-if="score(item) !== null && units(item.possible)"
+                >本题 {{ score(item) / 100 }} 分</strong
+              >
+            </p>
+          </template>
         </fieldset>
         <p v-if="proposal" role="status">
           分项小计 {{ proposal.earned / 100 }} / {{ proposal.possible / 100 }}
         </p>
-        <p v-else>请逐项填写有效分数，自评分不能超过该题满分。</p>
+        <p v-else>请核对满分、自评分和所选单选题的答案键。自评分不能超过满分。</p>
         <button class="btn-primary" :disabled="busy || !proposal" @click="save">
           {{ pending ? '重试同一次确认' : '确认保存自评' }}
         </button>
@@ -221,6 +287,10 @@ label {
   gap: 4px;
   min-width: 0;
 }
+.rule {
+  grid-column: 1 / -1;
+}
+select,
 input {
   width: 100%;
   min-width: 0;
