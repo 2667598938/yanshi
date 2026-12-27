@@ -677,3 +677,9 @@ def test_card_policy_selection_keeps_one_versioned_cycle(postgres_client, monkey
     from app.tests import test_cloze_review as cases
 
     cases.test_card_policy_selection_keeps_one_versioned_cycle(postgres_client, monkeypatch)
+
+
+def test_long_answer_exact_cutoff_after_relogin(postgres_client, monkeypatch):
+    from app.tests import test_strict_exam as cases
+
+    cases.test_long_answer_exact_cutoff_after_relogin(postgres_client, monkeypatch)

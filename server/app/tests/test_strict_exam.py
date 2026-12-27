@@ -130,3 +130,35 @@ def test_sealed_history_cannot_bypass_current_attempt(client, monkeypatch):
     assert not detail.json()["data"]["writable"]
     assert client.get(path, headers=other).json()["data"] == []
     assert client.get(path + "/" + first, headers=other).status_code == 404
+
+
+def test_long_answer_exact_cutoff_after_relogin(client, monkeypatch):
+    """受控服务时钟覆盖截止等号。没有真实等待三小时。"""
+    from app.modules.study.services import exam
+
+    now = exam.utcnow()
+    monkeypatch.setattr(exam, "utcnow", lambda: now)
+    me = headers(client)
+    start = client.post(API, headers=me, json=START).json()["data"]
+    path = API + "/" + start["attempt_id"]
+    text = "1." + "甲乙丙丁" * 2304
+    assert len(text) == 9218
+    assert client.post(path, headers=me, json=CMD | {"answer": text}).is_success
+    now += timedelta(minutes=178)
+    second = headers(client)
+    restored = client.get(API + "/latest", headers=second).json()["data"]
+    assert restored["deadline"] == start["deadline"] == restored["server_now"] + 120000
+    assert restored["answer"] == text and restored["revision"] == 2 and not restored["writable"]
+    transfer = {"action": "takeover", "command_id": "long_transfer_01", "revision": 2}
+    resumed = client.post(path, headers=second, json=transfer).json()["data"]
+    assert resumed["answer"] == text and resumed["revision"] == 3 and resumed["writable"]
+    assert resumed["deadline"] == start["deadline"]
+    now += timedelta(minutes=2)
+    for action in ("save", "submit"):
+        late = dict(CMD, action=action, revision=3, command_id=uuid4().hex, answer="迟交内容")
+        assert client.post(path, headers=second, json=late).status_code == 409
+    frozen = client.get(API + "/latest", headers=second).json()["data"]
+    assert frozen["state"] == "expired" and not frozen["writable"]
+    assert frozen["server_now"] == frozen["sealed_at"] == start["deadline"]
+    assert frozen["answer"] == text and frozen["revision"] == 4
+    assert client.get(API + "/latest", headers=me).json()["data"] == frozen
