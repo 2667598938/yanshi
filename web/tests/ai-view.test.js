@@ -1868,13 +1868,14 @@ const isolatedModel = {
   name: '隔离测试模型',
   capabilities: ['text'],
 }
-function isolatedCatalog() {
+function isolatedCatalog(options = {}) {
   aiPlatform.catalog.mockResolvedValue({
     chat_available: true,
     personal_api_enabled: false,
     learning_records_opt_out: true,
     default_model_id: isolatedModel.id,
     models: [isolatedModel],
+    ...options,
   })
   aiPlatform.wallet.mockResolvedValue({
     policy_version: 'isolated-text-v1',
@@ -2514,4 +2515,39 @@ it('按标题筛选历史，从指定回答分支，失败重试沿用同一请�
     .find((b) => b.text() === '原对话')
     .trigger('click')
   await vi.waitFor(() => expect(wrapper.get('.nav-sub').text()).toBe(parent.title))
+})
+
+it('按网关公布的字符上限发送长消息，超限时原稿仍可编辑', async () => {
+  isolatedCatalog({ max_message_chars: 32000 })
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) =>
+    onEvent({ type: 'done', message_id: 41, run_id: 'long-question' }),
+  )
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  const allowed = '📖'.repeat(32000)
+  await draft.setValue(allowed + '尾')
+  await wrapper.get('.send-btn').trigger('click')
+  expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('32,000'))
+  expect(draft.element.value).toBe(allowed + '尾')
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  await draft.setValue(allowed)
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledTimes(1))
+  expect(aiPlatform.quote.mock.calls[0][0].content).toBe(allowed)
+  expect(aiPlatform.chatStream.mock.calls[0][0].content).toBe(allowed)
+})
+
+it('未授权文本模型时说明原因且不尝试个人密钥', async () => {
+  aiPlatform.catalog.mockResolvedValue({
+    chat_available: false,
+    blocked_code: 40321,
+    personal_api_enabled: false,
+    models: [],
+  })
+  await render({ consent: false })
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('当前账号没有可用的文本模型')
+  expect(aiApi.key).not.toHaveBeenCalled()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
 })

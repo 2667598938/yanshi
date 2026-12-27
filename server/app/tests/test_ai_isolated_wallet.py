@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import UTC, datetime, timedelta, timezone
 from threading import Barrier
@@ -15,7 +16,7 @@ from test_ai_platform_gateway import ADMIN, AI, connection, data, upstream  # sh
 from app.config import Settings
 from app.database import Base
 from app.main import create_app
-from app.models import AIMessage, User
+from app.models import AIConversation, AIMessage, User
 from app.models.ai import (
     AIFreeReservation,
     AIPlatformAudit,
@@ -27,7 +28,7 @@ from app.models.ai import (
 )
 from app.modules.ai.schemas.ai import AIPlatformChatInput
 from app.seed import seed
-from app.modules.ai.services import ai_wallet
+from app.modules.ai.services import ai_providers, ai_wallet, ai_wallet_stream
 from app.modules.ai.services.ai_providers import Provider, ProviderError
 from app.modules.account.services.security import hash_password
 from app.time import utcnow
@@ -1098,3 +1099,93 @@ def test_user_chooses_among_open_models_and_each_debits_its_own_price(wallet, up
         )
     )
     assert data(client.get(AI + "/catalog", headers=member))["default_model_id"] == priced_id
+
+
+def test_gateway_long_question_and_history_are_quoted_and_sent_as_complete_turns(wallet, upstream):
+    client, _, member, other, uid, model_id, sessions = wallet
+    grant(wallet, 200_000)
+    assert data(client.get(AI + "/catalog", headers=member))["max_message_chars"] == 32_000
+    assert data(client.get(AI + "/catalog", headers=other))["blocked_code"] == 40321
+    with sessions.begin() as db:
+        convo = AIConversation(user_id=uid)
+        db.add(convo)
+        db.flush()
+        cid = convo.id
+        # Only the recent pair fits. The old short answer must not appear alone.
+        for role, content in [
+            ("user", "早" * 25_000),
+            ("assistant", "旧答"),
+            ("user", "近问"),
+            ("assistant", "近答"),
+        ]:
+            db.add(AIMessage(conversation_id=cid, role=role, content=content))
+    question = "研" * 8000
+    body = {"model_id": model_id, "conversation_id": cid, "content": question}
+    quote = data(client.post(AI + "/quotes", headers=member, json=body))
+    result = events(
+        send(wallet, "long", question, conversation_id=cid, quote_id=quote["quote_id"])
+    )[-1]
+    assert result["type"] == "done"
+    assert upstream[0][-1][2]["messages"] == [
+        {"role": "user", "content": "近问"},
+        {"role": "assistant", "content": "近答"},
+        {"role": "user", "content": question},
+    ]
+    assert (
+        events(send(wallet, "long", question, conversation_id=cid, quote_id=quote["quote_id"]))[-1][
+            "receipt"
+        ]
+        == result["receipt"]
+    )
+    assert (
+        client.post(
+            AI + "/quotes", headers=member, json={**body, "content": "a" * 32_001}
+        ).status_code
+        == 400
+    )
+    assert len(upstream[0]) == 1 and balance(wallet)["reserved"] == 0
+
+
+def test_configured_generation_deadline_releases_reservation(wallet, upstream):
+    client, _, _, _, _, _, _ = wallet
+    grant(wallet, 500)
+    client.app.state.settings.ai_generation_timeout_seconds = 1
+    seen, _, control, arrived, resume = upstream
+    control["hold"] = True
+    with ThreadPoolExecutor() as executor:
+        future = executor.submit(send, wallet, "deadline")
+        try:
+            assert arrived.wait(5)
+            receipt = events(future.result(timeout=5))[-1]["receipt"]
+        finally:
+            resume.set()
+    assert receipt["reason"] == "provider_timeout" and receipt["debited_units"] == 0
+    assert len(seen) == 1 and balance(wallet)["reserved"] == 0
+
+
+def test_slow_generation_keeps_stream_and_reservation_alive(wallet, upstream, monkeypatch):
+    client, _, _, _, _, _, sessions = wallet
+    grant(wallet, 500)
+    client.app.state.settings.ai_generation_timeout_seconds = 150
+    monkeypatch.setattr(ai_wallet_stream, "KEEPALIVE_SECONDS", 0.02)
+    monkeypatch.setattr(ai_providers, "_TIMEOUT", 0.3)
+    seen, _, control, arrived, resume = upstream
+    control["hold"] = True
+    with ThreadPoolExecutor() as executor:
+        future = executor.submit(send, wallet, "slow")
+        try:
+            assert arrived.wait(5)
+            with sessions() as db:
+                run = db.scalar(select(AIWalletRun).where(AIWalletRun.request_key == "slow"))
+                convo = db.get(AIConversation, db.get(AIMessage, run.message_id).conversation_id)
+                assert run.expires_at == convo.busy_until
+                assert run.expires_at >= run.dispatched_at + timedelta(seconds=150)
+            time.sleep(0.5)  # Exceeds the connection deadline after TLS has connected.
+            ai_wallet.sweep_expired(sessions)
+        finally:
+            resume.set()
+        response = future.result(timeout=5)
+    assert ": keep-alive\n\n" in response.text
+    assert [row["type"] for row in events(response)] == ["status", "delta", "done"]
+    assert events(response)[-1]["receipt"]["debited_units"] == 13
+    assert len(seen) == 1 and balance(wallet)["reserved"] == 0

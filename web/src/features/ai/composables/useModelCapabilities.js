@@ -26,9 +26,12 @@ export function useModelCapabilities({
   const modelUnavailable = computed(
     () => platform.value && (!currentModel.value || currentModel.value.available === false),
   )
-  const platformStatus = computed(() =>
-    catalog.value?.blocked_code === 40920 ? '平台模型计量与结算尚未启用' : '平台模型暂不可用',
-  )
+  const platformStatus = computed(() => {
+    if (catalog.value?.blocked_code === 40321)
+      return '当前账号没有可用的文本模型，请联系管理员检查模型上架和授权。'
+    if (catalog.value?.blocked_code === 40920) return '平台模型计量与结算尚未启用'
+    return '平台模型暂不可用'
+  })
   const modelLabel = computed(() =>
     modelId.value ? currentModel.value?.name || '所选模型不可用' : '自动选择',
   )

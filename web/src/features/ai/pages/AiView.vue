@@ -146,6 +146,13 @@ const walletError = ref(false)
 const walletUnavailable = ref(false)
 const isolatedFree = ref(false)
 const pendingWallet = ref(null)
+const maxMessageChars = computed(() => (isolatedText.value && catalog.value?.max_message_chars) || 4000)
+function messageTooLong(text) {
+  return text.length > maxMessageChars.value && Array.from(text).length > maxMessageChars.value
+}
+function messageLimitText() {
+  return `单条消息最多 ${maxMessageChars.value.toLocaleString('zh-CN')} 个字符，请分段发送`
+}
 const pendingWalletBlocksSend = computed(() => !!pendingWallet.value && !walletUnavailable.value)
 const walletRecovering = ref(false)
 const walletRecoveryError = ref('')
@@ -537,8 +544,8 @@ async function readDocument(event) {
 
 function appendDraft(text) {
   const draft = [input.value.trimEnd(), text].filter(Boolean).join('\n\n')
-  if (draft.length > 4000) {
-    toast('附件转入文字后超过 4,000 字符，请先缩短草稿')
+  if (messageTooLong(draft)) {
+    toast(messageLimitText())
     return false
   }
   input.value = draft
@@ -620,7 +627,7 @@ async function dictate() {
       const draft = [input.value.trimEnd(), event.results[0][0].transcript]
         .filter(Boolean)
         .join(' ')
-      if (draft.length > 4000) return toast('语音转写与当前草稿合计超过 4,000 字符')
+      if (messageTooLong(draft)) return toast(messageLimitText())
       input.value = draft
     }
     session.onerror = () => {
@@ -996,6 +1003,7 @@ async function send(attempt) {
     !account.isCurrent()
   )
     return
+  if (messageTooLong(content)) return toast(messageLimitText())
   if (walletRecovering.value || (pendingWalletBlocksSend.value && !attempt?.walletRequest))
     return toast('请先恢复当前会话的上一条请求')
   if (files.length && !canUseDocuments.value)
@@ -2513,7 +2521,6 @@ async function importTasks() {
                 : undefined
             "
             placeholder="输入你的问题…"
-            maxlength="4000"
             rows="1"
             :readonly="loadingConversation"
             @focus="!sending && (visualState = 'listening')"

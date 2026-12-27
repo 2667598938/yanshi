@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_AI_GENERATION_TIMEOUT = 180
 BASE_DIR = Path(__file__).resolve().parents[1]
 
 
@@ -140,6 +141,8 @@ class Settings(BaseSettings):
     ai_isolated_wallet_enabled: bool = False
     # 可选。用户目录的默认模型；未配置或该模型不可用时，依次取后台设置的默认模型、目录中的第一个模型。
     ai_isolated_wallet_model_id: str = ""
+    ai_generation_timeout_seconds: int = Field(default=DEFAULT_AI_GENERATION_TIMEOUT, ge=1, le=600)
+    ai_history_budget_bytes: int = Field(default=65_536, ge=1024, le=1_048_576)
     ai_isolated_free_enabled: bool = False
     ai_probe_daily_limit: int = Field(default=0, ge=0, le=1000)
     ai_probe_daily_budget_minor: int = Field(default=0, ge=0, le=1_000_000_000)

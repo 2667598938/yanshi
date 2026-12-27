@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from sqlalchemy import case, delete, func, select
 
+from app.config import DEFAULT_AI_GENERATION_TIMEOUT
 from app.database import begin_development_transaction
 from app.errors import ApiError
 from app.modules.ai.services.ai_history import conversation_messages
@@ -338,23 +339,22 @@ def _prepare_context(db, user_id, body, at):
         )
     messages = [{"role": "user", "content": body.content}]
     size = len(body.content.encode()) + 128
-    # Bound replayed context and conservatively quote UTF-8 bytes plus framing.
-    for row in history:
+    # Reserve the current question first. Add complete, consecutive turns newest first.
+    # An orphaned assistant reply is invalid input for some providers.
+    for index in range(0, len(history) - 1, 2):
+        answer, question = history[index : index + 2]
         if (
-            row.role not in {"user", "assistant"}
-            or not row.content
-            or row.image_keys not in ("[]", None)
+            answer.role != "assistant"
+            or question.role != "user"
+            or not all(row.content and row.image_keys in ("[]", None) for row in (question, answer))
+            or assistant_message_state(json.loads(answer.tool_trace or "{}")) != "succeeded"
         ):
             break
-        if row.role == "assistant":
-            trace = json.loads(row.tool_trace or "{}")
-            if assistant_message_state(trace) != "succeeded":
-                break
-        size += len(row.content.encode()) + 64
-        if size > 16384:
-            size -= len(row.content.encode()) + 64
+        turn_size = len(question.content.encode()) + len(answer.content.encode()) + 128
+        if size + turn_size > db.info["settings"].ai_history_budget_bytes:
             break
-        messages.insert(0, {"role": row.role, "content": row.content})
+        messages[:0] = [{"role": row.role, "content": row.content} for row in (question, answer)]
+        size += turn_size
     return convo, messages, size
 
 
@@ -500,7 +500,7 @@ def begin_run(db, user, body, request_key, quote_id=None):
     return run, provider, (model.provider_model_id, messages)
 
 
-def claim_dispatch(db, user_id, run_id):
+def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERATION_TIMEOUT):
     lock_wallet(db, user_id)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
     at = utcnow()
@@ -510,6 +510,15 @@ def claim_dispatch(db, user_id, run_id):
     if run.policy.get("free_ai") and not ai_free_budget.can_dispatch(db, run, at):
         db.commit()
         return None
+    message = db.get(AIMessage, run.message_id)
+    convo = db.get(AIConversation, message.conversation_id) if message else None
+    if convo is None or convo.request_token != run.id:
+        db.commit()
+        return None
+    # The short queue lease ends here. The conversation and its reservation stay
+    # together through the upstream deadline and final settlement.
+    run.expires_at = at + timedelta(seconds=generation_timeout + 30)
+    convo.busy_until = run.expires_at
     run.dispatched_at = at
     db.commit()
     return run

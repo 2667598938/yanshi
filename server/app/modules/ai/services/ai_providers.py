@@ -13,6 +13,7 @@ from functools import partial
 from io import BufferedReader, RawIOBase
 from urllib.parse import urlencode, urlsplit
 
+from app.config import DEFAULT_AI_GENERATION_TIMEOUT
 from app.errors import ApiError
 from app.infra.services.images import solid_image
 
@@ -203,7 +204,7 @@ def request_json(
     deadline = time.monotonic() + timeout
     client = PinnedHTTPSConnection(
         url.hostname,
-        timeout=timeout,
+        timeout=min(_TIMEOUT, timeout),
         context=ssl.create_default_context(),
         proxy=_proxy_address(proxy_url),
     )
@@ -272,7 +273,8 @@ def _model_matches(requested, returned):
 
 
 class Provider:
-    def __init__(self, protocol, base_url, key, *, proxy_url=""):
+    def __init__(self, protocol, base_url, key, *, proxy_url="", generation_timeout=DEFAULT_AI_GENERATION_TIMEOUT):
+        self.generation_timeout = generation_timeout
         self.base_url = base_url
         self.key = key
         self.proxy_url = proxy_url
@@ -404,6 +406,7 @@ class Provider:
             self.headers,
             payload,
             proxy_url=self.proxy_url,
+            timeout=self.generation_timeout,
             on_request_id=save_reference if on_request_id is not None else None,
         )
         served_model = self._served_model(model_id, raw)

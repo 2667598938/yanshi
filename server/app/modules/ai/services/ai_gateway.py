@@ -1,5 +1,6 @@
 from fastapi import Depends, Request
 
+from app.modules.ai.schemas.ai import PLATFORM_MESSAGE_CHARS
 from app.deps import get_current_user, get_db
 from app.errors import ApiError
 from app.modules.ai.services import ai_model_governance
@@ -56,7 +57,8 @@ def user_catalog(db, user_id):
     return {
         **result,
         "chat_available": ready and bool(result["models"]),
-        "blocked_code": None if ready and result["models"] else BILLING_BLOCKED_CODE,
+        "max_message_chars": PLATFORM_MESSAGE_CHARS,
+        "blocked_code": None if ready and result["models"] else (40321 if ready else BILLING_BLOCKED_CODE),
         "learning_records_opt_out": ready,
         "personal_api_enabled": False,
     }
