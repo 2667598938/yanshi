@@ -6,18 +6,26 @@ import secrets
 import tempfile
 import threading
 from datetime import timedelta
+from html import unescape
 from pathlib import Path
+from urllib.parse import unquote
 
 from sqlalchemy import func, or_, select
 
 from app.errors import ApiError
+from app.infra.services.image_storage import KEY_RE
 from app.infra.services.images import decode, normalize
 from app.models import (
     AIConversation,
     AIMessage,
     Attachment,
+    HelpArticle,
+    HelpArticleRevision,
     Inspiration,
     LearningRecord,
+    MarketingCampaign,
+    Notice,
+    OperationContact,
     School,
     SupportMessage,
     SupportTicket,
@@ -271,13 +279,46 @@ def referenced_keys(db, user_id):
     return keys
 
 
+def referenced_ops_keys(db, candidates):
+    # Operational content can be edited by another admin. Include drafts and
+    # immutable revisions, whose images must still work after a rollback.
+    used = set()
+    for columns in (
+        (OperationContact.qr_key,),
+        (MarketingCampaign.cover_key, MarketingCampaign.banner_key),
+        (Notice.image_key, Notice.content),
+        (HelpArticle.image_keys, HelpArticle.content),
+        (HelpArticleRevision.image_keys, HelpArticleRevision.content),
+    ):
+        with db.execute(select(*columns).execution_options(yield_per=100)) as rows:
+            for row in rows:
+                for value in row:
+                    if isinstance(value, list):
+                        used.update(
+                            key for key in value if isinstance(key, str) and key in candidates
+                        )
+                    elif value:
+                        # The rich text editor embeds percent-encoded attachment URLs.
+                        for match in KEY_RE.finditer(unquote(unescape(value))):
+                            if match[0] in candidates:
+                                used.add(match[0])
+                if used == candidates:
+                    return used
+    return used
+
+
 def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS):
     cutoff = utcnow() - timedelta(hours=grace_hours)
     used = referenced_keys(db, user_id)
     rows = db.scalars(
         select(Attachment).where(Attachment.uploader_id == user_id, Attachment.deleted_at.is_(None))
     ).all()
-    return [row for row in rows if row.object_key not in used and row.created_at <= cutoff]
+    candidates = [row for row in rows if row.object_key not in used and row.created_at <= cutoff]
+    ops = {row.object_key for row in candidates if row.biz_type == "ops"}
+    if not ops:
+        return candidates
+    protected = referenced_ops_keys(db, ops)
+    return [row for row in candidates if row.object_key not in protected]
 
 
 def storage_summary(db, user_id, quota_bytes, *, grace_hours=ORPHAN_GRACE_HOURS):

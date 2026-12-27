@@ -47,9 +47,16 @@ def issue_ticket(request: Request, user=Depends(get_current_user)):
 def _notice_revision(db):
     # Publication changes a version, even when an older draft gets published.
     # Keep revoked publications in the revision so their removal also refreshes the UI.
-    return db.scalar(
-        select(func.coalesce(func.sum(Notice.version), 0)).where(Notice.published_at.is_not(None))
-    )
+    # A scheduled start or expiry does not change the stored version. Count
+    # each boundary separately: two notices can trade places at the same time.
+    now = utcnow()
+    return db.execute(
+        select(
+            func.coalesce(func.sum(Notice.version), 0),
+            func.count().filter(Notice.status == "published", Notice.starts_at <= now),
+            func.count().filter(Notice.status == "published", Notice.ends_at <= now),
+        ).where(Notice.published_at.is_not(None))
+    ).one()
 
 
 def _require_recipient(request, db, data):

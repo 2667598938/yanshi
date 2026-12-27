@@ -79,3 +79,26 @@ def test_contact_echo_cannot_overwrite_newer_version_or_reenable(client):
     assert client.delete(path, headers=admin).status_code == 200
     assert patch(**updated).status_code == 409
     assert client.get(VISIBLE, headers=admin).json()["data"] == []
+
+
+def test_contact_qr_requires_live_ops_attachment(client):
+    from app.tests.test_attachment import upload
+
+    admin = headers(client)
+    viewer = h(member(client, admin)["access_token"])
+    base = "/api/v1/attachments"
+    assert upload(client, base + "/image", viewer, "ops").status_code == 403
+    private = upload(client, base + "/image", viewer, "proof").json()["data"]["key"]
+    key = upload(client, base + "/image", admin, "ops").json()["data"]["key"]
+    row = create(client, admin, channel="wechat_qr", qr_key=key)
+    path = f"{ROOT}/{row['id']}"
+    view = client.get(base + "/view", params={"key": key}, headers=viewer)
+    assert view.status_code == 200 and view.headers["content-type"] == "image/jpeg"
+    for invalid in (private, "ops/1/missing.jpg"):
+        assert client.post(ROOT, json={**BASE, "qr_key": invalid}, headers=admin).status_code == 400
+        assert client.patch(path, json={"qr_key": invalid}, headers=admin).status_code == 400
+        assert client.get(VISIBLE, headers=viewer).json()["data"] == [row]
+    assert client.delete(base, headers=admin, params={"key": key}).status_code == 200
+    assert client.get(VISIBLE, headers=viewer).json()["data"] == [{**row, "qr_key": ""}]
+    assert client.patch(path, json={"qr_key": key}, headers=admin).status_code == 400
+    assert client.patch(path, json={"qr_key": ""}, headers=admin).is_success

@@ -394,3 +394,31 @@ def test_overlap_key_accounts_for_entire_selection_and_all_versions():
     assert key == overlap_operation_id("group", dict(reversed(versions.items())), ids[::-1])
     assert key != overlap_operation_id("group", {**versions, ids[-1]: 2}, ids)
     assert key != overlap_operation_id("group", versions, ids[:-1])
+
+
+def test_stale_offline_batch_cannot_settle_a_reused_timer_id(client):
+    h = headers(client)
+    current = record("recovered-clock")
+    url = "/api/v1/timer/"
+    lease = {"session_id": current["id"], "device_id": "phone", "started_at": current["startedAt"]}
+    assert client.post(url + "start", headers=h, json=lease).status_code == 200
+    stale = dict(current, startedAt=current["startedAt"] - 60000)
+    task = {"id": "offline-task", "type": "task", "title": "离线任务"}
+    for value in (stale, dict(task, id=current["id"]), None):
+        response = client.post(
+            "/api/v1/sync/commands",
+            headers=h,
+            json={
+                "operationId": "retry-the-same-batch",
+                "changes": [
+                    {"id": task["id"], "record": task, "expectedRevision": 0},
+                    {"id": current["id"], "record": value, "expectedRevision": 0},
+                ],
+            },
+        )
+        assert response.status_code == 409, response.text
+        assert response.json()["code"] == 40920
+        assert client.put(url + "heartbeat", headers=h, json=lease).status_code == 200
+        assert not client.get("/api/v1/sync/records", headers=h).json()["data"]["records"]
+    assert send(client, h, [task, current]).status_code == 200
+    assert client.get(url + "current", headers=h).json()["data"] is None

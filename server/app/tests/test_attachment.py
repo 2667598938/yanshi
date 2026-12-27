@@ -213,3 +213,52 @@ def test_cannot_delete_others_image(client):
     assert client.delete("/api/v1/attachments", params={"key": key}, headers=g).status_code == 404
     # 本人删除成功
     assert client.delete("/api/v1/attachments", params={"key": key}, headers=f).status_code == 200
+
+
+def test_reclaim_preserves_operational_images_and_help_history(client):
+    from urllib.parse import quote
+
+    from app.tests.test_contact_windows import create
+    from app.tests.test_notices import create_notice
+
+    admin = ah(login(client, **ADMIN)["access_token"])
+    base = "/api/v1/attachments"
+    keys = [upload(client, base + "/image", admin, "ops").json()["data"]["key"] for _ in range(6)]
+    qr, cover, body, gallery, embedded, orphan = keys
+
+    def image(key):
+        return f'<p>步骤</p><img src="/api/v1/attachments/view?key={quote(key, safe="")}">'
+
+    create(client, admin, channel="wechat_qr", qr_key=qr)
+    create_notice(client, admin, image_key=cover, content_format="html", content=image(body))
+    help_root = "/api/v1/admin/help"
+    category = client.post(
+        help_root + "/categories", headers=admin, json={"name": "入门", "slug": "start"}
+    ).json()["data"]
+    article = client.post(
+        help_root + "/articles",
+        headers=admin,
+        json={
+            "category_id": category["id"],
+            "title": "步骤",
+            "slug": "steps",
+            "content_format": "html",
+            "content": image(embedded),
+            "image_keys": [gallery],
+        },
+    ).json()["data"]
+    path = f"{help_root}/articles/{article['id']}"
+    assert client.patch(path, headers=admin, json={"content": "新版", "image_keys": []}).is_success
+    with client.app.state.session_factory.begin() as db:
+        for row in db.scalars(select(Attachment).where(Attachment.object_key.in_(keys))):
+            row.created_at = utcnow() - timedelta(days=2)
+    storage = client.get(base + "/storage", headers=admin).json()["data"]
+    reclaimed = client.post(base + "/reclaim", headers=admin).json()["data"]
+    assert storage["orphan_count"] == reclaimed["deleted"] == 1, (storage, reclaimed)
+    for key in keys:
+        result = client.get(base + "/view", headers=admin, params={"key": key})
+        assert result.status_code == (404 if key == orphan else 200)
+    revisions = client.get(path + "/revisions", headers=admin).json()["data"]
+    original = next(r for r in revisions if r["version"] == 1)
+    restored = client.post(f"{path}/revisions/{original['id']}/restore", headers=admin)
+    assert restored.json()["data"]["image_keys"] == [gallery]

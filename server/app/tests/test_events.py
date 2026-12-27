@@ -198,3 +198,56 @@ def test_idle_stream_stops_after_account_revocation(client, monkeypatch, change)
         assert await anext(stream, None) is None
 
     asyncio.run(check())
+
+
+def test_stream_refreshes_at_notice_window_boundaries(client, monkeypatch):
+    import asyncio
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from app.modules.notifications.routes import events
+    from app.modules.notifications.services import notices
+    from app.tests.test_group_v1 import headers
+    from app.tests.test_notice_delivery import ACTIVE, create_notice, publish, recipient
+
+    admin = headers(client)
+    uid, reader = recipient(client, admin, "scheduled")
+    now = events.utcnow()
+    monkeypatch.setattr(events, "utcnow", lambda: now)
+    monkeypatch.setattr(notices, "utcnow", lambda: now)
+    for index in (1, 2):
+        draft = create_notice(
+            client,
+            admin,
+            title=f"定时公告{index}",
+            audience="user",
+            audience_value=[uid],
+            starts_at=(now + timedelta(minutes=index)).isoformat(),
+            ends_at=(now + timedelta(minutes=index + 1)).isoformat(),
+        )
+        assert publish(client, admin, draft["id"])["notified_users"] == 0
+
+    async def tick(_):
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(events, "asyncio", SimpleNamespace(sleep=tick))
+
+    async def check():
+        nonlocal now
+        result = await events.stream(_event_request(client), _ticket_for(client, reader))
+        stream = result.body_iterator
+        try:
+            assert "retry:" in await anext(stream)
+            assert "event: ready" in await anext(stream)
+            assert client.get(ACTIVE, headers=reader).json()["data"] == []
+            for expected in (["定时公告1"], ["定时公告2"], []):
+                now += timedelta(minutes=1)
+                rows = client.get(ACTIVE, headers=reader).json()["data"]
+                assert [r["title"] for r in rows] == expected
+                assert all(r["message_id"] is None for r in rows)
+                assert await anext(stream) == 'event: notice\ndata: {"refresh": true}\n\n'
+                assert (await anext(stream)).startswith(": keep-alive")
+        finally:
+            await stream.aclose()
+
+    asyncio.run(check())

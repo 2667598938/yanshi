@@ -122,3 +122,49 @@ def test_error_type_last_slot(postgres_client):
 
 def test_foreground_presence(postgres_client):
     presence.test_background_device_does_not_displace_foreground_room(postgres_client)
+
+
+def test_live_lease_rejects_stale_sync(postgres_client):
+    from app.tests import test_integrity_workflows as timers
+
+    timers.test_stale_offline_batch_cannot_settle_a_reused_timer_id(postgres_client)
+
+
+def test_error_type_stale_reference(postgres_client):
+    account.test_deleted_error_type_id_cannot_change_replacement(postgres_client)
+
+
+def test_room_membership_end(postgres_client):
+    presence.test_membership_end_detaches_old_devices_before_rejoining(postgres_client)
+
+
+def test_plan_legacy_collision(postgres_client, history_owner):
+    plans.test_unrelated_sync_operation_is_not_a_legacy_plan(postgres_client, history_owner)
+
+
+def test_plan_legacy_undo(postgres_client, history_owner):
+    plans.test_legacy_plan_survives_deleted_chat_and_replays_undo(postgres_client, history_owner)
+
+
+def test_notice_stream_window(postgres_client, monkeypatch):
+    from app.tests import test_events as events
+
+    events.test_stream_refreshes_at_notice_window_boundaries(postgres_client, monkeypatch)
+
+
+def test_new_mail_claim_in_slow_batch(postgres_client, monkeypatch):
+    from app.tests import test_entitlements_jobs as jobs
+
+    jobs.test_slow_mail_batch_does_not_expire_a_new_claim(postgres_client, monkeypatch)
+
+
+def test_reclaim_keeps_ops_references(postgres_client):
+    from app.tests import test_attachment as attachments
+
+    attachments.test_reclaim_preserves_operational_images_and_help_history(postgres_client)
+
+
+def test_contact_qr_attachment_scope(postgres_client):
+    from app.tests import test_contact_windows as contacts
+
+    contacts.test_contact_qr_requires_live_ops_attachment(postgres_client)

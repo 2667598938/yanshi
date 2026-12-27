@@ -26,18 +26,40 @@ def owned_message(db, user, mid):
     return m
 
 
+def legacy_tasks(db, uid, mid):
+    # Old imports used the public sync operation namespace. The name alone
+    # cannot establish that an unrelated learning record belongs to this plan.
+    old = db.get(LearningOperation, (uid, f"ai-task-import-{mid}"))
+    if not old:
+        return []
+    changed = json.loads(old.result)["changed"]
+    prefix = f"ai-task-{mid}-"
+    for item in changed:
+        key = item["id"]
+        record = item.get("record")
+        if not key.startswith(prefix) or not key.removeprefix(prefix).isdecimal():
+            return []
+        if record is not None and not belongs_to_plan(record, mid):
+            return []
+    return [{"id": item["id"], "revision": item["revision"]} for item in changed]
+
+
+def belongs_to_plan(record, mid):
+    return (
+        record.get("type") == "task"
+        and record.get("source") == "ai"
+        and record.get("source_message_id") == mid
+    )
+
+
 def status(db, uid, mid):
     receipt = db.get(AITaskImport, (uid, mid))
     if receipt:
         return receipt_state(receipt)
-    old = db.get(LearningOperation, (uid, f"ai-task-import-{mid}"))
+    tasks = legacy_tasks(db, uid, mid)
     return (
-        {
-            "state": "imported",
-            "imported_count": len(json.loads(old.result)["changed"]),
-            "legacy": True,
-        }
-        if old
+        {"state": "imported", "imported_count": len(tasks), "legacy": True}
+        if tasks
         else {"state": "not_imported", "imported_count": 0}
     )
 
@@ -52,10 +74,9 @@ def receipt_state(row):
 
 
 def legacy_receipt(db, user, mid):
-    old = db.get(LearningOperation, (user.id, f"ai-task-import-{mid}"))
-    if not old:
+    tasks = legacy_tasks(db, user.id, mid)
+    if not tasks:
         return None
-    tasks = [{"id": c["id"], "revision": c["revision"]} for c in json.loads(old.result)["changed"]]
     row = AITaskImport(user_id=user.id, message_id=mid, selection="null", tasks=json.dumps(tasks))
     db.add(row)
     return row
@@ -169,6 +190,9 @@ def undo_import(db, user, mid):
                 kept.append(
                     {"id": item["id"], "reason": "已完成" if body.get("done") else "已修改"}
                 )
+                continue
+            if not belongs_to_plan(body, mid):
+                kept.append({"id": item["id"], "reason": "无法核实任务来源"})
                 continue
             changes.append({"id": item["id"], "expectedRevision": record.revision, "record": None})
         result = {"deleted": len(changes), "kept": kept}

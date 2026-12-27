@@ -258,6 +258,7 @@ def execute_commands(
             changes = build_changes() if build_changes else command_dict["changes"]
             if len({c["id"] for c in changes}) != len(changes):
                 raise ApiError(400, 40004, "一次命令中记录 ID 不可重复")
+            lease = db.get(TimerLease, user_id)
             changed = []
             for change in changes:
                 record_id = change["id"]
@@ -340,6 +341,17 @@ def execute_commands(
                         raise ApiError(413, 41301, "单条学习记录过大，请把图片改为附件上传")
                     deleted = 0
 
+                # Only the matching settlement can consume a live lease. A delayed
+                # batch must not even create a tombstone under the active ID.
+                if lease and lease.session_id == record_id:
+                    if lease.expires_at > utcnow() and (
+                        not record
+                        or record["type"] != "session"
+                        or record["startedAt"] != lease.started_at
+                    ):
+                        raise ApiError(409, 40920, "当前计时与同步记录不一致，请核对后再试")
+                    db.delete(lease)
+
                 from app.models import TimeNode
 
                 previous_type = (
@@ -398,9 +410,6 @@ def execute_commands(
                 or db.get(SessionFact, (user_id, c["id"]))
                 for c in changes
             ):
-                lease = db.get(TimerLease, user_id)
-                if lease and any(c["id"] == lease.session_id for c in changes):
-                    db.delete(lease)
                 refresh_facts(db, user_id, {c["id"] for c in changes})
                 for item in changed:
                     item["record"] = display_record(db, user_id, item["record"])

@@ -13,7 +13,7 @@ from datetime import UTC, timedelta
 from sqlalchemy import func, select
 
 from app.errors import ApiError
-from app.models import CommerceProduct, User
+from app.models import Attachment, CommerceProduct, User
 from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
 from app.modules.commerce.services import coupon
@@ -92,12 +92,38 @@ def _contact_visible(row, user, placement, at):
     return not (audience == "user" and user.role == "admin")
 
 
+def _live_qr_keys(db, keys):
+    if not keys:
+        return set()
+    return set(
+        db.scalars(
+            select(Attachment.object_key).where(
+                Attachment.object_key.in_(keys),
+                Attachment.biz_type == "ops",
+                Attachment.deleted_at.is_(None),
+            )
+        )
+    )
+
+
+def _validate_qr(db, key):
+    if key and key not in _live_qr_keys(db, [key]):
+        raise ApiError(400, 40002, "二维码不存在或不是运营图片")
+
+
 def visible_contacts(db, user, placement):
     at = utcnow()
     rows = db.scalars(
         select(OperationContact).order_by(OperationContact.sort_order, OperationContact.id)
     ).all()
-    return [contact_payload(row) for row in rows if _contact_visible(row, user, placement, at)]
+    items = [contact_payload(row) for row in rows if _contact_visible(row, user, placement, at)]
+    # Do not return a stale or private key from legacy contacts. The admin can
+    # still see the original entry and replace or clear the image.
+    valid = _live_qr_keys(db, {item["qr_key"] for item in items if item["qr_key"]})
+    for item in items:
+        if item["qr_key"] not in valid:
+            item["qr_key"] = ""
+    return items
 
 
 def _get_contact(db, contact_id):
@@ -159,6 +185,7 @@ def validate_contact_input(data):
 
 def create_contact(db, data, actor_id):
     validate_contact_input(data)
+    _validate_qr(db, data.qr_key)
     values = _contact_values(data)
     _validate_window(values["starts_at"], values["ends_at"])
     values["active"] = 1 if values.get("active") else 0
@@ -186,6 +213,7 @@ def update_contact(db, contact_id, data):
     # Legacy forms parse the echoed UTC wall clock as local time when saving.
     if snapshot and (start, end) != (row.starts_at, row.ends_at):
         raise ApiError(400, 40001, "请核实展示时区并单独修改生效或失效时间")
+    _validate_qr(db, values.get("qr_key"))
     changed = False
     for key, value in values.items():
         if key == "active":

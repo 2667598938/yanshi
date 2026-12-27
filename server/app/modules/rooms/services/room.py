@@ -25,13 +25,14 @@ from app.models import (
     RoomPresence,
     User,
 )
-from app.serializers import iso
-from app.time import utcnow
 from app.modules.commerce.services import billing
 from app.modules.notifications.services import messages as message_service
 from app.modules.operations.services.features import is_vip
 from app.modules.rooms.services.group import shared_user_ids
 from app.modules.rooms.services.presence import WINDOW as ONLINE_WINDOW_SEC
+from app.modules.rooms.services.presence import detach_member
+from app.serializers import iso
+from app.time import utcnow
 
 # 中国时区固定 UTC+8（无夏令时），用固定偏移避免依赖系统时区库
 CN = timezone(timedelta(hours=8))
@@ -565,11 +566,7 @@ def leave_room(db, user, room):
     if room.owner_id == user.id:
         raise ApiError(400, 40001, "房主不能直接退出，请先解散房间")
     db.delete(member)
-    presence = db.scalar(
-        select(RoomPresence).where(RoomPresence.room_id == room.id, RoomPresence.user_id == user.id)
-    )
-    if presence:
-        db.delete(presence)
+    detach_member(db, user.id, room.id)
     db.commit()
     return {"left": True}
 
@@ -639,13 +636,7 @@ def kick_member(db, user, room, target_user_id):
         raise ApiError(400, 40001, "不能移除房主")
     db.delete(target)
     room.code = _new_room_code(db)  # Removed members cannot reuse a previously known invitation.
-    presence = db.scalar(
-        select(RoomPresence).where(
-            RoomPresence.room_id == room.id, RoomPresence.user_id == target_user_id
-        )
-    )
-    if presence:
-        db.delete(presence)
+    detach_member(db, target_user_id, room.id)
     db.commit()
     return {"removed": target_user_id}
 

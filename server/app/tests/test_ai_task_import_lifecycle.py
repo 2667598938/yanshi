@@ -62,3 +62,59 @@ def test_new_plan_after_conversation_deletion_has_its_own_receipt(client, histor
     assert [(r["id"], r["record"]["title"]) for r in records if r["record"] is not None] == [
         (new["task_ids"][0], "验收-新计划")
     ]
+
+
+def test_unrelated_sync_operation_is_not_a_legacy_plan(client, history_owner):
+    cid, mid = historical_reply(client, history_owner, '{"tasks":[{"title":"计划"}]}')
+    manual = {"type": "task", "id": "unrelated", "title": "手工任务"}
+    result = client.post(
+        "/api/v1/sync/commands",
+        headers=history_owner,
+        json={
+            "operationId": f"ai-task-import-{mid}",
+            "changes": [{"id": manual["id"], "record": manual, "expectedRevision": 0}],
+        },
+    )
+    assert result.status_code == 200, result.text
+    assert confirm(client, history_owner, mid, "undo").status_code == 404
+    history = client.get(f"/api/v1/ai/conversations/{cid}", headers=history_owner)
+    assert history.json()["data"]["messages"][-1]["task_import"]["state"] == "not_imported"
+    assert confirm(client, history_owner, mid).json()["data"]["task_ids"] == [f"ai-task-{mid}-0"]
+    assert confirm(client, history_owner, mid, "undo").json()["data"]["undo"]["deleted"] == 1
+    with client.app.state.session_factory() as db:
+        assert not db.scalar(
+            select(LearningRecord).where(LearningRecord.id == manual["id"])
+        ).deleted
+
+
+def test_history_revalidates_draft_batch_size(client, history_owner):
+    for size in (31, 30):
+        tasks = [{"title": f"计划 {i}"} for i in range(size)]
+        cid, mid = historical_reply(client, history_owner, "计划", trace={"draft_tasks": tasks})
+        reply = client.get(f"/api/v1/ai/conversations/{cid}", headers=history_owner)
+        message = reply.json()["data"]["messages"][-1]
+        if size == 31:
+            assert not message["draft_tasks"]
+            assert confirm(client, history_owner, mid).status_code == 400
+        else:
+            assert len(message["draft_tasks"]) == 30
+            assert confirm(client, history_owner, mid).json()["data"]["imported_count"] == 30
+
+
+def test_legacy_plan_survives_deleted_chat_and_replays_undo(client, history_owner):
+    cid, mid = historical_reply(client, history_owner, '{"tasks":[{"title":"计划"}]}')
+    assert client.delete(f"/api/v1/ai/conversations/{cid}", headers=history_owner).is_success
+    rid = f"ai-task-{mid}-0"
+    task = {"type": "task", "title": "旧计划", "id": rid, "source": "ai", "source_message_id": mid}
+    response = client.post(
+        "/api/v1/sync/commands",
+        headers=history_owner,
+        json={
+            "operationId": f"ai-task-import-{mid}",
+            "changes": [{"id": rid, "expectedRevision": 0, "record": task}],
+        },
+    )
+    assert response.status_code == 200
+    undo = confirm(client, history_owner, mid, "undo").json()["data"]
+    assert undo["undo"] == {"deleted": 1, "kept": []}
+    assert confirm(client, history_owner, mid, "undo").json()["data"] == undo

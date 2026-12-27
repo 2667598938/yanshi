@@ -139,3 +139,32 @@ def test_background_device_does_not_displace_foreground_room(client):
     assert_member_state(client, owner, first["id"], uid, "offline", 0)
     post_presence(client, learner, "desktop", "idle", first["id"])
     assert location() == ("idle", first["id"])
+
+
+def test_membership_end_detaches_old_devices_before_rejoining(client):
+    owner = admin(client)
+    uid, member = account(client, owner, 1)
+    first = room(client, owner, "原房间")
+    other = room(client, owner, "另一间")
+    join(client, member, first)
+    join(client, member, other)
+    post_presence(client, member, "mobile", "away", other["id"])
+    rid = first["id"]
+    path = f"/api/v1/rooms/{rid}"
+    for removed in (False, True):
+        post_presence(client, member, "tablet", "online", rid)
+        post_presence(client, member, "desktop", "focusing", rid)
+        assert read_room(client, owner, rid)["room"]["online_count"] == 1
+        if removed:
+            result = client.delete(f"{path}/members/{uid}", headers=owner)
+        else:
+            result = client.post(f"{path}/leave", headers=member)
+        assert result.status_code == 200, result.text
+        assert read_room(client, owner, other["id"])["room"]["online_count"] == 1
+        join(client, member, read_room(client, owner, rid)["room"])
+        post_presence(client, member, "mobile", "away", other["id"])
+        state = client.get("/api/v1/group/members", headers=owner).json()["data"]
+        assert next(row for row in state if row["id"] == uid)["roomId"] == other["id"]
+        assert read_room(client, owner, rid)["room"]["online_count"] == 0
+        post_presence(client, member, "desktop", "online", rid)
+        assert_member_state(client, owner, rid, uid, "online", 1)

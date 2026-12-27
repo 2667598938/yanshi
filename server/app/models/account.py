@@ -106,7 +106,10 @@ class UserErrorType(Base):
     """用户自定义错误类型；系统预置 6 类不落库，由前端与后端常量共用。"""
 
     __tablename__ = "user_error_types"
-    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_user_error_type"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_user_error_type"),
+        {"sqlite_autoincrement": True},
+    )
 
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)

@@ -78,7 +78,7 @@ def draft_tasks_from_trace(tool_trace):
         rows = trace.get("draft_tasks") or []
         if not isinstance(rows, list):
             return []
-        return [SuggestedTask.model_validate(row).model_dump() for row in rows]
+        return CreateTasksArgs(tasks=rows).model_dump()["tasks"]
     except (ValueError, ValidationError, TypeError):
         return []
 

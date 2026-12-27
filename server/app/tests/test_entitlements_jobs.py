@@ -3,10 +3,10 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.models import EmailJob, FeatureRequest, Message, User
-from app.modules.operations.services.features import is_vip
 from app.infra.services.maintenance import deliver_email_jobs, enqueue_expiry_notifications
+from app.models import EmailJob, FeatureRequest, Message, User
 from app.modules.notifications.services.messages import create_message
+from app.modules.operations.services.features import is_vip
 from app.tests.conftest import login
 from app.tests.test_rooms import ADMIN, h, make_member
 from app.time import utcnow
@@ -131,7 +131,9 @@ def test_email_jobs_are_transactional_retryable_and_admin_visible(client, monkey
         db.commit()
     assert client.post(f"/api/v1/admin/email-jobs/{job_id}/retry", headers=owner).status_code == 200
     sent = []
-    monkeypatch.setattr("app.infra.services.maintenance.deliver", lambda *args: sent.append(args[1]))
+    monkeypatch.setattr(
+        "app.infra.services.maintenance.deliver", lambda *args: sent.append(args[1])
+    )
     deliver_email_jobs(factory, settings)
     assert sent == ["entitlement@test.com"]
     assert (
@@ -198,3 +200,34 @@ def test_rejection_requires_reason_and_concurrent_review_only_once(client):
             )
         )
     assert sorted(results) == [200, 400]
+
+
+def test_slow_mail_batch_does_not_expire_a_new_claim(client, monkeypatch):
+    from app.infra.services import maintenance
+
+    factory, settings = client.app.state.session_factory, client.app.state.settings
+    with factory.begin() as db:
+        user = db.get(User, 1)
+        for title in ("先领取", "后领取"):
+            create_message(db, user, "system", title, title, email=True, settings=settings)
+
+    now = utcnow()
+    sent = []
+
+    def send(_settings, _recipient, _subject, content):
+        nonlocal now
+        sent.append(content)
+        if content == "先领取":
+            # Simulate cumulative processing time earlier in the batch.
+            now += timedelta(minutes=4)
+        elif len(sent) == 2:
+            # A second worker checks for abandoned sends during this fresh delivery.
+            maintenance.deliver_email_jobs(factory, settings)
+
+    monkeypatch.setattr(maintenance, "utcnow", lambda: now)
+    monkeypatch.setattr(maintenance, "deliver", send)
+    maintenance.deliver_email_jobs(factory, settings)
+    assert sent == ["先领取", "后领取"]
+    with factory() as db:
+        jobs = db.scalars(select(EmailJob).order_by(EmailJob.id)).all()
+        assert [(job.status, job.attempts) for job in jobs] == [("sent", 1), ("sent", 1)]

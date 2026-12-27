@@ -5,10 +5,10 @@ from datetime import timedelta
 
 from sqlalchemy import case, or_, select, update
 
-from app.models import EmailJob, FeatureRequest, User
-from app.time import utcnow
-from app.modules.notifications.services.messages import create_message
 from app.infra.services.transient import deliver
+from app.models import EmailJob, FeatureRequest, User
+from app.modules.notifications.services.messages import create_message
+from app.time import utcnow
 
 
 def enqueue_expiry_notifications(session_factory, settings):
@@ -79,18 +79,20 @@ def deliver_email_jobs(session_factory, settings, limit=20):
     for job_id in ids:
         lease = secrets.token_hex(16)
         with session_factory() as db:
+            # Earlier sends in this batch can outlast the three-minute lease.
+            claimed_at = utcnow()
             claimed = db.execute(
                 update(EmailJob)
                 .where(
                     EmailJob.id == job_id,
                     EmailJob.status.in_(["pending", "retry"]),
-                    EmailJob.next_attempt_at <= now,
+                    EmailJob.next_attempt_at <= claimed_at,
                     EmailJob.attempts < 5,
                 )
                 .values(
                     status="sending",
                     lease_token=lease,
-                    locked_at=now,
+                    locked_at=claimed_at,
                     attempts=EmailJob.attempts + 1,
                 )
             ).rowcount

@@ -220,3 +220,21 @@ def test_concurrent_custom_error_types_respect_last_slot(client):
     assert client.post(path, headers=owner, json={"name": won["name"]}).status_code == 200
     assert client.delete(f"{path}/{won['id']}", headers=learner).status_code == 200
     assert client.post(path, headers=learner, json={"name": "替补"}).status_code == 200
+
+
+def test_deleted_error_type_id_cannot_change_replacement(client):
+    auth = h(login(client, **ADMIN)["access_token"])
+    path = "/api/v1/mistake/error-types"
+
+    def add(name):
+        response = client.post(path, headers=auth, json={"name": name})
+        assert response.status_code == 200, response.text
+        return response.json()["data"]
+
+    old = add("旧错因")
+    stale = f"{path}/{old['id']}"
+    assert client.delete(stale, headers=auth).status_code == 200
+    new = add("新错因")
+    assert client.put(stale, headers=auth, json={"name": "离线改名"}).status_code == 404
+    assert client.delete(stale, headers=auth).status_code == 404
+    assert client.get(path, headers=auth).json()["data"]["custom"] == [new]

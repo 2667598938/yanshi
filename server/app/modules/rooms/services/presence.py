@@ -1,7 +1,7 @@
 import json
 from datetime import UTC, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from app.errors import ApiError
 from app.models import DevicePresence, Room, RoomMember, RoomPresence
@@ -82,6 +82,18 @@ def project_rooms(db, uid, cleared_room_id):
             row.last_heartbeat_at = p.heartbeat_at
 
 
+def detach_member(db, uid, rid):
+    """End this membership's location without logging out the other devices."""
+    db.execute(delete(RoomPresence).where(RoomPresence.user_id == uid, RoomPresence.room_id == rid))
+    cleared = db.execute(
+        update(DevicePresence)
+        .where(DevicePresence.user_id == uid, DevicePresence.room_id == rid)
+        .values(room_id=None)
+    )
+    if cleared.rowcount:
+        project_rooms(db, uid, rid)
+
+
 def update_presence(db, user, body):
     now = utcnow()
     db.execute(
@@ -101,7 +113,8 @@ def update_presence(db, user, body):
         db.add(device)
     rid = body.room_id
     if rid:
-        room = db.get(Room, rid)
+        # Serialize the membership check with removal (room_write locks the room).
+        room = db.get(Room, rid, with_for_update={"read": True, "key_share": True})
         member = db.scalar(
             select(RoomMember.id).where(
                 RoomMember.user_id == user.id,
