@@ -57,6 +57,13 @@ class ConversationCreate(BaseModel):
     scene: Scene = "general"
 
 
+class ConversationBranchCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message_id: int = Field(gt=0, strict=True)
+    request_id: UUID4
+
+
 class ConversationUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 

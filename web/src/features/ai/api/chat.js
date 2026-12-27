@@ -20,6 +20,7 @@ export const aiApi = {
   deleteKey: () => http.del('/ai/key'),
   models: (body) => http.post('/ai/models', body),
   conversations: () => http.get('/ai/conversations'),
+  branchConversation: (id, body) => http.post(`/ai/conversations/${id}/branches`, body),
   createConversation: (body) => http.post('/ai/conversations', body),
   conversation: (id) => http.get(`/ai/conversations/${id}`),
   renameConversation: (id, title) => http.put(`/ai/conversations/${id}`, { title }),

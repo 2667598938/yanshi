@@ -20,9 +20,12 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from app.deps import audit, get_current_user, get_db
 from app.errors import ApiError, ok
 from app.models import AIConversation, AIMessage, UserAIKey
+from app.models.ai import AIConversationBranch
+from app.modules.ai.services import ai_history
 from app.modules.ai.schemas.ai import (
     AIPreferencesInput,
     ChatInput,
+    ConversationBranchCreate,
     ConversationCreate,
     ConversationUpdate,
     MistakeExtractInput,
@@ -77,9 +80,21 @@ def convo_dict(row):
     }
 
 
-def msg_dict(row, db=None, uid=None):
+def msg_dict(row, db=None, uid=None, *, inherited=False):
     trace = json.loads(row.tool_trace or "{}")
     state = assistant_message_state(trace) if row.role == "assistant" else trace.get("state")
+    if inherited:
+        return {
+            "id": row.id,
+            "role": row.role,
+            "content": row.content,
+            "state": state,
+            "image_keys": json.loads(row.image_keys or "[]"),
+            "sources": trace.get("sources", []),
+            "inherited": True,
+            "created_at": iso(row.created_at),
+            "truncated": bool(trace.get("truncated")),
+        }
     tasks, source = message_tasks(row.content, trace) if state == "succeeded" else ([], "none")
     return {
         "id": row.id,
@@ -292,7 +307,7 @@ def reconcile_runs(db, convo, rows):
         db.execute(
             update(AIMessage)
             .where(AIMessage.id == row.id, AIMessage.tool_trace == row.tool_trace)
-            .values(tool_trace=run_trace(trace["run_id"], "interrupted", "生成连接已中断，请重试"))
+            .values(tool_trace=run_trace(trace.get("run_id"), "interrupted", "生成连接已中断，请重试"))
         )
         expired = True
     if expired:
@@ -378,13 +393,12 @@ def prepare_chat(
         convo = get_owned_conversation(db, body.conversation_id, user)
         rows = list(
             db.scalars(
-                select(AIMessage)
-                .where(AIMessage.conversation_id == convo.id)
+                ai_history.conversation_messages(convo.id)
                 .order_by(AIMessage.id.desc())
                 .limit(user.ai_context_turns * 2)
             ).all()
         )
-        reconcile_runs(db, convo, rows)
+        reconcile_runs(db, convo, [m for m in rows if m.conversation_id == convo.id])
         # 同时限制轮数与文字量，防止长历史无界增长。历史失效图片可跳过，不复用过期签名URL。
         total = 0
         selected = []
@@ -977,14 +991,28 @@ def create_conversation(
     return ok(convo_dict(row))
 
 
+@router.post("/conversations/{cid}/branches")
+def create_branch(
+    cid: int, body: ConversationBranchCreate, db=Depends(get_db), user=Depends(get_current_user)
+):
+    return ok(convo_dict(ai_history.create_branch(db, user.id, cid, body)))
+
+
 @router.get("/conversations/{cid}")
 def get_conversation(cid: int, db=Depends(get_db), user=Depends(get_current_user)):
     convo = get_owned_conversation(db, cid, user)
-    msgs = db.scalars(
-        select(AIMessage).where(AIMessage.conversation_id == cid).order_by(AIMessage.id)
-    ).all()
-    reconcile_runs(db, convo, msgs)
-    return ok({**convo_dict(convo), "messages": [msg_dict(m, db, user.id) for m in msgs]})
+    msgs = db.scalars(ai_history.conversation_messages(cid).order_by(AIMessage.id)).all()
+    reconcile_runs(db, convo, [m for m in msgs if m.conversation_id == cid])
+    branch = db.get(AIConversationBranch, cid)
+    return ok(
+        {
+            **convo_dict(convo),
+            "parent_id": branch.parent_id if branch else None,
+            "messages": [
+                msg_dict(m, db, user.id, inherited=m.conversation_id != cid) for m in msgs
+            ],
+        }
+    )
 
 
 @router.put("/conversations/{cid}")

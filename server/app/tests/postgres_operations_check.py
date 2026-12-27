@@ -254,3 +254,16 @@ def test_mail_retry_preserves_worker_lease(postgres_client, monkeypatch):
     from app.tests.test_entitlements_jobs import test_manual_retry_cannot_steal_worker_lease
 
     test_manual_retry_cannot_steal_worker_lease(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "test_branch_links_exact_prefix_and_deletion_removes_shared_context",
+        "test_wallet_branch_context_follows_source_deletion",
+    ],
+)
+def test_ai_branch_contract(postgres_client, history_owner, name):
+    from app.tests import test_ai_history_branches
+
+    getattr(test_ai_history_branches, name)(postgres_client, history_owner)

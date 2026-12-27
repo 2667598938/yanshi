@@ -9,6 +9,7 @@ from sqlalchemy import case, delete, func, select
 
 from app.database import begin_development_transaction
 from app.errors import ApiError
+from app.modules.ai.services.ai_history import conversation_messages
 from app.models import AIConversation, AIMessage, CommerceOrder, CommerceRefund, User
 from app.models.ai import (
     AIFreeReservation,
@@ -330,10 +331,7 @@ def _prepare_context(db, user_id, body, at):
             raise ApiError(409, 40901, "该对话仍在生成回答")
         history = list(
             db.scalars(
-                select(AIMessage)
-                .where(
-                    AIMessage.conversation_id == convo.id,
-                )
+                conversation_messages(convo.id)
                 .order_by(AIMessage.id.desc())
                 .limit(8)
             )
