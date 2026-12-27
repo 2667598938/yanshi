@@ -127,14 +127,22 @@ def test_branch_restore_preserves_references_and_blocks_lossy_downgrade(tmp_path
         db.add(AIMessage(id=7, conversation_id=1, role="assistant", content="来源"))
         db.add(AIMessage(id=8, conversation_id=2, role="user", content="独立草稿"))
         db.flush()
-        db.add(AIConversationBranch(
-            conversation_id=2, parent_id=1, message_id=7,
-            request_id="00000000-0000-4000-8000-000000000001",
-        ))
+        db.add(
+            AIConversationBranch(
+                conversation_id=2,
+                parent_id=1,
+                message_id=7,
+                request_id="00000000-0000-4000-8000-000000000001",
+            )
+        )
         db.add(AIInheritedMessage(conversation_id=2, message_id=7))
     engine.dispose()
     with pytest.raises(RuntimeError, match="已有对话分支"):
         command.downgrade(config, "ab56cf0a8d23")
+    # SQLite 跨版本降级在旧分支保护处被拒绝，后加的空表也不得提前消失。
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM registration_proofs")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM recovery_requests")) == 0
     command.check(config)
     settings = Settings(_env_file=None, database_url=url, image_directory=tmp_path / "uploads")
     archive = create_backup(settings, tmp_path / "backups")

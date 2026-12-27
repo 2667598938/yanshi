@@ -6,8 +6,15 @@ socket_dir=$(mktemp -d /tmp/yanshi-postgres-migration.XXXXXX)
 container=''
 cleanup() {
     if [[ -n "$container" ]]; then
-        docker stop --time 10 "$container" >/dev/null
+        docker stop --time 30 "$container" >/dev/null
         docker rm -v "$container" >/dev/null
+        # 停止超时后可能残留套接字。只在本批容器已移除后清理两个已知文件。
+        if [[ -S "$socket_dir/.s.PGSQL.5432" ]]; then
+            unlink "$socket_dir/.s.PGSQL.5432"
+        fi
+        if [[ -f "$socket_dir/.s.PGSQL.5432.lock" ]]; then
+            unlink "$socket_dir/.s.PGSQL.5432.lock"
+        fi
     fi
     rmdir "$socket_dir"
 }
