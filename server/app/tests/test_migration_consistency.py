@@ -355,3 +355,69 @@ def test_active_policy_blocks_unsafe_downgrade(tmp_path, monkeypatch):
     with engine.connect() as db:
         assert db.scalar(text("SELECT revision FROM privileged_policy")) == 2
     engine.dispose()
+
+
+def test_strict_score_migration_preserves_seal_and_refuses_loss(tmp_path, monkeypatch):
+    import pytest
+
+    from app.models.session import StrictExam, StrictExamScore
+
+    root = Path(__file__).resolve().parents[2]
+    url = "sqlite:///" + (tmp_path / "score.sqlite").as_posix()
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "alembic"))
+    command.upgrade(config, "e20d61a0c594")
+    engine, sessions = make_database(url)
+    with sessions() as db:
+        seed(
+            db,
+            Settings(
+                _env_file=None,
+                database_url=url,
+                admin_email="migration@example.invalid",
+                admin_password="Migration2028",
+            ),
+            echo=lambda *args: None,
+        )
+        db.commit()
+        uid = db.scalar(select(User.id).where(User.email == "migration@example.invalid"))
+        now = utcnow()
+        db.add(
+            StrictExam(
+                user_id=uid,
+                attempt_id="preserved_exam",
+                year=2025,
+                subject="数学",
+                started_at=now,
+                deadline=now,
+                sealed_at=now,
+                writer="fixture",
+                revision=3,
+                answer="原封卷",
+                receipts="{}",
+            )
+        )
+        db.commit()
+    command.upgrade(config, "head")
+    command.downgrade(config, "e20d61a0c594")
+    command.upgrade(config, "head")
+    with sessions() as db:
+        assert db.scalar(select(StrictExamScore)) is None
+        assert db.get(StrictExam, (uid, "preserved_exam")).answer == "原封卷"
+        db.add(
+            StrictExamScore(
+                user_id=uid,
+                attempt_id="preserved_exam",
+                version=1,
+                command_id="confirmed_score",
+                signature="fixture",
+                receipt="{}",
+            )
+        )
+        db.commit()
+    with pytest.raises(RuntimeError, match="封卷自评"):
+        command.downgrade(config, "e20d61a0c594")
+    with sessions() as db:
+        assert db.scalar(select(StrictExamScore.version)) == 1
+    engine.dispose()

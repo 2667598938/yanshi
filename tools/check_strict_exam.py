@@ -15,11 +15,18 @@ def main():
         lost = []
         offline = []
         saves = []
+        scores = []
 
         def route_request(route):
             req = route.request
             if not req.url.startswith(origin + "/"):
                 return route.abort()
+            if req.url.endswith("/scores") and req.method == "POST":
+                scores.append(req.post_data_json["command_id"])
+                if len(scores) == 1:
+                    assert route.fetch().ok
+                    return route.abort("connectionreset")
+                return route.continue_()
             if "/v3/strict-exams/" in req.url and req.method == "POST":
                 if req.post_data_json["action"] == "save":
                     saves.append(req.post_data_json["command_id"])
@@ -114,12 +121,41 @@ def main():
         history.get_by_role("button").click()
         expect(history.locator("pre")).to_have_text(sealed)
         expect(history).to_contain_text("只读")
+        # 仅核对独立题号的小计，丢回执后回查，新增自评版不得改写封卷。
+        history.get_by_role("button", name="逐题自评").click()
+        expect(history).to_contain_text("本人手动自评")
+        history.get_by_label("第 3 题满分").fill("5")
+        points = history.get_by_label("第 3 题自评分")
+        points.fill("5.5")
+        confirm = history.get_by_role("button", name="确认保存自评")
+        expect(confirm).to_be_disabled()
+        points.fill("3.5")
+        confirm_dialog = phone.get_by_role("button", name="确认自评", exact=True)
+        confirm.click()
+        confirm_dialog.click()
+        expect(history.get_by_role("alert")).to_contain_text("回查")
+        history.get_by_role("button", name="回查自评").click()
+        expect(history).to_contain_text("自评第 1 版 · 3.5 / 5")
+        points.fill("4")
+        confirm.click()
+        confirm_dialog.click()
+        expect(history).to_contain_text("自评第 2 版 · 4 / 5")
+        expect(history.locator("pre")).to_have_text(sealed)
+        assert len(set(scores)) == len(scores) == 2
+        assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        desktop.get_by_role("button", name="回看封卷记录").click()
+        previous = desktop.get_by_role("region", name="封卷记录")
+        previous.get_by_role("button").click()
+        previous.get_by_role("button", name="逐题自评").click()
+        expect(previous).to_contain_text("自评第 1 版 · 3.5 / 5")
+        expect(previous).to_contain_text("自评第 2 版 · 4 / 5")
+        expect(previous.locator("pre")).to_have_text(sealed)
         phone.get_by_role("button", name="收起封卷记录").click()
         expect(history).to_have_count(0)
         assert len(lost) == 1 and len(saves) == 5
         browser.close()
         print(
-            "390 自动保存、断网刷新恢复、回执丢失后刷新回查，1366 接管，旧端拒写保留候选，双端同一封卷。"
+            "390 自动保存、断网刷新恢复、回执丢失后刷新回查，1366 接管，旧端拒写保留候选，双端同一封卷，自评丢回执回查与两版分项小计一致。"
         )
 
 

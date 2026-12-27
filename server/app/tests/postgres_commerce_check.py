@@ -625,3 +625,15 @@ def test_whole_card_reveal_due_version_and_account(postgres_client, monkeypatch)
     from app.tests import test_cloze_review as cases
 
     cases.test_whole_card_reveal_due_version_and_account(postgres_client, monkeypatch)
+
+
+def test_self_score_bound_to_sealed_exam(postgres_client):
+    from app.tests import test_exam_scores as cases
+
+    cases.test_self_score_bound_to_sealed_exam(postgres_client)
+
+
+def test_self_score_rejects_ambiguous_or_empty_sections(postgres_client):
+    from app.tests import test_exam_scores as cases
+
+    cases.test_self_score_rejects_ambiguous_or_empty_sections(postgres_client)

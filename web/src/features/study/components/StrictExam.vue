@@ -31,7 +31,7 @@
       <template v-if="row">
         <strong>{{ row.year }} 年 · {{ row.subject }} · 第 {{ row.revision }} 版</strong>
         <div v-if="open" class="clock" role="timer">剩余 {{ clock }}</div>
-        <p v-else role="status">{{ row.state === 'expired' ? '到时已封卷' : '已交卷' }} · 未评分</p>
+        <p v-else role="status">{{ row.state === 'expired' ? '到时已封卷' : '已交卷' }} · 未自动评分</p>
         <p v-if="open && !row.writable">本设备只读。接管后原设备将不能提交。</p>
         <ExamQuestions
           :key="row.attempt_id"
@@ -93,7 +93,7 @@
         </button>
         <section v-if="archive" aria-label="封卷记录">
           <p class="hint">
-            {{ archive.length ? '最近 20 场，仅供核对答题稿，不计分。' : '暂无封卷记录。' }}
+            {{ archive.length ? '最近 20 场，可核对答题稿和逐题自评。' : '暂无封卷记录。' }}
           </p>
           <div class="exam-row">
             <button
@@ -111,6 +111,7 @@
           <article v-if="reviewed">
             <strong>{{ reviewed.subject }} · 第 {{ reviewed.revision }} 版 · 只读</strong>
             <pre>{{ reviewed.answer || '未提交文字' }}</pre>
+            <ExamScores :key="reviewed.attempt_id" :row="reviewed" />
           </article>
         </section>
         <p class="hint">
@@ -133,6 +134,7 @@
 import { computed, ref, nextTick, onBeforeUnmount, watch } from 'vue'
 import { activeAccountId, localAccountScope } from '../../../platform/db'
 import { useAuthStore } from '../../account/stores/auth'
+import ExamScores from './ExamScores.vue'
 import ExamQuestions from './ExamQuestions.vue'
 import { examDrafts } from '../utils/examDrafts'
 import { http } from '../../../platform/http/client'

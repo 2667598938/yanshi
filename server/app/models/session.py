@@ -5,9 +5,11 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 
 from ..database import Base
@@ -55,3 +57,23 @@ class StrictExam(Base):
     revision = Column(Integer, nullable=False)
     answer = Column(Text, nullable=False)
     receipts = Column(Text, nullable=False)
+
+
+class StrictExamScore(Base):
+    """封卷后本人的逐题自评。分值以百分之一分保存，不改写封卷或套卷成绩。"""
+
+    __tablename__ = "strict_exam_scores"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "attempt_id"],
+            ["strict_exams.user_id", "strict_exams.attempt_id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("user_id", "command_id", name="uq_strict_score_command"),
+    )
+    user_id = Column(Integer, primary_key=True)
+    attempt_id = Column(String(64), primary_key=True)
+    version = Column(Integer, primary_key=True)
+    command_id = Column(String(64), nullable=False)
+    signature = Column(String(64), nullable=False)
+    receipt = Column(Text, nullable=False)
