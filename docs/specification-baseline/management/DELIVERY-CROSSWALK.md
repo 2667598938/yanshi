@@ -21,3 +21,11 @@
 `source_issue_tracked` 和 `source_gate_tracked` 表示已经登记原问题或门禁。历史处置以及候选验收依赖保留在 `blockers` 和 `next_action`。同一个行为可能出现在专题、QA、F5 等清单，只有场景与预期结果核对后才共用运行证据。
 
 当前身份复验跟踪 [#145](https://github.com/2667598938/yanshi/pull/145)。中央任务状态及阻断以[现有队列](FOUR-CODEX-QUEUE.json)、[交接](HANDOFF-REGISTER.json)和[发布门禁](../spec/192-f5-release-gates-and-review.md)为准。
+
+## 换工作区后重建
+
+在当前 PR 分支根目录运行 `python3 tools/handoff.py` 校验来源，或加 `--out ../handoff-新目录名` 输出接续摘要及九张 UTF-8 TSV。用 `python3 -m unittest discover -s tools -p test_handoff.py` 复验。仅用 Python 标准库，已有目录拒绝覆盖。工作簿、原始日志、制品和导出结果留在仓库外。
+
+- [估算输入](../../development/progress.json)沿用负责人汇总。折算点数除以总点数，百分比保留一位，剩余点数用总点数减折算点数，与模块剩余合计互校。模块百分比已舍入，不反算点数。原始逐项评分缺失，不按候选状态分配四档编号。
+- 交付矩阵按唯一编号连接决策、F5 原子 TSV 和专题原表。历史验收由 [原操作](../../qa/acceptance-checklist.md)、[分组结论](../../development/backend-readiness.md)和[测试定位](../../development/release-evidence.tsv)连接，按竖线拆分，重复引用保留。历史状态与本轮自测、独审分开。
+- [作业索引](../../development/ci-evidence.tsv)按作业 ID 登记已回读候选、实际检出、结果及可用的制品编号和摘要。每次接任先从 PR 头按完整 SHA 查工作流和作业，核对检出日志，补录上次终态。最新提交自身的 CI 在 PR 正文回读，不能由父提交推定。摘要不保证 GitHub 过期后仍可下载制品。
