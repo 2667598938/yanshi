@@ -4,6 +4,7 @@ import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { http } from '../src/platform/http/client'
 import CardPractice from '../src/features/study/components/CardPractice.vue'
 
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: async () => true }))
 vi.mock('../src/platform/http/client', () => ({ http: { get: vi.fn(), post: vi.fn() } }))
 const card = { id: 99, version: 2, created_at: '2026-08-01T00:00:00Z' }
 const viewState = {
@@ -134,4 +135,36 @@ it('页面在到期前打开，停留至到期后揭示仍以服务端轮次为�
   expect(http.post).toHaveBeenCalledTimes(1)
   expect(view.text()).toContain('本轮已揭示')
   expect(view.text()).toContain('提交到期复习')
+})
+
+it('背诵卡自定义周期先校验递增分钟数，再确认，回读策略版本', async () => {
+  http.get.mockResolvedValueOnce({
+    ...viewState,
+    schedule: null,
+    presets: {
+      fixed: { kind: 'fixed', version: 1, minutes: [5, 30] },
+      graded: { kind: 'graded', version: 1, minutes: [1440, 4320] },
+    },
+  })
+  await open()
+  await view.get('[aria-label="本版复习策略"]').setValue('custom')
+  const input = view.get('[aria-label="自定义间隔分钟数"]')
+  await input.setValue('5,5')
+  await click('加入自定义复习')
+  expect(view.text()).toContain('递增')
+  expect(http.post).not.toHaveBeenCalled()
+  await input.setValue('2，9')
+  const policy = { version: 1, kind: 'custom', minutes: [2, 9] }
+  http.post.mockResolvedValueOnce({ ...viewState.schedule, policy: { ...policy, cycle: 1 } })
+  await click('加入自定义复习')
+  await flushPromises()
+  expect(http.post).toHaveBeenCalledWith('/v3/cloze-cards/99/practice/enroll', {
+    version: 2,
+    created_at: card.created_at,
+    confirmed: true,
+    rule: 'all_independent',
+    policy,
+  })
+  expect(view.text()).toContain('自定义 · 版本 1')
+  expect(view.text()).toContain('2、9 分钟')
 })

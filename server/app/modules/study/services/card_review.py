@@ -20,7 +20,15 @@ class Stamp(BaseModel):
     version: int = Field(ge=1, le=2147483647)
 
 
+class PolicySelection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    kind: Literal["fixed", "graded", "custom"]
+    version: int = Field(ge=1)
+    minutes: list[int] = Field(min_length=1, max_length=8)
+
+
 class Enrollment(Stamp):
+    policy: PolicySelection | None = None
     confirmed: bool
     rule: Literal["all_independent"]
 
@@ -79,6 +87,10 @@ def schedule(cycle):
     )
 
 
+def _preset(kind):
+    return {"version": 1, "kind": kind, "minutes": repetition.policy_minutes(kind)}
+
+
 def state(db, card):
     current = cloze.current(db, card)
     version = current.version if current else 1
@@ -95,6 +107,7 @@ def state(db, card):
     )
     cycle = db.get(ClozeCycle, (card.id, version))
     return dict(
+        presets={kind: _preset(kind) for kind in ("fixed", "graded")},
         occurrence_aids=json.loads(cycle.state).get("aids", {}) if cycle else {},
         version=version,
         created_at=iso(card.created_at),
@@ -121,13 +134,24 @@ def enroll(db, card, body):
         raise ApiError(400, 40004, "请确认加入复习的版本和推进规则")
     require_version(db, card, body)
     cycle = db.get(ClozeCycle, (card.id, body.version))
-    if cycle is None:
-        minutes = list(repetition.INTERVALS)
+    # 旧端省略选择表示原固定八轮。新端发送确认时的完整间隔，防止另一端先加入不同策略。
+    policy = body.policy.model_dump() if body.policy else _preset("fixed")
+    if policy["version"] != 1:
+        raise ApiError(409, 40902, "复习策略版本已变化，请重新核对")
+    if policy["kind"] == "custom":
+        repetition.policy_minutes("custom", policy["minutes"])
+    elif policy != _preset(policy["kind"]):
+        raise ApiError(409, 40902, "复习间隔已变化，请重新核对")
+    policy["cycle"] = 1
+    if cycle is not None:
+        if json.loads(cycle.state)["reviewPolicy"] != policy:
+            raise ApiError(409, 40902, "本版已有其他复习安排，请回查")
+    else:
         seed = {
             "stage": 0,
             "mastered": 0,
-            "nextReviewAt": repetition.now_ms() + minutes[0] * 60000,
-            "reviewPolicy": {"kind": "fixed", "minutes": minutes, "cycle": 1, "version": 1},
+            "nextReviewAt": repetition.now_ms() + policy["minutes"][0] * 60000,
+            "reviewPolicy": policy,
         }
         cycle = ClozeCycle(
             card_id=card.id, version=body.version, occurrence=uuid4().hex, state=json.dumps(seed)

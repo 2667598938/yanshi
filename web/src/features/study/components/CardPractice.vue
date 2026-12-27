@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { http } from '../../../platform/http/client'
 import { askConfirm } from '../../../shared/composables/useConfirm'
+import { parseReviewMinutes } from '../utils/reviewPolicy'
 import { localAccountScope } from '../../../platform/db'
 
 const props = defineProps({ card: { type: Object, required: true }, seen: Boolean })
@@ -126,20 +127,38 @@ async function load() {
   }
 }
 onMounted(load)
+const names = { fixed: '固定间隔', graded: '分级', custom: '自定义' }
+const selected = ref('fixed')
+const customMinutes = ref('')
 async function enroll() {
   if (locked.value || !current()) return
-  const allowed = await askConfirm(
-    '本版按固定间隔复习，5 分钟后首次到期。所有空位都自评记得且未使用提示或揭示才前进一级，其他结果按原复习策略回退一级，最低为起始级。',
-    { confirmLabel: '确认加入复习' },
-  )
-  if (!allowed || !current() || locked.value) return
+  if (schedule.value) return
+  const kind = selected.value
+  let policy = state.value.presets?.[kind]
+  if (kind === 'custom') {
+    const minutes = parseReviewMinutes(customMinutes.value)
+    if (!minutes) {
+      error.value = '请填写 1 至 8 个递增的间隔分钟数，最长一年'
+      return
+    }
+    policy = { kind, minutes, version: 1 }
+  }
+  const timing = policy
+    ? `本版按${names[kind]}策略复习，各轮间隔为 ${policy.minutes.join('、')} 分钟。首次在 ${policy.minutes[0]} 分钟后到期。`
+    : '本版按固定间隔复习，5 分钟后首次到期。'
   busy.value = true
   error.value = ''
   try {
+    const allowed = await askConfirm(
+      timing + '所有空位都自评记得且未使用提示或揭示才前进一级，其他结果回退一级，最低为起始级。',
+      { confirmLabel: '确认加入复习' },
+    )
+    if (!allowed || !current()) return
     const data = await http.post(api + '/enroll', {
       ...stamp,
       rule: 'all_independent',
       confirmed: true,
+      ...(policy ? { policy } : {}),
     })
     if (current()) state.value.schedule = data
   } catch (e) {
@@ -211,9 +230,36 @@ async function submit(mode) {
               : '下次复习 ' + new Date(schedule.due_at).toLocaleString()
         }}
       </p>
-      <button v-else class="btn btn-outline" :disabled="locked" @click="enroll">
-        加入固定间隔复习
-      </button>
+      <fieldset v-else :disabled="locked">
+        <legend>加入本版复习</legend>
+        <template v-if="state.presets">
+          <label
+            >策略
+            <select v-model="selected" aria-label="本版复习策略">
+              <option value="fixed">固定八轮</option>
+              <option value="graded">分级五轮</option>
+              <option value="custom">自定义</option>
+            </select>
+          </label>
+          <label v-if="selected === 'custom'"
+            >递增间隔（分钟，最多八轮）
+            <input
+              v-model="customMinutes"
+              aria-label="自定义间隔分钟数"
+              placeholder="如 5，30，120"
+              maxlength="80"
+            />
+          </label>
+          <p v-else>各轮间隔 {{ state.presets[selected].minutes.join('、') }} 分钟</p>
+        </template>
+        <button class="btn btn-outline" :disabled="locked" @click="enroll">
+          加入{{ names[selected] }}复习
+        </button>
+      </fieldset>
+      <p v-if="schedule?.policy">
+        第 {{ schedule.policy.cycle }} 个周期 · {{ names[schedule.policy.kind] }} · 版本
+        {{ schedule.policy.version }} · 各轮间隔 {{ schedule.policy.minutes.join('、') }} 分钟
+      </p>
       <p>按题面顺序作答并自评。可输入答案或记录口述要点。使用提示或查看答案会标记为辅助。</p>
       <p v-if="due">本轮到期后的逐项提示和揭示会保存到本轮记录，换设备后仍按辅助回忆结算。</p>
       <button v-if="staleDraft && !pending" class="btn btn-outline" @click="reset">
@@ -307,6 +353,11 @@ fieldset {
   border-radius: 12px;
   padding: 12px;
 }
+fieldset label {
+  display: block;
+  margin-block: 8px;
+}
+input,
 textarea,
 select {
   box-sizing: border-box;

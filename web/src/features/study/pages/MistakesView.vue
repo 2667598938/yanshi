@@ -12,6 +12,7 @@ import {
   RefreshCw,
   BookOpenCheck,
 } from 'lucide-vue-next'
+import { parseReviewMinutes } from '../utils/reviewPolicy'
 import DueQueue from '../components/DueQueue.vue'
 import BlobImage from '../../../shared/ui/BlobImage.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
@@ -145,8 +146,8 @@ async function changeSchedule(action) {
   if (action === 'restart') {
     options.policy = policy.value
     if (policy.value === 'custom') {
-      const minutes = customMinutes.value.trim().split(/[，,、\s]+/).map(Number)
-      if (minutes.length > 8 || minutes.some((v,i) => !Number.isInteger(v) || v < 1 || v > 525600 || (i && v <= minutes[i-1]))) {
+      const minutes = parseReviewMinutes(customMinutes.value)
+      if (!minutes) {
         toast('请填写 1 至 8 个递增的间隔分钟数，最长一年')
         return
       }

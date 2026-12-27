@@ -128,9 +128,32 @@ def main():
             expect(box).to_contain_text("上次到期复习 · 未用辅助且自评记得 0 / 2 项")
             expect(box).not_to_contain_text("已推进一轮")
             assert len(set(commands)) == len(commands) == 4
+        assert ctx.request.post(
+            "/api/v1/v3/cloze-cards",
+            headers={"Authorization": "Bearer " + auth.json()["data"]["access_token"]},
+            data={"front": "验证自定义周期", "answer": "合成答案"},
+        ).ok
+        p.set_viewport_size({"width": 320, "height": 568})
+        p.reload()
+
+        def open_custom():
+            p.get_by_text("验证自定义周期", exact=True).locator(
+                "xpath=ancestor::*[.//button[normalize-space()='逐项作答']][1]"
+            ).get_by_role("button", name="逐项作答").click()
+
+        open_custom()
+        box.get_by_label("本版复习策略").select_option("custom")
+        box.get_by_label("自定义间隔分钟数").fill("2，9")
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        click("加入自定义复习")
+        click("确认加入复习")
+        expect(box).to_contain_text("自定义 · 版本 1")
+        p.reload()
+        open_custom()
+        expect(box).to_contain_text("2、9 分钟")
         browser.close()
         print(
-            "320×568 逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、逐空提示与整卡揭示刷新后分别按 1 / 2 和 0 / 2 结算。"
+            "320×568 自定义间隔刷新回读、逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、逐空提示与整卡揭示刷新后分别按 1 / 2 和 0 / 2 结算。"
         )
 
 

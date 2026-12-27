@@ -671,3 +671,9 @@ def test_ai_probe_rotation_keeps_only_actual_receipt(postgres_client, monkeypatc
     from app.tests import test_inflight_admin as cases
 
     cases.test_ai_probe_rotation_keeps_only_actual_receipt(postgres_client, monkeypatch, when)
+
+
+def test_card_policy_selection_keeps_one_versioned_cycle(postgres_client, monkeypatch):
+    from app.tests import test_cloze_review as cases
+
+    cases.test_card_policy_selection_keeps_one_versioned_cycle(postgres_client, monkeypatch)

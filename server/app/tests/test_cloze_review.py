@@ -218,3 +218,50 @@ def test_whole_card_reveal_due_version_and_account(client, monkeypatch):
     ).json()["data"]
     assert result["independent"] == 0 and not result["advanced"]
     assert evidence() == {}
+
+
+def test_card_policy_selection_keeps_one_versioned_cycle(client, monkeypatch):
+    now = 1780000000000
+    monkeypatch.setattr(repetition, "now_ms", lambda: now)
+    h, other, url, stamp, answer = setup_card(client)
+    offered = client.get(url, headers=h).json()["data"]["presets"]
+    assert offered["fixed"]["minutes"] == list(repetition.INTERVALS)
+    graded = offered["graded"]
+    assert graded["minutes"] == [1440, 4320, 10080, 20160, 43200]
+    policy = {"version": 1, "kind": "custom", "minutes": [2, 9]}
+
+    def join(choice, headers=h):
+        selection = stamp | {"rule": "all_independent", "confirmed": True, "policy": choice}
+        return client.post(url + "/enroll", headers=headers, json=selection)
+
+    assert join(policy, other).status_code == 404
+    for bad in ([], [0], [1, 1], [2, 1], [525601], [1.5], [True], list(range(1, 10))):
+        assert join(policy | {"minutes": bad}).status_code == 400
+    assert join(graded | {"minutes": [1]}).status_code == 409
+    assert join(policy | {"version": 2}).status_code == 409
+    assert client.get(url, headers=h).json()["data"]["schedule"] is None
+    first = join(policy).json()["data"]
+    assert first["policy"] == {**policy, "cycle": 1}
+    assert first["due_at"] == now + 120000
+    assert join(graded).status_code == 409
+    assert join(policy).json()["data"] == first
+    now = first["due_at"]
+    formal = answer | {"mode": "scheduled", "occurrence": first["occurrence"]}
+    receipt = client.post(url, headers=h, json=formal).json()["data"]
+    second = receipt["schedule"]
+    assert second["due_at"] == now + 540000
+    assert second["policy"] == first["policy"]
+    assert join(policy).json()["data"] == second
+    assert client.post(url, headers=h, json=formal).json()["data"] == receipt
+    now = second["due_at"]
+    formal.update(occurrence=second["occurrence"], command_id=uuid4().hex)
+    last = client.post(url, headers=h, json=formal).json()["data"]
+    assert last["schedule"]["complete"] and not last["schedule"]["occurrence"]
+    assert join(policy).json()["data"] == last["schedule"]
+    assert client.put(
+        url.removesuffix("practice") + "blanks", headers=h, json=SOURCE | {"expected": 1}
+    ).is_success
+    assert join(graded).status_code == 409
+    stamp["version"] = 2
+    assert join(graded).json()["data"]["due_at"] == now + 86400000
+    assert client.post(url, headers=h, json=formal).json()["data"] == last

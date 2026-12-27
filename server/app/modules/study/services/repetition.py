@@ -41,9 +41,7 @@ def intervals(row):
     return policy["minutes"] if policy else INTERVALS
 
 
-def restart(row, kind, minutes, at):
-    if not (row.get("mastered") or row.get("reviewPaused")):
-        raise ApiError(409, 40902, "请先暂停当前复习周期")
+def policy_minutes(kind, minutes=None):
     if kind == "custom":
         if not minutes or sorted(set(minutes)) != minutes or minutes[0] < 1 or minutes[-1] > 525600:
             raise ApiError(400, 40004, "请按递增顺序填写 1 到 525600 的间隔分钟数")
@@ -51,6 +49,13 @@ def restart(row, kind, minutes, at):
         minutes = list(INTERVALS) if kind == "fixed" else [1440, 4320, 10080, 20160, 43200]
     else:
         raise ApiError(400, 40004, "不支持该策略或间隔")
+    return minutes
+
+
+def restart(row, kind, minutes, at):
+    if not (row.get("mastered") or row.get("reviewPaused")):
+        raise ApiError(409, 40902, "请先暂停当前复习周期")
+    minutes = policy_minutes(kind, minutes)
     previous = row.get("reviewPolicy")
     cycle = previous["cycle"] + 1 if previous else 2
     policy = {"kind": kind, "version": 1, "cycle": cycle, "minutes": minutes}
