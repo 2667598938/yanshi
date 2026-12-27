@@ -10,6 +10,7 @@ from pathlib import Path
 
 from sqlalchemy.engine import make_url
 
+from app.infra.services import withdrawals
 from app.infra.services.restore_isolation import MARKER
 
 MAX_BYTES = 20 * 1024**2
@@ -79,9 +80,11 @@ def collect(settings, reference, manifest, output):
               AND a.biz_type=b.biz_type AND a.storage_backend=b.storage_backend
               AND b.deleted_at IS NULL)
         """).fetchall()
+        removed = withdrawals.collect(db)
     data = json.dumps(
         {
-            "format": 1,
+            "format": 2,
+            "withdrawals": removed,
             "reference": manifest["files"]["database.sqlite"]["sha256"],
             "created_at": datetime.now(UTC).isoformat(),
             "records": sorted(records),
@@ -103,7 +106,9 @@ def apply(reference, manifest, evidence, digest):
         raise ValueError("删除清单大小或摘要错误")
     doc = json.loads(data)
     if (
-        doc["format"] != 1
+        type(doc.get("format")) is not int
+        or doc["format"] not in (1, 2)
+        or ("withdrawals" in doc) != (doc["format"] == 2)
         or doc["reference"] != manifest["files"]["database.sqlite"]["sha256"]
         or datetime.fromisoformat(doc["created_at"])
         <= datetime.fromisoformat(manifest["created_at"])
@@ -112,6 +117,9 @@ def apply(reference, manifest, evidence, digest):
     # 只修改已经校验、待丢弃的临时参照。外部输入不参与文件路径拼接。
     with closing(sqlite3.connect(reference)) as db, db:
         db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA foreign_keys=ON")
+        if doc["format"] == 2:
+            withdrawals.apply(db, doc["withdrawals"])
         for uid, rid, rev in doc["records"]:
             if type(uid) is not int or type(rev) is not int or not isinstance(rid, str):
                 raise ValueError("删除记录格式错误")
@@ -136,4 +144,4 @@ def apply(reference, manifest, evidence, digest):
                 != 1
             ):
                 raise ValueError("删除附件账号或标识不符")
-    return doc["created_at"]
+    return doc["created_at"], doc["format"]

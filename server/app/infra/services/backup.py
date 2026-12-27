@@ -394,7 +394,7 @@ def _restore(
                         reference = Path(temp) / "reference"
                         latest = _restore(source, reference, publish=False)
                         if deletions and i == len(privacy_updates):
-                            exported_at = deletion_evidence.apply(
+                            exported_at, deletion_format = deletion_evidence.apply(
                                 reference / "database.sqlite", latest, deletions, deletions_sha256
                             )
                         report = reconcile_privacy(
@@ -416,7 +416,9 @@ def _restore(
                 }
                 if deletions:
                     manifest["privacy"].update(
-                        deletions_sha256=deletions_sha256, deletions_exported_at=exported_at
+                        deletions_sha256=deletions_sha256,
+                        deletions_exported_at=exported_at,
+                        deletions_format=deletion_format,
                     )
             if target:
                 if publish:
