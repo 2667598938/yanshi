@@ -65,8 +65,36 @@ def main():
         expect(
             second.locator(".task-row").filter(has_text="离线重连后的系列")
         ).to_have_count(3)
+        second.get_by_role("button", name="编辑任务：离线重连后的系列").nth(2).click()
+        second.get_by_label("编辑范围").select_option("following")
+        second.get_by_placeholder("如：高数极限章节习题做完").fill("重排后的系列")
+        second.get_by_role("combobox", name="调整排期").select_option("weekdays")
+        second.get_by_label("新排期首日").fill("2028-06-02")
+        second.get_by_role("button", name="预览批量调整").click()
+        expect(second.locator(".range .preview")).to_contain_text("2028-06-05")
+        second.get_by_role("button", name="确认调整 2 项").click()
+        expect(
+            second.locator(".task-row").filter(has_text="重排后的系列")
+        ).to_have_count(2)
+        expect(
+            second.locator(".task-row").filter(has_text="离线重连后的系列")
+        ).to_have_count(1)
+        second.context.close()
+        third = device(390)
+        third.get_by_role("button", name="编辑任务：重排后的系列").first.click()
+        third.get_by_label("编辑范围").select_option("all_unstarted")
+        third.get_by_placeholder("如：高数极限章节习题做完").fill("全部未开始统一调整")
+        third.get_by_role("button", name="预览批量调整").click()
+        expect(third.locator(".range .preview")).to_contain_text("版本 3")
+        assert third.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        third.get_by_role("button", name="确认调整 3 项").click()
+        expect(
+            third.locator(".task-row").filter(has_text="全部未开始统一调整")
+        ).to_have_count(3)
         assert len(calls) == 1
-        print("390 月末跳过无效日期，回执丢失后查单，1366 新设备仅三项")
+        print(
+            "390 月末跳过无效日期，回执丢失后查单，1366 只改后两项，390 按版本 3 调整全部未开始"
+        )
         browser.close()
 
 

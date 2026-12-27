@@ -13,6 +13,7 @@ import {
 } from 'lucide-vue-next'
 import { taskDay } from '../utils/weeklyPlan'
 import SubjectIcon from '../components/SubjectIcon.vue'
+import TaskSeriesEdit from '../components/TaskSeriesEdit.vue'
 import TaskSeries from '../components/TaskSeries.vue'
 import TaskWeekPlanner from '../components/TaskWeekPlanner.vue'
 import { useTasksStore } from '../stores/tasks'
@@ -36,6 +37,9 @@ const changingCompletion = reactive(new Set())
 
 const saving = ref(false)
 const repeating = ref(false)
+const editScope = ref('single')
+const original = ref(null)
+const editingRange = computed(() => original.value && editScope.value !== 'single')
 const scheduleDate = computed(() => {
   const day = router.currentRoute?.value?.query?.schedule
   return isDayKey(day) ? day : ''
@@ -124,6 +128,7 @@ function dateLabel(key) {
 
 function openAdd(scheduledDay = '') {
   repeating.value = false
+  original.value = null
   editingId.value = null
   fTitle.value = ''
   fSubject.value = subjects.active[0]?.id || 'other'
@@ -136,6 +141,8 @@ function openAdd(scheduledDay = '') {
 }
 function openEdit(t) {
   repeating.value = false
+  editScope.value = 'single'
+  original.value = t.recurringSeries ? { ...t } : null
   editingId.value = t.id
   fTitle.value = t.title
   fSubject.value = t.subjectId
@@ -473,7 +480,7 @@ async function remove(id) {
           v-if="editedTask?.originalScheduledDay || editedTask?.scheduledDay"
           class="task-schedule-summary"
         >
-          <span v-if="editedTask.recurringSeries">仅编辑本次 · </span>
+          <span v-if="editedTask.recurringSeries">重复任务 · 版本 {{ editedTask.recurringSeries.version }} · </span>
           排期 {{ editedTask.scheduledDay ? mdWeekLabel(editedTask.scheduledDay) : '待排' }}
           <span v-if="editedTask.originalScheduledDay">
             · 原定 {{ mdWeekLabel(editedTask.originalScheduledDay) }}
@@ -483,6 +490,14 @@ async function remove(id) {
           排期 {{ mdWeekLabel(fScheduledDay) }}
         </p>
 
+        <label v-if="original && !guest" class="form-field">
+          <span class="f-label">编辑范围</span>
+          <select v-model="editScope" class="input" :disabled="saving">
+            <option value="single">仅本次</option>
+            <option value="following">本次及此后</option>
+            <option value="all_unstarted">全部未开始任务</option>
+          </select>
+        </label>
         <div class="f-label">任务标题</div>
         <input
           ref="titleInput"
@@ -534,7 +549,7 @@ async function remove(id) {
           <input v-model="repeating" type="checkbox" :disabled="saving" />创建重复任务
         </label>
         <div class="form-grid">
-          <label v-if="!repeating" class="form-field">
+          <label v-if="!repeating && !editingRange" class="form-field">
             <span class="f-label">截止日期</span>
             <input v-model="fDue" type="date" class="input" />
             <span v-if="dueLabel" class="date-hint">{{ dueLabel }}</span>
@@ -567,6 +582,15 @@ async function remove(id) {
             acceptCriteria: fCriteria,
             estimatedMin: fEstimated,
           }"
+          @busy="saving = $event"
+          @saved="sheet = false"
+        />
+        <TaskSeriesEdit
+          v-else-if="editingRange && !guest"
+          :key="original.id"
+          :anchor="original"
+          :scope="editScope"
+          :task="{ title: fTitle, subjectId: fSubject, phase: fPhase, acceptCriteria: fCriteria, estimatedMin: fEstimated }"
           @busy="saving = $event"
           @saved="sheet = false"
         />

@@ -278,3 +278,26 @@ def test_waiting_refund(postgres_client):
     from app.tests.test_refund_period import test_filter_unconfirmed_refunds_by_wait
 
     test_filter_unconfirmed_refunds_by_wait(postgres_client)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "test_edit_scoped_future_and_all",
+        "test_range_rechecks_new_facts_and_lease",
+        "test_template_version_pins_old_plan",
+    ],
+)
+def test_series_scope(postgres_client, monkeypatch, case):
+    from app.tests import test_series_scope as cases
+
+    if case == "test_template_version_pins_old_plan":
+        cases.test_template_version_pins_old_plan(postgres_client, monkeypatch)
+    else:
+        getattr(cases, case)(postgres_client)
+
+
+def test_review_policy_cycles_pg(postgres_client, monkeypatch):
+    from app.tests.test_review_schedule import test_review_policy_cycles
+
+    test_review_policy_cycles(postgres_client, monkeypatch)

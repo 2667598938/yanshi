@@ -328,7 +328,16 @@ def execute_commands(
                             if exc.code == 40902 and build_changes is None:
                                 exc.data = _conflict_data(record_id, old)
                             raise
-                    creating_series = build_changes is not None and "series" in command_dict
+                    if record_type == "timeNode":
+                        if "templateSource" in record and record[
+                            "templateSource"
+                        ] != old_record.get("templateSource"):
+                            raise ApiError(409, 40902, "不能修改原始模板版本")
+                        if "templateSource" in old_record:
+                            record["templateSource"] = old_record["templateSource"]
+                    creating_series = build_changes is not None and (
+                        "series" in command_dict or "series_edit" in command_dict
+                    )
                     if (
                         not creating_series
                         and record_id.startswith("task_occ_")
@@ -339,8 +348,15 @@ def execute_commands(
                         meta = old_record.get("recurringSeries")
                         if meta and (not isinstance(meta, dict) or "exception" not in meta):
                             raise ApiError(409, 40902, "旧记录的系列信息无法核实，请先核对")
-                        if "recurringSeries" in record and record["recurringSeries"] != meta:
-                            raise ApiError(409, 40902, "不能修改重复任务的系列和原始实例键")
+                        if (
+                            "recurringSeries" in record or (meta and meta.get("version", 1) > 1)
+                        ) and record.get("recurringSeries") != meta:
+                            raise ApiError(
+                                409,
+                                40902,
+                                "重复任务版本已变化，请重新同步",
+                                data=_conflict_data(record_id, old),
+                            )
                         if meta:
                             edited = any(
                                 field in record and record[field] != old_record.get(field)

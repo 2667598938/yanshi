@@ -165,12 +165,13 @@ export const useMistakesStore = defineStore('mistakes', {
           }
           const fromStage = saved.stage || 0
           const stage = remembered ? fromStage + 1 : Math.max(0, fromStage - 1)
-          const mastered = Number(stage >= REVIEW_INTERVALS.length)
+          const minutes = saved.reviewPolicy?.minutes || REVIEW_INTERVALS
+          const mastered = Number(stage >= minutes.length)
           saved = {
             ...saved,
             stage,
             mastered,
-            nextReviewAt: mastered ? null : scheduleAt(stage, now),
+            nextReviewAt: mastered ? null : now + minutes[stage] * 60000,
             history: [
               ...(saved.history || []),
               {
@@ -178,7 +179,8 @@ export const useMistakesStore = defineStore('mistakes', {
                 remembered,
                 at: now,
                 fromStage,
-                intervalMinutes: REVIEW_INTERVALS[fromStage],
+                intervalMinutes: minutes[fromStage],
+                ...(saved.reviewPolicy ? { cycle: saved.reviewPolicy.cycle } : {}),
               },
             ],
             updatedAt: now,
@@ -209,7 +211,7 @@ export const useMistakesStore = defineStore('mistakes', {
     },
     unreviewedCount() {
       const now = Math.floor(clockNow())
-      return this.list.filter((x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now).length
+      return this.list.filter((x) => !x.mastered && !x.reviewPaused && x.nextReviewAt && x.nextReviewAt <= now).length
     },
   },
 })

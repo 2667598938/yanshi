@@ -5,11 +5,14 @@ from datetime import date, timedelta
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import func, select
 
 from app.errors import ApiError
-from app.models import LearningOperation
+from app.models import LearningOperation, LearningRecord, TimerLease
 from app.modules.study.services import repetition
-from app.modules.sync.services.sync import execute_commands
+from app.modules.study.services.records import record_type
+from app.modules.sync.services.sync import canonical_signature, execute_commands
+from app.time import utcnow
 
 ZONE = "Asia/Shanghai"
 MAX_DATES = 30
@@ -112,6 +115,7 @@ def lookup(db, uid, series_id):
     result = json.loads(op.result)
     if not result["changed"] or not all(
         (c.get("record") or {}).get("recurringSeries", {}).get("id") == series_id
+        or (c.get("record") is None and c["id"].startswith("task_occ_" + series_id + "_"))
         for c in result["changed"]
     ):
         raise ApiError(404, 40401, "没有重复任务回执")
@@ -153,3 +157,159 @@ def confirm(db, uid, body):
     command = {"operationId": PREFIX + body.series_id, "series": body.model_dump()}
     result = execute_commands(db, uid, command, build_changes=materialize)
     return receipt(body.series_id, result)
+
+
+class TaskPatch(Task):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class Edit(Input):
+    scope: Literal["following", "all_unstarted"]
+    anchor: str = Field(min_length=1, max_length=100)
+    anchor_revision: int = Field(ge=1)
+    task: TaskPatch
+    rule: Rule | None = None
+
+
+class ApplyEdit(Edit):
+    operation_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{12,32}$")
+    snapshot: str = Field(pattern=r"^[0-9a-f]{64}$")
+    confirmed: bool
+
+
+def edit_prefix(series_id):
+    return f"{PREFIX}edit:{series_id}:"
+
+
+def plan_edit(db, uid, series_id, body):
+    # 原始回执决定成员和顺序，不能按客户端提供的 ID 清单扩大范围。
+    ids = lookup(db, uid, series_id)["task_ids"]
+    if body.anchor not in ids:
+        raise ApiError(404, 40401, "没有找到这个重复任务")
+    rows = {
+        r.id: r
+        for r in db.scalars(
+            select(LearningRecord)
+            .where(LearningRecord.user_id == uid, LearningRecord.id.in_(ids))
+            .execution_options(populate_existing=True)
+        )
+    }
+    anchor = rows.get(body.anchor)
+    if not anchor or anchor.deleted or anchor.revision != body.anchor_revision:
+        raise ApiError(409, 40902, "选中的任务已经变化，请同步后重新预览")
+    lease = db.get(TimerLease, uid)
+    if lease and lease.expires_at > utcnow():
+        # 旧版计时租约没有任务 ID，无法排除正在计时的实例。
+        raise ApiError(409, 40920, "请先结算当前计时，再调整重复任务")
+    worked = set()
+    for raw in db.scalars(
+        select(LearningRecord.body).where(
+            LearningRecord.user_id == uid, LearningRecord.deleted == 0, record_type(db) == "session"
+        )
+    ):
+        task_id = json.loads(raw).get("taskId")
+        if isinstance(task_id, str):
+            worked.add(task_id)
+    today = (utcnow() + timedelta(hours=8)).date().isoformat()
+    first = ids.index(body.anchor) if body.scope == "following" else 0
+    candidates = []
+    reserved = set()
+    states = []
+    for i, key in enumerate(ids):
+        row = rows.get(key)
+        if not row or row.deleted:
+            states.append((key, None))
+            continue
+        task = json.loads(row.body)
+        meta = task.get("recurringSeries") or {}
+        if meta.get("id") != series_id or meta.get("zone") != ZONE:
+            raise ApiError(409, 40902, "重复任务的来源无法核对")
+        current = task["scheduledDay"]
+        blocked = (
+            i < first
+            or task.get("done")
+            or task.get("doneAt")
+            or task.get("startedAt")
+            or key in worked
+            or meta["exception"]
+            or current < today
+        )
+        states.append((key, row.revision, bool(blocked)))
+        if blocked:
+            reserved.add(current)
+        else:
+            candidates.append((row, task))
+    if not candidates:
+        raise ApiError(409, 40902, "所选范围内没有可调整的未来任务")
+    version = 2 + db.scalar(
+        select(func.count())
+        .select_from(LearningOperation)
+        .where(
+            LearningOperation.user_id == uid,
+            LearningOperation.operation_id.startswith(edit_prefix(series_id), autoescape=True),
+        )
+    )
+    patch = body.task.model_dump(exclude_unset=True, exclude_none=True)
+    if not patch and not body.rule:
+        raise ApiError(400, 40004, "请选择需要调整的字段")
+    dates = []
+    if body.rule:
+        if body.rule.until is not None or body.rule.count is not None:
+            raise ApiError(400, 40004, "范围调整不能增删实例")
+        rule = body.rule.model_copy(update={"count": len(candidates)})
+        dates = occurrences(rule)
+        if dates[0] < today or reserved.intersection(dates):
+            raise ApiError(409, 40902, "新排期已过期或与保留的实例重叠，请更换开始日期")
+    changes = []
+    for i, (row, task) in enumerate(candidates):
+        meta = task["recurringSeries"]
+        updated = {
+            **task,
+            **patch,
+            "scheduledDay": dates[i] if dates else task["scheduledDay"],
+            "recurringSeries": {
+                **meta,
+                "version": version,
+                "rule": rule.model_dump() if dates else meta["rule"],
+            },
+        }
+        changes.append({"id": row.id, "expectedRevision": row.revision, "record": updated})
+    snapshot = canonical_signature(
+        {
+            "user": uid,
+            "series": series_id,
+            "date": today,
+            "scope": body.scope,
+            "anchor": body.anchor,
+            "states": states,
+            "changes": changes,
+        }
+    )
+    plan = {
+        "version": version,
+        "snapshot": snapshot,
+        "protected": len(ids) - len(changes),
+        "changes": [
+            {"id": c["id"], "from": task["scheduledDay"], "to": c["record"]["scheduledDay"]}
+            for c, (_, task) in zip(changes, candidates, strict=True)
+        ],
+    }
+    return plan, changes
+
+
+def apply_edit(db, uid, series_id, body):
+    if not body.confirmed:
+        raise ApiError(400, 40004, "请确认预览中的变更")
+
+    def build():
+        plan, changes = plan_edit(db, uid, series_id, body)
+        if plan["snapshot"] != body.snapshot:
+            raise ApiError(409, 40902, "范围、进度或版本已经变化，请重新预览")
+        return changes
+
+    command = {
+        "operationId": edit_prefix(series_id) + body.operation_id,
+        "series_edit": body.model_dump(exclude_unset=True),
+    }
+    result = execute_commands(db, uid, command, build_changes=build)
+    return receipt(series_id, result)

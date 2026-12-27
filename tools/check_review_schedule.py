@@ -88,7 +88,17 @@ def main():
         second.reload()
         expect(second.locator(".mk-card")).to_contain_text("定积分换元")
         expect(second.locator(".due-num")).to_contain_text("0 道")
-        print("390 暂停，1366 异端恢复、延期、刷新，原轮次和历史保留")
+        second.locator(".mk-card").filter(has_text="定积分换元").click()
+        assert action(second, "暂停复习")["reviewPaused"]
+        second.get_by_text("重新加入复习", exact=True).click()
+        second.get_by_role("combobox", name="新周期策略").select_option("custom")
+        second.get_by_placeholder("例如 10,45,120").fill("10,45")
+        cycle = action(second, "确认开启新周期")
+        assert cycle["reviewPolicy"]["minutes"] == [10, 45]
+        expect(second.get_by_text("第 2 个周期", exact=False)).to_be_visible()
+        print(
+            "390 暂停，1366 异端恢复、延期、刷新及新周期 10/45 分钟，原轮次和历史保留"
+        )
         browser.close()
 
 

@@ -194,7 +194,9 @@ class ReviewSchedule(BaseModel):
     operation_id: str = Field(min_length=1, max_length=80)
     mistake_id: str = Field(min_length=1, max_length=500)
     expected_revision: int = Field(ge=1)
-    action: Literal["pause", "resume", "defer"]
+    action: Literal["pause", "resume", "defer", "restart"]
+    policy: Literal["fixed", "graded", "custom"] | None = None
+    intervals: list[int] | None = Field(default=None, min_length=1, max_length=8)
     due_at: int | None = None
 
 
@@ -206,10 +208,22 @@ def schedule_mistake(body: ReviewSchedule, user=Depends(get_current_user), db=De
             raise ApiError(404, 40401, "错题不存在")
         if row.revision != body.expected_revision:
             raise ApiError(409, 40902, "错题已更新，请刷新排期")
-        updated = repetition.reschedule(value, body.action, body.due_at, repetition.now_ms())
+        if body.action == "restart":
+            if body.due_at is not None:
+                raise ApiError(400, 40004, "新周期按已选策略计算到期时间")
+            updated = repetition.restart(value, body.policy, body.intervals, repetition.now_ms())
+        else:
+            if body.policy is not None or body.intervals is not None:
+                raise ApiError(400, 40004, "仅新周期可选择策略")
+            updated = repetition.reschedule(value, body.action, body.due_at, repetition.now_ms())
         return [{"id": row.id, "expectedRevision": row.revision, "record": updated}]
 
-    command = {"operationId": "review-schedule:" + body.operation_id, "schedule": body.model_dump()}
+    command = {
+        "operationId": "review-schedule:" + body.operation_id,
+        "schedule": body.model_dump(
+            exclude={"policy", "intervals"} if body.action != "restart" else set()
+        ),
+    }
     result = execute_commands(db, user.id, command, build_changes=build_changes)
     return ok(result["changed"][0])
 

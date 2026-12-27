@@ -50,12 +50,13 @@ async function applyTemplate(tpl) {
   if (applyingKey.value) return
   applyingKey.value = tpl.key
   try {
-    const res = await http.post(`/v3/schedule-templates/${tpl.key}/apply`, {})
+    const res = await http.post(`/v3/schedule-templates/${tpl.key}/apply`, tpl.version ? { version: tpl.version } : {})
     toast(
       `已按考研日期生成 ${res.created} 个节点${res.skipped ? `，跳过 ${res.skipped} 个已建节点` : ''}`,
     )
     await nodes.load(true)
   } catch (e) {
+    if (e.status === 409) await loadTemplates()
     toast(e.message || '应用模板失败')
   } finally {
     applyingKey.value = null
@@ -195,7 +196,7 @@ async function saveMotto() {
           <div v-for="tpl in templates" :key="tpl.key" class="tn-tpl">
             <span class="tn-tpl-ic"><LayoutTemplate :size="17" /></span>
             <div class="tn-tpl-main">
-              <strong>{{ tpl.name }} · {{ tpl.items?.length || 0 }} 个节点</strong>
+              <strong>{{ tpl.name }} <span v-if="tpl.version">· 版本 {{ tpl.version }}</span> · {{ tpl.items?.length || 0 }} 个节点</strong>
               <p>{{ tpl.description }}</p>
               <ul v-if="tpl.items?.length">
                 <li v-for="item in tpl.items" :key="item.title">{{ item.title }}</li>

@@ -1,0 +1,192 @@
+"""PLAN-D05 锁定系列范围、计时事实、离线冲突与模板采纳版本。"""
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+
+from app.tests.test_attachment import register_friend
+from app.tests.test_group_v1 import headers, push
+from app.tests.test_room import session_record
+from app.tests.test_sync import op_id, send
+from app.tests.test_task_series import URL
+
+
+def series(client, admin, count=6):
+    key = op_id()
+    start = date.today() + timedelta(days=60)
+    days = [(start + timedelta(days=i)).isoformat() for i in range(count)]
+    body = {
+        "series_id": key,
+        "confirmed": True,
+        "rule": {"frequency": "daily", "start": days[0], "count": count},
+        "dates": days,
+        "task": {"title": "原排期"},
+    }
+    result = client.post(URL, headers=admin, json=body)
+    assert result.is_success
+    return key, result.json()["data"]["task_ids"]
+
+
+def read(client, user):
+    rows = client.get("/api/v1/sync/records", headers=user).json()["data"]["records"]
+    return {r["id"]: r for r in rows if r["record"] and r["record"].get("recurringSeries")}
+
+
+def write(client, user, row, **fields):
+    return send(
+        client,
+        user,
+        op_id(),
+        [
+            {
+                "id": row["id"],
+                "expectedRevision": row["revision"],
+                "record": {**row["record"], **fields},
+            }
+        ],
+    )
+
+
+def test_edit_scoped_future_and_all(client):
+    admin = headers(client)
+    key, ids = series(client, admin)
+    other = register_friend(client, admin, "scope@test.invalid", "另一学员")
+    orig = read(client, admin)
+    assert write(client, admin, orig[ids[1]], done=1, doneAt=1700000000000).is_success
+    assert write(client, admin, orig[ids[2]], title="单次例外").is_success
+    push(client, admin, [dict(session_record("effort", 90), taskId=ids[3])])
+    before = read(client, admin)
+    endpoint = f"{URL}/{key}/edit"
+    draft = {
+        "scope": "following",
+        "anchor": ids[1],
+        "anchor_revision": 2,
+        "task": {"title": "未来"},
+        "rule": {"frequency": "monthly", "start": (date.today() + timedelta(days=90)).isoformat()},
+    }
+
+    def preview(who=admin, **kw):
+        return client.post(endpoint + "/preview", headers=who, json=draft | kw)
+
+    assert preview(other).status_code == 404
+    assert preview(anchor_revision=1).status_code == 409
+    result = preview()
+    assert result.is_success
+    plan = result.json()["data"]
+    assert [r["id"] for r in plan["changes"]] == ids[4:]
+    assert read(client, admin) == before
+    payload = draft | {"confirmed": True, "snapshot": plan["snapshot"], "operation_id": op_id()}
+
+    def confirm(**kw):
+        return client.post(endpoint, headers=admin, json=payload | kw)
+
+    assert confirm(confirmed=False).status_code == 400
+    assert confirm(scope="all_unstarted").status_code == 409
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda _: confirm(), range(2)))
+    assert results[0].is_success and results[0].json() == results[1].json()
+    assert confirm(operation_id=op_id()).status_code == 409
+    current = read(client, admin)
+    for k in ids[:4]:
+        assert current[k] == before[k]
+    for k in ids[4:]:
+        new = current[k]["record"]
+        assert new["title"] == "未来" and new["recurringSeries"]["version"] == 2
+        assert (
+            new["recurringSeries"]["occurrenceKey"]
+            == orig[k]["record"]["recurringSeries"]["occurrenceKey"]
+        )
+        assert new["originalScheduledDay"] == orig[k]["record"]["scheduledDay"]
+        assert not new["recurringSeries"]["exception"]
+    assert write(client, admin, orig[ids[4]], title="离线旧版").status_code == 409
+    assert (
+        write(client, admin, {**orig[ids[4]], "revision": 2}, title="覆盖新版").status_code == 409
+    )
+    draft.update(scope="all_unstarted", task={"title": "全部未开始"}, rule=None)
+    second = preview().json()["data"]
+    assert [r["id"] for r in second["changes"]] == [ids[0], *ids[4:]]
+    payload = draft | {"confirmed": True, "snapshot": second["snapshot"], "operation_id": op_id()}
+    assert confirm().is_success
+    final = read(client, admin)
+    assert final[ids[0]]["record"]["recurringSeries"]["version"] == 3
+    for k in ids[1:4]:
+        assert final[k] == before[k]
+    assert not read(client, other)
+
+
+def test_range_rechecks_new_facts_and_lease(client):
+    from app.models import TimerLease
+    from app.time import utcnow
+
+    admin = headers(client)
+    key, ids = series(client, admin, 3)
+    endpoint = f"{URL}/{key}/edit"
+    draft = {
+        "scope": "all_unstarted",
+        "anchor": ids[0],
+        "anchor_revision": 1,
+        "task": {"title": "新排期"},
+    }
+    res = client.post(endpoint + "/preview", headers=admin, json=draft)
+    assert res.is_success
+    payload = draft | {
+        "snapshot": res.json()["data"]["snapshot"],
+        "confirmed": True,
+        "operation_id": op_id(),
+    }
+
+    def confirm():
+        return client.post(endpoint, headers=admin, json=payload)
+
+    with client.app.state.session_factory.begin() as db:
+        db.add(
+            TimerLease(
+                user_id=1,
+                session_id="active",
+                device_id="one",
+                started_at=1800000000000,
+                expires_at=utcnow() + timedelta(seconds=80),
+            )
+        )
+    assert confirm().status_code == 409
+    with client.app.state.session_factory.begin() as db:
+        db.delete(db.get(TimerLease, 1))
+    push(client, admin, [dict(session_record("late", 45), taskId=ids[-1])])
+    assert confirm().status_code == 409
+    assert all(r["revision"] == 1 for r in read(client, admin).values())
+
+
+def test_template_version_pins_old_plan(client, monkeypatch):
+    from app.modules.study.routes import schedule
+
+    admin = headers(client)
+    path = "/api/v1/v3/schedule-templates"
+    url = path + "/foundation/apply"
+    v1 = client.get(path, headers=admin).json()["data"][0]
+    assert v1["version"] == 1
+    first = client.post(url, headers=admin, json={"version": 1}).json()["data"]
+    assert first["created"] == 5
+    assert client.post(url, headers=admin, json={}).is_success
+    tpl = schedule.SCHEDULE_TEMPLATES[0]
+    monkeypatch.setitem(tpl, "version", 2)
+    monkeypatch.setitem(tpl["items"][0], "title", "第二版起点")
+    assert client.post(url, headers=admin, json={"version": 1}).status_code == 409
+    assert client.post(url, headers=admin).status_code == 409
+    second = client.post(url, headers=admin, json={"version": 2}).json()["data"]
+    assert second["created"] == 5 and second["version"] == 2
+    assert client.post(url, headers=admin, json={"version": 2}).json()["data"]["created"] == 0
+    nodes = client.get("/api/v1/sync/records", headers=admin).json()["data"]["records"]
+    rows = {r["id"]: r["record"] for r in nodes}
+    for batch, version, title in [(first, 1, v1["items"][0]["title"]), (second, 2, "第二版起点")]:
+        row = rows[batch["nodes"][0]["id"]]
+        assert row["value"]["node_name"] == title
+        assert row["templateSource"]["version"] == version
+        assert row["templateSource"]["key"] == "foundation"
+    assert (
+        write(
+            client,
+            admin,
+            {"id": row["id"], "record": row, "revision": 1},
+            templateSource={"version": 5},
+        ).status_code
+        == 409
+    )

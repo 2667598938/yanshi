@@ -72,7 +72,7 @@ def _create_task_record(db, user_id, record_id, title, subject, due, minutes):
     return body
 
 
-def _create_time_node(db, user_id, record_id, name, target_day):
+def _create_time_node(db, user_id, record_id, name, target_day, *, source=None):
     """建一个真实时间节点（与 time_nodes._init_nodes 同构）；已存在则跳过。"""
     if db.get(LearningRecord, (user_id, record_id)):
         return False
@@ -83,7 +83,12 @@ def _create_time_node(db, user_id, record_id, name, target_day):
             user_id=user_id,
             id=record_id,
             body=json.dumps(
-                {"id": record_id, "type": "timeNode", "value": value},
+                {
+                    "id": record_id,
+                    "type": "timeNode",
+                    "value": value,
+                    **({"templateSource": source} if source else {}),
+                },
                 ensure_ascii=False,
             ),
             revision=1,

@@ -16,6 +16,7 @@ router = APIRouter()
 
 SCHEDULE_TEMPLATES = [
     {
+        "version": 1,
         "key": "foundation",
         "name": "基础版",
         "description": "打地基：过大纲、过基础课、过第一轮专业课",
@@ -48,6 +49,7 @@ SCHEDULE_TEMPLATES = [
         ],
     },
     {
+        "version": 1,
         "key": "intensive",
         "name": "强化版",
         "description": "提能力：真题分类刷、错题归档、专业课二轮",
@@ -80,6 +82,7 @@ SCHEDULE_TEMPLATES = [
         ],
     },
     {
+        "version": 1,
         "key": "sprint",
         "name": "冲刺版",
         "description": "收口：全真模考、二刷错题、调作息",
@@ -129,18 +132,40 @@ def list_templates(user=Depends(get_current_user), db=Depends(get_db)):
     return ok(SCHEDULE_TEMPLATES)
 
 
+class TemplateSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: int = Field(default=1, ge=1)
+
+
 @router.post("/schedule-templates/{key}/apply")
-def apply_template(key: str, user=Depends(get_current_user), db=Depends(get_db)):
+def apply_template(
+    key: str,
+    body: TemplateSelection | None = None,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
     template = next((t for t in SCHEDULE_TEMPLATES if t["key"] == key), None)
     if template is None:
         raise ApiError(404, 40401, "模板不存在")
-    exam = _exam_date(db, user)
+    version = template["version"]
+    # 未携带版本的旧端仅能采纳原始 V1，不允许默默采纳新内容。
+    if (body.version if body else 1) != version:
+        raise ApiError(409, 40902, "模板已更新，请刷新后核对新版本")
     created, skipped = [], 0
     with account_write(db, user.id):
+        db.refresh(user)
+        exam = _exam_date(db, user)
         for idx, item in enumerate(template["items"]):
             target = (exam - timedelta(days=item["offset_days_before_exam"])).isoformat()
-            record_id = f"tpl-{key}-{idx}"
-            if _create_time_node(db, user.id, record_id, item["title"], target):
+            record_id = f"tpl-{key}-{idx}" if version == 1 else f"tpl-{key}-v{version}-{idx}"
+            source = {
+                "key": key,
+                "version": version,
+                "index": idx,
+                "examDate": exam.isoformat(),
+                "item": item,
+            }
+            if _create_time_node(db, user.id, record_id, item["title"], target, source=source):
                 created.append({"id": record_id, "title": item["title"], "target_date": target})
             else:
                 skipped += 1
@@ -148,6 +173,7 @@ def apply_template(key: str, user=Depends(get_current_user), db=Depends(get_db))
         return ok(
             {
                 "template": key,
+                "version": version,
                 "exam_date": exam.isoformat(),
                 "created": len(created),
                 "skipped": skipped,
@@ -188,3 +214,17 @@ def create_series(body: recurring.Confirmation, user=Depends(get_current_user), 
 @router.get("/task-series/{series_id}")
 def series_receipt(series_id: str, user=Depends(get_current_user), db=Depends(get_db)):
     return ok(recurring.lookup(db, user.id, series_id))
+
+
+@router.post("/task-series/{series_id}/edit/preview")
+def preview_edit(
+    series_id: str, body: recurring.Edit, user=Depends(get_current_user), db=Depends(get_db)
+):
+    return ok(recurring.plan_edit(db, user.id, series_id, body)[0])
+
+
+@router.post("/task-series/{series_id}/edit")
+def edit_series(
+    series_id: str, body: recurring.ApplyEdit, user=Depends(get_current_user), db=Depends(get_db)
+):
+    return ok(recurring.apply_edit(db, user.id, series_id, body))

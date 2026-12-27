@@ -143,3 +143,19 @@ it('编辑入队失败时原始内容仍在，内存与数据库保持一致', a
   expect((await db.mistakes.get(row.id)).content).toBe('原始内容')
   expect(store.list[0].content).toBe('原始内容')
 })
+
+it('暂停不计待复习，自定义周期按快照推进且保留周期号', async () => {
+  const store = useMistakesStore()
+  const row = await store.add({ content: '自定义周期' })
+  await store.update(row.id, {
+    nextReviewAt: Date.now() - 1,
+    reviewPaused: true,
+    reviewPolicy: { kind: 'custom', version: 1, cycle: 2, minutes: [10, 45] },
+  })
+  expect(store.unreviewedCount()).toBe(0)
+  await store.update(row.id, { reviewPaused: false })
+  await store.review(row.id, true)
+  const saved = await db.mistakes.get(row.id)
+  expect(saved.history[0]).toMatchObject({ cycle: 2, intervalMinutes: 10 })
+  expect(saved.nextReviewAt - saved.updatedAt).toBe(45 * 60000)
+})

@@ -33,6 +33,10 @@ const { toast } = useToast()
 const filterSub = ref('')
 const clock = useClockStore()
 const detail = ref(null)
+const intervals = computed(() => detail.value?.reviewPolicy?.minutes || REVIEW_INTERVALS)
+const policy = ref('fixed')
+const customMinutes = ref('')
+const policyNames = { fixed: '固定八轮', graded: '分级五轮', custom: '自定义' }
 const panel = ref(null)
 let opener
 watch(detail, (current, previous) => {
@@ -136,6 +140,18 @@ async function sendAiDraft(m, images) {
 }
 
 async function changeSchedule(action) {
+  const options = {}
+  if (action === 'restart') {
+    options.policy = policy.value
+    if (policy.value === 'custom') {
+      const minutes = customMinutes.value.trim().split(/[，,、\s]+/).map(Number)
+      if (minutes.length > 8 || minutes.some((v,i) => !Number.isInteger(v) || v < 1 || v > 525600 || (i && v <= minutes[i-1]))) {
+        toast('请填写 1 至 8 个递增的间隔分钟数，最长一年')
+        return
+      }
+      options.intervals = minutes
+    }
+  }
   const item = detail.value
   if (!item || reviewBusy.value) return
   const scope = localAccountScope()
@@ -165,6 +181,7 @@ async function changeSchedule(action) {
       mistake_id: item.id,
       expected_revision: revision,
       action,
+      ...options,
       ...(action === 'defer'
         ? { due_at: Math.max(Math.floor(clockNow()), item.nextReviewAt) + 86400000 }
         : {}),
@@ -181,7 +198,7 @@ async function changeSchedule(action) {
       scope.assertCurrent()
       if (detail.value === item) showLatest()
     }
-    toast({ pause: '复习已暂停', resume: '已恢复原排期', defer: '本轮已延期一天' }[action])
+    toast({ pause: '复习已暂停', resume: '已恢复原排期', defer: '本轮已延期一天', restart: '已按新周期重新加入复习' }[action])
   } catch (error) {
     if (!scope.isCurrent()) return
     if (sent) {
@@ -215,6 +232,8 @@ function showLatest() {
   else showReviewResult(detail.value, 'missing')
 }
 function open(m) {
+  policy.value = 'fixed'
+  customMinutes.value = ''
   reviewNotice.value = null
   detail.value = m
   showAnswer.value = false
@@ -222,8 +241,8 @@ function open(m) {
 async function remember() {
   if (!detail.value || reviewBusy.value) return
   const m = detail.value
-  const willCompleteCycle = m.stage + 1 >= REVIEW_INTERVALS.length
-  const next = willCompleteCycle ? null : intervalLabel(REVIEW_INTERVALS[m.stage + 1])
+  const willCompleteCycle = m.stage + 1 >= intervals.value.length
+  const next = willCompleteCycle ? null : intervalLabel(intervals.value[m.stage + 1])
   reviewBusy.value = true
   let result
   try {
@@ -416,7 +435,7 @@ function resetFilters() {
           </span>
           <template v-else>
             <span class="stage-text"
-              >第 {{ detail.stage + 1 }} / {{ REVIEW_INTERVALS.length }} 轮复习</span
+              >第 {{ detail.stage + 1 }} / {{ intervals.length }} 轮复习</span
             >
             <span class="stage-next">{{
               isDue(detail) ? '现在该复习' : nextLabel(detail)
@@ -428,15 +447,15 @@ function resetFilters() {
           role="progressbar"
           aria-label="错题复习周期"
           aria-valuemin="0"
-          :aria-valuemax="REVIEW_INTERVALS.length"
+          :aria-valuemax="intervals.length"
           :aria-valuenow="
             detail.mastered
-              ? REVIEW_INTERVALS.length
-              : Math.max(0, Math.min(REVIEW_INTERVALS.length, detail.stage))
+              ? intervals.length
+              : Math.max(0, Math.min(intervals.length, detail.stage))
           "
         >
           <div
-            v-for="n in REVIEW_INTERVALS.length"
+            v-for="n in intervals.length"
             :key="n"
             class="stage-seg"
             :class="{ on: detail.mastered || n - 1 < detail.stage }"
@@ -497,9 +516,9 @@ function resetFilters() {
             @click="remember"
           >
             <Check :size="18" />
-            <span v-if="detail.stage + 1 >= REVIEW_INTERVALS.length">记住了，完成本轮复习</span>
+            <span v-if="detail.stage + 1 >= intervals.length">记住了，完成本轮复习</span>
             <span v-else
-              >记住了，{{ intervalLabel(REVIEW_INTERVALS[detail.stage + 1]) }}后复习</span
+              >记住了，{{ intervalLabel(intervals[detail.stage + 1]) }}后复习</span
             >
           </button>
           <button
@@ -524,6 +543,27 @@ function resetFilters() {
             @click="changeSchedule('defer')"
           >本轮延期一天</button>
         </div>
+        <p v-if="detail.reviewPolicy" class="field-hint">
+          第 {{ detail.reviewPolicy.cycle }} 个周期 · {{ policyNames[detail.reviewPolicy.kind] }} · 版本 {{ detail.reviewPolicy.version }}
+          · 间隔 {{ intervals.join('、') }} 分钟
+        </p>
+        <details v-if="(detail.mastered || detail.reviewPaused) && !reviewNotice" class="mt8">
+          <summary>重新加入复习</summary>
+          <p>保留原周期和作答历史，从确认时起安排新周期。</p>
+          <label>新周期策略
+            <select v-model="policy" class="input" :disabled="reviewBusy">
+              <option value="fixed">固定八轮 · 5 分钟起</option>
+              <option value="graded">分级五轮 · 1、3、7、14、30 天</option>
+              <option value="custom">自定义间隔</option>
+            </select>
+          </label>
+          <label v-if="policy === 'custom'">间隔分钟数（递增，最多 8 轮）
+            <input v-model="customMinutes" class="input" placeholder="例如 10,45,120" :disabled="reviewBusy" />
+          </label>
+          <button type="button" class="btn btn-outline btn-block mt8" :disabled="reviewBusy" @click="changeSchedule('restart')">
+            确认开启新周期
+          </button>
+        </details>
         <button class="btn btn-outline btn-block mt8" @click="askAi">让 AI 讲讲这道题</button>
         <button class="btn btn-primary btn-block" v-if="!isDue(detail) && dueList.length && !reviewNotice && !reviewBusy" @click="open(dueList[0])">下一道待复习题 · 剩余 {{dueList.length}}</button>
         <div class="row-actions">

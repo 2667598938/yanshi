@@ -35,11 +35,54 @@ def scheduled_ms(row):
     return None
 
 
+def intervals(row):
+    policy = row.get("reviewPolicy")
+    return policy["minutes"] if policy else INTERVALS
+
+
+def restart(row, kind, minutes, at):
+    if not (row.get("mastered") or row.get("reviewPaused")):
+        raise ApiError(409, 40902, "请先暂停当前复习周期")
+    if kind == "custom":
+        if not minutes or sorted(set(minutes)) != minutes or minutes[0] < 1 or minutes[-1] > 525600:
+            raise ApiError(400, 40004, "请按递增顺序填写 1 到 525600 的间隔分钟数")
+    elif kind in ("fixed", "graded") and minutes is None:
+        minutes = list(INTERVALS) if kind == "fixed" else [1440, 4320, 10080, 20160, 43200]
+    else:
+        raise ApiError(400, 40004, "不支持该策略或间隔")
+    previous = row.get("reviewPolicy")
+    cycle = previous["cycle"] + 1 if previous else 2
+    policy = {"kind": kind, "version": 1, "cycle": cycle, "minutes": minutes}
+    due = at + minutes[0] * 60000
+    event = {
+        "action": "restart",
+        "at": at,
+        "ordinal": len(row.get("history") or []) + 1,
+        "originalDueAt": due,
+        "previousDueAt": scheduled_ms(row),
+        "dueAt": due,
+        "previousPolicy": previous,
+        "policy": policy,
+        "previousStage": row.get("stage"),
+        "previousCompleted": bool(row.get("mastered")),
+    }
+    return {
+        **row,
+        "stage": 0,
+        "mastered": 0,
+        "reviewPaused": False,
+        "reviewPolicy": policy,
+        "nextReviewAt": due,
+        "updatedAt": at,
+        "scheduleHistory": [*row.get("scheduleHistory", []), event],
+    }
+
+
 def stage_of(row):
     if row.get("mastered"):
-        return len(INTERVALS)
+        return len(intervals(row))
     stage = row.get("stage", 0)
-    if type(stage) is not int or not 0 <= stage < len(INTERVALS):
+    if type(stage) is not int or not 0 <= stage < len(intervals(row)):
         raise ApiError(400, 40004, "错题复习阶段无效")
     if isinstance(row.get("nextReviewAt"), str):
         return LEGACY_STAGES[min(stage, len(LEGACY_STAGES) - 1)]
@@ -52,19 +95,21 @@ def advance(row, remembered, at):
         raise ApiError(409, 40902, "错题未到期或已完成，请刷新复习队列")
     previous = stage_of(row)
     stage = previous + 1 if remembered else max(0, previous - 1)
-    completed = stage == len(INTERVALS)
+    minutes = intervals(row)
+    completed = stage == len(minutes)
     event = {
         "date": datetime.fromtimestamp(at / 1000, CN).date().isoformat(),
         "remembered": remembered,
         "at": at,
         "fromStage": previous,
-        "intervalMinutes": INTERVALS[previous],
+        "intervalMinutes": minutes[previous],
+        **({"cycle": row["reviewPolicy"]["cycle"]} if row.get("reviewPolicy") else {}),
     }
     return {
         **row,
         "stage": stage,
         "mastered": int(completed),
-        "nextReviewAt": None if completed else at + INTERVALS[stage] * 60000,
+        "nextReviewAt": None if completed else at + minutes[stage] * 60000,
         "history": [*(row.get("history") or []), event],
         "updatedAt": at,
     }
@@ -105,7 +150,8 @@ def reschedule(row, action, due_at, at):
 
 def validate_progress(record, old):
     """Validate edits against the saved snapshot, including batched offline answers."""
-    for key in ("reviewPaused", "scheduleHistory"):
+    missing_policy = "reviewPolicy" in old and "reviewPolicy" not in record
+    for key in ("reviewPaused", "scheduleHistory", "reviewPolicy"):
         if key in record and (key not in old or record[key] != old[key]):
             raise ApiError(409, 40902, "请使用排期操作调整复习进度")
         if key in old:
@@ -132,6 +178,8 @@ def validate_progress(record, old):
         # First sync may be an existing offline notebook. Keep the original snapshot.
         return
     past = old.get("history") or []
+    if missing_policy and len(history) > len(past):
+        raise ApiError(409, 40902, "复习策略已变化，请同步新周期")
     if history[: len(past)] != past:
         raise ApiError(409, 40902, "不能覆盖已有的复习历史")
     # Old clients can edit the text without resending the schedule or history.
@@ -139,6 +187,8 @@ def validate_progress(record, old):
     at_limit = now_ms() + 300000
     additions = []
     for event in history[len(past) :]:
+        if old.get("reviewPolicy") and event.get("cycle") != old["reviewPolicy"]["cycle"]:
+            raise ApiError(409, 40902, "复习轮次已变化，请同步新周期")
         at = event.get("at")
         if (
             type(at) is not int
