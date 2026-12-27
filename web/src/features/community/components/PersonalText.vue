@@ -41,7 +41,9 @@
           :value="page.text"
           @select="select"
         />
-        <p class="hint">选择原文后可添加书签或批注。标注仅保留在创建它的版本。</p>
+        <p class="hint">
+          选择原文后可添加书签或批注。换版会保留原标注。选文在新版中唯一时，可确认复制书签或批注。
+        </p>
         <input v-model="note" maxlength="1000" placeholder="输入批注" />
         <div class="actions">
           <button :disabled="busy || !range" @click="mark('bookmark')">添加书签</button>
@@ -68,6 +70,13 @@
               {{ m.quote }}
             </button>
             {{ m.note }}
+            <button
+              v-if="page.version < page.latest && m.kind !== 'link'"
+              :disabled="busy"
+              @click="copyMark(m)"
+            >
+              复制到最新版
+            </button>
             <button :disabled="busy" @click="erase(m)">移除标注</button>
           </li>
         </ul>
@@ -92,14 +101,17 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onBeforeUnmount, watch } from 'vue'
+import { activeAccountId, localAccountScope } from '../../../platform/db'
+import { useAuthStore } from '../../account/stores/auth'
 import { http } from '../../../platform/http/client'
 import { askConfirm } from '../../../shared/composables/useConfirm'
 const targets = ref(null),
   target = ref('')
 function loadTargets() {
-  return run(async () => {
-    targets.value = await http.get(api + '/targets')
+  return run(async (same) => {
+    const result = await http.get(api + '/targets')
+    if (same()) targets.value = result
   })
 }
 const api = '/v3/passages'
@@ -114,20 +126,47 @@ const page = ref(null),
 const note = ref(''),
   title = ref(''),
   content = ref('')
+const auth = useAuthStore()
+let active = true
+onBeforeUnmount(() => {
+  active = false
+})
+watch(
+  () => auth.user?.id,
+  () => {
+    clear()
+    opened.value = false
+    items.value = []
+    error.value = ''
+  },
+  { flush: 'sync' },
+)
+function currentAccount() {
+  const captured = localAccountScope(),
+    uid = activeAccountId()
+  return () => active && !!uid && uid === auth.user?.id && captured.isCurrent()
+}
 async function run(fn) {
   if (busy.value) return
+  const same = currentAccount()
+  if (!same()) {
+    error.value = '请先登录并等待账号切换完成'
+    return
+  }
   busy.value = true
   error.value = ''
   try {
-    await fn()
+    await fn(same)
   } catch (e) {
-    error.value = e.message || '未收到确认，请重新打开核对。'
+    if (same()) error.value = e.message || '未收到确认，请重新打开核对。'
   } finally {
     busy.value = false
   }
 }
 const refresh = async () => {
-  items.value = await http.get(api)
+  const same = currentAccount()
+  const entries = await http.get(api)
+  if (same()) items.value = entries
 }
 function toggle() {
   opened.value = !opened.value
@@ -142,7 +181,9 @@ function clear() {
   editing.value = false
 }
 async function reload(key, version) {
+  const same = currentAccount()
   const result = await http.get(api + '/' + key + '/' + version)
+  if (!same()) return
   clear()
   page.value = result
 }
@@ -158,12 +199,14 @@ function edit() {
   editing.value = true
 }
 function save() {
-  return run(async () => {
+  return run(async (same) => {
     const d = { title: title.value, text: content.value }
     const result = page.value
       ? await http.post(api + '/' + page.value.key, { ...d, expected: page.value.version })
       : await http.post(api, d)
+    if (!same()) return
     await refresh()
+    if (!same()) return
     await reload(result.key, result.version)
   })
 }
@@ -182,24 +225,60 @@ function locate(m) {
 }
 const base = () => api + '/' + page.value.key + '/' + page.value.version + '/marks'
 function mark(kind) {
-  return run(async () => {
+  return run(async (same) => {
     await http.post(base(), {
       ...range.value,
       kind,
       target: kind === 'link' ? target.value : null,
       note: kind === 'note' ? note.value : '',
     })
+    if (!same()) return
     await reload(page.value.key, page.value.version)
   })
 }
+function copyMark(m) {
+  return run(async (same) => {
+    const { key, latest } = page.value
+    const target = await http.get(api + '/' + key + '/' + latest)
+    if (!same()) return
+    if (target.latest !== latest) throw new Error('已有新版本，请重新查看。')
+    const index = target.text.indexOf(m.quote)
+    if (index < 0 || index !== target.text.lastIndexOf(m.quote))
+      throw new Error('新版中找不到唯一匹配，请在新版手动选取。')
+    const start = Array.from(target.text.slice(0, index)).length
+    const text = Array.from(target.text)
+    const end = start + Array.from(m.quote).length
+    const excerpt =
+      text.slice(Math.max(0, start - 12), start).join('') +
+      '【' +
+      m.quote +
+      '】' +
+      text.slice(end, end + 12).join('')
+    if (
+      !(await askConfirm(
+        '复制到第 ' + latest + ' 版第 ' + (start + 1) + ' 字起的位置？原标注会保留。\n' + excerpt,
+        { confirmLabel: '确认复制' },
+      )) ||
+      !same()
+    )
+      return
+    await http.post(base() + '/' + m.id + '/copy', {
+      target_version: latest,
+      start,
+      confirmed: true,
+    })
+    if (same()) await reload(key, latest)
+  })
+}
 function erase(m) {
-  return run(async () => {
+  return run(async (same) => {
     await http.del(base() + '/' + m.id)
+    if (!same()) return
     await reload(page.value.key, page.value.version)
   })
 }
 function remove() {
-  return run(async () => {
+  return run(async (same) => {
     if (
       !(await askConfirm('永久删除这份私人文本的所有版本和标注？', {
         danger: true,
@@ -207,7 +286,9 @@ function remove() {
       }))
     )
       return
+    if (!same()) return
     await http.del(api + '/' + page.value.key + '?expected=' + page.value.version)
+    if (!same()) return
     clear()
     await refresh()
   })

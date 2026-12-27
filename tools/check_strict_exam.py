@@ -101,6 +101,13 @@ def main():
         expect(phone.get_by_role("button", name="采用本地稿")).to_have_count(0)
         phone.get_by_role("button", name="清除本地稿").click()
         expect(phone.locator(".strict-exam pre")).to_have_count(0)
+        phone.get_by_role("button", name="回看封卷记录").click()
+        history = phone.get_by_role("region", name="封卷记录")
+        history.get_by_role("button").click()
+        expect(history.locator("pre")).to_have_text("一 A，二 C")
+        expect(history).to_contain_text("只读")
+        phone.get_by_role("button", name="收起封卷记录").click()
+        expect(history).to_have_count(0)
         assert len(lost) == 1 and len(saves) == 5
         browser.close()
         print(

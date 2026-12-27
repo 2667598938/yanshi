@@ -88,3 +88,40 @@ def test_cloze_blanks_and_legacy_versions(client):
     assert client.put(old, headers=me, json={**legacy, "front": "中国首都"}).is_success
     assert client.get(old + "/versions/1", headers=me).json()["data"]["front"] == "首都"
     assert client.get(old + "/versions/2", headers=me).json()["data"]["front"] == "中国首都"
+
+
+def test_copy_verified_mark_to_latest_only(client):
+    me, other, _ = pair(client)
+    api = ROOT + "/passages"
+    body = {"title": "笔记", "text": SOURCE}
+    key = client.post(api, headers=me, json=body).json()["data"]["key"]
+    url = api + "/" + key
+    marks = url + "/1/marks"
+    note = dict(start=1, end=5, quote="极限存在", note="查验", kind="note")
+    mid = client.post(marks, headers=me, json=note).json()["data"]["id"]
+    ambiguous = client.post(marks, headers=me, json={**note, "quote": "极限", "end": 3}).json()[
+        "data"
+    ]["id"]
+    assert client.post(
+        url, headers=me, json={**body, "expected": 1, "text": "前言" + SOURCE}
+    ).is_success
+    data = dict(target_version=2, start=3, confirmed=True)
+    path = marks + "/" + mid + "/copy"
+    assert client.post(path, headers=other, json=data).status_code == 404
+    for patch in ({"confirmed": False}, {"start": 4}, {"target_version": 1}):
+        assert client.post(path, headers=me, json={**data, **patch}).status_code == 409
+    assert client.post(marks + "/" + ambiguous + "/copy", headers=me, json=data).status_code == 409
+    r = client.post(path, headers=me, json=data)
+    assert r.is_success
+    assert client.post(path, headers=me, json=data).json() == r.json()
+    assert client.get(url + "/2", headers=me).json()["data"]["marks"] == [
+        {**note, "id": r.json()["data"]["id"], "start": 3, "end": 7, "target": None}
+    ]
+    assert len(client.get(url + "/1", headers=me).json()["data"]["marks"]) == 2
+    assert client.post(url, headers=me, json={**body, "expected": 2}).is_success
+    assert client.post(path, headers=me, json=data).status_code == 409
+    assert client.delete(marks + "/" + mid, headers=me).is_success
+    assert (
+        client.post(path, headers=me, json={**data, "target_version": 3, "start": 1}).status_code
+        == 404
+    )

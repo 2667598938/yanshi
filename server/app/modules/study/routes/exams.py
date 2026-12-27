@@ -35,3 +35,23 @@ def change(
 ):
     with account_write(db, user.id):
         return ok(exam.change(db, user.id, request.state.session_id, attempt_id, body))
+
+
+@router.get("/history")
+def history(response: Response, user=Depends(get_current_user), db=Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    with account_write(db, user.id):
+        return ok(exam.history(db, user.id))
+
+
+@router.get("/history/{attempt_id}")
+def sealed(
+    attempt_id: str,
+    request: Request,
+    response: Response,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    response.headers["Cache-Control"] = "no-store"
+    with account_write(db, user.id):
+        return ok(exam.sealed(db, user.id, request.state.session_id, attempt_id))

@@ -40,6 +40,7 @@ def test_mixed_due_queue_is_scoped_current_and_stable(client, monkeypatch):
     def read(params):
         res = client.get(QUEUE, headers=h, params=params)
         assert res.is_success and "私人解析" not in res.text and "甲" not in res.text
+        assert res.headers.get("cache-control") == "no-store"
         return res.json()["data"]
 
     first_page = read({"limit": 1})

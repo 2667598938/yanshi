@@ -92,3 +92,41 @@ def test_strict_session_transfer_and_concurrent_submit(client):
     sealed = client.post(path, headers=second, json=winner).json()["data"]
     assert sealed["state"] == "submitted" and sealed["revision"] == 3
     assert sealed["answer"] == winner["answer"] and sealed["sealed_at"] <= sealed["deadline"]
+
+
+def test_sealed_history_cannot_bypass_current_attempt(client, monkeypatch):
+    from app.modules.study.services import exam
+
+    me, other, _ = pair(client)
+    now = exam.utcnow()
+    monkeypatch.setattr(exam, "utcnow", lambda: now)
+    first = START["attempt_id"]
+    submit = {**CMD, "action": "submit"}
+    assert client.post(API, headers=me, json=START).is_success
+    assert client.post(API + "/" + first, headers=me, json=submit).is_success
+    now -= timedelta(seconds=30)
+    second = {**START, "attempt_id": first + "_2"}
+    assert client.post(API, headers=me, json=second).is_success
+    assert (
+        client.get(API + "/latest", headers=me).json()["data"]["attempt_id"] == second["attempt_id"]
+    )
+    assert (
+        client.post(API, headers=me, json={**START, "attempt_id": first + "_3"}).status_code == 409
+    )
+    path = API + "/history"
+    for url in (path, path + "/" + first):
+        assert client.get(url, headers=me).status_code == 409
+    assert client.post(API, headers=me, json=START).status_code == 409
+    assert client.post(API + "/" + first, headers=me, json=submit).status_code == 409
+    now += timedelta(hours=3)
+    history = client.get(path, headers=me)
+    assert history.headers["cache-control"] == "no-store"
+    entries = history.json()["data"]
+    assert [x["state"] for x in entries] == ["expired", "submitted"]
+    assert all("answer" not in x and "writer" not in x for x in entries)
+    detail = client.get(path + "/" + first, headers=me)
+    assert detail.headers["cache-control"] == "no-store"
+    assert detail.json()["data"]["answer"] == CMD["answer"]
+    assert not detail.json()["data"]["writable"]
+    assert client.get(path, headers=other).json()["data"] == []
+    assert client.get(path + "/" + first, headers=other).status_code == 404

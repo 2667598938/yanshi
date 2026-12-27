@@ -36,7 +36,11 @@ def latest(db, uid):
     return db.scalar(
         select(StrictExam)
         .where(StrictExam.user_id == uid)
-        .order_by(StrictExam.started_at.desc())
+        .order_by(
+            StrictExam.sealed_at.is_(None).desc(),
+            StrictExam.started_at.desc(),
+            StrictExam.attempt_id.desc(),
+        )
         .limit(1)
         .execution_options(populate_existing=True)
     )
@@ -52,7 +56,7 @@ def reject_during_exam(db, uid):
         )
         .limit(1)
     ):
-        raise ApiError(409, 40948, "严格模考尚未交卷，暂不能启动其他计时或新 AI 请求")
+        raise ApiError(409, 40948, "严格模考尚未交卷，暂不能回看封卷、启动其他计时或新 AI 请求")
 
 
 def expire(row, now):
@@ -70,6 +74,9 @@ def view(db, row, sid):
         return None
     now = utcnow()
     expire(row, now)
+    if row.sealed_at:
+        # 旧开场和交卷命令的回执也不能绕过下一场的回看限制。
+        reject_during_exam(db, row.user_id)
     state = (
         "open" if not row.sealed_at else "expired" if row.sealed_at == row.deadline else "submitted"
     )
@@ -159,4 +166,42 @@ def change(db, uid, sid, key, body):
     row.revision += 1
     receipts[body.command_id] = fingerprint
     row.receipts = json.dumps(receipts)
+    return view(db, row, sid)
+
+
+def history(db, uid):
+    now = utcnow()
+    last = latest(db, uid)
+    expire(last, now)
+    db.flush()
+    reject_during_exam(db, uid)
+    table = StrictExam
+    records = db.execute(
+        select(table.attempt_id, table.year, table.subject, table.deadline, table.sealed_at)
+        .where(table.user_id == uid, table.sealed_at.is_not(None))
+        .order_by(table.sealed_at.desc(), table.attempt_id.desc())
+        .limit(20)
+    )
+    result = [
+        dict(
+            attempt_id=key,
+            year=year,
+            subject=subject,
+            sealed_at=ms(sealed),
+            state="expired" if sealed == deadline else "submitted",
+        )
+        for key, year, subject, deadline, sealed in records
+    ]
+    db.commit()
+    return result
+
+
+def sealed(db, uid, sid, key):
+    reject_during_exam(db, uid)
+    row = db.get(StrictExam, (uid, key))
+    if not row:
+        raise ApiError(404, 40401, "未找到本人场次")
+    expire(row, utcnow())
+    if not row.sealed_at:
+        raise ApiError(409, 40902, "场次尚未封卷")
     return view(db, row, sid)

@@ -1,7 +1,7 @@
 import json
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import delete, select
 
@@ -284,6 +284,7 @@ def _due_mistakes(db, user_id, now):
 
 @router.get("/reviews/due")
 def due_reviews(
+    response: Response,
     limit: int = Query(30, ge=1, le=100),
     after: str | None = Query(None, max_length=4096),
     user=Depends(get_current_user),
@@ -291,6 +292,7 @@ def due_reviews(
 ):
     from app.modules.study.services.due_queue import page
 
+    response.headers["Cache-Control"] = "no-store"
     now = repetition.now_ms()
     return ok(page(db, user.id, now, _due_mistakes(db, user.id, now), limit, after))
 

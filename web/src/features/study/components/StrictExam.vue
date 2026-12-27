@@ -76,6 +76,35 @@
         </button>
       </template>
       <template v-if="!open">
+        <button
+          class="btn btn-outline"
+          :disabled="!!busy || uncertain"
+          @click="archive ? clearArchive() : review()"
+        >
+          {{ archive ? '收起封卷记录' : '回看封卷记录' }}
+        </button>
+        <section v-if="archive" aria-label="封卷记录">
+          <p class="hint">
+            {{ archive.length ? '最近 20 场，仅供核对答题稿，不计分。' : '暂无封卷记录。' }}
+          </p>
+          <div class="exam-row">
+            <button
+              v-for="entry in archive"
+              :key="entry.attempt_id"
+              :disabled="!!busy"
+              class="btn btn-outline"
+              @click="review(entry.attempt_id)"
+            >
+              {{ entry.year }} {{ entry.subject }} ·
+              {{ new Date(entry.sealed_at).toLocaleString() }} ·
+              {{ entry.state === 'expired' ? '到期封卷' : '已交卷' }}
+            </button>
+          </div>
+          <article v-if="reviewed">
+            <strong>{{ reviewed.subject }} · 第 {{ reviewed.revision }} 版 · 只读</strong>
+            <pre>{{ reviewed.answer || '未提交文字' }}</pre>
+          </article>
+        </section>
         <p class="hint">
           使用上方年份和科目。开始后锁定截止时间，暂时停用本账号的新 AI
           生成和其他计时。只封存已确认的答题稿，断线后请先回查。
@@ -134,7 +163,33 @@ let interval,
   local,
   live = true,
   writes = Promise.resolve()
+const archive = ref(null),
+  reviewed = ref(null)
+function clearArchive() {
+  archive.value = reviewed.value = null
+}
+async function review(id) {
+  const captured = scope
+  if (!current(captured) || busy.value || open.value || uncertain.value) return
+  busy.value = 'history'
+  reviewed.value = null
+  error.value = ''
+  try {
+    const result = await http.get(api + '/history' + (id ? '/' + encodeURIComponent(id) : ''))
+    if (!current(captured) || open.value) return
+    if (id) reviewed.value = result
+    else archive.value = result
+  } catch (e) {
+    if (current(captured)) {
+      clearArchive()
+      error.value = e.message || '无法读取封卷记录，请先回查场次。'
+    }
+  } finally {
+    if (current(captured)) busy.value = ''
+  }
+}
 function reset() {
+  clearArchive()
   clearTimeout(idle)
   clearInterval(interval)
   scope = store = local = null
@@ -250,6 +305,7 @@ async function request(kind, run) {
   const captured = scope
   if (!current(captured) || busy.value) return
   clearTimeout(idle)
+  clearArchive()
   const sent = local
   busy.value = kind
   error.value = ''

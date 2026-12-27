@@ -126,3 +126,26 @@ it('回查失败不重发答卷，确认前不再次提交', async () => {
   expect(http.post).toHaveBeenCalledTimes(1)
   expect(view.get('textarea').element.value).toBe('未确认')
 })
+it('迟到的封卷详情不允许覆盖新账号或替代当前答题稿', async () => {
+  http.get.mockResolvedValueOnce({ ...current, state: 'submitted', writable: false })
+  await show()
+  http.get.mockResolvedValueOnce([
+    { attempt_id: 'old', subject: '上次', sealed_at: 100, year: 2025, state: 'submitted' },
+  ])
+  await button('回看封卷记录').trigger('click')
+  await flushPromises()
+  let reply
+  http.get.mockImplementationOnce(
+    () =>
+      new Promise((r) => {
+        reply = r
+      }),
+  )
+  await view.get('section[aria-label="封卷记录"] button').trigger('click')
+  auth.user = { id: 72 }
+  await activateAccount(72)
+  reply({ answer: '旧答卷' })
+  await flushPromises()
+  expect(view.text()).not.toContain('旧答卷')
+  expect(view.find('textarea').exists()).toBe(false)
+})

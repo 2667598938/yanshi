@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { useAuthStore } from '../src/features/account/stores/auth'
 import { mount, flushPromises } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { http } from '../src/platform/http/client'
@@ -56,5 +57,19 @@ it('请求在换号后到达时不得显示前一账号题目', async () => {
   resolve({ items: [second], next: null, total: 1 })
   await flushPromises()
   expect(view.text()).not.toContain('同号错题')
+  view.unmount()
+})
+it('已经显示的题目在换号时立即收起', async () => {
+  current.value = true
+  const auth = useAuthStore()
+  auth.user = { id: 34 }
+  http.get.mockResolvedValueOnce({ items: [first], total: 1 })
+  const view = mount(DueQueue)
+  await view.get('button').trigger('click')
+  await flushPromises()
+  expect(view.text()).toContain('甲___')
+  auth.user = { id: 35 }
+  await flushPromises()
+  expect(view.text()).not.toContain('甲___')
   view.unmount()
 })

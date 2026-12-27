@@ -212,3 +212,61 @@ def remove_mark(
         db.delete(row)
         db.commit()
         return ok()
+
+
+class CopyMark(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    target_version: int = Field(ge=1)
+    start: int = Field(ge=0)
+    confirmed: bool
+
+
+@router.post("/{key}/{version}/marks/{mid}/copy")
+def copy_mark(
+    key: str,
+    version: int,
+    mid: str,
+    body: CopyMark,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    with account_write(db, user.id):
+        uid = user.id
+        target = body.target_version
+        check(db, uid, key, target)
+        source = db.get(PassageMark, (uid, mid))
+        if not source or source.key != key or source.version != version:
+            raise ApiError(404, 40401, "标注不存在")
+        mark = Mark.model_validate_json(source.payload)
+        original = get(db, uid, key, version).content
+        text = get(db, uid, key, target).content
+        if (
+            not body.confirmed
+            or version >= target
+            or mark.kind == "link"
+            or mark.target
+            or original[mark.start : mark.end] != mark.quote
+            or text.find(mark.quote) != body.start
+            or text.rfind(mark.quote) != body.start
+        ):
+            raise ApiError(409, 40902, "请在新版核对唯一选区后确认复制，关联需重新选择")
+        mark.start = body.start
+        mark.end = body.start + len(mark.quote)
+        payload = mark.model_dump_json()
+        existing = db.scalar(
+            select(PassageMark.id)
+            .where(
+                PassageMark.user_id == uid,
+                PassageMark.key == key,
+                PassageMark.version == target,
+                PassageMark.payload == payload,
+            )
+            .order_by(PassageMark.id)
+            .limit(1)
+        )
+        if existing:
+            return ok(dict(id=existing))
+        new_id = uuid4().hex
+        db.add(PassageMark(user_id=uid, id=new_id, key=key, version=target, payload=payload))
+        db.commit()
+        return ok(dict(id=new_id))

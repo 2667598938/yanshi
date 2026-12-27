@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { http } from '../../../platform/http/client'
 import { localAccountScope } from '../../../platform/db'
 import { syncNow, waitForSync } from '../../../platform/sync/engine'
+import { useAuthStore } from '../../account/stores/auth'
 import CardPractice from './CardPractice.vue'
 
 const props = defineProps({ reviewing: Boolean })
@@ -11,6 +12,16 @@ const page = ref(null)
 const active = ref(null)
 const error = ref('')
 const busy = ref(false)
+const auth = useAuthStore()
+watch(
+  () => auth.user?.id,
+  () => {
+    account = null
+    active.value = null
+    collapse()
+  },
+  { flush: 'sync' },
+)
 let account
 let live = true
 const valid = () => live && account?.isCurrent()
@@ -95,13 +106,7 @@ const beijing = new Intl.DateTimeFormat('zh-CN', {
         <button type="button" class="btn btn-ghost" :disabled="busy" @click="load()">
           {{ busy ? '正在核对…' : page ? '刷新到期列表' : '一起复习错题和背诵卡' }}
         </button>
-        <button
-          v-if="page"
-          class="btn btn-ghost"
-          type="button"
-          :disabled="busy"
-          @click="collapse"
-        >
+        <button v-if="page" class="btn btn-ghost" type="button" :disabled="busy" @click="collapse">
           收起
         </button>
       </div>

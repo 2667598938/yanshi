@@ -416,3 +416,15 @@ def test_mixed_due_queue(postgres_client, monkeypatch):
     from app.tests.test_due_queue import test_mixed_due_queue_is_scoped_current_and_stable
 
     test_mixed_due_queue_is_scoped_current_and_stable(postgres_client, monkeypatch)
+
+
+def test_sealed_history(postgres_client, monkeypatch):
+    from app.tests.test_strict_exam import test_sealed_history_cannot_bypass_current_attempt
+
+    test_sealed_history_cannot_bypass_current_attempt(postgres_client, monkeypatch)
+
+
+def test_copy_mark(postgres_client):
+    from app.tests.test_study_sources import test_copy_verified_mark_to_latest_only
+
+    test_copy_verified_mark_to_latest_only(postgres_client)
