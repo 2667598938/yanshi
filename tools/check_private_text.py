@@ -43,7 +43,7 @@ def main():
         def click(label):
             p.get_by_role("button", name=label, exact=True).click()
 
-        from app.tests.test_sync import task, op_id
+        from app.tests.test_sync import op_id, task
 
         assert ctx.request.post(
             "/api/v1/sync/commands",

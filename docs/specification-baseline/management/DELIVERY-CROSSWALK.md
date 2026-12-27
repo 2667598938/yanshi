@@ -24,8 +24,10 @@
 
 ## 换工作区后重建
 
-在当前 PR 分支根目录运行 `python3 tools/handoff.py` 校验来源，或加 `--out ../handoff-新目录名` 输出接续摘要及九张 UTF-8 TSV。用 `python3 -m unittest discover -s tools -p test_handoff.py` 复验。仅用 Python 标准库，已有目录拒绝覆盖。工作簿、原始日志、制品和导出结果留在仓库外。
+在当前 PR 分支根目录运行 `python3 tools/handoff.py` 校验来源，或加 `--out ../handoff-新目录名` 输出接续摘要及十张 UTF-8 TSV。用 `python3 -m unittest discover -s tools -p test_handoff.py` 复验。仅用 Python 标准库，已有目录拒绝覆盖。工作簿、原始日志、制品和导出结果留在仓库外。
 
 - [估算输入](../../development/progress.json)沿用负责人汇总。折算点数除以总点数，百分比保留一位，剩余点数用总点数减折算点数，与模块剩余合计互校。模块百分比已舍入，不反算点数。原始逐项评分缺失，不按候选状态分配四档编号。
 - 交付矩阵按唯一编号连接决策、F5 原子 TSV 和专题原表。历史验收由 [原操作](../../qa/acceptance-checklist.md)、[分组结论](../../development/backend-readiness.md)和[测试定位](../../development/release-evidence.tsv)连接，按竖线拆分，重复引用保留。历史状态与本轮自测、独审分开。
 - [作业索引](../../development/ci-evidence.tsv)按作业 ID 登记已回读候选、实际检出、结果及可用的制品编号和摘要。每次接任先从 PR 头按完整 SHA 查工作流和作业，核对检出日志，补录上次终态。最新提交自身的 CI 在 PR 正文回读，不能由父提交推定。摘要不保证 GitHub 过期后仍可下载制品。
+
+- [专项用例](../../development/junit-index.tsv)按 JUnit 模块及测试名去重，保留实际通过的制品编号。对照作业索引中的 SHA256，检查归档、错误、失败与跳过后再追加通过记录。仅记录合成用例标识，不收集日志、请求参数和主机名。

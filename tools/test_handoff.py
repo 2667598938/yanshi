@@ -28,3 +28,38 @@ class HandoffTest(unittest.TestCase):
                 handoff.collect(bad)
         with self.assertRaises(ValueError):
             handoff.index([{"id": "same"}] * 2, "id")
+
+    def test_handoff_includes_current_owner_decisions_and_gates(self):
+        report = handoff.summary(handoff.collect())
+        self.assertIn("AUTH-OWNER-PR244-FULL", report)
+        self.assertIn("refactor/yanshi-modules-20261226", report)
+        self.assertIn("A25", report)
+        self.assertIn("独立审查", report)
+        self.assertIn("历史履约", report)
+        for group in handoff.collect()["验收分组"]:
+            if group["历史结论"] == "外部阻塞":
+                self.assertIn(group["组"], report)
+
+    def test_bad_evidence(self):
+        entry = handoff.read(handoff.DEV / "ci-evidence.tsv")[-1]
+        for field, value in [
+            ("作业", "invalid"),
+            ("SHA256", "123"),
+            ("结论", "unknown"),
+        ]:
+            with self.assertRaises(ValueError):
+                handoff.validate_job({**entry, field: value})
+
+    def test_junit_names_match_artifact_ids(self):
+        data = handoff.collect()
+        artifacts = {j["制品"] for j in data["验收证据"] if j["制品"] != "-"}
+        names = data["专项用例"]
+        self.assertEqual(
+            {a for r in names for a in r["通过制品"].split("|")}, artifacts
+        )
+        self.assertTrue(
+            any(
+                r["测试名"] == "test_postgres_reserves_only_one_remaining_daily_request"
+                for r in names
+            )
+        )

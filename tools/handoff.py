@@ -44,12 +44,45 @@ def table(path):
     return result
 
 
+def validate_job(job):
+    for key in ("候选", "检出"):
+        if not re.fullmatch("[0-9a-f]{40}", job[key]):
+            raise ValueError(f"提交格式有误 {key}")
+    for key in ("运行", "作业"):
+        if not re.fullmatch("[1-9][0-9]*", job[key]):
+            raise ValueError(f"作业定位有误 {key}")
+    if job["结论"] not in {"success", "failure", "cancelled", "skipped", "timed_out"}:
+        raise ValueError("只登记实测终态")
+    if (job["制品"], job["SHA256"]) != ("-", "-") and not (
+        re.fullmatch("[1-9][0-9]*", job["制品"])
+        and re.fullmatch("[0-9a-f]{64}", job["SHA256"])
+    ):
+        raise ValueError("制品应同时登记编号和摘要")
+
+
 def collect(base=None):
     base = baseline() if base is None else base
     matrix = index(read(MGMT / "DELIVERY-CROSSWALK.tsv"), "requirement_id")
     atoms = index(read(SPEC / "contracts/f5-atomic-acceptance-matrix.tsv"), "id")
     cases = index(read(DEV / "release-evidence.tsv"), "验收编号")
     jobs = index(read(DEV / "ci-evidence.tsv"), "作业")
+    suites = read(DEV / "junit-index.tsv")
+    observed = Counter()
+    seen = set()
+    for case in suites:
+        key = case["模块"], case["测试名"]
+        artifacts = case["通过制品"].split("|")
+        if key in seen or not all(key) or len(artifacts) != len(set(artifacts)):
+            raise ValueError("专项用例重复或缺失")
+        seen.add(key)
+        observed.update(artifacts)
+    expected = {j["制品"] for j in jobs.values() if j["制品"] != "-"}
+    if observed.keys() != expected:
+        raise ValueError("专项用例与制品编号不一致")
+    for j in jobs.values():
+        count = re.search(r"(\d+) passed", j["证据"])
+        if j["制品"] != "-" and count and observed[j["制品"]] != int(count[1]):
+            raise ValueError("专项通过数与用例清单不一致")
     modules = base["模块"]
     counts = Counter(item.split("-")[0] for item in atoms)
     remaining = base["总点数"] - base["折算点数"]
@@ -119,8 +152,7 @@ def collect(base=None):
                 raise ValueError(key)
             refs.append({"验收编号": key, "组": group, "测试位置": test.strip()})
     for job in jobs.values():
-        if not all(re.fullmatch("[0-9a-f]{40}", job[k]) for k in ("候选", "检出")):
-            raise ValueError(job["作业"])
+        validate_job(job)
         job["链接"] = (
             f"https://github.com/2667598938/yanshi/actions/runs/{job['运行']}/job/{job['作业']}"
         )
@@ -146,20 +178,34 @@ def collect(base=None):
         "验收分组": list(groups.values()),
         "测试定位": refs,
         "验收证据": list(jobs.values()),
+        "专项用例": suites,
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, help="新建报告目录，禁止覆盖历史输出")
-    dest = parser.parse_args().out
-    data = collect()
+def summary(data):
     base = baseline()
     writer = json.loads((MGMT / "FOUR-CODEX-QUEUE.json").read_text(encoding="utf-8"))[
         "single_writer"
     ]
+    checkpoint = json.loads(
+        (MGMT / f"HANDOFF-REGISTER-{writer['task_id']}.json").read_text(
+            encoding="utf-8"
+        )
+    )["current_checkpoint"]["references"][0]
+    if (
+        checkpoint["branch"] != writer["target_branch"]
+        or checkpoint["next_action"] != writer["next_action"]
+    ):
+        raise ValueError("串行队列与当前交接不一致")
+    jobs = data["验收证据"]
+    latest = jobs[-1]["候选"]
+    batch = [j for j in jobs if j["候选"] == latest]
     report = [
         "# 研时研发交接",
+        "",
+        f"[PR #{checkpoint['pr']}](https://github.com/2667598938/yanshi/pull/{checkpoint['pr']}) · `{checkpoint['branch']}` · {checkpoint['authorization_id']}",
+        "",
+        f"实施候选 `{checkpoint['candidate_sha']}`。最新远端和审查状态以 PR 实时回读为准。",
         "",
         writer["current_action"],
         "",
@@ -171,10 +217,39 @@ def main():
         "",
         *[f"- {k} {len(v)}" for k, v in data.items() if isinstance(v, list)],
     ]
-    print("\n".join(report))
+    report += [
+        "",
+        "## 最近登记的作业",
+        "",
+        f"已入库的上一批候选 `{latest}`。最新头须按完整 SHA 核对，不能沿用上一批结论。",
+        "",
+        *[f"- [{j['名称']}]({j['链接']}) · {j['结论']} · {j['证据']}" for j in batch],
+        "",
+        "## 负责人协调",
+        "",
+        *[f"- **{k}**　{v}" for k, v in base["负责人协调"].items()],
+        "",
+        "## 外部阻塞及待审组的历史结论",
+        "",
+        *[
+            f"- {g['组']} · {g['范围']} · {g['下一步']}"
+            for g in data["验收分组"]
+            if g["历史结论"] in {"外部阻塞", "待独立审查"}
+        ],
+    ]
+    return "\n".join(report)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, help="新建报告目录，禁止覆盖历史输出")
+    dest = parser.parse_args().out
+    data = collect()
+    report = summary(data)
+    print(report)
     if dest:
         dest.mkdir(parents=True, exist_ok=False)
-        (dest / "接续.md").write_text("\n".join(report) + "\n", encoding="utf-8")
+        (dest / "接续.md").write_text(report + "\n", encoding="utf-8")
         for key, rows in data.items():
             if isinstance(rows, list):
                 with (dest / (key + ".tsv")).open(

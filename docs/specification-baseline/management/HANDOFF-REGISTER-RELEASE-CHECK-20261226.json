@@ -16,9 +16,9 @@
         "authorization_id": "AUTH-OWNER-PR244-FULL",
         "code_base_ref": "4fbed552df086b4652442a9057bb7e6bd539ef80",
         "scope": "单执行者全项目增量研发，web/ 已解冻。允许前后端、迁移、联调、测试和发布准备。不得合并、部署或操作真实渠道。",
-        "next_action": "先核对 #244 精确头及七个作业。继续核历史身份和旧权益缺失凭据、跨账号附件与最后快照后删除、长期未决退款。接续 EXM-D02、MAT-D02、CLZ-D01，补滚动系列、模板发布和复习策略管理。真实渠道与独立审查分列。",
+        "next_action": "先核对 #244 精确头的四流七作业和审查状态。P0 继续核查旧权益差异、历史身份、跨进程轮换、撤销投递及最后快照后的删除。接续严格考试自动保存和离线候选、PDF 定位、多空逐项练习与复用复习调度，补滚动系列、模板发布和策略管理。外部实测分列。",
         "audit_status": "pending",
-        "candidate_sha": "b62250a3b7b912bf29ab561c250d6660ece95ba1",
+        "candidate_sha": "573f1f3b2eafad4c1f0be662954f720fd123c665",
         "evidence": "docs/development/backend-readiness.md",
         "implementation_refs": [
           "f5ca520101f20c7313816157abfd384b8d87eb24",
@@ -52,9 +52,11 @@
           "d0288a2ce8d19b941bdb007db5cefcec37107964",
           "058b84ec0272e607995aecd3f607629475ec0884",
           "20340eb0da699d00bbc63bc4da18ebcc540ff13c",
-          "b62250a3b7b912bf29ab561c250d6660ece95ba1"
+          "b62250a3b7b912bf29ab561c250d6660ece95ba1",
+          "934584e1c3cfe5bb966fbec526c00737f9e2be0b",
+          "573f1f3b2eafad4c1f0be662954f720fd123c665"
         ],
-        "previous_candidate": "6ab181b6ee102e34b03133c25e76fa5f35145d5b"
+        "previous_candidate": "3047e3ea024660837048a59cd6878bfca82528d4"
       },
       {
         "task_id": "RELEASE-CHECK-20261226",
