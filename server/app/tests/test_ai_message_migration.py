@@ -104,3 +104,54 @@ def test_upgrade_retains_message_ids_and_receipts(tmp_path, monkeypatch, legacy)
         restored.dispose()
     with pytest.raises(RuntimeError, match="AI task receipts"):
         command.downgrade(config, "ea2c9bd047d1")
+
+
+def test_branch_restore_preserves_references_and_blocks_lossy_downgrade(tmp_path, monkeypatch):
+    from app.models.ai import AIConversationBranch, AIInheritedMessage
+    from app.modules.ai.services.ai_history import conversation_messages
+
+    server = Path(__file__).resolve().parents[2]
+    url = "sqlite:///" + (tmp_path / "branches.sqlite").as_posix()
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(server / "alembic.ini"))
+    config.set_main_option("script_location", str(server / "alembic"))
+    command.upgrade(config, "51db6b2c73a8")
+    command.downgrade(config, "ab56cf0a8d23")
+    command.upgrade(config, "head")
+    engine, sessions = make_database(url)
+    with sessions.begin() as db:
+        db.add(User(id=1, email="fixture@test.invalid", password_hash="unused", nickname="验收"))
+        db.flush()
+        db.add_all([AIConversation(id=i, user_id=1) for i in (1, 2)])
+        db.flush()
+        db.add(AIMessage(id=7, conversation_id=1, role="assistant", content="来源"))
+        db.add(AIMessage(id=8, conversation_id=2, role="user", content="独立草稿"))
+        db.flush()
+        db.add(AIConversationBranch(
+            conversation_id=2, parent_id=1, message_id=7,
+            request_id="00000000-0000-4000-8000-000000000001",
+        ))
+        db.add(AIInheritedMessage(conversation_id=2, message_id=7))
+    engine.dispose()
+    with pytest.raises(RuntimeError, match="已有对话分支"):
+        command.downgrade(config, "ab56cf0a8d23")
+    command.check(config)
+    settings = Settings(_env_file=None, database_url=url, image_directory=tmp_path / "uploads")
+    archive = create_backup(settings, tmp_path / "backups")
+    target = tmp_path / "restored"
+    verify_and_restore(archive, target)
+    restored, sessions = make_database("sqlite:///" + (target / "database.sqlite").as_posix())
+    try:
+        with sessions.begin() as db:
+            query = conversation_messages(2).order_by(AIMessage.id)
+            assert [m.id for m in db.scalars(query)] == [7, 8]
+            # Follow the delete route: messages are removed before the conversation.
+            db.delete(db.get(AIMessage, 7))
+            db.flush()
+            db.delete(db.get(AIConversation, 1))
+        with sessions() as db:
+            assert [m.id for m in db.scalars(query)] == [8]
+            assert db.get(AIConversationBranch, 2).parent_id is None
+            assert db.execute(text("PRAGMA foreign_key_check")).all() == []
+    finally:
+        restored.dispose()
