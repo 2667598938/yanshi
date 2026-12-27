@@ -266,7 +266,7 @@ def test_admin_cannot_delete_learning_or_modify_preferences(client, friend):
     assert (
         client.put(
             f"/api/v1/admin/members/{uid}",
-            headers=ah,
+            headers=ah | {"Idempotency-Key": "workflow-renew-12345"},
             json={"vip_action": "renew", "vip_days": 5, "note": "延长测试授权"},
         ).status_code
         == 200

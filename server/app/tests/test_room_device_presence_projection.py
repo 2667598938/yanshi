@@ -168,3 +168,22 @@ def test_membership_end_detaches_old_devices_before_rejoining(client):
         assert read_room(client, owner, rid)["room"]["online_count"] == 0
         post_presence(client, member, "desktop", "online", rid)
         assert_member_state(client, owner, rid, uid, "online", 1)
+
+
+def test_scoped_members_do_not_project_another_room(client):
+    viewer = admin(client)
+    uid, member = account(client, viewer, 1)
+    first = room(client, viewer, "第一间")
+    second = room(client, viewer, "另一间")
+    for item in (first, second):
+        join(client, member, item)
+    post_presence(client, member, "desktop", "focusing", second["id"])
+
+    def state(rid):
+        response = client.get(f"/api/v1/group/members?room_id={rid}", headers=viewer)
+        return next(row for row in response.json()["data"] if row["id"] == uid)
+
+    hidden = state(first["id"])
+    assert hidden["roomId"] is None and hidden["roomName"] is None
+    assert hidden["status"] == "offline" and not hidden["isOnline"]
+    assert state(second["id"])["roomId"] == second["id"]

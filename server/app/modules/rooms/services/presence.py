@@ -166,7 +166,7 @@ def update_presence(db, user, body):
     return {"status": body.status, "roomId": rid}
 
 
-def member_states(db, viewer, owners):
+def member_states(db, viewer, owners, *, room_id=None):
     """Batch devices/memberships/rooms once, independent of member count."""
     ids = [owner.id for owner in owners]
     if not ids:
@@ -198,6 +198,8 @@ def member_states(db, viewer, owners):
     }
     by_user = {uid: [] for uid in ids}
     for device in devices:
+        if room_id is not None and device.room_id != room_id:
+            continue
         by_user[device.user_id].append(device)
     result = {}
     for owner in owners:

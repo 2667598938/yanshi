@@ -41,7 +41,7 @@ def members(
         )
         .order_by(User.id)
     ).all()
-    states = member_states(db, user, rows)
+    states = member_states(db, user, rows, room_id=room_id)
     return ok(
         [
             {

@@ -162,3 +162,28 @@ it('另一设备撤回授权后，即使增量为空也清掉旧明细并重新�
   await flushPromises()
   expect(groupApi.learning).toHaveBeenCalledTimes(2)
 })
+
+it('切房后丢弃旧房迟到的增量和后续分页', async () => {
+  const { roomApi } = await import('../src/api')
+  roomApi.list.mockResolvedValueOnce([{ id: 8, name: '第二间', joined: true }])
+  await openGroup()
+  let release
+  groupApi.changes.mockImplementationOnce(() => new Promise((resolve) => { release = resolve }))
+  await vi.advanceTimersByTimeAsync(5000)
+  await flushPromises()
+  await wrapper.get('select').setValue('8')
+  await flushPromises()
+  expect(groupApi.members).toHaveBeenLastCalledWith(8)
+  await wrapper.findAll('button').find((b) => b.text().includes('组员')).trigger('click')
+  await flushPromises()
+  expect(groupApi.changes).toHaveBeenLastCalledWith(2, 4, 8)
+  release({
+    items: [{ id: 'task', record: { id: 'task', type: 'task', title: '旧房增量' } }],
+    cursor: 55,
+    has_more: true,
+  })
+  await flushPromises()
+  expect(groupApi.changes).toHaveBeenCalledTimes(3)
+  expect(wrapper.text()).not.toContain('旧房增量')
+  expect(wrapper.text()).toContain('原任务')
+})

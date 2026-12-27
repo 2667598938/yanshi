@@ -53,7 +53,7 @@ def test_vip_redeem_and_admin_adjust(client):
     )
     renewed = client.put(
         f"/api/v1/admin/members/{m['id']}",
-        headers=ah,
+        headers=ah | {"Idempotency-Key": "workflow-renew-12345"},
         json={"vip_action": "renew", "vip_days": 30, "note": "研友续期一个月"},
     )
     assert renewed.status_code == 200, renewed.text

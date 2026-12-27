@@ -121,6 +121,35 @@ function clearKey(slot) {
   }
 }
 
+async function checkVipReceipt() {
+  if (vipBusy.value) return
+  const target = vipTarget.value
+  const form = vipForm.value
+  const slot = vipSlot(target)
+  const key = pendingKey(slot)
+  if (!key) return toast('未找到操作标识，请核对操作记录')
+  const current = () => sheet.value === 'vip' && vipForm.value === form && vipSlot(target) === slot
+  vipBusy.value = true
+  try {
+    const result = await adminApi.vipReceipt(target.id, key)
+    if (!current()) return
+    if (!result.recorded) return toast('暂未查到回执，操作可能仍在处理中，请稍后再查')
+    const rows = await adminApi.members()
+    if (!current()) return
+    const row = rows.find((m) => m.id === target.id)
+    if (!row) return toast('已查到回执，未能更新会员信息，请刷新页面')
+    Object.assign(target, row)
+    if (overview.value) overview.value.vip_count = members.value.filter((m) => m.is_vip).length
+    clearKey(slot)
+    sheet.value = null
+    toast('已查到上次调整回执，已刷新当前会员状态')
+  } catch {
+    if (current()) toast('无法确认当前会员状态，请稍后再查')
+  } finally {
+    vipBusy.value = false
+  }
+}
+
 async function startSeparateAdjustment() {
   const form = vipForm.value
   const slot = vipSlot(vipTarget.value)
@@ -876,6 +905,12 @@ function openReset(m) {
           <p v-if="vipUncertain" role="status">
             上次操作尚未确认。按原内容重试会核对该操作，请勿在其他页面重复发放。
           </p>
+          <button
+            v-if="vipUncertain"
+            class="btn btn-outline btn-block"
+            :disabled="vipBusy"
+            @click="checkVipReceipt"
+          >查询上次调整回执</button>
           <button
             v-if="vipConflict"
             class="btn btn-outline btn-block"

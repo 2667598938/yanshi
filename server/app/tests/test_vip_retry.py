@@ -85,3 +85,28 @@ def test_renew_rollback(client, monkeypatch):
         assert db.get(User, uid).vip_until is None
     assert client.put(path, headers=admin, json=RENEW).is_success
     assert counts(client, uid) == (1, 1, 1)
+
+
+def test_legacy_retry_cannot_extend_again(client):
+    uid, path, admin, _ = setup_member(client)
+    first = client.put(path, headers=admin, json=RENEW).json()["data"]
+    legacy = {k: v for k, v in admin.items() if k not in KEY}
+    retry = client.put(path, headers=legacy, json=RENEW)
+    with client.app.state.session_factory() as db:
+        assert admin_members.iso(db.get(User, uid).vip_until) == first["vip_until"]
+    assert retry.status_code == 409
+    assert counts(client, uid) == (1, 1, 1)
+
+
+def test_adjustment_lookup(client):
+    uid, path, admin, user = setup_member(client)
+    lookup = path + "/vip-receipt"
+    assert client.get(lookup, headers=user | KEY).status_code == 403
+    assert client.get(lookup, headers=admin).json()["data"] == {"recorded": False}
+    assert client.put(path, headers=admin, json=RENEW).is_success
+    assert client.get(lookup, headers=admin).json()["data"] == {"recorded": True}
+    other = member(client, admin, "else@test.invalid")["user"]["id"]
+    assert client.get(f"/api/v1/admin/members/{other}/vip-receipt", headers=admin).json()[
+        "data"
+    ] == {"recorded": False}
+    assert counts(client, uid) == (1, 1, 1)

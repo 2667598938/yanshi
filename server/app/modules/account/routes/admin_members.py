@@ -2,7 +2,7 @@ import json
 from datetime import UTC, timedelta
 from hashlib import sha256
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -115,8 +115,27 @@ def legacy_permanent_vip(db=Depends(get_db)):
     return ok([member_dict(u) for u in rows])
 
 
+def _operation_id(actor, key):
+    return sha256(f"{actor}:{key}".encode()).hexdigest()
+
+
+@router.get("/members/{uid}/vip-receipt")
+def adjustment_receipt(
+    uid: int,
+    request: Request,
+    response: Response,
+    idempotency_key: str = Header(pattern=r"^[a-zA-Z0-9_-]{16,100}$"),
+    db=Depends(get_db),
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    _get_member(db, uid)
+    actor = request.state.actor_id
+    receipt = db.get(VipAdjustmentReceipt, _operation_id(actor, idempotency_key))
+    return ok({"recorded": bool(receipt and receipt.user_id == uid and receipt.actor_id == actor)})
+
+
 def _reserve_adjustment(db, actor, uid, body, key):
-    operation = sha256(f"{actor}:{key}".encode()).hexdigest()
+    operation = _operation_id(actor, key)
     payload = json.dumps([uid, body.model_dump(mode="json", exclude_none=True)], sort_keys=True)
     signature = sha256(payload.encode()).hexdigest()
     receipt = db.get(VipAdjustmentReceipt, operation)
@@ -189,6 +208,8 @@ def update_member(
         note = (body.note or "").strip()
         if len(note) < 5:
             raise ApiError(400, 40001, "请填写至少 5 个字的操作备注")
+        if body.vip_action == "renew" and idempotency_key is None:
+            raise ApiError(409, 40901, "续期缺少操作标识，请更新客户端并核对会员记录，勿重复提交")
         now = utcnow()
         days = body.vip_days or 30
         if body.vip_action == "grant":
