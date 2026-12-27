@@ -63,6 +63,19 @@ python -m pytest -q app/tests/test_ai_message_migration.py app/tests/test_ai_tas
 
 迁移 `c5f0312de7b9` 在 SQLite 重建消息表。升级前停止写入并验证备份，留出复制消息表和索引的空间。导入回执在删除会话后保留，旧版同步回执也会占用编号。已有回执时禁止直接降级，需保留新序列或恢复完整备份。PostgreSQL 表结构不变。
 
+## 错因编号和跨设备回归
+
+`d61c7a930ef2` 接续 `c5f0312de7b9`。仅 SQLite 重建 `user_error_types` 并启用自增序列，保留现有编号、账号、名称、创建时间和唯一约束。已经在旧库删除的编号无从推断。升级前停写、核验备份并预留重建空间，提醒设备重新读取错因列表。回退旧程序时宜保留新序列，降级会重新允许复用编号，需停写并核对旧设备待提交的操作。PostgreSQL 使用原有序列。
+
+在仓库根目录运行。使用本地合成数据，邮件与公告窗口以测试时钟验证。真实投递和实机扫码另验。
+
+```bash
+(cd server && python -m pytest -q app/tests/test_{error_type_migration,migration_consistency,account_ai,integrity_workflows,room_device_presence_projection,ai_task_import_lifecycle,events,entitlements_jobs,attachment,contact_windows}.py)
+bash server/scripts/check_postgres_room_migration.sh -vv
+```
+
+固定入口另含旧计时批次、错因旧编号、重新入房、旧计划回执与撤销、公告时段、慢批次邮件、运营素材回收与二维码附件。回收前应核对当前和历史引用以及对象备份，不能用删除引用的方式修复缺失的文件。
+
 ## 配置说明（server/.env）
 
 `.env` 已被统一忽略，仓库只保留 `.env.example`。常用项：
