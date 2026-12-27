@@ -1,5 +1,13 @@
 # 考研后端验收清单
 
+## 2026-12-27 · #244 旧 AI 导入回执升级补验
+
+上批头 `18b478e58ce5276ce501ce94386b6bc2344abb8b` 的 CI 52104935883 后端 161114380397 失败（842 通过、1 失败、1 跳过、60 警告），其余六个作业成功。四个工作流检出和制品已入库，含两份专项制品 17974970740、17974576909。累计 10 份、198 个不同用例、920 次通过。新头结论单独回读。
+
+实施 `273b33ba0369b83682db558fa9d500661874c43a`。先复现 ea2c9bd047d1 旧表使用新 ORM 触发缺列，再按旧列插入，复现无正文回执及混合回执两例 KeyError。尚未上线的 c8d2e31f9a06 只派生有正文的索引，保持原回执和签名不变。新增验证旧回执不生成虚假引用，恢复后新消息编号仍为 43，旧消息、钱包关联及降级保护断言保留。单头仍为 e20d61a0c594。无需重放已成功的升级，先核失败库实际结构和备份，不直接操作存量。
+
+在 server/ 运行 `python -m pytest -q app/tests/test_ai_message_migration.py app/tests/test_migration_consistency.py app/tests/test_private_deletion.py app/tests/test_sync.py`，SQLite 22 通过、45 警告。仓库根 `bash server/scripts/check_postgres_room_migration.sh -k 'test_postgres_room_capacity_preserves_legacy_memberships or test_indexed_receipt_cleanup'` 通过 2 项、另 123 项未选、7 警告。上批另在临时 SQLite 复核 199990 条无关回执、同机独立进程轮换及外部引用追加快照。浏览器补验 360 宽断网关页、换号隔离、原号接管和采用，合成 10800 秒录分回读 180 分钟。未以此替代真机、对象存储或独审。
+
 ## 2026-12-27 · #244 恢复安全、模考自动保存与多空练习
 
 本批从 `645aefb083b43eb02e97c66e45c8ef9578d9176a` 快进。该接手头的 52099403452、52099403435、52099403427、52099403473 四流七作业均成功。[CI 索引](ci-evidence.tsv) 保留各作业的实际检出，含合成合并提交和主线快照。[专项索引](junit-index.tsv) 截至该头共 8 份制品、191 个不同用例、722 次通过。交接自测增加重复制品拒绝及计数区分两例，从两例失败到 7 项通过。新头结果另查 PR，不沿用接手头结论。
@@ -11,7 +19,7 @@
 | 1d95a4e1a54b8b75c834025142cf4d2f541ca3e7 | 清两条记录还解码 64 条无关回执。转义中文标识可在同号重建后重放正文 | 建按账号和实体的回执索引，分批回填，兼容未建索引的旧写入。SQLite 17 通过，另 70 行存量升级、降级和再升级 1 通过。PostgreSQL 定向 8 通过 | test_private_deletion、test_sync、test_migration_consistency |
 | b0858a152577cd7535960fcf1d7a43d23af0bba3 | 资料手机号失去绑定后登录仍返回 200。延迟投递或途中凭据变化仍可激活 | 无权威绑定拒绝补绑，第三方回调重新核验。投递返回复查超时及身份，保留单次撤销记录。SQLite 42 通过，PostgreSQL 12 通过 | test_channel_consent、test_owner_recovery |
 | 6b6aa6f92f59f3fc8cf17b1e4d7feac4d012f428 | 旧实例仍能访问后台，恢复副本版本 2 倒退为 1 | 共享单调配置版本，旧版本和同版异配置拒绝签发与访问，可信恢复保留高版本。SQLite 31 通过，PostgreSQL 5 通过。两实例分连接池，未模拟真实集群 | test_workspace_security、[启用条件](local.md) |
-| d767b3097210a0cb905cddb8825af1e4a98468f2 | 停笔 5.5 秒版本未变，未确认输入刷新丢失 | 停笔 2 秒存稿，按本人、场次和标签页留存本机候选，未知结果先回查，显式采用，接管或封卷后拒绝旧端写入。Vitest 43 通过，Chromium 390 与 1366 模拟保存请求中断和响应丢失、刷新、接管、到期封卷 | web/tests/strict-exam.test.js、tools/check_strict_exam.py |
+| d767b3097210a0cb905cddb8825af1e4a98468f2 | 停笔 5.5 秒版本未变，未确认输入刷新丢失 | 停笔 2 秒存稿，按本人、场次和标签页留存本机候选，未知结果先回查，显式采用，接管或封卷后拒绝旧端写入。Vitest 43 通过，Chromium 390 与 1366 模拟保存请求中断和响应丢失、刷新、接管、提前交卷 | web/tests/strict-exam.test.js、tools/check_strict_exam.py |
 | c2098f3e708149b801a7b5e40e2871ea563f21f5 | 练习与结算三例原返回 404 | 按卡片版本留存逐空自评、提示、揭示、跳过和命令回执。主动加入固定调度，提前练习不消耗正式轮次。SQLite 40、PostgreSQL 5、Vitest 27 通过。并发同轮仅一次结算。Chromium 320×568 和 1366 实测回查、刷新及受控时钟到期 | test_cloze_review、postgres_commerce_check、web/tests/card-practice.test.js、tools/check_card_review.py |
 
 重放时在 server/ 用 `python -m pytest -q app/tests/test_private_deletion.py app/tests/test_channel_consent.py app/tests/test_owner_recovery.py app/tests/test_workspace_security.py app/tests/test_cloze_review.py app/tests/test_migration_consistency.py` 覆盖关键断言。在仓库根用 `bash server/scripts/check_postgres_room_migration.sh` 启动专库。在 web/ 运行 `npx vitest run tests/strict-exam.test.js tests/card-practice.test.js` 和 `npm run build`，再从仓库根执行两份浏览器脚本。需隔离库、合成账号及 Chromium，不接真实服务。
