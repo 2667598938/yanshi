@@ -76,7 +76,7 @@ def set_payment_mode(db, mode, actor_id):
         row.config_value = json.dumps(mode)
         row.updated_by = actor_id
         row.updated_at = utcnow()
-    db.commit()
+    db.flush()
 
 
 def _order_no():
@@ -265,9 +265,37 @@ def manual_purchasable(db, settings):
     return payment_mode(db, settings) == "manual"
 
 
+def check_purchase(db, product, user):
+    """Both order paths hold the buyer lock before checking the same SKU limit."""
+    if product.audience in {"new_user", "existing_user"}:
+        recent = (utcnow() - user.created_at).days <= 7
+        if recent != (product.audience == "new_user"):
+            raise ApiError(403, 40301, "当前商品不面向该用户开放")
+    if not product.purchase_limit_per_user:
+        return
+    manual = db.scalar(
+        select(func.count(CommerceManualOrder.id)).where(
+            CommerceManualOrder.user_id == user.id,
+            CommerceManualOrder.product_id == product.id,
+            CommerceManualOrder.status.notin_(["cancelled", "rejected", "closed"]),
+        )
+    )
+    online = db.scalar(
+        select(func.count(CommerceOrder.id)).where(
+            CommerceOrder.user_id == user.id,
+            CommerceOrder.product_id == product.id,
+            CommerceOrder.status != "closed",
+        )
+    )
+    if manual + online >= product.purchase_limit_per_user:
+        raise ApiError(409, 40901, "该商品已达到购买次数上限")
+
+
 def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
+    _write(db)
     if not purchasable(db, settings):
         raise ApiError(403, 40301, "购买暂未开放，请使用邀请码或等待管理员开启")
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     existing = db.scalar(
         select(CommerceOrder).where(
             CommerceOrder.user_id == user.id,
@@ -283,6 +311,7 @@ def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
     )
     if product is None:
         raise ApiError(404, 40401, "商品不存在或已下架")
+    check_purchase(db, product, user)
     snapshot = product_payload(product)
     discount = 0
     locked_coupon = None
@@ -306,19 +335,7 @@ def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
     db.add(row)
     if locked_coupon is not None:
         coupon.lock(db, locked_coupon, row.order_no, coupon.ONLINE_LOCK_MINUTES)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        existing = db.scalar(
-            select(CommerceOrder).where(
-                CommerceOrder.user_id == user.id,
-                CommerceOrder.idempotency_key == idempotency_key,
-            )
-        )
-        if existing is None:
-            raise ApiError(409, 40901, "订单创建冲突，请重试") from None
-        return existing
+    db.flush()
     db.refresh(row)
     return row
 
@@ -335,6 +352,7 @@ def start_payment(db, settings, user, order_no, provider):
         raise ApiError(400, 40001, "零元订单不能发起在线支付，请使用免费权益或人工开通")
     if not purchasable(db, settings):
         raise ApiError(503, 50301, "当前支付渠道不可用")
+    coupon.require_order_lock(db, order)
     pending = db.scalars(
         select(CommercePayment)
         .where(CommercePayment.order_id == order.id, CommercePayment.status == "pending")
@@ -442,6 +460,7 @@ def _fulfill(db, order):
     )
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
+    coupon.require_order_lock(db, order, consume=True)
     snapshot = order.product_snapshot or {}
     kind = snapshot.get("kind")
     if kind == "membership":
@@ -485,7 +504,6 @@ def _fulfill(db, order):
             memo="订单实收",
         )
     )
-    coupon.consume(db, order.order_no)
     order.fulfillment_status = "done"
     order.fulfilled_at = utcnow()
     order.status = "fulfilled"
@@ -503,7 +521,7 @@ def cancel_order(db, settings, user, order_no):
     order.payment_status = "closed"
     order.closed_at = utcnow()
     coupon.release(db, order.order_no)
-    db.commit()
+    db.flush()
     return order
 
 
@@ -652,9 +670,11 @@ def pay_sandbox(db, settings, user, order_no):
     mode = payment_mode(db, settings)
     if settings.environment == "production" or mode != "sandbox":
         raise ApiError(403, 40301, "沙箱支付未开放")
-    order = _get_order(db, order_no)
+    order = _get_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
+    if order.payment_status != "paid":
+        coupon.require_order_lock(db, order)
     trade_no = "SBX" + order.order_no
     return mark_paid(
         db,

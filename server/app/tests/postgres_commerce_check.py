@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import create_engine, make_url, text
 
 from app.tests import test_refund_integrity as checks
+from app.tests import test_release_commerce as release
 
 
 @pytest.fixture
@@ -101,3 +102,42 @@ def test_concurrent_token_refund_sync(postgres_client, monkeypatch):
     test_refund_wallet.test_processing_prevents_double_spend_and_settles_once(
         postgres_client, monkeypatch
     )
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        release.test_reclaim_keeps_manual_receipt_and_contact_snapshot,
+        release.test_sandbox_respects_product_audience_and_shared_limit,
+        release.test_publish_uses_final_target_and_hides_recipients,
+        release.test_invalid_patch_does_not_publish_or_notify,
+        release.test_review_uses_original_reward_and_records_audit,
+        release.test_last_campaign_slot_is_atomic,
+        release.test_targeted_campaign_does_not_publish_ids_or_accept_unrelated_events,
+        release.test_manual_reward_approval_is_single_and_does_not_credit_other_rewards,
+        release.test_campaign_rejects_bad_time_or_reward_before_publication,
+        release.test_support_history_cannot_link_a_reused_attachment_id,
+        release.test_same_product_slot_is_serialized_across_order_modes,
+        release.test_coupon_cannot_be_redeemed_twice_in_parallel,
+        release.test_duplicate_click_is_idempotent_in_parallel,
+        release.test_expired_order_cannot_start_or_simulate_payment,
+        release.test_late_payment_keeps_evidence_without_using_new_orders_coupon,
+        release.test_old_manual_order_cannot_consume_reassigned_discount,
+    ],
+    ids=lambda case: case.__name__,
+)
+def test_release_invariants(postgres_client, case):
+    case(postgres_client)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        release.test_mode_create_and_cancel_require_audit,
+        release.test_campaign_audit_failure_rolls_back_messages_and_grants,
+        release.test_coupon_audit_failure_preserves_active_coupon,
+    ],
+    ids=lambda case: case.__name__,
+)
+def test_release_rollback(postgres_client, case, monkeypatch):
+    case(postgres_client, monkeypatch)

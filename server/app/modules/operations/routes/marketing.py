@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.deps import audit, get_admin, get_current_user, get_db
 from app.errors import ApiError, ok
 from app.models import MarketingCampaign, MarketingClaim, MarketingCoupon
+from app.modules.commerce.services import coupon
 from app.modules.operations.schemas.marketing import (
     CampaignInput,
     CampaignPatch,
@@ -13,7 +14,6 @@ from app.modules.operations.schemas.marketing import (
     ClaimReviewInput,
     EventInput,
 )
-from app.modules.commerce.services import coupon
 from app.modules.operations.services import marketing
 
 router = APIRouter(prefix="/api/v1", tags=["marketing"])
@@ -41,6 +41,7 @@ def claim(
 ):
     row = marketing.claim_campaign(db, user, campaign_id, body.idempotency_key)
     audit(db, request, "marketing.claim", user.id, detail=str(campaign_id))
+    db.commit()
     return ok(row)
 
 
@@ -75,6 +76,7 @@ def redeem(
 ):
     row = marketing.redeem_coupon(db, user, code)
     audit(db, request, "marketing.coupon.redeem", user.id, detail=str(row["id"]))
+    db.commit()
     return ok(row)
 
 
@@ -93,6 +95,7 @@ def admin_create_campaign(
 ):
     row = marketing.create_campaign(db, body, admin.id)
     audit(db, request, "admin.marketing.create", admin.id, detail=row["code"])
+    db.commit()
     return ok(row)
 
 
@@ -104,16 +107,13 @@ def admin_patch_campaign(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(MarketingCampaign, campaign_id)
+    row = marketing.locked_campaign(db, campaign_id)
     if not row:
         raise ApiError(404, 40401, "活动不存在")
-    sent = 0
-    if body.status:
-        marketing.set_status(db, row, body.status)
-        if body.status == "published":
-            sent = marketing.notify_campaign(db, row)
     data = marketing.patch_campaign(db, row, body, admin.id)
+    sent = marketing.notify_campaign(db, row) if body.status == "published" else 0
     audit(db, request, "admin.marketing.update", admin.id, detail=str(campaign_id))
+    db.commit()
     return ok({**data, "notified_users": sent})
 
 
@@ -127,7 +127,7 @@ def admin_campaign_status(
 ):
     if not body.status:
         raise ApiError(400, 40001, "缺少目标状态")
-    row = db.get(MarketingCampaign, campaign_id)
+    row = marketing.locked_campaign(db, campaign_id)
     if not row:
         raise ApiError(404, 40401, "活动不存在")
     data = marketing.set_status(db, row, body.status)
@@ -139,6 +139,7 @@ def admin_campaign_status(
         admin.id,
         detail=f"{campaign_id}:{body.status}:notified={sent}",
     )
+    db.commit()
     return ok({**data, "notified_users": sent})
 
 
@@ -166,6 +167,7 @@ def admin_review_claim(
     audit(
         db, request, "admin.marketing.claim_review", admin.id, detail=f"{claim_no}:{body.decision}"
     )
+    db.commit()
     return ok(row)
 
 
@@ -192,12 +194,13 @@ def admin_revoke_coupon(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(MarketingCoupon, coupon_id)
+    marketing._write(db)
+    row = db.get(MarketingCoupon, coupon_id, with_for_update=True)
     if not row:
         raise ApiError(404, 40401, "优惠券不存在")
     if row.status == "used":
         raise ApiError(409, 40901, "已使用的优惠券不能撤销")
     row.status = "revoked"
-    db.commit()
     audit(db, request, "admin.marketing.coupon.revoke", admin.id, detail=str(coupon_id))
+    db.commit()
     return ok(marketing.coupon_payload(row))

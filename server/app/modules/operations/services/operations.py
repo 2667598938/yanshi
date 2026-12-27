@@ -18,7 +18,7 @@ from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
 from app.modules.commerce.services import coupon
 from app.modules.commerce.services.billing import is_vip
-from app.modules.commerce.services.commerce import payment_mode, product_payload
+from app.modules.commerce.services.commerce import check_purchase, payment_mode, product_payload
 from app.serializers import iso
 from app.time import utcnow
 
@@ -293,27 +293,6 @@ def _product_for_order(db, sku):
     return row
 
 
-def _audience_ok(db, product, user):
-    if product.audience == "new_user":
-        return (utcnow() - user.created_at).days <= 7
-    if product.audience == "existing_user":
-        return (utcnow() - user.created_at).days > 7
-    return True
-
-
-def _purchase_limit_ok(db, product, user):
-    if not product.purchase_limit_per_user:
-        return True
-    count = db.scalar(
-        select(func.count(CommerceManualOrder.id)).where(
-            CommerceManualOrder.user_id == user.id,
-            CommerceManualOrder.product_id == product.id,
-            CommerceManualOrder.status.notin_(["cancelled", "rejected", "closed"]),
-        )
-    )
-    return int(count or 0) < product.purchase_limit_per_user
-
-
 def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupon_code=""):
     _write(db)
     mode = payment_mode(db, settings)
@@ -331,10 +310,7 @@ def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupo
             raise ApiError(409, 40901, "幂等键已用于另一件商品")
         return existing
     product = _product_for_order(db, sku)
-    if not _audience_ok(db, product, user):
-        raise ApiError(403, 40301, "当前商品不面向该用户开放")
-    if not _purchase_limit_ok(db, product, user):
-        raise ApiError(409, 40901, "该商品已达到购买次数上限")
+    check_purchase(db, product, user)
     placement = "vip" if product.kind == "membership" else "token"
     contacts = visible_contacts(db, user, placement)
     snapshot = product_payload(product)
@@ -469,6 +445,7 @@ def _fulfill_manual(db, order):
     )
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
+    coupon.require_order_lock(db, order, consume=True)
     snapshot = order.product_snapshot or {}
     kind = snapshot.get("kind")
     if kind == "membership":
@@ -503,7 +480,6 @@ def _fulfill_manual(db, order):
         )
     else:
         raise ApiError(500, 50001, "商品类型配置错误")
-    coupon.consume(db, order.order_no)
     if order.source == "manual" and order.amount_cents > 0:
         db.add(
             CommerceManualLedger(

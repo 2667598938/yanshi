@@ -6,7 +6,7 @@
 
 from datetime import timedelta
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.errors import ApiError
@@ -134,21 +134,31 @@ def release(db: Session, order_no: str):
     )
 
 
-def consume(db: Session, order_no: str):
-    """履约时把锁定券核销；没有锁定券时静默。"""
+def require_order_lock(db: Session, order, *, consume=False):
+    """锁超时或已转给其他订单时保留收款证据，拒绝按旧折扣履约。"""
+    if not order.coupon_id and not order.coupon_code and not order.discount_cents:
+        return
     now = utcnow()
-    db.execute(
-        update(MarketingCoupon)
-        .where(
-            MarketingCoupon.status == "locked",
-            MarketingCoupon.locked_ref == order_no,
-        )
-        .values(
-            status="used",
-            used_at=now,
-            locked_at=None,
-            locked_until=None,
-            locked_ref=None,
-        )
-        .execution_options(synchronize_session=False)
+    conditions = (
+        MarketingCoupon.id == order.coupon_id,
+        MarketingCoupon.code == order.coupon_code,
+        MarketingCoupon.user_id == order.user_id,
+        MarketingCoupon.kind == "discount",
+        MarketingCoupon.status == "locked",
+        MarketingCoupon.locked_ref == order.order_no,
+        MarketingCoupon.locked_until > now,
     )
+    if consume:
+        result = db.execute(
+            update(MarketingCoupon)
+            .where(*conditions)
+            .values(status="used", used_at=now, locked_at=None, locked_until=None, locked_ref=None)
+            .execution_options(synchronize_session=False)
+        )
+        valid = result.rowcount == 1
+    else:
+        valid = (
+            db.scalar(select(MarketingCoupon.id).where(*conditions).with_for_update()) is not None
+        )
+    if not valid:
+        raise ApiError(409, 40909, "订单折扣券锁定已失效，请先核对订单与收款记录")

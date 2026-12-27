@@ -52,10 +52,17 @@ def _resolve_attachment_ids(db, user, ids=None, keys=None):
     return ids
 
 
-def _attachment_payload(db, ids):
+def _attachment_payload(db, ids, author_id, posted_at):
     if not ids:
         return []
-    rows = db.scalars(select(Attachment).where(Attachment.id.in_(ids))).all()
+    # Legacy tickets store numeric IDs. A deleted ID can name a later upload.
+    rows = db.scalars(
+        select(Attachment).where(
+            Attachment.id.in_(ids),
+            Attachment.uploader_id == author_id,
+            Attachment.created_at <= posted_at,
+        )
+    ).all()
     return [
         {
             "id": item.id,
@@ -229,7 +236,7 @@ def ticket_payload(db, row, *, include_internal=False):
             "author_id": m.author_id,
             "body": m.body,
             "internal": bool(m.internal),
-            "attachments": _attachment_payload(db, m.attachment_ids),
+            "attachments": _attachment_payload(db, m.attachment_ids, m.author_id, m.created_at),
             "created_at": m.created_at.isoformat() if m.created_at else None,
         }
         for m in messages
@@ -239,7 +246,7 @@ def ticket_payload(db, row, *, include_internal=False):
     if row.assignee_id:
         user = db.get(User, row.assignee_id)
         assignee = user.nickname if user else None
-    attachments = _attachment_payload(db, row.attachment_ids)
+    attachments = _attachment_payload(db, row.attachment_ids, row.user_id, row.created_at)
     return {
         "ticket_no": row.ticket_no,
         "category": row.category,
@@ -247,7 +254,7 @@ def ticket_payload(db, row, *, include_internal=False):
         "description": row.description,
         "priority": row.priority,
         "status": row.status,
-        "attachment_ids": row.attachment_ids or [],
+        "attachment_ids": [a["id"] for a in attachments],
         "attachments": attachments,
         "rating": row.rating,
         "rating_comment": row.rating_comment or "",

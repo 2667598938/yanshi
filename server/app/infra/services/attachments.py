@@ -19,6 +19,7 @@ from app.models import (
     AIConversation,
     AIMessage,
     Attachment,
+    CommerceManualOrder,
     HelpArticle,
     HelpArticleRevision,
     Inspiration,
@@ -106,6 +107,10 @@ def can_view(row, user, db=None):
         # 客服在工单中的回复图片，需要让该工单的提交者查看。
         for ids in db.scalars(
             select(SupportMessage.attachment_ids)
+            .where(
+                SupportMessage.author_id == row.uploader_id,
+                SupportMessage.created_at >= row.created_at,
+            )
             .join(SupportTicket, SupportTicket.id == SupportMessage.ticket_id)
             .where(SupportTicket.user_id == user.id, SupportMessage.internal == 0)
         ).all():
@@ -247,6 +252,10 @@ def referenced_keys(db, user_id):
     for row in db.scalars(select(Inspiration).where(Inspiration.user_id == user_id)).all():
         if row.image_key:
             keys.add(row.image_key)
+    for proofs in db.scalars(
+        select(CommerceManualOrder.proof_keys).where(CommerceManualOrder.user_id == user_id)
+    ):
+        keys.update(key for key in proofs or [] if isinstance(key, str))
     ticket_ids = [
         int(item)
         for ids in db.scalars(
@@ -304,6 +313,16 @@ def referenced_ops_keys(db, candidates):
                                 used.add(match[0])
                 if used == candidates:
                     return used
+    # A buyer's historical contact snapshot can outlive the active contact.
+    for contacts in db.scalars(
+        select(CommerceManualOrder.contact_snapshot).execution_options(yield_per=100)
+    ):
+        for contact in contacts or []:
+            key = contact.get("qr_key") if isinstance(contact, dict) else None
+            if isinstance(key, str) and key in candidates:
+                used.add(key)
+        if used == candidates:
+            break
     return used
 
 
