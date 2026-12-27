@@ -15,6 +15,7 @@ from app.tests.ai_history_fixtures import historical_reply, history_owner
 from app.tests.test_ai import friend
 from app.tests.test_current_workflows import admin, me
 from app.tests.test_group_v1 import push
+from app.tests.test_room_grants import grant
 from app.time import utcnow
 
 
@@ -31,7 +32,18 @@ def test_pauses_excluded_from_room_display_and_background_keeps_co_study(client,
     assert client.post("/api/v1/group/presence", headers=friend, json=body).status_code == 200
     state = client.get("/api/v1/rooms/1", headers=ah).json()["data"]
     member = next(m for m in state["members"] if m["user_id"] == uid)
+    assert member["presence"]["status"] == "focusing"
+    assert "focus_sec" not in member["presence"]
+    assert "focus_started_at" not in member["presence"]
+    grant(client, friend, 1, ["live_timer"])
+    state = client.get("/api/v1/rooms/1", headers=ah).json()["data"]
+    member = next(m for m in state["members"] if m["user_id"] == uid)
+    assert "subject_name" not in member["presence"]
     assert 600 <= member["presence"]["focus_sec"] <= 602
+    grant(client, friend, 1, [])
+    state = client.get("/api/v1/rooms/1", headers=ah).json()["data"]
+    member = next(m for m in state["members"] if m["user_id"] == uid)
+    assert "focus_sec" not in member["presence"]
     assert (
         client.post(
             "/api/v1/group/presence", headers=friend, json={**body, "status": "away"}
