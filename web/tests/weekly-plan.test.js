@@ -189,9 +189,14 @@ it('同科同章掌握后不再推荐旧失分，后续新失分重新纳入', (
   const time = Date.parse('2026-12-01T12:00:00Z')
   const known = [{ subjectId: 'm', chapter: '极限', mastered: 1, history: [{ at: time }] }]
   const paper = { ...papers[1], weak_point: '极限' }
-  const topic = (ms) => assessSubjects(
-    targets, active, known, [{ ...paper, created_at: new Date(ms).toISOString() }], time + 100,
-  )[0].topic
+  const topic = (ms) =>
+    assessSubjects(
+      targets,
+      active,
+      known,
+      [{ ...paper, created_at: new Date(ms).toISOString() }],
+      time + 100,
+    )[0].topic
   expect(topic(time)).toBe('')
   expect(topic(time + 1)).toBe('极限')
 })
@@ -202,11 +207,80 @@ it('周计划逐科解释已有任务、原排期、剩余时间与每日三项�
     { subjectId: 'm', dueDate: options.today, done: true },
     { subjectId: 'e', originalScheduledDay: options.today, weeklyPractice: true },
   ]
-  const first = (budget) => weeklyPlan({
-    ...options, budget, subjects: [...subjects, ...extra], tasks: rows,
-  })[0]
+  const first = (budget) =>
+    weeklyPlan({
+      ...options,
+      budget,
+      subjects: [...subjects, ...extra],
+      tasks: rows,
+    })[0]
   expect(first(120).coverage.map((s) => s.reason)).toEqual([
-    'existing_task', 'original_slot', 'suggested', 'suggested', 'suggested', 'daily_limit',
+    'existing_task',
+    'original_slot',
+    'suggested',
+    'suggested',
+    'suggested',
+    'daily_limit',
   ])
   expect(first(5).coverage.at(-1).reason).toBe('insufficient_time')
+})
+
+it('另一标签完成计时后旧预览不得写入任务或同步队列', async () => {
+  await activateAccount(6820)
+  try {
+    const today = todayKey()
+    const snapshot = taskSnapshot([], [], today)
+    await db.sessions.add({
+      id: 'worked',
+      status: 'done',
+      date: today,
+      subjectId: 'm',
+      actualSec: 600,
+    })
+    const item = { title: '阅读', subjectId: 'e', scheduledDay: today, estimatedMin: 15 }
+    await expect(useTasksStore().addWeeklyPlan([item], snapshot, today)).rejects.toThrow('重新预览')
+    expect(await db.tasks.count()).toBe(0)
+    expect(await db.outbox.count()).toBe(0)
+  } finally {
+    await db.delete()
+    await activateAccount(null)
+  }
+})
+
+it('旧任务成果确认不能覆盖其他标签刚保存的标准或完成时间', async () => {
+  await activateAccount(6821)
+  try {
+    const tasks = useTasksStore()
+    const item = await tasks.add({ title: '错题重做', subjectId: 'm', acceptCriteria: '写步骤' })
+    await db.tasks.update(item.id, { acceptCriteria: '写步骤并复核' })
+    const before = await db.outbox.toArray()
+    await expect(tasks.toggle(item.id)).rejects.toThrow('已变化')
+    expect((await db.tasks.get(item.id)).done).toBe(0)
+    await db.tasks.update(item.id, { done: 1, doneAt: 1234 })
+    await expect(tasks.toggle(item.id)).rejects.toThrow('已变化')
+    expect((await db.tasks.get(item.id)).doneAt).toBe(1234)
+    expect(await db.outbox.toArray()).toEqual(before)
+  } finally {
+    await db.delete()
+    await activateAccount(null)
+  }
+})
+
+it('跨科计时保留今日投入，不抵扣其他科目任务', async () => {
+  const { useTimerStore } = await import('../src/features/study/stores/timer')
+  const timer = useTimerStore()
+  const tasks = useTasksStore()
+  tasks.list = [{ id: 'lang', subjectId: 'e', estimatedMin: 20 }]
+  timer.sessions = [
+    {
+      id: 'math',
+      taskId: 'lang',
+      status: 'done',
+      subjectId: 'm',
+      date: useClockStore().today,
+      actualSec: 600,
+    },
+  ]
+  expect(timer.todayMin).toBe(10)
+  expect(timer.taskSeconds.lang || 0).toBe(0)
 })

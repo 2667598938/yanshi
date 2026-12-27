@@ -73,12 +73,12 @@ export const useTasksStore = defineStore('tasks', {
       const scope = localAccountScope()
       if (activeAccountId() === null || !items.length || items.length > 21)
         throw new Error('请登录并选择要添加的计划')
-      const { tasks, outbox, syncMeta } = scope.db
-      const added = await scope.db.transaction('rw', tasks, outbox, syncMeta, async () => {
-        const live = await tasks.toArray()
+      const { tasks, sessions, outbox, syncMeta } = scope.db
+      const added = await scope.db.transaction('rw', [tasks, sessions, outbox, syncMeta], async () => {
+        const [live, history] = await Promise.all([tasks.toArray(), sessions.toArray()])
         scope.assertCurrent()
-        if (today !== todayKey() || taskSnapshot(live) !== snapshot) {
-          throw new Error('日期或任务已变化，请刷新后重新预览')
+        if (today !== todayKey() || taskSnapshot(live, history, today) !== snapshot) {
+          throw new Error('日期、任务或专注时长已变化，请刷新后重新预览')
         }
         const rows = []
         for (const item of items) {
@@ -147,10 +147,16 @@ export const useTasksStore = defineStore('tasks', {
     },
     async toggle(id) {
       const t = this.list.find((x) => x.id === id)
-      if (!t) return
-      const done = t.done ? 0 : 1
-      const doneAt = done ? Date.now() : null
-      await this.update(id, { done, doneAt })
+      if (!t) throw new Error('任务已移除，请刷新后核对')
+      const at = Date.now()
+      const fields = ['createdAt', 'title', 'subjectId', 'acceptCriteria', 'done', 'doneAt']
+      const expected = fields.map((key) => t[key])
+      const saved = await this.update(id, (current) => {
+        if (fields.some((key, index) => current[key] !== expected[index]))
+          throw new Error('任务或完成标准已变化，请刷新后核对')
+        return current.done ? { done: 0, doneAt: null } : { done: 1, doneAt: at }
+      })
+      if (!saved) throw new Error('任务已移除，请刷新后核对')
     },
     async remove(id) {
       const scope = localAccountScope()

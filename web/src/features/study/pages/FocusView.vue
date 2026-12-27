@@ -55,7 +55,7 @@ const tasks = useTasksStore()
 const linkedTask = computed(() =>
   tasks.list.find(
     (t) =>
-      t.id === (timer.current?.taskId || route.query.taskId || timer.lastFinished?.session?.taskId),
+      t.id === (timer.current ? timer.current.taskId : route.query.taskId || timer.lastFinished?.session?.taskId),
   ),
 )
 const completingTask = ref(false)
@@ -345,6 +345,8 @@ async function start() {
     toast('请先添加一个科目')
     return
   }
+  const target = tasks.list.find((task) => task.id === route.query.taskId)
+  const attach = target && !target.done && target.subjectId === effectiveSubjectId.value
   const started = await timer.start({
     subjectId: effectiveSubjectId.value,
     mode: timerMode.value,
@@ -352,7 +354,7 @@ async function start() {
     plannedMin: effectivePlan.value,
     activityType: activity.value || lastActivityType.value,
     learningContent: learningContent.value,
-    taskId: route.query.taskId || null,
+    taskId: attach ? target.id : null,
   })
   if (!started) {
     if (timer.startError) toast(timer.startError)
@@ -617,6 +619,9 @@ function openCustomPlan() {
           </button>
           <p v-else-if="linkedTask.done">此任务已完成。继续学习可选择新的任务。</p>
           <p v-else-if="timer.current">计时结束后，请按实际成果确认任务完成。</p>
+          <p v-else-if="linkedTask.subjectId !== effectiveSubjectId" role="status">
+            已切换科目。本次时长会计入今日投入，不计入这项任务。
+          </p>
         </div>
         <!-- idle 配置 -->
         <template v-if="phase === 'idle' && !awaitingSave">

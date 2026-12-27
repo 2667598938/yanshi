@@ -514,3 +514,9 @@ def test_query_inflight_cannot_reenter_or_retry(postgres_client, monkeypatch):
     from app.tests import test_refund_authority as cases
 
     cases.test_query_inflight_cannot_reenter_or_retry(postgres_client, monkeypatch)
+
+
+def test_subject_mismatch_does_not_reduce_reservation(postgres_client, monkeypatch):
+    from app.tests import test_weekly_plan as cases
+
+    cases.test_subject_mismatch_does_not_reduce_reservation(postgres_client, monkeypatch)

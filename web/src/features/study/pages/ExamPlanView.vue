@@ -179,7 +179,7 @@ function generate() {
       seconds: timer.taskSeconds,
     })
     for (const day of schedule) for (const item of day.items) item.include = true
-    preview.value = { date, days: schedule, snapshot: taskSnapshot(tasks.list) }
+    preview.value = { date, days: schedule, snapshot: taskSnapshot(tasks.list, timer.sessions, date) }
   } catch (e) {
     error.value = e.message
   }
@@ -339,6 +339,11 @@ async function apply() {
               <div class="between">
                 <strong>{{ mdWeekLabel(day.date) }}</strong><span>可用 {{ day.free }} 分钟</span>
               </div>
+              <small class="plan-budget">
+                <template v-if="day.date === preview.date">今日已投入 {{ day.spent }} 分钟 · </template>
+                待办预留 {{ day.reserved }} 分钟
+                <template v-if="day.unknown">（含 {{ day.unknown }} 项未估时任务）</template>
+              </small>
               <label v-for="item in day.items" :key="item.subjectId" class="proposal">
                 <input type="checkbox" v-model="item.include" :disabled="saving" />
                 <span

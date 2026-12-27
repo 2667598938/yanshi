@@ -6,6 +6,7 @@ Pass an optional destination directory to keep viewport screenshots.
 
 import os
 import sys
+import time
 from pathlib import Path
 
 from check_release_ui import LEARNER, server
@@ -38,7 +39,8 @@ def check_flow(browser, origin, destination):
         "response", lambda r: errors.append(str(r.status)) if r.status >= 500 else None
     )
     page.add_init_script("sessionStorage.setItem('yanshi:brand-opening:v2','seen')")
-    page.set_default_timeout(9000)
+    page.set_default_timeout(20000)
+    expect.set_options(timeout=15000)
     loc = page.locator
 
     def button(text):
@@ -138,6 +140,7 @@ def check_flow(browser, origin, destination):
         button("预览分科任务").click()
         expect(loc(".proposal").first).to_be_visible()
         expect(loc(".subject-coverage")).to_have_count(2)
+        expect(loc(".plan-budget").first).to_contain_text("今日已投入 0 分钟")
         expect(loc(".subject-coverage").first).to_contain_text("数学 · 建议")
         loc(".subject-coverage summary").first.click()
         expect(loc(".subject-coverage").first.locator("p")).to_have_count(7)
@@ -156,12 +159,54 @@ def check_flow(browser, origin, destination):
         loc('.tabbar a[href="/"]').click()
         expect(loc(".start-focus")).to_be_visible()
         capture("home", ".start-focus")
-        if loc(".plan-start").count():
-            title = loc(".plan-line").first.locator(".task-row").inner_text().strip()
-            loc(".plan-start").first.click()
-            expect(loc("#learning-content")).to_have_value(title)
-            expect(loc(".task-focus-result")).to_contain_text(title)
-            capture("task-focus", ".start-btn")
+        line = loc(".plan-line").filter(has_text="数学").first
+        if line.count():
+            title = line.locator(".task-row").inner_text().strip()
+            line.locator(".plan-start").click()
+        else:
+            # 临近午夜，今日预算可能不足。仍从日历中打开已选中的数学任务。
+            page.goto("/tasks")
+            task = loc(".task-row").filter(has_text="数学").first
+            title = task.locator(".task-title").inner_text().strip()
+            task.get_by_role("button", name="为此任务专注").click()
+        expect(loc("#learning-content")).to_have_value(title)
+        expect(loc(".task-focus-result")).to_contain_text("定积分换元")
+        capture("task-focus", ".start-btn")
+        loc(".start-btn").click()
+        end = loc(".active-controls .ctl-end")
+        expect(end).to_be_visible()
+        # 使用真实经过时间，确认保存、同步、完成任务是三个独立步骤。
+        time.sleep(3)
+        end.click()
+        loc(".sheet button.btn-tomato").click()
+        result = loc(".finished-task-result")
+        expect(result).to_contain_text("定积分换元")
+        expect(result.get_by_role("button")).to_be_enabled()
+        expect(loc(".sheet")).to_contain_text("云端已确认", timeout=30000)
+        result.get_by_role("button").click()
+        expect(result).to_contain_text("此任务已完成")
+        headers = {"Authorization": "Bearer " + auth.json()["data"]["access_token"]}
+        for _ in range(30):
+            response = ctx.request.get("/api/v1/sync/records", headers=headers)
+            assert response.ok, response.status
+            records = [row["record"] for row in response.json()["data"]["records"] if row["record"]]
+            sessions = [item for item in records if item["type"] == "session"]
+            assert len(sessions) == 1 and sessions[0]["actualSec"] > 0
+            session = sessions[0]
+            task = next(row for row in records if row["id"] == session["taskId"])
+            assert task["subjectId"] == session["subjectId"] and task["title"] == title
+            if task["done"]:
+                break
+            time.sleep(0.5)
+        assert task["done"] and sum(bool(t.get("done")) for t in records if t["type"] == "task") == 1
+        print("同科专注与原任务已从隔离服务端读回，秒数", session["actualSec"], flush=True)
+        button("完成").last.click()
+        page.get_by_role("button", name="跳过复盘").click()
+        loc(".active-controls .ctl-end").click()
+        page.goto("/plan")
+        button("预览分科任务").click()
+        expect(loc(".plan-budget").first).to_contain_text("今日已投入 1 分钟")
+        capture("after-settlement")
         page.goto("/focus")
         expect(loc(".start-btn")).to_be_visible()
         capture("focus", ".start-btn")
@@ -175,7 +220,7 @@ def check_flow(browser, origin, destination):
         capture("mock")
         assert not errors, errors
     except Exception:
-        print(page.url, loc("main").inner_text()[:750], errors, flush=True)
+        print(page.url, loc("#main-content").inner_text()[:750], errors, flush=True)
         raise
     finally:
         ctx.close()

@@ -33,9 +33,17 @@
         <div v-if="open" class="clock" role="timer">剩余 {{ clock }}</div>
         <p v-else role="status">{{ row.state === 'expired' ? '到时已封卷' : '已交卷' }} · 未评分</p>
         <p v-if="open && !row.writable">本设备只读。接管后原设备将不能提交。</p>
+        <ExamQuestions
+          :key="row.attempt_id"
+          :answer="draft"
+          :editable="editable && (!busy || busy === 'save')"
+          @append="appendQuestion"
+          @jump="locate"
+        />
         <label class="field"
           >答题稿
           <textarea
+            ref="answerField"
             :value="draft"
             @input="edit($event.target.value, $event.isComposing)"
             @compositionend="schedule"
@@ -122,9 +130,10 @@
 </template>
 
 <script setup>
-import { computed, ref, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, nextTick, onBeforeUnmount, watch } from 'vue'
 import { activeAccountId, localAccountScope } from '../../../platform/db'
 import { useAuthStore } from '../../account/stores/auth'
+import ExamQuestions from './ExamQuestions.vue'
 import { examDrafts } from '../utils/examDrafts'
 import { http } from '../../../platform/http/client'
 import { askConfirm } from '../../../shared/composables/useConfirm'
@@ -239,6 +248,21 @@ function remove(entry) {
     if (current(captured))
       candidates.value = candidates.value.filter((x) => x.version !== entry.version)
   })
+}
+
+const answerField = ref(null)
+function locate(offset) {
+  const field = answerField.value
+  if (!field) return
+  field.focus()
+  field.setSelectionRange(offset, offset)
+}
+async function appendQuestion(answer) {
+  if (!editable.value || (busy.value && busy.value !== 'save')) return
+  const attempt = row.value.attempt_id
+  edit(answer)
+  await nextTick()
+  if (row.value?.attempt_id === attempt && draft.value === answer) locate(answer.length)
 }
 
 function schedule() {

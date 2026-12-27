@@ -286,3 +286,30 @@ def test_day_cap_and_existing_tasks_are_distinct_from_time_shortage(client, monk
     late = client.get(URL, headers=h).json()["data"]
     assert all(s["suggested_minutes"] == 0 for s in late["subjects"])
     assert late["subjects"][3]["coverage"][0]["reason"] == "insufficient_time"
+
+
+def test_subject_mismatch_does_not_reduce_reservation(client, monkeypatch):
+    h = setup(client, monkeypatch)
+    monkeypatch.setattr(
+        "app.modules.account.schemas.session.utcnow",
+        lambda: NOW.replace(tzinfo=None) - timedelta(hours=8),
+    )
+    push(
+        client,
+        h,
+        [
+            {
+                "type": "task",
+                "id": "lang",
+                "title": "精读",
+                "subjectId": "english",
+                "estimatedMin": 20,
+                "scheduledDay": TODAY,
+            },
+            dict(session_record("math-session", 600, ended_at=NOW), taskId="lang"),
+        ],
+    )
+    data = client.get(URL, headers=h).json()["data"]
+    assert data["spent"] == 10
+    assert data["days"][0]["reserved"] == 20
+    assert data["days"][0]["free"] == 30

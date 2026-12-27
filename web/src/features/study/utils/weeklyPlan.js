@@ -99,12 +99,34 @@ export function assessSubjects(targets, active, mistakes, papers, now) {
 }
 
 // The token covers plan-relevant local changes, including writes made in a different tab.
-export function taskSnapshot(rows) {
-  return JSON.stringify(
-    rows
-      .map((t) => [t.id, taskDay(t), t.done, t.estimatedMin, t.subjectId, t.originalScheduledDay])
-      .sort(),
+export function taskEffort(tasks, sessions) {
+  const subjects = new Map(tasks.map((t) => [t.id, t.subjectId]))
+  const result = Object.create(null)
+  for (const row of sessions) {
+    if (!row.taskId) continue
+    // 删除任务不抹去历史投入。仍在排期中的任务只计入本科目的有效时长。
+    if (subjects.has(row.taskId) && (!row.subjectId || subjects.get(row.taskId) !== row.subjectId))
+      continue
+    result[row.taskId] = (result[row.taskId] || 0) + row.actualSec
+  }
+  return result
+}
+
+export function taskSnapshot(rows, sessions = [], today) {
+  const effective = sessions.filter(
+    (s) => ['done', 'quit'].includes(s.status) && !s.conflict_flag && !s.validation_issue,
   )
+  const effort = taskEffort(rows, effective)
+  const spent = effective.reduce((sum, s) => sum + (s.date === today ? s.actualSec : 0), 0)
+  return JSON.stringify([
+    spent,
+    rows
+      .map((t) => [
+        t.id, taskDay(t), t.done, t.estimatedMin, t.subjectId, t.originalScheduledDay,
+        Boolean(t.weeklyPractice), effort[t.id] || 0,
+      ])
+      .sort(),
+  ])
 }
 
 export function weeklyPlan({
@@ -139,7 +161,7 @@ export function weeklyPlan({
       0,
       (i ? budget : Math.min(budget - Math.ceil(todayMinutes), minutesLeft)) - reserved,
     )
-    const day = { date, free, unknown, items: [] }
+    const day = { date, free, reserved, spent: i ? 0 : Math.ceil(todayMinutes), unknown, items: [] }
     days.push(day)
     const available = subjects.filter(
       (s) =>

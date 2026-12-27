@@ -64,9 +64,11 @@ def _workload(db, uid, today):
     ):
         if fact.study_date == today:
             spent += fact.actual_sec
-        task_id = json.loads(raw).get("taskId")
-        if isinstance(task_id, str):
-            by_task[task_id] += fact.actual_sec
+        # 跨科或失去关联的专注仍计入当日投入，不能冲抵其他科目的任务预算。
+        record = json.loads(raw)
+        task_id, subject = record.get("taskId"), record.get("subjectId")
+        if isinstance(task_id, str) and isinstance(subject, str) and subject:
+            by_task[(task_id, subject)] += fact.actual_sec
     return (spent + 59) // 60, by_task
 
 
@@ -169,7 +171,7 @@ def preview(db, user, now):
             allocated[sid] += estimate
             if not task.get("done"):
                 if task.get("estimatedMin"):
-                    reserved += max(0, estimate - by_task[task["id"]] // 60)
+                    reserved += max(0, estimate - by_task[(task["id"], sid)] // 60)
                 else:
                     reserved += block
                     unestimated += 1

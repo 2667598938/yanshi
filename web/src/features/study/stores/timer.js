@@ -8,6 +8,8 @@ import { activeAccountId, db, currentKey, localAccountScope, uid } from '../../.
 import { enqueueRecord, enqueueDelete } from '../../../platform/sync/engine'
 import { useLearningSettingsStore } from './learningSettings'
 import { useClockStore } from '../../../shared/stores/clock'
+import { useTasksStore } from './tasks'
+import { taskEffort } from '../utils/weeklyPlan'
 import { clockNow } from '../../../shared/utils/clock'
 
 let ticker = null
@@ -150,10 +152,7 @@ export const useTimerStore = defineStore('timer', {
           (x.status === 'done' || x.status === 'quit') && !x.conflict_flag && !x.validation_issue,
       ),
     taskSeconds() {
-      const result = {}
-      for (const row of this.effectiveSessions)
-        if (row.taskId) result[row.taskId] = (result[row.taskId] || 0) + row.actualSec
-      return result
+      return taskEffort(useTasksStore().list, this.effectiveSessions)
     },
     todaySessions() {
       const today = useClockStore().today

@@ -149,3 +149,37 @@ it('迟到的封卷详情不允许覆盖新账号或替代当前答题稿', asyn
   expect(view.text()).not.toContain('旧答卷')
   expect(view.find('textarea').exists()).toBe(false)
 })
+
+it('按题号追加答题区并定位，保留旧稿和多行内容，重复题号不会覆盖', async () => {
+  http.get.mockResolvedValueOnce(current)
+  await show()
+  const field = view.get('textarea')
+  const number = view.get('input[aria-label="题号"]')
+  await number.setValue('3')
+  await button('添加答题区').trigger('click')
+  expect(field.element.value).toBe('原始稿\n【第3题】\n')
+  await field.setValue(field.element.value + '先求导\n再积分')
+  await number.setValue('3')
+  await button('添加答题区').trigger('click')
+  expect(field.element.value).toBe('原始稿\n【第3题】\n先求导\n再积分')
+  expect(view.text()).toContain('已填写 1 题')
+  expect(view.text()).toContain('题号已存在')
+  await button('第3题').trigger('click')
+  expect(field.element.selectionStart).toBe('原始稿\n【第3题】\n'.length)
+  expect(field.element.selectionEnd).toBe(field.element.selectionStart)
+})
+
+it('封卷按原稿标出空白和重复题号，普通行内文字不作题号', async () => {
+  http.get.mockResolvedValueOnce({
+    ...current,
+    state: 'submitted',
+    writable: false,
+    answer: '见【第1题】\n【第2题】\n \n【第2题】\nB',
+  })
+  await show()
+  expect(view.find('input[aria-label="题号"]').exists()).toBe(false)
+  expect(view.text()).toContain('空白 1 题')
+  expect(view.text()).toContain('题号重复')
+  expect(view.findAll('.answer-jump')).toHaveLength(2)
+  expect(view.get('textarea').element.readOnly).toBe(true)
+})
