@@ -2551,3 +2551,24 @@ it('未授权文本模型时说明原因且不尝试个人密钥', async () => {
   expect(aiApi.key).not.toHaveBeenCalled()
   expect(aiPlatform.chatStream).not.toHaveBeenCalled()
 })
+
+it('分支回到前台后撤下异端已删除的来源，保留本轮草稿和独立回答', async () => {
+  const branch = { id: 62, title: '分支 · 换元', parent_id: 61 }
+  const own = { id: 94, role: 'assistant', content: '分支独立回答' }
+  aiApi.conversations.mockResolvedValue([branch])
+  aiApi.conversation.mockResolvedValueOnce({
+    ...branch,
+    messages: [{ id: 91, role: 'assistant', content: '原文已撤回', inherited: true }, own],
+  }).mockResolvedValue({ ...branch, parent_id: null, messages: [own] })
+  await render()
+  await openHistoryItem(branch.title)
+  expect(wrapper.text()).toContain('原文已撤回')
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('继续计算草稿')
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('原文已撤回')
+  expect(wrapper.findAll('button').some((b) => b.text() === '原对话')).toBe(false)
+  expect(wrapper.text()).toContain('分支独立回答')
+  expect(draft.element.value).toBe('继续计算草稿')
+})

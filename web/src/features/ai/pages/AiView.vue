@@ -449,7 +449,7 @@ onBeforeUnmount(() => {
   colorMedia?.removeEventListener('change', systemThemeChanged)
   motionMedia?.removeEventListener('change', motionChanged)
   document.removeEventListener('pointerdown', closeOutside)
-  document.removeEventListener('visibilitychange', scheduleHistoryRefresh)
+  document.removeEventListener('visibilitychange', onHistoryVisibility)
   clearTimeout(historyPoll)
   recognition?.abort()
   controller?.abort()
@@ -1492,6 +1492,33 @@ function historyMessages(rows, truncatedIds = [], stoppedIds = []) {
   })
 }
 
+let sourceCheck = 0
+async function onHistoryVisibility() {
+  scheduleHistoryRefresh()
+  const check = ++sourceCheck
+  if (document.hidden || loadingConversation.value || !account.isCurrent()) return
+  if (!parentConversationId.value && !messages.value.some((m) => m.inherited)) return
+  const id = conversationId.value
+  const generation = conversationGeneration
+  try {
+    const data = await aiApi.conversation(id)
+    if (
+      !alive || !account.isCurrent() || check !== sourceCheck ||
+      generation !== conversationGeneration || id !== conversationId.value
+    ) return
+    // Only prune inherited rows. A live reply or unsent draft belongs to this branch.
+    const kept = new Set(data.messages.filter((m) => m.inherited).map((m) => m.id))
+    messages.value = messages.value.filter((m) => !m.inherited || kept.has(m.id))
+    parentConversationId.value = data.parent_id ?? null
+  } catch (error) {
+    if (!alive || !account.isCurrent() || check !== sourceCheck || generation !== conversationGeneration) return
+    if (error.status === 404) {
+      messages.value = messages.value.filter((m) => !m.inherited)
+      parentConversationId.value = null
+    } else toast('暂时无法核对原对话，请联网后重新打开分支')
+  }
+}
+
 function scheduleHistoryRefresh() {
   clearTimeout(historyPoll)
   if (alive && !document.hidden && !loadingConversation.value && historyPending.value) {
@@ -1604,7 +1631,7 @@ onMounted(async () => {
   window.addEventListener('resize', viewportChanged)
   window.addEventListener('resize', loadDesktopHistory)
   document.addEventListener('pointerdown', closeOutside)
-  document.addEventListener('visibilitychange', scheduleHistoryRefresh)
+  document.addEventListener('visibilitychange', onHistoryVisibility)
   viewportChanged()
   loadCatalog()
   loadConfig()

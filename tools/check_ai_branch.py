@@ -52,6 +52,25 @@ def main():
             expect(later).to_have_count(0)
             page.get_by_role("button", name="原对话", exact=True).click()
             expect(later).to_be_visible()
+            page.get_by_role("button", name="从这里分支").click()
+            inherited = page.get_by_text("来自原对话", exact=True).first
+            expect(inherited).to_be_visible()
+            draft = page.locator(".composer textarea")
+            draft_text = "保留本机草稿"
+            draft.fill(draft_text)
+            other = browser.new_context(base_url=origin)
+            token = other.request.post(
+                "/api/v1/auth/login", data={"email": LEARNER[0], "password": LEARNER[1]}
+            ).json()["data"]["access_token"]
+            headers = {"Authorization": "Bearer " + token}
+            rows = other.request.get(PATH, headers=headers).json()["data"]
+            cid = next(row["id"] for row in rows if row["title"] == "合成作文")
+            assert other.request.delete(f"{PATH}/{cid}", headers=headers).ok
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            expect(inherited).to_have_count(0)
+            expect(draft).to_have_value(draft_text)
+            other.close()
+            print("异端删除后撤下来源，草稿仍可编辑")
             print("360 像素搜索、分支截断和回到原对话均通过")
         finally:
             browser.close()
