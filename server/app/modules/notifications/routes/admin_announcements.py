@@ -13,6 +13,7 @@ from app.modules.account.schemas.account import (
     AnnouncementInput,
     AnnouncementUpdate,
 )
+from app.modules.account.services.workspace import commit_workspace
 from app.serializers import iso
 
 router = APIRouter()
@@ -28,7 +29,7 @@ def create_announcement(
     row = Announcement(content=body.content, created_by=admin.id)
     db.add(row)
     audit(db, request, "admin.create_announcement", user_id=admin.id)
-    db.commit()
+    commit_workspace(db, request)
     db.refresh(row)
     return ok(
         {
@@ -74,7 +75,7 @@ def update_announcement(
         "admin.update_announcement",
         detail=json.dumps({"id": ann_id, "before": before, "after": values}, ensure_ascii=False),
     )
-    db.commit()
+    commit_workspace(db, request)
     db.refresh(row)
     return ok(
         {
@@ -93,7 +94,7 @@ def delete_announcement(ann_id: int, request: Request, db=Depends(get_db)):
         raise ApiError(404, 40401, "公告不存在")
     db.delete(row)
     audit(db, request, "admin.delete_announcement", detail=str(ann_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok()
 
 

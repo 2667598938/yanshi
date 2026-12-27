@@ -13,6 +13,7 @@ from app.models import (
     Config,
     User,
 )
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.operations.services.site_config import config_get
 from app.modules.sync.services.sync import sync_write_lock
 from app.time import utcnow
@@ -138,7 +139,7 @@ def update_config(
             ),
         )
         try:
-            db.commit()
+            commit_workspace(db, request)
         except IntegrityError:
             db.rollback()
             raise ApiError(409, 40902, "配置已被其他请求修改，请刷新比较") from None

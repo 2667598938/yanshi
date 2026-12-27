@@ -14,6 +14,7 @@ from app.modules.account.schemas.account import (
     InviteCreate,
 )
 from app.modules.account.services.security import new_invite_code
+from app.modules.account.services.workspace import commit_workspace
 from app.time import utcnow
 
 router = APIRouter()
@@ -42,5 +43,5 @@ def batch_invites(
         db.add(row)
         rows.append(row)
     audit(db, request, "admin.batch_invites", detail=str(body.count))
-    db.commit()
+    commit_workspace(db, request)
     return ok([invite_dict(row) for row in rows])

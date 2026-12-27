@@ -23,6 +23,7 @@ from app.modules.account.schemas.account import (
 )
 from app.modules.account.services.profile import profile_write
 from app.modules.account.services.security import hash_password, new_invite_code
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.notifications.services.messages import create_message
 from app.modules.operations.services import features as feature_service
 from app.modules.operations.services.site_config import config_get
@@ -90,7 +91,7 @@ def create_member(body: AdminCreateMember, request: Request, db=Depends(get_db))
     db.add(user)
     db.flush()
     audit(db, request, "admin.create_member", user_id=user.id, detail=body.email)
-    db.commit()
+    commit_workspace(db, request)
     db.refresh(user)
     return ok(member_dict(user))
 
@@ -305,7 +306,7 @@ def update_member(
         from app.modules.account.services.profile import snapshot_profile
 
         snapshot_profile(db, user)
-    db.commit()
+    commit_workspace(db, request)
     db.refresh(user)
     return ok(member_dict(user))
 
@@ -314,7 +315,7 @@ def update_member(
 def reset_member_password(uid: int, request: Request, db=Depends(get_db)):
     # 旧客户端即使携带合法管理员会话也不得代替用户选择密码。
     audit(db, request, "admin.password_write_denied", detail=f"target={uid}")
-    db.commit()
+    commit_workspace(db, request)
     raise ApiError(403, 40301, "管理员不能设置成员密码，请使用本人验证恢复")
 
 
@@ -351,7 +352,7 @@ def create_invite(
     )
     db.add(row)
     audit(db, request, "admin.create_invite", detail="生成1个邀请码")
-    db.commit()
+    commit_workspace(db, request)
     db.refresh(row)
     return ok(invite_dict(row))
 
@@ -365,5 +366,5 @@ def delete_invite(invite_id: int, request: Request, db=Depends(get_db)):
         raise ApiError(400, 40001, "已使用的邀请码不能删除")
     db.delete(row)
     audit(db, request, "admin.delete_invite", detail=str(invite_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok()

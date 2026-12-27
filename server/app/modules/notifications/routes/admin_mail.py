@@ -7,6 +7,7 @@ from app.models import (
     EmailJob,
     User,
 )
+from app.modules.account.services.workspace import commit_workspace
 from app.serializers import iso
 from app.time import utcnow
 
@@ -67,10 +68,12 @@ def retry_email_job(job_id: int, request: Request, db=Depends(get_db), admin=Dep
             EmailJob.attempts == row.attempts,
             EmailJob.lease_token.is_(None),
         )
-        .values(status="pending", attempts=0, locked_at=None, next_attempt_at=utcnow(), last_error="")
+        .values(
+            status="pending", attempts=0, locked_at=None, next_attempt_at=utcnow(), last_error=""
+        )
     ).rowcount
     if changed != 1:
         raise ApiError(409, 40901, "邮件任务已变化，请刷新后核对")
     audit(db, request, "email.retry", user_id=row.user_id, detail=str(job_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok({"queued": True})

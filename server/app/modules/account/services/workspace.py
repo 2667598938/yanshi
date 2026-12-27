@@ -67,6 +67,10 @@ def verify(request, admin, db):
         raise denied()
     store = request.app.state.transient
     record = store.get(key(request))
+    return check_grant(request, admin, record)
+
+
+def check_grant(request, admin, record):
     row = operator(request.app.state.settings, admin)
     expected = binding(request, admin, row)
     if row.access == "overview" and (request.method, request.scope["path"]) not in {
@@ -120,3 +124,35 @@ def open_session(request, response, admin, body, db):
     request.state.workspace_access = row.access
     request.state.owner_subject = row.subject
     return now + TTL
+
+
+def commit_workspace(db, request):
+    """仅用于不含外部调用的后台写事务。撤销已先提交时，业务、审计和发件箱一并回滚。"""
+    from sqlalchemy import select
+
+    from app.models import User
+    from app.modules.account.services.session_security import require_active_session
+
+    state = request.app.state
+    try:
+        db.flush()
+        # SQLite 的实际写入已经持有写锁。PostgreSQL 同时覆盖零版还没有策略行的情况。
+        if db.get_bind().dialect.name == "postgresql":
+            db.connection().exec_driver_sql("LOCK TABLE privileged_policy IN SHARE MODE")
+        if not current(state, db):
+            raise denied()
+        admin = db.scalar(
+            select(User)
+            .where(User.id == request.state.actor_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if not admin or admin.status != "active" or admin.role != "admin":
+            raise denied()
+        require_active_session(request, db, {"sid": request.state.session_id})
+        record = state.transient.read_locked(db, key(request))
+        check_grant(request, admin, record)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise

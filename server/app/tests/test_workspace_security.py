@@ -271,3 +271,58 @@ def test_private_restore_keeps_newer_policy(client, tmp_path):
     verify_and_restore(old, target, privacy_reference=reference)
     with closing(sqlite3.connect(target / "database.sqlite")) as db:
         assert db.execute("SELECT revision FROM privileged_policy").fetchone() == (2,)
+
+
+def test_rotation_in_another_process_blocks_inflight_config(client, monkeypatch):
+    """配置请求已过入口验证。另一个解释器的撤销提交后，旧请求不得落库。"""
+    import subprocess
+    import sys
+
+    from app.models import Config
+    from app.modules.account.services import workspace
+    from app.tests.conftest import workspace_fixture, workspace_proof
+
+    state = client.app.state
+    headers = raw(client)
+    seed = workspace_fixture(state.settings)
+    assert client.post(WORK, headers=headers, json=workspace_proof(seed)).is_success
+    original = workspace.verify
+    rotated = []
+
+    def verified(*args):
+        result = original(*args)
+        if not rotated:
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    """
+import sys
+from types import SimpleNamespace
+from app.config import Settings
+from app.database import make_database
+from app.modules.account.services.privileged_policy import activate
+settings = Settings(environment="test", database_url=sys.stdin.read(),
+                    privileged_policy_revision=1, workspace_operators=[])
+engine, factory = make_database(settings.database_url)
+activate(SimpleNamespace(settings=settings, secret="isolated", session_factory=factory))
+engine.dispose()
+""",
+                ],
+                input=state.settings.database_url,
+                text=True,
+                timeout=30,
+                check=True,
+            )
+            rotated.append(True)
+        return result
+
+    monkeypatch.setattr(workspace, "verify", verified)
+    path = ROOT + "/admin/config"
+    response = client.put(path, headers=headers, json={"site_name": "撤销后不可写"})
+    assert rotated and response.status_code == 403
+    assert client.get(WORK, headers=headers).status_code == 403
+    with state.session_factory() as db:
+        row = db.get(Config, "site_name")
+        assert not row or "撤销后不可写" not in row.config_value
+        assert not db.get(Config, "admin_config_revision")

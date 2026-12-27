@@ -428,3 +428,9 @@ def test_copy_mark(postgres_client):
     from app.tests.test_study_sources import test_copy_verified_mark_to_latest_only
 
     test_copy_verified_mark_to_latest_only(postgres_client)
+
+
+def test_rotation_in_another_process(postgres_client, monkeypatch):
+    from app.tests import test_workspace_security as security
+
+    security.test_rotation_in_another_process_blocks_inflight_config(postgres_client, monkeypatch)

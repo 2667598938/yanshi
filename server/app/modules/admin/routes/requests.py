@@ -11,6 +11,7 @@ from app.models import (
 from app.modules.account.schemas.account import (
     FeatureRequestReview,
 )
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.commerce.routes.vip import FEATURE_LABELS
 from app.modules.notifications.services.messages import create_message
 from app.modules.operations.services import features as feature_service
@@ -109,5 +110,5 @@ def review_request(
         user_id=row.user_id,
         detail=f"{rid} {row.status} {row.review_note}".strip(),
     )
-    db.commit()
+    commit_workspace(db, request)
     return ok(admin_request_dict(row, user))

@@ -58,6 +58,10 @@ class PersistentTransientStore:
         row.expires_at = time.time() + ttl
         db.flush()
 
+    def read_locked(self, db, key):
+        """沿用调用方的写事务，在同一个提交点核对仍有效的凭据。"""
+        return self._get(db, key)
+
     def get(self, key):
         with self.transaction() as db:
             return self._get(db, key)

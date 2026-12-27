@@ -7,6 +7,7 @@ from app.models import (
     FeatureRequest,
     User,
 )
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.admin.routes.requests import admin_request_dict
 from app.modules.commerce.routes.vip import FEATURE_LABELS
 from app.modules.notifications.services.messages import create_message
@@ -50,5 +51,5 @@ def revoke_request(rid: int, request: Request, db=Depends(get_db), admin=Depends
         settings=request.app.state.settings,
     )
     audit(db, request, "admin.revoke_request", user_id=row.user_id, detail=str(rid))
-    db.commit()
+    commit_workspace(db, request)
     return ok(admin_request_dict(row, user))
