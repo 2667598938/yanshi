@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.database import begin_development_transaction
 from app.errors import ApiError
+from app.infra.services.transient import digest
 from app.models import (
     CommerceLedger,
     CommerceOrder,
@@ -29,7 +30,8 @@ from app.models import (
 from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.commerce import MembershipTerm
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
-from app.modules.commerce.services import coupon, credits, payment_adapters, terms
+from app.modules.account.services.workspace import commit_workspace
+from app.modules.commerce.services import coupon, credits, ledger, payment_adapters, terms
 from app.modules.commerce.services.billing import VIP_PLANS_DEFAULT
 from app.time import utcnow
 
@@ -863,6 +865,7 @@ def _paid_for_refund(db, order, refund):
 
 def _assert_refundable_fulfillment(db, order):
     """Hold the wallet owner's lock during submission, as for AI reservations."""
+    ledger.require_original(db, order)
     snapshot = order.product_snapshot or {}
     if snapshot.get("kind") == "membership" and int(snapshot.get("days") or 0) > 0:
         user = db.scalar(
@@ -975,23 +978,31 @@ def _apply_refund_result(db, order, refund, payment, result):
     return refund
 
 
-def review_refund(db, settings, admin, refund_no, decision, note=""):
+def query_key(refund_no):
+    return "refund-query:" + digest(refund_no)
+
+
+def review_refund(db, request, admin, refund_no, decision, note=""):
+    """返回退款单及是否已向外部渠道发出请求。"""
+    settings = request.app.state.settings
     order, refund = _locked_refund(db, refund_no)
     if refund.status not in {"requested", "failed"} or _difference(db, refund) is not None:
         raise ApiError(409, 40901, "退款单已处理")
+    if request.app.state.transient.read_locked(db, query_key(refund_no)):
+        raise ApiError(409, 40901, "正在核对原退款单，请稍后刷新")
     refund.reviewer_id = admin.id
     refund.review_note = note
     refund.reviewed_at = utcnow()
     if decision == "reject":
         refund.status = "rejected"
         db.flush()
-        return refund
+        return refund, False
     payment = _paid_for_refund(db, order, refund)
     _assert_refundable_fulfillment(db, order)
     if payment.provider == "sandbox":
         if settings.environment == "production":
             raise ApiError(403, 40301, "生产环境禁止沙箱退款")
-        return _settle_refund_success(db, order, refund, payment, "SBXRF" + refund.refund_no)
+        return _settle_refund_success(db, order, refund, payment, "SBXRF" + refund.refund_no), False
     try:
         adapter = payment_adapters.adapter_for(settings, payment.provider)
     except payment_adapters.PaymentError as exc:
@@ -1005,7 +1016,7 @@ def review_refund(db, settings, admin, refund_no, decision, note=""):
         refund.reason,
     )
     refund.status = "processing"
-    db.commit()
+    commit_workspace(db, request)
     try:
         result = adapter.create_refund(*args)
     except payment_adapters.PaymentError as exc:
@@ -1015,10 +1026,10 @@ def review_refund(db, settings, admin, refund_no, decision, note=""):
     if refund.status != "processing" or _difference(db, refund) is not None:
         raise ApiError(409, 40901, "退款状态已变化，请刷新")
     payment = _paid_for_refund(db, order, refund)
-    return _apply_refund_result(db, order, refund, payment, result)
+    return _apply_refund_result(db, order, refund, payment, result), True
 
 
-def sync_refund(db, settings, admin, refund_no):
+def sync_refund(db, request, refund_no):
     """Only a verified response to this refund can change the order and its benefits."""
     order, refund = _locked_refund(db, refund_no)
     if refund.status not in {"processing", "failed"}:
@@ -1033,16 +1044,25 @@ def sync_refund(db, settings, admin, refund_no):
         ):
             raise ApiError(409, 40901, "原交易与差异记录不符，请人工核对")
         _assert_refundable_fulfillment(db, order)
-        return _settle_refund_success(db, order, refund, payment, refund.provider_refund_no)
+        return _settle_refund_success(db, order, refund, payment, refund.provider_refund_no), False
     if payment.provider not in REAL_PROVIDERS:
         raise ApiError(409, 40901, "该退款单不是在线渠道退款")
+    # 不跨渠道调用持锁。返回时只允许消费同一申请、同一交易、同一状态的结果。
+    original = (refund.status, refund.reviewed_at, _receipt(order, refund, payment))
     try:
-        result = payment_adapters.adapter_for(settings, payment.provider).query_refund(
-            refund.refund_no
-        )
+        adapter = payment_adapters.adapter_for(request.app.state.settings, payment.provider)
+        commit_workspace(db, request)
+        result = adapter.query_refund(refund_no)
     except payment_adapters.PaymentError as exc:
         raise ApiError(503, 50302, str(exc)) from exc
-    return _apply_refund_result(db, order, refund, payment, result)
+    order, refund = _locked_refund(db, refund_no)
+    payment = _paid_for_refund(db, order, refund)
+    if (
+        original != (refund.status, refund.reviewed_at, _receipt(order, refund, payment))
+        or _difference(db, refund) is not None
+    ):
+        raise ApiError(409, 40901, "退款状态已变化，请刷新")
+    return _apply_refund_result(db, order, refund, payment, result), True
 
 
 def _membership_evidence(row, order, term, permanent, until):
@@ -1054,18 +1074,21 @@ def _membership_evidence(row, order, term, permanent, until):
     return None
 
 
-def refund_payload(row, db=None, *, order_no=None, pending=False, membership=None):
+def refund_payload(row, db=None, *, order_no=None, pending=False, membership=None, original=None):
     if db is not None:
         order = db.get(CommerceOrder, row.order_id)
         order_no = order.order_no if order else None
         pending = row.status == "processing" and _difference(db, row) is not None
         if order:
+            if row.status not in {"success", "rejected"}:
+                original = ledger.for_page(db, [order])[order.id]
             term = db.get(MembershipTerm, ("online", order_no))
             user = db.get(User, order.user_id)
             membership = _membership_evidence(row, order, term, user.vip_permanent, user.vip_until)
     return {
         "cursor": row.id,
         "membership_evidence": membership,
+        "ledger_evidence": original,
         "refund_no": row.refund_no,
         "benefit_reconciliation_pending": pending,
         "order_no": order_no,
@@ -1134,12 +1157,16 @@ def admin_refunds(db, limit=100, differences_only=False, before_id=None, waiting
         query = query.where(_waiting(waiting_days))
     if before_id is not None:
         query = query.where(CommerceRefund.id < before_id)
-    rows = db.execute(query.order_by(CommerceRefund.id.desc()).limit(limit))
+    rows = db.execute(query.order_by(CommerceRefund.id.desc()).limit(limit)).all()
+    originals = ledger.for_page(
+        db, (order for row, order, *_ in rows if row.status not in {"success", "rejected"})
+    )
     return [
         refund_payload(
             row,
             order_no=order.order_no,
             pending=pending,
+            original=originals.get(order.id) if row.status not in {"success", "rejected"} else None,
             membership=_membership_evidence(row, order, term, permanent, until),
         )
         for row, order, pending, term, permanent, until in rows

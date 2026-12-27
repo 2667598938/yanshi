@@ -60,3 +60,28 @@ it('未决金额与已退款净额分列，缺凭据时只查原渠道，不能�
     view.unmount()
   }
 })
+
+it('原单实收和权益不符时禁止通过或重发，仍允许查单', async () => {
+  const router = createRouter({ history: createMemoryHistory(), routes: [] })
+  adminCommerceApi.refunds.mockResolvedValue(
+    ['requested', 'failed'].map((status) => ({
+      status,
+      refund_no: status,
+      ledger_evidence: 'mismatch',
+      amount_cents: 1900,
+    })),
+  )
+  const view = mount(AdminCommerceView, {
+    global: { plugins: [router], stubs: { RouterLink: true } },
+  })
+  try {
+    await flushPromises()
+    const [first, second] = view.findAll('.row')
+    expect(first.text()).toContain('请人工对账')
+    expect(first.get('button').element.disabled).toBe(true)
+    expect(second.text()).toContain('同步渠道结果')
+    expect(second.text()).not.toContain('重试退款')
+  } finally {
+    view.unmount()
+  }
+})

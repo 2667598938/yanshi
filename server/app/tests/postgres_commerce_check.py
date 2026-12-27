@@ -466,3 +466,51 @@ def test_provider_only_cannot_receive_owner_ticket(postgres_client):
     from app.tests import test_email_binding as cases
 
     cases.test_provider_only_cannot_receive_owner_ticket(postgres_client)
+
+
+def test_stale_operator_cannot_dispatch(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_stale_operator_cannot_dispatch(postgres_client, monkeypatch)
+
+
+def test_accepted_receipt_survives_operator_rotation(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_accepted_receipt_survives_operator_rotation(postgres_client, monkeypatch)
+
+
+def test_missing_cash_blocks_refund(postgres_client):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_missing_cash_blocks_refund(postgres_client)
+
+
+def test_mismatched_manual_grant_cannot_be_debited(postgres_client):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_mismatched_manual_grant_cannot_be_debited(postgres_client)
+
+
+def test_success_with_duplicate_credit_waits_for_reconciliation(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_success_with_duplicate_credit_waits_for_reconciliation(postgres_client, monkeypatch)
+
+
+def test_stale_operator_cannot_query(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_stale_operator_cannot_query(postgres_client, monkeypatch)
+
+
+def test_stale_operator_cannot_change_payment_mode(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_stale_operator_cannot_change_payment_mode(postgres_client, monkeypatch)
+
+
+def test_query_inflight_cannot_reenter_or_retry(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority as cases
+
+    cases.test_query_inflight_cannot_reenter_or_retry(postgres_client, monkeypatch)

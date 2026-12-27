@@ -85,6 +85,12 @@ class PersistentTransientStore:
             self._set(db, key, value, ttl)
             return True
 
+    def release_if_owned(self, key, owner):
+        """长请求结束时不能误删超时后其他进程取得的占用标记。"""
+        with self.transaction() as db:
+            if self._get(db, key) == owner:
+                db.delete(self._row(db, key))
+
     def count(self, key, ttl):
         with self.transaction() as db:
             row = self._row(db, key)

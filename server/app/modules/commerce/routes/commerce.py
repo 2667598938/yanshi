@@ -1,5 +1,7 @@
 """商业化接口：商品、订单、沙箱支付、退款、财务与后台商品管理。"""
 
+import secrets
+
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import select
@@ -7,6 +9,7 @@ from sqlalchemy import select
 from app.deps import audit, get_admin, get_current_user, get_db
 from app.errors import ApiError, ok
 from app.models import CommerceProduct
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.commerce.schemas.commerce import (
     CommerceConfigInput,
     CreateOrderInput,
@@ -191,7 +194,7 @@ def admin_set_config(
         raise ApiError(403, 40301, "生产环境禁止沙箱支付")
     commerce.set_payment_mode(db, body.payment_mode, admin.id)
     audit(db, request, "commerce.config", admin.id, detail=body.payment_mode)
-    db.commit()
+    commit_workspace(db, request)
     return ok({"payment_mode": body.payment_mode})
 
 
@@ -233,7 +236,7 @@ def admin_create_product(
     )
     db.add(row)
     audit(db, request, "commerce.product.create", admin.id, detail=body.sku)
-    db.commit()
+    commit_workspace(db, request)
     db.refresh(row)
     return ok(commerce.product_payload(row))
 
@@ -279,7 +282,7 @@ def admin_patch_product(
         row.version += 1
         row.updated_at = utcnow()
     audit(db, request, "commerce.product.patch", admin.id, detail=sku)
-    db.commit()
+    commit_workspace(db, request)
     return ok(commerce.product_payload(row))
 
 
@@ -311,11 +314,15 @@ def admin_review_refund(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = commerce.review_refund(
-        db, request.app.state.settings, admin, refund_no, body.decision, body.note
+    row, dispatched = commerce.review_refund(
+        db, request, admin, refund_no, body.decision, body.note
     )
     audit(db, request, "commerce.refund.review", admin.id, detail=f"{refund_no}:{body.decision}")
-    db.commit()
+    if dispatched:
+        # 渠道回执是已发生的事实，不能因操作员随后退出而丢弃。
+        db.commit()
+    else:
+        commit_workspace(db, request)
     return ok(commerce.refund_payload(row, db))
 
 
@@ -323,10 +330,25 @@ def admin_review_refund(
 def admin_sync_refund(
     refund_no: str, request: Request, db=Depends(get_db), admin=Depends(get_admin)
 ):
-    row = commerce.sync_refund(db, request.app.state.settings, admin, refund_no)
-    audit(db, request, "commerce.refund.sync", admin.id, detail=refund_no)
-    db.commit()
-    return ok(commerce.refund_payload(row, db))
+    # 按原退款单跨进程互斥，渠道等待期间不持有数据库写锁。进程中断后允许重新查单。
+    store = request.app.state.transient
+    key, owner = commerce.query_key(refund_no), secrets.token_hex(16)
+    if not store.set_once(key, owner, 120):
+        raise ApiError(409, 40901, "正在核对原退款单，请稍后刷新")
+    try:
+        row, dispatched = commerce.sync_refund(db, request, refund_no)
+        audit(db, request, "commerce.refund.sync", admin.id, detail=refund_no)
+        if dispatched:
+            # 渠道回执是已发生的事实，不能因操作员随后退出而丢弃。
+            db.commit()
+        else:
+            commit_workspace(db, request)
+        return ok(commerce.refund_payload(row, db))
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        store.release_if_owned(key, owner)
 
 
 @router.get("/admin/commerce/finance")

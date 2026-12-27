@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.deps import audit, get_admin, get_current_user, get_db
 from app.errors import ApiError, ok
 from app.models import Attachment, OperationContact, User
+from app.modules.account.services.workspace import commit_workspace
 from app.modules.operations.schemas.operations import (
     ContactInput,
     ContactPatch,
@@ -128,7 +129,7 @@ def admin_create_contact(
 ):
     row = operations.create_contact(db, body, admin.id)
     audit(db, request, "admin.operation.contact.create", admin.id, detail=str(row.id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(operations.contact_payload(row))
 
 
@@ -146,7 +147,7 @@ def admin_update_contact(
     # update_contact expects fields; pass the validated patch object directly.
     row = operations.update_contact(db, contact_id, body)
     audit(db, request, "admin.operation.contact.update", admin.id, detail=str(contact_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(operations.contact_payload(row))
 
 
@@ -156,7 +157,7 @@ def admin_disable_contact(
 ):
     row = operations.set_contact_active(db, contact_id, False)
     audit(db, request, "admin.operation.contact.disable", admin.id, detail=str(contact_id))
-    db.commit()
+    commit_workspace(db, request)
     return ok(operations.contact_payload(row))
 
 
@@ -196,7 +197,7 @@ def admin_manual_transition(
         admin.id,
         detail=order_no,
     )
-    db.commit()
+    commit_workspace(db, request)
     return ok(
         operations.manual_order_payload(
             row, db, include_admin=True, proof_urls=_proof_urls(db, row.proof_keys)
@@ -216,5 +217,5 @@ def admin_manual_gift(
         raise ApiError(404, 40401, "用户不存在")
     row = operations.admin_gift(db, admin, user, body.sku, body.note)
     audit(db, request, "admin.commerce.manual.gift", admin.id, detail=row.order_no)
-    db.commit()
+    commit_workspace(db, request)
     return ok(operations.manual_order_payload(row, db, include_admin=True))

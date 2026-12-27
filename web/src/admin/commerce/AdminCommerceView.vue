@@ -185,8 +185,12 @@ const evidenceLabels = {
   expired: '原会员期已到期，请人工核对',
   reversed: '原会员期已冲正',
 }
+const ledgerLabels = {
+  missing: '缺少原单实收或权益流水，请核对历史账目',
+  mismatch: '原单流水重复或金额、权益不符，请人工对账',
+}
 function needsEvidence(r) {
-  return Boolean(evidenceLabels[r.membership_evidence])
+  return Boolean(evidenceLabels[r.membership_evidence] || ledgerLabels[r.ledger_evidence])
 }
 
 function refundMessage(r) {
@@ -394,8 +398,11 @@ onMounted(load)
           <div v-for="r in refunds" :key="r.refund_no" class="row">
             <div>
               <div class="title">{{ fmt(r.amount_cents) }} · {{ r.reason }}</div>
-              <div v-if="needsEvidence(r) && !['success', 'rejected'].includes(r.status)" class="sub">
+              <div v-if="evidenceLabels[r.membership_evidence] && !['success', 'rejected'].includes(r.status)" class="sub">
                 {{ evidenceLabels[r.membership_evidence] }}
+              </div>
+              <div v-if="ledgerLabels[r.ledger_evidence]" class="sub">
+                {{ ledgerLabels[r.ledger_evidence] }}
               </div>
               <div v-if="filter === 'waiting'" class="sub">原订单 {{ r.order_no }} · 自 {{ (r.reviewed_at || r.created_at)?.slice(0,10) }} 起待确认</div>
               <div v-if="r.benefit_reconciliation_pending" class="sub">

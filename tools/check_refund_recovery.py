@@ -64,7 +64,18 @@ def main():
         page.add_init_script("sessionStorage.setItem('yanshi:brand-opening:v2','seen')")
         page.goto("/admin/commerce")
         row = page.locator(".row").filter(has_text=state["number"])
-        row.get_by_role("button", name="通过", exact=True).click()
+        approve = row.get_by_role("button", name="通过", exact=True)
+        expect(approve).to_be_enabled()
+        with state["factory"].begin() as db:
+            db.query(CommerceLedger).filter_by(account="cash").one().amount_cents -= 1
+        page.reload()
+        expect(row).to_contain_text("请人工对账")
+        expect(approve).to_be_disabled()
+        assert calls == []
+        with state["factory"].begin() as db:
+            db.query(CommerceLedger).filter_by(account="cash").one().amount_cents += 1
+        page.reload()
+        approve.click()
         expect(row).to_contain_text("退款结果待核对")
         expect(row.get_by_role("button")).to_have_count(1)
         with state["factory"].begin() as db:

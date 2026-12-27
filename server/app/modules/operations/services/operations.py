@@ -16,7 +16,7 @@ from app.errors import ApiError
 from app.models import Attachment, CommerceProduct, User
 from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
-from app.modules.commerce.services import coupon, credits, terms
+from app.modules.commerce.services import coupon, credits, ledger, terms
 from app.modules.commerce.services.billing import is_vip
 from app.modules.commerce.services.commerce import check_purchase, payment_mode, product_payload
 from app.serializers import iso
@@ -539,6 +539,7 @@ def _refund_manual(db, admin, order, note):
         raise ApiError(409, 40901, "只有已履约人工订单可退款")
     if order.source != "manual":
         raise ApiError(409, 40901, "赠送订单不能按营业收入退款")
+    ledger.require_original(db, order, manual=True)
     user = db.scalar(
         select(User)
         .where(User.id == order.user_id)

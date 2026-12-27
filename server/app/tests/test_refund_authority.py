@@ -1,0 +1,212 @@
+"""仅使用隔离订单和渠道桩。"""
+
+from types import SimpleNamespace
+
+from app.models import CommerceLedger, CommerceOrder, CommerceRefund
+from app.models.operations import CommerceManualLedger
+from app.modules.account.services import workspace
+from app.modules.account.services.privileged_policy import activate
+from app.modules.commerce.services import payment_adapters
+from app.tests.test_operations import setup_contact
+from app.tests.test_refund_integrity import (
+    ADMIN,
+    approve,
+    h,
+    headers,
+    member,
+    paid_order,
+    payment,
+    submit,
+    unchanged,
+)
+
+
+def rotate(client):
+    state = client.app.state
+    activate(
+        SimpleNamespace(
+            settings=state.settings.model_copy(update={"privileged_policy_revision": 2}),
+            secret=state.secret,
+            session_factory=state.session_factory,
+        )
+    )
+
+
+def revoke_on_entry(client, monkeypatch):
+    original = workspace.verify
+
+    def check(*args):
+        until = original(*args)
+        rotate(client)
+        return until
+
+    monkeypatch.setattr(workspace, "verify", check)
+
+
+def test_stale_operator_cannot_dispatch(client, monkeypatch):
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    with client.app.state.session_factory.begin() as db:
+        payment(db).provider = "wechat"
+    sent = []
+
+    class Stub:
+        def create_refund(self, *args):
+            sent.append(args)
+            raise payment_adapters.PaymentError("offline")
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    revoke_on_entry(client, monkeypatch)
+    result = approve(client, admin, number)
+    assert not sent
+    assert result.status_code == 403
+    with client.app.state.session_factory() as db:
+        assert db.query(CommerceRefund).one().status == "requested"
+    unchanged(client, buyer)
+
+
+def test_accepted_receipt_survives_operator_rotation(client, monkeypatch):
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    with client.app.state.session_factory.begin() as db:
+        payment(db).provider = "wechat"
+
+    class Stub:
+        def create_refund(self, *args):
+            rotate(client)
+            return payment_adapters.RefundResult(
+                "wechat", number, "remote-refund", "success", 1900, {}
+            )
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    assert approve(client, admin, number).is_success
+    assert approve(client, admin, number).status_code == 403
+    with client.app.state.session_factory() as db:
+        assert db.query(CommerceOrder).one().refunded_cents == 1900
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 2
+
+
+def test_missing_cash_blocks_refund(client):
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    with client.app.state.session_factory.begin() as db:
+        db.query(CommerceLedger).filter_by(account="cash").delete()
+    assert approve(client, admin, number).status_code == 409
+    unchanged(client, buyer)
+    row = client.get(ADMIN.rstrip("/"), headers=admin).json()["data"][0]
+    assert row["ledger_evidence"] == "missing"
+
+
+def test_mismatched_manual_grant_cannot_be_debited(client):
+    admin = headers(client)
+    buyer = h(member(client, admin)["access_token"])
+    setup_contact(client, admin)
+    order = client.post(
+        "/api/v1/commerce/manual-orders",
+        headers=buyer,
+        json={"sku": "vip_monthly", "idempotency_key": "mismatch-grant"},
+    ).json()["data"]
+    url = f"/api/v1/admin/commerce/manual-orders/{order['order_no']}/transition"
+
+    def apply(action):
+        return client.post(url, headers=admin, json={"action": action, "note": "仅核对原单"})
+
+    assert apply("confirm").is_success and apply("fulfill").is_success
+    with client.app.state.session_factory.begin() as db:
+        db.query(CommerceManualLedger).filter_by(account="membership").one().units += 1
+    assert apply("refund").status_code == 409
+    with client.app.state.session_factory() as db:
+        assert db.query(CommerceManualLedger).filter_by(direction="debit").count() == 0
+
+
+def test_success_with_duplicate_credit_waits_for_reconciliation(client, monkeypatch):
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    with client.app.state.session_factory.begin() as db:
+        payment(db).provider = "wechat"
+    calls = []
+
+    class Stub:
+        def create_refund(self, *args):
+            calls.append(number)
+            with client.app.state.session_factory.begin() as db:
+                oid = db.query(CommerceOrder).one().id
+                db.add(
+                    CommerceLedger(
+                        order_id=oid, account="cash", amount_cents=1900, direction="credit"
+                    )
+                )
+            return payment_adapters.RefundResult(
+                "wechat", number, "remote-refund", "success", 1900, {}
+            )
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    result = approve(client, admin, number).json()["data"]
+    assert result["benefit_reconciliation_pending"] and result["ledger_evidence"] == "mismatch"
+    unchanged(client, buyer)
+    assert client.post(ADMIN + number + "/sync", headers=admin).status_code == 409
+    with client.app.state.session_factory.begin() as db:
+        db.delete(db.query(CommerceLedger).order_by(CommerceLedger.id.desc()).first())
+    assert client.post(ADMIN + number + "/sync", headers=admin).is_success
+    assert calls == [number]
+
+
+def test_stale_operator_cannot_query(client, monkeypatch):
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    with client.app.state.session_factory.begin() as db:
+        payment(db).provider = "wechat"
+        db.query(CommerceRefund).one().status = "processing"
+    called = []
+
+    class Stub:
+        def query_refund(self, *args):
+            called.append(args)
+            raise payment_adapters.PaymentError("offline")
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    revoke_on_entry(client, monkeypatch)
+    response = client.post(ADMIN + number + "/sync", headers=admin)
+    assert not called
+    assert response.status_code == 403
+    unchanged(client, buyer)
+
+
+def test_stale_operator_cannot_change_payment_mode(client, monkeypatch):
+    from app.models import Audit, Config
+
+    admin = headers(client)
+    with client.app.state.session_factory() as db:
+        row = db.get(Config, "commerce_payment_mode")
+        original = row.config_value if row else None
+    revoke_on_entry(client, monkeypatch)
+    result = client.put(
+        "/api/v1/admin/commerce/config", headers=admin, json={"payment_mode": "disabled"}
+    )
+    assert result.status_code == 403
+    with client.app.state.session_factory() as db:
+        row = db.get(Config, "commerce_payment_mode")
+        assert (row.config_value if row else None) == original
+        assert db.query(Audit).filter_by(action="commerce.config").count() == 0
+
+
+def test_query_inflight_cannot_reenter_or_retry(client, monkeypatch):
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    with client.app.state.session_factory.begin() as db:
+        payment(db).provider = "wechat"
+        db.query(CommerceRefund).one().status = "failed"
+    log = []
+    url = ADMIN + number + "/sync"
+
+    class Stub:
+        def query_refund(self, rid):
+            log.append(rid)
+            assert log == [number]
+            assert client.post(url, headers=admin).status_code == 409
+            assert approve(client, admin, number).status_code == 409
+            return payment_adapters.RefundResult("wechat", rid, "once", "success", 1900, {})
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    assert client.post(url, headers=admin).is_success
+    assert log == [number]
