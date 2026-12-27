@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, Request
 
-from app.deps import audit, get_admin, get_current_user, get_db
+from app.deps import audit, get_admin, get_db, get_moderated_user
 from app.errors import ok
 from app.models import User
 from app.modules.notifications.services.messages import create_message
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/v1", tags=["support"])
 
 @router.post("/support/tickets")
 def create_ticket(
-    body: TicketInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
+    body: TicketInput, request: Request, user=Depends(get_moderated_user), db=Depends(get_db)
 ):
     row = support.create_ticket(
         db,
@@ -39,12 +39,12 @@ def create_ticket(
 
 
 @router.get("/support/tickets")
-def my_tickets(user=Depends(get_current_user), db=Depends(get_db)):
+def my_tickets(user=Depends(get_moderated_user), db=Depends(get_db)):
     return ok(support.list_user_tickets(db, user.id))
 
 
 @router.get("/support/tickets/{ticket_no}")
-def ticket_detail(ticket_no: str, user=Depends(get_current_user), db=Depends(get_db)):
+def ticket_detail(ticket_no: str, user=Depends(get_moderated_user), db=Depends(get_db)):
     return ok(support.ticket_payload(db, support.get_ticket(db, ticket_no, user)))
 
 
@@ -53,7 +53,7 @@ def rate(
     ticket_no: str,
     body: TicketRatingInput,
     request: Request,
-    user=Depends(get_current_user),
+    user=Depends(get_moderated_user),
     db=Depends(get_db),
 ):
     row = support.get_ticket(db, ticket_no, user)
@@ -68,7 +68,7 @@ def reply(
     ticket_no: str,
     body: TicketReplyInput,
     request: Request,
-    user=Depends(get_current_user),
+    user=Depends(get_moderated_user),
     db=Depends(get_db),
 ):
     row = support.get_ticket(db, ticket_no, user)

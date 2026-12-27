@@ -13,13 +13,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("archive")
     parser.add_argument("--target", help="尚不存在的新目录；省略时只校验")
+    parser.add_argument(
+        "--privacy-reference", help="同一实例较新的可信完整备份，隔离恢复时仅用于收紧权限和清理附件"
+    )
     args = parser.parse_args()
     try:
-        manifest = verify_and_restore(args.archive, args.target)
+        manifest = verify_and_restore(
+            args.archive, args.target, privacy_reference=args.privacy_reference
+        )
         print(
             json.dumps(
                 {
                     "verified": True,
+                    "privacy": manifest.get("privacy"),
+                    "isolation_required": bool(args.target),
                     "restored": bool(args.target),
                     "storage": manifest["storage"],
                     "objects_included": manifest["objects_included"],

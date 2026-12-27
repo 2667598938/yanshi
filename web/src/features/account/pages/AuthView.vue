@@ -103,13 +103,29 @@ function chooseLoginMethod(label) {
   if (provider) return thirdParty(provider.id)
 }
 
+async function confirmFirstLogin(verified) {
+  if (!verified?.registration_required) return false
+  if (!alive) return true
+  pending.value = verified
+  mode.value = 'register'
+  form.code = form.password = form.confirm = ''
+  form.accepted = false
+  passwordVisible.value = false
+  const label = thirdProviders.find(item => item.id === verified.provider)?.label || '邮箱'
+  info.value = label + '已验证，尚未创建账号。请在 5 分钟内确认注册，或返回登录取消。'
+  await loadLegal()
+  return true
+}
+
 async function finishOAuth(ticket) {
+  const { oauth_ticket: removed, ...query } = route.query
+  if (removed) await router.replace({ query })
   if (passwordOnly.value) {
     error.value = '内测期间仅支持账号密码登录'
     return
   }
   try {
-    await auth.exchangeOAuth(ticket)
+    if (await confirmFirstLogin(await auth.exchangeOAuth(ticket))) return
     await initSyncForUser()
     router.replace(redirectTarget.value)
   } catch (e) {
@@ -173,7 +189,8 @@ async function verifyPhone() {
       error.value = '请先阅读并同意用户协议与隐私政策'
       return
     }
-    await auth.phoneLogin(form.phone.trim(), form.code, form.accepted)
+    const verified = await auth.phoneLogin(form.phone.trim(), form.code, form.accepted)
+    if (await confirmFirstLogin(verified)) return
     await initSyncForUser()
     router.replace(redirectTarget.value)
   } catch (e) {
@@ -251,16 +268,7 @@ async function submit() {
           accepted_terms: true,
           remember: form.remember,
         })
-        if (verified?.registration_required) {
-          mode.value = 'register'
-          pending.value = verified
-          form.code = form.password = form.confirm = ''
-          form.accepted = false
-          passwordVisible.value = false
-          info.value = '邮箱已验证，尚未创建账号。请在 5 分钟内确认注册，或返回登录取消。'
-          await loadLegal()
-          return
-        }
+        if (await confirmFirstLogin(verified)) return
       } else {
         await auth.login(form.email.trim().toLowerCase(), form.password, form.remember)
       }
@@ -280,6 +288,21 @@ async function submit() {
       ) {
         form.accepted = false
         error.value = '无法确认当前协议版本，请刷新页面后重新验证'
+        return
+      }
+      if (pending.value?.provider) {
+        const channel = pending.value.provider
+        const result = await authApi.confirmChannel({
+          intent: pending.value.intent,
+          confirmed: true,
+          accepted_terms: true,
+          legal_version: legal.value.version,
+        })
+        if (!result?.registered) throw new Error('未能确认注册结果，请重试')
+        pending.value = null
+        mode.value = channel === 'phone' ? 'phone' : 'login'
+        form.accepted = false
+        info.value = '注册成功，请使用刚才的方式重新登录。'
         return
       }
       const registered = await auth.register({
@@ -378,7 +401,7 @@ const description = computed(
     ({
       login: '登录后继续你的学习计划。',
       register: '创建账号，把学习计划和每次进步留下来。',
-      forgot: '使用账号邮箱验证身份，设置新的密码。',
+      forgot: '邮箱验证仅用于重置本站密码。仅使用第三方登录的账号请回原平台找回。',
       phone: '使用已开通的手机号渠道验证身份。',
     })[mode.value],
 )
@@ -540,11 +563,14 @@ function usePasswordLogin() {
             <div v-if="mode === 'forgot' && !passwordResetAvailable" class="recovery-unavailable">
               <p class="info" role="status">邮箱找回服务暂不可用，请联系管理员。</p>
               <button type="button" class="forgot-btn" @click="switchMode('login')">
-                <ArrowLeft :size="14" />返回邮箱登录
+                <ArrowLeft :size="14" />{{ pending?.provider ? '取消注册，返回登录' : '返回邮箱登录' }}
               </button>
             </div>
             <form v-else class="form" :aria-busy="loading" @submit.prevent="submit">
-              <template v-if="mode !== 'phone'">
+              <p v-if="pending?.provider" class="admission-note">
+                确认后将创建独立学习账号。此操作不会关联其他已有账号。
+              </p>
+              <template v-else-if="mode !== 'phone'">
                 <label class="field" for="auth-email"
                   ><span>邮箱</span
                   ><input
@@ -779,14 +805,14 @@ function usePasswordLogin() {
               <p v-if="isCodeLogin && registrationOpen !== false" class="login-hint">
                 {{ codeLoginHint }}
               </p>
-              <div v-if="mode === 'forgot' || mode === 'phone'" class="bottom-links">
+              <div v-if="pending?.provider || mode === 'forgot' || mode === 'phone'" class="bottom-links">
                 <button
                   type="button"
                   class="text-button"
                   :disabled="loading"
                   @click="switchMode('login')"
                 >
-                  <ArrowLeft :size="14" />返回邮箱登录
+                  <ArrowLeft :size="14" />{{ pending?.provider ? '取消注册，返回登录' : '返回邮箱登录' }}
                 </button>
               </div>
             </form>

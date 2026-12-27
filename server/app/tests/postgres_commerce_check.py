@@ -169,3 +169,46 @@ def test_legacy_renew_snapshot(postgres_client):
     from app.tests.test_vip_retry import test_different_key_missing_snapshot
 
     test_different_key_missing_snapshot(postgres_client)
+
+
+@pytest.mark.parametrize("provider", ["phone", "wechat", "qq", "github"])
+def test_first_channel_register(postgres_client, monkeypatch, provider):
+    from app.tests.test_channel_consent import test_channel_consent
+
+    test_channel_consent(postgres_client, monkeypatch, provider)
+
+
+def test_admin_workspace_access(postgres_client):
+    from app.tests.test_workspace_security import test_workspace_requires_independent_mfa
+
+    test_workspace_requires_independent_mfa(postgres_client)
+
+
+def test_recovery_compensation(postgres_client, monkeypatch):
+    from app.tests.test_workspace_security import test_recovery_status_after_interruption
+
+    test_recovery_status_after_interruption(postgres_client, monkeypatch)
+
+
+def test_replaced_order_term(postgres_client):
+    from app.tests.test_refund_period import test_online_refund_does_not_debit_replaced_period
+
+    test_online_refund_does_not_debit_replaced_period(postgres_client)
+
+
+def test_pending_refund_query(postgres_client, monkeypatch):
+    from app.tests.test_refund_period import test_unknown_refund_queries_without_resubmission
+
+    test_unknown_refund_queries_without_resubmission(postgres_client, monkeypatch)
+
+
+def test_consecutive_membership_terms(postgres_client):
+    from app.tests.test_refund_period import test_refund_order_chain_rolls_back_only_latest_period
+
+    test_refund_order_chain_rolls_back_only_latest_period(postgres_client)
+
+
+def test_reschedule_replay(postgres_client, monkeypatch):
+    from app.tests.test_review_schedule import test_review_schedule_history_is_scoped_and_cas
+
+    test_review_schedule_history_is_scoped_and_cas(postgres_client, monkeypatch)

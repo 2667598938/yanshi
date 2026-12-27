@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.models.account import VipAdjustmentReceipt
+from app.tests.conftest import open_test_workspace
 from app.tests.test_group_v1 import push
 from app.tests.test_room_grants import BASE, grant, items, pair
 from app.tests.test_study_recovery import restored_settings
@@ -34,6 +35,8 @@ def test_recovery_preserves_revocation_and_membership_receipt(client, tmp_path):
                 stale = {"revision": revision, "fields": ["task_title"], "confirmed": True}
                 assert other.put(sharing, headers=a, json=stale).status_code == 409
                 assert items(other, b) == []
+                assert other.put(path, headers=admin, json=RENEW).status_code == 403
+                open_test_workspace(other, admin["Authorization"].split()[1])
                 retry = other.put(path, headers=admin, json=RENEW)
                 assert retry.status_code == 200 and retry.json()["data"]["replayed"]
                 assert retry.json()["data"]["vip_until"] == purchase.json()["data"]["vip_until"]

@@ -73,6 +73,17 @@ def main():
         admin_token = d["access_token"]
         admin_auth(admin_token)
         check("管理员登录", bool(d["user"]))
+        workspace = http.post(
+            "/owner/workspace-session",
+            headers=ah,
+            json={
+                "subject": os.environ["YANSHI_WORKSPACE_SUBJECT"],
+                "password": os.environ["YANSHI_WORKSPACE_PASSWORD"],
+                "otp": os.environ["YANSHI_WORKSPACE_OTP"],
+            },
+        )
+        if workspace.status_code != 200:
+            raise RuntimeError("隔离后台身份验证失败，请核对合成凭据及动态口令")
         before_registration = must(http.get("/admin/config", headers=ah), "读取后台配置")["values"][
             "registration_open"
         ]

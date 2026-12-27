@@ -58,13 +58,13 @@ def isolated_gateway():
                     worker = threading.Thread(target=server.run, kwargs={'sockets': [listener]}, daemon=True)
                     worker.start()
                     try:
-                        yield 'http://127.0.0.1:' + str(listener.getsockname()[1]), upstream[2]
+                        yield 'http://127.0.0.1:' + str(listener.getsockname()[1]), upstream[2], conftest.workspace_fixture(app.state.settings)
                     finally:
                         server.should_exit = True
                         worker.join(timeout=10)
 
 
-def verify_workflow(page, origin, controls, width):
+def verify_workflow(page, origin, controls, width, seed):
     def button(name, scope=page):
         return scope.get_by_role('button', name=name, exact=True)
 
@@ -76,6 +76,13 @@ def verify_workflow(page, origin, controls, width):
     })
     expect(fixture_login).to_be_ok()
     session = fixture_login.json()['data']
+    for _ in range(2):
+        unlocked = page.request.post(origin + '/api/v1/owner/workspace-session',
+            headers={'Authorization':'Bearer '+session['access_token']},
+            data=conftest.workspace_proof(seed))
+        if unlocked.ok:
+            break
+    expect(unlocked).to_be_ok()
     user = session['user']
     page.add_init_script("localStorage.setItem('yanshi:session', JSON.stringify(" + json.dumps(user) + "))")
     page.goto(origin + '/admin/ai')
@@ -202,7 +209,7 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('AI_ADMIN_CHROMIUM'))
     try:
         for width, scheme in [(1280, 'light'), (390, 'dark')]:
-            with isolated_gateway() as (origin, controls):
+            with isolated_gateway() as (origin, controls, seed):
                 page = browser.new_page(viewport={'width': width, 'height': 900}, color_scheme=scheme,
                                         reduced_motion='reduce', base_url=origin)
                 try:
@@ -210,7 +217,7 @@ with sync_playwright() as playwright:
                     page.set_default_timeout(5000)
                     page.route('**/*', lambda route: route.continue_()
                                if route.request.url.startswith(origin + '/') else route.abort())
-                    verify_workflow(page, origin, controls, width)
+                    verify_workflow(page, origin, controls, width, seed)
                 finally:
                     page.close()
     finally:

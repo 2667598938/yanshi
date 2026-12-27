@@ -38,6 +38,22 @@ class Site(StaticFiles):
             return FileResponse(ROOT / "web/dist/index.html")
 
 
+_workspace = {}
+
+
+def unlock(context, origin, response):
+    token = response.json()["data"]["access_token"]
+    for _ in range(2):
+        result = context.request.post(
+            origin + "/api/v1/owner/workspace-session",
+            data=conftest.workspace_proof(_workspace[origin]),
+            headers={"Authorization": "Bearer " + token},
+        )
+        if result.ok:
+            return
+    raise AssertionError(result.status)
+
+
 @contextmanager
 def server(prepare=None):
     with (
@@ -62,24 +78,35 @@ def server(prepare=None):
         if prepare is not None:
             prepare(client)
         app.mount("/", Site(directory=ROOT / "web/dist", html=True))
-        cfg = uvicorn.Config(app, host="127.0.0.1", port=0, lifespan="off", log_level="error")
+        cfg = uvicorn.Config(
+            app, host="127.0.0.1", port=0, lifespan="off", log_level="error"
+        )
         with cfg.bind_socket() as sock:
             service = uvicorn.Server(cfg)
-            thread = threading.Thread(target=service.run, kwargs={"sockets": [sock]}, daemon=True)
+            thread = threading.Thread(
+                target=service.run, kwargs={"sockets": [sock]}, daemon=True
+            )
             thread.start()
             try:
-                yield f"http://127.0.0.1:{sock.getsockname()[1]}"
+                origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
+                _workspace[origin] = conftest.workspace_fixture(app.state.settings)
+                yield origin
             finally:
+                _workspace.pop(origin, None)
                 service.should_exit = True
                 thread.join(15)
 
 
 def scan(browser, origin, role, widths, destination, results):
-    ctx = browser.new_context(base_url=origin, reduced_motion="reduce", service_workers="block")
+    ctx = browser.new_context(
+        base_url=origin, reduced_motion="reduce", service_workers="block"
+    )
     ctx.route(
         "**/*",
         lambda route: (
-            route.continue_() if route.request.url.startswith(origin + "/") else route.abort()
+            route.continue_()
+            if route.request.url.startswith(origin + "/")
+            else route.abort()
         ),
     )
     errors = []
@@ -88,7 +115,11 @@ def scan(browser, origin, role, widths, destination, results):
     page.on("pageerror", lambda e: errors.append(str(e)[:180]))
     page.on(
         "response",
-        lambda r: errors.append(f"{r.status} {urlsplit(r.url).path}") if r.status >= 500 else None,
+        lambda r: (
+            errors.append(f"{r.status} {urlsplit(r.url).path}")
+            if r.status >= 500
+            else None
+        ),
     )
     page.add_init_script("sessionStorage.setItem('yanshi:brand-opening:v2','seen')")
     if role != "guest":
@@ -97,8 +128,12 @@ def scan(browser, origin, role, widths, destination, results):
             "/api/v1/auth/login", data={"email": email, "password": password}
         )
         assert response.ok, response.status
+        if role == "admin":
+            unlock(ctx, origin, response)
     entry = {"admin": "/admin", "guest": "/login", "learner": "/"}[role]
     page.goto(entry)
+    if role == "admin":
+        page.wait_for_selector(".workspace-session")
     page.wait_for_selector("#main-content > :first-child")
     page.evaluate(
         "window.uiRouter = document.querySelector('#app').__vue_app__.config.globalProperties.$router; true"
@@ -114,12 +149,15 @@ def scan(browser, origin, role, widths, destination, results):
         routes = public
     else:
         routes = [p for p in paths if p not in public and not p.startswith("/admin")]
-        routes += ["/me/" + c for c in ("learning", "content", "account", "group", "data")]
+        routes += [
+            "/me/" + c for c in ("learning", "content", "account", "group", "data")
+        ]
     for width in widths:
         page.set_viewport_size({"width": width, "height": 860})
         for path in routes:
             page.evaluate(
-                "async path=>{ await uiRouter.push(path); await document.fonts.ready }", path
+                "async path=>{ await uiRouter.push(path); await document.fonts.ready }",
+                path,
             )
             # These two legacy entry points resolve after the room / membership fetch.
             expected = {"/room": "/rooms", "/resources/edit": "/vip"}.get(path, path)
@@ -136,7 +174,13 @@ def scan(browser, origin, role, widths, destination, results):
                 missing: all.filter(e => ![e.innerText,e.title,e.ariaLabel,e.getAttribute('aria-labelledby'),e.querySelector('img')?.alt].some(v=>v?.trim())).map(e=>e.className).slice(0,10),
                 clipped: all.filter(e=>e.getBoundingClientRect().right>innerWidth+2 && !e.closest('nav')).map(e=>e.innerText.slice(0,14)).slice(0,8)}
             }""")
-            data.update(path=path, expected=expected, role=role, width=width, errors=errors.copy())
+            data.update(
+                path=path,
+                expected=expected,
+                role=role,
+                width=width,
+                errors=errors.copy(),
+            )
             errors.clear()
             results.append(data)
             if destination:
@@ -178,7 +222,9 @@ def main():
         (out / "routes.jsonl").write_text("")
     results = []
     with server() as origin, sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.environ.get("AI_ADMIN_CHROMIUM"))
+        browser = pw.chromium.launch(
+            executable_path=os.environ.get("AI_ADMIN_CHROMIUM")
+        )
         try:
             for role in ("guest", "learner", "admin"):
                 scan(browser, origin, role, [320, 390, 1366], out, results)

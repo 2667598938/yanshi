@@ -58,9 +58,22 @@ def get_current_user(request: Request, db=Depends(get_db)):
     return user
 
 
-def get_admin(user=Depends(get_current_user)):
+def get_admin_account(user=Depends(get_current_user)):
     if user.role != "admin":
         raise ApiError(403, 40301, "需要管理员权限")
+    return user
+
+
+def get_admin(request: Request, user=Depends(get_admin_account)):
+    from app.modules.account.services.workspace import verify
+
+    request.state.workspace_until = verify(request, user)
+    return user
+
+
+def get_moderated_user(request: Request, user=Depends(get_current_user)):
+    if user.role == "admin":
+        return get_admin(request, user)
     return user
 
 

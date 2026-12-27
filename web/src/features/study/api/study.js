@@ -1,5 +1,7 @@
 import { http } from '../../../platform/http/client'
 
+export const scheduleMistake = (payload) => http.post('/v3/mistakes/schedule', payload)
+
 export const timeNodeApi = { list: () => http.get('/time-nodes') }
 
 export const errorTypeApi = {

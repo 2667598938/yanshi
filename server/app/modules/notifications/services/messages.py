@@ -24,7 +24,7 @@ def create_message(
         dedupe_key=dedupe_key,
     )
     db.add(row)
-    if email and settings and user.email:
+    if email and settings and user.email and "@" in user.email:
         db.flush()
         db.add(
             EmailJob(

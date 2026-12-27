@@ -117,7 +117,7 @@ def test_channel_evidence_required_and_retry_uses_one_refund(client, monkeypatch
 
         def query_refund(self, refund_no):
             calls.append(refund_no)
-            if len(calls) == 2:
+            if asynchronous and len(calls) == 2:
                 return self.wrong()
             return payment_adapters.RefundResult("wechat", number, "local-1", "success", 1900, {})
 
@@ -135,7 +135,11 @@ def test_channel_evidence_required_and_retry_uses_one_refund(client, monkeypatch
         assert result.status_code == 502 and result.json()["code"] == 50201
     unchanged(client, buyer)
     assert client.post(REFUNDS, headers=buyer, json=body).status_code == 409
-    retried = client.post(url, headers=admin) if asynchronous else approve(client, admin, number)
+    if bad != "failed":
+        assert approve(client, admin, number).status_code == 409
+        retried = client.post(url, headers=admin)
+    else:
+        retried = approve(client, admin, number)
     assert retried.status_code == 200 and retried.json()["data"]["status"] == "success"
     assert approve(client, admin, number).status_code == 409
     assert client.post(url, headers=admin).status_code == 409

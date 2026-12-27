@@ -17,9 +17,14 @@ const labels = {
   completed: '本人已完成恢复',
   expired: '已过期',
 }
-const key = crypto.randomUUID()
+let key = crypto.randomUUID()
 const token = ref('')
 let closed = false
+
+function prepareNext() {
+  key = crypto.randomUUID()
+  ticket.value = null
+}
 
 function release() {
   if (token.value) adminApi.recoveryLogout(token.value).catch(() => {})
@@ -42,7 +47,11 @@ async function run(action) {
       proof.password = proof.otp = ''
       if (closed) return release()
     }
-    if (action === 'create') {
+    if (action === 'latest') {
+      const data = await adminApi.recoveryLatest(props.member.id, token.value)
+      if (data.status === 'none') error.value = '此账号没有由你创建的恢复工单'
+      else ticket.value = data
+    } else if (action === 'create') {
       ticket.value = await adminApi.recoveryCreate(
         { user_id: props.member.id, reason: reason.value, key },
         token.value,
@@ -98,6 +107,24 @@ async function run(action) {
     <p v-if="error" role="alert">{{ error }}</p>
     <button class="btn btn-primary btn-block mt16" :disabled="busy" type="submit">
       {{ ticket ? '刷新工单' : '验证并发送恢复凭证' }}
+    </button>
+    <button
+      v-if="!ticket"
+      type="button"
+      class="btn btn-ghost btn-block mt8"
+      :disabled="busy"
+      @click="run('latest')"
+    >
+      查找最近工单
+    </button>
+    <button
+      v-if="['failed', 'expired', 'revoked'].includes(ticket?.status)"
+      type="button"
+      class="btn btn-ghost btn-block mt8"
+      :disabled="busy"
+      @click="prepareNext"
+    >
+      准备新申请
     </button>
     <button
       v-if="token && ['sent', 'queued'].includes(ticket?.status)"

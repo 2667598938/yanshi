@@ -21,7 +21,9 @@ import { fmtShort } from '../../../shared/utils/time'
 import { useToast } from '../../../shared/composables/useToast'
 import { clockNow } from '../../../shared/utils/clock'
 import { useClockStore } from '../../../shared/stores/clock'
-import { db } from '../../../platform/db'
+import { db, localAccountScope, uid } from '../../../platform/db'
+import { syncNow, waitForSync } from '../../../platform/sync/engine'
+import { scheduleMistake } from '../api/study'
 
 const router = useRouter()
 const mistakes = useMistakesStore()
@@ -81,6 +83,7 @@ function isDue(m) {
 }
 function nextLabel(m) {
   if (m.mastered) return null
+  if (m.reviewPaused) return '复习已暂停'
   if (!m.nextReviewAt) return '未安排复习'
   const remaining = Math.ceil((m.nextReviewAt - Math.max(clock.now, clockNow())) / 60000)
   if (remaining <= 0) return '现在该复习'
@@ -129,6 +132,66 @@ async function sendAiDraft(m, images) {
     router.push('/ai')
   } catch (e) {
     toast(e.message)
+  }
+}
+
+async function changeSchedule(action) {
+  const item = detail.value
+  if (!item || reviewBusy.value) return
+  const scope = localAccountScope()
+  const revision = item._rev
+  let sent = false
+  reviewBusy.value = true
+  try {
+    await waitForSync()
+    scope.assertCurrent()
+    if (!(await syncNow())) throw new Error('请联网同步后再调整复习排期')
+    scope.assertCurrent()
+    const latest = await scope.db.mistakes.get(item.id)
+    if (
+      !revision ||
+      latest?._rev !== revision ||
+      (await scope.db.outbox.where('recordId').equals(item.id).first()) ||
+      (await scope.db.syncMeta.get('conflict:' + item.id))
+    ) {
+      showReviewResult(item, 'changed')
+      return
+    }
+    scope.assertCurrent()
+    if (detail.value !== item) return
+    sent = true
+    const receipt = await scheduleMistake({
+      operation_id: uid('schedule_'),
+      mistake_id: item.id,
+      expected_revision: revision,
+      action,
+      ...(action === 'defer'
+        ? { due_at: Math.max(Math.floor(clockNow()), item.nextReviewAt) + 86400000 }
+        : {}),
+    })
+    scope.assertCurrent()
+    await waitForSync()
+    scope.assertCurrent()
+    if (!(await syncNow())) throw new Error()
+    scope.assertCurrent()
+    const current = await scope.db.mistakes.get(item.id)
+    if (current?._rev !== receipt.revision) throw new Error()
+    if (detail.value === item) {
+      await mistakes.load(true)
+      scope.assertCurrent()
+      if (detail.value === item) showLatest()
+    }
+    toast({ pause: '复习已暂停', resume: '已恢复原排期', defer: '本轮已延期一天' }[action])
+  } catch (error) {
+    if (!scope.isCurrent()) return
+    if (sent) {
+      await syncNow().catch(() => false)
+      if (scope.isCurrent() && detail.value === item) {
+        reviewNotice.value = '排期结果需要核对，请联网同步后查看最新内容。'
+      }
+    } else toast(error.message || '请先同步错题')
+  } finally {
+    reviewBusy.value = false
   }
 }
 
@@ -426,7 +489,8 @@ function resetFilters() {
           <button type="button" class="btn btn-ghost" @click="showLatest">查看最新内容</button>
         </div>
         <div v-else-if="!detail.mastered" class="review-actions">
-          <p v-if="!isDue(detail)">未到下一轮复习时间，可随时自由练习，不推进排期节点。</p>
+          <p v-if="detail.reviewPaused">已暂停，恢复后沿用原排期，复习记录保留。</p>
+          <p v-else-if="!isDue(detail)">未到下一轮复习时间，可随时自由练习，不推进排期节点。</p>
           <button
             class="btn btn-primary btn-block"
             :disabled="reviewBusy || !isDue(detail)"
@@ -447,6 +511,19 @@ function resetFilters() {
           </button>
         </div>
 
+        <div v-if="!detail.mastered && detail.nextReviewAt && !reviewNotice" class="schedule-actions">
+          <button
+            class="btn btn-outline"
+            :disabled="reviewBusy"
+            @click="changeSchedule(detail.reviewPaused ? 'resume' : 'pause')"
+          >{{ detail.reviewPaused ? '恢复复习' : '暂停复习' }}</button>
+          <button
+            v-if="!detail.reviewPaused"
+            class="btn btn-outline"
+            :disabled="reviewBusy"
+            @click="changeSchedule('defer')"
+          >本轮延期一天</button>
+        </div>
         <button class="btn btn-outline btn-block mt8" @click="askAi">让 AI 讲讲这道题</button>
         <button class="btn btn-primary btn-block" v-if="!isDue(detail) && dueList.length && !reviewNotice && !reviewBusy" @click="open(dueList[0])">下一道待复习题 · 剩余 {{dueList.length}}</button>
         <div class="row-actions">
@@ -868,6 +945,15 @@ function resetFilters() {
   width: 100%;
   border-radius: 12px;
   border: 1px solid var(--line);
+}
+.schedule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.schedule-actions .btn {
+  flex: 1 0 auto;
 }
 .review-actions {
   margin-top: 18px;

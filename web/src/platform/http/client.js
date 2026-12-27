@@ -99,6 +99,9 @@ async function request(
     }
   }
 
+  if (auth && res.status === 403 && data?.code === 40318 && typeof window !== 'undefined')
+    window.dispatchEvent(new Event('yanshi:workspace-expired'))
+
   if (raw) {
     if (!res.ok) {
       const err = new Error(data?.message || '请求失败')

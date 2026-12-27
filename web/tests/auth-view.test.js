@@ -27,6 +27,7 @@ vi.mock('../src/api', () => ({
     resetPassword: vi.fn(),
     phoneSendCode: vi.fn(),
     oauthAuthorize: vi.fn(),
+    confirmChannel: vi.fn(),
   },
   publicApi: { config: vi.fn(), legal: vi.fn() },
 }))
@@ -437,4 +438,42 @@ it('首次邮箱验证只显示本人确认，重新同意当前版本并注册�
   expect(state.replace).not.toHaveBeenCalled()
   expect(wrapper.get('#auth-password').element.value).toBe('')
   expect(wrapper.text()).toContain('请用密码登录')
+})
+
+it.each(['phone', 'qq'])('首次 %s 验证后须重新同意且不签发会话', async (provider) => {
+  publicApi.config.mockResolvedValue({
+    auth_password_only: false,
+    registration_open: true,
+    enabled_auth_channels: ['email', provider],
+  })
+  const first = { registration_required: true, provider, intent: 'opaque', legal_version: 'v1' }
+  if (provider === 'qq') {
+    state.route.query.oauth_ticket = 'one-time'
+    state.auth.exchangeOAuth.mockResolvedValue(first)
+  }
+  await render()
+  if (provider === 'phone') {
+    await click('手机号')
+    await wrapper.get('#auth-phone').setValue('13800138000')
+    await wrapper.get('#auth-phone-code').setValue('123456')
+    await wrapper.get('#auth-agree').setValue(true)
+    state.auth.phoneLogin.mockResolvedValue(first)
+    await submit()
+  }
+  expect(wrapper.text()).toContain('本人确认注册')
+  expect(wrapper.find('#auth-email').exists()).toBe(false)
+  expect(wrapper.get('#auth-agree').element.checked).toBe(false)
+  await submit()
+  expect(authApi.confirmChannel).not.toHaveBeenCalled()
+  await wrapper.get('#auth-agree').setValue(true)
+  authApi.confirmChannel.mockResolvedValue({ registered: true })
+  await submit()
+  expect(authApi.confirmChannel).toHaveBeenCalledExactlyOnceWith({
+    intent: 'opaque',
+    legal_version: 'v1',
+    confirmed: true,
+    accepted_terms: true,
+  })
+  expect(wrapper.text()).toContain('注册成功')
+  expect(state.replace).not.toHaveBeenCalledWith('/rooms/1')
 })

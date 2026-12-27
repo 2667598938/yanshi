@@ -19,6 +19,7 @@ import SessionIssues from '../features/account/components/SessionIssues.vue'
 import { useGroupPresence } from '../features/rooms/composables/useGroupPresence'
 import { useNotificationsStore } from '../features/notifications/stores/notifications'
 import { useClockStore } from '../shared/stores/clock'
+import WorkspaceGate from '../admin/components/WorkspaceGate.vue'
 import AdminNav from '../admin/components/AdminNav.vue'
 import StudyStatusBar from '../features/study/components/StudyStatusBar.vue'
 import NoticePopup from '../features/notifications/components/NoticePopup.vue'
@@ -28,6 +29,7 @@ import { Search } from 'lucide-vue-next'
 import PageSearch from './components/PageSearch.vue'
 import { useLiveEventsStore } from '../features/notifications/stores/liveEvents'
 
+const workspaceReady = ref(false)
 const timer = useTimerStore()
 const appearance = useAppearanceStore()
 const liveEvents = useLiveEventsStore()
@@ -179,7 +181,7 @@ watch(
     <a href="#main-content" class="skip-link">跳到主要内容</a>
     <DesktopNav v-if="showDesktopNav" @search="pageSearch?.open($event)" />
     <AdminNav
-      v-if="auth.isSuperAdmin && route.meta.requiresAdmin"
+      v-if="workspaceReady && auth.isSuperAdmin && route.meta.requiresAdmin"
       @search="pageSearch?.open($event)"
     />
     <div ref="noticeStack" class="notice-stack">
@@ -219,7 +221,10 @@ watch(
       :data-page="route.name"
       tabindex="-1"
     >
-      <router-view v-if="mayRenderRoute" :key="[auth.user?.id, route.meta.workspace || route.path].join(':')" />
+      <WorkspaceGate v-if="mayRenderRoute && route.meta.requiresAdmin" :key="auth.user?.id" @ready="workspaceReady = $event">
+        <router-view :key="route.meta.workspace || route.path" />
+      </WorkspaceGate>
+      <router-view v-else-if="mayRenderRoute" :key="[auth.user?.id, route.meta.workspace || route.path].join(':')" />
       <SiteFooter v-if="mayRenderRoute" />
     </main>
     <TabBar v-if="mayRenderRoute && !auth.isSuperAdmin && !route.meta.hideTabbar" />

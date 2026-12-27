@@ -1,8 +1,4 @@
-"""第三方登录骨架：微信 / QQ / 手机号。
-
-一期只开放 email；其余渠道代码完整保留，由 `AUTH_CHANNELS` 开关控制：
-渠道未启用时统一返回 403「暂未开放」，前端按 /config/public 下发值灰显入口。
-"""
+"""手机和第三方身份验证。首次验证只生成短期意图，确认后由本人再次登录。"""
 
 import base64
 import hashlib
@@ -16,12 +12,21 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from app.database import begin_development_transaction
 from app.deps import audit, clock, get_db
 from app.errors import ApiError, ok
-from app.models import LoginLog, User, UserAuth
-from app.modules.account.schemas.account import OAuthTicketInput, PhoneCodeInput, PhoneVerifyInput
-from app.modules.account.services.security import hash_password, issue_session
 from app.infra.services.transient import digest
+from app.models import LoginLog, User, UserAuth
+from app.models.account import RegistrationProof
+from app.modules.account import legal_text
+from app.modules.account.routes.auth import CODE_TTL, new_proof, registration_receipt
+from app.modules.account.schemas.account import (
+    ChannelConfirmation,
+    OAuthTicketInput,
+    PhoneCodeInput,
+    PhoneVerifyInput,
+)
+from app.modules.account.services.security import issue_session
 from app.modules.operations.services.site_config import config_get
 
 router = APIRouter(prefix="/api/v1/auth", tags=["oauth"])
@@ -41,101 +46,120 @@ def _callback_url(request: Request, provider: str) -> str:
     return f"{origin}/api/v1/auth/oauth/{provider}/callback"
 
 
-def _oauth_email(provider: str, uid: str) -> str:
-    safe = "".join(ch for ch in uid if ch.isalnum())[:32] or secrets.token_hex(8)
-    return f"{provider}_{safe}@oauth.local"
-
-
-def _get_or_create_user(
-    db,
-    request,
-    provider,
-    uid,
-    nickname,
-    avatar="",
-    phone=None,
-    accepted_terms=False,
-    verified_email=None,
-):
+def _bound_user(db, provider, uid):
+    if not uid or len(uid) > 128:
+        raise ApiError(400, 40001, "身份信息无效")
     row = db.scalar(
         select(UserAuth).where(UserAuth.provider == provider, UserAuth.provider_uid == uid)
     )
-    if row:
-        user = db.get(User, row.user_id)
-        if not user or user.status in ("banned", "deleted"):
-            raise ApiError(403, 40302, "账号不可用", "请联系管理员")
-        return user, False
-    # GitHub identities are keyed by immutable provider ID. Only a verified email may link an existing account.
-    if provider == "github" and verified_email:
-        existing = db.scalar(
-            select(User).where(func.lower(User.email) == verified_email.casefold())
-        )
-        if existing:
-            if existing.status in ("banned", "deleted"):
-                raise ApiError(403, 40302, "账号不可用")
-            other = db.scalar(
-                select(UserAuth).where(
-                    UserAuth.user_id == existing.id, UserAuth.provider == provider
-                )
-            )
-            if other:
-                raise ApiError(409, 40901, "此邮箱已绑定其他 GitHub 账号")
-            db.add(
-                UserAuth(
-                    user_id=existing.id,
-                    provider=provider,
-                    provider_uid=uid,
-                    nickname=nickname or "",
-                    avatar_url=avatar or "",
-                )
-            )
-            try:
-                db.flush()
-            except IntegrityError:
-                db.rollback()
-                raise ApiError(409, 40901, "GitHub账号绑定已变化，请重新登录") from None
-            return existing, False
+    if not row:
+        return None
+    user = db.get(User, row.user_id)
+    if not user or user.status != "active" or (provider == "phone" and user.phone != uid):
+        raise ApiError(403, 40302, "账号不可用")
+    return user
+
+
+def _check_available(db, provider, uid, email):
+    if provider == "phone" and db.scalar(select(User.id).where(User.phone == uid)):
+        raise ApiError(409, 40901, "手机号已有归属，请通过原账号核验")
+    if email and db.scalar(select(User.id).where(func.lower(User.email) == email.casefold())):
+        raise ApiError(409, 40901, "请先使用原账号登录并核验身份，不能自动关联")
+
+
+def _binding(provider, uid):
+    # 与邮箱证明分域。渠道确认不能用作已验证的邮箱恢复证明。
+    return "channel\0" + provider + "\0" + uid
+
+
+def _pending(db, request, provider, uid, nickname, accepted, avatar="", email=None):
     if not config_get(db, "registration_open", False):
         raise ApiError(403, 40301, "注册已关闭，请联系管理员创建账号")
+    if not accepted:
+        raise ApiError(400, 40001, "请先阅读并同意用户协议与隐私政策")
+    _check_available(db, provider, uid, email)
+    token = secrets.token_urlsafe(32)
+    # 身份信息仅在现有加密临时存储内短期保存。客户端无权选择或替换身份。
+    data = [provider, uid, (nickname or "").strip()[:40], (avatar or "")[:500], email]
+    request.app.state.transient.set("channel-register:" + digest(token), json.dumps(data), CODE_TTL)
+    proof = new_proof(db, _binding(provider, uid), token, clock(request))
+    db.commit()
+    return {
+        "registration_required": True,
+        "intent": token,
+        "provider": provider,
+        "legal_version": proof.legal_version,
+    }
 
-    if not accepted_terms:
-        raise ApiError(400, 40001, "新账号请先同意用户协议与隐私政策")
-    name = (nickname or "").strip()[:40] or f"{PROVIDERS[provider]}用户"
-    if len(name) < 2:
-        name = "研友"
+
+@router.post("/channel-register")
+def confirm_channel(
+    body: ChannelConfirmation, request: Request, response: Response, db=Depends(get_db)
+):
+    response.headers["Cache-Control"] = "no-store"
+    store = request.app.state.transient
+    store.limit("register-ip:" + request.client.host, 10, 3600)
+    if not body.confirmed or not body.accepted_terms:
+        raise ApiError(400, 40001, "请本人明确确认注册并同意协议")
+    key = digest(body.intent)
+    raw = store.get("channel-register:" + key)
+    invalid = ApiError(400, 40001, "注册验证已失效，请重新验证")
+    if not raw:
+        raise invalid
+    provider, uid, nickname, avatar, email = json.loads(raw)
+    _require_channel(request, provider)
+    begin_development_transaction(db)
+    proof = db.get(RegistrationProof, key, with_for_update=True)
+    now = clock(request)
+    if not proof or proof.email_hash != digest(_binding(provider, uid)) or proof.expires_at <= now:
+        raise invalid
+    if proof.legal_version != body.legal_version or body.legal_version != legal_text.LEGAL_VERSION:
+        raise ApiError(409, 40902, "协议版本已更新，请重新验证并确认")
+    if proof.confirmed_at:
+        return registration_receipt(proof)
+    if not config_get(db, "registration_open", False):
+        raise ApiError(403, 40301, "注册已关闭，请联系管理员创建账号")
+    if _bound_user(db, provider, uid):
+        raise ApiError(409, 40901, "已有绑定，请重新登录")
+    _check_available(db, provider, uid, email)
     from app.modules.account.services.admission import check_capacity
 
     check_capacity(db, request.app.state.settings)
+    # 旧表要求唯一非空标识。没有邮箱时仅保存不可投递的内部键，不生成邮箱或登录密码。
     user = User(
-        email=verified_email or _oauth_email(provider, uid),
-        phone=phone,
-        nickname=name,
-        password_hash=hash_password(secrets.token_urlsafe(18)),
+        email=email or "external:" + secrets.token_hex(16),
+        password_hash="!",
+        nickname=nickname if len(nickname) >= 2 else PROVIDERS[provider] + "用户",
+        phone=uid if provider == "phone" else None,
         daily_goal_min=300,
-        # 同 auth.py：第三方自动注册的新用户 exam_date / exam_year 留空，
-        # 等引导里用户自己设，否则守卫永不自动弹出引导。
-        exam_year=None,
-        exam_date=None,
     )
     try:
         db.add(user)
         db.flush()
-    except IntegrityError:
-        raise ApiError(409, 40901, "该第三方账号已绑定其他用户") from None
-    # 同 auth.py：INSERT 时的 None 会被列默认值覆盖，flush 后显式置空才写 NULL。
-    user.exam_date = None
-    user.exam_year = None
-    db.flush()
-    db.add(
-        UserAuth(
-            user_id=user.id,
-            provider=provider,
-            provider_uid=uid,
-            nickname=nickname or "",
-            avatar_url=avatar or "",
+        user.exam_date = user.exam_year = None
+        db.add(
+            UserAuth(
+                user_id=user.id,
+                provider=provider,
+                provider_uid=uid,
+                nickname=nickname,
+                avatar_url=avatar,
+            )
         )
-    )
-    return user, True
+        proof.user_id = user.id
+        proof.confirmed_at = now
+        audit(
+            db,
+            request,
+            "auth.register",
+            user_id=user.id,
+            detail=f"provider={provider} legal_version={proof.legal_version}",
+        )
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 40901, "渠道绑定已变化，请重新验证") from None
+    return registration_receipt(proof)
 
 
 def _finish_login(db, request, user, provider, response):
@@ -253,30 +277,39 @@ async def callback(
     else:
         uid, nickname, avatar = await _qq_profile(settings, code, _callback_url(request, provider))
 
-    user, _ = _get_or_create_user(
-        db,
-        request,
-        provider,
-        uid,
-        nickname,
-        avatar,
-        accepted_terms=bool(expected.get("accepted_terms")),
-        verified_email=verified_email,
+    user = _bound_user(db, provider, uid)
+    pending = (
+        None
+        if user
+        else _pending(
+            db,
+            request,
+            provider,
+            uid,
+            nickname,
+            bool(expected.get("accepted_terms")),
+            avatar,
+            verified_email,
+        )
     )
     if request.query_params.get("format") == "json":
-        return ok(_finish_login(db, request, user, provider, response))
-    # 浏览器流程：用一次性 ticket 换 access token，refresh 已写入 httpOnly Cookie
+        response.headers["Cache-Control"] = "no-store"
+        return ok(pending or _finish_login(db, request, user, provider, response))
+    # 浏览器只带一次性换票码。未确认的首次登录不写 refresh Cookie。
     ticket = secrets.token_urlsafe(24)
     origin = request.app.state.settings.public_origin.rstrip("/")
     redirect = RedirectResponse(f"{origin}/login?oauth_ticket={ticket}")
     redirect.delete_cookie("yanshi_oauth_state", path="/api/v1/auth/oauth")
-    result = _finish_login(db, request, user, provider, redirect)
+    redirect.headers["Cache-Control"] = "no-store"
+    redirect.headers["Referrer-Policy"] = "no-referrer"
+    result = pending or _finish_login(db, request, user, provider, redirect)
     request.app.state.transient.set("oauth-ticket:" + digest(ticket), json.dumps(result), 120)
     return redirect
 
 
 @router.post("/oauth/exchange")
-def exchange_ticket(body: OAuthTicketInput, request: Request):
+def exchange_ticket(body: OAuthTicketInput, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
     if request.app.state.settings.auth_password_only:
         raise ApiError(403, 40301, "内测期间仅支持账号密码登录")
     key = "oauth-ticket:" + digest(body.ticket)
@@ -313,27 +346,25 @@ def phone_verify_code(
     if not store.verify("phone-code:" + digest(body.phone), digest(body.code), 5):
         raise ApiError(400, 40001, "验证码错误或过期")
 
-    row = db.scalar(
-        select(UserAuth).where(UserAuth.provider == "phone", UserAuth.provider_uid == body.phone)
-    )
-    if row:
-        user = db.get(User, row.user_id)
-        if not user or user.status in ("banned", "deleted"):
-            raise ApiError(403, 40302, "账号不可用", "请联系管理员")
-    else:
-        user = db.scalar(select(User).where(User.phone == body.phone, User.status != "deleted"))
-        if user is None:
-            user, _ = _get_or_create_user(
-                db,
-                request,
-                "phone",
-                body.phone,
-                f"研友{body.phone[-4:]}",
-                phone=body.phone,
-                accepted_terms=body.accepted_terms,
+    response.headers["Cache-Control"] = "no-store"
+    user = _bound_user(db, "phone", body.phone)
+    if not user:
+        # 历史账号已具备同一手机号时保留原登录路径，冻结状态不得补绑。
+        user = db.scalar(select(User).where(User.phone == body.phone).with_for_update())
+        if not user:
+            return ok(
+                _pending(
+                    db, request, "phone", body.phone, "研友" + body.phone[-4:], body.accepted_terms
+                )
             )
-        else:
-            db.add(UserAuth(user_id=user.id, provider="phone", provider_uid=body.phone))
+        if user.status != "active":
+            raise ApiError(403, 40302, "账号不可用")
+        db.add(UserAuth(user_id=user.id, provider="phone", provider_uid=body.phone))
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            raise ApiError(409, 40901, "手机号归属已变化，请重新验证") from None
     return ok(_finish_login(db, request, user, "phone", response))
 
 

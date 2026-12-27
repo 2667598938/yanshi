@@ -121,6 +121,12 @@ def main():
             expect(b.get_by_text("授权后的学习安排")).to_be_visible()
             expect(b.get_by_text("加入前的记录")).to_have_count(0)
             expect(b.get_by_text("预计37分钟")).to_have_count(0)
+            b.context.set_offline(True)
+            expect(b.get_by_text("授权后的学习安排")).to_have_count(0)
+            expect(b.get_by_text("连接已断开", exact=False)).to_be_visible()
+            b.context.set_offline(False)
+            expect(b.get_by_text("授权后的学习安排")).to_be_visible()
+            print("断网立即清空，重连后按当前授权重新读取", flush=True)
             b.evaluate("""() => {
                 window.lateVisible = false
                 new MutationObserver(() => {
@@ -140,7 +146,8 @@ def main():
 
             b.route("**/learning/changes?*", intercept)
             push(
-                fixture["client"], fixture["headers"],
+                fixture["client"],
+                fixture["headers"],
                 [{"id": "late", "type": "task", "title": "迟到的合成任务"}],
             )
             expect(b.get_by_text("授权后的学习安排")).to_have_count(0, timeout=9000)

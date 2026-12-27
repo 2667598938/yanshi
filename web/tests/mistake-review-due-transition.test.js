@@ -117,3 +117,14 @@ it('末轮自评只写一次历史，列表与详情说明复习周期已完成'
   expect(saved.history).toHaveLength(1)
   expect(saved.history[0]).toMatchObject({ at: dueAt, fromStage: finalStage, remembered: true })
 })
+
+it('暂停保留原轮次，到期队列和旧标签页都不能推进', async () => {
+  await activateAccount(userId)
+  setActivePinia(createPinia())
+  const store = useMistakesStore()
+  const item = await store.add({ content: '暂停复习' })
+  await store.update(item.id, { nextReviewAt: 1, reviewPaused: true })
+  expect(store.dueReview).toHaveLength(0)
+  expect(await store.review(item.id, true)).toMatchObject({ advanced: false })
+  expect(await db.mistakes.get(item.id)).toMatchObject({ stage: 0, history: [], reviewPaused: true })
+})

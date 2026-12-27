@@ -189,6 +189,31 @@ class ReviewAnswer(BaseModel):
     remembered: bool
 
 
+class ReviewSchedule(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    operation_id: str = Field(min_length=1, max_length=80)
+    mistake_id: str = Field(min_length=1, max_length=500)
+    expected_revision: int = Field(ge=1)
+    action: Literal["pause", "resume", "defer"]
+    due_at: int | None = None
+
+
+@router.post("/mistakes/schedule")
+def schedule_mistake(body: ReviewSchedule, user=Depends(get_current_user), db=Depends(get_db)):
+    def build_changes():
+        row = db.get(LearningRecord, (user.id, body.mistake_id), populate_existing=True)
+        if not row or row.deleted or (value := json.loads(row.body)).get("type") != "mistake":
+            raise ApiError(404, 40401, "错题不存在")
+        if row.revision != body.expected_revision:
+            raise ApiError(409, 40902, "错题已更新，请刷新排期")
+        updated = repetition.reschedule(value, body.action, body.due_at, repetition.now_ms())
+        return [{"id": row.id, "expectedRevision": row.revision, "record": updated}]
+
+    command = {"operationId": "review-schedule:" + body.operation_id, "schedule": body.model_dump()}
+    result = execute_commands(db, user.id, command, build_changes=build_changes)
+    return ok(result["changed"][0])
+
+
 @router.get("/mistakes/due")
 def due_mistakes(
     limit: int = Query(50, ge=1, le=200),

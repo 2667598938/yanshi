@@ -81,7 +81,8 @@ def email_code(body: EmailCodeInput, request: Request):
     if body.scene == "reset":
         with request.app.state.session_factory() as db:
             subject = db.scalar(select(User).where(User.email == email, User.status != "deleted"))
-        if not subject:
+        # 不公开注册类型。仅第三方身份的账号没有可重置的本地密码。
+        if not subject or subject.password_hash == "!":
             return ok({"sent": True})
 
     value = f"{secrets.randbelow(1000000):06}"
@@ -578,7 +579,11 @@ def reset_password(
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    if not user or (not assisted and (user.id, user.token_version) != version):
+    if (
+        not user
+        or user.password_hash == "!"
+        or (not assisted and (user.id, user.token_version) != version)
+    ):
         raise invalid
     if assisted:
         recovery.consume(db, request, user, body.code)

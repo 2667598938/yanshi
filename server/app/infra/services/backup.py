@@ -61,6 +61,16 @@ def create_backup(settings, output, *, verify_restore=False):
                 if has_attachments
                 else []
             )
+            deleted_keys = (
+                {
+                    key
+                    for (key,) in db.execute(
+                        "SELECT object_key FROM attachments WHERE deleted_at IS NOT NULL"
+                    )
+                }
+                if has_attachments
+                else set()
+            )
         has_cloud_objects = any(backend != "local" for _, backend, _ in active_attachments)
         expected_local_sizes = {
             "uploads/" + key: size
@@ -73,7 +83,9 @@ def create_backup(settings, output, *, verify_restore=False):
         if uploads.exists():
             for path in uploads.rglob("*"):
                 if path.is_file() and not path.is_symlink():
-                    files["uploads/" + path.relative_to(uploads).as_posix()] = path
+                    key = path.relative_to(uploads).as_posix()
+                    if key not in deleted_keys:
+                        files["uploads/" + key] = path
         if not expected_local_sizes.keys() <= files.keys():
             raise ValueError("备份缺少数据库中仍有效的本地附件")
         manifest = {
@@ -104,7 +116,70 @@ def create_backup(settings, output, *, verify_restore=False):
     return destination
 
 
-def verify_and_restore(archive_path, target=None):
+def reconcile_privacy(staging, original, reference, latest):
+    """可信同源新快照只用于收紧旧副本权限。新副本隔离，仍须核对其余业务变更。"""
+    if datetime.fromisoformat(latest["created_at"]) <= datetime.fromisoformat(
+        original["created_at"]
+    ):
+        raise ValueError("必须提供较新的同源隐私参照备份")
+    with closing(sqlite3.connect(staging / "database.sqlite", uri=True)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute(
+            "ATTACH DATABASE ? AS ref", ((reference / "database.sqlite").as_uri() + "?mode=ro",)
+        )
+        if not db.execute(
+            "SELECT 1 FROM main.users u JOIN ref.users v ON u.id=v.id AND u.created_at=v.created_at"
+        ).fetchone():
+            raise ValueError("隐私参照无同源账户，拒绝恢复")
+        # 不能由旧快照恢复会话、工单或明细共享。失去同一凭据或授权的账户隔离待核。
+        with db:
+            db.execute("""UPDATE main.users AS u SET status='banned' WHERE status='active' AND NOT EXISTS
+                (SELECT 1 FROM ref.users v WHERE u.id=v.id AND u.created_at=v.created_at
+                AND v.status='active' AND v.password_hash=u.password_hash AND v.email=u.email
+                AND v.phone IS u.phone AND v.role=u.role AND v.token_version=u.token_version)""")
+            db.execute("UPDATE main.users SET token_version=token_version+1, is_private_mode=1")
+            db.execute(
+                "UPDATE main.refresh_tokens SET revoked_at=CURRENT_TIMESTAMP WHERE revoked_at IS NULL"
+            )
+            db.execute(
+                "UPDATE main.recovery_requests SET status='revoked' WHERE status IN ('queued','sent')"
+            )
+            db.execute("""UPDATE main.room_members SET sharing_confirmed=0,
+                          share_grant=NULL, share_revision=lower(hex(randomblob(16)))""")
+            db.execute("""UPDATE main.attachments AS a SET deleted_at=CURRENT_TIMESTAMP
+                WHERE deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM ref.attachments b
+                WHERE a.object_key=b.object_key AND a.storage_backend=b.storage_backend
+                AND a.uploader_id=b.uploader_id AND a.created_at=b.created_at AND b.deleted_at IS NULL)""")
+            allowed = {
+                "uploads/" + row[0]
+                for row in db.execute(
+                    "SELECT object_key FROM main.attachments WHERE storage_backend='local' AND deleted_at IS NULL"
+                )
+            }
+            if any(
+                original["files"].get(key) != latest["files"].get(key)
+                or key not in original["files"]
+                for key in allowed
+            ):
+                raise ValueError("参照附件内容不一致")
+            removed = 0
+            for key in original["files"]:
+                if key.startswith("uploads/") and key not in allowed:
+                    (staging / key).unlink()
+                    removed += 1
+            if db.execute("PRAGMA main.foreign_key_check").fetchone():
+                raise ValueError("恢复后外键检查失败")
+    return {
+        "files_removed": removed,
+        "reference_at": latest["created_at"],
+        "isolation_required": True,
+    }
+
+
+def verify_and_restore(archive_path, target=None, *, privacy_reference=None):
+    if privacy_reference and not target:
+        raise ValueError("隐私参照只用于隔离恢复")
     target = Path(target).resolve() if target else None
     if target and target.exists():
         raise ValueError("恢复目标必须是尚不存在的新目录，禁止覆盖现有数据")
@@ -160,6 +235,10 @@ def verify_and_restore(archive_path, target=None):
                     raise ValueError("数据库完整性校验失败")
                 if db.execute("PRAGMA foreign_key_check").fetchone():
                     raise ValueError("数据库外键校验失败")
+            if privacy_reference:
+                reference = Path(scratch) / "reference"
+                latest = verify_and_restore(privacy_reference, reference)
+                manifest["privacy"] = reconcile_privacy(staging, manifest, reference, latest)
             if target:
                 staging.rename(target)
     return manifest

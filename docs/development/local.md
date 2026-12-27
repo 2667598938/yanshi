@@ -115,3 +115,11 @@ bash server/scripts/check_postgres_room_migration.sh -vv
 - **时间显示偏差**：后端统一存 UTC，学习统计归日统一按 UTC+8；不要直接截取UTC字符串或用设备时区改变业务日期。
 - **管理员密码忘了**：`ADMIN_PASSWORD` 只在首次 seed 生效；可在数据库重置密码哈希，或用后台其他管理员账号重置。
 - **离线数据不同步**：确认已登录；同步队列在 IndexedDB 的 `outbox` 表，可在「我的 → 立即同步」手动触发。
+
+## #244 隔离验证入口
+
+- 后台需先由当前有效管理员登录，再向 `/api/v1/owner/workspace-session` 提交独立主体、密码和动态口令。设置 `WORKSPACE_SUBJECT`、`WORKSPACE_PASSWORD_HASH`（bcrypt）、`WORKSPACE_TOTP_SECRET`（独立随机密钥，至少 20 字节的 Base32 编码）。缺配置时拒绝访问。会话仅限当前登录，最长 15 分钟，可在页面锁定。找回工单另用 `OWNER_SUBJECT`、`OWNER_PASSWORD_HASH`、`OWNER_TOTP_SECRET`，五分钟会话相互隔离。不同用途分别生成密钥，不将密钥写入仓库、日志或交接包。独立的多运营员分权、密钥托管与轮换验收仍待完成。
+- 已有本机 HTTP 冒烟脚本仅读取临时环境中的 `YANSHI_WORKSPACE_SUBJECT`、`YANSHI_WORKSPACE_PASSWORD`、`YANSHI_WORKSPACE_OTP` 完成第二次验证。仅可对完全隔离的合成实例使用。日常复验优先使用下述自建临时实例脚本，无需准备任何真实凭据。
+- 在 web 完成 `npm run build`，以装有后端测试依赖、Playwright 和本机 Chromium 的 Python 从仓库根运行 `python tools/check_channel_consent.py`、`python tools/check_identity_consent.py`、`python tools/check_refund_recovery.py`、`python tools/check_room_consent.py`、`python tools/check_review_schedule.py`。可用 `AI_ADMIN_CHROMIUM` 指定 Chromium 可执行文件。合成渠道、沙箱订单与测试目录均不作为外部验收。
+- 单独校验 SQLite 备份可在 server 运行 `python scripts/restore.py 旧备份.zip`。要补查已删除本机附件和共享授权，追加 `--target 全新隔离目录 --privacy-reference 较新可信备份.zip`。参照须由同一实例提供且覆盖目标撤权时间。两包均先校验，旧副本撤销全部刷新令牌、在途工单与房间明细授权，开启隐私模式，隔离账户凭据不一致者，清理参照中失效的本机文件。仅输出目录发生变化。返回的 files 属于原始备份清单，privacy 单列收紧范围。缺参照时普通还原仅复现历史时点。
+- 两份压缩包的内部哈希不能证明来源可信。恢复目录始终保持隔离。另行核查删除日志、第三方绑定、外部对象、资金和其他新写入事实，再按流程决定是否可用。不得将历史库直接切换为线上库。旧订单没有可归属会员期的，自动冲正会拒绝，需人工核对原始履约单。

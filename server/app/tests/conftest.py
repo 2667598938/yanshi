@@ -66,7 +66,52 @@ def read_latest_code(mail_dir) -> str:
 def login(client, email, password):
     resp = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert resp.status_code == 200, resp.text
-    return resp.json()["data"]
+    data = resp.json()["data"]
+    if data["user"]["role"] == "admin":
+        # 业务夹具必须实际通过独立后台登录。仅测试第一因子时直接请求 auth/login。
+        open_test_workspace(client, data["access_token"])
+    return data
+
+
+def workspace_fixture(settings):
+    import base64
+    import secrets
+
+    import bcrypt
+
+    seed = secrets.token_bytes(20)
+    settings.workspace_subject = "isolated-operator"
+    settings.workspace_password_hash = bcrypt.hashpw(
+        b"SyntheticOperator2028", bcrypt.gensalt(rounds=4)
+    ).decode()
+    settings.workspace_totp_secret = base64.b32encode(seed).decode()
+    return seed
+
+
+def workspace_proof(seed):
+    import time
+
+    from cryptography.hazmat.primitives.hashes import SHA1
+    from cryptography.hazmat.primitives.twofactor.totp import TOTP
+
+    return {
+        "subject": "isolated-operator",
+        "password": "SyntheticOperator2028",
+        "otp": TOTP(seed, 6, SHA1(), 30).generate(int(time.time())).decode(),
+    }
+
+
+def open_test_workspace(client, access_token):
+    seed = workspace_fixture(client.app.state.settings)
+    for _ in range(2):
+        res = client.post(
+            "/api/v1/owner/workspace-session",
+            headers={"Authorization": "Bearer " + access_token},
+            json=workspace_proof(seed),
+        )
+        if res.status_code == 200:
+            return
+    raise AssertionError(f"独立后台验证失败 {res.status_code}")
 
 
 def join_friend_room(client, owner_headers, guest_headers, room_id=None):

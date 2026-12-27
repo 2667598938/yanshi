@@ -4,12 +4,12 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app.deps import audit, get_current_user, get_db, require_enabled_feature
+from app.deps import audit, get_db, get_moderated_user, require_enabled_feature
 from app.errors import ApiError, ok
 from app.models import Comment, Post, User
 from app.modules.community.schemas.community import CommentInput, PostInput, PostUpdate
-from app.serializers import iso
 from app.modules.notifications.services.messages import create_message
+from app.serializers import iso
 from app.time import utcnow
 
 router = APIRouter(
@@ -69,7 +69,7 @@ def _comment_counts(db, ids):
 
 
 @router.get("/posts")
-def list_posts(user=Depends(get_current_user), db=Depends(get_db)):
+def list_posts(user=Depends(get_moderated_user), db=Depends(get_db)):
     rows = db.scalars(
         select(Post).where(Post.deleted_at.is_(None)).order_by(Post.id.desc()).limit(50)
     ).all()
@@ -82,7 +82,7 @@ def list_posts(user=Depends(get_current_user), db=Depends(get_db)):
 
 
 @router.get("/posts/mine")
-def my_posts(user=Depends(get_current_user), db=Depends(get_db)):
+def my_posts(user=Depends(get_moderated_user), db=Depends(get_db)):
     rows = db.scalars(
         select(Post)
         .where(Post.user_id == user.id, Post.deleted_at.is_(None))
@@ -94,7 +94,7 @@ def my_posts(user=Depends(get_current_user), db=Depends(get_db)):
 
 
 @router.get("/posts/mirror")
-def post_mirror(after_id: int = 0, user=Depends(get_current_user), db=Depends(get_db)):
+def post_mirror(after_id: int = 0, user=Depends(get_moderated_user), db=Depends(get_db)):
     rows = db.scalars(
         select(Post).where(Post.user_id == user.id, Post.id > after_id).order_by(Post.id).limit(100)
     ).all()
@@ -109,7 +109,11 @@ def post_mirror(after_id: int = 0, user=Depends(get_current_user), db=Depends(ge
 
 @router.put("/posts/{pid}")
 def edit_post(
-    pid: int, body: PostUpdate, request: Request, user=Depends(get_current_user), db=Depends(get_db)
+    pid: int,
+    body: PostUpdate,
+    request: Request,
+    user=Depends(get_moderated_user),
+    db=Depends(get_db),
 ):
     row = db.get(Post, pid)
     if not row or row.deleted_at:
@@ -140,7 +144,7 @@ def edit_post(
 
 
 @router.get("/posts/{pid}")
-def get_post(pid: int, user=Depends(get_current_user), db=Depends(get_db)):
+def get_post(pid: int, user=Depends(get_moderated_user), db=Depends(get_db)):
     row = db.get(Post, pid)
     if not row or row.deleted_at:
         raise ApiError(404, 40401, "帖子不存在或已删除")
@@ -151,7 +155,7 @@ def get_post(pid: int, user=Depends(get_current_user), db=Depends(get_db)):
 
 @router.post("/posts")
 def create_post(
-    body: PostInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
+    body: PostInput, request: Request, user=Depends(get_moderated_user), db=Depends(get_db)
 ):
     if body.client_id:
         existing = db.scalar(
@@ -187,7 +191,7 @@ def delete_post(
     request: Request,
     reason: str = "",
     expected_revision: int | None = None,
-    user=Depends(get_current_user),
+    user=Depends(get_moderated_user),
     db=Depends(get_db),
 ):
     row = db.get(Post, pid)
@@ -243,7 +247,7 @@ def delete_post(
 
 
 @router.get("/posts/{pid}/comments")
-def list_comments(pid: int, user=Depends(get_current_user), db=Depends(get_db)):
+def list_comments(pid: int, user=Depends(get_moderated_user), db=Depends(get_db)):
     post = db.get(Post, pid)
     if not post or post.deleted_at:
         raise ApiError(404, 40401, "帖子不存在")
@@ -276,7 +280,7 @@ def create_comment(
     pid: int,
     body: CommentInput,
     request: Request,
-    user=Depends(get_current_user),
+    user=Depends(get_moderated_user),
     db=Depends(get_db),
 ):
     request.app.state.transient.limit(f"comment-create:{user.id}", 20, 600)
@@ -323,7 +327,11 @@ def create_comment(
 
 @router.delete("/comments/{cid}")
 def delete_comment(
-    cid: int, request: Request, reason: str = "", user=Depends(get_current_user), db=Depends(get_db)
+    cid: int,
+    request: Request,
+    reason: str = "",
+    user=Depends(get_moderated_user),
+    db=Depends(get_db),
 ):
     row = db.get(Comment, cid)
     if not row or row.deleted_at:

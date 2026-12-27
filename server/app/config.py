@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     admin_email: str = "2667598938@qq.com"
     admin_password: str = ""
     # 专用于独立恢复工单。任一项缺失即拒绝，绝不回退到业务管理员。
+    # 独立后台与恢复操作分别配置；任一身份未配置均拒绝对应操作。
+    workspace_subject: str = Field(default="", pattern=r"^[A-Za-z0-9._-]{1,64}$|^$")
+    workspace_password_hash: str = Field(default="", repr=False)
+    workspace_totp_secret: str = Field(default="", repr=False)
     owner_subject: str = Field(default="", pattern=r"^[A-Za-z0-9._-]{1,64}$|^$")
     owner_password_hash: str = Field(default="", repr=False)
     owner_totp_secret: str = Field(default="", repr=False)

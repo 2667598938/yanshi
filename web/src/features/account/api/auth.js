@@ -20,6 +20,7 @@ export const authApi = {
     }),
   oauthExchange: (ticket) =>
     sessionCookieRequest(() => http.post('/auth/oauth/exchange', { ticket }, { auth: false })),
+  confirmChannel: (body) => http.post('/auth/channel-register', body, { auth: false }),
   phoneSendCode: (phone) => http.post('/auth/phone/send-code', { phone }, { auth: false }),
   phoneVerify: (phone, code, accepted = false) =>
     sessionCookieRequest(() =>

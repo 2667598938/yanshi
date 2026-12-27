@@ -57,7 +57,7 @@ export function weakChapters(mistakes, now) {
       failed: 0,
     }
     point.count++
-    if (m.nextReviewAt && m.nextReviewAt <= now) point.due++
+    if (!m.reviewPaused && m.nextReviewAt && m.nextReviewAt <= now) point.due++
     if (m.history?.at(-1)?.remembered === false) point.failed++
     points.set(key, point)
   }

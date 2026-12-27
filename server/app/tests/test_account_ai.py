@@ -193,8 +193,17 @@ def test_phone_login_when_channel_enabled(client, monkeypatch):
     )
     assert r.status_code == 200, r.text
     data = r.json()["data"]
-    assert data["user"]["phone"] == phone
-    assert data["access_token"]
+    assert data["registration_required"] and "access_token" not in data
+    receipt = client.post(
+        "/api/v1/auth/channel-register",
+        json={
+            "intent": data["intent"],
+            "confirmed": True,
+            "accepted_terms": True,
+            "legal_version": data["legal_version"],
+        },
+    ).json()["data"]
+    assert receipt["registered"]
 
     # 同一手机号已绑定：再次验证码登录应复用账号
     # （发送验证码有 60 秒限流，这里直接复用内存中的票据键做校验）
@@ -206,7 +215,9 @@ def test_phone_login_when_channel_enabled(client, monkeypatch):
         json={"phone": phone, "code": "123456", "accepted_terms": True},
     )
     assert again.status_code == 200
-    assert again.json()["data"]["user"]["id"] == data["user"]["id"]
+    assert again.json()["data"]["user"]["id"] == receipt["user_id"]
+    assert again.json()["data"]["user"]["phone"] == phone
+    assert again.json()["data"]["access_token"]
 
 
 def test_concurrent_custom_error_types_respect_last_slot(client):

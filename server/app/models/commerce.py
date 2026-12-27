@@ -194,3 +194,15 @@ class CommerceLedger(Base):
     units = Column(BigInteger, nullable=False, default=0, server_default="0")
     memo = Column(String(300), nullable=False, default="", server_default="")
     created_at = Column(DateTime, default=now, nullable=False, index=True)
+
+
+class MembershipTerm(Base):
+    __tablename__ = "membership_terms"
+    __table_args__ = (CheckConstraint("ends_at > starts_at", name="ck_membership_term_dates"),)
+    source = Column(String(12), primary_key=True)
+    order_no = Column(String(64), primary_key=True)
+    user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
+    starts_at = Column(DateTime, nullable=False)
+    ends_at = Column(DateTime, nullable=False)
+    reversed_at = Column(DateTime)
+    superseded_at = Column(DateTime)

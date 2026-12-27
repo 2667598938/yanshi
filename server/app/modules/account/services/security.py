@@ -4,10 +4,10 @@ from datetime import timedelta
 import bcrypt
 import jwt
 
+from app.infra.services.transient import digest
 from app.models import RefreshToken
 from app.serializers import iso
 from app.time import utcnow
-from app.infra.services.transient import digest
 
 INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 去掉易混字符 0/O/1/I
 
@@ -121,7 +121,7 @@ def user_payload(user, settings=None):
         "is_super_admin": user.role == "admin"
         and user.email.casefold() == settings.admin_email.casefold(),
         "id": user.id,
-        "email": user.email,
+        "email": "" if user.email.startswith("external:") else user.email,
         "nickname": user.nickname,
         "phone": user.phone or "",
         "avatar_key": user.avatar_key,

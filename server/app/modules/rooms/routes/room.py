@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
 
-from app.deps import get_current_user, get_db
+from app.deps import get_current_user, get_db, get_moderated_user
 from app.errors import ApiError, ok
 from app.models import User
 from app.modules.rooms.schemas.room import GoalInput, HeartbeatInput, MessageInput
@@ -60,7 +60,7 @@ def post_message(
 
 
 @router.delete("/messages/{message_id}")
-def remove_message(message_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
+def remove_message(message_id: int, db=Depends(get_db), user: User = Depends(get_moderated_user)):
     return ok(room_service.delete_message(db, user, message_id, user.role == "admin"))
 
 

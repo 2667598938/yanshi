@@ -48,7 +48,7 @@ export const useMistakesStore = defineStore('mistakes', {
     dueReview() {
       const now = useClockStore().now
       return this.sorted
-        .filter((x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now)
+        .filter((x) => !x.mastered && !x.reviewPaused && x.nextReviewAt && x.nextReviewAt <= now)
         .sort((a, b) => a.nextReviewAt - b.nextReviewAt)
     },
     // 仍在复习周期内（未掌握）
@@ -143,6 +143,10 @@ export const useMistakesStore = defineStore('mistakes', {
           scope.assertCurrent()
           saved = await scope.db.mistakes.get(id)
           if (!saved) return
+          if (saved.reviewPaused) {
+            reason = 'changed'
+            return
+          }
           if (saved.mastered) {
             reason = 'completed'
             return

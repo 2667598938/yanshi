@@ -15,6 +15,12 @@ def now_ms():
 
 
 def due_ms(row):
+    if row.get("reviewPaused"):
+        return None
+    return scheduled_ms(row)
+
+
+def scheduled_ms(row):
     if row.get("mastered"):
         return None
     value = row.get("nextReviewAt")
@@ -64,8 +70,46 @@ def advance(row, remembered, at):
     }
 
 
+def reschedule(row, action, due_at, at):
+    due = scheduled_ms(row)
+    paused = row.get("reviewPaused", False)
+    if due is None or (action == "resume") != paused:
+        raise ApiError(409, 40902, "当前轮次不能执行该操作，请刷新")
+    if action == "defer":
+        if due_at is None or not max(at, due) < due_at <= 253402271999999:
+            raise ApiError(400, 40004, "延期时间应晚于当前时间和原排期")
+    elif due_at is not None:
+        raise ApiError(400, 40004, "暂停和恢复不能修改到期时间")
+    events = row.get("scheduleHistory", [])
+    ordinal = len(row.get("history") or []) + 1
+    original = due
+    if events and events[-1]["ordinal"] == ordinal:
+        original = events[-1]["originalDueAt"]
+    event = {
+        "action": action,
+        "at": at,
+        "ordinal": ordinal,
+        "originalDueAt": original,
+        "previousDueAt": due,
+        "dueAt": due_at or due,
+    }
+    return {
+        **row,
+        "scheduleHistory": [*events, event],
+        "reviewPaused": action == "pause",
+        "stage": stage_of(row),
+        "nextReviewAt": event["dueAt"],
+        "updatedAt": at,
+    }
+
+
 def validate_progress(record, old):
     """Validate edits against the saved snapshot, including batched offline answers."""
+    for key in ("reviewPaused", "scheduleHistory"):
+        if key in record and (key not in old or record[key] != old[key]):
+            raise ApiError(409, 40902, "请使用排期操作调整复习进度")
+        if key in old:
+            record[key] = old[key]
     if "history" not in record and old.get("history"):
         record["history"] = old["history"]
     history = record.get("history", [])
@@ -74,7 +118,7 @@ def validate_progress(record, old):
     mastered = record.get("mastered", 0)
     if not isinstance(mastered, int) or mastered not in (0, 1):
         raise ApiError(400, 40004, "错题掌握状态无效")
-    if record.get("nextReviewAt") is not None and not mastered and due_ms(record) is None:
+    if record.get("nextReviewAt") is not None and not mastered and scheduled_ms(record) is None:
         raise ApiError(400, 40004, "错题复习日期无效")
     stage_of(record)
     if not old:
@@ -119,7 +163,7 @@ def validate_progress(record, old):
             value = {
                 "stage": stage_of(old),
                 "mastered": int(bool(old.get("mastered"))),
-                "nextReviewAt": due_ms(old),
+                "nextReviewAt": scheduled_ms(old),
             }[key]
         if key in record and record[key] != value:
             raise ApiError(409, 40902, "复习进度与作答记录不一致")

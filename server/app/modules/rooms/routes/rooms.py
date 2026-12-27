@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 
-from app.deps import audit, get_current_user, get_db
+from app.deps import audit, get_current_user, get_db, get_moderated_user
 from app.errors import ApiError, ok
 from app.models import LearningRecord, Room, User
 from app.modules.rooms.schemas.room import (
@@ -268,7 +268,7 @@ def remove_message(
     room_id: int,
     message_id: int,
     db=Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_moderated_user),
 ):
     room = room_service.get_room(db, room_id)
     return ok(room_service.delete_message(db, user, message_id, user.role == "admin", room))

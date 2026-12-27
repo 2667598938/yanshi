@@ -241,7 +241,13 @@ def test_feedback_admin_boundary(client):
         )
         return error
 
-    revoked = admin_headers(client)
+    # 另一个登录仅用于注销测试，不能用第二个后台 Cookie 覆盖首个管理员会话。
+    other = client.post(
+        "/api/v1/auth/login", json={"email": "admin@test.com", "password": "Admin2028"}
+    )
+    other.raise_for_status()
+    revoked = {"Authorization": "Bearer " + other.json()["data"]["access_token"]}
+    assert client.get(query, headers=revoked).status_code == 403
     client.post("/api/v1/auth/logout", headers=revoked).raise_for_status()
     for headers, status, code in (
         ({}, 401, 40101),

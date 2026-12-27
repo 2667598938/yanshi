@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import JSON, case, cast, func, or_, select, type_coerce, update
 from sqlalchemy.exc import IntegrityError
 
-from app.deps import audit, get_current_user, get_db, require_enabled_feature
+from app.deps import audit, get_db, get_moderated_user, require_enabled_feature
 from app.errors import ApiError, ok
 from app.models import Resource, ResourceFavorite, ResourceLike, User
 from app.modules.community.schemas.content import FavoriteState, ResourceInput, ResourceUpdate
@@ -152,7 +152,7 @@ def _lists(db, user, rows):
 
 @router.get("")
 def list_resources(
-    q: str = "", category: str = "", user=Depends(get_current_user), db=Depends(get_db)
+    q: str = "", category: str = "", user=Depends(get_moderated_user), db=Depends(get_db)
 ):
     query = select(Resource).where(
         Resource.deleted_at.is_(None), Resource.approved_snapshot.is_not(None)
@@ -186,7 +186,7 @@ def list_resources(
 
 
 @router.get("/favorites")
-def my_favorites(user=Depends(get_current_user), db=Depends(get_db)):
+def my_favorites(user=Depends(get_moderated_user), db=Depends(get_db)):
     favs = db.scalars(
         select(ResourceFavorite)
         .where(ResourceFavorite.user_id == user.id, ResourceFavorite.active.is_(True))
@@ -205,7 +205,7 @@ def my_favorites(user=Depends(get_current_user), db=Depends(get_db)):
 
 
 @router.get("/favorite-mirror")
-def favorite_mirror(after_id: int = 0, user=Depends(get_current_user), db=Depends(get_db)):
+def favorite_mirror(after_id: int = 0, user=Depends(get_moderated_user), db=Depends(get_db)):
     states = db.scalars(
         select(ResourceFavorite)
         .where(ResourceFavorite.user_id == user.id, ResourceFavorite.id > after_id)
@@ -235,7 +235,7 @@ def favorite_mirror(after_id: int = 0, user=Depends(get_current_user), db=Depend
 
 
 @router.get("/mine")
-def my_resources(user=Depends(get_current_user), db=Depends(get_db)):
+def my_resources(user=Depends(get_moderated_user), db=Depends(get_db)):
     rows = db.scalars(
         select(Resource)
         .where(Resource.user_id == user.id, Resource.deleted_at.is_(None))
@@ -246,7 +246,7 @@ def my_resources(user=Depends(get_current_user), db=Depends(get_db)):
 
 
 @router.get("/{rid}")
-def get_resource(rid: int, user=Depends(get_current_user), db=Depends(get_db)):
+def get_resource(rid: int, user=Depends(get_moderated_user), db=Depends(get_db)):
     row = db.get(Resource, rid)
     if not row or row.deleted_at:
         raise ApiError(404, 40401, "资料不存在")
@@ -260,7 +260,7 @@ def get_resource(rid: int, user=Depends(get_current_user), db=Depends(get_db)):
 def create_resource(
     body: ResourceInput,
     request: Request,
-    user=Depends(get_current_user),
+    user=Depends(get_moderated_user),
     db=Depends(get_db),
 ):
     if not is_vip(user):
@@ -304,7 +304,7 @@ def update_resource(
     rid: int,
     body: ResourceUpdate,
     request: Request,
-    user=Depends(get_current_user),
+    user=Depends(get_moderated_user),
     db=Depends(get_db),
 ):
     row = db.get(Resource, rid)
@@ -371,7 +371,7 @@ def delete_resource(
     rid: int,
     request: Request,
     reason: str = "",
-    user=Depends(get_current_user),
+    user=Depends(get_moderated_user),
     db=Depends(get_db),
 ):
     row = db.get(Resource, rid)
@@ -402,7 +402,7 @@ def delete_resource(
 
 
 @router.post("/{rid}/like")
-def toggle_like(rid: int, request: Request, user=Depends(get_current_user), db=Depends(get_db)):
+def toggle_like(rid: int, request: Request, user=Depends(get_moderated_user), db=Depends(get_db)):
     row = db.get(Resource, rid)
     if not row or row.deleted_at:
         raise ApiError(404, 40401, "资料不存在")
@@ -481,7 +481,7 @@ def _set_favorite(rid, favorited, expected, user, db):
 
 
 @router.post("/{rid}/favorite")
-def toggle_favorite(rid: int, user=Depends(get_current_user), db=Depends(get_db)):
+def toggle_favorite(rid: int, user=Depends(get_moderated_user), db=Depends(get_db)):
     existing = db.scalar(
         select(ResourceFavorite).where(
             ResourceFavorite.resource_id == rid, ResourceFavorite.user_id == user.id
@@ -497,5 +497,7 @@ def toggle_favorite(rid: int, user=Depends(get_current_user), db=Depends(get_db)
 
 
 @router.put("/{rid}/favorite")
-def set_favorite(rid: int, body: FavoriteState, user=Depends(get_current_user), db=Depends(get_db)):
+def set_favorite(
+    rid: int, body: FavoriteState, user=Depends(get_moderated_user), db=Depends(get_db)
+):
     return _set_favorite(rid, body.favorited, body.expected_revision, user, db)

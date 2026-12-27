@@ -3,7 +3,7 @@ from datetime import UTC, timedelta
 from hashlib import sha256
 
 from fastapi import APIRouter, Depends, Header, Request, Response
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.database import begin_development_transaction
@@ -15,6 +15,7 @@ from app.models import (
     User,
 )
 from app.models.account import VipAdjustmentReceipt
+from app.models.commerce import MembershipTerm
 from app.modules.account.schemas.account import (
     AdminCreateMember,
     AdminMemberUpdate,
@@ -50,7 +51,7 @@ def invite_dict(row):
 def member_dict(row):
     return {
         "id": row.id,
-        "email": row.email,
+        "email": "" if row.email.startswith("external:") else row.email,
         "nickname": row.nickname,
         "role": row.role,
         "status": row.status,
@@ -249,6 +250,16 @@ def update_member(
         else:
             user.vip_permanent = False
             user.vip_until = None
+        if body.vip_action in {"grant", "set_expiry", "revoke"}:
+            db.execute(
+                update(MembershipTerm)
+                .where(
+                    MembershipTerm.user_id == user.id,
+                    MembershipTerm.reversed_at.is_(None),
+                    MembershipTerm.superseded_at.is_(None),
+                )
+                .values(superseded_at=now)
+            )
         user.vip_expiry_notified_until = None
         if body.vip_action != "revoke":
             until = user.vip_until.date().isoformat() if user.vip_until else "永久"

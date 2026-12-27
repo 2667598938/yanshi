@@ -16,7 +16,7 @@ from app.errors import ApiError
 from app.models import Attachment, CommerceProduct, User
 from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
-from app.modules.commerce.services import coupon
+from app.modules.commerce.services import coupon, terms
 from app.modules.commerce.services.billing import is_vip
 from app.modules.commerce.services.commerce import check_purchase, payment_mode, product_payload
 from app.serializers import iso
@@ -453,6 +453,7 @@ def _fulfill_manual(db, order):
             raise ApiError(500, 50001, "会员商品天数配置错误")
         base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
         user.vip_until = base + timedelta(days=days)
+        terms.record(db, user, order, "manual", base)
         user.vip_permanent = False
         user.vip_expiry_notified_until = None
         db.add(
@@ -550,8 +551,7 @@ def _refund_manual(db, admin, order, note):
         days = int(snapshot.get("days") or 0)
         if days <= 0:
             raise ApiError(500, 50001, "会员商品天数配置错误")
-        if user.vip_until:
-            user.vip_until = max(utcnow(), user.vip_until - timedelta(days=days))
+        terms.reverse(db, user, order, "manual")
         db.add(
             CommerceManualLedger(
                 order_id=order.id,

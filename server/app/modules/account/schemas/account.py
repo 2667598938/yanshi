@@ -129,6 +129,13 @@ class PhoneVerifyInput(Strict):
     _phone = field_validator("phone")(phone_value)
 
 
+class ChannelConfirmation(Strict):
+    intent: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+    accepted_terms: StrictBool
+    confirmed: StrictBool
+    legal_version: str = Field(min_length=1, max_length=64)
+
+
 class OAuthTicketInput(Strict):
     ticket: str = Field(min_length=8, max_length=128)
 

@@ -4,7 +4,7 @@ import os
 from datetime import datetime
 from urllib.parse import urlsplit
 
-from check_release_ui import ADMIN, LEARNER, server
+from check_release_ui import ADMIN, LEARNER, server, unlock
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -45,6 +45,8 @@ def main():
                 "/api/v1/auth/login", data={"email": actor[0], "password": actor[1]}
             )
             assert login.ok
+            if actor == ADMIN:
+                unlock(c, origin, login)
             env["headers"] = {
                 "Authorization": "Bearer " + login.json()["data"]["access_token"]
             }

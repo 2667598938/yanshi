@@ -2,7 +2,7 @@
 
 import os
 
-from check_release_ui import ADMIN, server
+from check_release_ui import ADMIN, server, unlock
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -25,9 +25,11 @@ def main():
             reduced_motion="reduce",
             viewport={"width": 390, "height": 844},
         )
-        assert ctx.request.post(
+        login = ctx.request.post(
             "/api/v1/auth/login", data={"email": ADMIN[0], "password": ADMIN[1]}
-        ).ok
+        )
+        assert login.ok
+        unlock(ctx, origin, login)
         keys = []
 
         def transport(route):

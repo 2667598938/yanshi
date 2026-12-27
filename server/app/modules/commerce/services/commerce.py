@@ -28,7 +28,7 @@ from app.models import (
 )
 from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
-from app.modules.commerce.services import coupon, payment_adapters
+from app.modules.commerce.services import coupon, payment_adapters, terms
 from app.modules.commerce.services.billing import VIP_PLANS_DEFAULT
 from app.time import utcnow
 
@@ -468,6 +468,7 @@ def _fulfill(db, order):
             raise ApiError(500, 50001, "会员商品天数配置错误")
         base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
         user.vip_until = base + timedelta(days=days)
+        terms.record(db, user, order, "online", base)
         user.vip_permanent = False
         user.vip_expiry_notified_until = None
         db.add(
@@ -772,9 +773,7 @@ def _reverse_fulfillment(db, order, refund):
     )
     if snapshot.get("kind") == "membership":
         days = int(snapshot.get("days") or 0)
-        if user.vip_until:
-            base = max(utcnow(), user.vip_until - timedelta(days=days))
-            user.vip_until = base
+        terms.reverse(db, user, order, "online")
         db.add(
             CommerceLedger(
                 order_id=order.id,
@@ -871,6 +870,13 @@ def _assert_refundable_fulfillment(db, order):
     """Hold the wallet owner's lock during submission, as for AI reservations."""
     snapshot = order.product_snapshot or {}
     if snapshot.get("kind") == "membership" and int(snapshot.get("days") or 0) > 0:
+        user = db.scalar(
+            select(User)
+            .where(User.id == order.user_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        terms.verify(db, user, order, "online")
         return
     units = int(snapshot.get("token_units") or 0)
     if snapshot.get("kind") != "token" or units <= 0:
@@ -904,7 +910,8 @@ def _settle_refund_success(db, order, refund, payment, provider_refund_no):
 def _apply_refund_result(db, order, refund, payment, result):
     raw = result.raw
     if (
-        result.provider != payment.provider
+        not isinstance(raw, dict)
+        or result.provider != payment.provider
         or result.refund_no != refund.refund_no
         or not result.provider_refund_no
         or len(result.provider_refund_no) > 80
@@ -948,13 +955,26 @@ def review_refund(db, settings, admin, refund_no, decision, note=""):
         return _settle_refund_success(db, order, refund, payment, "SBXRF" + refund.refund_no)
     try:
         adapter = payment_adapters.adapter_for(settings, payment.provider)
-        result = adapter.create_refund(
-            order.order_no, refund.refund_no, refund.amount_cents, order.amount_cents, refund.reason
-        )
     except payment_adapters.PaymentError as exc:
-        refund.status = "failed"
-        db.commit()
         raise ApiError(503, 50302, str(exc)) from exc
+    # 请求发出前持久化在途状态并冻结对应桶。渠道无回执时只能查询该笔，不能再次发起。
+    args = (
+        order.order_no,
+        refund.refund_no,
+        refund.amount_cents,
+        order.amount_cents,
+        refund.reason,
+    )
+    refund.status = "processing"
+    db.commit()
+    try:
+        result = adapter.create_refund(*args)
+    except payment_adapters.PaymentError as exc:
+        raise ApiError(503, 50302, "退款结果待核对，请同步原退款单，不要重复提交") from exc
+    order, refund = _locked_refund(db, refund_no)
+    if refund.status != "processing":
+        raise ApiError(409, 40901, "退款状态已变化，请刷新")
+    payment = _paid_for_refund(db, order, refund)
     return _apply_refund_result(db, order, refund, payment, result)
 
 

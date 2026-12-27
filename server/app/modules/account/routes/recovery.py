@@ -15,13 +15,15 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.database import begin_development_transaction
-from app.deps import audit, clock, get_db
+from app.deps import audit, clock, get_admin, get_admin_account, get_db
 from app.errors import ApiError, ok
 from app.infra.services.transient import deliver, digest
 from app.models import User
 from app.models.account import RecoveryRequest, RegistrationProof
 from app.modules.account.schemas.account import Strict
+from app.modules.account.services import workspace
 from app.modules.account.services.security import verify_password
+from app.modules.notifications.services.messages import create_message
 from app.serializers import iso
 
 router = APIRouter(prefix="/api/v1/owner", tags=["owner recovery"])
@@ -67,6 +69,43 @@ def require_owner(request: Request):
     return settings.owner_subject
 
 
+@router.post("/workspace-session")
+def open_workspace(
+    body: OwnerLogin,
+    request: Request,
+    response: Response,
+    admin=Depends(get_admin_account),
+    db=Depends(get_db),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        until = workspace.open_session(request, response, admin, body)
+    except ApiError:
+        audit(db, request, "workspace.mfa_denied")
+        db.commit()
+        raise
+    audit(db, request, "workspace.mfa", detail=request.app.state.settings.workspace_subject)
+    db.commit()
+    return ok({"expires_at": until})
+
+
+@router.get("/workspace-session")
+def workspace_status(request: Request, response: Response, admin=Depends(get_admin)):
+    response.headers["Cache-Control"] = "no-store"
+    return ok({"expires_at": request.state.workspace_until})
+
+
+@router.delete("/workspace-session")
+def close_workspace(
+    request: Request, response: Response, admin=Depends(get_admin), db=Depends(get_db)
+):
+    request.app.state.transient.consume(workspace.key(request))
+    response.delete_cookie(workspace.COOKIE, path="/api/v1")
+    audit(db, request, "workspace.logout")
+    db.commit()
+    return ok()
+
+
 @router.post("/recovery-session")
 def start(body: OwnerLogin, request: Request, response: Response, db=Depends(get_db)):
     settings, store = request.app.state.settings, request.app.state.transient
@@ -83,7 +122,7 @@ def start(body: OwnerLogin, request: Request, response: Response, db=Depends(get
         if len(key) < 20:
             raise denied()
         TOTP(key, 6, SHA1(), 30).verify(body.otp.encode(), now)
-        if not store.set_once(f"owner-step:{grant}:{now // 30}", "1", 90):
+        if not store.set_once(f"owner-step:{digest(key.hex())}:{now // 30}", "1", 90):
             raise denied()
     except (InvalidToken, ValueError, ApiError):
         audit(db, request, "owner.mfa_denied")
@@ -111,6 +150,22 @@ def receipt(ticket, now):
 
 
 def event(db, request, ticket):
+    label = {
+        "sent": "恢复凭证已发送",
+        "failed": "恢复凭证未能送达",
+        "completed": "本人已完成密码恢复",
+        "revoked": "恢复工单已撤销",
+    }.get(ticket.status)
+    if label:
+        create_message(
+            db,
+            db.get(User, ticket.user_id),
+            "security",
+            label,
+            "请核对本人操作。如有异常，请立即联系支持。请勿向任何人提供密码或验证码。",
+            dedupe_key=f"recovery:{ticket.id}:{ticket.status}",
+        )
+
     audit(
         db,
         request,
@@ -148,11 +203,13 @@ def create(
         raise ApiError(403, 40301, "该账号无可用的已验证恢复渠道，请转人工核验")
     operation = digest(owner + ":" + body.key)
     now = clock(request)
-    previous = db.scalar(select(RecoveryRequest).where(RecoveryRequest.operation == operation))
+    previous = db.scalar(
+        select(RecoveryRequest).where(RecoveryRequest.operation == operation).with_for_update()
+    )
     if previous:
         if (previous.user_id, previous.reason) != (body.user_id, body.reason):
             raise ApiError(409, 40901, "工单标识已使用")
-        return receipt(previous, now)
+        return current_receipt(db, request, previous, now)
     recent = db.scalar(
         select(RecoveryRequest.id).where(
             RecoveryRequest.user_id == user.id,
@@ -203,12 +260,40 @@ def create(
     return receipt(ticket, clock(request))
 
 
+def current_receipt(db, request, ticket, now):
+    # 进程中断后未知投递结果仅允许失效，绝不根据猜测将旧凭证置为可用。
+    if ticket.status == "queued" and ticket.created_at + timedelta(minutes=2) <= now:
+        ticket.status = "failed"
+        event(db, request, ticket)
+        db.commit()
+    return receipt(ticket, now)
+
+
+@router.get("/recovery-requests/latest/{uid}")
+def latest(
+    uid: int, request: Request, response: Response, owner=Depends(require_owner), db=Depends(get_db)
+):
+    response.headers["Cache-Control"] = "no-store"
+    begin_development_transaction(db)
+    ticket = db.scalar(
+        select(RecoveryRequest)
+        .where(RecoveryRequest.user_id == uid, RecoveryRequest.owner == owner)
+        .order_by(RecoveryRequest.created_at.desc(), RecoveryRequest.id.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if not ticket:
+        return ok({"status": "none"})
+    return current_receipt(db, request, ticket, clock(request))
+
+
 @router.get("/recovery-requests/{rid}")
 def status(rid: str, request: Request, owner=Depends(require_owner), db=Depends(get_db)):
-    ticket = db.get(RecoveryRequest, rid)
+    begin_development_transaction(db)
+    ticket = db.get(RecoveryRequest, rid, with_for_update=True)
     if not ticket or ticket.owner != owner:
         raise ApiError(404, 40401, "工单不存在")
-    return receipt(ticket, clock(request))
+    return current_receipt(db, request, ticket, clock(request))
 
 
 @router.post("/recovery-requests/{rid}/revoke")

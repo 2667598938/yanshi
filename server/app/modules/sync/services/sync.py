@@ -318,7 +318,9 @@ def execute_commands(
                         from app.modules.study.services.repetition import validate_progress
 
                         try:
-                            validate_progress(record, old_record)
+                            # 排期由锁内服务端函数从旧轮次派生。外部同步体没有 build_changes。
+                            if build_changes is None or "schedule" not in command_dict:
+                                validate_progress(record, old_record)
                         except ApiError as exc:
                             # An offline rebase can match the revision but fork the answer history.
                             if exc.code == 40902 and build_changes is None:

@@ -156,9 +156,10 @@ async function review(refund, decision) {
     if (decision === 'reject') toast('退款已驳回')
     else if (result.status === 'processing') toast('渠道退款处理中，稍后同步结果')
     else toast('退款已到账并收回权益')
-    await load()
   } catch (e) {
     toast(e.message)
+  } finally {
+    await load()
   }
 }
 
@@ -339,7 +340,8 @@ onMounted(load)
           <div v-for="r in refunds" :key="r.refund_no" class="row">
             <div>
               <div class="title">{{ fmt(r.amount_cents) }} · {{ r.reason }}</div>
-              <div class="sub">{{ r.refund_no }} · {{ r.status }}</div>
+              <div class="sub">{{ r.refund_no }} ·
+                {{ r.status === 'processing' && !r.provider_refund_no ? '退款结果待核对，请同步原单' : r.status }}</div>
             </div>
             <div v-if="r.status === 'requested'" class="actions">
               <button class="primary small" @click="review(r, 'approve')">通过</button>

@@ -21,6 +21,8 @@ export const adminApi = {
     http.del('/owner/recovery-session', { auth: false, recoveryToken }),
   recoveryCreate: (body, recoveryToken) =>
     http.post('/owner/recovery-requests', body, { auth: false, recoveryToken }),
+  recoveryLatest: (uid, recoveryToken) =>
+    http.get('/owner/recovery-requests/latest/' + uid, { auth: false, recoveryToken }),
   recoveryStatus: (id, recoveryToken) =>
     http.get('/owner/recovery-requests/' + id, { auth: false, recoveryToken }),
   recoveryRevoke: (id, recoveryToken) =>

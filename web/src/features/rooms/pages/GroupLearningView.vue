@@ -14,7 +14,9 @@ const members = ref([]),
   records = ref([]),
   error = ref(''),
   tab = ref('task')
-let interval,
+let offline = navigator.onLine === false,
+  roomRequest = 0,
+  interval,
   generation = 0,
   alive = true,
   flight = null,
@@ -26,9 +28,10 @@ function clear() {
   scope = null
 }
 function valid(seq, account) {
-  return alive && seq === generation && account === auth.user?.id
+  return alive && !offline && seq === generation && account === auth.user?.id
 }
 async function load() {
+  if (offline) return
   const seq = generation,
     account = auth.user?.id
   if (document.visibilityState === 'hidden') {
@@ -125,12 +128,14 @@ watch(
   },
 )
 async function loadRooms() {
+  if (offline) return
+  const request = ++roomRequest
   const account = auth.user?.id
   try {
     const rows = await roomApi.list()
-    if (alive && account === auth.user?.id) rooms.value = rows.filter((r) => r.joined)
+    if (alive && !offline && roomRequest === request && account === auth.user?.id) rooms.value = rows.filter((r) => r.joined)
   } catch (e) {
-    if (alive && account === auth.user?.id) error.value = e.message
+    if (alive && !offline && roomRequest === request && account === auth.user?.id) error.value = e.message
   }
 }
 function changeRoom() {
@@ -191,7 +196,28 @@ const heat = computed(() => {
     result[row.date] = (result[row.date] || 0) + (row.actualSec || 0)
   return Object.entries(result).sort(([a], [b]) => a.localeCompare(b))
 })
+function disconnected() {
+  offline = true
+  generation++
+  roomRequest++
+  clear()
+  rooms.value = []
+  members.value = []
+  error.value = '连接已断开，已隐藏共享内容。联网后将重新核对授权。'
+}
+function reconnect() {
+  if (!alive) return
+  offline = false
+  generation++
+  clear()
+  error.value = ''
+  loadRooms()
+  load()
+}
 onMounted(() => {
+  window.addEventListener('offline', disconnected)
+  window.addEventListener('online', reconnect)
+  if (offline) disconnected()
   loadRooms()
   load()
   interval = setInterval(load, 5000)
@@ -202,6 +228,8 @@ onBeforeUnmount(() => {
   generation++
   records.value = []
   clearInterval(interval)
+  window.removeEventListener('offline', disconnected)
+  window.removeEventListener('online', reconnect)
   document.removeEventListener('visibilitychange', load)
 })
 </script>

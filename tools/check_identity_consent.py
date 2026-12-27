@@ -7,7 +7,7 @@ import secrets
 import time
 from pathlib import Path
 
-from check_release_ui import ADMIN, server
+from check_release_ui import ADMIN, _workspace, server
 from cryptography.hazmat.primitives.hashes import SHA1
 from cryptography.hazmat.primitives.twofactor.totp import TOTP
 from playwright.sync_api import expect, sync_playwright
@@ -16,7 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 def main():
     from app.models import User
     from app.modules.account.services.security import hash_password
-    from app.tests.conftest import read_latest_code
+    from app.tests.conftest import read_latest_code, workspace_proof
 
     expect.set_options(timeout=15000)
     seed = secrets.token_bytes(20)
@@ -96,6 +96,18 @@ def main():
             "/api/v1/auth/login", data={"email": ADMIN[0], "password": ADMIN[1]}
         ).ok
         owner.goto("/admin")
+        expect(owner.get_by_role("heading", name="验证后台身份")).to_be_visible()
+        assert not owner.locator(".member-row").count()
+        owner.get_by_label("后台账号", exact=True).fill("isolated-operator")
+        owner.get_by_label("后台密码", exact=True).fill("SyntheticOperator2028")
+        if time.time() % 30 > 26:
+            time.sleep(4)
+        owner.get_by_label("后台动态口令", exact=True).fill(
+            workspace_proof(_workspace[origin])["otp"]
+        )
+        owner.get_by_role("button", name="验证并进入后台").click()
+        expect(owner.get_by_text("锁定后台", exact=True)).to_be_visible()
+        print("AUTH-D08 后台口令和动态口令验证通过", flush=True)
         owner.get_by_role("button", name="成员", exact=True).click()
         row = owner.locator(".member-row").filter(has_text="验证同学")
         row.locator('[title="协助恢复"]').click()
@@ -134,6 +146,10 @@ def main():
         assert device.request.post(
             "/api/v1/auth/login", data={"email": email, "password": "After2028"}
         ).ok
+        owner.get_by_role("button", name="关闭", exact=True).last.click()
+        owner.get_by_text("锁定后台", exact=True).click()
+        expect(owner.get_by_role("heading", name="验证后台身份")).to_be_visible()
+        assert not owner.locator(".member-row").count()
         print("AUTH-D09 异端本人恢复，状态回读成功，新密码登录成功")
         browser.close()
 
