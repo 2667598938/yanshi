@@ -283,9 +283,9 @@ class WechatPayAdapter:
         amount = data.get("amount") or {}
         paid = data.get("trade_state") == "SUCCESS"
         return WebhookEvent(
-            event_id=str(outer.get("id") or f"wechat:{data.get('transaction_id', '')}"),
-            order_no=str(data.get("out_trade_no", "")),
-            provider_trade_no=str(data.get("transaction_id", "")),
+            event_id=outer.get("id") or f"wechat:{data.get('transaction_id', '')}",
+            order_no=_identifier(data.get("out_trade_no")),
+            provider_trade_no=_identifier(data.get("transaction_id")) if paid else "",
             amount_cents=_cents(amount.get("total")),
             currency=str(amount.get("currency") or "CNY"),
             paid=paid,
@@ -520,6 +520,9 @@ class AlipayAdapter:
             raise PaymentError("支付宝回调验签失败") from exc
         if str(params.get("app_id") or "") != self.settings.alipay_app_id:
             raise PaymentError("支付宝回调应用号不一致")
+        seller_id = getattr(self.settings, "alipay_seller_id", "")
+        if seller_id and params.get("seller_id") != seller_id:
+            raise PaymentError("支付宝回调商户号不一致")
         amount_cents = _yuan(params.get("total_amount"))
         if (
             params.get("gmt_refund")
@@ -544,9 +547,9 @@ class AlipayAdapter:
             raise PaymentError("支付宝回调缺少订单号")
         paid = params.get("trade_status") in {"TRADE_SUCCESS", "TRADE_FINISHED"}
         return WebhookEvent(
-            event_id=str(params.get("notify_id") or f"alipay:{params.get('trade_no')}"),
-            order_no=str(params["out_trade_no"]),
-            provider_trade_no=str(params["trade_no"]),
+            event_id=params.get("notify_id") or f"alipay:{params.get('trade_no')}",
+            order_no=_identifier(params["out_trade_no"]),
+            provider_trade_no=_identifier(params["trade_no"]),
             amount_cents=amount_cents,
             currency="CNY",
             paid=paid,

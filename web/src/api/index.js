@@ -380,6 +380,7 @@ export const adminCommerceApi = {
   bill: (id, offset) => http.get('/admin/commerce/bills/' + id, { query: { offset } }),
   exportBill: (id) => fetchBlob('/api/v1/admin/commerce/bills/' + id + '/export'),
   checks: (day, offset) => http.get('/admin/commerce/checks', { query: { day, offset } }),
+  pendingReceipts: (offset) => http.get('/admin/commerce/checks/exceptions', { query: { offset } }),
   runChecks: (day) => http.post('/admin/commerce/checks/run/' + encodeURIComponent(day), {}),
   reviewCheck: (subject, note) =>
     http.post('/admin/commerce/checks/' + encodeURIComponent(subject) + '/review', { note }),

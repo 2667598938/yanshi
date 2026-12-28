@@ -16,7 +16,12 @@ from ..models.commerce import CommerceRefund as Refund
 from ..serializers import iso
 from ..time import utcnow
 from . import operation_policy, payment_adapters
-from .commerce import REAL_PROVIDERS, validate_refund_result
+from .commerce import (
+    PAYMENT_EXCEPTIONS,
+    REAL_PROVIDERS,
+    stage_reconciliation_exception,
+    validate_refund_result,
+)
 
 
 def _source(kind, day):
@@ -54,7 +59,7 @@ def _claim(db, day, kind):
         & Check.reviewer_id.is_(None)
         & (Check.checked_at < now - timedelta(hours=6)),
     )
-    stmt = _source(kind, day)
+    stmt = _source(kind, day).where(Payment.status.not_in(PAYMENT_EXCEPTIONS))
     key = stmt.selected_columns.subject
     found = db.execute(
         stmt.outerjoin(Check, Check.subject == key)
@@ -99,23 +104,24 @@ def _claim(db, day, kind):
     return subject, lease, payment, order, refund, snapshot
 
 
-def _compare(adapter, payment, order, refund, snapshot):
-    if refund:
-        opts = {"order_no": order.order_no} if payment.provider == "alipay" else {}
-        result = adapter.query_refund(refund.refund_no, **opts)
-        snapshot.update(
-            remote_status=result.status,
-            remote_cents=result.amount_cents,
-            remote_trade=result.provider_refund_no,
-        )
-        try:
-            validate_refund_result(result, refund, order, payment)
-        except ApiError:
-            return "mismatch"
-        if refund.status != result.status:
-            return "mismatch"
-        return "pending" if result.status == "processing" else "matched"
-    result = adapter.query(order.order_no)
+def _compare_refund(adapter, payment, order, refund, snapshot):
+    opts = {"order_no": order.order_no} if payment.provider == "alipay" else {}
+    result = adapter.query_refund(refund.refund_no, **opts)
+    snapshot.update(
+        remote_status=result.status,
+        remote_cents=result.amount_cents,
+        remote_trade=result.provider_refund_no,
+    )
+    try:
+        validate_refund_result(result, refund, order, payment)
+    except ApiError:
+        return "mismatch"
+    if refund.status != result.status:
+        return "mismatch"
+    return "pending" if result.status == "processing" else "matched"
+
+
+def _compare_payment(result, payment, order, snapshot):
     snapshot.update(
         remote_status=result.payload.get("trade_state")
         or result.payload.get("trade_status")
@@ -155,18 +161,43 @@ def reconcile(sessions, settings, day, limit=4):
             if not job:
                 break
             subject, lease, payment, order, refund, snapshot = job
+            receipt = None
             try:
                 adapter = payment_adapters.adapter_for(settings, payment.provider)
-                status = _compare(adapter, payment, order, refund, snapshot)
+                if refund:
+                    status = _compare_refund(adapter, payment, order, refund, snapshot)
+                else:
+                    result = adapter.query(order.order_no)
+                    status = _compare_payment(result, payment, order, snapshot)
+                    if (
+                        result.paid
+                        and status in {"missing_payment", "mismatch"}
+                        and result.order_no == order.order_no
+                        and result.provider_trade_no != payment.provider_trade_no
+                        and payment.amount_cents == result.amount_cents
+                        and payment.currency == result.currency
+                    ):
+                        receipt = result
             except payment_adapters.PaymentError:
                 status = "unavailable"
             with sessions() as db:
-                count += db.execute(
+                updated = db.execute(
                     update(Check)
                     .where(Check.subject == subject, Check.lease == lease)
                     .values(status=status, lease=None, checked_at=utcnow(), snapshot=snapshot)
                 ).rowcount
+                if updated and receipt:
+                    # 在原核对租约内独立登记，订单状态以重新上锁后的事实为准。
+                    try:
+                        with db.begin_nested():
+                            stage_reconciliation_exception(db, payment.provider, receipt)
+                    except (ApiError, IntegrityError):
+                        # 交易归属或事件冲突时保留原比对差异，不认领其他订单的款项。
+                        db.execute(
+                            update(Check).where(Check.subject == subject).values(status="mismatch")
+                        )
                 db.commit()
+                count += updated
     return count
 
 
@@ -189,7 +220,6 @@ def daily(sessions, settings):
 
 
 def report(db, day, offset=0, bill_id=None):
-    stmt = select(Check).where(Check.day == day.isoformat(), Check.bill_id == bill_id)
     total = (
         None
         if bill_id is not None
@@ -198,16 +228,33 @@ def report(db, day, offset=0, bill_id=None):
             for k in ("payment", "refund")
         )
     )
+    return _page(
+        db,
+        (Check.day == day.isoformat(), Check.bill_id == bill_id),
+        (Check.status == "matched", Check.subject),
+        offset,
+        total,
+    )
+
+
+def pending_receipts(db, offset=0):
+    return _page(
+        db,
+        (
+            Check.status.in_(PAYMENT_EXCEPTIONS),
+            Check.bill_id.is_(None),
+            Check.reviewer_id.is_(None),
+        ),
+        (Check.checked_at, Check.subject),
+        offset,
+    )
+
+
+def _page(db, filters, ordering, offset, total=None):
     counts = dict(
-        db.execute(
-            select(Check.status, func.count())
-            .where(Check.day == day.isoformat(), Check.bill_id == bill_id)
-            .group_by(Check.status)
-        ).all()
+        db.execute(select(Check.status, func.count()).where(*filters).group_by(Check.status)).all()
     )
-    rows = db.scalars(
-        stmt.order_by(Check.status == "matched", Check.subject).offset(offset).limit(50)
-    )
+    rows = db.scalars(select(Check).where(*filters).order_by(*ordering).offset(offset).limit(50))
     return dict(
         total=sum(counts.values()) if total is None else total,
         counts=counts,
@@ -220,6 +267,7 @@ def report(db, day, offset=0, bill_id=None):
                 status=r.status,
                 checked_at=iso(r.checked_at),
                 reviewer_id=r.reviewer_id,
+                reviewed_at=iso(r.reviewed_at),
                 note=r.note,
                 **r.snapshot,
             )
@@ -278,7 +326,7 @@ def export_csv(db, day, bill_id=None):
                     "本地原金额（分）",
                 ]
                 if bill_id
-                else []
+                else ["来源", "事件号", "原渠道", "关单 UTC", "复核 UTC"]
             ),
         ]
     )
@@ -317,6 +365,16 @@ def export_csv(db, day, bill_id=None):
                     s.get("local_payment"),
                     s.get("order_cents"),
                     s.get("local_order_cents"),
+                ]
+            )
+        else:
+            values.extend(
+                [
+                    s.get("source"),
+                    s.get("event_id"),
+                    s.get("original_provider"),
+                    s.get("closed_at"),
+                    iso(r.reviewed_at),
                 ]
             )
         writer.writerow(

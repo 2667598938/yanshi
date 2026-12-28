@@ -412,6 +412,11 @@ def checks(
     )
 
 
+@router.get("/admin/commerce/checks/exceptions")
+def pending_receipts(offset: int = Query(0, ge=0), db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(commerce_checks.pending_receipts(db, offset))
+
+
 @router.post("/admin/commerce/checks/run/{day}")
 def run_checks(day: date, request: Request, db=Depends(get_db), admin=Depends(get_admin)):
     settings = request.app.state.settings

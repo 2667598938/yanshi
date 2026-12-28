@@ -27,6 +27,7 @@ from ..models import (
     User,
 )
 from ..models.ai import AIWalletBucket, AIWalletEvent
+from ..models.commerce import CommerceCheck
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..serializers import iso
 from ..time import utcnow
@@ -35,6 +36,7 @@ from .billing import VIP_PLANS_DEFAULT
 
 MODES = {"disabled", "manual", "sandbox", "wechat", "alipay"}
 REAL_PROVIDERS = {"wechat", "alipay"}
+PAYMENT_EXCEPTIONS = {"duplicate_paid", "paid_after_close"}
 
 
 def _write(db):
@@ -213,7 +215,10 @@ def order_payload(row, *, include_payments=False, db=None):
         )
         payments = db.scalars(
             select(CommercePayment)
-            .where(CommercePayment.order_id == row.id)
+            .where(
+                CommercePayment.order_id == row.id,
+                CommercePayment.status.not_in(PAYMENT_EXCEPTIONS),
+            )
             .order_by(CommercePayment.id)
         ).all()
         data["payments"] = [
@@ -620,6 +625,184 @@ def cancel_order(db, settings, user, order_no):
     return order
 
 
+def _record_exception(db, order, provider, trade_no, event_id, payload, source):
+    # 使用交易唯一键占位，异常款与原支付、原退款和履约资格分开。
+    original = db.scalar(
+        select(CommercePayment).where(
+            CommercePayment.order_id == order.id,
+            CommercePayment.status.in_(["paid", "refunded"]),
+        )
+    )
+    closed = order.status == "closed"
+    if provider not in REAL_PROVIDERS or (
+        not closed
+        and (not original or original.provider not in REAL_PROVIDERS or not original.verified_at)
+    ):
+        raise ApiError(409, 40901, "缺少可核对的原渠道支付记录")
+    now = utcnow()
+    status = "paid_after_close" if closed else "duplicate_paid"
+    payment = CommercePayment(
+        order_id=order.id,
+        provider=provider,
+        provider_trade_no=trade_no,
+        amount_cents=order.amount_cents,
+        currency=order.currency,
+        status=status,
+        callback_payload=payload,
+        verified_at=now,
+        created_at=now,
+    )
+    db.add(payment)
+    db.flush()
+    db.add(
+        CommerceCheck(
+            subject=f"payment-{payment.id}",
+            day=now.date().isoformat(),
+            order_no=order.order_no,
+            refund_no="",
+            provider=provider,
+            status=status,
+            checked_at=now,
+            snapshot=dict(
+                local_status=order.status,
+                local_cents=order.amount_cents,
+                currency=order.currency,
+                fulfillment=order.fulfillment_status,
+                closed_at=iso(order.closed_at),
+                original_provider=original.provider if original else None,
+                trade_no=original.provider_trade_no if original else None,
+                remote_trade=trade_no,
+                remote_cents=payment.amount_cents,
+                remote_status=payload.get("trade_state")
+                or payload.get("trade_status")
+                or "SUCCESS",
+                source=source,
+                event_id=event_id,
+            ),
+        )
+    )
+
+
+def _confirm_payment(db, order, provider, trade_no, payload):
+    if order.status != "pending" or order.payment_status not in {"pending", "processing"}:
+        raise ApiError(409, 40901, "订单状态不允许支付")
+    if provider in REAL_PROVIDERS:
+        payment = _pending_online_payment(db, order)
+        if payment.provider != provider or order.payment_status != "processing":
+            raise ApiError(409, 40901, "无对应渠道待支付记录，请人工核对")
+    else:
+        payment = db.scalar(
+            select(CommercePayment).where(
+                CommercePayment.order_id == order.id, CommercePayment.status == "pending"
+            )
+        )
+        if payment and payment.provider != provider:
+            raise ApiError(409, 40901, "原渠道正在核实，请勿重复支付")
+        if not payment:
+            payment = CommercePayment(
+                order_id=order.id,
+                provider=provider,
+                amount_cents=order.amount_cents,
+                currency=order.currency,
+            )
+    coupon.retain(db, order)
+    payment.provider_trade_no = trade_no
+    payment.status = "paid"
+    payment.callback_payload = payload
+    payment.verified_at = utcnow()
+    db.add(payment)
+    order.payment_status = "paid"
+    order.paid_at = payment.verified_at
+    order.status = "paid"
+
+
+def _stage_payment(db, provider, event, source, *, exceptions_only=False):
+    """在订单锁下合并渠道交易与通知。由调用方提交后再决定能否履约。"""
+    order_no, provider_trade_no, event_id = event.order_no, event.provider_trade_no, event.event_id
+    amount_cents, currency, payload = event.amount_cents, event.currency, event.payload
+    if (
+        not event.paid
+        or provider not in REAL_PROVIDERS | {"sandbox"}
+        or not isinstance(provider_trade_no, str)
+        or not provider_trade_no.strip()
+        or len(provider_trade_no) > 80
+        or not isinstance(event_id, str)
+        or not event_id.strip()
+        or len(event_id) > 120
+    ):
+        raise ApiError(400, 40001, "支付事件标识无效")
+    _write(db)
+    order = _get_order(db, order_no, lock=True)
+    if (
+        type(amount_cents) is not int
+        or amount_cents != order.amount_cents
+        or (provider in REAL_PROVIDERS and amount_cents <= 0)
+        or currency != order.currency
+    ):
+        raise ApiError(400, 40001, "支付金额或币种与订单不一致")
+    payment = db.scalar(
+        select(CommercePayment)
+        .where(
+            CommercePayment.provider == provider,
+            CommercePayment.provider_trade_no == provider_trade_no,
+        )
+        .execution_options(populate_existing=True)
+    )
+    if payment and (
+        payment.order_id != order.id
+        or payment.amount_cents != amount_cents
+        or payment.currency != currency
+    ):
+        raise ApiError(409, 40901, "渠道流水与原订单不一致")
+    known = payment is not None and payment.status in {"paid", "refunded"} | PAYMENT_EXCEPTIONS
+    prior = db.scalar(
+        select(CommercePaymentEvent).where(
+            CommercePaymentEvent.provider == provider,
+            CommercePaymentEvent.event_id == event_id,
+        )
+    )
+    if prior:
+        # 旧事件没有交易号，当时仅可能绑定该订单的正常到账。
+        bound = prior.payload.get("provider_trade_no")
+        if (
+            not known
+            or prior.order_id != order.id
+            or "refund_no" in prior.payload
+            or (
+                bound != provider_trade_no
+                and (bound is not None or payment.status in PAYMENT_EXCEPTIONS)
+            )
+        ):
+            raise ApiError(409, 40901, "重复支付事件与原始交易不一致")
+    exceptional = order.status in {"closed", "refunded"} or order.payment_status == "paid"
+    if exceptions_only and (known or not exceptional):
+        return order, False
+    fulfill = known and payment.status == "paid" and order.status == "paid"
+    if not known:
+        if exceptional:
+            if payment:
+                raise ApiError(409, 40901, "渠道交易号与已有流水冲突")
+            _record_exception(db, order, provider, provider_trade_no, event_id, payload, source)
+        else:
+            _confirm_payment(db, order, provider, provider_trade_no, payload)
+            fulfill = True
+    if not prior:
+        db.add(
+            CommercePaymentEvent(
+                provider=provider,
+                event_id=event_id,
+                order_id=order.id,
+                payload={**payload, "provider_trade_no": provider_trade_no, "source": source},
+            )
+        )
+    return order, fulfill
+
+
+def stage_reconciliation_exception(db, provider, event):
+    """对账任务只留异常证据，不确认原支付，不触发发放。"""
+    _stage_payment(db, provider, event, "reconciliation", exceptions_only=True)
+
+
 def mark_paid(
     db,
     settings,
@@ -631,102 +814,24 @@ def mark_paid(
     amount_cents,
     currency,
     payload,
+    source="webhook",
 ):
-    """支付成功统一入口；金额/币种/归属校验通过后只履约一次。"""
-    _write(db)
-    order = _get_order(db, order_no, lock=True)
-    if order.status in {"closed", "refunded"}:
-        raise ApiError(409, 40901, "订单已关闭，支付回调不能履约，请人工核对")
-    existing_event = db.scalar(
-        select(CommercePaymentEvent).where(
-            CommercePaymentEvent.provider == provider,
-            CommercePaymentEvent.event_id == event_id,
-        )
+    event = payment_adapters.WebhookEvent(
+        event_id, order_no, provider_trade_no, amount_cents, currency, True, payload
     )
-    if amount_cents != order.amount_cents or currency != order.currency:
-        raise ApiError(400, 40001, "支付金额或币种与订单不一致")
-    payment = db.scalar(
-        select(CommercePayment).where(
-            CommercePayment.provider == provider,
-            CommercePayment.provider_trade_no == provider_trade_no,
-        )
-    )
-    if not provider_trade_no or not event_id or len(event_id) > 120 or len(provider_trade_no) > 80:
-        raise ApiError(400, 40001, "支付事件标识无效")
-    if existing_event is not None or order.payment_status == "paid":
-        if (
-            not payment
-            or payment.order_id != order.id
-            or payment.status != "paid"
-            or (
-                existing_event
-                and (existing_event.order_id != order.id or "refund_no" in existing_event.payload)
-            )
-        ):
-            raise ApiError(409, 40901, "重复支付事件与原始交易不一致")
-        if existing_event is not None:
-            _fulfill(db, order)
-            return order
-    if order.payment_status != "paid":
-        if (
-            provider == "sandbox"
-            and order.payment_status == "processing"
-            and db.scalar(
-                select(CommercePayment.id).where(
-                    CommercePayment.order_id == order.id, CommercePayment.provider != provider
-                )
-            )
-        ):
-            raise ApiError(409, 40901, "原渠道正在核实，请勿重复支付")
-        coupon.retain(db, order)
-    if payment is None:
-        # 微信 Native 下单时本地流水号是商户订单号，回调才带回微信支付单号；
-        # 复用同一订单的待支付流水，避免同一笔支付出现两条记录。
-        payment = db.scalar(
-            select(CommercePayment).where(
-                CommercePayment.provider == provider,
-                CommercePayment.order_id == order.id,
-                CommercePayment.status == "pending",
-            )
-        )
-        if payment is not None:
-            payment.provider_trade_no = provider_trade_no
-    if payment is None and provider in REAL_PROVIDERS:
-        raise ApiError(409, 40901, "无对应渠道待支付记录，请人工核对")
-    if payment is None:
-        payment = CommercePayment(
-            order_id=order.id,
-            provider=provider,
-            provider_trade_no=provider_trade_no,
-            amount_cents=amount_cents,
-            currency=currency,
-            status="paid",
-            payment_url="",
-            request_payload={},
-            callback_payload=payload,
-            verified_at=utcnow(),
-        )
-        db.add(payment)
-        db.flush()
-    elif payment.order_id != order.id:
-        raise ApiError(409, 40901, "支付流水不属于该订单")
-    payment.status = "paid"
-    payment.callback_payload = payload
-    payment.verified_at = utcnow()
-    if order.payment_status != "paid":
-        order.payment_status = "paid"
-        order.paid_at = utcnow()
-        order.status = "paid"
-    db.add(
-        CommercePaymentEvent(
-            provider=provider,
-            event_id=event_id,
-            order_id=order.id,
-            payload=payload,
-        )
-    )
-    db.commit()
-    _fulfill(db, order)
+    return _apply_payment_event(db, provider, event, source=source)
+
+
+def _apply_payment_event(db, provider, event, *, source="webhook"):
+    try:
+        order, fulfill = _stage_payment(db, provider, event, source)
+        db.commit()
+    except IntegrityError as exc:
+        # 两张订单并发争用同一事件或渠道交易号，不能把失败的落库应答为成功。
+        db.rollback()
+        raise ApiError(409, 40901, "支付事件或交易号冲突，请人工核对") from exc
+    if fulfill:
+        _fulfill(db, order)
     return order
 
 
@@ -749,6 +854,7 @@ def pay_sandbox(db, settings, user, order_no):
         amount_cents=order.amount_cents,
         currency=order.currency,
         payload={"provider": "sandbox", "order_no": order.order_no},
+        source="sandbox",
     )
 
 
@@ -808,35 +914,22 @@ def sync_payment(db, settings, user_id, order_no):
     order = _get_order(db, order_no, lock=True)
     if order.user_id != user_id:
         raise ApiError(404, 40401, "订单不存在")
-    if order.payment_status != "processing" or order.status != "pending":
-        # 并发回调或退款已经推进了状态，不用较旧的查单结果覆盖它。
+    if order.payment_status == "processing" and order.status == "pending":
+        current = _pending_online_payment(db, order)
+        if current.id != payment_id or current.provider != provider:
+            raise ApiError(409, 40901, "原支付流水已变化，请联系客服核对")
+    elif not event.paid:
         return order
-    current = _pending_online_payment(db, order)
+    # 并发回调可能已完成履约，签名查单返回的另一笔成功交易仍要独立核对。
     if (
-        current.id != payment_id
-        or current.provider != provider
-        or event.order_no != order_no
+        event.order_no != order_no
         or event.amount_cents != order.amount_cents
         or event.currency != order.currency
     ):
         raise ApiError(409, 40901, "渠道查单结果与原订单不一致，请联系客服核对")
     if not event.paid:
         return order
-    return _apply_payment_event(db, settings, provider, event)
-
-
-def _apply_payment_event(db, settings, provider, event):
-    return mark_paid(
-        db,
-        settings,
-        provider=provider,
-        order_no=event.order_no,
-        provider_trade_no=event.provider_trade_no,
-        event_id=event.event_id,
-        amount_cents=event.amount_cents,
-        currency=event.currency,
-        payload=event.payload,
-    )
+    return _apply_payment_event(db, provider, event, source="query")
 
 
 def handle_webhook(db, settings, provider, *, headers=None, raw_body="", params=None):
@@ -860,7 +953,7 @@ def handle_webhook(db, settings, provider, *, headers=None, raw_body="", params=
         return {"received": True, "paid": False, "order_no": event.order_no}
     if not event.order_no:
         raise ApiError(400, 40001, "支付回调缺少订单号")
-    order = _apply_payment_event(db, settings, provider, event)
+    order = _apply_payment_event(db, provider, event)
     return {"received": True, "paid": True, "order_no": order.order_no}
 
 

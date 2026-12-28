@@ -114,7 +114,8 @@ class CommercePayment(Base):
         UniqueConstraint("provider", "provider_trade_no", name="uq_commerce_payment_trade"),
         CheckConstraint("amount_cents >= 0", name="ck_commerce_payment_amount"),
         CheckConstraint(
-            "status IN ('created', 'pending', 'paid', 'failed', 'closed', 'refunded')",
+            "status IN ('created', 'pending', 'paid', 'failed', 'closed', 'refunded', "
+            "'duplicate_paid', 'paid_after_close')",
             name="ck_commerce_payment_status",
         ),
     )

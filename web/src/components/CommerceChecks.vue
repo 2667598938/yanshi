@@ -9,15 +9,29 @@ const busy = ref(false),
   offset = ref(0),
   notes = ref({})
 const importing = ref(false)
+const exceptions = ref(false)
 const provider = ref('wechat')
 const file = ref(null)
 const history = ref(null)
 const batch = ref(null)
+const orderLabels = {
+  closed: '已关单',
+  paid: '已支付',
+  fulfilled: '已履约',
+  refunded: '已退款',
+  partially_refunded: '已部分退款',
+}
+const sources = { webhook: '渠道通知', query: '主动查单', reconciliation: '批量对账' }
+function utcTime(value) {
+  return value ? value.slice(0, 19).replace('T', ' ') + ' UTC' : '—'
+}
 const labels = {
   remote_only: '仅账单有记录',
   local_only: '仅本地有记录',
   fee_unknown: '手续费未知',
   duplicate: '账单重复',
+  duplicate_paid: '重复到账',
+  paid_after_close: '关单后到账',
   matched: '相符',
   missing_payment: '到账未入账',
   mismatch: '单号、金额或状态不符',
@@ -30,7 +44,7 @@ const checked = computed(() =>
   Object.values(report.value?.counts || {}).reduce((sum, x) => sum + x, 0),
 )
 async function action(work) {
-  if (busy.value || !day.value) return
+  if (busy.value || (!day.value && !exceptions.value)) return
   busy.value = true
   try {
     await work()
@@ -41,9 +55,11 @@ async function action(work) {
   }
 }
 async function read(start) {
-  const data = batch.value
-    ? await api.bill(batch.value.id, start)
-    : await api.checks(day.value, start)
+  const data = exceptions.value
+    ? await api.pendingReceipts(start)
+    : batch.value
+      ? await api.bill(batch.value.id, start)
+      : await api.checks(day.value, start)
   report.value = data
   offset.value = start
 }
@@ -57,6 +73,11 @@ function clearReport() {
 function toggleMode() {
   clearReport()
   importing.value = !importing.value
+}
+function toggleExceptions() {
+  clearReport()
+  exceptions.value = !exceptions.value
+  if (exceptions.value) action(() => read(0))
 }
 async function openBill(bill) {
   notes.value = {}
@@ -87,7 +108,12 @@ function run() {
 function review(row) {
   action(async () => {
     await api.reviewCheck(row.subject, notes.value[row.subject].trim())
-    await read(offset.value)
+    delete notes.value[row.subject]
+    await read(
+      exceptions.value && report.value.items.length === 1
+        ? Math.max(0, offset.value - 50)
+        : offset.value,
+    )
   })
 }
 function download() {
@@ -107,7 +133,10 @@ function download() {
 <template>
   <section class="card checks">
     <h3>渠道对账</h3>
-    <p v-if="!importing">
+    <p v-if="exceptions">
+      列出所有日期的待复核到账，最早收到的排在前面。请按渠道交易号核对原始账单。记录复核不会发放权益、退款或重新开单。
+    </p>
+    <p v-else-if="!importing">
       按本地流水创建日（UTC）核对签名查单结果，仅供复核。渠道手续费和实际结算以商户账单为准。
     </p>
     <p v-else>
@@ -115,22 +144,31 @@ function download() {
     </p>
     <fieldset :disabled="busy">
       <div class="bar">
-        <input v-model="day" aria-label="对账日期" type="date" @change="clearReport" />
+        <input
+          v-if="!exceptions"
+          v-model="day"
+          aria-label="对账日期"
+          type="date"
+          @change="clearReport"
+        />
         <button
           v-if="!importing"
           class="ghost small"
-          :disabled="!day"
+          :disabled="!day && !exceptions"
           @click="action(() => read(0))"
         >
-          查看对账
+          {{ exceptions ? '刷新待复核记录' : '查看对账' }}
         </button>
-        <button class="ghost small" @click="toggleMode">
+        <button v-if="!importing" class="ghost small" @click="toggleExceptions">
+          {{ exceptions ? '返回渠道查单' : '待复核到账' }}
+        </button>
+        <button v-if="!exceptions" class="ghost small" @click="toggleMode">
           {{ importing ? '返回渠道查单' : '商户账单' }}
         </button>
         <button v-if="importing" class="ghost small" :disabled="!day" @click="listBills">
           查看当日批次
         </button>
-        <template v-if="report">
+        <template v-if="report && !exceptions">
           <button v-if="report.enabled" class="primary small" @click="run">核对下一批</button>
           <span v-else-if="!importing">渠道查询未启用</span>
           <button class="ghost small" :disabled="!checked" @click="download">
@@ -190,21 +228,41 @@ function download() {
         </template>
       </template>
       <template v-if="report">
-        <p>
+        <p v-if="exceptions">
+          待复核 {{ checked }} 笔 · 重复到账 {{ report.counts.duplicate_paid || 0 }} 笔 · 关单后到账
+          {{ report.counts.paid_after_close || 0 }} 笔
+        </p>
+        <p v-else>
           已建记录 {{ checked }} / {{ report.total }} 笔 · 相符 {{ report.counts.matched || 0 }} 笔
         </p>
         <article v-for="r in report.items" :key="r.subject">
           <strong>{{ labels[r.status] || r.status }}</strong> ·
           {{ r.provider === 'wechat' ? '微信' : '支付宝' }} · {{ r.order_no }} {{ r.refund_no }}
-          <p>
-            本地 {{ r.local_status || '未知' }} {{ r.local_cents ?? '—' }} 分 ·
-            {{ importing ? '账单' : '渠道' }} {{ r.remote_status || '未知' }}
-            {{ r.remote_cents ?? '—' }} 分
-          </p>
-          <small
-            >流水 {{ r.trade_no || '—' }} / {{ r.remote_trade || '待核' }} ·
-            {{ r.checked_at }}</small
-          >
+          <template v-if="r.status === 'duplicate_paid' || r.status === 'paid_after_close'">
+            <p>
+              原单{{ orderLabels[r.local_status] || r.local_status }} · 应付 {{ r.local_cents }} 分
+              · 本次到账 {{ r.remote_cents }} 分 {{ r.currency }}
+            </p>
+            <small v-if="r.trade_no"
+              >原交易 · {{ r.original_provider === 'wechat' ? '微信' : '支付宝' }} ·
+              {{ r.trade_no }}</small
+            >
+            <small>异常交易 · {{ r.remote_trade }}</small>
+            <small v-if="r.closed_at">关单时间 · {{ utcTime(r.closed_at) }}</small>
+            <small>记录时间 · {{ utcTime(r.checked_at) }}</small>
+            <small>{{ sources[r.source] || r.source }} · {{ r.event_id }}</small>
+          </template>
+          <template v-else>
+            <p>
+              本地 {{ r.local_status || '未知' }} {{ r.local_cents ?? '—' }} 分 ·
+              {{ importing ? '账单' : '渠道' }} {{ r.remote_status || '未知' }}
+              {{ r.remote_cents ?? '—' }} 分
+            </p>
+            <small
+              >流水 {{ r.trade_no || '—' }} / {{ r.remote_trade || '待核' }} ·
+              {{ r.checked_at }}</small
+            >
+          </template>
           <small v-if="batch"
             >本地 {{ r.local_time || '—' }} · 账单 {{ r.remote_time || '—' }} · 手续费
             {{ r.fee_yuan == null ? '未知' : r.fee_yuan + ' 元' }}</small
@@ -213,7 +271,9 @@ function download() {
             >原交易 {{ r.local_payment || '—' }} / {{ r.payment_trade || '—' }} · 原单
             {{ r.local_order_cents ?? '—' }} / {{ r.order_cents ?? '—' }} 分</small
           >
-          <p v-if="r.reviewer_id">复核人 #{{ r.reviewer_id }} · {{ r.note }}</p>
+          <p v-if="r.reviewer_id">
+            复核人 #{{ r.reviewer_id }} · {{ utcTime(r.reviewed_at) }} · {{ r.note }}
+          </p>
           <div v-else-if="!['matched', 'running'].includes(r.status)" class="bar">
             <input
               v-model="notes[r.subject]"
