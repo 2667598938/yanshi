@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "ROOM-02",
-    "scope": "收紧同房成员对本人错题、题图和解析图的默认访问范围",
+    "task_id": "ROOM-03",
+    "scope": "按 SOC-D05 拆分房间状态、任务、历史和排行授权",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/mistake-privacy-dec29",
+    "target_branch": "integration/room-sharing-scopes-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "93828a2e6941c95bd8952aace77638e11c8b8afc",
-    "current_action": "修复错题正文、原始题图和解析图在旧房间授权下可见的问题。前端 108 项，后端 44 + 5 项，生产构建和 Ruff 通过。三图跨端、断网缓存、同房隔离已通过临时环境验证。",
-    "next_action": "继续 SOC-D05，按批准的最低状态和字段授权核对任务、精确计时、排行及历史区间。保留本人和已主动发布的内容，真实扣费关闭。"
+    "code_base_ref": "68bfa2f9e8b1f02c9179b01c3500b035f55c8ee0",
+    "current_action": "按用户要求先保存当前进度。旧授权重确认、限期分项共享及排行交集新增后端 4 项通过。前端相关 33 项、构建和 Ruff 通过。",
+    "next_action": "从 #309 恢复，优先核对房间扩展回归、迁移、双端共享设置和排行的暂停及多设备切换，复核后再继续交付清单。保持真实扣费关闭。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6499,7 +6499,61 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "pr": 308
+      "pr": 308,
+      "delivery_head_sha": "68bfa2f9e8b1f02c9179b01c3500b035f55c8ee0"
+    },
+    {
+      "id": "ROOM-03",
+      "scope": "按 SOC-D05 拆分房间状态、任务、历史和排行授权",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/room-sharing-scopes-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "68bfa2f9e8b1f02c9179b01c3500b035f55c8ee0",
+      "code_candidate_sha": "1c6e4b0163742cd4e1b7b44fab45c91ee7a36f29",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "ROOM-02"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "draft_status": "draft_verified",
+      "base_branch": "integration/mistake-privacy-dec29",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "server/alembic/versions/0be9d199cb37_room_sharing_scopes.py",
+        "server/app/legal_text.py",
+        "server/app/models/__init__.py",
+        "server/app/models/room.py",
+        "server/app/routers/group.py",
+        "server/app/routers/rooms.py",
+        "server/app/schemas/room.py",
+        "server/app/services/group.py",
+        "server/app/services/presence.py",
+        "server/app/services/room.py",
+        "server/app/services/room_sharing.py",
+        "server/app/tests/test_current_workflows.py",
+        "server/app/tests/test_group_incremental.py",
+        "server/app/tests/test_group_v1.py",
+        "server/app/tests/test_room.py",
+        "server/app/tests/test_room_scopes.py",
+        "server/app/tests/test_room_sharing.py",
+        "server/app/tests/test_student_workflows.py",
+        "web/src/api/index.js",
+        "web/src/components/RoomSharing.vue",
+        "web/src/composables/useGroupPresence.js",
+        "web/src/utils/roomSharing.js",
+        "web/src/views/GroupLearningView.vue",
+        "web/src/views/RoomView.vue",
+        "web/src/views/RoomsView.vue",
+        "web/src/views/SettingsCategoryView.vue",
+        "docs/specification-baseline/evidence/20261229-room-sharing-scopes/",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "pr": 309
     }
   ],
   "required_workflows_by_pr": {
