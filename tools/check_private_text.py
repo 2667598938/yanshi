@@ -142,24 +142,35 @@ def main():
         click("我的私人文本")
         p.get_by_placeholder("私人文本标题").fill("页码验证")
         p.get_by_text("从 PDF 导入文字与页码", exact=True).click()
-        p.get_by_label("选择私人 PDF").set_input_files(
-            {
-                "name": "pages.pdf",
-                "mimeType": "application/pdf",
-                "buffer": pdf_bytes("Same", "", "Same", "End"),
-            }
-        )
+        first = "Same\n" * 28 + "Same"
+        start = len(first) + 2
+        source_file = {
+            "name": "pages.pdf",
+            "mimeType": "application/pdf",
+            "buffer": pdf_bytes(first, "", "Same", "End"),
+        }
+        p.get_by_label("选择私人 PDF").set_input_files(source_file)
         click("导入私人 PDF")
-        expect(original).to_have_value("Same\n\nSame\nEnd")
+        expect(original).to_have_value(first + "\n\nSame\nEnd")
         pdf = p.get_by_label("跳转 PDF 原页")
         pdf.select_option("2")
         expect(p.get_by_text("本页未提取到文字", exact=True)).to_be_visible()
         pdf.select_option("3")
         assert original.evaluate("el => [el.selectionStart, el.selectionEnd]") == [
-            6,
-            10,
+            start,
+            start + 4,
         ]
-        choose(original, 6, 14)
+
+        # 选区正确还不够，长文回跳后必须能看到尾页。
+        def at_end():
+            return original.evaluate(
+                "el => el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2"
+            )
+
+        assert at_end(), "跳页后阅读框仍未滚至尾页"
+        pdf.select_option("1")
+        assert original.evaluate("el => el.scrollTop") == 0
+        choose(original, start, start + 8)
         click("添加书签")
         expect(p.locator(".notebook li")).to_contain_text("第 3 至 4 页")
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
@@ -168,12 +179,24 @@ def main():
         p.get_by_label("我的文本", exact=True).select_option(label="页码验证")
         p.locator(".notebook li button").first.click()
         assert original.evaluate("el => [el.selectionStart, el.selectionEnd]") == [
-            6,
-            14,
+            start,
+            start + 8,
         ]
+        assert at_end(), "书签回跳后阅读框仍未滚至尾页"
+        requests = []
+        p.on("request", lambda request: requests.append(request.url))
+        p.get_by_text("核对本地 PDF 原件", exact=True).click()
+        verify = p.get_by_label("选择本地 PDF 核对")
+        verify.set_input_files({**source_file, "buffer": pdf_bytes("Other")})
+        expect(p.get_by_text("与第 1 版原件不一致", exact=True)).to_be_visible()
+        verify.set_input_files(source_file)
+        expect(p.get_by_text("与第 1 版原件一致", exact=True)).to_be_visible()
+        expect(verify).to_have_value("")
+        assert not any("/v3/passages" in url for url in requests)
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
         browser.close()
         print(
-            "320 PDF 空页、重复引文与跨页书签重载，390 码点选区批注、换版保留及重选重复引文，多空初始隐藏、揭示，1366 改版后只读历史。"
+            "320 PDF 本地核对、空页、长文跳页及跨页书签重载，390 码点选区批注、换版保留及重选重复引文，多空初始隐藏、揭示，1366 改版后只读历史。"
         )
 
 

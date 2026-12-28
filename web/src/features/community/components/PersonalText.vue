@@ -54,9 +54,18 @@
                 : '已定位到第 ' + pdfPage + ' 页，请核对选区'
             }}
           </p>
-          <details>
-            <summary>查看原文件摘要</summary>
-            <p>SHA-256 {{ page.pdf.sha256 }}</p>
+          <details class="pdf-import">
+            <summary>核对本地 PDF 原件</summary>
+            <p class="hint">仅在本机比较文件摘要，不上传或保存所选文件。最多 8 MiB。</p>
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              aria-label="选择本地 PDF 核对"
+              :disabled="busy"
+              @change="verifySource"
+            />
+            <p aria-live="polite">{{ verification }}</p>
+            <p>第 {{ page.version }} 版 SHA-256 {{ page.pdf.sha256 }}</p>
           </details>
         </template>
         <textarea
@@ -198,6 +207,7 @@ import { activeAccountId, localAccountScope } from '../../../platform/db'
 import { useAuthStore } from '../../account/stores/auth'
 import { http } from '../../../platform/http/client'
 import { askConfirm } from '../../../shared/composables/useConfirm'
+const maxPdfBytes = 8 * 1024 * 1024
 const picker = ref(null)
 const pdfFile = ref(null)
 function clearFile() {
@@ -205,6 +215,37 @@ function clearFile() {
   if (picker.value) picker.value.value = ''
 }
 const pdfPage = ref('')
+const verification = ref('')
+function verifySource(event) {
+  const file = event.target.files[0]
+  event.target.value = ''
+  verification.value = ''
+  if (!file) return
+  return run(async (same) => {
+    const { version, pdf } = page.value
+    if (file.size > maxPdfBytes) {
+      verification.value = 'PDF 不能超过 8 MiB'
+      return
+    }
+    if (!globalThis.crypto?.subtle) {
+      verification.value = '当前浏览器无法核对，请在安全连接下重试。'
+      return
+    }
+    verification.value = '正在本机核对…'
+    try {
+      const bytes = await file.arrayBuffer()
+      if (!same()) return
+      const digest = await crypto.subtle.digest('SHA-256', bytes)
+      if (!same()) return
+      const hex = Array.from(new Uint8Array(digest), (byte) =>
+        byte.toString(16).padStart(2, '0'),
+      ).join('')
+      verification.value = '与第 ' + version + ' 版原件' + (hex === pdf.sha256 ? '一致' : '不一致')
+    } catch {
+      if (same()) verification.value = '无法核对文件，请重新选择。'
+    }
+  })
+}
 function cancelEdit() {
   pdfFile.value = null
   editing.value = false
@@ -216,7 +257,7 @@ function importPDF() {
   return run(async (same) => {
     const file = pdfFile.value
     if (!file || !title.value.trim()) return
-    if (file.size > 8 * 1024 * 1024) throw new Error('PDF 不能超过 8 MiB')
+    if (file.size > maxPdfBytes) throw new Error('PDF 不能超过 8 MiB')
     if (content.value.trim() && content.value !== page.value?.text) {
       const allow = await askConfirm('导入后将放弃当前未保存的文字，仍要继续吗？', {
         confirmLabel: '继续导入',
@@ -245,11 +286,32 @@ function goPage(number) {
   }
   const text = Array.from(page.value.text)
   const start = text.slice(0, part.start).join('').length
+  showRange(start, text.slice(0, part.end).join('').length)
+  pdfPage.value = number
+}
+function showRange(start, end) {
   const el = reader.value
   el.focus()
-  el.setSelectionRange(start, text.slice(0, part.end).join('').length)
+  el.setSelectionRange(start, end, 'backward')
   select()
-  pdfPage.value = number
+  if (el.scrollHeight <= el.clientHeight) return
+  // 用同宽文本框测量换行后的选区起点，避免长页只显示末尾。
+  const measure = el.cloneNode(false)
+  Object.assign(measure.style, {
+    position: 'absolute',
+    visibility: 'hidden',
+    boxSizing: 'border-box',
+    border: 'none',
+    width: el.clientWidth + 'px',
+    height: '0',
+    minHeight: '0',
+    overflow: 'hidden',
+  })
+  measure.value = el.value.slice(0, start) + '\u200b'
+  el.after(measure)
+  const top = measure.scrollHeight - el.clientHeight / 2
+  measure.remove()
+  el.scrollTop = Math.max(0, top)
 }
 const targets = ref(null),
   target = ref('')
@@ -314,6 +376,7 @@ const refresh = async () => {
   if (same()) items.value = entries
 }
 function toggle() {
+  verification.value = ''
   opened.value = !opened.value
   if (opened.value) run(refresh)
 }
@@ -324,6 +387,7 @@ function clearSelection() {
   relocation.value = chosen.value = null
 }
 function clear() {
+  verification.value = ''
   pdfPage.value = ''
   pdfFile.value = null
   clearSelection()
@@ -348,6 +412,7 @@ function choose(key) {
   if (entry) read(key, entry.version)
 }
 function edit() {
+  verification.value = ''
   title.value = page.value.title
   content.value = page.value.text
   editing.value = true
@@ -376,11 +441,8 @@ function select() {
 }
 function locate(m) {
   pdfPage.value = m.pages?.[0] || ''
-  const el = reader.value
   const start = Array.from(page.value.text).slice(0, m.start).join('').length
-  el.focus()
-  el.setSelectionRange(start, start + m.quote.length)
-  select()
+  showRange(start, start + m.quote.length)
 }
 const base = () => api + '/' + page.value.key + '/' + page.value.version + '/marks'
 function mark(kind) {

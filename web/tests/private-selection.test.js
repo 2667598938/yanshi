@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { reactive } from 'vue'
+import { useAuthStore } from '../src/features/account/stores/auth'
 import { mount, flushPromises } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import PersonalText from '../src/features/community/components/PersonalText.vue'
@@ -11,7 +13,7 @@ vi.mock('../src/platform/db', () => ({
   localAccountScope: () => ({ isCurrent: () => true }),
 }))
 vi.mock('../src/features/account/stores/auth', () => ({
-  useAuthStore: () => ({ user: { id: 302 } }),
+  useAuthStore: vi.fn(() => ({ user: { id: 302 } })),
 }))
 
 it('重复引文须重选，补充字符前后按码点提交，换版清除上次选择', async () => {
@@ -92,4 +94,108 @@ it('PDF 按物理页跳转，重复文字定位在原位置，空白页保留且
   expect(el.selectionStart).toBe(10)
   expect(el.selectionEnd).toBe(20)
   w.unmount()
+})
+
+it('核对只在本机比较当前版本原件，拒绝超限文件并清除旧结果', async () => {
+  const bytes = new TextEncoder().encode('abc')
+  const item = {
+    key: 'p',
+    version: 2,
+    latest: 2,
+    title: '原件',
+    text: 'Same',
+    marks: [],
+    pdf: {
+      pages: [{ page: 1, start: 0, end: 4 }],
+      sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    },
+  }
+  const old = { ...item, version: 1, pdf: { ...item.pdf, sha256: '0'.repeat(64) } }
+  http.get.mockResolvedValueOnce([item]).mockResolvedValueOnce(item).mockResolvedValueOnce(old)
+  const w = mount(PersonalText)
+  await w.get('button').trigger('click')
+  await flushPromises()
+  await w.get('[aria-label="我的文本"]').setValue('p')
+  await flushPromises()
+  vi.clearAllMocks()
+  const check = async (file) => {
+    const picker = w.get('[aria-label="选择本地 PDF 核对"]')
+    Object.defineProperty(picker.element, 'files', { value: [file], configurable: true })
+    await picker.trigger('change')
+    await flushPromises()
+  }
+  const file = { size: bytes.length, arrayBuffer: () => bytes.buffer }
+  await check(file)
+  await vi.waitFor(() => expect(w.text()).toContain('与第 2 版原件一致'))
+  const oversized = { size: 8 * 1024 ** 2 + 1, arrayBuffer: vi.fn() }
+  await check(oversized)
+  expect(w.text()).toContain('PDF 不能超过 8 MiB')
+  expect(w.text()).not.toContain('与第 2 版原件一致')
+  expect(oversized.arrayBuffer).not.toHaveBeenCalled()
+  expect(http.get).not.toHaveBeenCalled()
+  await check(file)
+  await vi.waitFor(() => expect(w.text()).toContain('与第 2 版原件一致'))
+  await w
+    .findAll('button')
+    .find((b) => b.text() === '上一版')
+    .trigger('click')
+  await flushPromises()
+  expect(w.text()).not.toContain('与第 2 版原件一致')
+  await check(file)
+  await vi.waitFor(() => expect(w.text()).toContain('与第 1 版原件不一致'))
+  await check({
+    size: 8,
+    arrayBuffer: async () => {
+      throw new Error('private-name.pdf')
+    },
+  })
+  expect(w.text()).toContain('无法核对文件')
+  expect(w.text()).not.toContain('private-name.pdf')
+  expect(w.text()).not.toContain('与第 1 版原件不一致')
+  expect(http.get).toHaveBeenCalledTimes(1)
+  expect(http.post).not.toHaveBeenCalled()
+  w.unmount()
+})
+
+it('读取本地原件期间换号，丢弃迟到的字节并关闭私人文本', async () => {
+  const auth = reactive({ user: { id: 302 } })
+  useAuthStore.mockReturnValueOnce(auth)
+  const page = {
+    key: 'p',
+    version: 1,
+    latest: 1,
+    title: '原件',
+    text: 'Same',
+    marks: [],
+    pdf: { pages: [{ page: 1, start: 0, end: 4 }], sha256: '0'.repeat(64) },
+  }
+  http.get.mockResolvedValueOnce([page]).mockResolvedValueOnce(page)
+  const w = mount(PersonalText)
+  await w.get('button').trigger('click')
+  await flushPromises()
+  await w.get('[aria-label="我的文本"]').setValue('p')
+  await flushPromises()
+  let resolve
+  const pending = new Promise((done) => {
+    resolve = done
+  })
+  const digest = vi.spyOn(crypto.subtle, 'digest')
+  try {
+    const picker = w.get('[aria-label="选择本地 PDF 核对"]')
+    Object.defineProperty(picker.element, 'files', {
+      value: [{ size: 4, arrayBuffer: () => pending }],
+      configurable: true,
+    })
+    await picker.trigger('change')
+    expect(w.text()).toContain('正在本机核对')
+    auth.user = { id: 303 }
+    resolve(new ArrayBuffer(4))
+    await flushPromises()
+    expect(digest).not.toHaveBeenCalled()
+    expect(w.text()).toBe('我的私人文本')
+    expect(w.get('button').element.disabled).toBe(false)
+  } finally {
+    digest.mockRestore()
+    w.unmount()
+  }
 })
