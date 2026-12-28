@@ -1,4 +1,6 @@
 <script setup>
+import { manualGiftTerms } from '../../../shared/utils/creditTerms'
+import { productBenefit } from '../../../shared/utils/productBenefit'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ClipboardCheck, Clock3, ReceiptText, Upload, X } from 'lucide-vue-next'
@@ -153,6 +155,9 @@ onMounted(load)
           <div class="row">
             <span class="label">商品</span><span>{{ order.product.title }}</span>
           </div>
+          <p v-if="order.product.kind === 'token'" class="hint credit-terms">
+            {{ manualGiftTerms(order) || productBenefit(order.product) }}
+          </p>
           <div class="row">
             <span class="label">金额</span><span class="amount">{{ fmt(order.amount_cents) }}</span>
           </div>
@@ -244,6 +249,9 @@ onMounted(load)
 </template>
 
 <style scoped>
+.credit-terms {
+  white-space: pre-line;
+}
 .page {
   max-width: 720px;
   margin: 0 auto;

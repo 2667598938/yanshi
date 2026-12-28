@@ -1,4 +1,6 @@
 <script setup>
+import { manualGiftTerms } from '../../shared/utils/creditTerms'
+import { productBenefit } from '../../shared/utils/productBenefit'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Gift, RefreshCw, UserPlus } from 'lucide-vue-next'
@@ -200,6 +202,9 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         <div class="kv">
           <span>商品</span><b>{{ selected.product.title }}</b>
         </div>
+        <p v-if="selected.product.kind === 'token'" class="muted">
+          {{ manualGiftTerms(selected) || productBenefit(selected.product) }}
+        </p>
         <div class="kv">
           <span>金额</span><b>{{ fmt(selected.amount_cents) }}</b>
         </div>
@@ -288,6 +293,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             <option value="">选择商品</option>
             <option v-for="p in membershipProducts" :key="p.sku" :value="p.sku">
               {{ p.title }} · {{ fmt(p.price_cents) }}
+              {{ p.kind === 'token' ? ' · 赠额有效期 ' + (p.gift_valid_days || 365) + ' 天' : '' }}
             </option>
           </select>
           <input v-model="gift.note" maxlength="500" placeholder="赠送原因" />

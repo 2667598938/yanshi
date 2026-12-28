@@ -343,7 +343,8 @@ onMounted(load)
               v-model="newProduct.tokenValidDays"
               type="number"
               min="1"
-              placeholder="Token 有效天数"
+              placeholder="赠送额度有效天数"
+              aria-label="赠送额度有效天数"
             />
             <input v-model="newProduct.badge" placeholder="推荐标签，如 最超值" />
             <input
@@ -363,6 +364,9 @@ onMounted(load)
             class="perks-input"
             placeholder="权益说明，用逗号或换行分隔"
           />
+          <p v-if="newProduct.kind === 'token'" class="muted">
+            购买额度无固定到期日。赠送额度自发放起有效 {{ newProduct.tokenValidDays || 365 }} 天。
+          </p>
           <label class="check-line">
             <input v-model="newProduct.featured" type="checkbox" />设为推荐套餐
           </label>

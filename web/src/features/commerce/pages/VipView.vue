@@ -1,4 +1,5 @@
 <script setup>
+import { productBenefit } from '../../../shared/utils/productBenefit'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -199,7 +200,7 @@ onMounted(load)
               <em v-if="p.badge" class="plan-badge">{{ p.badge }}</em>
             </div>
             <div class="benefit-sub">
-              有效期 {{ p.calendar_months ? p.calendar_months + ' 个月' : p.days + ' 天' }} · 到期不自动续费
+              {{ productBenefit(p) }}
               <template v-if="p.original_price_cny"> · 原价 ¥{{ p.original_price_cny }}</template>
             </div>
             <div v-if="p.perks?.length" class="plan-perks">
@@ -207,13 +208,14 @@ onMounted(load)
             </div>
           </div>
           <button
-            v-if="commerce.purchasable || commerce.manual_purchasable"
+            v-if="!status?.legacy_permanent && (commerce.purchasable || commerce.manual_purchasable)"
             class="buy-btn"
             :disabled="buying === p.sku"
             @click="buy(p)"
           >
             {{ buying === p.sku ? '创建中…' : commerce.manual_purchasable ? '人工购买' : '购买' }}
           </button>
+          <span v-else-if="status?.legacy_permanent" class="plan-closed">永久权益已保留</span>
           <span v-else class="plan-closed">暂未开放</span>
         </div>
         <div v-if="membershipPlans.length" class="plan-note">
