@@ -123,8 +123,12 @@ def grant(db, user_id, admin_id, key, units, expires_at, *, scope="general"):
 
 def balance(db, user_id):
     now = utcnow()
+    # Wallet sessions retain ORM objects after commit. A different session
+    # can freeze or release units before this read or before the next lock.
     rows = db.scalars(
-        select(AIWalletBucket).where(
+        select(AIWalletBucket)
+        .execution_options(populate_existing=True)
+        .where(
             AIWalletBucket.user_id == user_id,
             AIWalletBucket.scope == "general",
         )
@@ -149,6 +153,7 @@ def _reserve(db, user_id, run_id, maximum, at):
         return []
     rows = db.scalars(
         select(AIWalletBucket)
+        .execution_options(populate_existing=True)
         .where(
             AIWalletBucket.user_id == user_id,
             AIWalletBucket.scope == "general",
@@ -278,6 +283,7 @@ def reconcile_run(db, run_id):
             | (AIPlatformStatementEntry.wallet_run_id == AIWalletRun.id),
         )
         .where(AIWalletRun.id == run_id)
+        .execution_options(populate_existing=True)
     ).one_or_none()
     if row is None:
         raise ApiError(404, 40401, "生成记录不存在")
@@ -377,7 +383,7 @@ def _context_hash(messages):
 def _prepare_context(db, user_id, body, at, *, coverage=None):
     convo, history = None, []
     if body.conversation_id is not None:
-        convo = db.get(AIConversation, body.conversation_id)
+        convo = db.get(AIConversation, body.conversation_id, populate_existing=True)
         if convo is None or convo.user_id != user_id:
             raise ApiError(404, 40401, "对话不存在")
         if convo.busy_until and convo.busy_until > at:
@@ -385,6 +391,7 @@ def _prepare_context(db, user_id, body, at, *, coverage=None):
         history = list(
             db.scalars(
                 ai_history.conversation_messages(convo.id)
+                .execution_options(populate_existing=True)
                 .order_by(AIMessage.id.desc())
                 .limit(ai_history.HISTORY_SCAN_ROWS + 1)
             )
@@ -489,7 +496,9 @@ def begin_run(db, user, body, request_key, quote_id=None):
     lock_wallet(db, user.id)
     fingerprint = _request_hash(body)
     previous = db.scalar(
-        select(AIWalletRun).where(
+        select(AIWalletRun)
+        .execution_options(populate_existing=True)
+        .where(
             AIWalletRun.user_id == user.id,
             AIWalletRun.request_key == request_key,
         )
@@ -508,7 +517,7 @@ def begin_run(db, user, body, request_key, quote_id=None):
     model, route = ai_routing.select_model_locked(db, user.id, body.model_id, at)
     convo, messages, size = _prepare_context(db, user.id, body, at)
     free = db.info["settings"].ai_isolated_free_enabled
-    quote = db.get(AIWalletQuote, quote_id) if quote_id else None
+    quote = db.get(AIWalletQuote, quote_id, populate_existing=True) if quote_id else None
     if quote_id:
         if quote is None or quote.user_id != user.id:
             raise ApiError(404, 40421, "报价不存在")
@@ -590,6 +599,16 @@ def begin_run(db, user, body, request_key, quote_id=None):
     return run, provider, (model.provider_model_id, messages)
 
 
+def _run_context(db, run):
+    # Dispatch and settlement must check the current conversation owner.
+    if not run.message_id:
+        return None, None
+    message = db.get(AIMessage, run.message_id, populate_existing=True)
+    if not message:
+        return None, None
+    return message, db.get(AIConversation, message.conversation_id, populate_existing=True)
+
+
 def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERATION_TIMEOUT):
     lock_wallet(db, user_id)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
@@ -637,8 +656,7 @@ def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERAT
         except ApiError:
             db.commit()
             return None
-    message = db.get(AIMessage, run.message_id)
-    convo = db.get(AIConversation, message.conversation_id) if message else None
+    _, convo = _run_context(db, run)
     if convo is None or convo.request_token != run.id:
         db.commit()
         return None
@@ -680,8 +698,7 @@ def switch_before_send(db, settings, user_id, run_id):
         or run.model_id == backup_id
     ):
         return None
-    message = db.get(AIMessage, run.message_id)
-    convo = db.get(AIConversation, message.conversation_id) if message else None
+    _, convo = _run_context(db, run)
     if convo is None or convo.request_token != run.id:
         return None
     ai_routing.require_text_access(db, user_id, run.model_id, backup_id)
@@ -742,8 +759,7 @@ def finish(db, user_id, run_id, *, reason=None, result=None, unsent=False, misma
         # that order while recording channel traffic below.
         ai_model_governance.lock_configuration(db)
     at = utcnow()
-    message = db.get(AIMessage, run.message_id) if run.message_id else None
-    convo = db.get(AIConversation, message.conversation_id) if message else None
+    message, convo = _run_context(db, run)
     if run.expires_at <= at:
         reason = "expired"
     elif not convo or convo.request_token != run.id:
