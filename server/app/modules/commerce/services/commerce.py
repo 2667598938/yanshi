@@ -27,7 +27,7 @@ from app.models import (
     Config,
     User,
 )
-from app.models.ai import AIWalletBucket, AIWalletEvent
+from app.models.ai import AIWalletEvent
 from app.models.commerce import MembershipTerm
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.modules.account.services.workspace import commit_workspace
@@ -112,8 +112,8 @@ def seed_products(db, settings):
         )
 
 
-def product_payload(row):
-    return {
+def product_payload(row, *, admin=False):
+    payload = {
         "id": row.id,
         "sku": row.sku,
         "kind": row.kind,
@@ -139,13 +139,22 @@ def product_payload(row):
         "sort_order": row.sort_order,
         "version": row.version,
     }
+    if row.kind == "token":
+        payload["token_valid_days"] = None
+        if admin:
+            payload["gift_valid_days"] = row.token_valid_days
+    elif months := terms.plan_months(row.sku, row.days):
+        payload["calendar_months"] = months
+        if payload["description"] == f"有效期 {row.days} 天，到期不自动续费。":
+            payload["description"] = f"有效期 {months} 个月，到期不自动续费。"
+    return payload
 
 
 def list_products(db, *, include_inactive=False):
     query = select(CommerceProduct).order_by(CommerceProduct.sort_order, CommerceProduct.id)
     if not include_inactive:
         query = query.where(CommerceProduct.active == 1)
-    return [product_payload(row) for row in db.scalars(query).all()]
+    return [product_payload(row, admin=include_inactive) for row in db.scalars(query).all()]
 
 
 def order_payload(row, *, include_payments=False, db=None):
@@ -274,6 +283,8 @@ def manual_purchasable(db, settings):
 
 def check_purchase(db, product, user):
     """Both order paths hold the buyer lock before checking the same SKU limit."""
+    if product.kind == "membership":
+        terms.require_eligible(user)
     if product.audience in {"new_user", "existing_user"}:
         recent = (utcnow() - user.created_at).days <= 7
         if recent != (product.audience == "new_user"):
@@ -302,7 +313,7 @@ def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
     _write(db)
     if not purchasable(db, settings):
         raise ApiError(403, 40301, "购买暂未开放，请使用邀请码或等待管理员开启")
-    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    db.refresh(user, with_for_update=True)
     existing = db.scalar(
         select(CommerceOrder).where(
             CommerceOrder.user_id == user.id,
@@ -354,6 +365,8 @@ def start_payment(db, settings, user, order_no, provider):
         raise ApiError(404, 40401, "订单不存在")
     if order.status in {"closed", "refunded"} or order.payment_status == "paid":
         raise ApiError(409, 40901, "订单当前状态不可支付")
+    if order.product_snapshot.get("kind") == "membership":
+        terms.require_eligible(user)
     if provider in REAL_PROVIDERS and order.amount_cents <= 0:
         raise ApiError(400, 40001, "零元订单不能发起在线支付，请使用免费权益或人工开通")
     if not purchasable(db, settings):
@@ -415,41 +428,6 @@ def start_payment(db, settings, user, order_no, provider):
     return payment, PAYMENT_LINK_SECONDS
 
 
-def _grant_token(db, user_id, order, snapshot):
-    units = int(snapshot.get("token_units") or 0)
-    if units <= 0:
-        raise ApiError(500, 50001, "Token 商品配置错误")
-    grant_key = f"commerce:{order.order_no}"[:80]
-    bucket = db.scalar(
-        select(AIWalletBucket).where(
-            AIWalletBucket.user_id == user_id, AIWalletBucket.grant_key == grant_key
-        )
-    )
-    if bucket is None:
-        expires = utcnow() + timedelta(days=int(snapshot.get("token_valid_days") or 365))
-        bucket = AIWalletBucket(
-            user_id=user_id,
-            grant_key=grant_key,
-            scope="general",
-            available=units,
-            reserved=0,
-            expires_at=expires,
-        )
-        db.add(bucket)
-        db.flush()
-        db.add(
-            AIWalletEvent(
-                bucket_id=bucket.id,
-                actor_id=user_id,
-                kind="grant",
-                available_delta=units,
-                reserved_delta=0,
-            )
-        )
-    else:
-        raise ApiError(409, 40901, "订单额度标识已占用，需人工核对")
-
-
 def _fulfill(db, order):
     # The payment event is durable before fulfillment. Refresh after that commit
     # so a concurrent retry cannot grant the same paid order twice.
@@ -470,14 +448,8 @@ def _fulfill(db, order):
     snapshot = order.product_snapshot or {}
     kind = snapshot.get("kind")
     if kind == "membership":
-        days = int(snapshot.get("days") or 0)
-        if days <= 0:
-            raise ApiError(500, 50001, "会员商品天数配置错误")
-        base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
-        user.vip_until = base + timedelta(days=days)
-        terms.record(db, user, order, "online", base)
-        user.vip_permanent = False
-        user.vip_expiry_notified_until = None
+        duration = terms.fulfill(db, user, order, "online", utcnow())
+        days = snapshot["days"]
         db.add(
             CommerceLedger(
                 order_id=order.id,
@@ -485,11 +457,11 @@ def _fulfill(db, order):
                 direction="credit",
                 amount_cents=order.amount_cents,
                 units=days,
-                memo=f"会员开通 {days} 天",
+                memo=f"会员开通 {duration}",
             )
         )
     elif kind == "token":
-        _grant_token(db, user.id, order, snapshot)
+        credits.grant_order(db, order, utcnow())
         db.add(
             CommerceLedger(
                 order_id=order.id,

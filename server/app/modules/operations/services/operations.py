@@ -8,13 +8,13 @@
 """
 
 import secrets
-from datetime import UTC, timedelta
+from datetime import UTC
 
 from sqlalchemy import func, select
 
 from app.errors import ApiError
 from app.models import Attachment, CommerceProduct, User
-from app.models.ai import AIWalletBucket, AIWalletEvent
+from app.models.ai import AIWalletEvent
 from app.models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
 from app.modules.commerce.services import coupon, credits, ledger, terms
 from app.modules.commerce.services.billing import is_vip
@@ -300,7 +300,7 @@ def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupo
     mode = payment_mode(db, settings)
     if mode != "manual":
         raise ApiError(403, 40301, "人工购买当前未开放")
-    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    db.refresh(user, with_for_update=True)
     existing = db.scalar(
         select(CommerceManualOrder).where(
             CommerceManualOrder.user_id == user.id,
@@ -396,43 +396,6 @@ def cancel_manual_order(db, user, order_no):
     return order
 
 
-def _grant_manual_token(db, order, snapshot):
-    units = int(snapshot.get("token_units") or 0)
-    if units <= 0:
-        raise ApiError(500, 50001, "Token 商品配置错误")
-    grant_key = f"manual:{order.order_no}"[:80]
-    bucket = db.scalar(
-        select(AIWalletBucket).where(
-            AIWalletBucket.user_id == order.user_id,
-            AIWalletBucket.grant_key == grant_key,
-        )
-    )
-    if bucket is None:
-        expires = utcnow() + timedelta(days=int(snapshot.get("token_valid_days") or 365))
-        bucket = AIWalletBucket(
-            user_id=order.user_id,
-            grant_key=grant_key,
-            scope="general",
-            available=units,
-            reserved=0,
-            expires_at=expires,
-        )
-        db.add(bucket)
-        db.flush()
-        db.add(
-            AIWalletEvent(
-                bucket_id=bucket.id,
-                actor_id=order.user_id,
-                kind="grant",
-                available_delta=units,
-                reserved_delta=0,
-            )
-        )
-    else:
-        raise ApiError(409, 40901, "人工订单额度标识已占用，需人工核对")
-    return grant_key
-
-
 def _fulfill_manual(db, order):
     if order.status == "fulfilled":
         return
@@ -450,14 +413,8 @@ def _fulfill_manual(db, order):
     snapshot = order.product_snapshot or {}
     kind = snapshot.get("kind")
     if kind == "membership":
-        days = int(snapshot.get("days") or 0)
-        if days <= 0:
-            raise ApiError(500, 50001, "会员商品天数配置错误")
-        base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
-        user.vip_until = base + timedelta(days=days)
-        terms.record(db, user, order, "manual", base)
-        user.vip_permanent = False
-        user.vip_expiry_notified_until = None
+        duration = terms.fulfill(db, user, order, "manual", utcnow())
+        days = snapshot["days"]
         db.add(
             CommerceManualLedger(
                 order_id=order.id,
@@ -465,11 +422,11 @@ def _fulfill_manual(db, order):
                 direction="credit",
                 amount_cents=order.amount_cents,
                 units=days,
-                memo=f"人工开通会员 {days} 天",
+                memo=f"人工开通会员 {duration}",
             )
         )
     elif kind == "token":
-        _grant_manual_token(db, order, snapshot)
+        credits.grant_order(db, order, utcnow(), manual=True)
         db.add(
             CommerceManualLedger(
                 order_id=order.id,
@@ -609,6 +566,8 @@ def admin_gift(db, admin, user, sku, note="管理员赠送"):
     _write(db)
     product = _product_for_order(db, sku)
     snapshot = product_payload(product)
+    if product.kind == "token":
+        snapshot["token_valid_days"] = product.token_valid_days
     order = CommerceManualOrder(
         order_no=manual_order_no(),
         user_id=user.id,

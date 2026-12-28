@@ -243,11 +243,19 @@ watch(
             <span>{{ new Date(order.fulfilled_at).toLocaleString() }}</span>
           </div>
           <p v-if="order.product.kind === 'membership'" class="hint">
-            会员有效期增加 {{ order.product.days }} 天；到期不自动续费。
+            会员有效期增加
+            {{
+              order.product.calendar_months
+                ? order.product.calendar_months + ' 个月'
+                : order.product.days + ' 天'
+            }}，到期不自动续费。
           </p>
           <p v-else-if="order.product.kind === 'token'" class="hint">
-            Token 额度 {{ order.product.token_units }}，有效期
-            {{ order.product.token_valid_days }} 天。
+            Token 额度 {{ order.product.token_units }}，{{
+              order.product.token_valid_days === null
+                ? '无固定到期日'
+                : '有效期 ' + (order.product.token_valid_days ?? 365) + ' 天'
+            }}。
           </p>
         </div>
 

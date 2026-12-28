@@ -26,6 +26,7 @@ from app.modules.ai.services import ai_free_budget, ai_model_governance, ai_plat
 from app.modules.ai.services.ai_history import conversation_messages
 from app.modules.ai.services.ai_stream import assistant_message_state
 from app.modules.study.services.exam import reject_during_exam
+from app.serializers import iso
 from app.time import utcnow
 
 # This version uses synthetic credits only. It is unreachable in production.
@@ -120,13 +121,23 @@ def _refund_pending():
 def balance(db, user_id):
     now = utcnow()
     rows = db.execute(
-        select(AIWalletBucket, _refund_pending()).where(
+        select(AIWalletBucket, _refund_pending())
+        .execution_options(populate_existing=True)
+        .where(
             AIWalletBucket.user_id == user_id,
             AIWalletBucket.scope == "general",
         )
     ).all()
+    spendable = [row for row, held in rows if not held and row.available and row.valid_at(now)]
+    deadline = min((row.expires_at for row in spendable if row.expires_at), default=None)
     return {
-        "available": sum(row.available for row, held in rows if not held and row.expires_at > now),
+        "available": sum(row.available for row in spendable),
+        "next_expiry": {
+            "expires_at": iso(deadline),
+            "available": sum(row.available for row in spendable if row.expires_at == deadline),
+        }
+        if deadline
+        else None,
         "refund_pending": sum(row.available for row, held in rows if held),
         "reserved": sum(row.reserved for row, _ in rows),
         "policy_version": POLICY["version"],
@@ -138,14 +149,15 @@ def _reserve(db, user_id, run_id, maximum, at):
         return []
     rows = db.scalars(
         select(AIWalletBucket)
+        .execution_options(populate_existing=True)
         .where(
             AIWalletBucket.user_id == user_id,
             AIWalletBucket.scope == "general",
-            AIWalletBucket.expires_at > at,
+            AIWalletBucket.valid_at(at),
             AIWalletBucket.available > 0,
             ~_refund_pending(),
         )
-        .order_by(AIWalletBucket.expires_at, AIWalletBucket.id),
+        .order_by(AIWalletBucket.expires_at.asc().nulls_last(), AIWalletBucket.id),
     ).all()
     if sum(row.available for row in rows) < maximum:
         raise ApiError(402, 40220, "测试额度不足")
@@ -203,8 +215,8 @@ def _allocation_errors(rows):
             events["settle", 0, -debit] += 1
             remaining -= debit
         refund = units - debit
-        if refund and first.finished_at and expiry.get(key):
-            if expiry[key] > first.finished_at:
+        if refund and first.finished_at and key in expiry:
+            if expiry[key] is None or expiry[key] > first.finished_at:
                 events["release", refund, -refund] += 1
             else:
                 events["expire", 0, -refund] += 1
@@ -274,7 +286,12 @@ def _invalid_reservations(condition):
     )
     grant = (event.kind == "grant") & case((online | manual | marketing, owner), else_=operator)
     refund = (event.kind == "refund") & ((online & owner) | (manual & operator))
-    expired = (event.kind == "expire") & owner & (event.created_at >= bucket.expires_at)
+    expired = (
+        (event.kind == "expire")
+        & owner
+        & bucket.expires_at.is_not(None)
+        & (event.created_at >= bucket.expires_at)
+    )
     standalone = (
         event.run_id.is_(None) & (reserved == 0) & (grant | ((refund | expired) & (available < 0)))
     )
@@ -491,11 +508,7 @@ def _prepare_context(db, user_id, body, at):
         if convo.busy_until and convo.busy_until > at:
             raise ApiError(409, 40901, "该对话仍在生成回答")
         history = list(
-            db.scalars(
-                conversation_messages(convo.id)
-                .order_by(AIMessage.id.desc())
-                .limit(8)
-            )
+            db.scalars(conversation_messages(convo.id).order_by(AIMessage.id.desc()).limit(8))
         )
     messages = [{"role": "user", "content": body.content}]
     size = len(body.content.encode()) + 128
@@ -729,7 +742,7 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
             _event(db, bucket, user_id, "settle", 0, -debit, run.id)
         refund = allocated - debit
         if refund:
-            restored = refund if bucket.expires_at > at else 0
+            restored = refund if bucket.valid_at(at) else 0
             bucket.available += restored
             _event(
                 db, bucket, user_id, "release" if restored else "expire", restored, -refund, run.id

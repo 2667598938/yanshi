@@ -239,7 +239,7 @@ def admin_create_product(
     audit(db, request, "commerce.product.create", admin.id, detail=body.sku)
     commit_workspace(db, request)
     db.refresh(row)
-    return ok(commerce.product_payload(row))
+    return ok(commerce.product_payload(row, admin=True))
 
 
 @router.patch("/admin/commerce/products/{sku}")
@@ -284,7 +284,7 @@ def admin_patch_product(
         row.updated_at = utcnow()
     audit(db, request, "commerce.product.patch", admin.id, detail=sku)
     commit_workspace(db, request)
-    return ok(commerce.product_payload(row))
+    return ok(commerce.product_payload(row, admin=True))
 
 
 @router.get("/admin/commerce/orders")

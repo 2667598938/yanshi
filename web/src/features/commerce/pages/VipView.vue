@@ -199,7 +199,7 @@ onMounted(load)
               <em v-if="p.badge" class="plan-badge">{{ p.badge }}</em>
             </div>
             <div class="benefit-sub">
-              有效期 {{ p.days }} 天 · 到期不自动续费
+              有效期 {{ p.calendar_months ? p.calendar_months + ' 个月' : p.days + ' 天' }} · 到期不自动续费
               <template v-if="p.original_price_cny"> · 原价 ¥{{ p.original_price_cny }}</template>
             </div>
             <div v-if="p.perks?.length" class="plan-perks">
