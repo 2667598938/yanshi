@@ -1,4 +1,5 @@
 <script setup>
+import OperationControls from '../components/OperationControls.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { adminApi } from '../api'
@@ -108,10 +109,11 @@ onMounted(load)
 <template>
   <div class="page ub-studio">
     <button class="btn btn-outline" @click="router.back()">返回后台</button>
-    <h2>设置、日志与运行状态</h2>
-    <div v-if="config" class="card">
-      <h3>站点配置 · 版本{{ revision }}</h3>
-      <p class="card-desc">改完点保存配置，新注册的账号会按这里来。</p>
+    <h2>日常运营</h2>
+    <OperationControls @saved="loadLogs()" />
+    <details v-if="config" class="card">
+      <summary>设置新用户的考试日期</summary>
+      <p class="card-desc">考试日期和年份只影响新账号。</p>
       <label class="field"
         ><span class="f-label">站名</span
         ><input v-model="config.site_name" class="input" maxlength="60"
@@ -168,9 +170,9 @@ onMounted(load)
         <button class="btn btn-primary" :disabled="busy" @click="save">保存配置</button
         ><button class="btn btn-outline" :disabled="busy" @click="load">重新载入</button>
       </div>
-    </div>
-    <div class="card mt16">
-      <h3>批量邀请码</h3>
+    </details>
+    <details class="card mt16">
+      <summary>生成邀请码</summary>
       <p class="card-desc">一次生成一批邀请码，生成后可以导出 CSV 发出去。</p>
       <div class="field">
         <span class="f-label">数量（1–100）</span>
@@ -237,9 +239,9 @@ onMounted(load)
           code.vip_days ? 'VIP ' + code.vip_days + '天' : '仅注册，不赠VIP'
         }}</span>
       </div>
-    </div>
-    <div v-if="diagnostics" class="card mt16">
-      <h3>运行诊断</h3>
+    </details>
+    <details v-if="diagnostics" class="card mt16">
+      <summary>检查服务是否正常</summary>
       <div class="diag-row">
         <span>数据库</span
         ><span class="tag" :class="diagnostics.database_ready ? 'ok' : 'bad'">{{
@@ -267,10 +269,10 @@ onMounted(load)
       <div class="diag-row">
         <span>登录渠道</span><span>{{ diagnostics.auth_channels?.join('、') }}</span>
       </div>
-      <p>配置就绪不等于真实联调通过。</p>
-    </div>
-    <div class="card mt16">
-      <h3>操作日志</h3>
+      <p>这里只检查设置是否齐全，实际能否使用还需测试。</p>
+    </details>
+    <details class="card mt16">
+      <summary>查看操作记录</summary>
       <div class="log-tools">
         <input v-model="logAction" class="input" placeholder="操作名称筛选" /><input
           v-model="logActor"
@@ -292,10 +294,17 @@ onMounted(load)
       <button v-if="moreLogs && logs.length" class="btn btn-outline" @click="loadLogs(true)">
         加载更早日志
       </button>
-    </div>
+    </details>
   </div>
 </template>
 <style scoped>
+summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+details[open] summary {
+  margin-bottom: 1rem;
+}
 .card h3 {
   margin: 0 0 4px;
 }
@@ -486,6 +495,75 @@ p {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .switch-row{padding-block:12px;border-bottom:1px solid var(--line);}.ub-studio .switch-copy{min-width:0;}.ub-studio .diag-row,.ub-studio .log-row{gap:10px;padding-block:12px;}.ub-studio .log-head{flex-wrap:wrap;gap:8px;}.ub-studio .detail,.ub-studio .code{overflow-wrap:anywhere;}.ub-studio .code{font-variant-numeric:tabular-nums;}.ub-studio :is(.btn-row,.log-tools){flex-wrap:wrap;gap:8px;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .field-group, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .switch-row {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ub-studio .switch-copy {
+  min-width: 0;
+}
+.ub-studio .diag-row,
+.ub-studio .log-row {
+  gap: 10px;
+  padding-block: 12px;
+}
+.ub-studio .log-head {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-studio .detail,
+.ub-studio .code {
+  overflow-wrap: anywhere;
+}
+.ub-studio .code {
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio :is(.btn-row, .log-tools) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
 </style>

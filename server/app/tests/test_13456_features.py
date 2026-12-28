@@ -6,7 +6,7 @@ import jwt
 import pytest
 from sqlalchemy import select
 
-from app.models import SupportShift, SupportTicket, User
+from app.models import SupportShift, User
 from app.services import help
 from app.tests.conftest import login
 from app.tests.test_notices import create_notice, h, member, publish
@@ -153,25 +153,20 @@ def test_support_clock_in_out_and_report_work_minutes(client):
     assert row["work_minutes"] >= 60 and row["clocked_in"] is False
 
 
-def test_support_report_flags_first_response_sla_breach(client):
+def test_support_report_flags_first_response_sla_breach(client, monkeypatch):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
     user = member(client, ah, "sla-user@test.com")
     uh = h(user["access_token"])
-    ticket = client.post(
-        "/api/v1/support/tickets",
-        headers=uh,
-        json={"category": "payment", "subject": "超时工单", "description": "请尽快处理"},
-    )
-    assert ticket.status_code == 200, ticket.text
-    with client.app.state.session_factory() as db:
-        row = db.scalar(
-            select(SupportTicket).where(
-                SupportTicket.ticket_no == ticket.json()["data"]["ticket_no"]
-            )
+    # 在建单之前调整时间，保证创建时间、提醒和约定截止时间一致。
+    with monkeypatch.context() as m:
+        m.setattr("app.services.support.utcnow", lambda: utcnow() - timedelta(hours=3))
+        ticket = client.post(
+            "/api/v1/support/tickets",
+            headers=uh,
+            json={"category": "payment", "subject": "超时工单", "description": "请尽快处理"},
         )
-        row.created_at = utcnow() - timedelta(hours=3)
-        db.commit()
+    assert ticket.status_code == 200, ticket.text
     report = client.get("/api/v1/admin/support/report?days=1", headers=ah).json()["data"]
     assert report["sla"]["first_response_breaches"] >= 1
     assert report["sla"]["breached_tickets"] >= 1

@@ -1,6 +1,14 @@
 <script setup>
-import { inboxLabel, localTime as toLocal, publicationResult } from '../utils/publication'
-import { computed, onMounted, reactive, ref } from 'vue'
+import {
+  positionLabel,
+  statusLabel,
+  optionLabel,
+  timing,
+  inboxLabel,
+  localTime as toLocal,
+  publicationResult,
+} from '../utils/publication'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Megaphone, Plus, RefreshCw, X } from 'lucide-vue-next'
 import { adminNoticeApi, attachmentApi } from '../api'
@@ -33,7 +41,7 @@ const audiences = [
   ['user', '指定用户'],
   ['vip', '会员用户'],
   ['new_user', '新注册用户'],
-  ['segment', '指定分群'],
+  ['segment', '指定用户组'],
 ]
 const empty = () => ({
   title: '',
@@ -55,7 +63,6 @@ const empty = () => ({
   force: false,
 })
 const form = reactive(empty())
-const published = computed(() => rows.value.filter((x) => x.status === 'published'))
 
 function iso(value) {
   return value ? new Date(value).toISOString() : null
@@ -101,7 +108,7 @@ function body() {
     kind: form.kind,
     priority: Number(form.priority || 0),
     audience: form.audience,
-    audience_value: form.audience_value
+    audience_value: (['user', 'segment'].includes(form.audience) ? form.audience_value : '')
       .split(',')
       .map((x) => x.trim())
       .filter(Boolean)
@@ -182,91 +189,28 @@ onMounted(load)
       <button class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
     <div class="page">
-      <div class="intro">
+      <div v-if="!showForm" class="intro">
         <div>
           <h2>公告与消息发布</h2>
-          <p>
-            可按全体、会员、新用户或指定用户选择是否发送站内信；送达与阅读数据来自真实消息记录，不做虚拟统计。
-          </p>
+          <p>先存草稿，检查内容和收件人后再点发布。</p>
         </div>
         <button class="primary" @click="startCreate"><Plus :size="16" /> 新建公告</button>
-      </div>
-
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!rows.length" class="empty">
-        <Megaphone :size="30" />
-        <p>还没有公告</p>
-      </div>
-      <div v-else class="list">
-        <article v-for="row in rows" :key="row.id" class="card">
-          <div class="head">
-            <strong>{{ row.title }}</strong>
-            <span :class="['chip', row.status]">{{ row.status }}</span>
-          </div>
-          <p class="content">{{ row.content_text || row.content }}</p>
-          <div class="meta">
-            <span>{{ inboxLabel(row) }}</span>
-            <span v-if="row.starts_at">{{ toLocal(row.starts_at).replace('T', ' ') }} 起</span>
-            <span v-if="row.ends_at">至 {{ toLocal(row.ends_at).replace('T', ' ') }}</span>
-            <span>{{ row.kind }}</span>
-            <span>{{ row.audience }}</span>
-            <span v-if="row.audience_value?.length"
-              >{{ row.audience === 'segment' ? '分群' : '用户' }}
-              {{ row.audience_value.join(',') }}</span
-            >
-            <span>{{ row.placements.join(' / ') }}</span>
-            <span v-if="row.pinned">置顶</span>
-          </div>
-          <div class="actions">
-            <button v-if="row.status !== 'published'" class="ghost" @click="startEdit(row)">
-              编辑
-            </button>
-            <button class="ghost" @click="duplicate(row)">复制为草稿</button>
-            <button v-if="row.status === 'draft'" class="primary" @click="publish(row)">
-              发布
-            </button>
-            <button v-if="row.status === 'published'" class="ghost" @click="revoke(row)">
-              撤回
-            </button>
-            <button class="ghost" @click="openStats(row)"><BarChart3 :size="14" /> 数据</button>
-          </div>
-        </article>
-      </div>
-
-      <div v-if="stats" class="card stats">
-        <div class="head">
-          <strong>{{ statsFor?.title }} · 送达数据</strong>
-          <button class="back" @click="stats = null"><X :size="18" /></button>
-        </div>
-        <div class="stat-grid">
-          <div>
-            <b>{{ stats.target_users }}</b><span>目标用户</span>
-          </div>
-          <div>
-            <b>{{ stats.delivered_users }}</b><span>写入站内消息</span>
-          </div>
-          <div>
-            <b>{{ stats.read_users }}</b><span>真实已读</span>
-          </div>
-          <div>
-            <b>{{ stats.read_rate }}%</b><span>阅读率</span>
-          </div>
-        </div>
-        <p class="fine">这里区分发送记录与真实已读；未接短信/外部推送，不声称外部送达成功。</p>
       </div>
 
       <div v-if="showForm" class="card form">
         <div class="head">
           <h3>{{ editing ? '编辑公告' : '新建公告' }}</h3>
-          <button class="back" @click="showForm = false"><X :size="18" /></button>
+          <button class="back" aria-label="关闭编辑" @click="showForm = false">
+            <X :size="18" />
+          </button>
         </div>
         <div class="grid">
           <label class="wide">标题<input v-model="form.title" maxlength="100" /></label>
           <label
             >正文格式<select v-model="form.content_format">
               <option value="plain">纯文本</option>
-              <option value="markdown">Markdown</option>
-              <option value="html">可视化富文本</option>
+              <option value="markdown">带标记的文字（Markdown）</option>
+              <option value="html">图文混排</option>
             </select></label
           >
           <div v-if="form.content_format === 'html'" class="wide">
@@ -281,42 +225,58 @@ onMounted(load)
             >正文<textarea v-model="form.content" rows="4" maxlength="20000" />
           </label>
           <label
-            >类型<select v-model="form.kind">
-              <option v-for="k in kinds" :key="k[0]" :value="k[0]">{{ k[1] }}</option>
-            </select></label
-          >
-          <label
-            >优先级<input v-model.number="form.priority" type="number" min="0" max="1000"
-          /></label>
-          <label
-            >目标人群<select v-model="form.audience">
+            >发给谁<select v-model="form.audience">
               <option v-for="a in audiences" :key="a[0]" :value="a[0]">{{ a[1] }}</option>
             </select></label
           >
-          <label
-            >{{ form.audience === 'segment' ? '分群标识' : '指定用户 ID'
+          <label v-if="['user', 'segment'].includes(form.audience)"
+            >{{ form.audience === 'segment' ? '用户组名称' : '用户编号'
             }}<input
               v-model="form.audience_value"
-              :placeholder="
-                form.audience === 'segment' ? '逗号分隔，如 support_users' : '逗号分隔'
-              "
+              :placeholder="form.audience === 'segment' ? '多个用户组用逗号分开' : '逗号分隔'"
           /></label>
           <label class="wide checks">
             <input v-model="form.send_inbox" type="checkbox" :disabled="form.inbox_locked" />
-            {{ form.inbox_locked ? '已发布过站内信，不重复投递' : '生效时同步发送站内信' }}
+            {{ form.inbox_locked ? '已发布过站内信，不重复投递' : '开始时同时发站内信' }}
           </label>
-          <small class="wide">按设备本地时间填写，留空表示不限制。到点后由后台周期任务投递。</small>
-          <label>开始时间<input v-model="form.starts_at" type="datetime-local" /></label>
-          <label>结束时间<input v-model="form.ends_at" type="datetime-local" /></label>
-          <label>跳转链接<input v-model="form.link" placeholder="/messages" /></label>
-          <label>按钮文案<input v-model="form.button_label" maxlength="40" /></label>
-          <div class="wide checks">
-            <label v-for="p in ['top', 'home', 'message', 'popup']" :key="p"
-              ><input v-model="form.placements" type="checkbox" :value="p" />{{ p }}</label
-            >
-          </div>
-          <label class="checks"><input v-model="form.pinned" type="checkbox" /> 置顶</label>
-          <label class="checks"><input v-model="form.force" type="checkbox" /> 强提醒</label>
+          <details class="wide more">
+            <summary>时间 · {{ timing(form) }}</summary>
+            <div class="grid">
+              <small class="wide">按你所在地区的时间填写，留空表示不限制。</small>
+              <label>开始时间<input v-model="form.starts_at" type="datetime-local" /></label>
+              <label>结束时间<input v-model="form.ends_at" type="datetime-local" /></label>
+            </div>
+          </details>
+          <details class="wide more">
+            <summary>
+              展示位置 · {{ form.placements.map(positionLabel).join('、') || '还没选择' }}
+            </summary>
+            <div class="grid">
+              <div class="wide checks">
+                <label v-for="p in ['top', 'home', 'message', 'popup']" :key="p"
+                  ><input v-model="form.placements" type="checkbox" :value="p" />{{
+                    positionLabel(p)
+                  }}</label
+                >
+              </div>
+              <label class="checks"><input v-model="form.pinned" type="checkbox" /> 置顶</label>
+              <label class="checks"><input v-model="form.force" type="checkbox" /> 强提醒</label>
+              <label>跳转链接<input v-model="form.link" placeholder="/messages" /></label>
+              <label>按钮文字<input v-model="form.button_label" maxlength="40" /></label>
+              <label
+                >类型<select v-model="form.kind">
+                  <option v-for="k in kinds" :key="k[0]" :value="k[0]">{{ k[1] }}</option>
+                </select></label
+              >
+              <label
+                >显示顺序（数字大的在前）<input
+                  v-model.number="form.priority"
+                  type="number"
+                  min="0"
+                  max="1000"
+              /></label>
+            </div>
+          </details>
         </div>
         <div class="actions end">
           <button class="ghost" @click="showForm = false">取消</button>
@@ -325,9 +285,74 @@ onMounted(load)
           </button>
         </div>
       </div>
-      <p class="fine">
-        勾选站内信后，公告生效时投递到消息中心；撤回只停止后续展示，不删除已送达的历史消息。
-      </p>
+      <template v-if="!showForm"
+        ><div v-if="loading" class="empty">读取中…</div>
+        <div v-else-if="!rows.length" class="empty">
+          <Megaphone :size="30" />
+          <p>还没有公告</p>
+        </div>
+        <div v-else class="list">
+          <article v-for="row in rows" :key="row.id" class="card">
+            <div class="head">
+              <strong>{{ row.title }}</strong>
+              <span :class="['chip', row.status]">{{ statusLabel(row.status) }}</span>
+            </div>
+            <p class="content">{{ row.content_text || row.content }}</p>
+            <div class="meta">
+              <span>{{ inboxLabel(row) }}</span>
+              <span v-if="row.starts_at">{{ toLocal(row.starts_at).replace('T', ' ') }} 起</span>
+              <span v-if="row.ends_at">至 {{ toLocal(row.ends_at).replace('T', ' ') }}</span>
+              <span>{{ optionLabel(kinds, row.kind) }}</span>
+              <span>{{ optionLabel(audiences, row.audience) }}</span>
+              <span v-if="row.audience_value?.length"
+                >{{ row.audience === 'segment' ? '分群' : '用户' }}
+                {{ row.audience_value.join(',') }}</span
+              >
+              <span>{{ row.placements.map(positionLabel).join(' / ') }}</span>
+              <span v-if="row.pinned">置顶</span>
+            </div>
+            <div class="actions">
+              <button v-if="row.status !== 'published'" class="ghost" @click="startEdit(row)">
+                编辑
+              </button>
+              <button class="ghost" @click="duplicate(row)">复制为草稿</button>
+              <button v-if="row.status === 'draft'" class="primary" @click="publish(row)">
+                发布
+              </button>
+              <button v-if="row.status === 'published'" class="ghost" @click="revoke(row)">
+                撤回
+              </button>
+              <button class="ghost" @click="openStats(row)"><BarChart3 :size="14" /> 数据</button>
+            </div>
+          </article>
+        </div>
+
+        <div v-if="stats" class="card stats">
+          <div class="head">
+            <strong>{{ statsFor?.title }} · 送达数据</strong>
+            <button class="back" @click="stats = null"><X :size="18" /></button>
+          </div>
+          <div class="stat-grid">
+            <div>
+              <b>{{ stats.target_users }}</b><span>目标用户</span>
+            </div>
+            <div>
+              <b>{{ stats.delivered_users }}</b><span>写入站内消息</span>
+            </div>
+            <div>
+              <b>{{ stats.read_users }}</b><span>真实已读</span>
+            </div>
+            <div>
+              <b>{{ stats.read_rate }}%</b><span>阅读率</span>
+            </div>
+          </div>
+          <p class="fine">发送记录只统计站内信，已读人数单独计算。</p>
+        </div>
+
+        <p class="fine">
+          勾选站内信后，公告生效时投递到消息中心；撤回只停止后续展示，不删除已送达的历史消息。
+        </p>
+      </template>
     </div>
   </div>
 </template>
@@ -535,6 +560,40 @@ onMounted(load)
     flex-direction: column;
   }
 }
+.more {
+  border-top: 1px solid var(--line);
+  padding: 0.7rem 0;
+  min-width: 0;
+}
+.more summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.89rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.more[open] summary {
+  margin-bottom: 0.8rem;
+}
+.more > div {
+  margin-top: 0;
+}
+.ub-studio label.checks,
+.ub-studio .checks label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  cursor: pointer;
+}
+.ub-studio .checks input[type='checkbox'] {
+  accent-color: var(--primary);
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
+}
 </style>
 
 <style scoped>
@@ -603,5 +662,39 @@ onMounted(load)
 }
 .ub-studio .checks {
   gap: 8px;
+}
+.more {
+  border-top: 1px solid var(--line);
+  padding: 0.7rem 0;
+  min-width: 0;
+}
+.more summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.89rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.more[open] summary {
+  margin-bottom: 0.8rem;
+}
+.more > div {
+  margin-top: 0;
+}
+.ub-studio label.checks,
+.ub-studio .checks label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  cursor: pointer;
+}
+.ub-studio .checks input[type='checkbox'] {
+  accent-color: var(--primary);
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
 }
 </style>

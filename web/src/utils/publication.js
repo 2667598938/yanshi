@@ -19,3 +19,42 @@ export function localTime(value) {
   if (!Number.isFinite(d.getTime())) return ''
   return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
+
+const positions = {
+  top: '页面顶部',
+  home: '首页',
+  message: '消息中心',
+  popup: '弹窗',
+  activity: '活动中心',
+  vip: '会员页',
+  me: '我的',
+  all: '全部位置',
+}
+const statuses = {
+  draft: '草稿',
+  published: '已发布',
+  paused: '已暂停',
+  ended: '已结束',
+  archived: '已归档',
+  withdrawn: '已撤回',
+  revoked: '已撤销',
+  active: '可用',
+  unavailable: '待处理',
+  expired: '已过期',
+  used: '已使用',
+  redeemed: '已兑换',
+  cancelled: '已取消',
+  disabled: '已停用',
+  offline: '已下线',
+  closed: '已结束',
+  scheduled: '已预约',
+}
+export const positionLabel = (key) => positions[key] || '其他位置'
+export const statusLabel = (key) => statuses[key] || '状态待确认'
+export const optionLabel = (choices, key) => choices.find(([value]) => value === key)?.[1] || '其他'
+export function timing(form) {
+  return (
+    (form.starts_at ? form.starts_at.replace('T', ' ') + ' 开始' : '发布后立即开始') +
+    (form.ends_at ? '，' + form.ends_at.replace('T', ' ') + ' 结束' : '，不限结束时间')
+  )
+}

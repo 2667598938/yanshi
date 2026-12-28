@@ -1,5 +1,13 @@
 <script setup>
-import { inboxLabel, localTime as toLocal, publicationResult } from '../utils/publication'
+import {
+  positionLabel,
+  statusLabel,
+  optionLabel,
+  timing,
+  inboxLabel,
+  localTime as toLocal,
+  publicationResult,
+} from '../utils/publication'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Gift, Plus, RefreshCw, Ticket, X } from 'lucide-vue-next'
@@ -20,12 +28,12 @@ const statsFor = ref(null)
 
 const types = [
   ['new_user', '新用户注册赠送'],
-  ['vip_trial', 'VIP 限时体验'],
+  ['vip_trial', '会员限时体验'],
   ['membership_discount', '限时会员折扣'],
   ['renewal_discount', '会员续费优惠'],
   ['plan_promo', '会员套餐促销'],
-  ['token_gift', 'Token 赠送'],
-  ['token_discount', 'Token 商品折扣'],
+  ['token_gift', '赠送 AI 额度'],
+  ['token_discount', 'AI 额度包折扣'],
   ['checkin', '签到活动'],
   ['streak', '连续学习打卡'],
   ['focus_minutes', '番茄钟累计时长'],
@@ -42,7 +50,7 @@ const types = [
 const rewards = [
   ['membership_days', '会员天数'],
   ['vip_trial', '会员体验'],
-  ['token_units', 'Token 额度'],
+  ['token_units', 'AI 额度'],
   ['coupon', '优惠券'],
   ['feature', '功能权益'],
   ['manual', '人工审核'],
@@ -52,11 +60,19 @@ const audiences = [
   ['user', '指定用户'],
   ['vip', '会员用户'],
   ['new_user', '新注册用户'],
-  ['segment', '指定分群'],
+  ['segment', '指定用户组'],
 ]
 
+function campaignCode() {
+  return (
+    'event_' +
+    Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) =>
+      n.toString(16).padStart(2, '0'),
+    ).join('')
+  )
+}
 const emptyForm = () => ({
-  code: '',
+  code: campaignCode(),
   activity_type: 'token_gift',
   title: '',
   subtitle: '',
@@ -151,7 +167,7 @@ function duplicate(item) {
   setForm(item)
   editingId.value = null
   Object.assign(form, {
-    code: '',
+    code: campaignCode(),
     version: null,
     inbox_locked: false,
     starts_at: '',
@@ -210,7 +226,7 @@ function buildBody() {
     starts_at: iso(form.starts_at),
     ends_at: iso(form.ends_at),
     audience: form.audience,
-    audience_value: form.audience_value
+    audience_value: (['user', 'segment'].includes(form.audience) ? form.audience_value : '')
       .split(',')
       .map((x) => x.trim())
       .filter(Boolean)
@@ -323,242 +339,70 @@ onMounted(load)
     </div>
 
     <div class="page">
-      <div class="intro">
+      <div v-if="!showForm" class="intro">
         <div>
-          <h2>营销活动管理中心</h2>
-          <p>活动规则、资格判定、奖励发放、预算和统计均来自真实业务数据；不执行后台脚本。</p>
+          <h2>办活动</h2>
+          <p>新活动先存草稿。发布前，请确认谁能领、领多少、是否限制名额。</p>
         </div>
         <button class="primary" @click="newCampaign"><Plus :size="16" /> 新建活动</button>
-      </div>
-
-      <div v-if="loading" class="empty">读取中…</div>
-      <div v-else-if="!campaigns.length" class="empty">还没有活动，先创建一个。</div>
-      <div v-else class="campaign-list">
-        <article v-for="item in campaigns" :key="item.id" class="card campaign">
-          <div class="campaign-head">
-            <strong>{{ item.title }}</strong>
-            <span :class="['chip', item.status]">{{ item.status }}</span>
-          </div>
-          <div class="meta">
-            <span>{{ inboxLabel(item) }}</span>
-            <span v-if="item.starts_at">{{ toLocal(item.starts_at).replace('T', ' ') }} 起</span>
-            <span v-if="item.ends_at">至 {{ toLocal(item.ends_at).replace('T', ' ') }}</span>
-            <span>{{ item.code }}</span>
-            <span>{{ item.activity_type }}</span>
-            <span
-              >{{ item.reward_type }} ·
-              {{ item.reward_value?.days || item.reward_value?.units || '' }}</span
-            >
-            <span>预算 {{ fmt(item.budget_cents) }}</span>
-            <span>名额 {{ item.total_quota || '不限' }}</span>
-          </div>
-          <div class="actions">
-            <button class="ghost" @click="setForm(item)">编辑</button>
-            <button class="ghost" @click="duplicate(item)">复制为草稿</button>
-            <button
-              v-if="item.status === 'draft'"
-              class="primary"
-              @click="setStatus(item, 'published')"
-            >
-              发布
-            </button>
-            <button
-              v-if="item.status === 'published'"
-              class="ghost"
-              @click="setStatus(item, 'paused')"
-            >
-              暂停
-            </button>
-            <button
-              v-if="item.status === 'paused'"
-              class="primary"
-              @click="setStatus(item, 'published')"
-            >
-              恢复
-            </button>
-            <button
-              v-if="['published', 'paused'].includes(item.status)"
-              class="ghost"
-              @click="setStatus(item, 'ended')"
-            >
-              结束
-            </button>
-            <button
-              v-if="['ended', 'draft'].includes(item.status)"
-              class="ghost"
-              @click="setStatus(item, 'archived')"
-            >
-              归档
-            </button>
-            <button class="ghost" @click="openStats(item)"><BarChart3 :size="15" /> 数据</button>
-          </div>
-        </article>
-      </div>
-
-      <section v-if="pendingClaims.length" class="section">
-        <h3><Gift :size="18" /> 待审核领取</h3>
-        <div v-for="item in pendingClaims" :key="item.claim_no" class="card row">
-          <div>
-            <strong>{{ campaignTitle(item.campaign_id) }}</strong>
-            <small
-              >{{ item.claim_no }} · 用户 #{{ item.user_id }} · {{ fmt(item.cost_cents) }}</small
-            >
-          </div>
-          <div class="actions">
-            <button class="primary" @click="review(item, 'approve')">通过</button>
-            <button class="ghost" @click="review(item, 'reject')">驳回</button>
-          </div>
-        </div>
-      </section>
-
-      <section v-if="coupons.length" class="section">
-        <h3><Ticket :size="18" /> 优惠券</h3>
-        <div v-for="item in coupons" :key="item.id" class="card row">
-          <div>
-            <strong>{{ item.code }}</strong>
-            <small
-              >{{ item.kind }} · {{ item.status === 'unavailable' ? '待处理' : item.status }} ·
-              {{
-                item.user_id == null
-                  ? item.user_id === null
-                    ? '未绑定'
-                    : '归属未知'
-                  : `用户 #${item.user_id}`
-              }}</small
-            >
-          </div>
-          <small v-if="item.unavailable_reason">{{ item.unavailable_reason }}</small>
-          <button
-            v-if="['active', 'unavailable'].includes(item.status)"
-            class="ghost"
-            @click="revokeCoupon(item)"
-          >
-            撤销
-          </button>
-        </div>
-      </section>
-
-      <div v-if="stats" class="card stats">
-        <div class="campaign-head">
-          <strong>{{ statsFor?.title }} · 数据</strong>
-          <button class="back" @click="stats = null"><X :size="18" /></button>
-        </div>
-        <div class="stat-grid">
-          <div>
-            <b>{{ stats.exposure_users }}</b><span>曝光人数</span>
-          </div>
-          <div>
-            <b>{{ stats.click_users }}</b><span>点击人数</span>
-          </div>
-          <div>
-            <b>{{ stats.participants }}</b><span>参与人数</span>
-          </div>
-          <div>
-            <b>{{ stats.granted }}</b><span>发放成功</span>
-          </div>
-          <div>
-            <b>{{ stats.reward_cost_cny }}</b><span>奖励成本</span>
-          </div>
-          <div>
-            <b>{{ stats.conversion_rate }}%</b><span>参与转化</span>
-          </div>
-          <div>
-            <b>{{ stats.new_users }}</b><span>期间新增用户</span>
-          </div>
-          <div>
-            <b>{{ stats.related_orders }}</b><span>参与用户订单</span>
-          </div>
-        </div>
-        <p class="fineprint">
-          曝光/点击为用户级去重事件；成本按活动配置的单份奖励成本累计，不代表现金收入。
-        </p>
       </div>
 
       <div v-if="showForm" class="drawer">
         <div class="drawer-head">
           <h3>{{ editingId ? '编辑活动' : '新建活动' }}</h3>
-          <button class="back" @click="showForm = false"><X :size="18" /></button>
+          <button class="back" aria-label="关闭编辑" @click="showForm = false">
+            <X :size="18" />
+          </button>
         </div>
         <div class="form-grid">
-          <label
-            >活动编码<input
-              v-model="form.code"
-              :disabled="!!editingId"
-              placeholder="token_gift_2026"
-          /></label>
+          <label class="wide">活动名称<input v-model="form.title" placeholder="开学福利" /></label>
           <label
             >活动类型<select v-model="form.activity_type" :disabled="!!editingId">
               <option v-for="t in types" :key="t[0]" :value="t[0]">{{ t[1] }}</option>
             </select></label
           >
-          <label class="wide"
-            >活动名称<input v-model="form.title" placeholder="冬日 Token 福利"
-          /></label>
-          <label class="wide"
-            >副标题<input v-model="form.subtitle" placeholder="登录即可领取"
-          /></label>
-          <label class="wide">介绍<textarea v-model="form.description" rows="3" /></label>
-          <label class="wide checks">
-            <input v-model="form.send_inbox" type="checkbox" :disabled="form.inbox_locked" />
-            {{ form.inbox_locked ? '已发布过站内信，不重复投递' : '生效时同步发送站内信' }}
-          </label>
-          <small class="wide">按设备本地时间填写，留空表示不限制。到点后由后台周期任务投递。</small>
-          <label>开始时间<input v-model="form.starts_at" type="datetime-local" /></label>
-          <label>结束时间<input v-model="form.ends_at" type="datetime-local" /></label>
           <label
-            >参与人群<select v-model="form.audience">
+            >谁能参加<select v-model="form.audience">
               <option v-for="a in audiences" :key="a[0]" :value="a[0]">{{ a[1] }}</option>
             </select></label
           >
-          <label
-            >指定用户 ID<input v-model="form.audience_value" placeholder="逗号分隔，如 2,3"
+          <label v-if="['user', 'segment'].includes(form.audience)"
+            >{{ form.audience === 'user' ? '用户编号' : '用户组名称'
+            }}<input v-model="form.audience_value" placeholder="多个用逗号分开"
           /></label>
-          <label
-            >总名额（0 不限）<input v-model.number="form.total_quota" type="number" min="0"
-          /></label>
-          <label
-            >每人限领<input v-model.number="form.per_user_limit" type="number" min="1"
-          /></label>
-          <label
-            >活动预算（元）<input
-              v-model.number="form.budget_yuan"
+          <label v-if="form.audience === 'new_user'"
+            >注册不超过（天）<input
+              v-model.number="form.new_user_days"
               type="number"
               min="0"
-              step="0.01"
+              max="36500"
           /></label>
           <label
-            >单份成本（元）<input
-              v-model.number="form.unit_cost_yuan"
-              type="number"
-              min="0"
-              step="0.01"
-          /></label>
-          <label
-            >奖励类型<select v-model="form.reward_type">
+            >发什么奖励<select v-model="form.reward_type">
               <option v-for="r in rewards" :key="r[0]" :value="r[0]">{{ r[1] }}</option>
+            </select></label
+          >
+          <label v-if="form.reward_type === 'coupon'"
+            >优惠券类型<select v-model="form.coupon_kind">
+              <option value="membership_days">会员天数</option>
+              <option value="token_units">AI 额度</option>
+              <option value="discount">折扣</option>
             </select></label
           >
           <label
             v-if="
               ['membership_days', 'vip_trial'].includes(form.reward_type) ||
-              (form.reward_type === 'coupon' && form.coupon_kind !== 'discount')
+              (form.reward_type === 'coupon' && form.coupon_kind === 'membership_days')
             "
             >会员天数<input v-model.number="form.reward_days" type="number" min="0"
           /></label>
           <label
             v-if="
               form.reward_type === 'token_units' ||
-              (form.reward_type === 'coupon' && form.coupon_kind !== 'discount')
+              (form.reward_type === 'coupon' && form.coupon_kind === 'token_units')
             "
-            >Token 数量<input v-model.number="form.reward_units" type="number" min="0"
+            >赠送额度<input v-model.number="form.reward_units" type="number" min="0"
           /></label>
-          <label v-if="form.reward_type === 'coupon'"
-            >优惠券类型<select v-model="form.coupon_kind">
-              <option value="membership_days">会员天数</option>
-              <option value="token_units">Token</option>
-              <option value="discount">折扣</option>
-            </select></label
-          >
           <label v-if="form.reward_type === 'coupon' && form.coupon_kind === 'discount'"
             >减免比例（%）<input
               v-model.number="form.discount_percent"
@@ -583,37 +427,106 @@ onMounted(load)
           <label v-if="form.reward_type === 'feature'"
             >功能标识<input v-model="form.reward_feature" placeholder="ai_unlimited"
           /></label>
-          <label
-            >奖励有效期（天）<input v-model.number="form.reward_valid_days" type="number" min="0"
-          /></label>
-          <label>活动优先级<input v-model.number="form.priority" type="number" /></label>
-          <label>按钮文案<input v-model="form.cta_label" /></label>
-          <label>跳转目标<input v-model="form.cta_url" /></label>
-          <label class="wide"
-            >展示位置
-            <div class="checks">
-              <label v-for="p in ['activity', 'home', 'vip', 'me', 'all']" :key="p"
-                ><input v-model="form.placements" type="checkbox" :value="p" />{{ p }}</label
+          <label class="wide checks">
+            <input v-model="form.send_inbox" type="checkbox" :disabled="form.inbox_locked" />
+            {{ form.inbox_locked ? '已发布过站内信，不重复投递' : '开始时同时发站内信' }}
+          </label>
+          <details class="wide more">
+            <summary>时间 · {{ timing(form) }}</summary>
+            <div class="form-grid">
+              <small class="wide">按你所在地区的时间填写，留空表示不限制。</small>
+              <label>开始时间<input v-model="form.starts_at" type="datetime-local" /></label>
+              <label>结束时间<input v-model="form.ends_at" type="datetime-local" /></label>
+            </div>
+          </details>
+          <details class="wide more">
+            <summary>
+              名额和预算 ·
+              {{ form.total_quota ? '共 ' + form.total_quota + ' 份' : '不限名额' }}，{{
+                form.budget_yuan ? form.budget_yuan + ' 元' : '不限预算'
+              }}
+            </summary>
+            <div class="form-grid">
+              <label
+                >总名额（0 不限）<input v-model.number="form.total_quota" type="number" min="0"
+              /></label>
+              <label
+                >每人限领<input v-model.number="form.per_user_limit" type="number" min="1"
+              /></label>
+              <label
+                >活动预算（元）<input
+                  v-model.number="form.budget_yuan"
+                  type="number"
+                  min="0"
+                  step="0.01"
+              /></label>
+              <label
+                >单份成本（元）<input
+                  v-model.number="form.unit_cost_yuan"
+                  type="number"
+                  min="0"
+                  step="0.01"
+              /></label>
+            </div>
+          </details>
+          <details class="wide more">
+            <summary>
+              领取方式 · 每人 {{ form.per_user_limit }} 次，{{
+                form.auto_approve && form.reward_type !== 'manual' ? '自动发放' : '人工审核'
+              }}{{ form.vip_required ? '，仅会员' : '' }}
+            </summary>
+            <div class="form-grid">
+              <label class="checks"
+                ><input v-model="form.vip_required" type="checkbox" />
+                仅限有效会员参与和接收站内信</label
+              >
+              <label
+                >奖励有效期（天）<input
+                  v-model.number="form.reward_valid_days"
+                  type="number"
+                  min="0"
+              /></label>
+              <label class="checks"
+                ><input v-model="form.auto_approve" type="checkbox" />
+                自动发放（人工奖励除外）</label
+              >
+              <label class="checks"
+                ><input v-model="form.stackable" type="checkbox" /> 允许与其他活动叠加</label
               >
             </div>
-          </label>
-          <label class="checks"
-            ><input v-model="form.vip_required" type="checkbox" />
-            仅限有效会员参与和接收站内信</label
-          >
-          <label v-if="form.audience === 'new_user'"
-            >注册不超过（天）<input
-              v-model.number="form.new_user_days"
-              type="number"
-              min="0"
-              max="36500"
-          /></label>
-          <label class="checks"
-            ><input v-model="form.auto_approve" type="checkbox" /> 自动发放（人工奖励除外）</label
-          >
-          <label class="checks"
-            ><input v-model="form.stackable" type="checkbox" /> 允许与其他活动叠加</label
-          >
+          </details>
+          <details class="wide more">
+            <summary>
+              活动介绍和展示位置 · {{ form.placements.map(positionLabel).join('、') || '还没选择' }}
+            </summary>
+            <div class="form-grid">
+              <label class="wide"
+                >副标题<input v-model="form.subtitle" placeholder="登录即可领取"
+              /></label>
+              <label class="wide">介绍<textarea v-model="form.description" rows="3" /></label>
+              <label
+                >显示顺序（数字大的在前）<input v-model.number="form.priority" type="number"
+              /></label>
+              <label>按钮文字<input v-model="form.cta_label" /></label>
+              <label>点按钮后打开的页面<input v-model="form.cta_url" /></label>
+              <label class="wide"
+                >展示位置
+                <div class="checks">
+                  <label v-for="p in ['activity', 'home', 'vip', 'me', 'all']" :key="p"
+                    ><input v-model="form.placements" type="checkbox" :value="p" />{{
+                      positionLabel(p)
+                    }}</label
+                  >
+                </div>
+              </label>
+              <label
+                >活动编号（已自动填写）<input
+                  v-model="form.code"
+                  :disabled="!!editingId"
+                  placeholder="token_gift_2026"
+              /></label>
+            </div>
+          </details>
         </div>
         <div class="drawer-actions">
           <button class="ghost" @click="showForm = false">取消</button>
@@ -622,6 +535,154 @@ onMounted(load)
           </button>
         </div>
       </div>
+      <template v-if="!showForm"
+        ><div v-if="loading" class="empty">读取中…</div>
+        <div v-else-if="!campaigns.length" class="empty">还没有活动，先创建一个。</div>
+        <div v-else class="campaign-list">
+          <article v-for="item in campaigns" :key="item.id" class="card campaign">
+            <div class="campaign-head">
+              <strong>{{ item.title }}</strong>
+              <span :class="['chip', item.status]">{{ statusLabel(item.status) }}</span>
+            </div>
+            <div class="meta">
+              <span>{{ inboxLabel(item) }}</span>
+              <span v-if="item.starts_at">{{ toLocal(item.starts_at).replace('T', ' ') }} 起</span>
+              <span v-if="item.ends_at">至 {{ toLocal(item.ends_at).replace('T', ' ') }}</span>
+
+              <span
+                >{{ optionLabel(audiences, item.audience) }} ·
+                {{ optionLabel(types, item.activity_type) }}</span
+              >
+              <span
+                >{{ optionLabel(rewards, item.reward_type) }} ·
+                {{ item.reward_value?.days || item.reward_value?.units || '' }}</span
+              >
+              <span>{{ item.budget_cents ? '预算 ' + fmt(item.budget_cents) : '不限预算' }}</span>
+              <span>名额 {{ item.total_quota || '不限' }}</span>
+            </div>
+            <div class="actions">
+              <button class="ghost" @click="setForm(item)">编辑</button>
+              <button class="ghost" @click="duplicate(item)">复制为草稿</button>
+              <button
+                v-if="item.status === 'draft'"
+                class="primary"
+                @click="setStatus(item, 'published')"
+              >
+                发布
+              </button>
+              <button
+                v-if="item.status === 'published'"
+                class="ghost"
+                @click="setStatus(item, 'paused')"
+              >
+                暂停
+              </button>
+              <button
+                v-if="item.status === 'paused'"
+                class="primary"
+                @click="setStatus(item, 'published')"
+              >
+                恢复
+              </button>
+              <button
+                v-if="['published', 'paused'].includes(item.status)"
+                class="ghost"
+                @click="setStatus(item, 'ended')"
+              >
+                结束
+              </button>
+              <button
+                v-if="['ended', 'draft'].includes(item.status)"
+                class="ghost"
+                @click="setStatus(item, 'archived')"
+              >
+                归档
+              </button>
+              <button class="ghost" @click="openStats(item)"><BarChart3 :size="15" /> 数据</button>
+            </div>
+          </article>
+        </div>
+
+        <section v-if="pendingClaims.length" class="section">
+          <h3><Gift :size="18" /> 待审核领取</h3>
+          <div v-for="item in pendingClaims" :key="item.claim_no" class="card row">
+            <div>
+              <strong>{{ campaignTitle(item.campaign_id) }}</strong>
+              <small
+                >{{ item.claim_no }} · 用户 #{{ item.user_id }} · {{ fmt(item.cost_cents) }}</small
+              >
+            </div>
+            <div class="actions">
+              <button class="primary" @click="review(item, 'approve')">通过</button>
+              <button class="ghost" @click="review(item, 'reject')">驳回</button>
+            </div>
+          </div>
+        </section>
+
+        <section v-if="coupons.length" class="section">
+          <h3><Ticket :size="18" /> 优惠券</h3>
+          <div v-for="item in coupons" :key="item.id" class="card row">
+            <div>
+              <strong>{{ item.code }}</strong>
+              <small
+                >{{ item.kind === 'discount' ? '折扣券' : optionLabel(rewards, item.kind) }} ·
+                {{ statusLabel(item.status) }} ·
+                {{
+                  item.user_id == null
+                    ? item.user_id === null
+                      ? '未绑定'
+                      : '归属未知'
+                    : `用户 #${item.user_id}`
+                }}</small
+              >
+            </div>
+            <small v-if="item.unavailable_reason">{{ item.unavailable_reason }}</small>
+            <button
+              v-if="['active', 'unavailable'].includes(item.status)"
+              class="ghost"
+              @click="revokeCoupon(item)"
+            >
+              撤销
+            </button>
+          </div>
+        </section>
+
+        <div v-if="stats" class="card stats">
+          <div class="campaign-head">
+            <strong>{{ statsFor?.title }} · 数据</strong>
+            <button class="back" @click="stats = null"><X :size="18" /></button>
+          </div>
+          <div class="stat-grid">
+            <div>
+              <b>{{ stats.exposure_users }}</b><span>曝光人数</span>
+            </div>
+            <div>
+              <b>{{ stats.click_users }}</b><span>点击人数</span>
+            </div>
+            <div>
+              <b>{{ stats.participants }}</b><span>参与人数</span>
+            </div>
+            <div>
+              <b>{{ stats.granted }}</b><span>发放成功</span>
+            </div>
+            <div>
+              <b>{{ stats.reward_cost_cny }}</b><span>奖励成本</span>
+            </div>
+            <div>
+              <b>{{ stats.conversion_rate }}%</b><span>参与转化</span>
+            </div>
+            <div>
+              <b>{{ stats.new_users }}</b><span>期间新增用户</span>
+            </div>
+            <div>
+              <b>{{ stats.related_orders }}</b><span>参与用户订单</span>
+            </div>
+          </div>
+          <p class="fineprint">
+            曝光/点击为用户级去重事件；成本按活动配置的单份奖励成本累计，不代表现金收入。
+          </p>
+        </div>
+      </template>
     </div>
   </div>
 </template>
@@ -858,6 +919,40 @@ onMounted(load)
     flex-direction: column;
   }
 }
+.more {
+  border-top: 1px solid var(--line);
+  padding: 0.7rem 0;
+  min-width: 0;
+}
+.more summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.89rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.more[open] summary {
+  margin-bottom: 0.8rem;
+}
+.more > div {
+  margin-top: 0;
+}
+.ub-studio label.checks,
+.ub-studio .checks label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  cursor: pointer;
+}
+.ub-studio .checks input[type='checkbox'] {
+  accent-color: var(--primary);
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
+}
 </style>
 
 <style scoped>
@@ -922,12 +1017,44 @@ onMounted(load)
   font-variant-numeric: tabular-nums;
 }
 .ub-studio .drawer {
-  max-height: 90dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  scroll-margin-top: 5rem;
 }
 .ub-studio .drawer-actions {
   gap: 8px;
   flex-wrap: wrap;
+}
+.more {
+  border-top: 1px solid var(--line);
+  padding: 0.7rem 0;
+  min-width: 0;
+}
+.more summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.89rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.more[open] summary {
+  margin-bottom: 0.8rem;
+}
+.more > div {
+  margin-top: 0;
+}
+.ub-studio label.checks,
+.ub-studio .checks label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  cursor: pointer;
+}
+.ub-studio .checks input[type='checkbox'] {
+  accent-color: var(--primary);
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
 }
 </style>

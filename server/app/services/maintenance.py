@@ -7,6 +7,7 @@ from sqlalchemy import case, or_, select, update
 
 from ..models import EmailJob, FeatureRequest, User
 from ..time import utcnow
+from . import operation_policy
 from .messages import create_message
 from .transient import deliver
 
@@ -52,9 +53,13 @@ def enqueue_expiry_notifications(session_factory, settings):
         db.commit()
 
 
-def deliver_email_jobs(session_factory, settings, limit=20):
+def deliver_email_jobs(session_factory, settings, limit=None):
     now = utcnow()
     with session_factory() as db:
+        policy = operation_policy.current(db, settings)
+        if policy.mail_paused:
+            return
+        limit = policy.mail_batch if limit is None else limit
         # 进程中断的租约到期后重试，不让sending任务永久卡住。
         db.execute(
             update(EmailJob)
@@ -99,8 +104,15 @@ def deliver_email_jobs(session_factory, settings, limit=20):
                 continue
             job = db.get(EmailJob, job_id)
             user = db.get(User, job.user_id)
-            if not user or user.status == "deleted":
+            if (
+                not user
+                or user.status != "active"
+                or user.email != job.recipient
+                or job.recipient.endswith("@oauth.local")
+            ):
                 job.status = "cancelled"
+                job.lease_token = None
+                job.last_error = "账号或收件地址已变化"
                 db.commit()
                 continue
             recipient, subject, content = job.recipient, job.subject, job.content

@@ -201,18 +201,18 @@ onMounted(async () => {
         </div>
         <p class="report-note">{{ report.note }}</p>
         <div v-if="report.sla" class="sla-summary">
-          <span>首响阈值 {{ report.sla.first_response_limit_minutes }} 分</span>
-          <span>解决阈值 {{ report.sla.resolution_limit_minutes }} 分</span>
-          <span>首响超时 {{ report.sla.first_response_breaches }} 单</span>
+          <span>新工单首次回复 {{ report.sla.first_response_limit_minutes }} 分</span>
+          <span>新工单解决时间 {{ report.sla.resolution_limit_minutes }} 分</span>
+          <span>首次回复超时 {{ report.sla.first_response_breaches }} 单</span>
           <span>解决超时 {{ report.sla.resolution_breaches }} 单</span>
           <span>超时工单 {{ report.sla.breached_tickets }} / {{ report.sla.tickets }}</span>
         </div>
         <div v-if="!report.agents.length" class="empty small">暂无客服账号</div>
         <div v-else class="report-table">
           <div class="report-row report-head">
-            <span>客服</span><span>分配/未结束</span><span>解决</span><span>首响</span
+            <span>客服</span><span>分配/未结束</span><span>解决</span><span>首次回复</span
             ><span>解决时长</span><span>评分</span><span>公开回复</span><span>活跃天</span
-            ><span>工时</span><span>SLA</span>
+            ><span>工时</span><span>处理时限</span>
           </div>
           <div v-for="row in report.agents" :key="row.agent_id" class="report-row">
             <strong>{{ row.agent_nickname }}</strong>
@@ -233,12 +233,12 @@ onMounted(async () => {
         <div class="card">
           <div v-if="ticket.sla" class="sla-row">
             <span :class="['sla-badge', { bad: ticket.sla.first_response_breached }]">
-              首响 {{ ticket.sla.first_response_breached ? '已超时' : '正常' }}
+              首次回复 {{ ticket.sla.first_response_breached ? '已超时' : '正常' }}
             </span>
             <span :class="['sla-badge', { bad: ticket.sla.resolution_breached }]">
               解决 {{ ticket.sla.resolution_breached ? '已超时' : '正常' }}
             </span>
-            <span class="sla-due">首响截止 {{ fmtDate(ticket.sla.first_response_due_at) }}</span>
+            <span class="sla-due">首次回复截止 {{ fmtDate(ticket.sla.first_response_due_at) }}</span>
           </div>
           <div class="head">
             <div>

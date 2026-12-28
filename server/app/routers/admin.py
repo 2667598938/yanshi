@@ -47,7 +47,7 @@ from ..schemas.account import (
     InviteCreate,
 )
 from ..serializers import iso
-from ..services import billing
+from ..services import billing, operation_policy
 from ..services import features as feature_service
 from ..services import room as room_service
 from ..services.group import shared_user_ids
@@ -885,10 +885,21 @@ def retry_email_job(job_id: int, request: Request, db=Depends(get_db), admin=Dep
     if row.status not in {"failed", "retry"}:
         raise ApiError(409, 40901, "该任务不处于可重试状态")
     user = db.get(User, row.user_id)
-    if not user or user.status == "deleted":
-        raise ApiError(400, 40001, "账号已注销，不能重发")
-    row.status, row.attempts, row.lease_token = "pending", 0, None
-    row.next_attempt_at, row.last_error = utcnow(), ""
+    if (
+        not user
+        or user.status != "active"
+        or user.email != row.recipient
+        or row.recipient.endswith("@oauth.local")
+    ):
+        raise ApiError(400, 40001, "账号或收件地址已变化，不能重发")
+    if not db.execute(
+        sa_update(EmailJob)
+        .where(EmailJob.id == job_id, EmailJob.status.in_(["failed", "retry"]))
+        .values(
+            status="pending", attempts=0, lease_token=None, next_attempt_at=utcnow(), last_error=""
+        )
+    ).rowcount:
+        raise ApiError(409, 40901, "任务状态已变化，请刷新")
     audit(db, request, "email.retry", user_id=row.user_id, detail=str(job_id))
     db.commit()
     return ok({"queued": True})
@@ -1235,3 +1246,38 @@ def batch_invites(
     audit(db, request, "admin.batch_invites", detail=str(body.count))
     db.commit()
     return ok([invite_dict(row) for row in rows])
+
+
+@router.get("/operation-policy")
+def get_operation_policy(request: Request, db=Depends(get_db)):
+    return ok(operation_policy.snapshot(db, request.app.state.settings))
+
+
+@router.put("/operation-policy")
+def set_operation_policy(
+    body: operation_policy.Change, request: Request, db=Depends(get_db), admin=Depends(get_admin)
+):
+    settings = request.app.state.settings
+    record = operation_policy.save(db, settings, body, admin.id)
+    audit(
+        db,
+        request,
+        "admin.operation_policy",
+        admin.id,
+        detail=json.dumps({**record, "reason": body.reason}, ensure_ascii=False),
+    )
+    db.commit()
+    return ok(operation_policy.snapshot(db, settings))
+
+
+@router.post("/email-jobs/{job_id}/cancel")
+def cancel_email_job(job_id: int, request: Request, db=Depends(get_db)):
+    if not db.execute(
+        sa_update(EmailJob)
+        .where(EmailJob.id == job_id, EmailJob.status.in_(["pending", "retry", "failed"]))
+        .values(status="cancelled", lease_token=None, last_error="管理员取消投递")
+    ).rowcount:
+        raise ApiError(409, 40901, "该邮件无法取消，请刷新任务")
+    audit(db, request, "email.cancel", detail=str(job_id))
+    db.commit()
+    return ok({"cancelled": True})

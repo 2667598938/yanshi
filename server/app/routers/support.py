@@ -16,7 +16,7 @@ from ..schemas.support import (
     TicketReplyInput,
     TicketUpdateInput,
 )
-from ..services import support, support_schedule
+from ..services import operation_policy, support, support_schedule
 from ..services.messages import create_message
 
 router = APIRouter(prefix="/api/v1", tags=["support"])
@@ -34,7 +34,6 @@ def create_ticket(
         body.description,
         body.attachment_ids,
         body.attachment_keys,
-        auto_dispatch=request.app.state.settings.support_auto_dispatch,
     )
     audit(db, request, "support.ticket.create", user.id, detail=row.ticket_no)
     return ok(support.ticket_payload(db, row))
@@ -212,11 +211,12 @@ def admin_update(
 @router.get("/admin/support/schedules")
 def schedules(start: date, request: Request, admin=Depends(get_admin), db=Depends(get_db)):
     settings = request.app.state.settings
+    policy = operation_policy.current(db, settings)
     return ok(
         dict(
             items=support_schedule.shifts(db, start),
-            alerts=settings.support_sla_alerts,
-            auto_dispatch=settings.support_auto_dispatch,
+            alerts=settings.support_sla_alerts and policy.alerts,
+            auto_dispatch=policy.auto_dispatch,
         )
     )
 

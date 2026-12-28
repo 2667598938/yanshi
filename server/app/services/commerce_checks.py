@@ -15,7 +15,7 @@ from ..models.commerce import CommercePayment as Payment
 from ..models.commerce import CommerceRefund as Refund
 from ..serializers import iso
 from ..time import utcnow
-from . import payment_adapters
+from . import operation_policy, payment_adapters
 from .commerce import REAL_PROVIDERS, validate_refund_result
 
 
@@ -173,9 +173,16 @@ def reconcile(sessions, settings, day, limit=4):
 def daily(sessions, settings):
     if not getattr(settings, "commerce_reconciliation_enabled", False):
         return
-    today = utcnow().date()
-    remaining = 4
-    for days in range(1, 8):
+    now = utcnow()
+    with sessions() as db:
+        policy = operation_policy.current(db, settings)
+        if policy.checks_paused or not operation_policy.claim_checks(
+            db, policy.check_interval_minutes, now
+        ):
+            return
+    today = now.date()
+    remaining = policy.check_batch
+    for days in range(1, policy.check_days + 1):
         remaining -= reconcile(sessions, settings, today - timedelta(days=days), remaining)
         if not remaining:
             break

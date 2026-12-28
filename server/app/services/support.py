@@ -8,6 +8,7 @@ from sqlalchemy import func, or_, select, update
 from ..errors import ApiError
 from ..models import Attachment, SupportMessage, SupportShift, SupportTicket, User
 from ..time import utcnow
+from . import operation_policy
 
 OPEN_STATUSES = {"open", "processing", "waiting_user"}
 STATUSES = OPEN_STATUSES | {"resolved", "closed"}
@@ -113,10 +114,12 @@ def create_ticket(
     description,
     attachment_ids=None,
     attachment_keys=None,
-    auto_dispatch=False,
 ):
     ids = _resolve_attachment_ids(db, user, attachment_ids, attachment_keys)
+    policy = operation_policy.current(db, db.info.get("settings"))
+    now = utcnow()
     row = SupportTicket(
+        created_at=now,
         ticket_no=_ticket_no(),
         user_id=user.id,
         category=category,
@@ -124,9 +127,16 @@ def create_ticket(
         description=description,
         attachment_ids=ids,
     )
+    for kind, minutes in (
+        ("first", policy.first_minutes),
+        ("resolution", policy.resolution_minutes),
+    ):
+        due = now + timedelta(minutes=minutes)
+        setattr(row, kind + "_due", due)
+        setattr(row, kind + "_reminder", due - timedelta(seconds=min(600, minutes * 60 // 5)))
     db.add(row)
     db.flush()
-    if auto_dispatch:
+    if policy.auto_dispatch:
         auto_assign_ticket(db, row)
     db.commit()
     db.refresh(row)
@@ -146,6 +156,9 @@ def _sla_payload(row, limits, at=None):
     """SLA 只算首响和解决两个时限；未关闭工单按当前时间判断是否已超时。"""
     at = at or utcnow()
     first_limit, resolution_limit = limits
+    if row.first_due and row.resolution_due:
+        first_limit = _minutes(row.created_at, row.first_due)
+        resolution_limit = _minutes(row.created_at, row.resolution_due)
     first_due = row.created_at + timedelta(minutes=first_limit)
     resolution_due = row.created_at + timedelta(minutes=resolution_limit)
     first_breached = (
@@ -518,13 +531,14 @@ def report(db, days=30):
     breached_tickets = sum(
         1 for item in all_slas if item["first_response_breached"] or item["resolution_breached"]
     )
+    policy = operation_policy.current(db, db.info.get("settings"))
     return {
         "from": since.isoformat(),
         "days": days,
-        "note": "工时只统计后台上下班打卡；SLA 按首响与解决阈值计算，未关闭工单按当前时间判断是否超时",
+        "note": "工时只统计后台上下班打卡；显示新单时限，历史统计按各工单创建时的时限计算，未关闭工单按当前时间判断是否超时",
         "sla": {
-            "first_response_limit_minutes": limits[0],
-            "resolution_limit_minutes": limits[1],
+            "first_response_limit_minutes": policy.first_minutes,
+            "resolution_limit_minutes": policy.resolution_minutes,
             "tickets": len(tickets),
             "first_response_breaches": first_breaches,
             "resolution_breaches": resolution_breaches,

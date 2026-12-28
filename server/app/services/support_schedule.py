@@ -12,6 +12,7 @@ from ..models.support import SupportSchedule as Schedule
 from ..models.support import SupportTicket as Ticket
 from ..serializers import iso
 from ..time import utcnow
+from . import operation_policy
 from .messages import create_message
 
 
@@ -112,6 +113,10 @@ def _send(db, agents, duty, now, kind, minutes, overdue):
         if overdue
         else Ticket.created_at.between(threshold, threshold + lead)
     )
+    deadline = getattr(Ticket, kind + "_due")
+    reminder = getattr(Ticket, kind + "_reminder")
+    snapshot_due = (deadline < now) if overdue else ((deadline >= now) & (reminder <= now))
+    due = snapshot_due | (deadline.is_(None) & due)
     rows = db.scalars(
         select(Ticket)
         .where(Ticket.status.in_(OPEN_STATUSES), unfinished, due, ~sent)
@@ -122,6 +127,8 @@ def _send(db, agents, duty, now, kind, minutes, overdue):
     label = "首响" if kind == "first" else "解决"
     title = f"工单{label}" + ("已超时" if overdue else "即将到期")
     for row in rows:
+        stored = getattr(row, kind + "_due")
+        duration = int((stored - row.created_at).total_seconds() // 60) if stored else minutes
         assigned = agents.get(row.assignee_id)
         recipients = {a.id: a for a in duty} if overdue or not assigned else {}
         if assigned:
@@ -135,7 +142,7 @@ def _send(db, agents, duty, now, kind, minutes, overdue):
                 agent,
                 "support",
                 title,
-                f"工单 {row.ticket_no} 的{label}时限为 {minutes} 分钟，请及时处理。",
+                f"工单 {row.ticket_no} 的{label}时限为 {duration} 分钟，请及时处理。",
                 "/admin/support",
                 dedupe_key=f"support:{row.id}:{phase}",
             )
@@ -151,6 +158,8 @@ def notify_due(sessions, settings, at=None):
     with sessions() as db:
         db.info["settings"] = settings
         begin_development_transaction(db)
+        if not operation_policy.current(db, settings).alerts:
+            return 0
         agents = db.scalars(select(User).where(User.status == "active", User.role == "admin")).all()
         if not agents:
             return 0

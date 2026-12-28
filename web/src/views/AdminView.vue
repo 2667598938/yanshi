@@ -432,22 +432,22 @@ function openReset(m) {
       ><router-link class="btn btn-ghost btn-sm" to="/admin/commerce">商业化与财务</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/manual-orders">人工订单</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/contacts">运营联系方式</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/marketing">营销活动</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/cockpit">运营驾驶舱</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/marketing">办活动</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/cockpit">运营概况</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/appearance">网站装修</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/segments">用户分群</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/notices">定向公告</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/notices">发公告</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/help">帮助中心</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/support">客服工单</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/resources">资料审核</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/email-jobs"
-        >通知邮件任务与重试</router-link
+        >查看通知邮件任务</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/operations"
-        >设置、日志与运行状态</router-link
+        >日常运营 · 设置、日志与运行状态</router-link
       >
     </nav>
     <p class="admin-intro">
-      成员、审批与内容都在本页按分类管理；资料审核、通知邮件与运行设置在上方快捷入口。
+      需要预约或指定收件人时，请用上方的「发公告」。下方的首页公告会直接展示给所有人。
     </p>
 
     <div class="page">
