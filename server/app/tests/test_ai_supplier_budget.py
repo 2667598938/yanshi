@@ -7,7 +7,15 @@ from threading import Barrier
 import pytest
 from sqlalchemy import select
 from test_ai_gateway_failover import fail_first_dns, setup_routes
-from test_ai_isolated_wallet import balance, enable_free_ai, events, send, wallet, wallet_database
+from test_ai_isolated_wallet import (
+    balance,
+    enable_free_ai,
+    events,
+    grant,
+    send,
+    wallet,
+    wallet_database,
+)
 from test_ai_platform_gateway import ADMIN, AI, data, upstream
 from test_ai_wallet_statements import configure, report, statement
 
@@ -15,7 +23,7 @@ from app.errors import ApiError
 from app.models import User
 from app.models.ai import AIPlatformAudit, AIPlatformConnection, AIPlatformModel, AIWalletRun
 from app.schemas.ai import AIPlatformChatInput
-from app.services import ai_supplier_budget, ai_wallet
+from app.services import ai_supplier_budget, ai_usage, ai_wallet
 from app.time import utcnow
 
 PATH = ADMIN + "/supplier-budgets"
@@ -441,3 +449,50 @@ def test_free_empty_usage_keeps_token_hold_after_dispatch(wallet, upstream):
     with wallet[6]() as db:
         reservation = db.get(AIFreeReservation, receipt["run_id"])
         assert reservation.actual_tokens is None and reservation.state == "awaiting_statement"
+
+
+@pytest.mark.parametrize("dispatched", [False, True])
+def test_cancel_at_gift_expiry_keeps_supplier_accounting_independent(
+    wallet, upstream, monkeypatch, dispatched
+):
+    client, _, _, _, uid, model_id, sessions = wallet
+    channel = budgets(wallet, daily=4, fund=False)
+    deadline = utcnow() + timedelta(seconds=20)
+    grant(wallet, 500, expires_at=deadline.isoformat() + "Z")
+    body = AIPlatformChatInput(model_id=model_id, content="ok")
+    key = "expiry-cancel"
+    with sessions() as db:
+        db.info["settings"] = client.app.state.settings
+        run, _, _ = ai_wallet.begin_run(db, db.get(User, uid), body, key)
+        if dispatched:
+            assert ai_wallet.claim_dispatch(db, uid, run.id) is not None
+        assert run.expires_at > deadline
+    assert usage(wallet)["held_minor"] == 4
+    monkeypatch.setattr(ai_wallet, "utcnow", lambda: deadline)
+    with sessions() as db:
+        canceled = ai_wallet.finish(db, uid, run.id, reason="canceled")
+        assert canceled.state == "canceled" and canceled.debited == 0
+    ai_wallet.sweep_expired(sessions)
+    assert usage(wallet)["held_minor"] == (4 if dispatched else 0)
+    if dispatched:
+        # A supplier reference and invoice can arrive after the user's cancellation.
+        ai_usage.record_provider_reference(sessions, run.id, "late-after-expiry")
+        bill = data(statement(wallet, channel, "late-after-expiry", amount=2))
+        assert bill["wallet_run_id"] == run.id
+        assert data(statement(wallet, channel, "late-after-expiry", amount=2)) == bill
+    with sessions() as db:
+        ai_wallet.finish(db, uid, run.id, result=("late", 5, 8, False, None))
+        db.info["settings"] = client.app.state.settings
+        replay, provider, _ = ai_wallet.begin_run(db, db.get(User, uid), body, key)
+        assert replay.id == run.id and replay.state == "canceled" and provider is None
+    view = report(wallet, run.id)
+    assert view["consistent"] and view["ledger_expired_units"] == run.quoted_max
+    assert view["ledger_released_units"] == view["ledger_debited_units"] == 0
+    account = balance(wallet)
+    assert account["available"] == account["reserved"] == 0
+    cost = usage(wallet)
+    assert cost["held_minor"] == 0
+    assert cost["matched_statement_minor"] == (2 if dispatched else None)
+    assert cost["booked_minor"] == (2 if dispatched else 0)
+    assert cost["requests"] == int(dispatched)
+    assert not upstream[0]
