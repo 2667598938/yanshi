@@ -4,7 +4,7 @@ import csv
 import io
 import re
 
-from sqlalchemy import column, func, inspect, or_, select, table
+from sqlalchemy import case, column, func, inspect, or_, select, table
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
@@ -250,7 +250,9 @@ def articles(db, *, category=None, q="", featured=None, admin=False):
     if q:
         ids = _fts_select(db, "help_articles_fts", "article_id", q)
         if ids is not None:
-            query = query.where(HelpArticle.id.in_(ids))
+            # Rank after joining the full hit set so unpublished rows do not crowd out matches.
+            hits = ids.add_columns(column("rank")).subquery()
+            query = query.join(hits, HelpArticle.id == hits.c.article_id).order_by(hits.c.rank)
         else:
             like = f"%{q}%"
             query = query.where(
@@ -258,6 +260,12 @@ def articles(db, *, category=None, q="", featured=None, admin=False):
                     HelpArticle.title.ilike(like),
                     HelpArticle.summary.ilike(like),
                     HelpArticle.content.ilike(like),
+                )
+            ).order_by(
+                case(
+                    (HelpArticle.title.ilike(like), 0),
+                    (HelpArticle.summary.ilike(like), 1),
+                    else_=2,
                 )
             )
     rows = db.scalars(
