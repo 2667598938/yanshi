@@ -13,6 +13,7 @@ from ..errors import ApiError
 from ..models import AIConversation, AIMessage, User
 from ..models.ai import (
     AIFreeReservation,
+    AIPlatformConnection,
     AIPlatformModel,
     AIPlatformStatementEntry,
     AIWalletBucket,
@@ -463,6 +464,15 @@ def begin_run(db, user, body, request_key, quote_id=None):
     policy = (
         {**quote.policy, "quote_id": quote.id} if quote else _policy_for_model(model, size, free)
     )
+    # Only a model explicitly declared and probed by an administrator may emit
+    # provisional upstream text. Free mode keeps its full cost/token hold on
+    # ambiguous cancellation; paid mode retains settlement-before-delivery.
+    if free and "stream_text" in model.verified_capabilities:
+        policy.update(
+            native_stream=True,
+            stream_model_revision=model.revision,
+            stream_connection_revision=connection.revision,
+        )
     run = AIWalletRun(
         id=str(uuid4()),
         user_id=user.id,
@@ -509,6 +519,31 @@ def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERAT
     if run.policy.get("free_ai") and not ai_free_budget.can_dispatch(db, run, at):
         db.commit()
         return None
+    if run.policy.get("native_stream"):
+        model = db.get(AIPlatformModel, run.model_id, populate_existing=True)
+        connection = (
+            db.get(AIPlatformConnection, model.connection_id, populate_existing=True)
+            if model
+            else None
+        )
+        # Capability or key rotation between reservation and dispatch invalidates
+        # the captured provider. Do not fall back with stale credentials.
+        if (
+            model is None
+            or model.status != "published"
+            or "stream_text" not in model.verified_capabilities
+            or model.revision != run.policy["stream_model_revision"]
+            or connection is None
+            or not connection.enabled
+            or connection.revision != run.policy["stream_connection_revision"]
+        ):
+            db.commit()
+            return None
+        try:
+            _eligible_model(db, user_id, run.model_id)
+        except ApiError:
+            db.commit()
+            return None
     message = db.get(AIMessage, run.message_id)
     convo = db.get(AIConversation, message.conversation_id) if message else None
     if convo is None or convo.request_token != run.id:
@@ -662,6 +697,7 @@ def receipt(run):
         "input_tokens": run.input_tokens,
         "output_tokens": run.output_tokens,
         "max_output_tokens": run.policy["max_output"],
+        **({"delivery_mode": "native_stream"} if run.policy.get("native_stream") else {}),
         # The model the upstream names in its reply; it can differ from the requested one.
         "served_model": run.served_model,
         "policy_version": run.policy["version"],

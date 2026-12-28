@@ -1,7 +1,13 @@
 import { computed, ref } from 'vue'
 import { askConfirm } from '../../composables/useConfirm'
 
-export const capabilityLabels = { text: '文本', vision: '图片', tools: '工具', reasoning: '推理' }
+export const capabilityLabels = {
+  text: '文本',
+  vision: '图片',
+  tools: '工具',
+  reasoning: '推理',
+  stream_text: '文本流式',
+}
 export const modelStatuses = {
   draft: '草稿',
   published: '已发布',
@@ -40,6 +46,8 @@ const probeErrors = {
   response_too_large: '供应商响应超过网关可读取的大小。',
   upstream_http_error: '供应商拒绝请求，请检查密钥、模型权限和账户额度。',
   upstream_protocol_error: '供应商响应与配置的协议不符，或返回了无效数据。',
+  upstream_incomplete: '供应商流式响应不完整，费用待核对。',
+  upstream_interrupted: '供应商流式连接中断，费用待核对。',
   upstream_timeout: '供应商响应超时。',
 }
 

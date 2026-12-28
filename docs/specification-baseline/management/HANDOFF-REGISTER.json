@@ -426,6 +426,20 @@
         "docs/specification-baseline/review-archives/R1-01B/"
       ],
       "authorization": "not_granted_for_implementation"
+    },
+    {
+      "id": "H-AI-NATIVE-20261228",
+      "state": "candidate_pending_independent_audit",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "1c92aad1ecf48974c1b918afa9cf12524b8607b1",
+      "target_branch": "integration/ai-native-stream-dec28",
+      "authorization": "Owner 2026-12-28 incremental branch and PR push; no main merge or deployment",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-native-stream/README.md"
+      ],
+      "local_status": "17 native backend tests; 828 frontend tests (1 skipped); Chromium 390/1440 local fixture passed",
+      "audit_status": "pending",
+      "next_action": "Review exact PR head, then implement bounded authorized fallback routing"
     }
   ],
   "required_fields": [

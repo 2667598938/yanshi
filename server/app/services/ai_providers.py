@@ -388,6 +388,35 @@ class Provider:
     def probe(self, model_id, capability):
         if self.key in model_id:
             raise ProviderError("invalid_model_id")
+        if capability == "stream_text":
+            references = []
+            try:
+                content, inputs, outputs, truncated, served_model, details = self.stream_text(
+                    model_id,
+                    [{"role": "user", "content": "Reply with exactly OK."}],
+                    32,
+                    on_request_id=references.append,
+                    timeout=min(60, self.generation_timeout),
+                )
+            except ProviderError as exc:
+                # Even a broken stream may be billed. Keep the validated header
+                # available for later supplier-statement reconciliation.
+                exc.request_id = references[0] if references else None
+                raise
+            verified = (
+                content.strip().strip(".!").casefold() == "ok"
+                and type(inputs) is int
+                and inputs > 0
+                and type(outputs) is int
+                and 0 < outputs <= 32
+                and not truncated
+            )
+            return (
+                "succeeded" if verified else "failed",
+                (inputs, outputs, details),
+                references[0] if references else None,
+                served_model,
+            )
         payload = self._probe_payload(model_id, capability)
         endpoint = "/messages" if self.anthropic else "/chat/completions"
         response, request_id = request_json(
@@ -487,6 +516,79 @@ class Provider:
             return content, inputs, outputs, finish_reason in {"length", "max_tokens"}, served_model
         except (KeyError, IndexError, TypeError):
             raise ProviderError("upstream_protocol_error") from None
+
+    def stream_text(
+        self,
+        model_id,
+        messages,
+        max_output,
+        *,
+        on_delta=None,
+        on_request_id=None,
+        abort=None,
+        timeout=None,
+    ):
+        """Stream a bounded text completion using the same pinned HTTPS transport."""
+        from .ai_provider_sse import StreamAbort, anthropic_text, frames, openai_text
+
+        abort = abort or StreamAbort()
+        timeout = self.generation_timeout if timeout is None else timeout
+        payload = {"model": model_id, "max_tokens": max_output, "stream": True}
+        if self.anthropic:
+            payload["system"] = "\n".join(
+                item["content"] for item in messages if item["role"] == "system"
+            )
+            payload["messages"] = [item for item in messages if item["role"] != "system"]
+            endpoint, parse = "/messages", anthropic_text
+        else:
+            payload["messages"] = messages
+            payload["stream_options"] = {"include_usage": True}
+            endpoint, parse = "/chat/completions", openai_text
+        abort.check()
+        url = urlsplit(normalize_base_url(self.base_url))
+        client = PinnedHTTPSConnection(
+            url.hostname,
+            timeout=min(_TIMEOUT, timeout),
+            context=ssl.create_default_context(),
+            proxy=_proxy_address(self.proxy_url),
+        )
+        client.response_class = partial(_deadline_response, deadline=time.monotonic() + timeout)
+        try:
+            client.request(
+                "POST",
+                url.path + endpoint,
+                body=json.dumps(payload).encode(),
+                headers={**self.headers, "Accept": "text/event-stream"},
+            )
+            abort.bind(client.sock)
+            with client.getresponse() as response:
+                reference = self._safe_request_id(
+                    response.getheader("request-id") or response.getheader("x-request-id")
+                )
+                if reference and on_request_id:
+                    on_request_id(reference)
+                if response.status != 200:
+                    raise ProviderError(_http_error(response))
+                if (
+                    response.getheader("Content-Type", "").split(";")[0].strip().lower()
+                    != "text/event-stream"
+                ):
+                    raise ProviderError("upstream_protocol_error")
+                return parse(frames(response, abort), self, model_id, on_delta)
+        except ProviderError:
+            abort.check()
+            raise
+        except socket.gaierror:
+            raise ProviderError("dns_failed") from None
+        except TimeoutError:
+            abort.check()
+            raise ProviderError("upstream_timeout") from None
+        except (ValueError, TypeError, http.client.HTTPException, OSError, RecursionError):
+            abort.check()
+            raise ProviderError("upstream_protocol_error") from None
+        finally:
+            abort.unbind()
+            client.close()
 
     def _probe_payload(self, model_id, capability):
         content = "Reply with exactly OK."

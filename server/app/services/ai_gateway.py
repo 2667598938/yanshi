@@ -45,6 +45,11 @@ def user_catalog(db, user_id):
             {
                 **item,
                 "capabilities": ["text"],
+                **(
+                    {"native_stream": True}
+                    if settings.ai_isolated_free_enabled and "stream_text" in item["capabilities"]
+                    else {}
+                ),
                 "max_output_tokens": model_output_limit(db.get(AIPlatformModel, item["id"])),
             }
             for item in result["models"]

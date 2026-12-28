@@ -1500,3 +1500,235 @@ def test_extended_free_reply_rechecks_cost_before_worker_dispatch(wallet, upstre
     assert frames[-1]["type"] == "error"
     assert frames[-1]["receipt"]["debited_units"] == 0
     assert not upstream[0]
+
+
+def enable_native(wallet):
+    _, _, _, _, _, model_id, sessions = wallet
+    with sessions.begin() as db:
+        model = db.get(AIPlatformModel, model_id)
+        model.capabilities = ["text", "stream_text"]
+        model.verified_capabilities = ["text", "stream_text"]
+
+
+def test_native_stream_only_for_verified_free_models(wallet, upstream):
+    client, _, member, _, _, _, _ = wallet
+    enable_native(wallet)
+    grant(wallet, 3000)
+    assert "native_stream" not in data(client.get(AI + "/catalog", headers=member))["models"][0]
+    paid = events(send(wallet, "paid-verified-stream"))
+    assert paid[-1]["receipt"]["debited_units"] == 13
+    assert not upstream[0][-1][2].get("stream")
+    enable_free_ai(wallet, token_limit=2000, budget_minor=20)
+    assert data(client.get(AI + "/catalog", headers=member))["models"][0]["native_stream"] is True
+    first = events(send(wallet, "free-verified-stream"))
+    assert first[-1]["reply"] == "OK"
+    assert "".join(row["text"] for row in first if row["type"] == "delta") == "OK"
+    assert first[-1]["receipt"]["delivery_mode"] == "native_stream"
+    assert first[-1]["receipt"]["debited_units"] == 0
+    assert len(upstream[0]) == 2 and upstream[0][-1][2]["stream"] is True
+    replay = events(send(wallet, "free-verified-stream"))
+    assert replay[-1]["receipt"] == first[-1]["receipt"]
+    assert len(upstream[0]) == 2
+
+
+@pytest.mark.parametrize("control", ["unknown_usage", "stream_incomplete", "stream_json"])
+def test_native_failed_completion_retains_free_hold_and_never_persists_reply(
+    wallet, upstream, control
+):
+    client, admin, _, _, uid, _, sessions = wallet
+    enable_free_ai(wallet, token_limit=2000, budget_minor=4)
+    enable_native(wallet)
+    upstream[2][control] = True
+    frames = events(send(wallet, "native-failed"))
+    terminal = frames[-1]
+    assert terminal["type"] == "error" and terminal["discard_provisional"]
+    assert terminal["receipt"]["debited_units"] == 0
+    assert terminal["receipt"]["state"] == "failed"
+    with sessions() as db:
+        reservation = db.get(AIFreeReservation, terminal["run_id"])
+        assert reservation.state == "awaiting_statement" and reservation.actual_tokens is None
+        assert reservation.provider_request_id == (
+            "vendor-test-1" if control == "stream_json" else "native-test-1"
+        )
+        assert db.get(AIMessage, terminal["message_id"]).content == ""
+    assert send(wallet, "native-budget-spent").json()["code"] == 42926
+    assert len(upstream[0]) == 1
+    usage = data(client.get(f"{ADMIN}/free-ai/usage/users/{uid}", headers=admin))
+    assert usage["held_tokens"] > 0 and usage["known_tokens"] == 0
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_native_stream_delivers_before_supplier_finishes_and_cancel_preserves_hold(
+    wallet, upstream, cancel
+):
+    import asyncio
+
+    client, _, _, _, uid, model_id, sessions = wallet
+    enable_free_ai(wallet, token_limit=2000, budget_minor=20)
+    enable_native(wallet)
+    upstream[2].update(stream_parts=["第一段😀", "第二段"], stream_hold=True)
+
+    with sessions() as db:
+        db.info["settings"] = client.app.state.settings
+        run, provider, call = ai_wallet.begin_run(
+            db,
+            db.get(User, uid),
+            AIPlatformChatInput(model_id=model_id, content="试验"),
+            "live-stream",
+        )
+
+    async def watch():
+        response = ai_wallet_stream.stream_run(sessions, run, provider, call)
+        iterator = response.body_iterator
+        try:
+            status = json.loads((await anext(iterator)).split("data: ")[1])
+            assert status["delivery_mode"] == "native_stream"
+            first = json.loads((await asyncio.wait_for(anext(iterator), 3)).split("data: ")[1])
+            assert first["text"] == "第一段😀" and first["provisional"] is True
+            assert upstream[3].is_set() and not upstream[4].is_set()
+            with sessions() as db:
+                current = db.get(AIWalletRun, run.id)
+                assert current.state == "reserved"
+                assert db.get(AIMessage, run.message_id).content == ""
+                if cancel:
+                    ai_wallet.finish(db, uid, run.id, reason="canceled")
+            if not cancel:
+                upstream[4].set()
+            rest = [
+                json.loads(line.split("data: ")[1])
+                async for line in iterator
+                if line.startswith("id:")
+            ]
+            return [first, *rest]
+        finally:
+            await iterator.aclose()
+            upstream[4].set()
+
+    frames = asyncio.run(watch())
+    finished = frames[-1]
+    with sessions() as db:
+        entry = db.get(AIFreeReservation, run.id)
+        message = db.get(AIMessage, run.message_id)
+        assert entry.state == "awaiting_statement" and entry.cost_ceiling_minor == 4
+        assert entry.provider_request_id == "native-test-1"
+        if cancel:
+            assert finished["type"] == "error" and finished["discard_provisional"]
+            assert finished["receipt"]["state"] == "canceled"
+            assert entry.actual_tokens is None and message.content == ""
+        else:
+            assert finished["type"] == "done"
+            assert (
+                "".join(row["text"] for row in frames if row["type"] == "delta") == "第一段😀第二段"
+            )
+            assert entry.actual_tokens == 13 and message.content == "第一段😀第二段"
+    assert len(upstream[0]) == 1
+
+
+def test_native_capability_revoked_between_reservation_and_dispatch(wallet, upstream, monkeypatch):
+    _, _, _, _, _, model_id, sessions = wallet
+    enable_free_ai(wallet, token_limit=2000, budget_minor=20)
+    enable_native(wallet)
+    original = ai_wallet.claim_dispatch
+
+    def revoke(db, *args, **kwargs):
+        with sessions.begin() as config:
+            config.get(AIPlatformModel, model_id).verified_capabilities = ["text"]
+        return original(db, *args, **kwargs)
+
+    monkeypatch.setattr(ai_wallet, "claim_dispatch", revoke)
+    terminal = events(send(wallet, "revoked-native"))[-1]
+    assert terminal["type"] == "error" and terminal["receipt"]["state"] == "interrupted"
+    assert not upstream[0]
+    with sessions() as db:
+        assert db.get(AIFreeReservation, terminal["run_id"]).state == "released"
+
+
+def test_native_sse_over_actual_http_disconnect_stops_without_refunding_unknown_free_usage(
+    wallet, upstream
+):
+    import socket
+    import ssl
+    import threading
+
+    import httpx
+    import uvicorn
+
+    client, _, member, _, _, model_id, sessions = wallet
+    enable_free_ai(wallet, token_limit=2000, budget_minor=20)
+    enable_native(wallet)
+    upstream[2].update(stream_parts=["首段😀", "不应收到的尾段"], stream_hold=True)
+
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    sock.listen()
+    port = sock.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(client.app, lifespan="off", log_level="error"))
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 5
+        while not server.started and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert server.started
+        with httpx.Client(timeout=5, trust_env=False, verify=ssl.create_default_context()) as http:
+            with http.stream(
+                "POST",
+                f"http://127.0.0.1:{port}{AI}/runs",
+                headers={**member, "Idempotency-Key": "native-network-disconnect"},
+                json={"model_id": model_id, "content": "测试真实 HTTP"},
+            ) as response:
+                assert response.status_code == 200
+                for line in response.iter_lines():
+                    if line.startswith("data: "):
+                        event = json.loads(line.removeprefix("data: "))
+                        if event["type"] == "delta":
+                            assert event["text"] == "首段😀" and event["provisional"] is True
+                            assert upstream[3].is_set() and not upstream[4].is_set()
+                            break
+                else:
+                    pytest.fail("no live delta received")
+            # Exiting the real HTTP response disconnects before the provider's
+            # final token count. There is no terminal reply to settle.
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                with sessions() as db:
+                    run = db.get(AIWalletRun, event["run_id"])
+                    if run.state != "reserved":
+                        assert run.state == "interrupted"
+                        entry = db.get(AIFreeReservation, run.id)
+                        assert entry.actual_tokens is None and entry.state == "awaiting_statement"
+                        assert db.get(AIMessage, run.message_id).content == ""
+                        break
+                time.sleep(0.03)
+            else:
+                pytest.fail("HTTP disconnect did not close the reserved run")
+        assert len(upstream[0]) == 1
+    finally:
+        upstream[4].set()
+        server.should_exit = True
+        thread.join(timeout=5)
+        sock.close()
+
+
+@pytest.mark.parametrize("overrun", [False, True])
+def test_native_output_limit_and_untrusted_usage_do_not_bypass_reservation(
+    wallet, upstream, overrun
+):
+    _, _, _, _, _, _, sessions = wallet
+    enable_free_ai(wallet, token_limit=2000, budget_minor=20)
+    enable_native(wallet)
+    upstream[2].update(stream_stop="length", completion_tokens=257 if overrun else 256)
+    terminal = events(send(wallet, "native-limit"))[-1]
+    assert len(upstream[0]) == 1
+    assert upstream[0][0][2]["max_tokens"] == 256
+    with sessions() as db:
+        entry = db.get(AIFreeReservation, terminal["run_id"])
+        message = db.get(AIMessage, terminal["message_id"])
+        if overrun:
+            assert terminal["type"] == "error"
+            assert terminal["receipt"]["reason"] == "usage_unverified"
+            assert entry.actual_tokens is None and message.content == ""
+        else:
+            assert terminal["type"] == "done" and terminal["truncated"]
+            assert terminal["receipt"]["reason"] == "output_limit"
+            assert entry.actual_tokens == 266 and message.content == "OK"

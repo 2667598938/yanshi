@@ -2616,3 +2616,92 @@ it('模型菜单显示后台发布的输出 Token 上限', async () => {
   await wrapper.get('button[aria-controls="ai-model-menu"]').trigger('click')
   expect(wrapper.get('#ai-model-menu').text()).toContain('单次最多 2,048 Token')
 })
+
+it('已验证免费模型显示实时流式，预览完成后只展示一份最终回答', async () => {
+  isolatedCatalog({ models: [{ ...isolatedModel, native_stream: true }] })
+  let callback, finish
+  aiPlatform.chatStream.mockImplementationOnce((_body, onEvent) => {
+    callback = onEvent
+    return new Promise((resolve) => {
+      finish = resolve
+    })
+  })
+  await render({ consent: false })
+  await wrapper.get('button[aria-controls="ai-model-menu"]').trigger('click')
+  expect(wrapper.get('#ai-model-menu').text()).toContain('实时流式')
+  await wrapper.get('button[aria-controls="ai-model-menu"]').trigger('click')
+  await wrapper.get('.composer textarea').setValue('原生流式问题')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(callback).toBeTypeOf('function'))
+  callback({ type: 'status', run_id: 'native-ok', message_id: 42, delivery_mode: 'native_stream' })
+  callback({ type: 'delta', text: '第一段😀', provisional: true })
+  await flushPromises()
+  expect(wrapper.text()).toContain('第一段😀')
+  expect(wrapper.text()).toContain('尚未确认完整用量')
+  callback({ type: 'delta', text: '第二段', provisional: true })
+  callback({
+    type: 'done',
+    run_id: 'native-ok',
+    message_id: 42,
+    reply: '第一段😀第二段',
+    provisional: false,
+  })
+  finish()
+  await flushPromises()
+  expect(wrapper.get('.answer').text()).toContain('第一段😀第二段')
+  expect(
+    wrapper
+      .get('.answer')
+      .text()
+      .match(/第一段/g),
+  ).toHaveLength(1)
+  expect(wrapper.text()).not.toContain('尚未确认完整用量')
+})
+
+it.each(['error', 'disconnect', 'stop'])(
+  '未确认的实时流式内容在 %s 后不伪装成已保存回答',
+  async (failure) => {
+    isolatedCatalog({ models: [{ ...isolatedModel, native_stream: true }] })
+    let callback, finish, reject
+    aiPlatform.chatStream.mockImplementationOnce((_body, onEvent, options) => {
+      callback = onEvent
+      return new Promise((resolve, fail) => {
+        finish = resolve
+        reject = fail
+        options.signal.addEventListener('abort', resolve)
+      })
+    })
+    await render({ consent: false })
+    await wrapper.get('.composer textarea').setValue('失败后仍可重试原问题')
+    await wrapper.get('.send-btn').trigger('click')
+    await vi.waitFor(() => expect(callback).toBeTypeOf('function'))
+    callback({
+      type: 'status',
+      run_id: 'native-bad',
+      message_id: 42,
+      delivery_mode: 'native_stream',
+    })
+    callback({ type: 'delta', text: '未核验片段', provisional: true })
+    await flushPromises()
+    expect(wrapper.text()).toContain('未核验片段')
+    if (failure === 'error') {
+      callback({
+        type: 'error',
+        run_id: 'native-bad',
+        message_id: 42,
+        state: 'failed',
+        message: '用量未确认',
+        discard_provisional: true,
+      })
+      finish()
+    } else if (failure === 'disconnect') {
+      reject(new Error('断开连接'))
+    } else {
+      await wrapper.get('.send-btn.stop').trigger('click')
+    }
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('未核验片段'))
+    expect(wrapper.text()).not.toContain('尚未确认完整用量')
+    expect(wrapper.get('.retry-row').text()).toContain('重试')
+    expect(wrapper.get('.retry-row').text()).not.toContain('继续回答')
+  },
+)

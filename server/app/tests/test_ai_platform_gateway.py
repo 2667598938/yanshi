@@ -142,6 +142,141 @@ def upstream(tmp_path, monkeypatch):
             else:
                 self.reply({"data": [{"id": "public-alpha"}, {"id": "public-beta"}]})
 
+        def stream(self, payload):
+            parts = controls.get("stream_parts", ["O", "K"])
+            anthropic = self.path == "/anthropic/messages"
+            model = controls.get("reply_model") or payload["model"]
+            rows = []
+            if anthropic:
+                rows.append(
+                    {
+                        "type": "message_start",
+                        "message": {
+                            "model": model,
+                            "usage": {
+                                "input_tokens": 10,
+                                "output_tokens": 1,
+                                "cache_read_input_tokens": 5,
+                            },
+                        },
+                    }
+                )
+                offset = 0
+                if controls.get("stream_reasoning"):
+                    rows += [
+                        {
+                            "type": "content_block_start",
+                            "index": 0,
+                            "content_block": {"type": "thinking", "thinking": ""},
+                        },
+                        {
+                            "type": "content_block_delta",
+                            "index": 0,
+                            "delta": {
+                                "type": "thinking_delta",
+                                "thinking": "private fixture reasoning",
+                            },
+                        },
+                        {"type": "content_block_stop", "index": 0},
+                    ]
+                    offset = 1
+                rows.append(
+                    {
+                        "type": "content_block_start",
+                        "index": offset,
+                        "content_block": {"type": "text", "text": ""},
+                    }
+                )
+                rows.extend(
+                    {
+                        "type": "content_block_delta",
+                        "index": offset,
+                        "delta": {"type": "text_delta", "text": part},
+                    }
+                    for part in parts
+                )
+                rows += [
+                    {"type": "content_block_stop", "index": offset},
+                    {
+                        "type": "message_delta",
+                        "delta": {"stop_reason": controls.get("stream_stop", "end_turn")},
+                        "usage": {"output_tokens": controls.get("completion_tokens", 3)},
+                    },
+                    {"type": "message_stop"},
+                ]
+                if controls["unknown_usage"]:
+                    rows[0]["message"]["usage"].pop("input_tokens")
+                first_text = 2 + offset * 3
+            else:
+                rows = [
+                    {
+                        "model": model,
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {
+                                    "content": part,
+                                    **(
+                                        {"reasoning_content": "private fixture reasoning"}
+                                        if controls.get("stream_reasoning")
+                                        else {}
+                                    ),
+                                },
+                                "finish_reason": None,
+                            }
+                        ],
+                    }
+                    for part in parts
+                ]
+                rows.append(
+                    {
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {},
+                                "finish_reason": controls.get("stream_stop", "stop"),
+                            }
+                        ]
+                    }
+                )
+                if not controls["unknown_usage"]:
+                    rows.append(
+                        {
+                            "choices": [],
+                            "usage": {
+                                "prompt_tokens": 10,
+                                "completion_tokens": controls.get("completion_tokens", 3),
+                            },
+                        }
+                    )
+                rows.append("[DONE]")
+                first_text = 0
+            if controls.get("stream_incomplete"):
+                rows.pop()
+            if controls.get("stream_json"):
+                self.reply({"choices": []})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("request-id", controls.get("request_id", "native-test-1"))
+            self.end_headers()
+            try:
+                for index, row in enumerate(rows):
+                    raw = row if isinstance(row, str) else json.dumps(row, ensure_ascii=False)
+                    frame = ("data: " + raw + "\r\n\r\n").encode()
+                    if controls.get("stream_split_bytes"):
+                        for byte in frame:
+                            self.wfile.write(bytes([byte]))
+                        self.wfile.flush()
+                    else:
+                        self.wfile.write(frame)
+                        self.wfile.flush()
+                    if index == first_text and controls.get("stream_hold"):
+                        arrived.set()
+                        resume.wait(timeout=10)
+            except (BrokenPipeError, ConnectionResetError, ssl.SSLError):
+                pass
+
         def do_POST(self):
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             seen.append((self.path, dict(self.headers), payload))
@@ -155,6 +290,8 @@ def upstream(tmp_path, monkeypatch):
                 self.reply(
                     {"error": {"message": self.headers.get("authorization")}}, 400, request_id=KEY
                 )
+            elif payload.get("stream"):
+                self.stream(payload)
             elif self.path == "/anthropic/messages":
                 self.reply(
                     {
@@ -1203,3 +1340,95 @@ def test_overview_aggregates_utc_probe_metrics_and_verified_costs(platform, monk
             {"currency": "USD", "amount_minor": 0},
         ],
     }
+
+
+@pytest.mark.parametrize(
+    ("protocol", "suffix", "input_tokens"),
+    [
+        ("openai_compatible", "/v1", 10),
+        ("anthropic", "/anthropic", 15),
+    ],
+)
+def test_native_text_probe_requires_real_stream_and_usage(
+    platform, upstream, protocol, suffix, input_tokens
+):
+    client, admin, member, _ = platform
+    cfg = connection(client, admin, protocol, suffix)
+    model = data(
+        client.post(
+            ADMIN + "/models",
+            headers=admin,
+            json={
+                "connection_id": cfg["id"],
+                "provider_model_id": "fixture-chat",
+                "name": "Native fixture",
+            },
+        )
+    )
+    route = f"{ADMIN}/models/{model['id']}/probe"
+    enable_probes(client, admin, model["id"], ["text", "stream_text"])
+    assert client.post(route, headers=member, json={"capability": "stream_text"}).status_code == 403
+    assert not upstream[0]
+    attempt = data(client.post(route, headers=admin, json={"capability": "stream_text"}))
+    assert attempt["status"] == "succeeded"
+    assert attempt["input_tokens"] == input_tokens and attempt["output_tokens"] == 3
+    assert attempt["provider_request_id"] == "native-test-1"
+    assert upstream[0][-1][2]["stream"] is True
+    if protocol == "openai_compatible":
+        assert upstream[0][-1][2]["stream_options"] == {"include_usage": True}
+    models = data(client.get(ADMIN + "/models", headers=admin))["items"]
+    assert models[0]["verified_capabilities"] == ["stream_text"]
+    upstream[2]["unknown_usage"] = True
+    second = data(client.post(route, headers=admin, json={"capability": "stream_text"}))
+    assert second["status"] == "failed" and second["usage_quality"] == "unknown"
+    assert (
+        data(client.get(ADMIN + "/models", headers=admin))["items"][0]["verified_capabilities"]
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    ("protocol", "suffix"),
+    [
+        ("openai_compatible", "/v1"),
+        ("anthropic", "/anthropic"),
+    ],
+)
+def test_provider_native_stream_reassembles_split_utf8_and_omits_hidden_reasoning(
+    upstream, protocol, suffix
+):
+    upstream[2].update(
+        stream_parts=["你好", "😀", "世界"], stream_split_bytes=True, stream_reasoning=True
+    )
+    provider = ai_providers.Provider(protocol, f"https://{HOST}{suffix}", KEY)
+    chunks, refs = [], []
+    result = provider.stream_text(
+        "fixture-chat",
+        [{"role": "user", "content": "问"}],
+        32,
+        on_delta=chunks.append,
+        on_request_id=refs.append,
+    )
+    assert "".join(chunks) == result[0] == "你好😀世界"
+    assert refs == ["native-test-1"]
+    assert result[1] == (15 if protocol == "anthropic" else 10)
+    assert result[2:5] == (3, False, "fixture-chat")
+    assert upstream[1] == [HOST]
+
+
+@pytest.mark.parametrize("control", ["stream_incomplete", "stream_json", "secret"])
+def test_provider_native_fails_closed_on_incomplete_protocol_or_split_secret(upstream, control):
+    if control == "secret":
+        upstream[2]["stream_parts"] = ["safe " + KEY[:11], KEY[11:]]
+    else:
+        upstream[2][control] = True
+    provider = ai_providers.Provider("openai_compatible", f"https://{HOST}/v1", KEY)
+    chunks = []
+    with pytest.raises(ai_providers.ProviderError):
+        provider.stream_text(
+            "fixture-chat", [{"role": "user", "content": "test"}], 32, on_delta=chunks.append
+        )
+    assert KEY not in "".join(chunks)
+    if control == "secret":
+        assert chunks == ["safe "]
+    assert len(upstream[0]) == 1

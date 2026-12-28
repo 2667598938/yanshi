@@ -1139,6 +1139,7 @@ async function send(attempt) {
   let declinedCoverage = false
   Object.assign(reply, {
     streaming: true,
+    provisional: false,
     failed: false,
     aborted: false,
     error: '',
@@ -1195,10 +1196,15 @@ async function send(attempt) {
         visualState.value = 'delivering'
         if (attempt?.replayReply && !replayedText) reply.content = ''
         replayedText = true
+        if (evt.provisional === true) reply.provisional = true
         reply.content += evt.text
         if (atBottom.value) scrollBottom()
       } else if (evt.type === 'error') {
         walletTerminal = true
+        if (evt.discard_provisional || reply.provisional) {
+          reply.content = ''
+          reply.provisional = false
+        }
         reply.truncated = wasTruncated(evt)
         reply.aborted = evt.state === 'canceled'
         reply.failed = !reply.truncated && !reply.aborted
@@ -1207,6 +1213,8 @@ async function send(attempt) {
       } else if (evt.type === 'done') {
         walletTerminal = true
         completed = true
+        if (reply.provisional && typeof evt.reply === 'string') reply.content = evt.reply
+        reply.provisional = false
         reply.streaming = false
         Object.assign(reply, {
           id: evt.message_id,
@@ -1358,6 +1366,15 @@ async function send(attempt) {
     }
   } finally {
     if (walletRequest && walletTerminal) await clearPendingWallet(walletRequest).catch(() => {})
+    if (reply.provisional && !completed) {
+      reply.content = ''
+      reply.provisional = false
+      if (reply.aborted) reply.error = '未确认的回复未保存，免费用量与供应商费用待核对'
+      if (!reply.failed && !reply.aborted) {
+        reply.failed = true
+        reply.error = '未收到完整回复与用量确认，请重试'
+      }
+    }
     reply.streaming = false
     controller = null
     activeRun = null
@@ -2206,6 +2223,9 @@ async function importTasks() {
               <div v-else-if="m.content" class="md" v-html="renderMarkdown(m.content)"></div>
               <span v-if="m.streaming" class="caret">▍</span>
             </div>
+            <span v-if="m.provisional" class="msg-usage" role="status"
+              >实时生成中 · 尚未确认完整用量</span
+            >
             <span v-if="m.inherited" class="msg-usage">来自原对话</span>
             <button
               v-if="
@@ -2277,7 +2297,7 @@ async function importTasks() {
                   继续回答
                 </button>
                 <button
-                  v-else-if="m.aborted && i === messages.length - 1"
+                  v-else-if="m.aborted && (!isolatedText || m.content) && i === messages.length - 1"
                   class="btn btn-outline btn-sm retry-continue-btn"
                   :disabled="
                     sending ||
@@ -2857,6 +2877,7 @@ async function importTasks() {
                       platform && Number.isInteger(model.max_output_tokens)
                         ? ` · 单次最多 ${model.max_output_tokens.toLocaleString('zh-CN')} Token`
                         : ''
+                    }}{{ model.native_stream ? ' · 实时流式' : ''
                     }}{{
                       !platform || model.available === false
                         ? ` · ${model.unavailable_reason || '暂不可用'}`

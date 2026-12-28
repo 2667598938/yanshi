@@ -104,8 +104,8 @@ ProviderModelID = Annotated[
     str, StringConstraints(min_length=1, max_length=200, pattern=r"^[^\x00-\x20\x7f]+$")
 ]
 Protocol = Literal["openai_compatible", "anthropic"]
-Capability = Literal["text", "vision", "tools", "reasoning"]
-Capabilities = Annotated[list[Capability], Field(max_length=4)]
+Capability = Literal["text", "vision", "tools", "reasoning", "stream_text"]
+Capabilities = Annotated[list[Capability], Field(max_length=5)]
 ModelStatus = Literal["draft", "published", "unlisted", "disabled"]
 ModelAccess = Literal["restricted", "all"]
 CurrencyCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]

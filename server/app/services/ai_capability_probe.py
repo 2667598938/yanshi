@@ -33,6 +33,7 @@ def probe(db, settings, actor_id, model_id, capability):
         )
     except ProviderError as exc:
         error = str(exc)
+        request_id = getattr(exc, "request_id", None)
     latency_ms = round((time.monotonic() - started) * 1000)
 
     routing = lock_configuration(db)
@@ -53,6 +54,8 @@ def probe(db, settings, actor_id, model_id, capability):
         "connect_failed",
         "dns_failed",
         "upstream_protocol_error",
+        "upstream_incomplete",
+        "upstream_interrupted",
         "response_too_large",
     }:
         attempt.status = "unknown"

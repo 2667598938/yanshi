@@ -86,3 +86,14 @@ Owner 已确认，普通用户的余额、报价、预占、扣减、释放和�
 ## 管理员探测概览
 
 概览的 `probe_metrics.source` 为 `admin_probes`。统计按探测创建时间覆盖 UTC 当日，含 `period_start`，不含 `period_end`。`requests` 和 `by_status` 包含进行中的探测，达到两分钟的 `dispatching` 按 `unknown` 归类，和调用记录一致。`terminal_requests` 统计除进行中以外的探测，`success_rate` 为成功数除以终态数，没有终态时返回 `null`。`average_latency_ms` 和 `latency_samples` 仅使用有实测延迟的终态。`input_tokens`、`output_tokens` 各自累加终态中已知的值，`usage_pending` 统计任一 Token 值未知的终态。`actual_costs` 按币种返回 `{currency, amount_minor}`，使用匹配的账单金额或探测中已记录的实际成本，零金额计入，估算金额单独保留在调用记录。`cost_pending` 为缺少已核实成本或币种的终态数。
+
+## 2026-12-28 增量候选：免费文本原生流式（待独立验收）
+
+基于 PR #252 的隔离钱包，不改变生产放行条件。管理员在模型声明能力中选择 `stream_text`，以现有受预算约束的探测确认短文本回复、完整终止和正数用量；只有通过探测的已发布、已授权模型，在免费模式下目录才增加 `native_stream: true`。既有模型仍走已结算后分段交付；付费模式也保留原行为，避免在确认扣费前交付可通过取消而免扣费的完整答案。模型、渠道和凭据变更导致已预占原生流式请求失效时，不派发。
+
+- 上游使用原有公网地址校验、IP 固定、TLS 校验、出站超时和响应大小限制。OpenAI 兼容协议请求 `stream: true` 与 `stream_options.include_usage: true`，要求完成原因及终止标记；Anthropic 协议要求 message_start、文本内容块、终止原因、累计用量与 message_stop。隐藏推理和工具片段不转为正文。每次仅发出一个上游请求，失败后不自动重发。
+- SSE status 增加 `delivery_mode: native_stream`；实时 delta 增加 `provisional: true`，表示正文尚未确认与保存。成功仍由既有事务核实用量、写入唯一消息、确认收据，再发送 done。失败时 error 增加 `discard_provisional: true`；前端清空暂存文本，断线或停止也不保留未确认片段。已完成的幂等重放从持久化消息读取。
+- 已出站但用量未知的免费请求继续占用保守 Token 额度；供应商成本预留待真实账单核对后替换，不能以账单反推 Token；未出站才全额释放。供应商响应头的安全请求 ID 由后台持久记录，不能泄露给普通用户。不会为流式模式放宽日额度、单次成本或钱包结算规则。
+- 本候选仅文本。真实外部供应商、PostgreSQL 并发、付费流式结算协议、可恢复流式及生产安全门禁尚未通过最终验收。不是生产部署或独立审计结论。
+
+协议参考：[OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)、[Anthropic Streaming Messages](https://platform.claude.com/docs/en/build-with-claude/streaming)、[LiteLLM 开源网关文档](https://docs.litellm.ai/docs/)。保持仓库已有认证、预算与网络安全边界，未引入第三方网关或复制其代码。
