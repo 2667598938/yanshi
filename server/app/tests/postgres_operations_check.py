@@ -281,7 +281,7 @@ def test_mail_claim_rechecks_recipient(postgres_client, monkeypatch):
     jobs.test_mail_claim_rechecks_recipient_and_active_account(postgres_client, monkeypatch)
 
 
-@pytest.mark.parametrize("fault", ["new_account", "wrong_terms", "missing_audit"])
+@pytest.mark.parametrize("fault", ["new_account", "wrong_terms", "missing_audit", "prior_proof"])
 def test_registration_evidence(postgres_client, monkeypatch, fault):
     from app.tests import test_email_binding
 
