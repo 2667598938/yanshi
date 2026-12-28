@@ -38,10 +38,12 @@
 
 - `membership_days`：兑换后增加会员有效期；
 - `token_units`：兑换后写入 Token 钱包；
-- `discount`：仅生成券，购买时使用能力仍待接入在线/人工订单结算；
-- 状态 `active | used | revoked | expired`；管理员可撤销未使用券；已使用券不可撤销。
+- `discount`：活动中心点「去使用」，在会员中心选商品、看实付、确认下单。人工和在线订单均由服务端重算；
+- 状态 `active | locked | used | revoked | expired`；管理员可撤销未使用券；已使用券不可撤销。
 
 用户 `GET /api/v1/marketing/coupons` 查看自己的券，`POST /api/v1/marketing/coupons/{code}/redeem` 兑换；券码按用户归属校验。
+
+已登录用户可向 `POST /api/v1/commerce/quotes` 提交 `sku` 与可选的 `coupon_code`。预览不锁券，不下单。确认时将返回的 `confirmation` 与同一商品、券及本次提交的唯一编号传入人工或在线订单。商品版本、支付方式、优惠与金额变化须重新确认。旧客户端仍按服务端当前条件计算。未收到结果时重试原请求或查订单。已关闭和已取消、驳回的订单不占限购次数。
 
 ## 3. 发布通知
 
@@ -86,7 +88,7 @@
 
 - `server/app/tests/test_marketing.py`：自动 Token 发放、幂等、限领、定向人群、人工审核、优惠券兑换、真实统计、未来活动不生效。
 - 浏览器证据：`docs/specification-baseline/evidence/20261208-marketing-browser/`。
-- 真实短信/推送供应商、生产消息送达回执、折扣券接入订单结算仍未完成；当前站内消息与页面轮询是可用闭环，不冒充外部推送成功。
+- 真实短信/推送供应商、生产消息送达回执仍未完成；当前站内消息与页面轮询是可用闭环，不冒充外部推送成功。
 - 赠送/活动额度不计现金营业收入；活动预算成本按后台配置累计，不是财务决算。
 
 ## 定时活动与站内信
