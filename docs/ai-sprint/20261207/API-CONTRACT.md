@@ -56,6 +56,8 @@
 
 - `POST /admin/ai/wallet/grants` 接受 `{user_id, grant_key, units, expires_at, scope?}`，`scope` 为 `general`（默认）或 `local_only`。到期时间须带时区，`grant_key` 在用户内幂等，重用时参数须一致。普通用户以 `GET /ai/wallet` 查询外部文本模型可用和预占数量。外部模型只能使用 `general` 桶，现有隔离额度迁移为 `general`。
 - `GET /admin/ai/wallet/reconciliation?user_id=…&after_id=0&limit=50` 逐桶返回余额快照、从事件重建的余额及 `consistent`。按 `next_after_id` 获取下一页。`GET /admin/ai/wallet/reconciliation/runs/{run_id}` 对比单次预占、核验扣减和未释放额度。`provider_usage_quality` 为 `exact`、`unknown` 或 `not_dispatched`。`supplier_cost_minor` 来自已匹配的账单，账单缺失时为 `null`。两项接口仅管理员可读取，发现差异时保留原账本与快照。
+- `GET /ai/wallet` 的 `next_expiry` 返回最近一批仍可用通用额度的 `expires_at`（UTC）与同一时刻到期的可用点数 `available`。排除仅本地、已过期、已预占和无固定到期日的点数。没有符合条件的额度时返回 `null`，无固定期限的可用通用点数仍计入总余额。
+- 隔离钱包发放表单使用 UTC 输入并预览本地时间。按用户核对时，每个批次增加 `expires_at` 和 `expired`。到期未清理的原始快照用于账本核对，不能据此判断可消费点数。按请求核对时，`ledger_released_units` 只计回到可用余额的点数，`ledger_expired_units` 只计从该请求预占中到期作废的点数。两者不包含普通余额到期清理或退款解冻。
 - `POST /ai/runs` 支持请求头 `Idempotency-Key` 或请求体 UUID `request_id`。使用同一键重试同一请求时，完成后重放原结果和收据，运行中返回 HTTP 409。将同一键用于不同请求会返回 HTTP 409。未传键时会创建新请求键。Codex 3 可使用 `request_id` 对接浏览器重试，无需修改通用 SSE 传输。
 - 额度不足返回 HTTP 402 / `40220`，供应商无出站。钱包锁内按额度桶到期顺序预占并创建生成记录，网络调用在事务外执行。成功时持久化消息和收据，以实际输入输出 Token 结算并释放差额，使用真实钱包事务和追加式账本。
 - `POST /ai/messages/{message_id}/cancel` 接受 `{run_id}`。仅消息所有者可取消。取消、失败、暂无可核实用量和无交付中断释放全部预占。若生成与取消竞争，先完成的终态事务生效。到期预约由定期任务回收，过期桶中的释放量直接过期。供应商在取消后仍可能返回结果，已取消的记录不会再次扣减。
