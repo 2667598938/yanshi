@@ -47,7 +47,8 @@ def collect(db):
              WHERE p.user_id=a.id AND p.confirmed_at IS NOT NULL AND NOT EXISTS
              (SELECT 1 FROM main.registration_proofs q WHERE q.user_id=p.user_id
               AND p.intent_hash=q.intent_hash AND p.email_hash=q.email_hash
-              AND p.confirmed_at=q.confirmed_at AND p.legal_version=q.legal_version)))
+              AND p.confirmed_at=q.confirmed_at AND p.expires_at=q.expires_at
+              AND p.legal_version=q.legal_version)))
         ORDER BY a.id
     """).fetchall()
     detached = db.execute("""

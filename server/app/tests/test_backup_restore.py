@@ -135,3 +135,36 @@ def test_copy_backup_retention_cannot_prune_source(client, tmp_path, monkeypatch
     [second] = (target / "backups").glob("yanshi-backup-*.zip")
     assert verify_and_restore(second)["storage"] == "local"
     assert sorted(source.iterdir()) == [first]
+
+
+@pytest.mark.parametrize("replacement", [None, b"short"])
+def test_restore_checks_registered_local_bytes_against_database(client, tmp_path, replacement):
+    import hashlib
+
+    settings = client.app.state.settings
+    key = "mistake/1/00000000000000000000000000000002.jpg"
+    image = settings.image_directory / key
+    image.parent.mkdir(parents=True)
+    image.write_bytes(b"synthetic image")
+    with client.app.state.session_factory.begin() as db:
+        db.add(Attachment(object_key=key, uploader_id=1, biz_type="mistake", size_bytes=15))
+    path = create_backup(settings, tmp_path)
+    legacy = tmp_path / "incomplete.zip"
+    with zipfile.ZipFile(path) as original, zipfile.ZipFile(legacy, "w") as archive:
+        manifest = json.loads(original.read("manifest.json"))
+        archive.writestr("database.sqlite", original.read("database.sqlite"))
+        name = "uploads/" + key
+        if replacement is None:
+            del manifest["files"][name]
+        else:
+            manifest["files"][name] = {
+                "bytes": len(replacement),
+                "sha256": hashlib.sha256(replacement).hexdigest(),
+            }
+            archive.writestr(name, replacement)
+        archive.writestr("manifest.json", json.dumps(manifest))
+    for target in (None, tmp_path / "incomplete"):
+        with pytest.raises(ValueError, match="本地附件"):
+            verify_and_restore(legacy, target)
+    assert not (tmp_path / "incomplete").exists()
+    assert image.read_bytes() == b"synthetic image"

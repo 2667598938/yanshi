@@ -181,3 +181,25 @@ def test_reject_malformed_withdrawals_and_label_legacy(client, tmp_path):
     del valid["withdrawals"]
     valid["format"] = 1
     assert restore(valid)["privacy"]["deletions_format"] == 1
+
+
+@pytest.mark.parametrize("via_manifest", [False, True])
+def test_invalidated_confirmation_window_is_not_restored(client, tmp_path, via_manifest):
+    uid = client.post(REGISTER, json=pending(client)).json()["data"]["user_id"]
+    settings = client.app.state.settings
+    old = create_backup(settings, tmp_path)
+    ref = create_backup(settings, tmp_path)
+    with client.app.state.session_factory.begin() as db:
+        proof = db.query(RegistrationProof).filter_by(user_id=uid).one()
+        proof.expires_at = proof.confirmed_at
+    if via_manifest:
+        restored = recover(settings, old, ref, tmp_path)
+    else:
+        target = tmp_path / "changed"
+        verify_and_restore(old, target, privacy_reference=create_backup(settings, tmp_path))
+        restored = sqlite3.connect(target / "database.sqlite")
+    with closing(restored) as db:
+        assert db.execute("SELECT status FROM users WHERE id=?", (uid,)).fetchone() == ("banned",)
+        assert not db.execute(
+            "SELECT 1 FROM registration_proofs WHERE user_id=?", (uid,)
+        ).fetchone()

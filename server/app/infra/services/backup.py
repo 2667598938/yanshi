@@ -156,7 +156,8 @@ def propagate_deletions(db):
             WHERE a.user_id=u.id AND a.confirmed_at IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM ref.registration_proofs b WHERE b.user_id=a.user_id
             AND b.intent_hash=a.intent_hash AND b.email_hash=a.email_hash
-            AND b.confirmed_at=a.confirmed_at AND b.legal_version=a.legal_version))""")
+            AND b.confirmed_at=a.confirmed_at AND b.expires_at=a.expires_at
+            AND b.legal_version=a.legal_version))""")
     db.execute("""DELETE FROM main.registration_proofs AS a
         WHERE a.confirmed_at IS NULL OR NOT EXISTS (
             SELECT 1 FROM main.users u WHERE u.id=a.user_id AND u.status='active')""")
@@ -394,6 +395,18 @@ def _restore(
                     raise ValueError("数据库完整性校验失败")
                 if db.execute("PRAGMA foreign_key_check").fetchone():
                     raise ValueError("数据库外键校验失败")
+                # 清单与压缩包可能一致地漏掉或截短旧附件。只按数据库登记查清单，
+                # 不把对象键解析成路径，也不访问远程存储。
+                if db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='attachments'"
+                ).fetchone():
+                    for key, size in db.execute(
+                        "SELECT object_key, size_bytes FROM attachments "
+                        "WHERE deleted_at IS NULL AND storage_backend='local'"
+                    ):
+                        meta = manifest["files"].get("uploads/" + key)
+                        if not meta or (size > 0 and meta["bytes"] != size):
+                            raise ValueError("备份缺少有效本地附件或大小与数据库不一致")
             if privacy_reference:
                 previous_at = manifest["created_at"]
                 removed = deleted = 0
