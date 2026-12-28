@@ -137,24 +137,7 @@ def can_view(row, user, db=None):
     if row.uploader_id == user.id:
         return True
     if row.biz_type in {"mistake", "ai"}:
-        if row.biz_type == "ai" or db is None:
-            return False
-        from ..models import LearningRecord, User
-        from .group import can_read
-
-        if not can_read(db, user, db.get(User, row.uploader_id)):
-            return False
-        for record in db.scalars(
-            select(LearningRecord).where(
-                LearningRecord.user_id == row.uploader_id, LearningRecord.deleted == 0
-            )
-        ).all():
-            value = json.loads(record.body)
-            if value.get("type") == "mistake" and row.object_key in [
-                *value.get("images", []),
-                *value.get("answerImages", []),
-            ]:
-                return True
+        # Room consent never grants access to the original private attachment.
         return False
     if row.biz_type == "inspiration" and db is not None:
         if user.role == "admin":

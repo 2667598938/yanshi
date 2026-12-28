@@ -109,13 +109,15 @@ def test_configured_defaults_reach_admin_created_accounts_and_personal_nodes(cli
 
 def test_public_disclosure_matches_default_sharing_and_ai_summary(client):
     data = client.get("/api/v1/legal").json()["data"]
-    assert data["version"] == "2026-10-29"
-    assert "同一好友房间中已确认共享的成员默认只读" in data["privacy"]
+    assert data["version"] == "2026-12-29"
+    assert "同一好友房间中已确认共享的成员可只读互看任务" in data["privacy"]
+    assert "错题、题图和解析图不在房间共享范围内" in data["privacy"]
+    assert "加入房间不会共享错题、题图或解析图" in data["terms"]
     assert "管理员建号和VIP兑换不自动加入房间" in data["privacy"]
     assert "本人学习摘要" in data["privacy"]
     assert "API Key及资料个人备注不参与共享" in data["privacy"]
     assert "默认仅本人可见" not in data["terms"]
-    assert "看不到你的错题" not in data["privacy"]
+    assert "互看错题及题图" not in data["privacy"]
 
 
 def test_expired_ai_access_does_not_expose_historical_key_or_block_owner_deletion(

@@ -123,6 +123,11 @@ FIELDS = {
 }
 
 
+def visible_kinds(viewer, owner_id):
+    # Room membership is not consent to share a particular mistake and its images.
+    return FIELDS.keys() if viewer.id == owner_id else {"subject", "session", "task"}
+
+
 def project(record):
     kind = record.get("type")
     return {
@@ -133,11 +138,12 @@ def project(record):
 
 def shared_records(db, viewer, owner_id, after="", kind=None):
     require_read(db, viewer, owner_id)
+    allowed = visible_kinds(viewer, owner_id)
     query = select(LearningRecord).where(
         LearningRecord.user_id == owner_id,
         LearningRecord.deleted == 0,
         LearningRecord.id > after,
-        LearningRecord.kind_expression(db).in_(FIELDS),
+        LearningRecord.kind_expression(db).in_(allowed),
     )
     if kind:
         query = query.where(LearningRecord.kind_expression(db) == kind)
@@ -164,13 +170,14 @@ def shared_changes(db, viewer, owner_id, since):
     Non-shared changes advance the cursor but never expose record identifiers.
     """
     require_read(db, viewer, owner_id)
+    allowed = visible_kinds(viewer, owner_id)
     changes = db.scalars(
         select(LearningChange)
         .where(LearningChange.user_id == owner_id, LearningChange.id > since)
         .order_by(LearningChange.id)
         .limit(200)
     ).all()
-    public_ids = {c.record_id for c in changes if c.record_type in FIELDS}
+    public_ids = {c.record_id for c in changes if c.record_type in allowed}
     rows = (
         {
             row.id: row
@@ -188,12 +195,12 @@ def shared_changes(db, viewer, owner_id, since):
     displayed = {r["id"]: r for r in display_records(db, owner_id, bodies) if r}
     items = {}
     for change in changes:
-        if change.record_type not in FIELDS:
+        if change.record_type not in allowed:
             continue
         record = displayed.get(change.record_id)
         items[change.record_id] = {
             "id": change.record_id,
-            "record": project(record) if record and record.get("type") in FIELDS else None,
+            "record": project(record) if record and record.get("type") in allowed else None,
         }
     return {
         "items": list(items.values()),

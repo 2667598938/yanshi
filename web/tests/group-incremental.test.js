@@ -51,6 +51,19 @@ async function openGroup() {
     .trigger('click')
   await flushPromises()
 }
+it('同房成员看不到错题入口，旧快照和增量中的错题不会交给图片组件', async () => {
+  const mistake = { id: 'wrong', type: 'mistake', content: '私人错题', images: ['mistake/2/q.jpg'] }
+  groupApi.learning.mockResolvedValue({ items: [mistake], cursor: 4, next: null })
+  groupApi.changes.mockResolvedValue({
+    items: [{ id: 'wrong', record: mistake }],
+    cursor: 5,
+    has_more: false,
+  })
+  await openGroup()
+  expect(wrapper.text()).not.toContain('错题集')
+  expect(wrapper.text()).not.toContain('私人错题')
+  expect(wrapper.find('blob-image-stub').exists()).toBe(false)
+})
 it('首次快照后只请求增量，删除不残留，隐私切换立即清空', async () => {
   await openGroup()
   expect(wrapper.text()).toContain('原任务')

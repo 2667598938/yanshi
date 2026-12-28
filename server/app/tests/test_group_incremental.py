@@ -4,6 +4,7 @@ import json
 import uuid
 
 from app.models import Inspiration, LearningChange, LearningRecord
+from app.tests.test_attachment import upload
 from app.tests.test_group_v1 import headers, push
 from app.tests.test_room import register_friend
 
@@ -18,6 +19,56 @@ def change(client, h, rid, revision, record):
         },
     )
     assert response.status_code == 200, response.text
+
+
+def test_room_consent_never_grants_mistake_history_delta_or_image_access(client):
+    admin = headers(client)
+    owner = register_friend(client, admin, "author@test.com", "题目作者")
+    peer = register_friend(client, admin, "reader@test.com", "同房成员")
+    uid = client.get("/api/v1/auth/me", headers=owner).json()["data"]["id"]
+    path = f"/api/v1/group/members/{uid}/learning"
+    changes = path + "/changes"
+    keys = [
+        upload(client, "/api/v1/attachments/image", owner, "mistake").json()["data"]["key"]
+        for _ in range(2)
+    ]
+    question = {
+        "id": "personal-problem",
+        "type": "mistake",
+        "content": "错题原文",
+        "analysis": "个人解析",
+        "images": keys[:1],
+        "answerImages": keys[1:],
+    }
+    push(client, owner, [question])
+    own = client.get(path, headers=owner, params={"kind": "mistake"}).json()["data"]["items"]
+    assert own == [question]
+    for key in keys:
+        assert client.get("/api/v1/attachments/view", headers=owner, params={"key": key}).is_success
+        for viewer in (admin, peer):
+            assert (
+                client.get(
+                    "/api/v1/attachments/view", headers=viewer, params={"key": key}
+                ).status_code
+                == 404
+            )
+    for params in ({}, {"kind": "mistake"}, {"room_id": 1, "kind": "mistake"}):
+        page = client.get(path, headers=peer, params=params)
+        assert page.status_code == 200
+        assert page.json()["data"]["items"] == []
+        assert page.json()["data"]["next"] is None
+    first = client.get(changes, headers=peer).json()["data"]
+    assert first["items"] == [] and first["cursor"] > 0
+    change(client, owner, question["id"], 1, {**question, "analysis": "补充解析"})
+    updated = client.get(changes, headers=peer, params={"since": first["cursor"], "room_id": 1})
+    data = updated.json()["data"]
+    assert data["items"] == [] and data["cursor"] > first["cursor"]
+    assert "补充解析" in client.get(changes, headers=owner).text
+    change(client, owner, question["id"], 2, None)
+    deleted = client.get(changes, headers=peer, params={"since": data["cursor"]}).json()["data"]
+    assert deleted["items"] == [] and deleted["cursor"] > data["cursor"]
+    own_delta = client.get(changes, headers=owner, params={"since": data["cursor"]})
+    assert own_delta.json()["data"]["items"] == [{"id": question["id"], "record": None}]
 
 
 def test_incremental_updates_deletions_and_private_ids(client):

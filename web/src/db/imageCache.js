@@ -1,4 +1,4 @@
-import { localAccountScope } from './index'
+import { isForeignMistakeImage, localAccountScope } from './index'
 export const IMAGE_CACHE_LIMIT = 100 * 1024 * 1024
 const pending = new WeakMap()
 let persistenceRequested = false
@@ -17,7 +17,14 @@ export async function cacheImage(
   scope = localAccountScope(),
   limit = IMAGE_CACHE_LIMIT,
 ) {
-  if (!scope.isCurrent() || !key || !(blob instanceof Blob) || blob.size > limit) return
+  if (
+    !scope.isCurrent() ||
+    !key ||
+    isForeignMistakeImage(key) ||
+    !(blob instanceof Blob) ||
+    blob.size > limit
+  )
+    return
   try {
     await scope.db.transaction('rw', scope.db.imageCache, async () => {
       if (!scope.isCurrent()) return
@@ -40,6 +47,7 @@ export async function cacheImage(
 }
 export async function resolveCachedImage(key, download) {
   const scope = localAccountScope()
+  if (!scope.isCurrent() || isForeignMistakeImage(key)) return null
   try {
     const row = await scope.db.imageCache.get(key)
     if (!scope.isCurrent()) return null

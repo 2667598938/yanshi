@@ -145,6 +145,18 @@ async function migrateGuestData(guest, target) {
   return migrated
 }
 
+// 服务端用 mistake/<上传者 ID>/<文件> 存储错题图，旧房间共享可能在其他成员端留下缓存。
+export function isForeignMistakeImage(key, owner = accountId) {
+  const uploader = /^mistake\/(\d+)\//.exec(key)?.[1]
+  return uploader !== undefined && uploader !== String(owner)
+}
+
+async function evictSharedMistakeImages(target, owner) {
+  const keys = await target.imageCache.where('key').startsWith('mistake/').primaryKeys()
+  const shared = keys.filter((key) => isForeignMistakeImage(key, owner))
+  if (shared.length) await target.imageCache.bulkDelete(shared)
+}
+
 // 登录、登出和启动时切换账号数据源。复制游客数据需要显式传入选项。
 export async function activateAccount(userId, { migrateGuest = false } = {}) {
   const nextId = userId ? Number(userId) : null
@@ -172,6 +184,8 @@ export async function activateAccount(userId, { migrateGuest = false } = {}) {
       next = createDb(nextId ? `yanshi_db_u${nextId}` : 'yanshi_db')
       await next.open()
     }
+    // A cache failure must not prevent login. Reads and writes check ownership separately.
+    await evictSharedMistakeImages(next, nextId).catch(() => {})
     currentDb = next
     accountId = nextId
 

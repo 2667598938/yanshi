@@ -62,10 +62,11 @@ def test_group_privacy_owner_admin_and_public_room_boundaries(client):
     )
     path = f"/api/v1/group/members/{uid}/learning"
     visible = client.get(path, headers=admin).json()["data"]["items"]
-    assert len(visible) == 2 and any(r.get("estimatedMin") == 40 for r in visible)
+    assert len(visible) == 1 and visible[0].get("estimatedMin") == 40
+    assert "wrong-one" not in str(visible) and key not in str(visible)
     assert (
         client.get("/api/v1/attachments/view", headers=admin, params={"key": key}).status_code
-        == 200
+        == 404
     )
     assert (
         client.put("/api/v1/users/me", headers=owner, json={"is_private_mode": True}).status_code
@@ -77,6 +78,10 @@ def test_group_privacy_owner_admin_and_public_room_boundaries(client):
         == 404
     )
     assert client.get(path, headers=owner).status_code == 200
+    assert (
+        client.get("/api/v1/attachments/view", headers=owner, params={"key": key}).status_code
+        == 200
+    )
     client.post(
         "/api/v1/group/presence",
         headers=owner,
@@ -95,6 +100,10 @@ def test_group_privacy_owner_admin_and_public_room_boundaries(client):
     assert row["presence"] == {"status": "private"}
     client.put("/api/v1/users/me", headers=owner, json={"is_private_mode": False})
     assert client.get(path, headers=admin).status_code == 200
+    assert (
+        client.get("/api/v1/attachments/view", headers=admin, params={"key": key}).status_code
+        == 404
+    )
     # Leaving the shared room immediately revokes sharing and attachment access.
     rid = client.get("/api/v1/room", headers=owner).json()["data"]["room"]["id"]
     assert client.post(f"/api/v1/rooms/{rid}/leave", headers=owner).status_code == 200

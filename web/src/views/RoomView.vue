@@ -804,7 +804,7 @@ onBeforeUnmount(() => {
         <div v-if="joined && room?.sharing_confirmed === false" class="card sharing-consent">
           <strong>旧房间需要重新确认共享</strong>
           <p>
-            当前未向本房间开放你的学习数据。确认后，任务、错题、番茄记录、热力图、学习时长与状态对本房间已确认的成员可见；隐私模式仍可一键隐藏。
+            确认后，本房间已确认共享的成员可查看你的任务、番茄记录、热力图、学习时长与状态，包含历史数据。错题和题图不共享。可随时开启隐私模式。
           </p>
           <button class="btn btn-primary" :disabled="joining" @click="confirmRoomSharing">
             了解并开启本房间共享
@@ -918,8 +918,8 @@ onBeforeUnmount(() => {
           <div class="ac-divider"></div>
           <div v-if="room?.visibility === 'public'" class="ac-title">申请加入公开房间</div>
           <p class="field-hint">
-            加入后与本房间已确认的成员默认互看历史学习数据；隐私模式可一键隐藏。账号密码、AI
-            密钥和聊天、个人备注不共享。
+            确认后可互看历史任务和专注记录。错题、题图、解析图、账号密码、AI
+            密钥和聊天、个人备注不共享。可随时开启隐私模式。
           </p>
           <template
             v-if="

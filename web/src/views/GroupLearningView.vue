@@ -56,7 +56,9 @@ async function load() {
         if (!valid(seq, account)) return
         // Keep the FIRST page's watermark: changes during pagination must replay.
         if (nextCursor === null) nextCursor = data.cursor
-        for (const row of data.items) result.set(row.id, row)
+        for (const row of data.items) {
+          if (row.type !== 'mistake' || member.id === account) result.set(row.id, row)
+        }
         if (!data.next) break
         after = data.next
       }
@@ -65,7 +67,8 @@ async function load() {
       const data = await groupApi.changes(member.id, nextCursor, roomId.value)
       if (!valid(seq, account)) return
       for (const change of data.items) {
-        if (change.record) result.set(change.id, change.record)
+        if (change.record && (change.record.type !== 'mistake' || member.id === account))
+          result.set(change.id, change.record)
         else result.delete(change.id)
       }
       nextCursor = data.cursor
@@ -135,9 +138,16 @@ function select(member) {
   generation++
   clear()
   selected.value = member.id
+  if (member.id !== auth.user?.id && tab.value === 'mistake') tab.value = 'task'
   load()
 }
 const chosen = computed(() => members.value.find((row) => row.id === selected.value))
+const tabs = computed(() => [
+  ['task', '任务清单'],
+  ...(chosen.value?.id === auth.user?.id ? [['mistake', '错题集']] : []),
+  ['session', '番茄记录'],
+  ['stats', '热力与时长'],
+])
 const visible = computed(() =>
   records.value
     .filter((row) => row.type === tab.value)
@@ -224,12 +234,7 @@ onBeforeUnmount(() => {
       <template v-else>
         <div>
           <button
-            v-for="[key, label] in [
-              ['task', '任务清单'],
-              ['mistake', '错题集'],
-              ['session', '番茄记录'],
-              ['stats', '热力与时长'],
-            ]"
+            v-for="[key, label] in tabs"
             :key="key"
             class="btn btn-outline btn-sm"
             @click="tab = key"

@@ -16,6 +16,29 @@ it('上传图片可离线命中缓存，访问会刷新LRU顺序', async () => {
   expect(await (await resolveCachedImage('mistake/a', download)).text()).toBe('photo')
   expect(download).not.toHaveBeenCalled()
 })
+it('同房旧缓存不能绕过错题图片权限，清理时保留本人题图和其他图片', async () => {
+  const keys = [
+    'mistake/901/mine.jpg',
+    'mistake/902/question.jpg',
+    'mistake/902/answer.jpg',
+    'avatar/902/photo.jpg',
+  ]
+  await db.imageCache.bulkPut(
+    keys.map((key) => ({ key, blob: new Blob([key]), size: key.length, lastAccessedAt: 1 })),
+  )
+  const download = vi.fn()
+  expect(await resolveCachedImage(keys[1], download)).toBeNull()
+  expect(download).not.toHaveBeenCalled()
+  await activateAccount(null)
+  await activateAccount(901)
+  expect(await db.imageCache.get(keys[2])).toBeUndefined()
+  await cacheImage(keys[1], new Blob(['旧请求']))
+  expect(await db.imageCache.get(keys[1])).toBeUndefined()
+  for (const key of [keys[0], keys[3]]) {
+    expect(await (await resolveCachedImage(key, download)).text()).toBe(key)
+  }
+  expect(download).not.toHaveBeenCalled()
+})
 it('按字节上限淘汰最久未使用的缓存，不触及学习记录', async () => {
   await db.tasks.put({ id: 'keep', title: 'learning data' })
   await db.imageCache.bulkPut([
