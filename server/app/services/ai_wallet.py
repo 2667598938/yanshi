@@ -668,6 +668,11 @@ def finish(db, user_id, run_id, *, reason=None, result=None, unsent=False, misma
     if run.state != "reserved" or (reason == "expired" and run.expires_at > utcnow()):
         db.commit()
         return run
+    if run.dispatched_at is not None and run.policy.get("traffic_epoch"):
+        # Header callbacks hold configuration before updating the run. Acquire
+        # it before any run mutation/autoflush so cancellation cannot invert
+        # that order while recording channel traffic below.
+        ai_model_governance.lock_configuration(db)
     at = utcnow()
     message = db.get(AIMessage, run.message_id) if run.message_id else None
     convo = db.get(AIConversation, message.conversation_id) if message else None
@@ -733,7 +738,6 @@ def finish(db, user_id, run_id, *, reason=None, result=None, unsent=False, misma
         convo.busy_until = None
         convo.updated_at = at
     if run.dispatched_at is not None and run.policy.get("traffic_epoch"):
-        ai_model_governance.lock_configuration(db)
         model = db.get(AIPlatformModel, run.model_id)
         connection = db.get(AIPlatformConnection, model.connection_id, populate_existing=True)
         ai_traffic.observe(db, connection, run.policy["traffic_epoch"], reason, user_id, at)
