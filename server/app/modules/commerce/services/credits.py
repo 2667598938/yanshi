@@ -1,9 +1,10 @@
 """P05。调用时已持有用户写锁，锁定原订单批次，按原始授予和流水核对可冲正额度。"""
 
-from sqlalchemy import case, func, select
+from sqlalchemy import select
 
 from app.errors import ApiError
-from app.models.ai import AIWalletBucket, AIWalletEvent, AIWalletRun
+from app.models.ai import AIWalletBucket, AIWalletEvent
+from app.modules.ai.services import ai_wallet
 
 
 def refundable(db, order, source, units):
@@ -26,48 +27,30 @@ def refundable(db, order, source, units):
     ):
         raise error
 
+    # 自动冲正要求原发放归属和数量完全一致，期间只允许未消费的预占、释放。
     event = AIWalletEvent
-    grant = event.kind == "grant"
     original = (
-        grant
+        (event.kind == "grant")
         & (event.available_delta == units)
         & (event.reserved_delta == 0)
         & (event.actor_id == order.user_id)
         & event.run_id.is_(None)
     )
-    totals = db.execute(
-        select(
-            func.sum(event.available_delta),
-            func.sum(event.reserved_delta),
-            func.sum(case((grant, 1), else_=0)),
-            func.sum(case((original, 1), else_=0)),
-            func.sum(case((event.kind.not_in(("grant", "reserve", "release")), 1), else_=0)),
-        ).where(event.bucket_id == bucket.id)
-    ).one()
-    if tuple(totals) != (units, 0, 1, 1, 0):
+    if (
+        db.scalar(
+            select(event.id)
+            .where(
+                event.bucket_id == bucket.id, ~original, event.kind.not_in(("reserve", "release"))
+            )
+            .limit(1)
+        )
+        is not None
+    ):
         raise error
-    # 全局相抵不证明本人的每一笔预占都已释放。拒绝跨账号、无原请求或错配的退回。
-    activity = (
-        (event.actor_id == order.user_id)
-        & (AIWalletRun.user_id == order.user_id)
-        & (event.available_delta + event.reserved_delta == 0)
-        & (
-            ((event.kind == "reserve") & (event.reserved_delta > 0))
-            | ((event.kind == "release") & (event.reserved_delta < 0))
-        )
-    )
-    invalid = db.execute(
-        select(event.run_id)
-        .outerjoin(AIWalletRun, AIWalletRun.id == event.run_id)
-        .where(event.bucket_id == bucket.id, event.kind.in_(("reserve", "release")))
-        .group_by(event.run_id)
-        .having(
-            (func.count() != 2)
-            | (func.sum(case((activity, 1), else_=0)) != 2)
-            | (func.sum(event.reserved_delta) != 0)
-        )
-        .limit(1)
-    ).first()
-    if invalid is not None:
+
+    # 复用逐运行分配核对，涵盖整笔缺失及成对错额，不能只按流水求净额。
+    # 同一用户的其他桶有差异时，不阻止本单核实无误的权益冲正。
+    rows = ai_wallet.reconcile_buckets(db, order.user_id, bucket.id - 1, 1)["items"]
+    if not rows or rows[0]["bucket_id"] != bucket.id or not rows[0]["consistent"]:
         raise error
     return bucket

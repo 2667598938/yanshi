@@ -803,3 +803,12 @@ def test_completed_refund_cannot_be_retried_or_overwritten(postgres_client, monk
     test_refund_authority.test_completed_refund_cannot_be_retried_or_overwritten(
         postgres_client, monkeypatch
     )
+
+
+@pytest.mark.parametrize("drift", ["missing", "pair", "other"])
+def test_refund_checks_original_run_allocation(postgres_client, monkeypatch, drift):
+    from app.tests import test_refund_wallet
+
+    test_refund_wallet.test_refund_checks_original_run_allocation(
+        postgres_client, monkeypatch, drift
+    )

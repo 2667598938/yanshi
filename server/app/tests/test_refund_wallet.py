@@ -162,3 +162,68 @@ def test_other_actor_cannot_balance_wallet_history(client, monkeypatch):
     with client.app.state.session_factory() as db:
         assert db.query(CommerceLedger).filter_by(direction="debit").count() == 0
         assert db.query(AIWalletBucket).filter_by(user_id=uid).one().available == 100000
+
+
+@pytest.mark.parametrize("drift", ["missing", "pair", "other"])
+def test_refund_checks_original_run_allocation(client, monkeypatch, drift):
+    """订单桶有过配额分配时，即使余额和净流水相等也要能逐笔还原。"""
+    from app.models.ai import AIPlatformConnection, AIPlatformModel, AIWalletRun
+
+    uid, url, admin = processing(client, monkeypatch, ["success"])
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        original = db.query(AIWalletBucket).one()
+        target = original.id
+        if drift == "other":
+            target = ai_wallet.stage_grant(db, uid, 1, "unrelated", 20, original.expires_at)
+        db.add(
+            AIPlatformConnection(
+                id="c",
+                name="合成",
+                protocol="openai_compatible",
+                base_url="https://test.invalid",
+                key_cipher="unused",
+                enabled=False,
+            )
+        )
+        db.flush()
+        db.add(AIPlatformModel(id="m", connection_id="c", provider_model_id="test", name="合成"))
+        db.flush()
+        db.add(
+            AIWalletRun(
+                id="r",
+                user_id=uid,
+                model_id="m",
+                request_key="test",
+                request_hash="0" * 64,
+                policy={},
+                allocation=[{"bucket_id": target, "units": 10}],
+                quoted_max=10,
+                state="failed",
+                expires_at=utcnow(),
+                finished_at=utcnow(),
+            )
+        )
+        db.flush()
+        if drift == "pair":
+            for kind, value in (("reserve", -9), ("release", 9)):
+                db.add(
+                    AIWalletEvent(
+                        bucket_id=target,
+                        run_id="r",
+                        actor_id=uid,
+                        kind=kind,
+                        available_delta=value,
+                        reserved_delta=-value,
+                    )
+                )
+    with factory() as db:
+        assert not ai_wallet.reconcile_buckets(db, uid, target - 1, 1)["items"][0]["consistent"]
+    result = client.post(url, headers=admin).json()["data"]
+    held = drift != "other"
+    assert result["benefit_reconciliation_pending"] is held
+    with factory() as db:
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == (0 if held else 2)
+        assert ai_wallet.balance(db, uid)["refund_pending"] == (100000 if held else 0)
+    if held:
+        assert client.post(url, headers=admin).status_code == 409
