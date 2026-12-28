@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-GW-12",
-    "scope": "额度扣减模式供应商支出预算及管理员配置诊断",
+    "task_id": "AI-GW-13",
+    "scope": "当前SDK供应商真实矩阵、腾讯权益与依赖告警核验",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/ai-supplier-budgets-dec28",
+    "target_branch": "integration/ai-sdk-live-validation-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
-    "current_action": "双库预算、扩展全量、前端及独立审查",
-    "next_action": "固定候选并交付草稿 PR 后执行授权供应商联调；腾讯先核账号免费权益"
+    "code_base_ref": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+    "current_action": "去敏证据、独立审查与草稿PR交付",
+    "next_action": "保留父候选正式交付/审计依赖；等待腾讯账号权益、真实账单及正式产品计费/生产门禁，不自动改费率或部署"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4624,11 +4624,11 @@
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "1a0db557f79f4d9123319dd027653060405f45b6",
       "owner": "codex-current",
-      "reviewer": "pr259_review (read-only)",
+      "reviewer": null,
       "depends_on": [
         "AI-GW-10"
       ],
-      "status": "review",
+      "status": "blocked",
       "audit_status": "code_candidate_reviewed",
       "base_branch": "integration/ai-wallet-statements-dec28",
       "write_paths": [
@@ -4642,7 +4642,18 @@
       ],
       "code_candidate_sha": "e089fd417baec5f3a473a96d6ce08d1e1b40c365",
       "candidate_sha": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
-      "pr": 260
+      "pr": 260,
+      "subagent_read_only_reviewer": "pr259_review (read-only)",
+      "draft_status": "draft_submitted_local_scope_validated",
+      "delivery_gate_note": "Owner authorized stacked draft continuation. depends_on remains the formal delivery gate: parent is not done+passed at its exact candidate. Bounded subagent review does not assign a registered project reviewer or release this gate.",
+      "subagent_read_only_review": {
+        "agent_alias": "pr259_review",
+        "reviewed_code_sha": "e089fd417baec5f3a473a96d6ce08d1e1b40c365",
+        "conclusion": "bounded_scope_only",
+        "evidence_path": "docs/specification-baseline/evidence/20261228-ai-wallet-regression/INDEPENDENT-AUDIT.md",
+        "evidence_sha256": "36a0df6fd6e80c44491e3b0591ac9a7a2a513c2e84074cae84de314e4cdb70cf",
+        "registered_project_reviewer_assigned": false
+      }
     },
     {
       "id": "AI-GW-12",
@@ -4653,11 +4664,11 @@
       "code_base_ref": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
       "code_candidate_sha": "890bf597c513f060994502806230e9852e39b7b3",
       "owner": "codex-current",
-      "reviewer": "next_slice_review (read-only)",
+      "reviewer": null,
       "depends_on": [
         "AI-GW-11"
       ],
-      "status": "review",
+      "status": "blocked",
       "audit_status": "code_candidate_reviewed",
       "base_branch": "integration/ai-wallet-regression-dec28",
       "write_paths": [
@@ -4679,7 +4690,53 @@
         "docs/specification-baseline/management/HANDOFF-REGISTER.json",
         "server/app/tests/test_ai_platform_gateway.py",
         "web/tests/ai-admin-browser.test.js"
-      ]
+      ],
+      "candidate_sha": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+      "pr": 261,
+      "subagent_read_only_reviewer": "next_slice_review (read-only)",
+      "draft_status": "draft_submitted_local_scope_validated",
+      "delivery_gate_note": "Owner authorized stacked draft continuation. depends_on remains the formal delivery gate: parent is not done+passed at its exact candidate. Bounded subagent review does not assign a registered project reviewer or release this gate.",
+      "subagent_read_only_review": {
+        "agent_alias": "next_slice_review",
+        "reviewed_code_sha": "890bf597c513f060994502806230e9852e39b7b3",
+        "conclusion": "bounded_scope_only",
+        "evidence_path": "docs/specification-baseline/evidence/20261228-ai-supplier-budgets/INDEPENDENT-AUDIT.md",
+        "evidence_sha256": "b368f320ad925eb4fca237de688e38f37d9e804a4d6c2dc47679abc979a493d2",
+        "registered_project_reviewer_assigned": false
+      }
+    },
+    {
+      "id": "AI-GW-13",
+      "scope": "当前SDK供应商真实矩阵、腾讯权益与依赖告警核验",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-sdk-live-validation-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "AI-GW-12"
+      ],
+      "status": "blocked",
+      "audit_status": "bounded_evidence_reviewed",
+      "base_branch": "integration/ai-supplier-budgets-dec28",
+      "write_paths": [
+        "docs/specification-baseline/evidence/20261228-ai-sdk-live-validation/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md"
+      ],
+      "subagent_read_only_reviewer": "pr259_review (read-only)",
+      "draft_status": "live_evidence_complete_draft_pending",
+      "delivery_gate_note": "Owner authorized stacked draft continuation. depends_on remains the formal delivery gate: parent is not done+passed at its exact candidate. Bounded subagent review does not assign a registered project reviewer or release this gate.",
+      "subagent_read_only_review": {
+        "agent_alias": "pr259_review",
+        "reviewed_code_sha": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+        "conclusion": "bounded_scope_only",
+        "evidence_path": "docs/specification-baseline/evidence/20261228-ai-sdk-live-validation/INDEPENDENT-AUDIT.md",
+        "evidence_sha256": "3ad14720e83635c99293822c3c8aa51865a4371cdcd956ad2c771b4456dcdee5",
+        "registered_project_reviewer_assigned": false
+      }
     }
   ],
   "required_workflows_by_pr": {

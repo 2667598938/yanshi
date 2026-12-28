@@ -1,0 +1,97 @@
+"""Ephemeral, stdin-only credentials; sanitized native gateway verification evidence."""
+import hashlib
+import json
+import logging
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+
+sys.path.insert(0, '/workspace/yanshi/server')
+from app.services.ai_litellm import adapters
+from app.services.ai_providers import Provider, ProviderError
+
+logging.disable(logging.CRITICAL)
+adapters()
+output = Path('/workspace/scratch/ai-gateway-live-results.json')
+records = []
+secrets = []
+metadata = {'code_candidate': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd='/workspace/yanshi', text=True).strip(),
+            'transport': 'unmodified_yanshi_pinned_https', 'actual_supplier_charges': None}
+
+def safe_write(row):
+    encoded = json.dumps(row, ensure_ascii=False)
+    if any(secret and secret in encoded for secret in secrets):
+        row = {'status': 'failed', 'error': 'credential_in_output_blocked'}
+    records.append(row)
+    output.write_text(json.dumps({'metadata': metadata, 'records': records}, ensure_ascii=False, indent=2) + '\n')
+    print(json.dumps(row, ensure_ascii=False), flush=True)
+
+def digest(reference):
+    return hashlib.sha256(reference.encode()).hexdigest() if reference else None
+
+print('READY_FOR_STDIN_CREDENTIALS', flush=True)
+config = json.loads(sys.stdin.readline())
+secrets = [item['key'] for item in config.values()]
+print('CREDENTIALS_LOADED_IN_MEMORY', flush=True)
+for line in sys.stdin:
+    command = json.loads(line)
+    if command.get('exit'):
+        break
+    jobs = command.get('jobs', [command])
+    for job in jobs:
+        name, kind = job['provider'], job['kind']
+        item = config[name]
+        row = {'provider': name, 'kind': kind, 'model': job.get('model'),
+               'protocol': job.get('protocol', 'openai_compatible'),
+               'started_at': datetime.now(timezone.utc).isoformat()}
+        start = time.monotonic()
+        provider = Provider(row['protocol'], item['base_url'], item['key'],
+                            generation_timeout=60, proxy_url=os.environ.get('HTTPS_PROXY', ''),
+                            request_profile=job.get('profile', item.get('profile', 'standard')))
+        references = []
+        provider.require_model_match = True
+        try:
+            if kind == 'catalog':
+                models = provider.discover()
+                row.update(status='passed', count=len(models), models=list(models),
+                           entitlement='not_established_by_catalog')
+            elif name == 'tencent':
+                row.update(status='not_run', error='account_free_entitlement_unverified')
+            elif kind == 'probe':
+                capability = job['capability']
+                row.update(capability=capability, requested_text_limit=job.get('limit', 256))
+                result, usage, reference, served = provider.probe(job['model'], capability,
+                                                    max_output_tokens=job.get('limit', 256))
+                bound = job.get('limit', 256) if capability in ('text', 'stream_text') else 96 if capability == 'tools' else (1152 if provider.anthropic else 256) if capability == 'reasoning' else 32
+                confirmed = type(usage[0]) is int and usage[0] > 0 and type(usage[1]) is int and 0 < usage[1] <= bound
+                row.update(status='passed' if result == 'succeeded' and confirmed else 'failed', provider_outcome=result, effective_output_limit=bound, usage_confirmed=confirmed,
+                           input_tokens=usage[0], output_tokens=usage[1], usage_details=usage[2],
+                           served_model=served, request_id_sha256=digest(reference))
+            elif kind == 'context':
+                marker = 'YANSHI_CONTEXT_28'
+                rows = [f'Entry {i:04d}: synthetic study context with value {i:04d}.' for i in range(480)]
+                rows[117] = 'The verification marker is ' + marker + '.'
+                messages = [{'role': 'system', 'content': 'Follow the final instruction using the previous context.'},
+                            {'role': 'user', 'content': '\n'.join(rows)},
+                            {'role': 'assistant', 'content': 'Context received.'},
+                            {'role': 'user', 'content': 'Return only the verification marker from the context.'}]
+                text, inputs, outputs, truncated, served = provider.complete_text(job['model'], messages, 256, on_request_id=references.append)
+                row.update(status='passed' if text.strip().strip('.!') == marker and not truncated and type(inputs) is int and type(outputs) is int and 0 < outputs <= 256 else 'failed',
+                           input_tokens=inputs, output_tokens=outputs, truncated=truncated,
+                           synthetic_context_bytes=sum(len(m['content'].encode()) for m in messages),
+                           served_model=served, request_id_sha256=digest(references[0]) if references else None)
+            else:
+                row.update(status='not_run', error='unknown_job')
+        except ProviderError as exc:
+            row.update(status='failed', error=str(exc), request_id_sha256=digest(getattr(exc, 'request_id', None)))
+        except Exception as exc:
+            row.update(status='failed', error=type(exc).__name__)
+        row['elapsed_ms'] = round((time.monotonic() - start) * 1000)
+        safe_write(row)
+    print('READY_FOR_NEXT_JOBS', flush=True)
+config.clear()
+secrets.clear()
+print('CREDENTIALS_DISCARDED', flush=True)

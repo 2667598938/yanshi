@@ -1,0 +1,20 @@
+{
+  "code_base_ref": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+  "dependencies": {
+    "litellm": "1.115.1",
+    "pillow": "13.0.0",
+    "SQLAlchemy": "2.1.10"
+  },
+  "gateway_files": {
+    "server/app/services/ai_providers.py": "cfe3c2e4cb054b10547bf4b35da678f25ba13d331b787bc1acdf7458b3648fd9",
+    "server/app/services/ai_provider_sse.py": "6ede1f5042f0c7feac2cbd798ac76aebcc65a4bedb01e430d38f9dd9eee1711f",
+    "server/app/services/ai_litellm.py": "9948c84f5cee9278606aab12591490c0c2211b4bc664e52b37f0e916f0183659",
+    "server/app/services/ai_wallet.py": "6b2b20cbaa880e84441410369bd65f7c01cf0a133d4423758d9013be46b1fe03",
+    "server/app/services/ai_supplier_budget.py": "174bf0ee8b43aaef80a99c7815e1928e06d10b47b5d6ac55448cfd26e6fdca4b"
+  },
+  "harness_sha256": "4e5cf541afc55df4b35f45da465a0183a94f4ca0574f4374b95537863062872d",
+  "results_sha256": "60a2a82febe97f8cc1b014e890c577796d3806fc266eaa6f5554ec015ed5a991",
+  "credential_handling": "PTY stty -echo before READY; JSON input via stdin; credentials only process memory; explicit exit0 after CREDENTIALS_DISCARDED",
+  "supplier_charges": "unverified; no supplier invoice read",
+  "scope": "Provider-level real TLS/IP-pinned transport, LiteLLM request conversion, native response and SSE parsing. No admin/wallet HTTP full-chain real validation."
+}

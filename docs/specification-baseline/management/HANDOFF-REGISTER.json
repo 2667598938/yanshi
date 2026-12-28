@@ -573,7 +573,8 @@
       "evidence_sha256": "6a7359e332b4c407cae7b07112b4afc3cd01c4c56a56b24b6b681296039abfb9",
       "local_status": "原298+skip1；修复后304+skip1，配额残留失败1在干净schema重跑1通过；SQLite13+skip1、PG35、锁序单跑1；Node5、Vitest832、Chromium1、构建及Ruff通过",
       "audit_status": "code_candidate_reviewed_by_read_only_subagent",
-      "next_action": "补钱包配置诊断与供应商成本上限；本地验收后做授权模型联调"
+      "next_action": "补钱包配置诊断与供应商成本上限；本地验收后做授权模型联调",
+      "formal_delivery_gate": "blocked_on_parent_done_and_candidate_bound_project_audit; bounded subagent review and draft work preserved"
     },
     {
       "id": "H-AI-GW-12",
@@ -594,7 +595,30 @@
       "evidence_sha256": "87f4ce692274865a611f75990ee82e0c936c102454b72777ee3b141695878de2",
       "local_status": "后端AI扩展325+条件跳过3；PG预算21、PG取消2及配额1另跑通过；Node5、Vitest834+skip1、双宽度Chromium1、构建及格式通过。初轮装配/断言/定位失败保留。",
       "audit_status": "code_candidate_reviewed_by_read_only_subagent",
-      "next_action": "执行授权天翼及678当前SDK矩阵；腾讯账号免费权益未核实，保持不生成"
+      "next_action": "执行授权天翼及678当前SDK矩阵；腾讯账号免费权益未核实，保持不生成",
+      "formal_delivery_gate": "blocked_on_parent_done_and_candidate_bound_project_audit; bounded subagent review and draft work preserved"
+    },
+    {
+      "id": "H-AI-GW-13",
+      "state": "bounded_real_provider_evidence_external_gates_pending",
+      "task_id": "AI-GW-13",
+      "scope": "当前SDK供应商真实矩阵、腾讯权益与依赖告警核验",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-sdk-live-validation-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+      "authorization": "Owner current chat: 678 tests allowed without previous paid-test prohibition; Tianyi necessary integration; Tencent free entitlement first; draft PR only",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-sdk-live-validation/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-sdk-live-validation/results.json",
+        "docs/specification-baseline/evidence/20261228-ai-sdk-live-validation/manifest.json",
+        "docs/specification-baseline/evidence/20261228-ai-sdk-live-validation/INDEPENDENT-AUDIT.md"
+      ],
+      "evidence_sha256": "08a2ee82098c676f8751c8695c5c0cf3c2d65c0f65834d66eaf5f1466bdf9cb2",
+      "local_status": "三家目录5/44/174；生成24尝试18通过6失败，3次DNS原失败及其另测通过均保留；腾讯0生成；供应商实扣未知；生产代码未改",
+      "audit_status": "bounded_provider_evidence_reviewed_by_read_only_subagent",
+      "next_action": "等待腾讯账号权益/只读云身份、真实账单和已批准产品计费/生产门禁；不自动改费率或部署",
+      "formal_delivery_gate": "blocked_on_parent_done_and_candidate_bound_project_audit; bounded subagent review and draft work preserved"
     }
   ],
   "required_fields": [
