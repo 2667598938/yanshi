@@ -27,7 +27,7 @@ async function perform(url, options) {
 function buildOptions(method, body, headers) {
   const options = { method, headers: { ...headers } }
   if (body !== undefined && body !== null) {
-    if (body instanceof FormData) {
+    if (body instanceof FormData || body instanceof Blob) {
       options.body = body
     } else {
       options.headers['Content-Type'] = 'application/json'

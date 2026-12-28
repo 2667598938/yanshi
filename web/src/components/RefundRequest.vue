@@ -75,9 +75,7 @@ async function send() {
         </p>
         <p v-if="quote.kind === 'token'">
           原购买包当前可用
-          {{
-            quote.available_units ?? '待核'
-          }}
+          {{ quote.available_units ?? '待核' }}
           Token。审核通过后只冻结本包的约定数量，渠道确认成功后收回，确认失败后解冻。
         </p>
         <p>

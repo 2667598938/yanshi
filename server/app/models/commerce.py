@@ -214,3 +214,17 @@ class CommerceCheck(Base):
     reviewer_id = Column(ForeignKey("users.id"))
     note = Column(String(300))
     reviewed_at = Column(DateTime)
+    bill_id = Column(ForeignKey("commerce_bills.id", name="fk_check_bill"), index=True)
+
+
+class CommerceBill(Base):
+    """商户日账单快照，不保存文件、买家标识或商品描述。"""
+
+    __tablename__ = "commerce_bills"
+    id = Column(Integer, primary_key=True)
+    digest = Column(String(64), nullable=False, unique=True)
+    provider = Column(String(16), nullable=False)
+    day = Column(String(10), nullable=False, index=True)
+    actor_id = Column(ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    summary = Column(JSON, nullable=False)

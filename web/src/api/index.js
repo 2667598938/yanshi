@@ -337,6 +337,14 @@ export const adminMarketingApi = {
 }
 
 export const adminCommerceApi = {
+  bills: (day) => http.get('/admin/commerce/bills', { query: { day } }),
+  importBill: (provider, day, file) =>
+    http.post(
+      '/admin/commerce/bills/' + encodeURIComponent(provider) + '/' + encodeURIComponent(day),
+      file,
+    ),
+  bill: (id, offset) => http.get('/admin/commerce/bills/' + id, { query: { offset } }),
+  exportBill: (id) => fetchBlob('/api/v1/admin/commerce/bills/' + id + '/export'),
   checks: (day, offset) => http.get('/admin/commerce/checks', { query: { day, offset } }),
   runChecks: (day) => http.post('/admin/commerce/checks/run/' + encodeURIComponent(day), {}),
   reviewCheck: (subject, note) =>

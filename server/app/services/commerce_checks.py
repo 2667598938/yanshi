@@ -181,16 +181,20 @@ def daily(sessions, settings):
             break
 
 
-def report(db, day, offset=0):
-    stmt = select(Check).where(Check.day == day.isoformat())
-    total = sum(
-        db.scalar(select(func.count()).select_from(_source(k, day).subquery()))
-        for k in ("payment", "refund")
+def report(db, day, offset=0, bill_id=None):
+    stmt = select(Check).where(Check.day == day.isoformat(), Check.bill_id == bill_id)
+    total = (
+        None
+        if bill_id is not None
+        else sum(
+            db.scalar(select(func.count()).select_from(_source(k, day).subquery()))
+            for k in ("payment", "refund")
+        )
     )
     counts = dict(
         db.execute(
             select(Check.status, func.count())
-            .where(Check.day == day.isoformat())
+            .where(Check.day == day.isoformat(), Check.bill_id == bill_id)
             .group_by(Check.status)
         ).all()
     )
@@ -198,7 +202,7 @@ def report(db, day, offset=0):
         stmt.order_by(Check.status == "matched", Check.subject).offset(offset).limit(50)
     )
     return dict(
-        total=total,
+        total=sum(counts.values()) if total is None else total,
         counts=counts,
         items=[
             dict(
@@ -235,12 +239,12 @@ def review(db, subject, reviewer_id, note):
         raise ApiError(409, 40901, "记录已处理或无需标记")
 
 
-def export_csv(db, day):
+def export_csv(db, day, bill_id=None):
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(
         [
-            "创建日 UTC",
+            "账单日 UTC+8" if bill_id else "创建日 UTC",
             "渠道",
             "订单",
             "退款单",
@@ -255,11 +259,25 @@ def export_csv(db, day):
             "查询 UTC",
             "复核人",
             "复核说明",
+            *(
+                [
+                    "账单批次",
+                    "渠道时间",
+                    "本地时间 UTC",
+                    "手续费（元）",
+                    "账单原交易号",
+                    "本地原交易号",
+                    "账单原金额（分）",
+                    "本地原金额（分）",
+                ]
+                if bill_id
+                else []
+            ),
         ]
     )
     for r in db.scalars(
         select(Check)
-        .where(Check.day == day.isoformat())
+        .where(Check.day == day.isoformat(), Check.bill_id == bill_id)
         .order_by(Check.subject)
         .execution_options(yield_per=500)
     ):
@@ -281,6 +299,19 @@ def export_csv(db, day):
             r.reviewer_id,
             r.note,
         ]
+        if bill_id:
+            values.extend(
+                [
+                    bill_id,
+                    s.get("remote_time"),
+                    s.get("local_time"),
+                    s.get("fee_yuan"),
+                    s.get("payment_trade"),
+                    s.get("local_payment"),
+                    s.get("order_cents"),
+                    s.get("local_order_cents"),
+                ]
+            )
         writer.writerow(
             [
                 "'" + v if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")) else v

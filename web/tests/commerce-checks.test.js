@@ -27,3 +27,54 @@ it('仅标记差异复核，切换日期不带入旧结果', async () => {
   await w.find('input[type=date]').setValue('2026-01-01')
   expect(w.text()).not.toContain('YS1')
 })
+
+it('以独立批次核对商户文件，显示未知费用并隔离不同批次', async () => {
+  const row = {
+    id: 4,
+    day: '2026-12-28',
+    rows: 1,
+    provider: 'wechat',
+    fee_yuan: null,
+    payment_cents: 1900,
+    refund_cents: 0,
+  }
+  api.importBill = vi.fn().mockResolvedValue(row)
+  api.bill = vi
+    .fn()
+    .mockResolvedValueOnce({
+      counts: { remote_only: 1 },
+      total: 1,
+      items: [{ subject: 'bill-4-0', status: 'remote_only', order_no: 'YS1', remote_cents: 1900 }],
+    })
+    .mockResolvedValueOnce({
+      counts: { matched: 1 },
+      total: 1,
+      items: [{ subject: 'bill-3-0', status: 'matched', order_no: 'YS2' }],
+    })
+  api.bills = vi.fn().mockResolvedValue([{ ...row, id: 3 }])
+  const w = mount(CommerceChecks)
+  const click = async (label) => {
+    await w
+      .findAll('button')
+      .find((b) => b.text().includes(label))
+      .trigger('click')
+    await flushPromises()
+  }
+  await click('商户账单')
+  await w.find('input[type=date]').setValue(row.day)
+  const input = w.find('input[type=file]')
+  const file = new File(['data'], 'bill.csv')
+  Object.defineProperty(input.element, 'files', { value: [file] })
+  await input.trigger('change')
+  await click('导入核对')
+  expect(api.importBill).toHaveBeenCalledWith('wechat', row.day, file)
+  expect(w.text()).toContain('仅账单有记录')
+  expect(w.text()).toContain('手续费 未知')
+  expect(w.text()).not.toContain('渠道查询未启用')
+  await click('查看当日批次')
+  await click('#3')
+  expect(w.text()).toContain('YS2')
+  expect(w.text()).not.toContain('YS1')
+  await click('返回渠道查单')
+  expect(w.text()).not.toContain('YS2')
+})

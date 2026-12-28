@@ -120,6 +120,7 @@ class Settings(BaseSettings):
     wechat_pay_platform_public_key: str = ""
     wechat_pay_notify_url: str = ""
     alipay_app_id: str = ""
+    alipay_seller_id: str = ""
     alipay_private_key: str = ""
     alipay_public_key: str = ""
     alipay_notify_url: str = ""
