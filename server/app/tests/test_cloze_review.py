@@ -312,3 +312,40 @@ def test_card_pause_resume_defer_keeps_occurrence_and_aids(client, monkeypatch):
     assert result["schedule"]["occurrence"] != occurrence
     assert client.post(path, headers=h, json=defer).status_code == 409
     assert client.post(url, headers=h, json=formal).json()["data"] == result
+
+
+def test_card_adjustments_cannot_forget_aids_after_original_due(client, monkeypatch):
+    now = 1780000000000
+    monkeypatch.setattr(repetition, "now_ms", lambda: now)
+    h, _, url, stamp, body = setup_card(client)
+    schedule = client.post(
+        url + "/enroll", headers=h, json=stamp | {"rule": "all_independent", "confirmed": True}
+    ).json()["data"]
+    now = schedule["due_at"]
+    occurrence = schedule["occurrence"]
+
+    def adjust(action, revision, **extra):
+        change = stamp | dict(action=action, occurrence=occurrence, revision=revision, **extra)
+        assert client.post(url + "/schedule", headers=h, json=change).is_success
+
+    a, b = body["parts"]
+    adjust("pause", 0)
+    hint = stamp | dict(occurrence=occurrence, id=a["id"], aid="hint", if_due=True)
+    result = client.post(url + "/aid", headers=h, json=hint).json()["data"]
+    assert result["aids"] == {a["id"]: "hint"}
+    adjust("resume", 1)
+    adjust("defer", 2, due_at=now + 60000)
+    practice = body | {"parts": [a, b | {"aid": "revealed"}]}
+    assert client.post(url, headers=h, json=practice).is_success
+    assert client.get(url, headers=h).json()["data"]["occurrence_aids"] == {
+        a["id"]: "hint",
+        b["id"]: "revealed",
+    }
+    item = stamp | {"id": int(url.split("/")[-2])}
+    assert client.post(BASE + "/reveal", headers=h, json={"cards": [item]}).is_success
+    now += 60000
+    formal = body | {"command_id": uuid4().hex, "occurrence": occurrence, "mode": "scheduled"}
+    receipt = client.post(url, headers=h, json=formal).json()["data"]
+    assert receipt["independent"] == 0 and not receipt["advanced"]
+    assert [part["aid"] for part in receipt["parts"]] == ["revealed", "revealed"]
+    assert client.get(url, headers=h).json()["data"]["occurrence_aids"] == {}

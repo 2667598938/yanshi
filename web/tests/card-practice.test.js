@@ -202,3 +202,14 @@ it('暂停后不允许到期提交，恢复同一轮，延期绑定当前修订�
   expect(view.get('textarea').element.value).toBe('未提交的草稿')
   expect(view.text()).not.toContain('提交到期复习')
 })
+
+it('暂停期间仍能看到原轮次已揭示的提示，不能提交到期复习', async () => {
+  http.get.mockResolvedValueOnce({
+    ...viewState,
+    schedule: { ...viewState.schedule, paused: true, due_at: null, aids_from: 1000 },
+    occurrence_aids: { one: 'revealed' },
+  })
+  await open()
+  expect(view.text()).toContain('本轮已揭示')
+  expect(view.text()).not.toContain('提交到期复习')
+})

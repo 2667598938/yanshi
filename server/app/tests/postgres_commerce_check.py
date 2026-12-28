@@ -766,3 +766,9 @@ def test_score_history_pages_stay_bound_to_sealed_exam(postgres_client):
     from app.tests import test_exam_scores as cases
 
     cases.test_score_history_pages_stay_bound_to_sealed_exam(postgres_client)
+
+
+def test_card_adjustments_cannot_forget_aids_after_original_due(postgres_client, monkeypatch):
+    from app.tests import test_cloze_review as cases
+
+    cases.test_card_adjustments_cannot_forget_aids_after_original_due(postgres_client, monkeypatch)

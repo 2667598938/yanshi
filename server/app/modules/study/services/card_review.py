@@ -80,6 +80,19 @@ def parts(data):
     ]
 
 
+def _aid_start(state):
+    # 曾经到期的同一轮，即使暂停或延后，仍从首次到期算起。
+    # 未到期就延期时，以新排期为准。
+    due = repetition.scheduled_ms(state)
+    ordinal = len(state.get("history", [])) + 1
+    for change in reversed(state.get("scheduleHistory", [])):
+        if change["ordinal"] != ordinal:
+            break
+        if change["at"] >= change["previousDueAt"]:
+            due = change["previousDueAt"]
+    return due
+
+
 def schedule(cycle):
     if not cycle:
         return None
@@ -94,6 +107,7 @@ def schedule(cycle):
         paused=bool(state.get("reviewPaused")),
         scheduled_at=repetition.scheduled_ms(state),
         original_due_at=original,
+        aids_from=_aid_start(state),
         due_at=repetition.due_ms(state),
         stage=state["stage"],
         complete=bool(state["mastered"]),
@@ -206,7 +220,7 @@ def _remember_aid(state, key, aid):
 
 
 def reveal_cards(db, uid, body):
-    """显示整卡或查看当前版本。锁内核对整个选择，只标记此刻已到期的当前版本。"""
+    """显示整卡或查看当前版本。锁内核对整个选择，只标记本轮曾到期的当前版本。"""
     ids = [row.id for row in body.cards]
     if len(set(ids)) != len(ids):
         raise ApiError(400, 40004, "卡片不能重复")
@@ -241,7 +255,7 @@ def reveal_cards(db, uid, body):
     now = repetition.now_ms()
     for cycle, payload in cycles:
         state = json.loads(cycle.state)
-        due = repetition.due_ms(state)
+        due = _aid_start(state)
         if due is not None and due <= now:
             for part in parts(json.loads(payload)):
                 _remember_aid(state, part["id"], "revealed")
@@ -259,7 +273,7 @@ def record_aid(db, card, body):
         raise ApiError(409, 40902, "空位已变化，请回查")
     state = json.loads(cycle.state) if cycle else {}
     now = repetition.now_ms()
-    due = repetition.due_ms(state)
+    due = _aid_start(state)
     if occurrence and due is not None and due <= now:
         _remember_aid(state, body.id, body.aid)
         cycle.state = json.dumps(state)
@@ -301,7 +315,8 @@ def submit(db, card, body):
     # 本轮到期后的提示不能因刷新、换端、重复练习或客户端改报而消失。
     # 签名仍按原请求计算，回执只写入本次结算实际采用的证据。
     result = body.model_dump()
-    if cycle and cycle.occurrence and due is not None and due <= now:
+    started = _aid_start(previous)
+    if cycle and cycle.occurrence and started is not None and started <= now:
         for part in result["parts"]:
             _remember_aid(previous, part["id"], part["aid"])
             if formal:

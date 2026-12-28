@@ -29,6 +29,10 @@ const due = computed(
     Number.isSafeInteger(schedule.value.due_at) &&
     schedule.value.due_at <= state.value.server_time,
 )
+const recordingAids = computed(() => {
+  const start = schedule.value?.aids_from ?? schedule.value?.due_at
+  return Number.isSafeInteger(start) && start <= state.value.server_time
+})
 const ready = computed(
   () =>
     parts.value.length > 0 &&
@@ -54,7 +58,7 @@ async function useAid(part, aid) {
     if (Number.isSafeInteger(result.server_time)) state.value.server_time = result.server_time
     if (
       result.occurrence !== occurrence ||
-      (due.value && !result.aids?.[part.id]) ||
+      (recordingAids.value && !result.aids?.[part.id]) ||
       (!due.value && !Number.isSafeInteger(result.server_time))
     )
       throw new Error('未核实本轮辅助记录')
@@ -321,13 +325,15 @@ async function submit(mode) {
         {{ schedule.policy.version }} · 各轮间隔 {{ schedule.policy.minutes.join('、') }} 分钟
       </p>
       <p>按题面顺序作答并自评。可输入答案或记录口述要点。使用提示或查看答案会标记为辅助。</p>
-      <p v-if="due">本轮到期后的逐项提示和揭示会保存到本轮记录，换设备后仍按辅助回忆结算。</p>
+      <p v-if="recordingAids">
+        本轮到期后的逐项提示和揭示会保存到本轮记录，换设备后仍按辅助回忆结算。
+      </p>
       <button v-if="staleDraft && !pending" class="btn btn-outline" @click="reset">
         清空旧作答，开始当前轮次
       </button>
       <fieldset v-for="(part, i) in parts" :key="part.id" :disabled="locked">
         <legend>第 {{ i + 1 }} 项 · {{ aidLabels[part.aid] }}</legend>
-        <p v-if="due && state.occurrence_aids?.[part.id]">
+        <p v-if="recordingAids && state.occurrence_aids?.[part.id]">
           本轮{{ aidLabels[state.occurrence_aids[part.id]] }}，本项按辅助回忆结算。
         </p>
         <textarea
