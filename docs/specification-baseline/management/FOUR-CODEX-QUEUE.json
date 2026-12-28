@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "PAY-12",
-    "scope": "确认页恢复原提交、原渠道查单与已付待开通恢复",
+    "task_id": "PAY-13",
+    "scope": "重复到账和关单后到账单列复核，保护原单权益、用券和退款",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/payment-sync-dec29",
+    "target_branch": "integration/payment-exceptions-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "4a2ab070df57eddc8c19d933959fa135512a13c6",
-    "current_action": "同一浏览记录重试原确认单。按原流水验签查单并复用回调履约。SQLite 86 项、PostgreSQL 两组 19 和 8 项、前端 58 项及两种宽度的浏览器验证通过。",
-    "next_action": "核对迟到的不同交易及关单后到账的异常处置，保留原单与账单证据。独立审计、完整 CI、严格依赖和发布门禁仍待通过。"
+    "code_base_ref": "b9ffbdd863204910b7e8380bb8ff549a293d3d45",
+    "current_action": "验签后按渠道交易号分流和留证，原订单、权益、用券与退款保持独立。分批覆盖 SQLite 96 项、PostgreSQL 24 项，前端 59 项和两种宽度的浏览器复核通过。两库迁移及有异常流水时拒绝降级已核验。",
+    "next_action": "按项目验收清单推进整体验收。先核对全量回归失败及任务、专注、跨设备同步、冲突处理，优先修复可复现的用户数据丢失。独立审计、正式 CI 和生产门禁继续单独核验。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6201,7 +6201,46 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "pr": 300
+      "pr": 300,
+      "delivery_head_sha": "b9ffbdd863204910b7e8380bb8ff549a293d3d45"
+    },
+    {
+      "id": "PAY-13",
+      "scope": "重复到账和关单后到账单列复核，保护原单权益、用券和退款",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/payment-exceptions-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "b9ffbdd863204910b7e8380bb8ff549a293d3d45",
+      "code_candidate_sha": "03cf097d26a9ebbe5642b6deac85cc73f6572aa4",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "PAY-12"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "draft_status": "draft_verified",
+      "base_branch": "integration/payment-sync-dec29",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "docs/payment-operation.md",
+        "server/alembic/versions/e75bac8149df_payment_exceptions.py",
+        "server/app/models/commerce.py",
+        "server/app/routers/commerce.py",
+        "server/app/services/commerce.py",
+        "server/app/services/commerce_checks.py",
+        "server/app/services/payment_adapters.py",
+        "server/app/tests/test_payment_exceptions.py",
+        "web/src/api/index.js",
+        "web/src/components/CommerceChecks.vue",
+        "web/tests/commerce-checks.test.js",
+        "docs/specification-baseline/evidence/20261229-payment-exceptions/",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "pr": 301
     }
   ],
   "required_workflows_by_pr": {

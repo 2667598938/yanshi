@@ -1988,7 +1988,44 @@
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "核对迟到的不同交易及关单后到账的异常处置，保留原单与账单证据。独立审计、完整 CI、严格依赖和发布门禁仍待通过。",
-      "pr": 300
+      "pr": 300,
+      "delivery_head_sha": "b9ffbdd863204910b7e8380bb8ff549a293d3d45"
+    },
+    {
+      "id": "H-PAY-13",
+      "task_id": "PAY-13",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "重复到账和关单后到账单列复核，保护原单权益、用券和退款",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/payment-exceptions-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "b9ffbdd863204910b7e8380bb8ff549a293d3d45",
+      "code_candidate_sha": "03cf097d26a9ebbe5642b6deac85cc73f6572aa4",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "docs/payment-operation.md",
+        "server/alembic/versions/e75bac8149df_payment_exceptions.py",
+        "server/app/models/commerce.py",
+        "server/app/routers/commerce.py",
+        "server/app/services/commerce.py",
+        "server/app/services/commerce_checks.py",
+        "server/app/services/payment_adapters.py",
+        "server/app/tests/test_payment_exceptions.py",
+        "web/src/api/index.js",
+        "web/src/components/CommerceChecks.vue",
+        "web/tests/commerce-checks.test.js",
+        "docs/specification-baseline/evidence/20261229-payment-exceptions/README.md",
+        "docs/specification-baseline/evidence/20261229-payment-exceptions/SHA256SUMS.txt",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "73bd42a68b79d926b456f07dca4d1519cdf20d5058cf969b663bdb51f2234861",
+      "local_status": "验签后按渠道交易号分流和留证，原订单、权益、用券与退款保持独立。分批覆盖 SQLite 96 项、PostgreSQL 24 项，前端 59 项和两种宽度的浏览器复核通过。两库迁移及有异常流水时拒绝降级已核验。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "按项目验收清单推进整体验收。先核对全量回归失败及任务、专注、跨设备同步、冲突处理，优先修复可复现的用户数据丢失。独立审计、正式 CI 和生产门禁继续单独核验。",
+      "pr": 301
     }
   ],
   "required_fields": [
