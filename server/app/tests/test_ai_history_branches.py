@@ -81,8 +81,7 @@ def test_branch_links_exact_prefix_and_deletion_removes_shared_context(client, h
 
 
 def test_wallet_branch_context_follows_source_deletion(client, history_owner):
-    from types import SimpleNamespace
-
+    from app.modules.ai.schemas.ai import AIPlatformChatInput
     from app.modules.ai.services.ai_wallet import _prepare_context
     from app.time import utcnow
 
@@ -100,7 +99,7 @@ def test_wallet_branch_context_follows_source_deletion(client, history_owner):
         with client.app.state.session_factory() as db:
             db.info["settings"] = client.app.state.settings
             uid = db.get(AIConversation, branch).user_id
-            body = SimpleNamespace(conversation_id=branch, content="分支追问")
+            body = AIPlatformChatInput(model_id="auto", conversation_id=branch, content="分支追问")
             _, rows, _ = _prepare_context(db, uid, body, utcnow())
             return [item["content"] for item in rows]
 

@@ -488,3 +488,59 @@ def test_unsent_retry_checks_both_grants_again(wallet, upstream, monkeypatch, re
     assert result["type"] == "error" and result["receipt"]["model_id"] == primary
     assert not result["receipt"]["fallback_used"] and not upstream[0] and len(lookups) == 1
     assert balance(wallet)["available"] == 2000 and balance(wallet)["reserved"] == 0
+
+
+@pytest.mark.parametrize("stage", ["before_connect", "dns", "backup_dns"])
+def test_cancel_native_before_http_releases_free_budget(wallet, upstream, monkeypatch, stage):
+    import socket
+
+    from app.modules.ai.services import ai_wallet_stream
+
+    *_, sessions = wallet
+    setup_routes(wallet, free=True, native=True)
+    abort = ai_wallet_stream.StreamAbort()
+    monkeypatch.setattr(ai_wallet_stream, "StreamAbort", lambda: abort)
+    lookups = []
+
+    def fail_dns(host):
+        lookups.append(host)
+        if stage == "dns" or len(lookups) == 2:
+            abort.cancel()
+        raise socket.gaierror
+
+    monkeypatch.setattr(ai_providers, "public_addresses", fail_dns)
+    if stage == "before_connect":
+        check = abort.check
+        calls = []
+
+        def interrupt_before_connect():
+            calls.append(1)
+            if len(calls) == 2:
+                abort.cancel()
+            check()
+
+        monkeypatch.setattr(abort, "check", interrupt_before_connect)
+    receipt = events(send(wallet, "abort-connect", model_id="auto"))[-1]["receipt"]
+    assert receipt["debited_units"] == 0 and not upstream[0]
+    assert len(lookups) == {"before_connect": 0, "dns": 1, "backup_dns": 2}[stage]
+    with sessions() as db:
+        hold = db.get(AIFreeReservation, receipt["run_id"])
+        assert hold.state == "released" and hold.actual_tokens == 0
+        assert db.get(AIWalletRun, receipt["run_id"]).dispatched_at is None
+
+
+def test_connection_deadline_is_provably_before_send(monkeypatch):
+    import socket
+    import ssl
+    from types import SimpleNamespace
+
+    ticks = iter([0, 2, 2])
+    conn = ai_providers.PinnedHTTPSConnection(
+        "vendor.invalid", timeout=1, context=ssl.create_default_context()
+    )
+    monkeypatch.setattr(ai_providers, "time", SimpleNamespace(monotonic=lambda: next(ticks)))
+    monkeypatch.setattr(
+        ai_providers, "public_addresses", lambda host: [(socket.AF_INET, ("192.0.2.1", 443))]
+    )
+    with pytest.raises(ai_providers.BeforeSendError, match="upstream_timeout"):
+        conn.connect()

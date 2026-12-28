@@ -29,7 +29,7 @@ sys.path.insert(0, str(root / 'server/app/tests'))
 
 import conftest
 import test_ai_platform_gateway as gateway
-from app.services.ai_litellm import adapters
+from app.modules.ai.services.ai_litellm import adapters
 
 # Uvicorn lifespan is disabled for the fixture. Match the wallet worker warmup.
 adapters()

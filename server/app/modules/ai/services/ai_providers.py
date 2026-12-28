@@ -165,7 +165,8 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
                 if sock is not None:
                     sock.close()
                 if time.monotonic() >= deadline:
-                    raise TimeoutError from None
+                    # Still inside connect(). No supplier HTTP bytes have been sent.
+                    raise BeforeSendError("upstream_timeout") from None
         raise BeforeSendError("connect_failed")
 
 
@@ -824,7 +825,10 @@ class Provider:
             endpoint, parse = "/messages", anthropic_text
         else:
             endpoint, parse = "/chat/completions", openai_text
-        abort.check()
+        try:
+            abort.check()
+        except ProviderError as exc:
+            raise BeforeSendError("upstream_interrupted") from exc
         url = urlsplit(normalize_base_url(self.base_url))
         client = PinnedHTTPSConnection(
             url.hostname,
@@ -856,6 +860,9 @@ class Provider:
                 ):
                     raise ProviderError("upstream_protocol_error")
                 return parse(frames(response, abort), self, model_id, on_delta)
+        except BeforeSendError:
+            # A competing cancellation must not hide proof of non-dispatch.
+            raise
         except ProviderError as error:
             self._failure_evidence(error, references)
             abort.check()

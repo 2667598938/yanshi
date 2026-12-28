@@ -81,10 +81,11 @@ def stream_run(sessions, run, provider, call, *, settings=None):
         try:
             try:
                 result = invoke(provider, model, messages, publish)
-            except BeforeSendError:
+            except BeforeSendError as exc:
                 # Never infer retry safety from status codes, a timeout, missing usage or empty output.
                 if (
-                    not settings
+                    str(exc) not in {"dns_failed", "connect_failed"}
+                    or not settings
                     or not run.policy.get("automatic")
                     or run.policy.get("route_reason")
                 ):
