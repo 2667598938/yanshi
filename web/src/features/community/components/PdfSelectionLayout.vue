@@ -23,6 +23,8 @@ const regions = computed(() => {
       }
       return { ...line, selected }
     })
+    // 行号始终按提取顺序。重叠的行框中，选中的行最后绘制。
+    lines.sort((a, b) => Number(a.selected) - Number(b.selected))
     return { page, lines, first, last, aspect: layout?.aspect }
   })
 })

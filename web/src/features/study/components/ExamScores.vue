@@ -1,11 +1,11 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { http } from '../../../platform/http/client'
 import { localAccountScope } from '../../../platform/db'
 import { askConfirm } from '../../../shared/composables/useConfirm'
 
 const props = defineProps({ row: { type: Object, required: true } })
-const emit = defineEmits(['exam-active'])
+const emit = defineEmits(['exam-active', 'busy'])
 const scope = localAccountScope()
 const paper = props.row
 const api = '/v3/strict-exams/' + encodeURIComponent(paper.attempt_id) + '/scores'
@@ -20,6 +20,7 @@ const history = ref(null),
   conflict = ref(false),
   expanded = ref(null),
   error = ref('')
+watch(busy, (value) => emit('busy', value), { flush: 'sync' })
 const headings = Array.from(paper.answer.matchAll(/^【第([1-9]\d{0,2})题】(?:\r?\n|$)/gm))
 const rows = ref(
   headings.map((heading, i) => {

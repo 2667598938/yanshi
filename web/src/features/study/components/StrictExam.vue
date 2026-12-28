@@ -2,7 +2,7 @@
   <section class="glass-card strict-exam" aria-label="严格纸笔模考">
     <div class="exam-row">
       <h2>严格纸笔模考</h2>
-      <button class="btn btn-outline" :disabled="!!busy" @click="query">
+      <button class="btn btn-outline" :disabled="scoresBusy || !!busy" @click="query">
         {{ ready ? '回查场次' : '开始或回查' }}
       </button>
     </div>
@@ -19,12 +19,14 @@
         <button
           v-if="editable && item.attempt === row?.attempt_id"
           class="btn btn-outline"
-          :disabled="!!busy || dirty || uncertain"
+          :disabled="scoresBusy || !!busy || dirty || uncertain"
           @click="adopt(item)"
         >
           采用本地稿
         </button>
-        <button class="btn-ghost" :disabled="!!busy" @click="remove(item)">清除本地稿</button>
+        <button class="btn-ghost" :disabled="scoresBusy || !!busy" @click="remove(item)">
+          清除本地稿
+        </button>
       </div>
     </details>
     <template v-if="ready">
@@ -67,19 +69,23 @@
         <div v-if="editable" class="exam-row">
           <button
             class="btn btn-outline"
-            :disabled="!!busy || uncertain || !dirty"
+            :disabled="scoresBusy || !!busy || uncertain || !dirty"
             @click="change('save')"
           >
             保存答题稿
           </button>
-          <button class="btn-primary" :disabled="!!busy || uncertain" @click="change('submit')">
+          <button
+            class="btn-primary"
+            :disabled="scoresBusy || !!busy || uncertain"
+            @click="change('submit')"
+          >
             提前交卷
           </button>
         </div>
         <button
           v-else-if="open && remaining > 0"
           class="btn btn-outline"
-          :disabled="!!busy || uncertain"
+          :disabled="scoresBusy || !!busy || uncertain"
           @click="change('takeover')"
         >
           接管答题
@@ -88,7 +94,7 @@
       <template v-if="!open">
         <button
           class="btn btn-outline"
-          :disabled="!!busy || uncertain"
+          :disabled="scoresBusy || !!busy || uncertain"
           @click="archive ? clearArchive() : review()"
         >
           {{ archive ? '收起封卷记录' : '回看封卷记录' }}
@@ -101,7 +107,7 @@
             <button
               v-for="entry in archive"
               :key="entry.attempt_id"
-              :disabled="!!busy"
+              :disabled="scoresBusy || !!busy"
               class="btn btn-outline"
               @click="review(entry.attempt_id)"
             >
@@ -113,7 +119,12 @@
           <article v-if="reviewed">
             <strong>{{ reviewed.subject }} · 第 {{ reviewed.revision }} 版 · 只读</strong>
             <pre>{{ reviewed.answer || '未提交文字' }}</pre>
-            <ExamScores :key="reviewed.attempt_id" :row="reviewed" @exam-active="hideSealed" />
+            <ExamScores
+              :key="reviewed.attempt_id"
+              :row="reviewed"
+              @busy="scoresBusy = $event"
+              @exam-active="hideSealed"
+            />
           </article>
         </section>
         <p class="hint">
@@ -122,7 +133,9 @@
         </p>
         <button
           class="btn-primary"
-          :disabled="!!busy || uncertain || !valid || !subject.trim() || candidates.length > 0"
+          :disabled="
+            scoresBusy || !!busy || uncertain || !valid || !subject.trim() || candidates.length > 0
+          "
           @click="start"
         >
           确认开始严格模考
@@ -176,9 +189,11 @@ let interval,
   local,
   live = true,
   writes = Promise.resolve()
+const scoresBusy = ref(false)
 const archive = ref(null),
   reviewed = ref(null)
 function clearArchive() {
+  scoresBusy.value = false
   archive.value = reviewed.value = null
 }
 function hideSealed() {
@@ -188,7 +203,7 @@ function hideSealed() {
 }
 async function review(id) {
   const captured = scope
-  if (!current(captured) || busy.value || open.value || uncertain.value) return
+  if (!current(captured) || busy.value || scoresBusy.value || open.value || uncertain.value) return
   busy.value = 'history'
   reviewed.value = null
   error.value = ''
@@ -337,7 +352,7 @@ function accept(value, newerInput) {
 
 async function request(kind, run) {
   const captured = scope
-  if (!current(captured) || busy.value) return
+  if (!current(captured) || busy.value || scoresBusy.value) return
   clearTimeout(idle)
   clearArchive()
   const sent = local

@@ -221,7 +221,7 @@ it('PDF 版面按码点高亮跨页选区所在行，跳过空页，换版和换
           aspect: 2,
           lines: [
             { start: 0, end: 2, box: [100, 100, 300, 200] },
-            { start: 3, end: 5, box: [300, 400, 900, 600] },
+            { start: 3, end: 5, box: [0, 0, 900, 600] },
           ],
         },
         3: { aspect: 0.5, lines: [{ start: 7, end: 9, box: [7000, 200, 8000, 900] }] },
@@ -241,14 +241,22 @@ it('PDF 版面按码点高亮跨页选区所在行，跳过空页，换版和换
   expect(layout.findAll('svg')).toHaveLength(2)
   expect(layout.findAll('rect.selected')).toHaveLength(2)
   expect(layout.get('rect.selected').attributes()).toMatchObject({
-    x: '300',
-    y: '400',
-    width: '600',
-    height: '200',
+    x: '0',
+    y: '0',
+    width: '900',
+    height: '600',
   })
   expect(layout.text()).toContain('第 1 页')
   expect(layout.text()).toContain('第 3 页')
   expect(layout.text()).not.toContain('第 2 页')
+  const reader = w.get('textarea')
+  reader.element.setSelectionRange(0, 2)
+  await reader.trigger('select')
+  expect(layout.findAll('rect').at(-1).classes()).toContain('selected')
+  reader.element.setSelectionRange(6, 9)
+  await reader.trigger('select')
+  expect(w.get('[aria-label="跳转 PDF 原页"]').element.value).toBe('3')
+  expect(layout.findAll('figure')).toHaveLength(1)
   await w.get('[aria-label="跳转 PDF 原页"]').setValue('2')
   expect(w.find('[aria-label="PDF 选区版面"]').exists()).toBe(false)
   await w.get('[aria-label="跳转 PDF 原页"]').setValue('3')

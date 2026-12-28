@@ -437,7 +437,10 @@ function select() {
   const quote = el.value.slice(el.selectionStart, el.selectionEnd)
   const start = Array.from(el.value.slice(0, el.selectionStart)).length
   if (page.value?.pdf && quote.trim()) {
-    pdfPage.value = page.value.pdf.pages.find((part) => part.end > start)?.page || ''
+    const end = start + Array.from(quote).length
+    pdfPage.value =
+      page.value.pdf.pages.find((part) => Math.max(part.start, start) < Math.min(part.end, end))
+        ?.page || ''
   }
   range.value = quote.trim() ? { start, end: start + Array.from(quote).length, quote } : null
 }

@@ -201,10 +201,13 @@ it('另一设备开考后，回查自评收到在考限制时立即收起旧封�
   await view.get('section[aria-label="封卷记录"] button').trigger('click')
   await flushPromises()
   expect(view.text()).toContain('旧稿')
-  http.get.mockRejectedValueOnce(
-    Object.assign(new Error('严格模考尚未交卷'), { code: 40948, status: 409 }),
-  )
+  let deny
+  http.get.mockReturnValueOnce(new Promise((_, reject) => (deny = reject)))
   await button('逐题自评').trigger('click')
+  await flushPromises()
+  expect(button('收起封卷记录').element.disabled).toBe(true)
+  expect(view.get('section[aria-label="封卷记录"] button').element.disabled).toBe(true)
+  deny(Object.assign(new Error('严格模考尚未交卷'), { code: 40948, status: 409 }))
   await flushPromises()
   expect(view.text()).not.toContain('旧稿')
   expect(view.find('textarea').exists()).toBe(false)
