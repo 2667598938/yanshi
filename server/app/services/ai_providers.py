@@ -573,7 +573,11 @@ class Provider:
         usage = self._usage(response)
         output_limit = payload.get("max_completion_tokens", payload.get("max_tokens"))
         if usage[1] is not None and usage[1] > output_limit:
+            # A contradictory total cannot hide a known probe overrun.
             outcome = "truncated"
+        elif not self._consistent_usage(response, usage):
+            error = ProviderError("upstream_protocol_error")
+            raise self._failure_evidence(error, references, response)
         elif outcome == "succeeded":
             # Legacy non-streaming endpoints may omit a stop field. An explicit
             # null, filter, abort or a tool handoff for a text prompt is not success.
@@ -592,30 +596,46 @@ class Provider:
                 raise self._failure_evidence(error, references, response)
             # Reasoning is already included in the total. Never add it a second
             # time or infer a total from the visible text or a partial breakdown.
-            if capability == "reasoning" and not self._valid_reasoning_usage(response, usage):
+            if capability == "reasoning" and not (usage[0] and usage[1]):
                 error = ProviderError("upstream_protocol_error")
                 raise self._failure_evidence(error, references, response)
         return outcome, usage, request_id, served_model
 
-    def _valid_reasoning_usage(self, response, usage):
+    def _consistent_usage(self, response, usage):
+        """Check explicit OpenAI totals without treating absent breakdowns as zero."""
+        raw = response.get("usage")
+        if self.anthropic or not isinstance(raw, dict):
+            return True
         inputs, outputs, details = usage
-        if not inputs or not outputs:
-            return False
-        if self.anthropic:
-            return True
-        if "total_tokens" in response["usage"]:
-            total = response["usage"]["total_tokens"]
-            if type(total) is not int or total != inputs + outputs:
+        if "total_tokens" in raw:
+            total = raw["total_tokens"]
+            if (
+                type(total) is not int
+                or inputs is None
+                or outputs is None
+                or total != inputs + outputs
+            ):
                 return False
-        breakdown = response["usage"].get("completion_tokens_details")
-        if breakdown is None:
-            return True
-        if not isinstance(breakdown, dict):
-            return False
-        if "reasoning_tokens" not in breakdown:
-            return True
-        count = details.get("reasoning_tokens")
-        return count is not None and count <= outputs
+        for section, field, parsed, maximum in (
+            ("prompt_tokens_details", "cached_tokens", "cached_input_tokens", inputs),
+            ("completion_tokens_details", "reasoning_tokens", "reasoning_tokens", outputs),
+        ):
+            breakdown = raw.get(section)
+            if breakdown is None:
+                continue
+            if not isinstance(breakdown, dict):
+                return False
+            if field in breakdown:
+                count = details.get(parsed)
+                if count is None or maximum is None or count > maximum:
+                    return False
+        return True
+
+    def _settlement_usage(self, response):
+        # Keep diagnostic parsing independent. A conflicting report must not
+        # debit credits or release any part of a dispatched free token hold.
+        usage = self._usage(response)
+        return usage if self._consistent_usage(response, usage) else (None, None, {})
 
     def _safe_request_id(self, value):
         return (
@@ -741,7 +761,7 @@ class Provider:
                 raise ProviderError("upstream_output_limit")
             if not isinstance(content, str) or not content.strip() or self.key in content:
                 raise ProviderError("upstream_protocol_error")
-            inputs, outputs, _ = self._usage(raw)
+            inputs, outputs, _ = self._settlement_usage(raw)
             return content, inputs, outputs, finish_reason in {"length", "max_tokens"}, served_model
         except ProviderError as exc:
             self._failure_evidence(exc, references, raw)

@@ -246,6 +246,7 @@ def upstream(tmp_path, monkeypatch):
                             "usage": {
                                 "prompt_tokens": 10,
                                 "completion_tokens": controls.get("completion_tokens", 3),
+                                **controls.get("usage_fields", {}),
                             },
                         }
                     )
@@ -336,6 +337,7 @@ def upstream(tmp_path, monkeypatch):
                         "completion_tokens": controls.get("completion_tokens", 3),
                         "prompt_tokens_details": {"cached_tokens": 2},
                         "completion_tokens_details": {"reasoning_tokens": 1},
+                        **controls.get("usage_fields", {}),
                     }
                 )
                 self.reply(

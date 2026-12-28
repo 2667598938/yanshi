@@ -171,7 +171,7 @@ def openai_text(events, provider, model, on_delta):
             usage = _dict(reported_usage)
     if not ended or reason is None:
         raise ProviderError("upstream_incomplete")
-    inputs, outputs, details = provider._usage({"usage": usage})
+    inputs, outputs, details = provider._settlement_usage({"usage": usage})
     return content.finish(reason), inputs, outputs, reason == "length", served, details
 
 
