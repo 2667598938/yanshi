@@ -40,6 +40,8 @@
 
 ## 4. 赠送与收入边界
 
+人工购买的新额度包无固定到期日。同款商品由管理员赠送时按赠送天数生效，操作前请核对选项里的有效期。旧订单沿用创建时的期限。详见[额度包的购买与赠送](commerce-support-operation.md#额度包的购买与赠送)。
+
 - 管理员可赠送会员/Token：`POST /api/v1/admin/commerce/manual-orders/gift`。
 - 赠送订单 `source=gift`、`amount_cents=0`、直接 `fulfilled`；只写会员/Token 权益流水，不写现金流水，不计营业收入。
 - 人工订单实收只在管理员确认并履约后写入 `commerce_manual_ledger` 的 `cash` 账户；退款写反向 `debit`。
