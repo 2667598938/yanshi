@@ -102,17 +102,29 @@ function chooseLoginMethod(label) {
   if (provider) return thirdParty(provider.id)
 }
 
-async function finishOAuth(ticket) {
+const linkTicket = ref('')
+const linkPassword = ref('')
+function cancelLink() {
+  linkTicket.value = ''
+  linkPassword.value = ''
+}
+async function finishOAuth(ticket, password) {
+  if (loading.value) return
   if (passwordOnly.value) {
     error.value = '内测期间仅支持账号密码登录'
     return
   }
   try {
-    await auth.exchangeOAuth(ticket)
+    loading.value = true
+    if (password) await auth.exchangeOAuth(ticket, password)
+    else await auth.exchangeOAuth(ticket)
     await initSyncForUser()
     router.replace(redirectTarget.value)
   } catch (e) {
-    error.value = e.message
+    error.value = e.message + '。请重新授权或改用邮箱登录。'
+  } finally {
+    cancelLink()
+    loading.value = false
   }
 }
 
@@ -414,10 +426,17 @@ async function loadPublicConfig() {
   }
 }
 onMounted(async () => {
-  await loadPublicConfig()
-  if (route.query.oauth_ticket) {
-    await finishOAuth(String(route.query.oauth_ticket))
+  const callback = /^#(oauth_ticket|oauth_link|oauth_error)=([a-zA-Z0-9_-]+)$/.exec(route.hash || '')
+  if (callback || route.query.oauth_ticket) {
+    const query = { ...route.query }
+    delete query.oauth_ticket
+    await router.replace({path:'/login', query, hash:''})
   }
+  await loadPublicConfig()
+  if (!alive || passwordOnly.value || !callback) return
+  if (callback[1] === 'oauth_error') error.value = '未完成第三方授权，请重试或改用邮箱登录。'
+  else if (callback[1] === 'oauth_link') linkTicket.value = callback[2]
+  else await finishOAuth(callback[2])
 })
 function useCodeLogin() {
   loginMode.value = 'code'
@@ -449,6 +468,15 @@ function usePasswordLogin() {
               <p>{{ description }}</p>
             </header>
             <p v-if="configLoading" class="admission-note" role="status">正在确认登录方式…</p>
+            <form v-if="linkTicket" class="form" @submit.prevent="finishOAuth(linkTicket,linkPassword)">
+              <p role="status">GitHub 验证邮箱与已有研时账号一致。请在两分钟内输入该研时账号的密码，确认后才能用此 GitHub 账号登录。</p>
+              <label for="link-password" class="field"><span>研时账号密码</span>
+                <input id="link-password" v-model="linkPassword" type="password" autocomplete="current-password" maxlength="72" required :disabled="loading" />
+              </label>
+              <button type="submit" class="primary-btn" :disabled="loading || !linkPassword">确认绑定 GitHub 并登录</button>
+              <button type="button" class="text-button" :disabled="loading" @click="cancelLink">取消绑定，返回登录</button>
+            </form>
+            <template v-else>
             <div v-if="registrationOpen === true" class="tabs" aria-label="账号入口">
               <button
                 type="button"
@@ -734,7 +762,8 @@ function usePasswordLogin() {
               </div>
             </form>
 
-            <router-link :to="GUEST_TASK_PATH" class="btn btn-outline btn-block mt12"
+            </template>
+            <router-link v-if="!linkTicket" :to="GUEST_TASK_PATH" class="btn btn-outline btn-block mt12"
               >体验本机任务</router-link
             >
 
@@ -760,7 +789,7 @@ function usePasswordLogin() {
               </button>
             </div>
 
-            <div v-if="availableProviders.length && mode !== 'forgot'" class="third-party">
+            <div v-if="!linkTicket && availableProviders.length && mode !== 'forgot'" class="third-party">
               <div class="tp-divider"><span>快捷登录通道</span></div>
               <div class="tp-buttons">
                 <button

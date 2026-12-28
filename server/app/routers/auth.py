@@ -274,11 +274,9 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
 # ----------------------------- 登录 -----------------------------
 
 
-@router.post("/auth/login")
-def login(body: LoginInput, request: Request, response: Response, db=Depends(get_db)):
+def verify_login_password(db, request, email, password):
+    """验证现有账号，复用登录限流和失败审计，不在此签发会话。"""
     store = request.app.state.transient
-    now = clock(request)
-    email = body.email
     user = db.scalar(select(User).where(User.email == email, User.status != "deleted"))
     akey, ipkey = "login-account:" + digest(email), "login-ip:" + request.client.host
     ua = request.headers.get("user-agent", "")
@@ -298,7 +296,7 @@ def login(body: LoginInput, request: Request, response: Response, db=Depends(get
         db.commit()
         raise ApiError(403, 40302, "尝试次数过多，请 15 分钟后再试")
 
-    if not user or not verify_password(body.password, user.password_hash):
+    if not user or not verify_password(password, user.password_hash):
         ac = store.count(akey, 900)
         if ac >= 5:
             store.set("locked:" + akey, "1", 900)
@@ -329,6 +327,15 @@ def login(body: LoginInput, request: Request, response: Response, db=Depends(get
 
     store.consume(akey)
     store.consume(ipkey)
+    return user
+
+
+@router.post("/auth/login")
+def login(body: LoginInput, request: Request, response: Response, db=Depends(get_db)):
+    user = verify_login_password(db, request, body.email, body.password)
+    now = clock(request)
+    email = user.email
+    ua = request.headers.get("user-agent", "")
     user.last_login_at = now
     db.add(
         LoginLog(

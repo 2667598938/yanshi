@@ -127,6 +127,8 @@ class PhoneVerifyInput(Strict):
 
 
 class OAuthTicketInput(Strict):
+    confirm_link: bool = Field(default=False, strict=True)
+    password: str | None = Field(default=None, min_length=1, max_length=72)
     ticket: str = Field(min_length=8, max_length=128)
 
 

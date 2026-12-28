@@ -28,8 +28,14 @@ export const authApi = {
       auth: false,
       query: { accepted_terms: accepted },
     }),
-  oauthExchange: (ticket) =>
-    sessionCookieRequest(() => http.post('/auth/oauth/exchange', { ticket }, { auth: false })),
+  oauthExchange: (ticket, password) =>
+    sessionCookieRequest(() =>
+      http.post(
+        '/auth/oauth/exchange',
+        password ? { ticket, password, confirm_link: true } : { ticket },
+        { auth: false },
+      ),
+    ),
   phoneSendCode: (phone) => http.post('/auth/phone/send-code', { phone }, { auth: false }),
   phoneVerify: (phone, code, accepted = false) =>
     sessionCookieRequest(() =>

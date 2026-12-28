@@ -85,7 +85,7 @@ def test_room_capacity_types_and_private_listing(client):
     assert av.json()["data"]["capacity"] == 6 and av.json()["data"]["media_mode"] == "mesh"
 
 
-def test_github_verified_email_links_existing_account_and_rejects_replay(client, monkeypatch):
+def test_github_verified_email_requires_explicit_link_and_rejects_replay(client, monkeypatch):
     settings = client.app.state.settings
     settings.github_client_id = "test-client"
     settings.github_client_secret = "test-secret"
@@ -103,13 +103,10 @@ def test_github_verified_email_links_existing_account_and_rejects_replay(client,
         "/api/v1/auth/oauth/github/callback",
         params={"state": data["state"], "code": "test-code", "format": "json"},
     )
-    assert response.status_code == 200, response.text
-    assert response.json()["data"]["user"]["email"] == "admin@test.com"
+    assert response.status_code == 409
     with client.app.state.session_factory() as db:
         assert db.scalar(select(func.count()).select_from(User)) == 1
-        assert (
-            db.scalar(select(UserAuth).where(UserAuth.provider == "github")).provider_uid == "12345"
-        )
+        assert not db.scalar(select(UserAuth).where(UserAuth.provider == "github"))
     assert (
         client.get(
             "/api/v1/auth/oauth/github/callback",
