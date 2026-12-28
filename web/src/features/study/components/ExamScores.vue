@@ -5,6 +5,7 @@ import { localAccountScope } from '../../../platform/db'
 import { askConfirm } from '../../../shared/composables/useConfirm'
 
 const props = defineProps({ row: { type: Object, required: true } })
+const emit = defineEmits(['exam-active'])
 const scope = localAccountScope()
 const paper = props.row
 const api = '/v3/strict-exams/' + encodeURIComponent(paper.attempt_id) + '/scores'
@@ -33,6 +34,7 @@ const rows = ref(
       key: '',
       earned: '',
       possible: '',
+      basis: '',
     }
   }),
 )
@@ -53,7 +55,26 @@ function score(row) {
   if (!row.answer || !key) return null
   return key === row.answer ? units(row.possible) : 0
 }
+function validBasis(value) {
+  return (
+    typeof value === 'string' &&
+    !!value.trim() &&
+    [...value].length <= 240 &&
+    !/[\p{Cc}\u2028\u2029\ufeff]/u.test(value)
+  )
+}
+const basisError = computed(() => {
+  let length = 0
+  for (const row of rows.value) {
+    const value = row.basis.trim()
+    if (!value) continue
+    if (!validBasis(value)) return '第 ' + row.number + ' 题的判分依据须为 240 字以内的单行文本。'
+    length += [...value].length
+  }
+  return length > 10000 ? '每版判分依据合计不能超过 10000 字。' : ''
+})
 const proposal = computed(() => {
+  if (basisError.value) return null
   const items = []
   let earned = 0,
     possible = 0
@@ -62,6 +83,7 @@ const proposal = computed(() => {
       max = units(r.possible)
     if (!max || points === null || points > max || (r.blank && points)) return null
     const mark = { number: r.number, earned: points, possible: max }
+    if (r.basis.trim()) mark.basis = r.basis.trim()
     if (r.rule === 'single_exact_v1') Object.assign(mark, { rule: r.rule, key: singleKey(r) })
     items.push(mark)
     earned += points
@@ -75,6 +97,7 @@ function fill(receipt) {
     const item = receipt.items[index]
     r.rule = item.rule || 'manual_v1'
     r.key = item.key || ''
+    r.basis = item.basis || ''
     r.earned = item.rule ? '' : String(item.earned / 100)
     r.possible = String(item.possible / 100)
   }
@@ -103,6 +126,7 @@ function matches(record) {
     return false
   let earned = 0,
     possible = 0,
+    basisLength = 0,
     mixed = false
   for (const [i, item] of record.items.entries()) {
     const row = rows.value[i]
@@ -116,6 +140,10 @@ function matches(record) {
       (row.blank && item.earned)
     )
       return false
+    if (item.basis !== undefined) {
+      if (!validBasis(item.basis)) return false
+      basisLength += [...item.basis].length
+    }
     if (item.rule === undefined) {
       if (item.key !== undefined || item.answer !== undefined) return false
     } else {
@@ -135,6 +163,7 @@ function matches(record) {
   }
   return (
     record.rule === (mixed ? 'mixed_v1' : 'manual_v1') &&
+    basisLength <= 10000 &&
     possible <= 100000 &&
     possible === record.possible &&
     earned === record.earned
@@ -151,6 +180,7 @@ function matchesPending(record) {
         item.number === expected.number &&
         item.rule === expected.rule &&
         item.key === expected.key &&
+        item.basis === expected.basis &&
         item.possible === expected.possible &&
         item.earned === expected.earned
       )
@@ -189,7 +219,9 @@ async function load(older = false) {
     } else if (pending.value) error.value = '尚未查到这次确认。可安全重试同一次确认。'
     history.value = data
   } catch (e) {
-    if (current()) error.value = e.message || '未能读取自评，请回查。'
+    if (!current()) return
+    if (e.code === 40948) return emit('exam-active')
+    error.value = e.message || '未能读取自评，请回查。'
   } finally {
     busy.value = false
   }
@@ -207,6 +239,7 @@ async function save() {
           (summary.rule === 'mixed_v1'
             ? '请确认单选题的题型、本人提供的答案键和全对计分规则。'
             : '') +
+            (summary.items.some((item) => item.basis) ? '所填判分依据将随本版保留。' : '') +
             '确认将分项小计 ' +
             summary.earned / 100 +
             ' / ' +
@@ -236,6 +269,7 @@ async function save() {
     pending.value = null
   } catch (e) {
     if (current()) {
+      if (e.code === 40948) return emit('exam-active')
       error.value = (e.message || '自评未确认') + '，请回查自评。'
       if (e.status === 400) pending.value = null
     }
@@ -275,6 +309,7 @@ async function save() {
                 · 单选全对计分 v1 · 作答 {{ item.answer }} · 本人提供的答案键 {{ item.key }}
               </span>
               <span v-else> · 手动自评</span>
+              <span v-if="item.basis" class="original">本人填写的判分依据 · {{ item.basis }}</span>
               <span class="original"
                 >封卷原文 · {{ rows[i].blank ? '空白' : rows[i].original }}</span
               >
@@ -293,7 +328,7 @@ async function save() {
         <div v-if="conflict" role="alert">
           <p>
             已查到新版自评，当前填写尚未更新。请核对第
-            {{ history[0].version }} 版的评分方式、答案键和分数。载入将替换当前填写。
+            {{ history[0].version }} 版的评分方式、判分依据、答案键和分数。载入将替换当前填写。
           </p>
           <button class="btn btn-outline" :disabled="busy" @click="loadLatest">载入最新自评</button>
           <button class="btn btn-outline" :disabled="busy" @click="conflict = false">
@@ -343,10 +378,20 @@ async function save() {
               >
             </p>
           </template>
+          <label class="rule"
+            >判分依据或来源（选填，最多 240 字）
+            <input
+              v-model="item.basis"
+              autocomplete="off"
+              placeholder="例如，参考书第 32 页，遗漏最后一步"
+              :aria-label="'第 ' + item.number + ' 题判分依据'"
+            />
+          </label>
         </fieldset>
         <p v-if="proposal" role="status">
           分项小计 {{ proposal.earned / 100 }} / {{ proposal.possible / 100 }}
         </p>
+        <p v-else-if="basisError" role="alert">{{ basisError }}</p>
         <p v-else>请核对满分、自评分和所选单选题的答案键。自评分不能超过满分。</p>
         <button class="btn-primary" :disabled="busy || conflict || !proposal" @click="save">
           {{ pending ? '重试同一次确认' : '确认保存自评' }}

@@ -31,7 +31,9 @@
       <template v-if="row">
         <strong>{{ row.year }} 年 · {{ row.subject }} · 第 {{ row.revision }} 版</strong>
         <div v-if="open" class="clock" role="timer">剩余 {{ clock }}</div>
-        <p v-else role="status">{{ row.state === 'expired' ? '到时已封卷' : '已交卷' }} · 未自动评分</p>
+        <p v-else role="status">
+          {{ row.state === 'expired' ? '到时已封卷' : '已交卷' }} · 未自动评分
+        </p>
         <p v-if="open && !row.writable">本设备只读。接管后原设备将不能提交。</p>
         <ExamQuestions
           :key="row.attempt_id"
@@ -111,7 +113,7 @@
           <article v-if="reviewed">
             <strong>{{ reviewed.subject }} · 第 {{ reviewed.revision }} 版 · 只读</strong>
             <pre>{{ reviewed.answer || '未提交文字' }}</pre>
-            <ExamScores :key="reviewed.attempt_id" :row="reviewed" />
+            <ExamScores :key="reviewed.attempt_id" :row="reviewed" @exam-active="hideSealed" />
           </article>
         </section>
         <p class="hint">
@@ -179,6 +181,11 @@ const archive = ref(null),
 function clearArchive() {
   archive.value = reviewed.value = null
 }
+function hideSealed() {
+  // 在另一设备开考后，旧场次的答题稿和已展开的依据都要一并收起。
+  reset()
+  error.value = '本账号有在考场次，已收起旧卷。请回查当前场次。'
+}
 async function review(id) {
   const captured = scope
   if (!current(captured) || busy.value || open.value || uncertain.value) return
@@ -192,6 +199,7 @@ async function review(id) {
     else archive.value = result
   } catch (e) {
     if (current(captured)) {
+      if (e.code === 40948) return hideSealed()
       clearArchive()
       error.value = e.message || '无法读取封卷记录，请先回查场次。'
     }

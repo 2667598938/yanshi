@@ -183,3 +183,31 @@ it('封卷按原稿标出空白和重复题号，普通行内文字不作题号'
   expect(view.findAll('.answer-jump')).toHaveLength(2)
   expect(view.get('textarea').element.readOnly).toBe(true)
 })
+
+it('另一设备开考后，回查自评收到在考限制时立即收起旧封卷及答题稿', async () => {
+  const sealed = {
+    ...current,
+    state: 'submitted',
+    sealed_at: 10,
+    writable: false,
+    answer: '【第1题】\n旧稿',
+  }
+  http.get.mockResolvedValueOnce(sealed)
+  await show()
+  http.get.mockResolvedValueOnce([sealed])
+  await button('回看封卷记录').trigger('click')
+  await flushPromises()
+  http.get.mockResolvedValueOnce(sealed)
+  await view.get('section[aria-label="封卷记录"] button').trigger('click')
+  await flushPromises()
+  expect(view.text()).toContain('旧稿')
+  http.get.mockRejectedValueOnce(
+    Object.assign(new Error('严格模考尚未交卷'), { code: 40948, status: 409 }),
+  )
+  await button('逐题自评').trigger('click')
+  await flushPromises()
+  expect(view.text()).not.toContain('旧稿')
+  expect(view.find('textarea').exists()).toBe(false)
+  expect(view.get('[role="alert"]').text()).toContain('在考')
+  expect(button('开始或回查')).toBeDefined()
+})

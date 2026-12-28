@@ -168,3 +168,78 @@ def test_score_history_pages_stay_bound_to_sealed_exam(client):
     assert client.get("/api/v1/v3/paper-scores", headers=me).json()["data"] == []
     assert client.post(API, headers=me, json=START | {"attempt_id": uuid4().hex}).is_success
     assert client.get(SCORES, headers=me, params=cursor).status_code == 409
+
+
+def test_personal_scoring_basis_retains_versions_and_legacy_retry(client):
+    import json
+
+    from app.infra.services.transient import digest
+    from app.models.session import StrictExamScore
+
+    me, other, _ = pair(client)
+    assert client.post(API, headers=me, json=START).is_success
+    text = TEXT.replace("解答甲", "B")
+    sealed = client.post(PATH, headers=me, json=CMD | {"action": "submit", "answer": text})
+    body = marks(sealed.json()["data"])
+    choice, manual = body["items"]
+    choice.update(rule="single_exact_v1", key="B", earned=300)
+    body.update(rule="mixed_v1")
+    # 首版沿用旧端字段及旧顺序，防止升级后对未填依据的重试误报命令冲突。
+    legacy = client.post(SCORES, headers=me, json=body).json()["data"]
+    ordered = {
+        k: body[k]
+        for k in (
+            "command_id",
+            "revision",
+            "sealed_at",
+            "previous_version",
+            "rule",
+            "confirmed",
+            "items",
+        )
+    }
+    original = json.dumps(ordered, separators=(",", ":"))
+    with client.app.state.session_factory() as db:
+        saved = db.query(StrictExamScore).filter_by(command_id=body["command_id"]).one()
+        assert saved.signature == digest(START["attempt_id"] + ":" + original)
+    assert "basis" not in legacy["items"][0] and "basis" not in legacy["items"][1]
+
+    second = body | {"previous_version": 1, "command_id": uuid4().hex}
+    items = [choice | {"basis": "复习册第 42 页"}, manual | {"basis": "缺少公式推导，暂记零分"}]
+    second["items"] = items
+    for invalid in (False, "   ", "第一行\n第二行", "甲" * 241, "甲\x00乙", "甲\u2028乙", "\ufeff"):
+        bad = [items[0], manual | {"basis": invalid}]
+        assert client.post(SCORES, headers=me, json=second | {"items": bad}).status_code == 400
+    response = client.post(SCORES, headers=me, json=second)
+    assert response.is_success and response.headers["cache-control"] == "no-store"
+    receipt = response.json()["data"]
+    assert receipt["source"] == "self" and receipt["earned"] == legacy["earned"]
+    assert receipt["items"] == [items[0] | {"answer": "B"}, items[1]]
+    assert client.post(SCORES, headers=me, json=second).json()["data"] == receipt
+    changed = second | {"items": [items[0] | {"basis": "订正后第 43 页"}, manual]}
+    assert client.post(SCORES, headers=me, json=changed).status_code == 409
+    changed.update(previous_version=2, command_id=uuid4().hex)
+    latest = client.post(SCORES, headers=me, json=changed).json()["data"]
+    assert latest["items"][0]["basis"] == "订正后第 43 页"
+    assert "basis" not in latest["items"][1]
+    assert client.post(SCORES, headers=me, json=body).json()["data"] == legacy
+    assert client.get(SCORES, headers=me).json()["data"] == [latest, receipt, legacy]
+    assert client.get(SCORES, headers=other).status_code == 404
+    assert client.get(API + "/latest", headers=me).json()["data"]["answer"] == text
+    assert client.get("/api/v1/v3/paper-scores", headers=me).json()["data"] == []
+
+
+def test_personal_scoring_basis_size_per_version(client):
+    me, _, _ = pair(client)
+    assert client.post(API, headers=me, json=START).is_success
+    text = "".join(f"【第{i}题】\n答\n" for i in range(1, 43))
+    sealed = client.post(PATH, headers=me, json=CMD | {"action": "submit", "answer": text})
+    body = marks(sealed.json()["data"])
+    body["items"] = [
+        dict(number=i, earned=100, possible=100, basis="据" * 240) for i in range(1, 43)
+    ]
+    body["items"][-1]["basis"] = "据" * 161
+    assert client.post(SCORES, headers=me, json=body).status_code == 400
+    assert client.get(SCORES, headers=me).json()["data"] == []
+    body["items"][-1]["basis"] = "据" * 160
+    assert client.post(SCORES, headers=me, json=body).json()["data"]["items"] == body["items"]

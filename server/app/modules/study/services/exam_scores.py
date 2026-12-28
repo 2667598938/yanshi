@@ -4,7 +4,7 @@ import json
 import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
 
 from app.errors import ApiError
@@ -21,6 +21,16 @@ class Mark(BaseModel):
     number: int = Field(ge=1, le=999)
     earned: int = Field(ge=0, le=100000)
     possible: int = Field(ge=1, le=100000)
+    basis: str | None = Field(default=None, min_length=1, max_length=240)
+
+    @field_validator("basis")
+    @classmethod
+    def personal_basis(cls, value):
+        if value is not None and (
+            not value.strip() or re.search(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\ufeff]", value)
+        ):
+            raise ValueError("请填写单行判分依据或留空")
+        return value
 
 
 class SingleChoice(Mark):
@@ -65,6 +75,8 @@ def history(db, uid, key, before_version=None):
 
 def _score(answer, body):
     items = body.items
+    if sum(len(item.basis or "") for item in items) > 10000:
+        raise ApiError(400, 40004, "每版判分依据合计不能超过 10000 字")
     mixed = any(isinstance(item, SingleChoice) for item in items)
     if mixed != (body.rule == "mixed_v1"):
         raise ApiError(400, 40004, "请核对分项评分规则")
@@ -76,7 +88,7 @@ def _score(answer, body):
     for i, item in enumerate(items):
         stop = labels[i + 1].start() if i + 1 < len(labels) else len(answer)
         text = answer[labels[i].end() : stop].strip()
-        mark = item.model_dump()
+        mark = item.model_dump(exclude_none=True)
         if isinstance(item, SingleChoice):
             # 本人显式选用单选全对计分。仅按原卷的独立字母判定，绝不猜测多选或推导过程。
             if not re.fullmatch("[A-Za-z]", text):
@@ -100,7 +112,8 @@ def confirm(db, uid, key, body):
         raise ApiError(400, 40004, "请确认本人的非官方自评")
     if row.revision != body.revision or exam.ms(row.sealed_at) != body.sealed_at:
         raise ApiError(409, 40902, "封卷已变化，请重新核对")
-    signature = digest(key + ":" + body.model_dump_json())
+    # 未填写个人依据时，保持旧版操作的序列化结果，允许升级后按原命令重试。
+    signature = digest(key + ":" + body.model_dump_json(exclude_none=True))
     saved = db.scalar(
         select(StrictExamScore).where(
             StrictExamScore.user_id == uid, StrictExamScore.command_id == body.command_id

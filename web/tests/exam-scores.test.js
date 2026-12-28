@@ -235,3 +235,67 @@ it('回查到丢失的确认回执及更新版本，须再次核对后才能沿�
   expect(next.previous_version).toBe(3)
   expect(next.items).toEqual(pending.items)
 })
+
+it('个人判分依据随版本回查，旧版不补造依据，异端只改依据也要核对', async () => {
+  const second = receipt(2)
+  second.items[0].basis = '答案册第 8 页'
+  second.items[1].basis = '<b>步骤正确</b>，结果有误'
+  http.get.mockResolvedValueOnce([second, receipt(1)])
+  await open(mixedAnswer)
+  const [choice, manual] = view.findAll('[aria-label$="判分依据"]')
+  expect(choice.element.value).toBe(second.items[0].basis)
+  expect(manual.element.value).toBe(second.items[1].basis)
+  const [newer, older] = view.findAll('details')
+  await newer.get('summary').trigger('click')
+  expect(newer.text()).toContain('本人填写的判分依据')
+  expect(newer.text()).toContain(second.items[1].basis)
+  expect(newer.find('b').exists()).toBe(false)
+  await older.get('summary').trigger('click')
+  expect(older.text()).not.toContain('步骤正确')
+  await manual.setValue('我的订正')
+  const third = receipt(3)
+  third.items[0].basis = '复核第 9 页'
+  http.get.mockResolvedValueOnce([third, second, receipt(1)])
+  await button('回查自评').trigger('click')
+  await flushPromises()
+  expect(button('确认保存自评').element.disabled).toBe(true)
+  expect(manual.element.value).toBe('我的订正')
+  await button('载入最新自评').trigger('click')
+  expect(choice.element.value).toBe('复核第 9 页')
+  expect(manual.element.value).toBe('')
+  await manual.setValue('甲'.repeat(241))
+  expect(button('确认保存自评').element.disabled).toBe(true)
+  await manual.setValue('缺少依据')
+  await choice.setValue('   ')
+  await button('确认保存自评').trigger('click')
+  await flushPromises()
+  const items = http.post.mock.calls[0][1].items
+  expect(items[0]).not.toHaveProperty('basis')
+  expect(items[1].basis).toBe('缺少依据')
+})
+
+it('回执省略了本人所填的依据，即使题号和分数一致也要保留原请求', async () => {
+  http.get.mockResolvedValueOnce([receipt(1)])
+  await open(mixedAnswer)
+  await view.get('[aria-label$="判分依据"]').setValue('按第 3 页核对')
+  http.post.mockImplementationOnce(async (_, body) => ({
+    ...receipt(2),
+    command_id: body.command_id,
+  }))
+  await button('确认保存自评').trigger('click')
+  await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('未核实')
+  await button('重试同一次确认').trigger('click')
+  await flushPromises()
+  expect(http.post.mock.calls[1]).toEqual(http.post.mock.calls[0])
+})
+
+it('拒绝把异常个人判分依据载入可确认的自评', async () => {
+  const malformed = receipt(1)
+  malformed.items[1].basis = '误用\u2028多行'
+  http.get.mockResolvedValueOnce([malformed])
+  await open(mixedAnswer)
+  expect(view.get('[role="alert"]').text()).toContain('不一致')
+  expect(view.find('input').exists()).toBe(false)
+  expect(http.post).not.toHaveBeenCalled()
+})
