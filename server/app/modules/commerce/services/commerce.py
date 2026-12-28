@@ -788,7 +788,23 @@ def _refund_quote(db, order, refunds, payments):
     return {"state": "available", "amount_cents": order.amount_cents - settled}
 
 
-def request_refund(db, user, order_no, reason, amount_cents=None):
+def _check_partial_units(order, amount, refundable, units, prior):
+    snapshot = order.product_snapshot or {}
+    total = snapshot.get("token_units")
+    if (
+        order.fulfillment_status != "done"
+        or snapshot.get("kind") != "token"
+        or type(total) is not int
+        or amount >= order.amount_cents
+        or any(type(n) is not int or n <= 0 for n in prior)
+    ):
+        raise ApiError(409, 40901, "无法确认本单剩余权益，请人工核对")
+    remaining = total - sum(prior)
+    if not 0 < units <= remaining or (amount == refundable) != (units == remaining):
+        raise ApiError(409, 40901, "请核对剩余金额和冲正额度，尾款须与剩余额度一起结清")
+
+
+def request_refund(db, user, order_no, reason, amount_cents=None, benefit_units=None):
     order = _get_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
@@ -812,7 +828,13 @@ def request_refund(db, user, order_no, reason, amount_cents=None):
     amount = refundable if amount_cents is None else amount_cents
     if amount <= 0 or amount > refundable:
         raise ApiError(400, 40001, "退款金额超出可退范围")
+    if benefit_units is not None:
+        if not any(p.status == "paid" and p.provider == "sandbox" for p in payments):
+            raise ApiError(409, 40901, "仅支持沙箱原单部分额度冲正")
+        prior = [r.benefit_units for r, _ in refunds if r.status == "success"]
+        _check_partial_units(order, amount, refundable, benefit_units, prior)
     row = CommerceRefund(
+        benefit_units=benefit_units,
         refund_no=_refund_no(),
         order_id=order.id,
         user_id=user.id,
@@ -835,7 +857,7 @@ def request_refund(db, user, order_no, reason, amount_cents=None):
     return row
 
 
-def _reverse_fulfillment(db, order, refund):
+def _reverse_fulfillment(db, order, refund, *, prior=()):
     snapshot = order.product_snapshot or {}
     user = db.scalar(
         select(User)
@@ -859,7 +881,9 @@ def _reverse_fulfillment(db, order, refund):
         )
     elif snapshot.get("kind") == "token":
         units = int(snapshot.get("token_units") or 0)
-        bucket = credits.refundable(db, order, "commerce", units, refund=refund)
+        bucket = credits.refundable(db, order, "commerce", units, refund=refund, prior=prior)
+        if refund.amount_cents < order.amount_cents:
+            units = refund.benefit_units
         bucket.available -= units
         db.add(
             AIWalletEvent(
@@ -906,6 +930,97 @@ def _locked_refund(db, refund_no):
     if result is None:
         raise ApiError(404, 40401, "退款单不存在")
     return result
+
+
+def _sandbox_reversal(db, order, refund):
+    """Only a fully evidenced sandbox history can authorize another token debit."""
+    error = ApiError(409, 40901, "部分冲正与原交易、退款凭据或权益流水不符")
+    if (
+        refund.status != "requested"
+        or refund.held_units
+        or refund.provider_refund_no
+        or refund.user_id != order.user_id
+        or not refund.refund_no.startswith("RFV")
+        or order.fulfillment_status != "done"
+        or order.product_snapshot.get("kind") != "token"
+    ):
+        raise error
+    others = db.execute(
+        select(CommerceRefund, _has_difference())
+        .where(CommerceRefund.order_id == order.id, CommerceRefund.id != refund.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    payments = db.scalars(
+        select(CommercePayment)
+        .where(CommercePayment.order_id == order.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    quote = _refund_quote(db, order, others, payments)
+    if quote["state"] != "available" or not 0 < refund.amount_cents <= quote["amount_cents"]:
+        raise error
+    payment = next(p for p in payments if p.status == "paid")
+    if payment.provider != "sandbox" or any(diff or r.held_units for r, diff in others):
+        raise error
+    prior = [r for r, _ in others if r.status == "success"]
+    if any(r.provider_refund_no != "SBXRF" + r.refund_no for r in prior):
+        raise error
+    rows = [*prior, refund]
+    if any(
+        not r.refund_no.startswith("RFV") or not r.benefit_units or r.benefit_units < 0
+        for r in rows
+    ):
+        raise error
+    expected = {r.refund_no: _original_trade(order, r, payment) for r in rows}
+    events = db.scalars(
+        select(CommercePaymentEvent)
+        .where(
+            CommercePaymentEvent.event_id.in_(expected),
+            CommercePaymentEvent.provider.in_((_REQUEST, _SUBMISSION, _DIFFERENCE)),
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    for event in events:
+        if (
+            event.provider != _REQUEST
+            or event.order_id != order.id
+            or expected.pop(event.event_id, None) != event.payload
+        ):
+            raise error
+    if expected:
+        raise error
+    entries = db.scalars(
+        select(CommerceLedger)
+        .where(CommerceLedger.order_id == order.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    if ledger.evidence(order, [e for e in entries if e.direction == "credit"]) != "matched":
+        raise error
+    debits = {
+        (r.id, account): (r.amount_cents, units)
+        for r in prior
+        for account, units in (("cash", 0), ("token", r.benefit_units))
+    }
+    for entry in entries:
+        if entry.direction == "credit":
+            continue
+        if entry.direction != "debit" or debits.pop((entry.refund_id, entry.account), None) != (
+            entry.amount_cents,
+            entry.units,
+        ):
+            raise error
+    reversed_units = [r.benefit_units for r in prior]
+    if debits:
+        raise error
+    _check_partial_units(
+        order, refund.amount_cents, quote["amount_cents"], refund.benefit_units, reversed_units
+    )
+    return _settle_refund_success(
+        db, order, refund, payment, "SBXRF" + refund.refund_no, prior=reversed_units
+    )
 
 
 def _paid_for_refund(db, order, refund, *, pin=False):
@@ -996,15 +1111,18 @@ def _assert_refundable_fulfillment(db, order, refund=None):
     credits.refundable(db, order, "commerce", units, refund=refund)
 
 
-def _settle_refund_success(db, order, refund, payment, provider_refund_no):
-    _reverse_fulfillment(db, order, refund)
+def _settle_refund_success(db, order, refund, payment, provider_refund_no, *, prior=()):
+    _reverse_fulfillment(db, order, refund, prior=prior)
     refund.held_units = 0
     refund.status = "success"
     refund.provider_refund_no = provider_refund_no
     refund.completed_at = utcnow()
-    order.refunded_cents = refund.amount_cents
-    order.status = "refunded"
-    payment.status = "refunded"
+    order.refunded_cents += refund.amount_cents
+    if order.refunded_cents < order.amount_cents:
+        order.status = "partially_refunded"
+    else:
+        order.status = "refunded"
+        payment.status = "refunded"
     db.flush()
     return refund
 
@@ -1030,6 +1148,11 @@ def _receipt(order, refund, payment):
     return {
         "order_no": order.order_no,
         "user_id": order.user_id,
+        **(
+            {"benefit_units": refund.benefit_units}
+            if refund.benefit_units is not None and refund.amount_cents < order.amount_cents
+            else {}
+        ),
         "refund_id": refund.id,
         "payment_id": payment.id,
         "provider": payment.provider,
@@ -1167,7 +1290,7 @@ def query_key(refund_no):
     return "refund-query:" + digest(refund_no)
 
 
-def review_refund(db, request, admin, refund_no, decision, note=""):
+def review_refund(db, request, admin, refund_no, decision, note="", benefit_units=None):
     """返回退款单及是否已向外部渠道发出请求。"""
     settings = request.app.state.settings
     order, refund = _locked_refund(db, refund_no)
@@ -1189,6 +1312,14 @@ def review_refund(db, request, admin, refund_no, decision, note=""):
         refund.status = "rejected"
         db.flush()
         return refund, False
+    if benefit_units != refund.benefit_units and (
+        benefit_units is not None or refund.amount_cents < order.amount_cents
+    ):
+        raise ApiError(409, 40901, "须确认申请时的原单冲正额度")
+    if benefit_units is not None and refund.amount_cents < order.amount_cents:
+        if settings.environment == "production":
+            raise ApiError(403, 40301, "生产环境禁止沙箱退款")
+        return _sandbox_reversal(db, order, refund), False
     payment = _paid_for_refund(db, order, refund, pin=True)
     _assert_refundable_fulfillment(db, order)
     if payment.provider == "sandbox":
@@ -1293,6 +1424,7 @@ def refund_payload(row, db=None, *, order_no=None, pending=False, membership=Non
         "membership_evidence": membership,
         "ledger_evidence": original,
         "refund_no": row.refund_no,
+        "benefit_units": row.benefit_units,
         "benefit_reconciliation_pending": pending,
         "order_no": order_no,
         "amount_cents": row.amount_cents,

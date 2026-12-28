@@ -1,5 +1,6 @@
 """P05。调用时已持有用户写锁，锁定原订单批次，按原始授予和流水核对可冲正额度。"""
 
+from collections import Counter
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -10,7 +11,7 @@ from app.modules.ai.services import ai_wallet
 from app.time import utcnow
 
 
-def refundable(db, order, source, units, *, refund=None):
+def refundable(db, order, source, units, *, refund=None, prior=()):
     error = ApiError(409, 40901, "原订单额度已使用、存在预占或流水不一致，需人工核对")
     bucket = db.scalar(
         select(AIWalletBucket)
@@ -34,7 +35,7 @@ def refundable(db, order, source, units, *, refund=None):
         or units <= 0
         or bucket.scope != "general"
         or (not held and not bucket.valid_at(utcnow()))
-        or bucket.available != units
+        or bucket.available != units - sum(prior)
         or bucket.reserved
     ):
         raise error
@@ -48,6 +49,21 @@ def refundable(db, order, source, units, *, refund=None):
         & (event.actor_id == order.user_id)
         & event.run_id.is_(None)
     )
+    if prior:
+        # Only the exact debits already matched to sandbox receipts and ledger rows.
+        amounts = db.scalars(
+            select(event.available_delta).where(
+                event.bucket_id == bucket.id, event.kind == "refund"
+            )
+        )
+        if Counter(-n for n in amounts) != Counter(prior):
+            raise error
+        original |= (
+            (event.kind == "refund")
+            & (event.actor_id == order.user_id)
+            & (event.reserved_delta == 0)
+            & event.run_id.is_(None)
+        )
     if (
         db.scalar(
             select(event.id)

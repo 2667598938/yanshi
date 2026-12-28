@@ -15,7 +15,7 @@ from app.tests.test_refund_integrity import ADMIN, approve, payment, race, submi
 from app.time import utcnow
 
 
-def processing(client, monkeypatch, statuses):
+def token_purchase(client):
     admin = headers(client)
     buyer = h(member(client, admin)["access_token"])
     assert (
@@ -39,6 +39,89 @@ def processing(client, monkeypatch, statuses):
     no = client.post(orders, headers=buyer, json=body).json()["data"]["order_no"]
     assert client.post(f"{orders}/{no}/sandbox-pay", headers=buyer).status_code == 200
     factory = client.app.state.session_factory
+    return admin, buyer, no, factory
+
+
+def test_explicit_partial_reversal(client):
+    admin, buyer, no, factory = token_purchase(client)
+    number = submit(
+        client, buyer, dict(order_no=no, reason="部分冲正", amount_cents=300, benefit_units=24000)
+    )
+    assert approve(client, admin, number).status_code == 409
+
+    def confirm(units):
+        return client.post(
+            ADMIN + number + "/review",
+            headers=admin,
+            json={"decision": "approve", "benefit_units": units},
+        )
+
+    assert confirm(25000).status_code == 409
+    result = confirm(24000)
+    assert result.status_code == 200, result.text
+    assert confirm(24000).status_code == 409
+    with factory() as db:
+        order = db.query(CommerceOrder).one()
+        assert (order.status, order.refunded_cents) == ("partially_refunded", 300)
+        assert payment(db).amount_cents == 1000
+        assert (
+            db.query(AIWalletBucket).filter_by(grant_key="commerce:" + no).one().available == 76000
+        )
+        assert db.query(AIWalletEvent).filter_by(kind="refund").one().available_delta == -24000
+        debits = db.query(CommerceLedger).filter_by(direction="debit")
+        assert {(r.account, r.amount_cents, r.units) for r in debits} == {
+            ("cash", 300, 0),
+            ("token", 300, 24000),
+        }
+
+    invalid = client.post(
+        "/api/v1/commerce/refunds",
+        headers=buyer,
+        json=dict(order_no=no, reason="尾款错额", amount_cents=700, benefit_units=75999),
+    )
+    assert invalid.status_code == 409
+    number = submit(
+        client, buyer, dict(order_no=no, reason="结清原单", amount_cents=700, benefit_units=76000)
+    )
+    with factory.begin() as db:
+        db.query(CommerceLedger).filter_by(direction="debit", account="token").one().units += 1
+    assert confirm(76000).status_code == 409
+    with factory.begin() as db:
+        db.query(CommerceLedger).filter_by(direction="debit", account="token").one().units -= 1
+    result = confirm(76000)
+    assert result.status_code == 200, result.text
+    with factory() as db:
+        order = db.query(CommerceOrder).one()
+        assert (order.status, order.refunded_cents) == ("refunded", 1000)
+        assert db.query(AIWalletBucket).filter_by(grant_key="commerce:" + no).one().available == 0
+
+
+def test_partial_cannot_restore_expired_credit(client):
+    admin, buyer, no, factory = token_purchase(client)
+    number = submit(
+        client, buyer, dict(order_no=no, reason="到期前申请", amount_cents=300, benefit_units=24000)
+    )
+    with factory.begin() as db:
+        bucket = db.query(AIWalletBucket).filter_by(grant_key="commerce:" + no).one()
+        bucket.expires_at = utcnow() - timedelta(seconds=1)
+        uid, bid = bucket.user_id, bucket.id
+    for _ in range(2):
+        res = client.post(
+            ADMIN + number + "/review",
+            headers=admin,
+            json={"decision": "approve", "benefit_units": 24000},
+        )
+        assert res.status_code == 409
+        ai_wallet.sweep_expired(factory)
+    with factory() as db:
+        assert db.get(AIWalletBucket, bid).available == 0
+        assert db.query(AIWalletEvent).filter_by(bucket_id=bid, kind="expire").count() == 1
+        assert db.query(CommerceOrder).one().refunded_cents == 0
+        assert ai_wallet.balance(db, uid)["available"] == 0
+
+
+def processing(client, monkeypatch, statuses):
+    admin, buyer, no, factory = token_purchase(client)
     with factory.begin() as db:
         payment(db).provider = "wechat"
         uid = db.query(CommerceOrder).one().user_id

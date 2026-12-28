@@ -18,6 +18,7 @@ class StartPaymentInput(Strict):
 
 
 class RefundRequestInput(Strict):
+    benefit_units: int | None = Field(default=None, strict=True, gt=0, le=2**63 - 1)
     order_no: str = Field(min_length=1, max_length=32)
     reason: str = Field(min_length=2, max_length=300)
     amount_cents: int | None = Field(default=None, ge=1)
@@ -63,6 +64,7 @@ class ProductPatchInput(Strict):
 
 
 class RefundReviewInput(Strict):
+    benefit_units: int | None = Field(default=None, strict=True, gt=0, le=2**63 - 1)
     decision: Literal["approve", "reject"]
     note: str = Field(default="", max_length=300)
 

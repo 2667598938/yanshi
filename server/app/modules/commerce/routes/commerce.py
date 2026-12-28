@@ -127,7 +127,9 @@ def request_refund(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    row = commerce.request_refund(db, user, body.order_no, body.reason, body.amount_cents)
+    row = commerce.request_refund(
+        db, user, body.order_no, body.reason, body.amount_cents, body.benefit_units
+    )
     audit(db, request, "commerce.refund.request", user.id, detail=row.refund_no)
     db.commit()
     return ok(
@@ -345,7 +347,7 @@ def admin_review_refund(
 ):
     with _refund_operation(db, request, commerce.review_key(refund_no)):
         row, dispatched = commerce.review_refund(
-            db, request, admin, refund_no, body.decision, body.note
+            db, request, admin, refund_no, body.decision, body.note, body.benefit_units
         )
         audit(
             db, request, "commerce.refund.review", admin.id, detail=f"{refund_no}:{body.decision}"
