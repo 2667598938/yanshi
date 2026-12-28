@@ -53,8 +53,18 @@ def room_devices(db, uid, devices):
     return [d for d in devices if d.room_id in valid]
 
 
+def interrupt_ranking(devices):
+    """A later heartbeat cannot bridge time spent private or on another device."""
+    for device in devices:
+        detail = json.loads(device.detail)
+        if detail.pop("rank_revision", None) is not None:
+            device.detail = json.dumps(detail, ensure_ascii=False)
+
+
 def project_rooms(db, uid, cleared_room_id):
-    p = primary(room_devices(db, uid, active_devices(db, uid)))
+    devices = active_devices(db, uid)
+    p = primary(room_devices(db, uid, devices))
+    interrupt_ranking(d for d in devices if d is not p)
     rid = p.room_id if p else None
     rows = db.scalars(select(RoomPresence).where(RoomPresence.user_id == uid)).all()
     row = next((r for r in rows if r.room_id == rid), None)

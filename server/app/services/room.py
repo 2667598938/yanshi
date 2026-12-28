@@ -11,11 +11,12 @@ import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import aliased
 
 from ..errors import ApiError
 from ..models import (
+    DevicePresence,
     LearningRecord,
     Room,
     RoomGoal,
@@ -561,6 +562,19 @@ def review_apply(db, user, room, apply_id, approve):
     return _apply_dict(row, applicant)
 
 
+def _remove_membership(db, member):
+    # Serialize against device projection, including heartbeats from other rooms.
+    uid, rid = member.user_id, member.room_id
+    db.scalar(select(User.id).where(User.id == uid).with_for_update())
+    db.execute(
+        update(DevicePresence)
+        .where(DevicePresence.user_id == uid, DevicePresence.room_id == rid)
+        .values(room_id=None, detail="{}")
+    )
+    db.execute(delete(RoomPresence).where(RoomPresence.user_id == uid, RoomPresence.room_id == rid))
+    db.delete(member)
+
+
 @room_write
 def leave_room(db, user, room):
     member = get_membership(db, room.id, user.id)
@@ -568,12 +582,7 @@ def leave_room(db, user, room):
         raise ApiError(400, 40001, "你还不在这个自习室")
     if room.owner_id == user.id:
         raise ApiError(400, 40001, "房主不能直接退出，请先解散房间")
-    db.delete(member)
-    presence = db.scalar(
-        select(RoomPresence).where(RoomPresence.room_id == room.id, RoomPresence.user_id == user.id)
-    )
-    if presence:
-        db.delete(presence)
+    _remove_membership(db, member)
     db.commit()
     return {"left": True}
 
@@ -641,15 +650,8 @@ def kick_member(db, user, room, target_user_id):
         raise ApiError(404, 40401, "该成员不在房间内")
     if target_user_id == room.owner_id:
         raise ApiError(400, 40001, "不能移除房主")
-    db.delete(target)
+    _remove_membership(db, target)
     room.code = _new_room_code(db)  # Removed members cannot reuse a previously known invitation.
-    presence = db.scalar(
-        select(RoomPresence).where(
-            RoomPresence.room_id == room.id, RoomPresence.user_id == target_user_id
-        )
-    )
-    if presence:
-        db.delete(presence)
     db.commit()
     return {"removed": target_user_id}
 
@@ -674,8 +676,6 @@ def dissolve_room(db, user, room):
 
 
 def delete_room_members(room_id):
-    from sqlalchemy import delete
-
     return delete(RoomMember).where(RoomMember.room_id == room_id)
 
 
@@ -782,8 +782,6 @@ def heartbeat(db, user, payload, room=None):
     member = require_member(db, user, room)
     if not room_sharing.confirmed(member):
         raise ApiError(403, 40301, "请先重新确认本房间共享")
-    from ..models import DevicePresence
-
     if db.scalar(select(DevicePresence.user_id).where(DevicePresence.user_id == user.id).limit(1)):
         return {"status": payload.status, "server_time": int(time.time() * 1000)}
     presence = db.scalar(
@@ -974,8 +972,13 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
     user_map = {uid: u.nickname for uid, u in users.items()}
     message_payload = [_message_dict(row, user_map, current_user.id) for row in reversed(messages)]
 
+    # Bound the lifetime of an already delivered projection if polling stalls.
+    # Expose a single cache limit, never individual peers' grant settings.
+    expires = min((m.share_until for m in members if grants.get(m.user_id)), default=None)
+    ttl_ms = min(15_000, int((expires - now).total_seconds() * 1000)) if expires else None
     return {
         "room": room_summary(db, room, current_user, len(members), online_count),
+        "sharing_ttl_ms": ttl_ms,
         "joined": joined,
         "my_role": ("owner" if room.owner_id == current_user.id else "member")
         if membership

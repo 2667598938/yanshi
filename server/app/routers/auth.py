@@ -19,6 +19,7 @@ from ..schemas.account import (
     ResetVerifyInput,
     TokenInput,
 )
+from ..services.presence import active_devices, interrupt_ranking
 from ..services.profile import profile_write
 from ..services.security import (
     REFRESH_COOKIE,
@@ -478,6 +479,9 @@ def update_me(
         and data["privacy_mode"] != data["is_private_mode"]
     ):
         raise ApiError(400, 40001, "隐私设置字段冲突")
+    if not user.is_private_mode and data.get("is_private_mode", data.get("privacy_mode")):
+        # A complete privacy window can fall between two heartbeats.
+        interrupt_ranking(active_devices(db, user.id))
     for key, value in data.items():
         setattr(user, key, value)
     audit(db, request, "user.update_profile", user_id=user.id)

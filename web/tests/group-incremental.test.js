@@ -51,7 +51,7 @@ async function openGroup() {
     .trigger('click')
   await flushPromises()
 }
-it('同房成员看不到错题入口，旧快照和增量中的错题不会交给图片组件', async () => {
+it('同房成员只显示状态，不请求任务、错题或其他学习档案', async () => {
   const mistake = { id: 'wrong', type: 'mistake', content: '私人错题', images: ['mistake/2/q.jpg'] }
   groupApi.learning.mockResolvedValue({ items: [mistake], cursor: 4, next: null })
   groupApi.changes.mockResolvedValue({
@@ -60,11 +60,20 @@ it('同房成员看不到错题入口，旧快照和增量中的错题不会交�
     has_more: false,
   })
   await openGroup()
+  expect(wrapper.text()).not.toContain('任务清单')
+  expect(wrapper.text()).not.toContain('番茄记录')
   expect(wrapper.text()).not.toContain('错题集')
   expect(wrapper.text()).not.toContain('私人错题')
   expect(wrapper.find('blob-image-stub').exists()).toBe(false)
+  groupApi.members.mockResolvedValue([{ id: 2, nickname: '组员', is_private_mode: true }])
+  await vi.advanceTimersByTimeAsync(5000)
+  await flushPromises()
+  expect(wrapper.text()).toContain('隐私中')
+  expect(groupApi.learning).not.toHaveBeenCalled()
+  expect(groupApi.changes).not.toHaveBeenCalled()
 })
-it('首次快照后只请求增量，删除不残留，隐私切换立即清空', async () => {
+it('本人首次快照后只请求增量，删除和退出房间后不残留', async () => {
+  state.auth.user = { id: 2 }
   await openGroup()
   expect(wrapper.text()).toContain('原任务')
   groupApi.changes.mockResolvedValue({
@@ -81,17 +90,17 @@ it('首次快照后只请求增量，删除不残留，隐私切换立即清空'
   expect(groupApi.changes).toHaveBeenLastCalledWith(2, 4, null)
   expect(wrapper.text()).toContain('新任务')
   expect(wrapper.text()).not.toContain('原任务')
-  groupApi.members.mockResolvedValue([{ id: 2, nickname: '组员', is_private_mode: true }])
+  groupApi.members.mockResolvedValue([])
   await vi.advanceTimersByTimeAsync(5000)
   await flushPromises()
   expect(wrapper.text()).not.toContain('新任务')
-  expect(wrapper.text()).toContain('隐私中')
   groupApi.members.mockResolvedValue([{ id: 2, nickname: '组员', is_private_mode: false }])
   await vi.advanceTimersByTimeAsync(5000)
   await flushPromises()
   expect(groupApi.learning).toHaveBeenCalledTimes(2)
 })
 it('分页期间保留首页游标并补拉变更，含空的私人变更页', async () => {
+  state.auth.user = { id: 2 }
   groupApi.learning
     .mockResolvedValueOnce({
       items: [{ id: 'task', type: 'task', title: '原任务' }],
@@ -110,6 +119,7 @@ it('分页期间保留首页游标并补拉变更，含空的私人变更页', a
   expect(wrapper.text()).not.toContain('原任务')
 })
 it('换账号后在途共享响应不能回填旧数据', async () => {
+  state.auth.user = { id: 2 }
   let resolve
   groupApi.learning.mockImplementation(
     () =>

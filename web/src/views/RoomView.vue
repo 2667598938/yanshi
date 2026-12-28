@@ -256,7 +256,20 @@ async function applyMessages(list, sourceRoomId) {
   }
 }
 
+let sharingTimer = null
+function discardSharedDetails() {
+  clearTimeout(sharingTimer)
+  ranking.value = { today: [], week: [], all: [] }
+  members.value = members.value.map((member) => {
+    if (member.user_id === auth.user?.id) return member
+    const basic = { ...member, presence: { status: member.presence?.status } }
+    for (const field of ['today_sec', 'week_sec', 'streak', 'history']) delete basic[field]
+    return basic
+  })
+}
+
 function clearMembership(destination) {
+  clearTimeout(sharingTimer)
   membershipVersion++
   if (studyRoom.room?.id === destination && studyRoom.owner === auth.user?.id) studyRoom.leave()
   joined.value = false
@@ -281,6 +294,7 @@ function clearMembership(destination) {
 async function pullRoom() {
   const destination = roomId.value
   const version = membershipVersion
+  const requestedAt = Date.now()
   const data = await roomApi.get(destination)
   if (!alive || roomId.value !== destination || membershipVersion !== version) return
   if (data.joined === false) {
@@ -297,6 +311,13 @@ async function pullRoom() {
   loadError.value = ''
   members.value = data.members || []
   ranking.value = data.ranking || { today: [], week: [], all: [] }
+  clearTimeout(sharingTimer)
+  if (Number.isFinite(data.sharing_ttl_ms)) {
+    // Deduct the whole round trip so a delayed response cannot extend consent.
+    const remaining = data.sharing_ttl_ms - Math.max(0, Date.now() - requestedAt)
+    if (remaining <= 0) discardSharedDetails()
+    else sharingTimer = setTimeout(discardSharedDetails, remaining)
+  }
   await applyMessages(data.messages || [], data.room.id)
 }
 
@@ -331,6 +352,7 @@ function fetchRoom() {
             router.replace('/rooms')
             return
           }
+          discardSharedDetails()
           loadError.value = e.message || '加载失败，请检查网络后重试'
           break
         }
@@ -721,6 +743,7 @@ function onLeave() {
 }
 onBeforeUnmount(() => {
   alive = false
+  clearTimeout(sharingTimer)
   clearInterval(pollTimer)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('beforeunload', onLeave)

@@ -2,7 +2,7 @@
 
 import json
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from sqlalchemy import delete, select, tuple_
 
@@ -21,12 +21,19 @@ def options(member, now):
     return json.loads(member.share_options)
 
 
+def _revision(member, now):
+    # Expiry changes the editable snapshot without making GET mutate the membership.
+    if member.share_until and member.share_until <= now:
+        return uuid5(NAMESPACE_URL, f"room-sharing:expired:{member.share_revision}").hex
+    return member.share_revision
+
+
 def settings(member, now):
     if not confirmed(member):
         return None
     grant = options(member, now)
     return {
-        "revision": member.share_revision,
+        "revision": _revision(member, now),
         "fields": grant.get("fields", []),
         "until": iso(member.share_until) if grant else None,
         "history_from": grant.get("history_from"),
@@ -35,7 +42,7 @@ def settings(member, now):
 
 
 def replace_grant(db, member, payload, now, today):
-    if not confirmed(member) or member.share_revision != payload.revision:
+    if not confirmed(member) or _revision(member, now) != payload.revision:
         raise ApiError(409, 40901, "共享设置已改变，请刷新后重新选择")
     first, last = payload.history_from, payload.history_to
     grant = {"fields": sorted(payload.fields)}

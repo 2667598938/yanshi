@@ -1,11 +1,13 @@
 """SOC-D05. A seat is not permission to read a person's study archive."""
 
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy import select
 
 from app.models import RoomMember, User
 from app.services import presence
+from app.services import room as room_service
 from app.tests.test_group_v1 import push
 from app.tests.test_room import session_record
 from app.tests.test_room_sharing import account, admin, join, room
@@ -218,3 +220,106 @@ def test_ranking_requires_a_grant_and_validated_intersecting_focus(client, monke
     assert not state(client, ah, rid)["ranking"]["all"]
     assert grant(client, student, rid, "ranking").is_success
     assert not state(client, ah, rid)["ranking"]["all"]
+
+
+@pytest.mark.parametrize("background_beat", [False, True])
+def test_ranking_restarts_after_device_takeover_and_fallback(client, monkeypatch, background_beat):
+    ah, uid, student, rid = pair(client)
+    assert grant(client, student, rid, "ranking").is_success
+    start = utcnow() - timedelta(minutes=2)
+    monkeypatch.setattr(presence, "utcnow", lambda: start + timedelta(seconds=sec))
+    # Neither a background heartbeat nor the phone's older primary sample can
+    # anchor the return to the phone.
+    for sec, device in [(0, "phone"), (10, "phone"), (15, "laptop"), (25, "laptop")]:
+        beat(client, student, rid, sec, device_id=device)
+    if background_beat:
+        sec = 30
+        beat(client, student, rid, sec)
+    sec = 35
+    beat(client, student, None, sec, device_id="laptop", status="offline")
+    for sec in (40, 50):
+        beat(client, student, rid, sec)
+    end = (start + timedelta(seconds=50)).replace(tzinfo=UTC)
+    push(client, student, [session_record("study", 50, ended_at=end)])
+    assert state(client, ah, rid)["ranking"]["all"] == [{"user_id": uid, "sec": 30}]
+
+
+def test_private_mode_between_heartbeats_interrupts_ranking(client, monkeypatch):
+    ah, uid, student, rid = pair(client)
+    assert grant(client, student, rid, "ranking").is_success
+    now = utcnow() - timedelta(minutes=2)
+    monkeypatch.setattr(presence, "utcnow", lambda: now)
+    beat(client, student, rid, 0)
+    now += timedelta(seconds=10)
+    beat(client, student, rid, 10)
+    assert client.put("/api/v1/users/me", headers=student, json={"privacy_mode": True}).is_success
+    assert state(client, ah, rid)["members"][1]["presence"] == {"status": "private"}
+    assert client.put(
+        "/api/v1/users/me", headers=student, json={"is_private_mode": False}
+    ).is_success
+    now += timedelta(seconds=20)
+    beat(client, student, rid, 30)
+    now += timedelta(seconds=10)
+    beat(client, student, rid, 40)
+    push(client, student, [session_record("study", 40, ended_at=now.replace(tzinfo=UTC))])
+    assert state(client, ah, rid)["ranking"]["all"] == [{"user_id": uid, "sec": 20}]
+
+
+def test_kick_and_rejoin_cannot_restore_devices_or_rank(client, monkeypatch):
+    ah, uid, student, rid = pair(client)
+    assert grant(client, student, rid, "ranking", "subject").is_success
+    now = utcnow() - timedelta(minutes=1)
+    monkeypatch.setattr(presence, "utcnow", lambda: now)
+    beat(client, student, rid, 0)
+    now += timedelta(seconds=10)
+    beat(client, student, rid, 10)
+    old = state(client, student, rid)["room"]["sharing"]["revision"]
+    assert client.delete(f"/api/v1/rooms/{rid}/members/{uid}", headers=ah).is_success
+    join(client, student, state(client, ah, rid)["room"])
+    assert not state(client, student, rid)["room"]["sharing"]["fields"]
+    assert grant(client, student, rid, "subject", revision=old).status_code == 409
+    assert grant(client, student, rid, "ranking", "subject").is_success
+    # Another tab outside the room must not re-project the previous visit.
+    beat(client, student, None, 0, device_id="laptop", status="idle")
+    assert state(client, ah, rid)["members"][1]["presence"] == {"status": "unknown"}
+    cards = client.get("/api/v1/group/members", headers=ah).json()["data"]
+    assert next(row for row in cards if row["id"] == uid)["roomId"] is None
+    now += timedelta(seconds=20)
+    beat(client, student, rid, 30)
+    now += timedelta(seconds=10)
+    beat(client, student, rid, 40)
+    push(client, student, [session_record("study", 40, ended_at=now.replace(tzinfo=UTC))])
+    assert state(client, ah, rid)["ranking"]["all"] == [{"user_id": uid, "sec": 10}]
+
+
+def test_expired_form_cannot_silently_renew_old_fields(client):
+    ah, _, student, rid = pair(client)
+    assert grant(client, student, rid, "week").is_success
+    old = state(client, student, rid)["room"]["sharing"]["revision"]
+    with client.app.state.session_factory() as db:
+        m = db.scalar(select(RoomMember).filter_by(room_id=rid, share_revision=old))
+        m.share_until = utcnow() + timedelta(seconds=5)
+        db.commit()
+        assert 0 < state(client, ah, rid)["sharing_ttl_ms"] <= 5000
+        m.share_until = utcnow() - timedelta(seconds=1)
+        db.commit()
+    assert grant(client, student, rid, "week", "subject", revision=old).status_code == 409
+    assert state(client, ah, rid)["sharing_ttl_ms"] is None
+    assert "week_sec" not in state(client, ah, rid)["members"][1]
+    assert grant(client, student, rid, "subject").is_success
+    assert state(client, student, rid)["room"]["sharing"]["fields"] == ["subject"]
+
+
+def test_ranking_clips_cross_midnight_focus_at_beijing_monday(client, monkeypatch):
+    ah, uid, student, rid = pair(client)
+    assert grant(client, student, rid, "ranking").is_success
+    now = datetime(2026, 1, 11, 15, 59, 40)  # Sunday, 23:59:40 in Beijing
+    monkeypatch.setattr(presence, "utcnow", lambda: now)
+    monkeypatch.setattr(room_service, "_cn_bounds", lambda: ("2026-01-12", "2026-01-12"))
+    beat(client, student, rid, 0)
+    now += timedelta(seconds=35)
+    beat(client, student, rid, 35)
+    push(client, student, [session_record("study", 35, ended_at=now.replace(tzinfo=UTC))])
+    boards = state(client, ah, rid)["ranking"]
+    assert boards["today"] == boards["week"] == [{"user_id": uid, "sec": 15}]
+    assert boards["all"] == [{"user_id": uid, "sec": 35}]

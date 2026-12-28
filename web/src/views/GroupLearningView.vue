@@ -42,8 +42,10 @@ async function load() {
     if (!valid(seq, account)) return
     members.value = rows
     const member = rows.find((row) => row.id === selected.value)
-    if (!member || (member.is_private_mode && member.id !== account)) {
+    // A room grant only applies to the room card, never to an archive snapshot or delta.
+    if (!member || member.id !== account) {
       clear()
+      error.value = ''
       return
     }
     let nextCursor = cursor,
@@ -56,9 +58,7 @@ async function load() {
         if (!valid(seq, account)) return
         // Keep the FIRST page's watermark: changes during pagination must replay.
         if (nextCursor === null) nextCursor = data.cursor
-        for (const row of data.items) {
-          if (row.type !== 'mistake' || member.id === account) result.set(row.id, row)
-        }
+        for (const row of data.items) result.set(row.id, row)
         if (!data.next) break
         after = data.next
       }
@@ -68,8 +68,7 @@ async function load() {
       if (!valid(seq, account)) return
       if (data.reset) result.clear()
       for (const change of data.items) {
-        if (change.record && (change.record.type !== 'mistake' || member.id === account))
-          result.set(change.id, change.record)
+        if (change.record) result.set(change.id, change.record)
         else result.delete(change.id)
       }
       nextCursor = data.cursor
@@ -139,16 +138,15 @@ function select(member) {
   generation++
   clear()
   selected.value = member.id
-  if (member.id !== auth.user?.id && tab.value === 'mistake') tab.value = 'task'
   load()
 }
 const chosen = computed(() => members.value.find((row) => row.id === selected.value))
-const tabs = computed(() => [
+const tabs = [
   ['task', '任务清单'],
-  ...(chosen.value?.id === auth.user?.id ? [['mistake', '错题集']] : []),
+  ['mistake', '错题集'],
   ['session', '番茄记录'],
   ['stats', '热力与时长'],
-])
+]
 const visible = computed(() =>
   records.value
     .filter((row) => row.type === tab.value)
@@ -206,9 +204,7 @@ onBeforeUnmount(() => {
     <p v-if="!members.length && !error">
       还没有可查看的共享成员。请先加入好友房间并确认共享；旧房间成员也需要分别确认。
     </p>
-    <p>
-      仅与同一好友房间已确认共享的成员互看学习记录；不同房间互不开放，隐私模式一键停止共享。这里只读查看，不会导入或修改对方的数据。
-    </p>
+    <p>这里可以查看自己的学习记录和已确认共享的研友状态。其他学习信息仅在对应房间内按授权展示。</p>
     <button
       v-for="member in members"
       :key="member.id"
@@ -232,6 +228,7 @@ onBeforeUnmount(() => {
     <template v-if="chosen">
       <h3>{{ chosen.nickname }}</h3>
       <p v-if="chosen.is_private_mode && chosen.id !== auth.user.id">隐私中，学习数据不可见。</p>
+      <p v-else-if="chosen.id !== auth.user.id">请到对应房间查看研友选择共享的信息。</p>
       <template v-else>
         <div>
           <button
