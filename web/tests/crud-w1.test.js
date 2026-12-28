@@ -7,6 +7,7 @@ import { db, activateAccount } from '../src/db'
 import LearningSettingsView from '../src/views/LearningSettingsView.vue'
 import TasksView from '../src/views/TasksView.vue'
 import { useSubjectsStore } from '../src/stores/subjects'
+import { useLearningSettingsStore } from '../src/stores/learningSettings'
 import { mdWeekLabel } from '../src/utils/date'
 
 const mocks = vi.hoisted(() => ({ back: vi.fn(), push: vi.fn(), toast: vi.fn() }))
@@ -81,6 +82,33 @@ describe('专注与休息设置：步进器 + 预设胶囊（W1）', () => {
     const preset2 = wrapper.findAll('.pill').find((b) => b.text() === '2 次')
     await preset2.trigger('click')
     expect(wrapper.text()).toContain('2 次')
+  })
+
+  it('长休息可按 5 分钟快调和 1 分钟微调，支持保存两轮后的 2 分钟长休息', async () => {
+    await render()
+    const adjust = async (label, times = 1) => {
+      for (let index = 0; index < times; index++) await settingsStepper(label).trigger('click')
+    }
+    await adjust('专注时长减 5 分钟', 4)
+    await adjust('短休息减 1 分钟', 4)
+    await adjust('次数减 1', 2)
+    await adjust('长休息减 5 分钟', 3)
+    await adjust('长休息减 1 分钟')
+    const duration = wrapper.findAll('.stepper')[2].get('.tnum')
+    expect(duration.text()).toBe('1 分钟')
+    await adjust('长休息加 1 分钟')
+    await adjust('长休息加 5 分钟')
+    expect(duration.text()).toBe('7 分钟')
+    await adjust('长休息减 5 分钟')
+    expect(duration.text()).toBe('2 分钟')
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(mocks.back).toHaveBeenCalled())
+    expect(useLearningSettingsStore().value).toMatchObject({
+      focusMin: 5,
+      shortBreakMin: 1,
+      longBreakMin: 2,
+      longBreakEvery: 2,
+    })
   })
 
   it('改完保存走 store，成功后提示并返回', async () => {

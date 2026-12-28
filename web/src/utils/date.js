@@ -102,7 +102,7 @@ export function weekStartKey(key) {
   return addDaysKey(key, -((date.getUTCDay() + 6) % 7))
 }
 
-function monthEndKey(first) {
+export function monthEndKey(first) {
   const date = new Date(`${first}T00:00:00Z`)
   date.setUTCMonth(date.getUTCMonth() + 1, 0)
   return date.toISOString().slice(0, 10)

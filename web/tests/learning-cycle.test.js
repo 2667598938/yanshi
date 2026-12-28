@@ -2,7 +2,13 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { db } from '../src/db'
 import { useTimerStore } from '../src/stores/timer'
 import { useLearningSettingsStore } from '../src/stores/learningSettings'
-import { filterSessions, contentBreakdown, periodBounds } from '../src/utils/stats'
+import {
+  filterSessions,
+  contentBreakdown,
+  periodBounds,
+  buildMonthWeeks,
+  buildYearWeeks,
+} from '../src/utils/stats'
 vi.mock('../src/sync/engine', () => ({
   enqueueRecord: vi.fn(),
   enqueueDelete: vi.fn(),
@@ -75,6 +81,19 @@ it('自由内容和关联任务持久化，历史候选去重', async () => {
   const result = await timer.finish(false)
   expect(result).toMatchObject({ learningContent: '高数题', taskId: 'task-one' })
   expect(timer.contentHistory).toEqual(['高数题'])
+})
+
+it('月末和年末恰逢周一时，热力图仍包含最后一天且按学习日归档', () => {
+  const month = buildMonthWeeks(2025, 2, { '2025-03-31': 12 })
+    .flat()
+    .filter((day) => day.inMonth)
+  expect(month).toHaveLength(31)
+  expect(month.at(-1)).toMatchObject({ key: '2025-03-31', min: 12 })
+  const year = buildYearWeeks(2029, { '2029-12-31': 15 })
+    .flat()
+    .filter((day) => day.inYear)
+  expect(year).toHaveLength(365)
+  expect(year.at(-1)).toMatchObject({ key: '2029-12-31', min: 15 })
 })
 
 it('日周月年范围与内容占比按秒求和，包含quit、排除无效状态', () => {

@@ -188,6 +188,42 @@ describe('P2 统计口径：规则写死、可查', () => {
     expect(wrapper.text()).not.toContain('本周期')
   })
 
+  it('统计随今日跨天，选定历史日期后保留该日，切换范围时标题和中心合计一致', async () => {
+    const clock = useClockStore()
+    clock.today = '2026-01-01'
+    useTimerStore().sessions = [
+      { id: 'jan', date: '2026-01-01', status: 'done', actualSec: 300, learningContent: '高数' },
+      { id: 'mar', date: '2025-03-31', status: 'done', actualSec: 600, learningContent: '高数' },
+      { id: 'apr', date: '2025-04-01', status: 'quit', actualSec: 900, learningContent: '英语' },
+    ]
+    wrapper = mount(StatsView, {
+      global: { plugins: [getActivePinia()], stubs: { Heatmap: true, SubjectIcon: true } },
+    })
+    const chart = wrapper.get('#stats-content')
+    const date = chart.get('input[type="date"]')
+    const label = () => chart.get('.content-pie').attributes('aria-label')
+    expect(label()).toBe('今日专注5分钟')
+    clock.today = '2026-01-02'
+    await flushPromises()
+    expect(date.element.value).toBe(clock.today)
+    expect(label()).toBe('今日专注0分钟')
+    await date.setValue('2025-03-31')
+    expect(label()).toBe('2025-03-31专注10分钟')
+    await chart.get('.legend-row').trigger('click')
+    clock.today = '2026-01-03'
+    const [, week, month, year] = chart.findAll('.pill')
+    await week.trigger('click')
+    expect(label()).toBe('2025-03-31 至 2025-04-06专注25分钟')
+    expect(chart.get('.content-pie-center strong').text()).toBe('25 分钟')
+    await month.trigger('click')
+    expect(label()).toBe('2025年3月专注10分钟')
+    await year.trigger('click')
+    expect(label()).toBe('2025年专注25分钟')
+    await chart.get('.date-today').trigger('click')
+    expect(label()).toBe('今年专注5分钟')
+    expect(date.element.value).toBe(clock.today)
+  })
+
   it('没有专注记录时，仍能独立看到任务完成与错题掌握情况', () => {
     const today = useClockStore().today
     useTasksStore().list = [{ id: 'task', dueDate: today, done: 1 }]

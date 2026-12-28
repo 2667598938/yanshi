@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Clock3,
@@ -27,7 +27,7 @@ import { useMistakesStore } from '../stores/mistakes'
 import { useAppearanceStore } from '../stores/appearance'
 import { useClockStore } from '../stores/clock'
 import { ACTIVITIES, ACTIVITY_MAP } from '../data/subjects'
-import { fmtMinutes, todayKey, addDaysKey, diffDayKeys, mdLabel } from '../utils/date'
+import { fmtMinutes, todayKey, addDaysKey, diffDayKeys, isDayKey, mdLabel } from '../utils/date'
 import {
   filterSessions,
   sumMin,
@@ -63,19 +63,35 @@ const thisMonday = computed(() => weekStartKey(today.value))
 const isEmpty = computed(() => timer.totalMin === 0)
 const contentPeriod = ref('day')
 const contentOpen = ref(typeof window === 'undefined' || window.innerWidth >= 960)
-// 饼图标题随当前周期动态显示：默认周期是“日”。
-const periodLabel = computed(
-  () => ({ day: '今日', week: '本周', month: '本月', year: '今年' })[contentPeriod.value] || '今日',
-)
-const contentDate = ref(today.value)
+// 未指定历史日期时，统计随学习日跨天。
+const pickedDate = ref('')
+const contentDate = computed({
+  get: () => pickedDate.value || today.value,
+  set: (key) => {
+    pickedDate.value = isDayKey(key) && key !== today.value ? key : ''
+  },
+})
+const contentBounds = computed(() => periodBounds(contentPeriod.value, contentDate.value))
+const periodLabel = computed(() => {
+  const { start, end } = contentBounds.value
+  if (start <= today.value && today.value <= end) {
+    return { day: '今日', week: '本周', month: '本月', year: '今年' }[contentPeriod.value]
+  }
+  if (contentPeriod.value === 'week') return `${start} 至 ${end}`
+  const year = start.slice(0, 4)
+  if (contentPeriod.value === 'month') return `${year}年${Number(start.slice(5, 7))}月`
+  if (contentPeriod.value === 'year') return `${year}年`
+  return start
+})
 const contentStats = computed(() =>
-  contentBreakdown(
-    filterSessions(rows.value, periodBounds(contentPeriod.value, contentDate.value || today.value)),
-  ),
+  contentBreakdown(filterSessions(rows.value, contentBounds.value)),
 )
 const contentTotal = computed(() => contentStats.value.reduce((sum, row) => sum + row.sec, 0))
 const totalLabel = computed(() => `${Math.round(contentTotal.value / 60)} 分钟`)
 const selectedContent = ref('')
+watch(contentBounds, () => {
+  selectedContent.value = ''
+})
 const pieSlices = computed(() => {
   let offset = 0
   return contentStats.value.map((item) => {
