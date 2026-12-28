@@ -10,11 +10,14 @@
 | 任务与专注 | [#302](../evidence/20261229-learning-sync/README.md) 验证任务双向同步、冲突两种选择与刷新。[专注联调](../evidence/20261229-mistake-uploads/README.md) 验证任务关联、暂停与计时入账 | 长短休息循环、锁屏、真机弱网与统计口径 |
 | 错题与备份 | [恢复与补传](../evidence/20261229-mistake-uploads/README.md) 验证断网恢复、删题后重新合并、两组图片和另一会话回读 | 现行编辑页按文字收录。旧清单中的新建选图步骤不能据此计为通过 |
 | 换号、自习室和动态 | [双账号验证](../evidence/20261229-mistake-uploads/README.md) 覆盖待同步任务隔离、私密房移出和换码、离线发帖成功后响应丢失 | 仅靠心跳撤权 |
-| 帖子编辑与删除 | [冲突回归](../evidence/20261229-community-conflicts/README.md) 覆盖采用云端、修改后重试、离线删除后另存以及迟到的列表 | 收藏真机同步与离线冷启动 |
+| 帖子编辑与删除 | [冲突回归](../evidence/20261229-community-conflicts/README.md) 覆盖采用云端、修改后重试、离线删除后另存以及迟到的列表 | 收藏真机同步 |
+| 离线打开与恢复 | [本地恢复演练](../evidence/20261229-offline-recovery/README.md) 验证 HTTPS 断网关页重开、备份校验、恢复至新目录及独立端口登录 | 物理设备通知、正式存储和生产发布 |
 
-按[统一验收清单](../../acceptance-checklist.md)继续核对学习统计、休息循环和离线冷启动。AI 供应商、邮件、物理设备、生产环境和独立审计单列。每次先用已有流程复现，再修复确有影响的缺口。
+按[统一验收清单](../../acceptance-checklist.md)继续核对学习统计和休息循环。AI 供应商、邮件、物理设备、生产环境和独立审计单列。每次先用已有流程复现，再修复确有影响的缺口。
 
 后端按测试编号核对 1,012 项全部通过。首次执行中断前 865 项通过，继续运行其余 143 项和 4 项专用 PostgreSQL 测试，未重复计数。详见[回归范围](../evidence/20261229-community-conflicts/README.md)。
+
+前端在 [#304](https://github.com/2667598938/yanshi/pull/304) 对应的隔离副本中运行，Node 5 项通过，Vitest 935 项通过。默认跳过的 AI 管理浏览器用例在本地模拟网关上单独通过。随后离线恢复专项 29 项通过，计数有重合。
 
 在 SYNC-01 交付点，[需求矩阵](DELIVERY-CROSSWALK.tsv) 共有 1,773 行，1,683 行的验证状态仍为 `unreconciled`。这个数字代表待核对的证据量，不能据此估算功能完成率。当前候选、依赖和下一步见[中央队列](FOUR-CODEX-QUEUE.json)和[交接台账](HANDOFF-REGISTER.json)。
 

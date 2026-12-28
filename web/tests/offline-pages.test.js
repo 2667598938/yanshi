@@ -1,6 +1,6 @@
 import vm from 'node:vm'
 import { expect, it, vi } from 'vitest'
-import { serviceWorkerSource } from '../build/offline'
+import { offlinePlugin, serviceWorkerSource } from '../build/offline'
 
 function worker() {
   const events = {}
@@ -31,6 +31,7 @@ function worker() {
 it('API、上传请求和外部附件从不进入离线静态缓存', () => {
   const { events, caches } = worker()
   for (const request of [
+    { url: 'https://test.example/api', method: 'GET', mode: 'navigate' },
     { url: 'https://test.example/api/v1/sync/records', method: 'GET' },
     { url: 'https://test.example/api/v1/attachments/image', method: 'POST' },
     { url: 'https://storage.example/private.jpg', method: 'GET' },
@@ -111,4 +112,50 @@ it('安装预缓存静态资源；激活只清理自己的旧缓存，保留上�
   expect(caches.delete).toHaveBeenCalledWith('yanshi-static-old1')
   expect(caches.delete).not.toHaveBeenCalledWith('other-app')
   expect(caches.delete).not.toHaveBeenCalledWith('yanshi-static-old2')
+})
+
+it.each(['/favicon.svg', '/assets/app.js', '/posts/42', '/login?redirect=/tasks'])(
+  '在线直接打开 %s 不会用当前响应覆盖离线构建的首页',
+  async (path) => {
+    const { events, cache, fetch } = worker()
+    const response = { ok: true, clone: () => ({ body: 'different page' }) }
+    fetch.mockResolvedValue(response)
+    let result
+    events.fetch({
+      request: { method: 'GET', url: 'https://test.example' + path, mode: 'navigate' },
+      respondWith: (request) => {
+        result = request
+      },
+    })
+    expect(await result).toBe(response)
+    expect(cache.put).not.toHaveBeenCalled()
+    fetch.mockRejectedValue(new Error('offline'))
+    const shell = { body: 'original shell' }
+    cache.match.mockResolvedValue(shell)
+    events.fetch({
+      request: { method: 'GET', url: 'https://test.example/tasks', mode: 'navigate' },
+      respondWith: (request) => {
+        result = request
+      },
+    })
+    expect(await result).toBe(shell)
+    expect(cache.match).toHaveBeenLastCalledWith('/index.html')
+  },
+)
+
+it('只有首页内容变化时仍更新离线缓存版本，旧首页不与新版本混用', () => {
+  function build(html) {
+    const emitFile = vi.fn()
+    offlinePlugin().generateBundle.call(
+      { emitFile },
+      {},
+      {
+        'index.html': { source: html },
+        'assets/app.js': { code: 'start()' },
+      },
+    )
+    return emitFile.mock.calls[0][0].source
+  }
+  expect(build('<title>一</title>')).toBe(build('<title>一</title>'))
+  expect(build('<title>一</title>')).not.toBe(build('<title>二</title>'))
 })
