@@ -170,6 +170,32 @@ def verify_workflow(page, origin, controls, width):
     button('确认', confirmation).click()
     expect(model).to_contain_text('已发布')
 
+    model_response = page.request.get(origin + ADMIN + '/models', headers={
+        'Authorization': 'Bearer ' + session['access_token'],
+    })
+    model_id = next(item['id'] for item in model_response.json()['data']['items']
+                    if item['provider_model_id'] == MODEL)
+    button('供应商支出预算').click()
+    expect(page.locator('.admin-ai')).to_contain_text('首次保存即启用')
+    for scope, target in [('platform', 'default'), ('providers', connection_id), ('models', model_id)]:
+        page.get_by_label('策略范围', exact=True).select_option(scope)
+        if scope != 'platform':
+            page.get_by_label('对象 ID', exact=True).fill(target)
+        button('读取策略').click()
+        form = page.locator('form.ai-form')
+        form.get_by_label('币种', exact=True).fill('USD')
+        form.get_by_label('每日预算', exact=True).fill('100')
+        form.get_by_label('预警阈值（%）', exact=True).fill('80')
+        if scope == 'models':
+            form.get_by_label('模型单次成本上限', exact=True).fill('4')
+        with page.expect_response(lambda r: r.request.method == 'PUT' and '/supplier-budgets/policies/' in r.url) as saved:
+            button('保存策略').click()
+        assert saved.value.ok
+        expect(page.locator('.admin-ai')).to_contain_text('供应商支出策略已保存')
+    assert page.get_by_label('策略范围', exact=True).locator('option[value=users]').count() == 0
+    expect(page.get_by_label('供应商支出', exact=True)).not_to_contain_text('Token')
+    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1')
+
     button('用量与日志').click()
     button('请求日志').click()
     table = page.get_by_label('请求记录明细')

@@ -903,6 +903,13 @@ def test_access_lifecycle_discovery_rotation_and_audit(platform, upstream):
     data(client.patch(cfg_path, headers=admin, json={"enabled": False}))
     assert client.post(cfg_path + "/discover", headers=admin).status_code == 409
     overview = data(client.get(ADMIN + "/overview", headers=admin))
+    assert overview.pop("wallet_configuration") == {
+        "wallet_enabled": False,
+        "billing_mode": "credits",
+        "supplier_limits_configured": False,
+        "published_text_models": 0,
+        "models_with_gaps": [],
+    }
     budget = overview.pop("probe_budget")
     metrics = overview.pop("probe_metrics")
     assert budget["attempts"] == 5 and budget["reserved_minor"] == 50

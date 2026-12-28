@@ -192,7 +192,7 @@ async function save() {
     <form class="ai-filters" @submit.prevent="load">
       <label
         >策略范围
-        <select v-model="scope" :disabled="busy" @change="reset">
+        <select v-model="scope" aria-label="策略范围" :disabled="busy" @change="reset">
           <option value="platform">平台</option>
           <option v-if="!supplier" value="user-default">用户默认额度</option>
           <option v-if="!supplier" value="users">用户</option>
