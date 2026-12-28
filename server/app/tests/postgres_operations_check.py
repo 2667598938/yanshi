@@ -305,3 +305,31 @@ def test_historical_grant_sources(postgres_client, fault):
     test_wallet_source.test_grant_retry_rejects_balanced_but_unattributed_events(
         postgres_client, fault
     )
+
+
+def test_saved_template_nodes(postgres_client):
+    from app.tests import test_series_scope
+
+    test_series_scope.test_template_preview_reports_current_saved_nodes_across_devices(
+        postgres_client
+    )
+
+
+def test_card_restart_boundary(postgres_client, monkeypatch):
+    from app.tests import test_cloze_review
+
+    test_cloze_review.test_card_restart_keeps_old_receipts_and_rejects_late_aids(
+        postgres_client, monkeypatch
+    )
+
+
+def test_sealed_exam_basis(postgres_client):
+    from app.tests import test_exam_scores
+
+    test_exam_scores.test_personal_scoring_basis_retains_versions_and_legacy_retry(postgres_client)
+
+
+def test_sealed_exam_basis_limit(postgres_client):
+    from app.tests import test_exam_scores
+
+    test_exam_scores.test_personal_scoring_basis_size_per_version(postgres_client)
