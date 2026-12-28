@@ -86,6 +86,12 @@ export const routes = [
     meta: { title: '人工订单', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
+    path: '/admin/manual-orders/:orderNo',
+    name: 'admin-manual-order',
+    component: () => import('../views/AdminManualOrdersView.vue'),
+    meta: { title: '人工订单', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
     path: '/admin/resources',
     component: () => import('../views/ResourceReviewView.vue'),
     meta: { requiresAuth: true, requiresAdmin: true, hideTabbar: true },
