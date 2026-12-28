@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
-import RoomsView from '../src/views/RoomsView.vue'
+import RoomsView from '../src/features/rooms/pages/RoomsView.vue'
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }))
 vi.mock('../src/api', () => ({
   publicApi: { config: vi.fn().mockResolvedValue({ features: ['text_room', 'av_room'] }) },

@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.ext.hybrid import hybrid_method
 
 from ..database import Base
 from ..time import utcnow
@@ -38,7 +39,11 @@ class AIConversation(Base):
 
 class AIMessage(Base):
     __tablename__ = "ai_messages"
-    __table_args__ = (Index("ix_ai_messages_convo_id", "conversation_id", "id"),)
+    # 导入回执和同步任务在删除会话后仍按消息编号关联。
+    __table_args__ = (
+        Index("ix_ai_messages_convo_id", "conversation_id", "id"),
+        {"sqlite_autoincrement": True},
+    )
 
     id = Column(Integer, primary_key=True)
     conversation_id = Column(ForeignKey("ai_conversations.id"), nullable=False)
@@ -50,6 +55,29 @@ class AIMessage(Base):
     completion_tokens = Column(Integer)
     latency_ms = Column(Integer)
     created_at = Column(DateTime, default=now, nullable=False)
+
+
+class AIConversationBranch(Base):
+    __tablename__ = "ai_conversation_branches"
+    __table_args__ = (UniqueConstraint("parent_id", "request_id"),)
+
+    conversation_id = Column(
+        ForeignKey("ai_conversations.id", ondelete="CASCADE"), primary_key=True
+    )
+    parent_id = Column(ForeignKey("ai_conversations.id", ondelete="SET NULL"))
+    message_id = Column(ForeignKey("ai_messages.id", ondelete="SET NULL"))
+    request_id = Column(String(36), nullable=False)
+
+
+class AIInheritedMessage(Base):
+    __tablename__ = "ai_inherited_messages"
+
+    conversation_id = Column(
+        ForeignKey("ai_conversations.id", ondelete="CASCADE"), primary_key=True
+    )
+    message_id = Column(
+        ForeignKey("ai_messages.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
 
 
 class UserAIKey(Base):
@@ -96,8 +124,14 @@ class AIPlatformConnection(Base):
     protocol = Column(String(24), nullable=False)
     base_url = Column(String(350), nullable=False)
     key_cipher = Column(Text, nullable=False)
+    deleted_at = Column(DateTime)
+    traffic_policy = Column(JSON, nullable=False, default=dict, server_default="{}")
+    traffic_state = Column(JSON, nullable=False, default=dict, server_default="{}")
     enabled = Column(Boolean, nullable=False)
     revision = Column(Integer, nullable=False, default=1)
+    request_profile = Column(
+        String(40), nullable=False, default="standard", server_default="standard"
+    )
 
 
 class AIPlatformModel(Base):
@@ -109,6 +143,7 @@ class AIPlatformModel(Base):
     provider_model_id = Column(String(200), nullable=False)
     name = Column(String(100), nullable=False)
     capabilities = Column(JSON, nullable=False, default=list)
+    reported_capabilities = Column(JSON, nullable=False, default=list, server_default="[]")
     verified_capabilities = Column(JSON, nullable=False, default=list)
     status = Column(String(16), nullable=False, default="draft")
     access = Column(String(16), nullable=False, default="restricted")
@@ -180,6 +215,11 @@ class AIPlatformStatementEntry(Base):
     __table_args__ = (
         UniqueConstraint("connection_id", "statement_ref", "line_ref"),
         UniqueConstraint("free_run_id", name="uq_ai_statement_free_run"),
+        UniqueConstraint("wallet_run_id", name="uq_ai_statement_wallet_run"),
+        CheckConstraint(
+            "wallet_run_id IS NULL OR (attempt_id IS NULL AND free_run_id IS NULL)",
+            name="ck_ai_statement_wallet_target",
+        ),
         CheckConstraint(
             "attempt_id IS NULL OR free_run_id IS NULL", name="ck_ai_statement_single_target"
         ),
@@ -189,6 +229,7 @@ class AIPlatformStatementEntry(Base):
     connection_id = Column(ForeignKey("ai_platform_connections.id"), nullable=False)
     attempt_id = Column(ForeignKey("ai_platform_attempts.id"), unique=True)
     free_run_id = Column(ForeignKey("ai_free_reservations.run_id", name="fk_ai_statement_free_run"))
+    wallet_run_id = Column(ForeignKey("ai_wallet_runs.id", name="fk_ai_statement_wallet_run"))
     statement_ref = Column(String(128), nullable=False)
     line_ref = Column(String(128), nullable=False)
     provider_request_id = Column(String(128), nullable=False)
@@ -205,6 +246,11 @@ class AIWalletBucket(Base):
         UniqueConstraint("user_id", "grant_key"),
         CheckConstraint("available >= 0 AND reserved >= 0", name="ck_ai_wallet_bucket_nonnegative"),
         CheckConstraint("scope IN ('general', 'local_only')", name="ck_ai_wallet_bucket_scope"),
+        CheckConstraint(
+            "expires_at IS NOT NULL OR (scope = 'general' AND "
+            "(grant_key LIKE 'commerce:%' OR grant_key LIKE 'manual:%'))",
+            name="ck_ai_wallet_bucket_expiry",
+        ),
     )
 
     id = Column(Integer, primary_key=True)
@@ -213,7 +259,15 @@ class AIWalletBucket(Base):
     scope = Column(String(16), nullable=False, default="general", server_default="general")
     available = Column(BigInteger, nullable=False)
     reserved = Column(BigInteger, nullable=False, default=0)
-    expires_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=True)
+
+    @hybrid_method
+    def valid_at(self, at):
+        return self.expires_at is None or self.expires_at > at
+
+    @valid_at.expression
+    def valid_at(cls, at):
+        return cls.expires_at.is_(None) | (cls.expires_at > at)
 
 
 class AIWalletRun(Base):
@@ -241,6 +295,7 @@ class AIWalletRun(Base):
     output_tokens = Column(Integer)
     served_model = Column(String(200))
     created_at = Column(DateTime, nullable=False, default=now)
+    provider_request_id = Column(String(128), index=True)
     dispatched_at = Column(DateTime)
     finished_at = Column(DateTime)
 

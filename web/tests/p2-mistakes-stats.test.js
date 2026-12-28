@@ -25,31 +25,31 @@ vi.mock('../src/api', () => ({
   schoolApi: { list: vi.fn().mockResolvedValue([]), update: vi.fn() },
   inspirationApi: { bullets: vi.fn().mockResolvedValue([]) },
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.saveProfile }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
-vi.mock('../src/utils/image', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.saveProfile }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/shared/utils/image', () => ({
   compressImage: vi.fn(async (file) => new Blob([file.name], { type: 'image/jpeg' })),
 }))
-vi.mock('../src/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
-vi.mock('../src/components/SchoolBullets.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../src/components/BlobImage.vue', () => ({
+vi.mock('../src/platform/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
+vi.mock('../src/features/schools/components/SchoolBullets.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/shared/ui/BlobImage.vue', () => ({
   default: { props: ['src'], template: '<img class="blob-image" :src="src" />' },
 }))
 
-import { db, activateAccount } from '../src/db'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { useTimerStore } from '../src/stores/timer'
-import { useTasksStore } from '../src/stores/tasks'
-import { useClockStore } from '../src/stores/clock'
-import { useAppStore } from '../src/stores/app'
-import { todayKey, addDaysKey, calcStreak } from '../src/utils/date'
-import { STATS_GLOSSARY, filterSessions, dayCount } from '../src/utils/stats'
-import MistakeEditView from '../src/views/MistakeEditView.vue'
-import StatsView from '../src/views/StatsView.vue'
-import HomeView from '../src/views/HomeView.vue'
-import ProfileCard from '../src/components/ProfileCard.vue'
+import { db, activateAccount } from '../src/platform/db'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import { useTasksStore } from '../src/features/study/stores/tasks'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useAppStore } from '../src/app/stores/app'
+import { todayKey, addDaysKey, calcStreak } from '../src/shared/utils/date'
+import { STATS_GLOSSARY, filterSessions, dayCount } from '../src/features/study/utils/stats'
+import MistakeEditView from '../src/features/study/pages/MistakeEditView.vue'
+import StatsView from '../src/features/study/pages/StatsView.vue'
+import HomeView from '../src/features/study/pages/HomeView.vue'
+import ProfileCard from '../src/features/account/components/ProfileCard.vue'
 
 let wrapper
 beforeEach(async () => {

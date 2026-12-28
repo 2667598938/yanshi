@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { authorizeRoute } from '../src/router/access'
+import { authorizeRoute } from '../src/app/router/access'
 it.each(['/', '/me', '/focus', '/tasks', '/rooms', '/ai', '/login'])(
   '主管理员访问%s时只进入后台',
   (path) => {

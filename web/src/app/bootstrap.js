@@ -1,0 +1,110 @@
+import { createApp, h, reactive } from 'vue'
+import { createPinia } from 'pinia'
+import router from './router'
+import App from './App.vue'
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
+import '@fontsource/inter/700.css'
+import 'misans/lib/Normal/MiSansVF.min.css'
+import './styles/main.css'
+import './styles/responsive.css'
+import './styles/tokens.css'
+import './styles/motion.css'
+import './styles/typography.css'
+import './styles/unbound-release.css'
+import 'katex/dist/katex.min.css'
+import { useAuthStore } from '../features/account/stores/auth'
+import { useTimerStore } from '../features/study/stores/timer'
+import { afterLogin, afterLogout } from '../platform/sync/account'
+import { useProfileStore } from '../features/account/stores/profile'
+import BrandOpening from './components/BrandOpening.vue'
+import { BRAND } from './config/brand'
+import { claimBrandOpening } from './utils/openingPolicy'
+import { useAppearanceStore } from '../features/operations/stores/appearance'
+import { requestPersistentStorage } from '../platform/db/imageCache'
+
+export function bootstrap() {
+  const app = createApp(App)
+  app.use(createPinia())
+
+  const auth = useAuthStore()
+  const appearance = useAppearanceStore()
+  appearance.hydrate()
+  const openingState = reactive({ siteName: appearance.config.brand_name })
+  let openingApp = null
+  let focusMainAfterMount = false
+  // 只在本地开发允许显式回放；生产与正常访问始终遵守session策略。
+  const previewOpening =
+    import.meta.env.DEV && new URLSearchParams(location.search).get('preview_intro') === '1'
+  if (previewOpening || claimBrandOpening(BRAND.opening)) {
+    // 独立的轻量覆盖层先播放，账号恢复、路由和业务数据在下面同时准备。
+    openingApp = createApp({
+      render: () =>
+        h(BrandOpening, {
+          siteName: openingState.siteName,
+          onDone: () => {
+            focusMainAfterMount = !document.getElementById('main-content')
+            queueMicrotask(() => {
+              openingApp?.unmount()
+              openingApp = null
+            })
+          },
+        }),
+    })
+    openingApp.mount('#brand-opening')
+  }
+  appearance
+    .load()
+    .then(() => {
+      openingState.siteName = appearance.config.brand_name
+    })
+    .catch(() => {
+      openingState.siteName = appearance.config.brand_name
+    })
+  let routerInstalled = false
+  async function mountApplication() {
+    // 首次导航必须等账号恢复结束，避免旧缓存或有效Cookie被错误分流。
+    if (!routerInstalled) {
+      app.use(router)
+      routerInstalled = true
+    }
+    await router.isReady()
+    app.mount('#app')
+    if (focusMainAfterMount && document.activeElement === document.body) {
+      document.getElementById('main-content')?.focus({ preventScroll: true })
+    }
+    focusMainAfterMount = false
+  }
+
+  // 先用 refresh Cookie 恢复会话，再切换该账号的本地库并载入数据，最后挂载
+  async function boot() {
+    await auth.restore().catch(() => {})
+    if (auth.user) {
+      const owner = auth.user.id
+      await afterLogin(owner)
+      try {
+        await auth.fetchMe()
+        if (!auth.isSuperAdmin) await useProfileStore().load(true)
+      } catch (e) {
+        // 仅清理当前启动所恢复的身份，429 等暂时错误允许重试。
+        if (!auth.user || (auth.user.id === owner && [401, 403].includes(e.status))) {
+          if (auth.user) auth.clear()
+          await afterLogout()
+        }
+      }
+    } else {
+      await afterLogout()
+    }
+    if (!auth.isSuperAdmin) useTimerStore().resumeOnLoad()
+    void requestPersistentStorage()
+    await mountApplication()
+  }
+
+  boot().catch(async (e) => {
+    console.error('本地数据初始化失败', e)
+    auth.clear()
+    void requestPersistentStorage()
+    await mountApplication()
+  })
+}

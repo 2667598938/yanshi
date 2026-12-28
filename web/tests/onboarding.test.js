@@ -4,7 +4,7 @@ import {
   shouldAutoShowOnboarding,
   shouldShowOnboardingEntry,
   onboardingEntryHint,
-} from '../src/utils/onboarding'
+} from '../src/features/account/utils/onboarding'
 
 describe('shouldAutoShowOnboarding', () => {
   it('没选过梦校、没考试日期、没记录的新用户要自动走引导', () => {

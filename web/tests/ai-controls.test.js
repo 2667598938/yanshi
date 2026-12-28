@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import AiModelPicker from '../src/components/ai/AiModelPicker.vue'
-import AiAttachmentMenu from '../src/components/ai/AiAttachmentMenu.vue'
-import AiMessageState from '../src/components/ai/AiMessageState.vue'
+import AiModelPicker from '../src/features/ai/components/AiModelPicker.vue'
+import AiAttachmentMenu from '../src/features/ai/components/AiAttachmentMenu.vue'
+import AiMessageState from '../src/features/ai/components/AiMessageState.vue'
 
-const controlsCSS = readFileSync('src/assets/styles/ai-controls.css', 'utf8')
+const controlsCSS = readFileSync('src/features/ai/styles/ai-controls.css', 'utf8')
 let styleEl
 let hostEl
 

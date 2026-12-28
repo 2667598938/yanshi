@@ -3,12 +3,12 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
-import { activateAccount, activeAccountId, db } from '../src/db'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useTasksStore } from '../src/stores/tasks'
-import { useTimerStore } from '../src/stores/timer'
-import FocusView from '../src/views/FocusView.vue'
-import TasksView from '../src/views/TasksView.vue'
+import { activateAccount, activeAccountId, db } from '../src/platform/db'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useTasksStore } from '../src/features/study/stores/tasks'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import FocusView from '../src/features/study/pages/FocusView.vue'
+import TasksView from '../src/features/study/pages/TasksView.vue'
 
 const userId = 721
 const elapsedSeconds = 125
@@ -152,7 +152,7 @@ it('任务发起专注只记录一次时长，显式确认后才完成原任务'
   await vi.waitFor(() => expect(wrapper.get('.task-focus-result').text()).toContain(target.title))
   expect(router.currentRoute.value).toMatchObject({
     path: '/focus',
-    query: { taskId: target.id, subjectId: subject.id, content: target.title },
+    query: { taskId: target.id, subjectId: subject.id },
   })
   expect(wrapper.get('.task-focus-result').text()).toContain(target.acceptCriteria)
 

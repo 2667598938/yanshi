@@ -50,16 +50,30 @@ def get_current_user(request: Request, db=Depends(get_db)):
     user = db.get(User, int(data["sub"]))
     if not user or user.token_version != data.get("ver") or user.status in ("banned", "deleted"):
         raise ApiError(401, 40101, "请重新登录")
-    from .services.session_security import require_active_session
+    from app.modules.account.services.session_security import require_active_session
 
     require_active_session(request, db, data)
     request.state.actor_id = user.id
+    request.state.session_id = data["sid"]
     return user
 
 
-def get_admin(user=Depends(get_current_user)):
+def get_admin_account(user=Depends(get_current_user)):
     if user.role != "admin":
         raise ApiError(403, 40301, "需要管理员权限")
+    return user
+
+
+def get_admin(request: Request, user=Depends(get_admin_account), db=Depends(get_db)):
+    from app.modules.account.services.workspace import verify
+
+    request.state.workspace_until = verify(request, user, db)
+    return user
+
+
+def get_moderated_user(request: Request, user=Depends(get_current_user), db=Depends(get_db)):
+    if user.role == "admin":
+        return get_admin(request, user, db)
     return user
 
 

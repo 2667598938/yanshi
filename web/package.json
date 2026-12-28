@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/build-neural-demo.mjs",
+    "pretest": "node scripts/build-neural-demo.mjs",
     "dev": "vite",
     "test": "node --test tests/finish-motion.node.mjs tests/record-sync.node.mjs && vitest run",
     "prebuild": "node scripts/build-neural-demo.mjs",
@@ -32,5 +34,13 @@
     "prettier": "^3.10.2",
     "vite": "^8.4.1",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "js-beautify": {
+      "glob": "^15.0.15",
+      "editorconfig": {
+        "minimatch": "^11.0.27"
+      }
+    }
   }
 }

@@ -3,7 +3,7 @@ import asyncio
 import httpx
 import pytest
 
-from app.services.ai import fetch_models
+from app.modules.ai.services.ai import fetch_models
 from app.tests.test_ai import friend
 
 
@@ -33,7 +33,7 @@ def test_model_catalog_classifies_without_exposing_provider_secrets(monkeypatch,
                 status, json={"error": "secret-provider-key"}, headers={"Retry-After": "99"}
             )
 
-    monkeypatch.setattr("app.services.ai.httpx.AsyncClient", FakeClient)
+    monkeypatch.setattr("app.modules.ai.services.ai.httpx.AsyncClient", FakeClient)
     result = asyncio.run(fetch_models("https://api.deepseek.com/v1", "private-key"))
     assert not result and result.error["code"] == code
     assert "secret-provider-key" not in str(result.error) and "private-key" not in str(result.error)
@@ -73,7 +73,7 @@ def test_retired_personal_discovery_cannot_send_a_supplied_key_upstream(
     async def unexpected(*args):
         pytest.fail("retired personal discovery contacted the provider")
 
-    monkeypatch.setattr("app.services.ai.fetch_models", unexpected)
+    monkeypatch.setattr("app.modules.ai.services.ai.fetch_models", unexpected)
     for refresh in (False, True):
         response = client.post(
             "/api/v1/ai/models",

@@ -2,9 +2,9 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { ref, reactive, nextTick } from 'vue'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import { useGroupPresence } from '../src/composables/useGroupPresence'
-import { useStudyRoomStore } from '../src/stores/studyRoom'
-import GroupLearningView from '../src/views/GroupLearningView.vue'
+import { useGroupPresence } from '../src/features/rooms/composables/useGroupPresence'
+import { useStudyRoomStore } from '../src/features/rooms/stores/studyRoom'
+import GroupLearningView from '../src/features/rooms/pages/GroupLearningView.vue'
 const mocks = vi.hoisted(() => ({
   auth: null,
   timer: null,
@@ -13,9 +13,9 @@ const mocks = vi.hoisted(() => ({
   members: vi.fn(),
 }))
 vi.mock('vue-router', () => ({ useRoute: () => mocks.route, useRouter: () => ({ back: vi.fn() }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => mocks.timer }))
-vi.mock('../src/stores/subjects', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => mocks.timer }))
+vi.mock('../src/features/study/stores/subjects', () => ({
   useSubjectsStore: () => ({ byId: { math: { name: '数学' } } }),
 }))
 vi.mock('../src/api', () => ({

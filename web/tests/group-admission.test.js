@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import RoomsView from '../src/views/RoomsView.vue'
+import RoomsView from '../src/features/rooms/pages/RoomsView.vue'
 import { roomApi } from '../src/api'
 const state = vi.hoisted(() => ({ push: vi.fn() }))
 const askConfirm = vi.hoisted(() => vi.fn())
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: state.push, back: vi.fn() }) }))
 vi.mock('../src/api', () => ({
   publicApi: { config: vi.fn().mockResolvedValue({ features: ['text_room'] }) },
@@ -42,7 +42,7 @@ it('默认私密创建好友房间，取消共享确认时不发送任何建房�
     capacity: 50,
     accept_sharing: true,
   })
-  expect(askConfirm.mock.calls[0][0]).toContain('包含历史学习数据')
+  expect(askConfirm.mock.calls[0][0]).toContain('默认不共享历史学习数据')
   expect(askConfirm.mock.calls[0][0]).toContain('AI 密钥和聊天')
 })
 it('凭码加入必须手动确认，取消时不会提交；列表不再显示四人限制', async () => {

@@ -4,13 +4,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { activateAccount, db } from '../src/db'
-import { useClockStore } from '../src/stores/clock'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { resetSyncRuntime } from '../src/sync/engine'
-import { REVIEW_INTERVALS } from '../src/data/subjects'
-import { toastState } from '../src/composables/useToast'
-import MistakesView from '../src/views/MistakesView.vue'
+import { activateAccount, db } from '../src/platform/db'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { resetSyncRuntime } from '../src/platform/sync/engine'
+import { REVIEW_INTERVALS } from '../src/features/study/data/subjects'
+import { toastState } from '../src/shared/composables/useToast'
+import MistakesView from '../src/features/study/pages/MistakesView.vue'
 
 const userId = 707
 let wrapper
@@ -116,4 +116,15 @@ it('末轮自评只写一次历史，列表与详情说明复习周期已完成'
   expect(saved).toMatchObject({ mastered: 1, stage: REVIEW_INTERVALS.length, nextReviewAt: null })
   expect(saved.history).toHaveLength(1)
   expect(saved.history[0]).toMatchObject({ at: dueAt, fromStage: finalStage, remembered: true })
+})
+
+it('暂停保留原轮次，到期队列和旧标签页都不能推进', async () => {
+  await activateAccount(userId)
+  setActivePinia(createPinia())
+  const store = useMistakesStore()
+  const item = await store.add({ content: '暂停复习' })
+  await store.update(item.id, { nextReviewAt: 1, reviewPaused: true })
+  expect(store.dueReview).toHaveLength(0)
+  expect(await store.review(item.id, true)).toMatchObject({ advanced: false })
+  expect(await db.mistakes.get(item.id)).toMatchObject({ stage: 0, history: [], reviewPaused: true })
 })

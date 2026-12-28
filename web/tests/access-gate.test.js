@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { it, expect } from 'vitest'
-import { routes } from '../src/router'
-import { authorizeRoute, PUBLIC_PAGES } from '../src/router/access'
+import { routes } from '../src/app/router'
+import { authorizeRoute, PUBLIC_PAGES } from '../src/app/router/access'
 const stub = { template: '<div>页面</div>' }
 function routerFor(auth) {
   const router = createRouter({

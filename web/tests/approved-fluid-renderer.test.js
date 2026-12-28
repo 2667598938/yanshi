@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createFluidRenderer } from '../src/components/unbound/approvedFluidRenderer.mjs'
+import { createFluidRenderer } from '../src/shared/motion/approvedFluidRenderer.mjs'
 
 afterEach(() => vi.unstubAllGlobals())
 

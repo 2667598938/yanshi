@@ -3,7 +3,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { diffDayKeys } from '../src/utils/date'
+import { diffDayKeys } from '../src/shared/utils/date'
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn() }))
 vi.mock('vue-router', () => ({
@@ -14,7 +14,7 @@ vi.mock('../src/api', () => ({
   schoolApi: { list: vi.fn() },
   inspirationApi: { bullets: vi.fn() },
 }))
-vi.mock('../src/db', () => {
+vi.mock('../src/platform/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
   return {
     db,
@@ -22,9 +22,9 @@ vi.mock('../src/db', () => {
     localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
   }
 })
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/components/SchoolBullets.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../src/components/BlobImage.vue', () => ({
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/features/schools/components/SchoolBullets.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/shared/ui/BlobImage.vue', () => ({
   default: {
     props: ['src'],
     template: '<img class="blob-image" :src="src" />',
@@ -32,9 +32,9 @@ vi.mock('../src/components/BlobImage.vue', () => ({
 }))
 
 import { schoolApi } from '../src/api'
-import { db } from '../src/db'
-import { useAuthStore } from '../src/stores/auth'
-import DreamWallView from '../src/views/DreamWallView.vue'
+import { db } from '../src/platform/db'
+import { useAuthStore } from '../src/features/account/stores/auth'
+import DreamWallView from '../src/features/schools/pages/DreamWallView.vue'
 
 let wrapper
 let pinia

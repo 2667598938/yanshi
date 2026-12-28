@@ -2,7 +2,7 @@
 // 后端 int|None 校验失败 → 管理员删他人帖子必定 400（P1-1）。
 // 期望：undefined / null 的 query 值直接丢掉，0 / false / '' 保留。
 import { beforeEach, it, expect, vi } from 'vitest'
-import { http } from '../src/api/http'
+import { http } from '../src/platform/http/client'
 
 const auth = vi.hoisted(() => ({
   user: { id: 1 },
@@ -10,7 +10,7 @@ const auth = vi.hoisted(() => ({
   canRefresh: false,
   tryRefresh: vi.fn(),
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => auth }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => auth }))
 beforeEach(() => {
   auth.user = { id: 1 }
   auth.accessToken = 'token'

@@ -29,6 +29,10 @@ sys.path.insert(0, str(root / 'server/app/tests'))
 
 import conftest
 import test_ai_platform_gateway as gateway
+from app.modules.ai.services.ai_litellm import adapters
+
+# Uvicorn lifespan is disabled for the fixture. Match the wallet worker warmup.
+adapters()
 
 CHANNEL = 'TLS 回归渠道'
 MODEL = 'public-alpha'
@@ -58,13 +62,13 @@ def isolated_gateway():
                     worker = threading.Thread(target=server.run, kwargs={'sockets': [listener]}, daemon=True)
                     worker.start()
                     try:
-                        yield 'http://127.0.0.1:' + str(listener.getsockname()[1]), upstream[2]
+                        yield 'http://127.0.0.1:' + str(listener.getsockname()[1]), upstream[2], conftest.workspace_fixture(app.state.settings)
                     finally:
                         server.should_exit = True
                         worker.join(timeout=10)
 
 
-def verify_workflow(page, origin, controls, width):
+def verify_workflow(page, origin, controls, width, seed):
     def button(name, scope=page):
         return scope.get_by_role('button', name=name, exact=True)
 
@@ -76,6 +80,13 @@ def verify_workflow(page, origin, controls, width):
     })
     expect(fixture_login).to_be_ok()
     session = fixture_login.json()['data']
+    for _ in range(2):
+        unlocked = page.request.post(origin + '/api/v1/owner/workspace-session',
+            headers={'Authorization':'Bearer '+session['access_token']},
+            data=conftest.workspace_proof(seed))
+        if unlocked.ok:
+            break
+    expect(unlocked).to_be_ok()
     user = session['user']
     page.add_init_script("localStorage.setItem('yanshi:session', JSON.stringify(" + json.dumps(user) + "))")
     page.goto(origin + '/admin/ai')
@@ -93,7 +104,7 @@ def verify_workflow(page, origin, controls, width):
     assert created.value.ok, f"Channel create returned HTTP {created.value.status}"
     assert gateway.KEY not in created.value.text(), 'The connection response must not contain the saved key.'
     connection_id = created.value.json()['data']['id']
-    connection = row(CHANNEL)
+    connection = page.locator('[aria-labelledby="ai-connections-title"] tbody tr').filter(has_text=CHANNEL)
     expect(connection).to_contain_text('已配置 · ••••••••')
     expect(page.locator('.admin-ai')).not_to_contain_text(gateway.KEY)
 
@@ -101,6 +112,22 @@ def verify_workflow(page, origin, controls, width):
     expect(dialog.get_by_label('API Key')).to_have_value('')
     bounds = dialog.bounding_box()
     assert bounds and 0 <= bounds['x'] and bounds['x'] + bounds['width'] <= width + 1
+    dialog.locator('details summary').click()
+    dialog.locator('[name=channel-rpm]').fill('4')
+    dialog.locator('[name=channel-failures]').fill('2')
+    dialog.locator('[name=channel-cooldown]').fill('92')
+    with page.expect_response(lambda r: r.request.method == 'PATCH' and r.url.endswith(connection_id)) as update:
+        button('保存', dialog).click()
+    assert update.value.ok
+    assert 'api_key' not in update.value.request.post_data_json
+    assert update.value.json()['data']['traffic_policy'] == {
+        'requests_per_minute': 4, 'failure_threshold': 2, 'cooldown_seconds': 92,
+    }
+    expect(connection).to_contain_text('本分钟 0 / 4')
+    button('编辑', connection).click()
+    dialog.locator('details summary').click()
+    expect(dialog.locator('[name=channel-cooldown]')).to_have_value('92')
+    assert dialog.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
     button('取消', dialog).click()
 
     button('停用', connection).click()
@@ -128,6 +155,7 @@ def verify_workflow(page, origin, controls, width):
     expect(page.locator('.admin-ai')).to_contain_text('模型已保存')
 
     button('探测', model).click()
+    expect(dialog.locator('[name=probe-output]')).to_have_value('32')
     try:
         controls['reject'] = True
         with page.expect_response(lambda response: response.url.endswith('/probe')
@@ -148,6 +176,32 @@ def verify_workflow(page, origin, controls, width):
     button('发布', model).click()
     button('确认', confirmation).click()
     expect(model).to_contain_text('已发布')
+
+    model_response = page.request.get(origin + ADMIN + '/models', headers={
+        'Authorization': 'Bearer ' + session['access_token'],
+    })
+    model_id = next(item['id'] for item in model_response.json()['data']['items']
+                    if item['provider_model_id'] == MODEL)
+    button('供应商支出预算').click()
+    expect(page.locator('.admin-ai')).to_contain_text('首次保存即启用')
+    for scope, target in [('platform', 'default'), ('providers', connection_id), ('models', model_id)]:
+        page.get_by_label('策略范围', exact=True).select_option(scope)
+        if scope != 'platform':
+            page.get_by_label('对象 ID', exact=True).fill(target)
+        button('读取策略').click()
+        form = page.locator('form.ai-form')
+        form.get_by_label('币种', exact=True).fill('USD')
+        form.get_by_label('每日预算', exact=True).fill('100')
+        form.get_by_label('预警阈值（%）', exact=True).fill('80')
+        if scope == 'models':
+            form.get_by_label('模型单次成本上限', exact=True).fill('4')
+        with page.expect_response(lambda r: r.request.method == 'PUT' and '/supplier-budgets/policies/' in r.url) as saved:
+            button('保存策略').click()
+        assert saved.value.ok
+        expect(page.locator('.admin-ai')).to_contain_text('供应商支出策略已保存')
+    assert page.get_by_label('策略范围', exact=True).locator('option[value=users]').count() == 0
+    expect(page.get_by_label('供应商支出', exact=True)).not_to_contain_text('Token')
+    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1')
 
     button('用量与日志').click()
     button('请求日志').click()
@@ -195,6 +249,18 @@ def verify_workflow(page, origin, controls, width):
     button('探测', model).click()
     expect(dialog).to_contain_text('账单超过探测预留')
     expect(button('开始探测', dialog)).to_be_disabled()
+    dialog.get_by_label('关闭').click()
+    button('渠道与密钥').click()
+    button('删除渠道', connection).click()
+    expect(dialog).to_contain_text('清除密钥')
+    button('取消', dialog).click()
+    expect(connection).to_have_count(1)
+    button('删除渠道', connection).click()
+    with page.expect_response(lambda r: r.request.method == 'DELETE' and r.url.endswith(connection_id)) as retired:
+        button('确认', dialog).click()
+    assert retired.value.ok
+    expect(connection).to_have_count(0)
+    expect(page.locator('.admin-ai')).to_contain_text('尚未配置服务商')
     print(f'Chromium {width}px: administrator workflow passed', flush=True)
 
 
@@ -202,7 +268,7 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('AI_ADMIN_CHROMIUM'))
     try:
         for width, scheme in [(1280, 'light'), (390, 'dark')]:
-            with isolated_gateway() as (origin, controls):
+            with isolated_gateway() as (origin, controls, seed):
                 page = browser.new_page(viewport={'width': width, 'height': 900}, color_scheme=scheme,
                                         reduced_motion='reduce', base_url=origin)
                 try:
@@ -210,7 +276,7 @@ with sync_playwright() as playwright:
                     page.set_default_timeout(5000)
                     page.route('**/*', lambda route: route.continue_()
                                if route.request.url.startswith(origin + '/') else route.abort())
-                    verify_workflow(page, origin, controls, width)
+                    verify_workflow(page, origin, controls, width, seed)
                 finally:
                     page.close()
     finally:

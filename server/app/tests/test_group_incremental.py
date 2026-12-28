@@ -23,6 +23,9 @@ def change(client, h, rid, revision, record):
 def test_incremental_updates_deletions_and_private_ids(client):
     admin = headers(client)
     peer = register_friend(client, admin, "delta@test.com", "增量同学")
+    from app.tests.test_room_grants import grant
+
+    grant(client, peer, 1, ["task_title"])
     uid = client.get("/api/v1/auth/me", headers=peer).json()["data"]["id"]
     base = f"/api/v1/group/members/{uid}/learning"
     push(client, peer, [{"id": "math", "type": "task", "title": "数学"}])
@@ -55,6 +58,9 @@ def test_incremental_updates_deletions_and_private_ids(client):
 def test_snapshot_pagination_keeps_first_watermark_and_rechecks_acl(client):
     h = headers(client)
     peer = register_friend(client, h, "snapshot@test.com", "分页同学")
+    from app.tests.test_room_grants import grant
+
+    grant(client, peer, 1, ["task_title"])
     uid = client.get("/api/v1/auth/me", headers=peer).json()["data"]["id"]
     # Include a legacy record with no change-log entry: initial snapshots must retain it.
     with client.app.state.session_factory() as db:

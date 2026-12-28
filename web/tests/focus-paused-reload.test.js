@@ -3,10 +3,10 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { activateAccount, activeAccountId, currentKey, db } from '../src/db'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useTimerStore } from '../src/stores/timer'
-import FocusView from '../src/views/FocusView.vue'
+import { activateAccount, activeAccountId, currentKey, db } from '../src/platform/db'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import FocusView from '../src/features/study/pages/FocusView.vue'
 
 const localUserId = 723
 let wrapper
@@ -67,7 +67,7 @@ it('暂停后重载可继续原专注，保存时扣除暂停且仅写一次', a
   await wrapper.get('.more-toggle').trigger('click')
   const stopwatch = wrapper
     .findAll('.mode-btn')
-    .find((button) => button.text().includes('心流正向'))
+    .find((button) => button.text().includes('正计时'))
   expect(stopwatch).toBeDefined()
   await stopwatch.trigger('click')
   await wrapper.get('#learning-content').setValue('继续推导积分题')

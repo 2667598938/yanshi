@@ -18,9 +18,7 @@ _FTS_PREFIXES = ("help_articles_fts", "help_feedback_fts")
 
 def include_object(object_, name, type_, reflected, compare_to):
     """FTS5 虚拟表由迁移显式维护，不参与模型与数据库的自动差异比较。"""
-    if type_ == "table" and name and name.startswith(_FTS_PREFIXES):
-        return False
-    return True
+    return not (type_ == "table" and name and name.startswith(_FTS_PREFIXES))
 
 
 def run_migrations_offline():
@@ -38,7 +36,13 @@ def run_migrations_offline():
 
 def run_migrations_online():
     engine = create_engine(settings.database_url)
-    with engine.connect() as connection:
+    sqlite = engine.dialect.name == "sqlite"
+    scope = engine.begin() if sqlite else engine.connect()
+    with scope as connection:
+        # 旧版 sqlite3 不会为 DDL 自动开启事务。在 Alembic 配置前显式开启，
+        # 让整个命令共用外层事务。后续版本拒绝降级时，前面删掉的表也要回滚。
+        if sqlite and not connection.connection.driver_connection.in_transaction:
+            connection.exec_driver_sql("BEGIN")
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

@@ -2,17 +2,17 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { getActivePinia } from 'pinia'
-import TasksView from '../src/views/TasksView.vue'
-import { activateAccount, db } from '../src/db'
-import { useClockStore } from '../src/stores/clock'
-import { useTasksStore } from '../src/stores/tasks'
-import { useTimerStore } from '../src/stores/timer'
-import { resetSyncRuntime } from '../src/sync/engine'
+import TasksView from '../src/features/study/pages/TasksView.vue'
+import { activateAccount, db } from '../src/platform/db'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useTasksStore } from '../src/features/study/stores/tasks'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import { resetSyncRuntime } from '../src/platform/sync/engine'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 // Local acceptance: keep real stores, Dexie and enqueueDelete; prevent network work.
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: false }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: false }) }))
 
 const today = '2026-12-06'
 let wrapper

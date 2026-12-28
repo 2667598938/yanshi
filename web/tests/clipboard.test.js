@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { copyText } from '../src/utils/clipboard'
-import RoomsView from '../src/views/RoomsView.vue'
-import RoomView from '../src/views/RoomView.vue'
+import { copyText } from '../src/shared/utils/clipboard'
+import RoomsView from '../src/features/rooms/pages/RoomsView.vue'
+import RoomView from '../src/features/rooms/pages/RoomView.vue'
 import { roomApi } from '../src/api'
 
 const mocks = vi.hoisted(() => ({
@@ -17,11 +17,11 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.push, replace: mocks.replace, back: vi.fn() }),
   useRoute: () => ({ params: { id: '2' } }),
 }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => mocks.timer }))
-vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 }, isAdmin: false }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: mocks.askConfirm }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => mocks.timer }))
+vi.mock('../src/features/study/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 }, isAdmin: false }) }))
 vi.mock('../src/api', () => ({
   publicApi: { config: vi.fn().mockResolvedValue({ features: ['checkin_room'] }) },
   roomApi: { get: vi.fn(), list: vi.fn(), heartbeat: vi.fn(), putGoal: vi.fn(), leave: vi.fn() },

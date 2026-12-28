@@ -2,16 +2,17 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { defineComponent, onBeforeUnmount } from 'vue'
-import RoomView from '../src/views/RoomView.vue'
+import RoomView from '../src/features/rooms/pages/RoomView.vue'
 import { roomApi } from '../src/api'
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '7' }, name: 'room-detail' }),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }),
 }))
-vi.mock('../src/api', () => ({ roomApi: { get: vi.fn(), applies: vi.fn(), update: vi.fn() } }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
-vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+vi.mock('../src/api', () => ({ roomApi: { transfer:vi.fn(),decideTransfer:vi.fn(), get: vi.fn(), applies: vi.fn(), update: vi.fn() } }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
+vi.mock('../src/features/study/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+vi.mock('../src/shared/composables/useConfirm',()=>({askConfirm:vi.fn().mockResolvedValue(true)}))
 let wrapper, current
 const closed = vi.fn()
 const Media = defineComponent({
@@ -127,4 +128,26 @@ it('只改名称不重设原有房间类型和容量', async () => {
     intro: '每天一起学',
     visibility: 'private',
   })
+})
+
+it('房主发送邀请后可撤回，接收方确认时带上邀请版本', async () => {
+  const transfer = {id:33, revision:1, recipient_id:2,giver_id:1,deadline:'2028-02-01T12:00:00Z'}
+  let active = null
+  roomApi.get.mockImplementation(async()=>({...state(),members:[{user_id:2,role:'member',nickname:'同学'}],transfer:active}))
+  roomApi.transfer.mockImplementation(async()=> { active = transfer })
+  await open()
+  await wrapper.findAll('button').find(b=>b.text()==='转让房主').trigger('click')
+  await flushPromises()
+  expect(roomApi.transfer).toHaveBeenCalledWith(7,2)
+  await wrapper.get('.room-transfer button').trigger('click')
+  await flushPromises()
+  expect(roomApi.decideTransfer).toHaveBeenCalledWith(7,transfer,'cancel')
+  wrapper.unmount()
+  current.my_role = 'member'
+  active = {...transfer,giver_id:2,recipient_id:1}
+  wrapper = mount(RoomView, { global: { stubs: { BlobImage: true, RoomMedia: Media } } })
+  await flushPromises()
+  await wrapper.get('.room-transfer .btn-primary').trigger('click')
+  await flushPromises()
+  expect(roomApi.decideTransfer).toHaveBeenCalledWith(7,active,'accept')
 })

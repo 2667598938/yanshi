@@ -3,12 +3,12 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { http } from '../src/api/http'
-import { activateAccount, db } from '../src/db'
-import { useAuthStore } from '../src/stores/auth'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { resetSyncRuntime, syncNow, waitForSync } from '../src/sync/engine'
-import MistakesView from '../src/views/MistakesView.vue'
+import { http } from '../src/platform/http/client'
+import { activateAccount, db } from '../src/platform/db'
+import { useAuthStore } from '../src/features/account/stores/auth'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { resetSyncRuntime, syncNow, waitForSync } from '../src/platform/sync/engine'
+import MistakesView from '../src/features/study/pages/MistakesView.vue'
 
 const ownerId = 716
 const otherId = 717

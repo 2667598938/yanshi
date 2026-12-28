@@ -3,16 +3,16 @@
 // 节点寄语/长寄语加 500 字计数，保存加防重复提交。
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
-import TimeNodesView from '../src/views/TimeNodesView.vue'
-import { askConfirm } from '../src/composables/useConfirm'
+import TimeNodesView from '../src/features/study/pages/TimeNodesView.vue'
+import { askConfirm } from '../src/shared/composables/useConfirm'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ back: vi.fn() }) }))
 const nodes = { list: [], load: vi.fn(), save: vi.fn(), remove: vi.fn() }
-vi.mock('../src/stores/timeNodes', () => ({ useTimeNodesStore: () => nodes }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { custom_motto: '' } }) }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
-vi.mock('../src/api/http', () => ({ http: { get: vi.fn().mockResolvedValue([]), post: vi.fn() } }))
+vi.mock('../src/features/study/stores/timeNodes', () => ({ useTimeNodesStore: () => nodes }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { custom_motto: '' } }) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
+vi.mock('../src/platform/http/client', () => ({ http: { get: vi.fn().mockResolvedValue([]), post: vi.fn() } }))
 
 let wrapper
 beforeEach(() => {

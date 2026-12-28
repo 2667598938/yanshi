@@ -2,8 +2,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AdminAIView from '../src/views/AdminAIView.vue'
-import { confirmOk } from '../src/composables/useConfirm'
+import AdminAIView from '../src/admin/ai/AdminAIView.vue'
+import { confirmOk } from '../src/shared/composables/useConfirm'
 
 const base = '/api/v1/admin/ai'
 const envelope = (data) => ({ ok: true, status: 200, json: async () => ({ code: 0, data }) })
@@ -39,6 +39,9 @@ const observation = {
   input_tokens: 12,
   output_tokens: 7,
   provider_request_id: 'trace-safe',
+  requested_model: draft.provider_model_id,
+  served_model: 'other-model',
+  model_matches: false,
   latency_ms: 150,
   cost_minor: null,
   currency: 'CNY',
@@ -116,6 +119,63 @@ afterEach(() => {
 })
 
 describe('AI 管理合同', () => {
+  it('额度扣减供应商预算复用预算编辑并保持独立接口和用户范围', async () => {
+    const policy = { currency: 'USD', daily_minor: 8, warning_percent: 80, paused: false }
+    const path = base + '/supplier-budgets/policies/platform/default'
+    const fetch = await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === path) return envelope(method === 'PUT' ? body : policy)
+      if (url === base + '/supplier-budgets/usage/platform/default')
+        return envelope({
+          ...freeUsage,
+          currency: 'USD',
+          held_minor: 4,
+          matched_statement_minor: 0,
+          unverified_requests: 0,
+        })
+      return envelope({ items: [] })
+    })
+    await click('供应商支出预算')
+    expect(wrapper.text()).toContain('首次保存即启用')
+    expect(wrapper.findAll('option').map((option) => option.text())).not.toContain('用户默认额度')
+    await wrapper.get('form.ai-filters').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[aria-label="供应商支出"]').text()).toContain('未结成本预留')
+    expect(wrapper.get('[aria-label="供应商支出"]').text()).not.toContain('Token')
+    await wrapper.get('form.ai-form').trigger('submit')
+    await flushPromises()
+    expect(fetch.mock.calls.some(([url, opts]) => url === path && opts.method === 'PUT')).toBe(true)
+    expect(fetch.mock.calls.some(([url]) => url.includes('/free-ai/'))).toBe(false)
+    expect(wrapper.text()).toContain('供应商支出策略已保存')
+  })
+
+  it('概览显示固定费率与未配置支出上限并可转到模型价目', async () => {
+    await render((url) =>
+      url === base + '/overview'
+        ? envelope({
+            ...overview,
+            wallet_configuration: {
+              wallet_enabled: true,
+              billing_mode: 'credits',
+              supplier_limits_configured: false,
+              models_with_gaps: [
+                {
+                  model_id: draft.id,
+                  name: draft.name,
+                  issues: ['fixed_credit_fallback', 'supplier_budget_not_configured'],
+                },
+              ],
+            },
+          })
+        : envelope({ items: [] }),
+    )
+    const configuration = wrapper.get('[aria-label="钱包配置检查"]')
+    expect(configuration.text()).toContain('未发布用户价目，沿用固定费率')
+    expect(configuration.text()).toContain('额度扣减模式尚无供应商支出上限')
+    await click('核对模型价目')
+    expect(wrapper.text()).toContain('模型与发布')
+  })
+
   it('编辑单用户 Token 时保留每日调用次数并显示余量', async () => {
     const path = base + '/free-ai/policies/users/17'
     const fetch = await render((url, method, body) => {
@@ -411,6 +471,8 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('dialog').text()).toContain('单次预算预留 CNY 3')
     await click('开始探测')
     expect(wrapper.get('dialog').text()).toContain('探测结果 成功')
+    expect(wrapper.get('dialog').text()).toContain('请求模型 example-model · 返回模型 other-model')
+    expect(wrapper.get('dialog').text()).toContain('标识不一致')
     await wrapper.get('dialog .ai-dialog-actions button').trigger('click')
     await click('发布')
     expect(model.status).toBe('draft')
@@ -423,6 +485,7 @@ describe('AI 管理合同', () => {
     await click('请求日志')
     await click('详情')
     expect(wrapper.get('dialog').text()).toContain('trace-safe')
+    expect(wrapper.get('dialog').text()).toContain('标识不一致')
     expect(wrapper.get('dialog').text()).toContain('供应商成本待核')
     expect(wrapper.get('dialog').text()).toContain('估算成本CNY 1')
     expect(wrapper.get('dialog').text()).toContain('预算预留CNY 3')
@@ -509,7 +572,14 @@ describe('AI 管理合同', () => {
   })
 
   it('显示脱敏故障归因并忽略未识别的上游错误正文', async () => {
-    const rejected = { ...observation, id: 42, status: 'failed', error: 'upstream_http_error' }
+    const rejected = {
+      ...observation,
+      id: 42,
+      served_model: null,
+      model_matches: null,
+      status: 'failed',
+      error: 'upstream_access_denied',
+    }
     const rawError = { ...observation, id: 43, status: 'failed', error: 'sensitive-upstream-text' }
     await render((url) => {
       const [path] = url.split('?')
@@ -523,7 +593,9 @@ describe('AI 管理合同', () => {
     await click('用量与日志')
     const details = wrapper.findAll('tbody button')
     await details[0].trigger('click')
-    expect(wrapper.get('dialog').text()).toContain('供应商拒绝请求')
+    expect(wrapper.get('dialog').text()).toContain('供应商拒绝访问')
+    expect(wrapper.get('dialog').text()).toContain('无法确认模型身份')
+    expect(wrapper.get('dialog').text()).not.toContain('标识不一致')
     await wrapper.get('dialog button[aria-label="关闭"]').trigger('click')
     await details[1].trigger('click')
     expect(wrapper.get('dialog').text()).toContain('未识别的错误类型')
@@ -738,6 +810,8 @@ describe('AI 管理合同', () => {
       ledger_held_units: 200,
       ledger_debited_units: 13,
       ledger_outstanding_units: 0,
+      ledger_released_units: 160,
+      ledger_expired_units: 27,
       provider_usage_quality: 'exact',
       supplier_cost_minor: null,
       consistent: true,
@@ -745,6 +819,8 @@ describe('AI 管理合同', () => {
     const bucket = {
       bucket_id: 12,
       scope: 'local_only',
+      expires_at: '2020-02-01T12:00:00Z',
+      expired: true,
       available: 200,
       reserved: 0,
       ledger_available: 201,
@@ -793,6 +869,7 @@ describe('AI 管理合同', () => {
     await forms[0].trigger('submit')
     await flushPromises()
     expect(wrapper.get('tbody').text()).toContain('有差异')
+    expect(wrapper.get('tbody').text()).toContain('已过期')
     await click('下一页')
     expect(wrapper.get('tbody').text()).toContain('一致')
     await click('上一页')
@@ -801,6 +878,7 @@ describe('AI 管理合同', () => {
     await wrapper.get('dialog select').setValue('local_only')
     const expiresAt = new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 16)
     await wrapper.get('dialog input[type=datetime-local]').setValue(expiresAt)
+    expect(wrapper.get('dialog').text()).toContain('本地时间')
     await submit()
     expect(wrapper.get('dialog').text()).toContain('重试会沿用同一个发放键和参数')
     await click('关闭')
@@ -816,7 +894,30 @@ describe('AI 管理合同', () => {
     await forms[1].trigger('submit')
     await flushPromises()
     expect(wrapper.get('.ai-details').text()).toContain('200 / 13 / 0')
+    expect(wrapper.get('.ai-details').text()).toContain('退回可用 / 到期作废160 / 27')
     expect(wrapper.get('.ai-details').text()).toContain('供应商实付待核')
+    expect(wrapper.get('.ai-details').text()).toContain('模型标识待核')
+    Object.assign(receipt, {
+      provider_request_id: 'supplier-ref-42',
+      supplier_statement_id: 57,
+      supplier_statement_status: 'matched_no_estimate',
+      requested_model: 'deepseek-v4.1-flash',
+      served_model: 'deepseek-v4-1-flash-1017',
+      model_matches: false,
+      supplier_currency: 'USD',
+      supplier_cost_minor: 0,
+    })
+    await forms[1].trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.ai-details').text()).toContain('供应商实付USD 0')
+    expect(wrapper.get('.ai-details').text()).toContain('账单明细 ID57')
+    const details = wrapper.get('.ai-details').text()
+    expect(details).toContain('请求模型deepseek-v4.1-flash')
+    expect(details).toContain('返回模型deepseek-v4-1-flash-1017')
+    expect(details).toContain('标识不一致，请核对渠道映射')
+    expect(details).toContain('已匹配 · 无估算')
+    expect(details).toContain('额度账本核对')
+    expect(wrapper.get('.ai-details').text()).toContain('供应商请求 IDsupplier-ref-42')
   })
 
   it('隔离钱包不可用时不会出现发放入口', async () => {
@@ -945,6 +1046,14 @@ describe('AI 管理合同', () => {
       attempt_id: 41,
       created_at: observation.created_at,
     }
+    const walletRow = {
+      ...row,
+      id: 20,
+      line_ref: 'row-3',
+      status: 'matched',
+      attempt_id: null,
+      wallet_run_id: 'wallet-20',
+    }
     const freeRow = {
       ...row,
       id: 19,
@@ -980,7 +1089,7 @@ describe('AI 管理合同', () => {
                 items: [{ ...row, id: 11, status: 'currency_mismatch', attempt_id: null }],
                 next_before_id: null,
               }
-            : { items: [freeRow, row], next_before_id: 18 },
+            : { items: [walletRow, freeRow, row], next_before_id: 18 },
         )
       }
       throw new Error('Unexpected API request ' + method + ' ' + url)
@@ -1009,6 +1118,7 @@ describe('AI 管理合同', () => {
     await click('刷新')
     expect(wrapper.get('tbody').text()).toContain('已匹配 · 超出单次成本上限')
     expect(wrapper.get('tbody').text()).toContain('免费运行 ID free-run-19')
+    expect(wrapper.get('tbody').text()).toContain('钱包运行 ID wallet-20')
     await click('下一页')
     expect(wrapper.get('tbody').text()).toContain('币种不符')
     expect(calls).toHaveBeenCalledWith(
@@ -1046,6 +1156,83 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('tbody').text()).toContain('CNY 0')
     await click('详情')
     expect(wrapper.get('dialog').text()).toContain('账单明细 ID18')
+  })
+
+  it('管理员动态配置请求兼容项，不需要再次提交已加密的密钥', async () => {
+    let configured = { ...item, request_profile: 'standard' }
+    let updates = 0
+    await render((url, method, body) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections' && method === 'GET')
+        return envelope({ items: [configured] })
+      if (path === base + '/connections/conn' && method === 'PATCH') {
+        expect(body.request_profile).toBe('completion_tokens_no_thinking')
+        expect(body).not.toHaveProperty('api_key')
+        configured = { ...configured, ...body }
+        updates++
+        return envelope(configured)
+      }
+      throw new Error('Unexpected API request ' + method + ' ' + path)
+    })
+    await click('渠道与密钥')
+    await click('编辑')
+    await wrapper
+      .get('dialog select[name="request-profile"]')
+      .setValue('completion_tokens_no_thinking')
+    expect(wrapper.get('input[type=password]').element.value).toBe('')
+    await submit()
+    expect(updates).toBe(0)
+    confirmOk()
+    await flushPromises()
+    expect(updates).toBe(1)
+    expect(wrapper.text()).toContain('普通文本关闭默认思考')
+  })
+
+  it('设置渠道限流和冷却策略，无需重发凭据', async () => {
+    let updated
+    await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === base + '/connections') return envelope({ items: [item] })
+      if (url === base + '/connections/conn' && method === 'PATCH') {
+        updated = body
+        return envelope({ ...item, ...body, traffic: { circuit: 'open', remaining_seconds: 17 } })
+      }
+      throw new Error('Unexpected request')
+    })
+    await click('渠道与密钥')
+    await click('编辑')
+    await wrapper.get('[name=channel-rpm]').setValue(80)
+    await wrapper.get('[name=channel-failures]').setValue(4)
+    await wrapper.get('[name=channel-cooldown]').setValue(90)
+    await submit()
+    expect(updated.traffic_policy).toEqual({
+      requests_per_minute: 80,
+      failure_threshold: 4,
+      cooldown_seconds: 90,
+    })
+    expect(updated).not.toHaveProperty('api_key')
+    expect(wrapper.text()).toContain('熔断中 · 剩余 17 秒')
+  })
+
+  it('删除渠道必须先确认，成功后移除该行', async () => {
+    let deleted = 0
+    await render((url, method) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === base + '/connections') return envelope({ items: [item] })
+      if (url === base + '/connections/conn' && method === 'DELETE') {
+        deleted++
+        return envelope({ deleted: true })
+      }
+      throw new Error('Unexpected request')
+    })
+    await click('渠道与密钥')
+    await click('删除渠道')
+    expect(deleted).toBe(0)
+    confirmOk()
+    await flushPromises()
+    expect(deleted).toBe(1)
+    expect(wrapper.text()).toContain('尚未配置服务商')
   })
 
   it('网关未部署时显示失败状态', async () => {

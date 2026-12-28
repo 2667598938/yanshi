@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from app.config import Settings
 from app.errors import ApiError
 from app.models import LearningRecord
-from app.services import ai_agent
+from app.modules.ai.services import ai_agent
 from app.tests.conftest import login
 from app.tests.test_ai import (
     authorize_test_model,
@@ -202,7 +202,7 @@ def test_create_tasks_counts_toward_call_limit(monkeypatch):
             {"prompt_tokens": 1, "completion_tokens": 1},
         )
 
-    monkeypatch.setattr("app.services.ai_agent.model_step", always_create)
+    monkeypatch.setattr("app.modules.ai.services.ai_agent.model_step", always_create)
     with pytest.raises(ApiError, match="工具调用上限"):
         asyncio.run(
             ai_agent.run_agent(

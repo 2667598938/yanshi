@@ -3,10 +3,10 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { activateAccount, db } from '../src/db'
-import { useClockStore } from '../src/stores/clock'
-import { useTasksStore } from '../src/stores/tasks'
-import TasksView from '../src/views/TasksView.vue'
+import { activateAccount, db } from '../src/platform/db'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useTasksStore } from '../src/features/study/stores/tasks'
+import TasksView from '../src/features/study/pages/TasksView.vue'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({}) }))
 

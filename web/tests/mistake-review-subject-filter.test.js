@@ -3,11 +3,11 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { activateAccount, db } from '../src/db'
-import { useClockStore } from '../src/stores/clock'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { useSubjectsStore } from '../src/stores/subjects'
-import MistakesView from '../src/views/MistakesView.vue'
+import { activateAccount, db } from '../src/platform/db'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import MistakesView from '../src/features/study/pages/MistakesView.vue'
 
 const userId = 708
 let wrapper

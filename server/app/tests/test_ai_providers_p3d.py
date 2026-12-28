@@ -9,7 +9,7 @@ import pytest
 
 from app.config import Settings
 from app.errors import ApiError
-from app.services import ai
+from app.modules.ai.services import ai
 from app.tests.test_ai import authorize_test_model, friend
 
 
@@ -453,7 +453,7 @@ def test_legacy_models_endpoint_closes_before_any_provider_request(
 
 
 def test_production_accepts_new_providers(monkeypatch):
-    from app.services.outbound import validate_ai_base
+    from app.infra.services.outbound import validate_ai_base
 
     def public_dns(host, port, *args, **kwargs):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]

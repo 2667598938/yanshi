@@ -7,13 +7,13 @@ from io import BytesIO
 from zipfile import ZipFile
 
 import pytest
-from PIL import Image
 from test_ai_stream_reliability import owner_headers
 
 from app.errors import ApiError
+from app.infra.services.image_storage import ImageStorage
+from app.infra.services.images import solid_image
 from app.models import Attachment
-from app.services import ai_audio, ai_documents, ai_images, ai_search
-from app.services.image_storage import ImageStorage
+from app.modules.ai.services import ai_audio, ai_documents, ai_images, ai_search
 
 
 def office_file(entries):
@@ -125,7 +125,7 @@ def test_generated_image_only_owner_can_send_to_vision(client, format_):
     settings = client.app.state.settings
     key = "ai/1/" + "ab" * 16 + ".jpg"
     image = BytesIO()
-    Image.new("RGB", (24, 24), (12, 90, 154)).save(image, format=format_)
+    image.write(solid_image((24, 24), (12, 90, 154), format_))
     data = image.getvalue()
     path = ImageStorage(settings).path(key)
     path.parent.mkdir(parents=True)

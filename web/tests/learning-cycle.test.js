@@ -1,9 +1,9 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db } from '../src/db'
-import { useTimerStore } from '../src/stores/timer'
-import { useLearningSettingsStore } from '../src/stores/learningSettings'
-import { filterSessions, contentBreakdown, periodBounds } from '../src/utils/stats'
-vi.mock('../src/sync/engine', () => ({
+import { db } from '../src/platform/db'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import { useLearningSettingsStore } from '../src/features/study/stores/learningSettings'
+import { filterSessions, contentBreakdown, periodBounds } from '../src/features/study/utils/stats'
+vi.mock('../src/platform/sync/engine', () => ({
   enqueueRecord: vi.fn(),
   enqueueDelete: vi.fn(),
   writeRecord: vi.fn(),

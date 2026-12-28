@@ -3,7 +3,7 @@ import json
 import pytest
 
 from app.models import AIMessage, UserAIKey
-from app.services.ai_key import encrypt, mask
+from app.modules.ai.services.ai_key import encrypt, mask
 from app.tests.conftest import login
 
 

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
-import MistakesView from '../src/views/MistakesView.vue'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { db } from '../src/db'
+import MistakesView from '../src/features/study/pages/MistakesView.vue'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { db } from '../src/platform/db'
 const mocks = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push, back: vi.fn() }) }))
 it('多于4张题图时先选择，可带上最后的解析图，不静默丢图或直接请求AI', async () => {

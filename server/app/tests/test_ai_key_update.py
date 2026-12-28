@@ -4,8 +4,8 @@ import pytest
 from starlette.requests import Request
 
 from app.models import AIConversation, User, UserAIKey
-from app.routers.ai import ChatRequest, chat_stream
-from app.services.ai_stream import StreamInterrupted
+from app.modules.ai.routes.ai import ChatRequest, chat_stream
+from app.modules.ai.services.ai_stream import StreamInterrupted
 from app.tests.test_ai import authorize_test_model, friend
 
 
@@ -45,7 +45,7 @@ def test_partial_stream_survives_reopening_history_but_cannot_import_tasks(
         yield {"delta": partial}
         raise StreamInterrupted("供应商中途断开")
 
-    monkeypatch.setattr("app.services.ai.stream_openai", interrupted)
+    monkeypatch.setattr("app.modules.ai.services.ai.stream_openai", interrupted)
     cid = client.post("/api/v1/ai/conversations", headers=friend, json={}).json()["data"]["id"]
     response = client.post(
         "/api/v1/ai/chat/stream",
@@ -79,7 +79,7 @@ def test_disconnected_stream_preserves_partial_and_releases_conversation(
         yield {"delta": "已经读到的推导过程"}
         raise asyncio.CancelledError()
 
-    monkeypatch.setattr("app.services.ai.stream_openai", cancelled)
+    monkeypatch.setattr("app.modules.ai.services.ai.stream_openai", cancelled)
     uid = client.get("/api/v1/auth/me", headers=friend).json()["data"]["id"]
     cid = client.post("/api/v1/ai/conversations", headers=friend, json={}).json()["data"]["id"]
 

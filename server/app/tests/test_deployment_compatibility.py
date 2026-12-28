@@ -8,8 +8,8 @@ from sqlalchemy import select
 
 from app import main
 from app.models import Attachment
-from app.services import ai_images, ai_key
-from app.services.image_storage import ImageStorage
+from app.modules.ai.services import ai_images, ai_key
+from app.infra.services.image_storage import ImageStorage
 from app.tests.conftest import login
 from app.tests.test_attachment import ADMIN, ah, upload
 from app.time import utcnow
@@ -90,7 +90,7 @@ def test_qiniu_attachment_remains_cloud_backed_if_default_changes(client, monkey
     response = client.get("/api/v1/attachments/view", headers=headers, params={"key": key})
     assert response.content == b"cloud-fixture"
     assert calls == [("qiniu", key)]
-    from app.services.backup import create_backup, verify_and_restore
+    from app.infra.services.backup import create_backup, verify_and_restore
 
     manifest = verify_and_restore(create_backup(client.app.state.settings, tmp_path / "backup"))
     assert not manifest[

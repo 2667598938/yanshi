@@ -3,9 +3,9 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { activateAccount, activeAccountId, db } from '../src/db'
-import { useTimerStore } from '../src/stores/timer'
-import MeView from '../src/views/MeView.vue'
+import { activateAccount, activeAccountId, db } from '../src/platform/db'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import MeView from '../src/features/account/pages/MeView.vue'
 
 const userId = 728
 const today = '2026-12-06'

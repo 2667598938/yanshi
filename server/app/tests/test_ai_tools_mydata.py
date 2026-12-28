@@ -30,7 +30,7 @@ from app.models import (
     RoomMember,
     User,
 )
-from app.services import ai_agent
+from app.modules.ai.services import ai_agent
 from app.tests.test_ai import ADMIN, authorize_test_model, friend, h, login
 from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
 

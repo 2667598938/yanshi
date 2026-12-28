@@ -1,16 +1,16 @@
 import Dexie from 'dexie'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db, activateAccount, activeAccountId, LEGACY_SESS_KEY, MIGRATE_FLAG } from '../src/db'
-import { useAuthStore } from '../src/stores/auth'
+import { db, activateAccount, activeAccountId, LEGACY_SESS_KEY, MIGRATE_FLAG } from '../src/platform/db'
+import { useAuthStore } from '../src/features/account/stores/auth'
 import { authApi, syncApi } from '../src/api'
-import { enqueueRecord, syncNow, resetSyncRuntime } from '../src/sync/engine'
+import { enqueueRecord, syncNow, resetSyncRuntime } from '../src/platform/sync/engine'
 
 vi.mock('../src/api', () => ({
   authApi: { login: vi.fn(), logout: vi.fn() },
   syncApi: { commands: vi.fn(), records: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() },
 }))
-vi.mock('../src/sync/community', () => ({ flushCommunity: vi.fn() }))
+vi.mock('../src/platform/sync/community', () => ({ flushCommunity: vi.fn() }))
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })

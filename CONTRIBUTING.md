@@ -1,30 +1,34 @@
 # 参与研时开发
 
-## 环境
+使用[本地环境](docs/development/local.md)的 Python 3.12 虚拟环境和 Node 22.12+。从最新 `main` 建立短分支，提交说明标明范围、风险和验证。每次 PR 聚焦一个可验收的变更，保留现有评审历史。
 
-- 后端：Python 3.12，`cd server && python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"`
-- 前端：Node 20+，`cd web && npm ci`
-- 数据库：默认 SQLite；迁移用 `alembic upgrade head`
+## 提交前验证
 
-## 提交前必须通过
+在独立工作副本中运行，先激活后端虚拟环境，使用全新测试数据库。
 
 ```bash
-cd server && ruff format --check . && ruff check . && python3 -m pytest -q
-cd web && npm run format:check && npm run build && npx vitest run
+python3 tools/codex_queue.py
+python3 -m unittest discover -s tools -p 'test_codex_*.py'
+(
+  cd server
+  python -m pip install --require-hashes -r requirements.lock
+  export DATABASE_URL=sqlite:///./ci.sqlite
+  python -m alembic heads
+  python -m alembic upgrade head
+  python -m alembic check
+  python -m pytest -q
+)
+(
+  cd web
+  npm ci
+  npm test
+  npm run build
+)
+git diff --check
 ```
 
-改到模型层必须同时给出迁移，并确认 `alembic upgrade head && alembic check` 无新迁移。
+使用 Ruff 与 Prettier 检查格式。保留 `ruff format --check .`、`ruff check .` 和 `npm run format:check` 的结果，区分已有问题与本次变更。不要混入无关格式化。
 
-## 分支与提交
-
-- 分支：`feat/<scope>-<slug>`、`fix/<scope>-<slug>`、`chore/<scope>-<slug>`、`docs/<scope>-<slug>`
-- 提交信息：`type(scope): 说明`，type 取 feat/fix/chore/docs/test/refactor
-- 一个 PR 只做一件事；不要混入格式化全仓或无关重命名
-
-## PR 要求
-
-1. 描述里写清动机、改动面、验证命令与结果
-2. 新增行为必须有测试；修 bug 先补能复现的测试
-3. 不提交密钥、`.env`、数据库文件与构建产物
-4. 有冲突时在分支上合并 `main` 解决，不 force-push 已评审的提交
-5. 合并前 CI 必须全绿；合并方式统一用 merge commit，保留分支历史
+- 新行为补测试，修复先写复现用例。涉及模型时追加迁移，保持单头，同时验证空库、旧库和备份恢复。按[迁移工作流](.github/workflows/postgres-migrations.yml)补测 PostgreSQL。
+- 更新依赖时同步锁文件。按 [CI](.github/workflows/ci.yml) 检查依赖审计、镜像和隔离部署冒烟。
+- 不提交私钥、环境文件、用户数据和生成物。不要强推已评审提交。合并前检查 CI、独立审查、变更范围与回退步骤，采用 merge commit 保留历史。

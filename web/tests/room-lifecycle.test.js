@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
-import RoomView from '../src/views/RoomView.vue'
+import RoomView from '../src/features/rooms/pages/RoomView.vue'
 import { roomApi } from '../src/api'
-import { confirmState, confirmCancel, confirmOk } from '../src/composables/useConfirm'
+import { confirmState, confirmCancel, confirmOk } from '../src/shared/composables/useConfirm'
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '1' }, name: 'room-detail' }),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }),
@@ -18,9 +18,9 @@ vi.mock('../src/api', () => ({
     dissolve: vi.fn(),
   },
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
-vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
+vi.mock('../src/features/study/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
 it('房间首屏请求在离开页面后返回，不重建轮询和心跳', async () => {
   vi.useFakeTimers()
   let resolve

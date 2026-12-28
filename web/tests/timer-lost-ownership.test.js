@@ -2,13 +2,13 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, reactive } from 'vue'
 import { expect, it, vi } from 'vitest'
-import { useTimerOwnership } from '../src/composables/useTimerOwnership'
+import { useTimerOwnership } from '../src/features/study/composables/useTimerOwnership'
 import { timerApi } from '../src/api'
 const state = vi.hoisted(() => ({ timer: null }))
-vi.mock('../src/stores/auth', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({
   useAuthStore: () => ({ isLoggedIn: true, user: { id: 1 } }),
 }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => state.timer }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => state.timer }))
 vi.mock('../src/api', () => ({
   timerApi: { start: vi.fn(), heartbeat: vi.fn(), current: vi.fn().mockResolvedValue(null) },
 }))

@@ -3,19 +3,19 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { diffDayKeys } from '../src/utils/date'
+import { diffDayKeys } from '../src/shared/utils/date'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), user: null }))
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.push }),
   useRoute: () => ({ query: {} }),
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: mocks.user }) }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: mocks.user }) }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.save }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 
-import { useClockStore } from '../src/stores/clock'
-import HomeView from '../src/views/HomeView.vue'
+import { useClockStore } from '../src/shared/stores/clock'
+import HomeView from '../src/features/study/pages/HomeView.vue'
 
 let wrapper
 let pinia
@@ -83,4 +83,10 @@ it('账号日期未知时只显示设置入口，输入框不会预填默认日�
 
   await wrapper.get('.exam-edit-btn').trigger('click')
   expect(wrapper.get('.exam-date-input').element.value).toBe('')
+})
+
+it('T76 首页单独展示本人全局寄语', async () => {
+  mocks.user.custom_motto = '把每次复习都写进计划'
+  await render()
+  expect(wrapper.text()).toContain(mocks.user.custom_motto)
 })

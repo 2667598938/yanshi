@@ -53,6 +53,7 @@ class MarketingCampaign(Base):
     banner_key = Column(String(255), nullable=False, default="", server_default="")
     icon = Column(String(80), nullable=False, default="", server_default="")
     status = Column(String(16), nullable=False, default="draft", server_default="draft", index=True)
+    inbox_state = Column(String(12), nullable=False, default="pending", server_default="pending")
     starts_at = Column(DateTime, nullable=True)
     ends_at = Column(DateTime, nullable=True)
     audience = Column(String(16), nullable=False, default="all", server_default="all")

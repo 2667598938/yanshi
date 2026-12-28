@@ -2,14 +2,14 @@
 // W3 后台 CRUD 产品化：邮件任务 / 资料审核 / 设置日志 / 科目管理 / 后台删除确认。
 import { mount, flushPromises } from '@vue/test-utils'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import EmailJobsView from '../src/views/EmailJobsView.vue'
-import ResourceReviewView from '../src/views/ResourceReviewView.vue'
-import AdminOperationsView from '../src/views/AdminOperationsView.vue'
-import SubjectManageView from '../src/views/SubjectManageView.vue'
-import AdminView from '../src/views/AdminView.vue'
+import EmailJobsView from '../src/admin/notifications/EmailJobsView.vue'
+import ResourceReviewView from '../src/admin/community/ResourceReviewView.vue'
+import AdminOperationsView from '../src/admin/operations/AdminOperationsView.vue'
+import SubjectManageView from '../src/features/study/pages/SubjectManageView.vue'
+import AdminView from '../src/admin/overview/AdminView.vue'
 import { adminApi } from '../src/api'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useLearningSettingsStore } from '../src/stores/learningSettings'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useLearningSettingsStore } from '../src/features/study/stores/learningSettings'
 
 const toast = vi.hoisted(() => vi.fn())
 const askConfirm = vi.hoisted(() => vi.fn())
@@ -17,8 +17,8 @@ const askInput = vi.hoisted(() => vi.fn())
 vi.mock('vue-router', () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm, askInput }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast }) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm, askInput }))
 vi.mock('../src/api', () => ({
   adminApi: {
     overview: vi.fn(),
@@ -40,7 +40,7 @@ vi.mock('../src/api', () => ({
   resourceApi: { remove: vi.fn() },
   inspirationApi: {},
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isAdmin: true }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ isAdmin: true }) }))
 
 let wrapper
 afterEach(() => {

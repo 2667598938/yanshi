@@ -11,7 +11,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
 }))
 vi.mock('../src/api', () => ({ schoolApi: { list: vi.fn() } }))
-vi.mock('../src/db', () => {
+vi.mock('../src/platform/db', () => {
   const db = { kv: { get: vi.fn(), put: vi.fn() } }
   return {
     db,
@@ -19,12 +19,12 @@ vi.mock('../src/db', () => {
     localAccountScope: () => ({ db, isCurrent: () => true, assertCurrent() {} }),
   }
 })
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/stores/profile', () => ({
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/features/account/stores/profile', () => ({
   useProfileStore: () => ({ save: mocks.save, value: mocks.profileValue }),
 }))
-vi.mock('../src/components/SchoolBullets.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../src/components/BlobImage.vue', () => ({
+vi.mock('../src/features/schools/components/SchoolBullets.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/shared/ui/BlobImage.vue', () => ({
   default: {
     props: ['src'],
     template: '<img class="blob-image" :src="src" />',
@@ -32,9 +32,9 @@ vi.mock('../src/components/BlobImage.vue', () => ({
 }))
 
 import { schoolApi } from '../src/api'
-import { db } from '../src/db'
-import { useAuthStore } from '../src/stores/auth'
-import SchoolHero from '../src/components/SchoolHero.vue'
+import { db } from '../src/platform/db'
+import { useAuthStore } from '../src/features/account/stores/auth'
+import SchoolHero from '../src/features/schools/components/SchoolHero.vue'
 
 let wrapper
 let pinia

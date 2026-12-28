@@ -12,6 +12,8 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
+    Index,
     Integer,
     String,
     Text,
@@ -36,7 +38,7 @@ class ClozeCard(Base):
 
 
 class PaperScore(Base):
-    """历年真题套卷得分：一刷 / 二刷由 attempt=1/2 区分。"""
+    """历年真题套卷得分：attempt 从 1 开始，区分同一套卷的各次练习。"""
 
     __tablename__ = "v3_paper_scores"
     __table_args__ = (
@@ -47,12 +49,18 @@ class PaperScore(Base):
             "attempt",
             name="uq_v3_paper_scores_user_year_subject_attempt",
         ),
+        Index("uq_v3_paper_mock_session", "user_id", "mock_session_id", unique=True),
     )
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     year = Column(Integer, nullable=False)
     subject = Column(String(100), nullable=False)
     score = Column(Float, nullable=False)
+    total_score = Column(Integer)
+    mock_session_id = Column(String(500))
+    elapsed_min = Column(Integer)
+    weak_point = Column(String(100))
+    error_reason = Column(String(16))
     attempt = Column(Integer, nullable=False, default=1, server_default="1")
     created_at = Column(DateTime, nullable=False, default=utcnow)
 
@@ -200,3 +208,92 @@ class AdmissionChoice(Base):
     major = Column(String(200), nullable=False)
     locked_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class Passage(Base):
+    __tablename__ = "study_passages"
+    user_id = Column(ForeignKey("users.id"), primary_key=True)
+    key = Column(String(32), primary_key=True)
+    version = Column(Integer, primary_key=True)
+    title = Column(String(120), nullable=False)
+    content = Column(Text, nullable=False)
+
+
+class PassageMark(Base):
+    __tablename__ = "study_passage_marks"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "key", "version"],
+            ["study_passages.user_id", "study_passages.key", "study_passages.version"],
+            ondelete="CASCADE",
+        ),
+    )
+    user_id = Column(Integer, primary_key=True)
+    id = Column(String(32), primary_key=True)
+    key = Column(String(32), nullable=False)
+    version = Column(Integer, nullable=False)
+    payload = Column(Text, nullable=False)
+
+
+class ClozeVersion(Base):
+    __tablename__ = "v3_cloze_versions"
+    card_id = Column(ForeignKey("v3_cloze_cards.id", ondelete="CASCADE"), primary_key=True)
+    version = Column(Integer, primary_key=True)
+    payload = Column(Text, nullable=False)
+
+
+class ClozeCycle(Base):
+    """当前卡片版本的复习策略快照和待结算实例。"""
+
+    __tablename__ = "v3_cloze_cycles"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["card_id", "version"],
+            ["v3_cloze_versions.card_id", "v3_cloze_versions.version"],
+            ondelete="CASCADE",
+        ),
+    )
+    card_id = Column(Integer, primary_key=True)
+    version = Column(Integer, primary_key=True)
+    occurrence = Column(String(32), nullable=True)
+    state = Column(Text, nullable=False)
+
+
+class ClozeAttempt(Base):
+    """逐空自评和结算回执不拆分提交。自由练习永不占用正式实例。"""
+
+    __tablename__ = "v3_cloze_attempts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["card_id", "version"],
+            ["v3_cloze_versions.card_id", "v3_cloze_versions.version"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("user_id", "command_id", name="uq_cloze_command"),
+        UniqueConstraint("occurrence", name="uq_cloze_settlement"),
+        Index("ix_cloze_attempt_history", "card_id", "version", "id"),
+    )
+    id = Column(Integer, primary_key=True)
+    user_id = Column(ForeignKey("users.id"), nullable=False)
+    card_id = Column(Integer, nullable=False)
+    version = Column(Integer, nullable=False)
+    command_id = Column(String(64), nullable=False)
+    occurrence = Column(String(32), nullable=True)
+    signature = Column(String(64), nullable=False)
+    receipt = Column(Text, nullable=False)
+
+
+class PassagePDF(Base):
+    __tablename__ = "study_passage_pdfs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "key", "version"],
+            ["study_passages.user_id", "study_passages.key", "study_passages.version"],
+            ondelete="CASCADE",
+        ),
+    )
+    user_id = Column(Integer, primary_key=True)
+    key = Column(String(32), primary_key=True)
+    version = Column(Integer, primary_key=True)
+    source_hash = Column(String(64), nullable=False)
+    pages = Column(Text, nullable=False)

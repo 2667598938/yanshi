@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { it, expect } from 'vitest'
-import { presenceDeviceId } from '../src/utils/presence'
+import { presenceDeviceId } from '../src/features/rooms/utils/presence'
 it('复制标签页的sessionStorage不应让两个页面共用在场ID', () => {
   const key = Symbol.for('yanshi.documentPresenceId')
   sessionStorage.setItem('yanshi:device', 'copied-from-opener')

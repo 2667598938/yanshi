@@ -20,6 +20,11 @@ def now():
 class User(Base):
     __tablename__ = "users"
 
+    @property
+    def contact_email(self):
+        """旧表的非空内部标识不可用作公开联系方式。"""
+        return "" if self.email.startswith("external:") else self.email
+
     id = Column(Integer, primary_key=True)
     email = Column(String(254), unique=True, nullable=False)
     phone = Column(String(20), unique=True, nullable=True)
@@ -57,6 +62,36 @@ class User(Base):
     delete_requested_at = Column(DateTime)
     created_at = Column(DateTime, default=now, nullable=False)
     deleted_at = Column(DateTime)
+
+
+class RegistrationProof(Base):
+    """未完成时只保留短期验证摘要，完成后同时作为协议同意与邮箱验证凭据。"""
+
+    __tablename__ = "registration_proofs"
+
+    intent_hash = Column(String(64), primary_key=True)
+    email_hash = Column(String(64), nullable=False)
+    legal_version = Column(String(64), nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True)
+    confirmed_at = Column(DateTime)
+
+
+class RecoveryRequest(Base):
+    __tablename__ = "recovery_requests"
+
+    id = Column(String(32), primary_key=True)
+    operation = Column(String(64), unique=True, nullable=False)
+    owner = Column(String(64), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    email_hash = Column(String(64), nullable=False)
+    credential_hash = Column(String(64), unique=True, nullable=False)
+    version = Column(Integer, nullable=False)
+    reason = Column(String(32), nullable=False)
+    status = Column(String(16), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime)
 
 
 class RefreshToken(Base):
@@ -106,7 +141,10 @@ class UserErrorType(Base):
     """用户自定义错误类型；系统预置 6 类不落库，由前端与后端常量共用。"""
 
     __tablename__ = "user_error_types"
-    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_user_error_type"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_user_error_type"),
+        {"sqlite_autoincrement": True},
+    )
 
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
@@ -128,4 +166,15 @@ class UserAuth(Base):
     provider_uid = Column(String(128), nullable=False)
     nickname = Column(String(40), default="", server_default="")
     avatar_url = Column(String(500), default="", server_default="")
+    created_at = Column(DateTime, default=now, nullable=False)
+
+
+class VipAdjustmentReceipt(Base):
+    """Stable operation identifier, never the raw key or a copy of the member profile."""
+
+    __tablename__ = "vip_adjustment_receipts"
+    operation = Column(String(64), primary_key=True)
+    signature = Column(String(64), nullable=False)
+    actor_id = Column(ForeignKey("users.id"), nullable=False)
+    user_id = Column(ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=now, nullable=False)

@@ -57,7 +57,7 @@ dc run -T --rm --no-deps -v /var/backups/yanshi:/backup:ro api python -c '
 import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from app.services.backup import verify_and_restore
+from app.infra.services.backup import verify_and_restore
 backups = sorted(Path("/backup").glob("yanshi-backup-*.zip"))
 assert len(backups) == 2, "Expected both the pre-migration and scheduled backups"
 for archive in backups:

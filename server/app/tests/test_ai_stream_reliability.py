@@ -8,9 +8,9 @@ import pytest
 from conftest import login
 
 from app.models import AIConversation, AIMessage
-from app.routers.ai import checkpoint, msg_dict, run_trace
-from app.services import ai
-from app.services.ai_stream import OutputTruncated, StreamInterrupted, decode_event, sse_data
+from app.modules.ai.routes.ai import checkpoint, msg_dict, run_trace
+from app.modules.ai.services import ai
+from app.modules.ai.services.ai_stream import OutputTruncated, StreamInterrupted, decode_event, sse_data
 from app.time import utcnow
 
 
@@ -129,7 +129,7 @@ def test_admin_ordinary_entry_is_blocked_without_supplier_egress(client, monkeyp
 
 
 def test_router_declares_learning_records_opt_out_capability():
-    from app.routers.ai import LEARNING_RECORDS_OPT_OUT
+    from app.modules.ai.routes.ai import LEARNING_RECORDS_OPT_OUT
 
     assert LEARNING_RECORDS_OPT_OUT is True
 

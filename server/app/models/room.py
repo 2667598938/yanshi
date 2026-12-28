@@ -1,6 +1,9 @@
 """多房间自习室域：按房间管理成员与心跳，无摄像头或媒体推流。"""
 
+from uuid import uuid4
+
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     Column,
@@ -53,6 +56,9 @@ class RoomMember(Base):
     )  # owner|member
     sharing_confirmed = Column(Boolean, default=False, server_default="0", nullable=False)
     joined_at = Column(DateTime, default=now, nullable=False)
+    # Membership only confirms minimum presence. Old rows carry no detail consent.
+    share_revision = Column(String(32), default=lambda: uuid4().hex)
+    share_grant = Column(JSON(none_as_null=True))
 
 
 class RoomPresence(Base):
@@ -123,3 +129,22 @@ class RoomGoal(Base):
     target_score = Column(String(80), default="", server_default="")
     words = Column(String(200), default="", server_default="")
     updated_at = Column(DateTime, default=now, nullable=False)
+
+
+class RoomTransfer(Base):
+    """房主交接请求，保留申请时的成员记录与加入时间，退出后再加入须重新申请。"""
+
+    __tablename__ = "room_transfers"
+    id = Column(Integer, primary_key=True)
+    room_id = Column(ForeignKey("rooms.id"), nullable=False, index=True)
+    giver_id = Column(ForeignKey("users.id"), nullable=False)
+    recipient_id = Column(ForeignKey("users.id"), nullable=False)
+    member_id = Column(Integer, nullable=False)
+    member_joined = Column(DateTime, nullable=False)
+    owner_epoch = Column(Integer, nullable=False)
+    revision = Column(Integer, nullable=False)
+    deadline = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+    accepted_at = Column(DateTime)
+    closed_at = Column(DateTime)
+    decision = Column(String(10))

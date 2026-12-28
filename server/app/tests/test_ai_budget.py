@@ -1,7 +1,7 @@
 import pytest
 
 from app.errors import ApiError
-from app.services import ai_usage
+from app.modules.ai.services import ai_usage
 from app.tests.test_ai import authorize_test_model, fake_ark, friend
 
 
@@ -52,7 +52,7 @@ def test_failed_provider_result_is_sent_to_metering_boundary(client, friend, mon
     async def fail(*args):
         raise ApiError(502, 50201, "synthetic unavailable response")
 
-    monkeypatch.setattr("app.services.ai.call_openai", fail)
+    monkeypatch.setattr("app.modules.ai.services.ai.call_openai", fail)
     response = client.post("/api/v1/ai/chat", headers=friend, json={"content": "question"})
     assert response.status_code == 502
     assert list(reservations.values()) == [("failed", {})]

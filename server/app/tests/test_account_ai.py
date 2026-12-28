@@ -1,6 +1,7 @@
 """账号与 AI：验证码登录、开放注册、资料、错误类型、历史密钥。"""
 
 from app.models import UserAIKey
+from app.modules.account.legal_text import LEGAL_VERSION
 from app.tests.ai_history_fixtures import historical_key
 from app.tests.conftest import login, read_latest_code
 
@@ -11,7 +12,7 @@ def h(token):
     return {"Authorization": "Bearer " + token}
 
 
-def test_code_login_auto_register(client):
+def test_code_login_confirm_register(client):
     email = "newbie@test.com"
     assert (
         client.post("/api/v1/auth/email-code", json={"email": email, "scene": "login"}).status_code
@@ -23,10 +24,24 @@ def test_code_login_auto_register(client):
         "/api/v1/auth/email-login", json={"email": email, "code": code, "accepted_terms": True}
     )
     assert r.status_code == 200, r.text
-    data = r.json()["data"]
-    assert data["registered"] is True
-    assert data["user"]["email"] == email
-    assert data["user"]["figure_id"] == "figure-1"
+    pending = r.json()["data"]
+    assert pending["registration_required"]
+    confirmed = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "intent": pending["intent"],
+            "legal_version": pending["legal_version"],
+            "accepted_terms": True,
+            "confirmed": True,
+            "nickname": "新同学",
+            "password": "Example2028",
+        },
+    )
+    assert confirmed.json()["data"]["registered"]
+    data = login(client, email, "Example2028")
+    assert data["user"]["email"] == email and data["user"]["figure_id"] == "figure-1"
+    assert data["user"]["exam_date"] is None and data["user"]["exam_year"] is None
 
     # 已注册账号走验证码登录：不重复建号
     admin_email = "admin@test.com"
@@ -56,6 +71,7 @@ def test_register_without_invite_and_profile(client):
             "code": code,
             "password": "Friend2028",
             "nickname": "自由注册",
+            "legal_version": LEGAL_VERSION,
             "accepted_terms": True,
         },
     )
@@ -165,7 +181,7 @@ def test_oauth_channels_disabled_by_default(client):
 
 def test_phone_login_when_channel_enabled(client, monkeypatch):
     client.app.state.settings.auth_channels = "email,phone"
-    import app.routers.oauth as oauth
+    import app.modules.account.routes.oauth as oauth
 
     monkeypatch.setattr(oauth.secrets, "randbelow", lambda _n: 123456)
 
@@ -177,12 +193,21 @@ def test_phone_login_when_channel_enabled(client, monkeypatch):
     )
     assert r.status_code == 200, r.text
     data = r.json()["data"]
-    assert data["user"]["phone"] == phone
-    assert data["access_token"]
+    assert data["registration_required"] and "access_token" not in data
+    receipt = client.post(
+        "/api/v1/auth/channel-register",
+        json={
+            "intent": data["intent"],
+            "confirmed": True,
+            "accepted_terms": True,
+            "legal_version": data["legal_version"],
+        },
+    ).json()["data"]
+    assert receipt["registered"]
 
     # 同一手机号已绑定：再次验证码登录应复用账号
     # （发送验证码有 60 秒限流，这里直接复用内存中的票据键做校验）
-    from app.services.transient import digest
+    from app.infra.services.transient import digest
 
     client.app.state.transient.set("phone-code:" + digest(phone), digest("123456"), 300)
     again = client.post(
@@ -190,4 +215,53 @@ def test_phone_login_when_channel_enabled(client, monkeypatch):
         json={"phone": phone, "code": "123456", "accepted_terms": True},
     )
     assert again.status_code == 200
-    assert again.json()["data"]["user"]["id"] == data["user"]["id"]
+    assert again.json()["data"]["user"]["id"] == receipt["user_id"]
+    assert again.json()["data"]["user"]["phone"] == phone
+    assert again.json()["data"]["access_token"]
+
+
+def test_concurrent_custom_error_types_respect_last_slot(client):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.models import UserErrorType
+    from app.tests.test_room_sharing import account, admin
+
+    owner = admin(client)
+    uid, learner = account(client, owner, 1)
+    with client.app.state.session_factory.begin() as db:
+        db.add_all(UserErrorType(user_id=uid, name=f"验收-{i}") for i in range(29))
+    path = "/api/v1/mistake/error-types"
+    barrier = Barrier(4, timeout=10)
+
+    def submit(index):
+        barrier.wait()
+        return client.post(path, headers=learner, json={"name": f"新增-{index}"})
+
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(submit, range(4)))
+    assert sorted(r.status_code for r in results) == [200, 400, 400, 400]
+    won = next(r.json()["data"] for r in results if r.status_code == 200)
+    custom = client.get(path, headers=learner).json()["data"]["custom"]
+    assert len(custom) == 30 and won in custom
+    assert client.post(path, headers=owner, json={"name": won["name"]}).status_code == 200
+    assert client.delete(f"{path}/{won['id']}", headers=learner).status_code == 200
+    assert client.post(path, headers=learner, json={"name": "替补"}).status_code == 200
+
+
+def test_deleted_error_type_id_cannot_change_replacement(client):
+    auth = h(login(client, **ADMIN)["access_token"])
+    path = "/api/v1/mistake/error-types"
+
+    def add(name):
+        response = client.post(path, headers=auth, json={"name": name})
+        assert response.status_code == 200, response.text
+        return response.json()["data"]
+
+    old = add("旧错因")
+    stale = f"{path}/{old['id']}"
+    assert client.delete(stale, headers=auth).status_code == 200
+    new = add("新错因")
+    assert client.put(stale, headers=auth, json={"name": "离线改名"}).status_code == 404
+    assert client.delete(stale, headers=auth).status_code == 404
+    assert client.get(path, headers=auth).json()["data"]["custom"] == [new]

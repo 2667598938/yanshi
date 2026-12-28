@@ -11,7 +11,7 @@ import pytest
 
 from app.config import Settings
 from app.errors import ApiError
-from app.services import ai_agent
+from app.modules.ai.services import ai_agent
 from app.tests.test_ai import authorize_test_model, friend
 
 
@@ -39,7 +39,7 @@ def fake_model_step(monkeypatch, calls, final="已查到结果"):
             )
         return ({"content": final, "tool_calls": []}, {"prompt_tokens": 5, "completion_tokens": 3})
 
-    monkeypatch.setattr("app.services.ai_agent.model_step", fake)
+    monkeypatch.setattr("app.modules.ai.services.ai_agent.model_step", fake)
     return captured
 
 
@@ -172,9 +172,9 @@ def test_search_uses_current_question_and_only_cites_fetched_pages(client, frien
         assert "本人账号数据摘要" not in prompt
         return {"content": "据公开网页，考试日期见原文。"}
 
-    monkeypatch.setattr("app.services.ai_search.search_web", search)
-    monkeypatch.setattr("app.services.ai_search.fetch_public_page", fetch)
-    monkeypatch.setattr("app.services.ai.call_openai", answer)
+    monkeypatch.setattr("app.modules.ai.services.ai_search.search_web", search)
+    monkeypatch.setattr("app.modules.ai.services.ai_search.fetch_public_page", fetch)
+    monkeypatch.setattr("app.modules.ai.services.ai.call_openai", answer)
     result = client.post(
         "/api/v1/ai/chat", headers=friend, json={"content": "搜一下考研时间", "use_search": True}
     )
@@ -205,7 +205,7 @@ def test_agent_round_and_call_limits_unchanged(monkeypatch):
             {"prompt_tokens": 1, "completion_tokens": 1},
         )
 
-    monkeypatch.setattr("app.services.ai_agent.model_step", always_tool)
+    monkeypatch.setattr("app.modules.ai.services.ai_agent.model_step", always_tool)
     # 3 轮都只调工具：第 3 轮（round_index==2）触发上限
     with pytest.raises(ApiError, match="工具调用上限"):
         asyncio.run(
@@ -229,7 +229,7 @@ def test_agent_round_and_call_limits_unchanged(monkeypatch):
             {"prompt_tokens": 1, "completion_tokens": 1},
         )
 
-    monkeypatch.setattr("app.services.ai_agent.model_step", too_many)
+    monkeypatch.setattr("app.modules.ai.services.ai_agent.model_step", too_many)
     # 单轮 7 次调用超过 6 次上限
     with pytest.raises(ApiError, match="工具调用上限"):
         asyncio.run(
@@ -256,7 +256,7 @@ def test_agent_timeout_limit_still_120_seconds(monkeypatch):
         return real_timeout(value)
 
     monkeypatch.setattr(asyncio_module, "timeout", recording_timeout)
-    monkeypatch.setattr("app.services.ai_agent.model_step", lambda base, key, payload: _final())
+    monkeypatch.setattr("app.modules.ai.services.ai_agent.model_step", lambda base, key, payload: _final())
     settings = Settings(_env_file=None)
     result = asyncio.run(
         ai_agent.run_agent(

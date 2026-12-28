@@ -63,7 +63,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0, Node 24; verified 2026-10-29
         with:
           context: .
-          file: deploy/azure/Dockerfile.api
+          file: deploy/images/Dockerfile.api
           build-args: SOURCE_REVISION=${{ steps.release.outputs.sha }}
           platforms: linux/amd64
           push: true
@@ -75,7 +75,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0, Node 24; verified 2026-10-29
         with:
           context: .
-          file: deploy/azure/Dockerfile.web
+          file: deploy/images/Dockerfile.web
           build-args: SOURCE_REVISION=${{ steps.release.outputs.sha }}
           platforms: linux/amd64
           push: true

@@ -6,11 +6,11 @@ from typing import ClassVar
 
 import jwt
 import pytest
-from PIL import Image
 from sqlalchemy import delete
 
+from app.infra.services.images import solid_image
 from app.models import Attachment, RoomMember, User
-from app.routers import room_media
+from app.modules.rooms.routes import room_media
 from app.tests.conftest import login
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
@@ -39,7 +39,7 @@ def test_logout_invalidates_current_and_rotated_access_without_logging_out_other
 def test_repeated_upload_delete_cannot_bypass_physical_disk_quota(client):
     auth = headers(login(client, **ADMIN)["access_token"])
     picture = io.BytesIO()
-    Image.new("RGB", (40, 40), "green").save(picture, format="JPEG")
+    picture.write(solid_image((40, 40), (0, 128, 0), "JPEG"))
 
     def upload():
         return client.post(
@@ -196,7 +196,7 @@ def test_legacy_refresh_upgrades_without_requiring_a_new_password(client):
 
 @pytest.mark.parametrize("failure", ["partial_write", "disk_reserve"])
 def test_failed_local_image_write_does_not_leave_uncharged_files(client, monkeypatch, failure):
-    from app.services import image_storage
+    from app.infra.services import image_storage
 
     auth = headers(login(client, **ADMIN)["access_token"])
     if failure == "partial_write":
@@ -215,7 +215,7 @@ def test_failed_local_image_write_does_not_leave_uncharged_files(client, monkeyp
             lambda path: namedtuple("Usage", "total used free")(10, 10, 0),
         )
     picture = io.BytesIO()
-    Image.new("RGB", (40, 40), "green").save(picture, format="JPEG")
+    picture.write(solid_image((40, 40), (0, 128, 0), "JPEG"))
     response = client.post(
         "/api/v1/attachments/image",
         headers=auth,
@@ -228,12 +228,12 @@ def test_failed_local_image_write_does_not_leave_uncharged_files(client, monkeyp
 
 
 def test_old_avatar_purge_releases_physical_space_and_keeps_current_avatar(client):
-    from app.services.attachments import purge_deleted_attachments
-    from app.services.image_storage import ImageStorage
+    from app.infra.services.attachments import purge_deleted_attachments
+    from app.infra.services.image_storage import ImageStorage
 
     auth = headers(login(client, **ADMIN)["access_token"])
     picture = io.BytesIO()
-    Image.new("RGB", (40, 40), "green").save(picture, format="JPEG")
+    picture.write(solid_image((40, 40), (0, 128, 0), "JPEG"))
 
     def upload():
         return client.post(

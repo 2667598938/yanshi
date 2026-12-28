@@ -28,7 +28,7 @@ def test_overview_aggregates_active_rooms_and_deduplicates_online_accounts(clien
     for email in ["overview-a@test.com", "overview-b@test.com"]:
         join_friend_room(client, ah, h(login(client, email, "Friend2028")["access_token"]))
     now = utcnow()
-    monkeypatch.setattr("app.routers.admin.utcnow", lambda: now)
+    monkeypatch.setattr("app.modules.admin.routes.dashboard.utcnow", lambda: now)
     with client.app.state.session_factory() as db:
         first = db.scalar(select(Room).order_by(Room.id)).id
         second = Room(code="OVROOM2", name="第二间有效房间", capacity=4)

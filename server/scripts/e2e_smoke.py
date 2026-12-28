@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 import httpx
-from PIL import Image
+import pyvips
 
 BASE = "http://127.0.0.1:8000/api/v1"
 ADMIN_EMAIL = os.environ.get("YANSHI_ADMIN_EMAIL", "")
@@ -73,9 +73,20 @@ def main():
         admin_token = d["access_token"]
         admin_auth(admin_token)
         check("管理员登录", bool(d["user"]))
-        before_registration = must(http.get("/admin/config", headers=ah), "读取后台配置")[
-            "values"
-        ]["registration_open"]
+        workspace = http.post(
+            "/owner/workspace-session",
+            headers=ah,
+            json={
+                "subject": os.environ["YANSHI_WORKSPACE_SUBJECT"],
+                "password": os.environ["YANSHI_WORKSPACE_PASSWORD"],
+                "otp": os.environ["YANSHI_WORKSPACE_OTP"],
+            },
+        )
+        if workspace.status_code != 200:
+            raise RuntimeError("隔离后台身份验证失败，请核对合成凭据及动态口令")
+        before_registration = must(http.get("/admin/config", headers=ah), "读取后台配置")["values"][
+            "registration_open"
+        ]
 
         # 2a. 清理上次异常可能残留的 e2e 成员 / 邀请码
         for m in must(http.get("/admin/members", headers=ah), "成员列表"):
@@ -116,6 +127,7 @@ def main():
                     "nickname": "冒烟研友",
                     "invite_code": invite_code,
                     "accepted_terms": True,
+                    "legal_version": must(http.get("/legal"), "读取协议版本")["version"],
                 },
             ),
             "注册",
@@ -283,9 +295,9 @@ def main():
                 check("AI 对话返回", False, str(e))
 
         # 9. 上传头像
-        img = Image.new("RGB", (600, 600), (120, 90, 200))
+        img = pyvips.Image.black(600, 600, bands=3).new_from_image([120, 90, 200])
         buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=90)
+        buf.write(img.jpegsave_buffer(Q=90))
         up = must(
             http.post(
                 "/attachments/avatar",

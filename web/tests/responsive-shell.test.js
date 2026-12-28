@@ -3,31 +3,31 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { afterEach, expect, it, vi } from 'vitest'
-import App from '../src/App.vue'
-import WorkspaceSection from '../src/components/WorkspaceSection.vue'
-import { routes } from '../src/router'
-import TasksView from '../src/views/TasksView.vue'
+import App from '../src/app/App.vue'
+import WorkspaceSection from '../src/app/components/WorkspaceSection.vue'
+import { routes } from '../src/app/router'
+import TasksView from '../src/features/study/pages/TasksView.vue'
 import { readFileSync } from 'node:fs'
 import { parse, compileStyle } from '@vue/compiler-sfc'
-const baseCSS = readFileSync('src/assets/styles/main.css', 'utf8')
-const responsiveCSS = readFileSync('src/assets/styles/responsive.css', 'utf8')
-const taskStyles = parse(readFileSync('src/views/TasksView.vue', 'utf8')).descriptor.styles
+const baseCSS = readFileSync('src/app/styles/main.css', 'utf8')
+const responsiveCSS = readFileSync('src/app/styles/responsive.css', 'utf8')
+const taskStyles = parse(readFileSync('src/features/study/pages/TasksView.vue', 'utf8')).descriptor.styles
 const scopedTaskCSS = taskStyles
   .map(
     (style) =>
       compileStyle({ source: style.content, id: TasksView.__scopeId, scoped: style.scoped }).code,
   )
   .join('\n')
-vi.mock('../src/composables/useGroupPresence', () => ({ useGroupPresence: vi.fn() }))
-vi.mock('../src/composables/useTimerOwnership', () => ({ useTimerOwnership: vi.fn() }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({}) }))
-vi.mock('../src/stores/auth', () => ({
+vi.mock('../src/features/rooms/composables/useGroupPresence', () => ({ useGroupPresence: vi.fn() }))
+vi.mock('../src/features/study/composables/useTimerOwnership', () => ({ useTimerOwnership: vi.fn() }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => ({}) }))
+vi.mock('../src/features/account/stores/auth', () => ({
   useAuthStore: () => ({ user: { id: 1 }, isAdmin: true, isLoggedIn: true }),
 }))
-vi.mock('../src/stores/notifications', () => ({
+vi.mock('../src/features/notifications/stores/notifications', () => ({
   useNotificationsStore: () => ({ unread: 0, start: vi.fn(), stop: vi.fn() }),
 }))
-vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ active: [], byId: {} }) }))
+vi.mock('../src/features/study/stores/subjects', () => ({ useSubjectsStore: () => ({ active: [], byId: {} }) }))
 let wrapper, style
 afterEach(() => {
   wrapper?.unmount()

@@ -14,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 from app.errors import ApiError
 from app.models import Config, User
 from app.models.ai import AIFreeReservation, AIPlatformConnection, AIPlatformModel, AIWalletRun
-from app.services import ai_free_budget
+from app.modules.ai.services import ai_free_budget
 from app.time import utcnow
 
 

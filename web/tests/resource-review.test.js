@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, it, expect, vi } from 'vitest'
-import ResourceReviewView from '../src/views/ResourceReviewView.vue'
+import ResourceReviewView from '../src/admin/community/ResourceReviewView.vue'
 import { adminApi } from '../src/api'
 const toast = vi.hoisted(() => vi.fn())
 vi.mock('vue-router', () => ({ useRouter: () => ({ back: vi.fn() }) }))
@@ -9,7 +9,7 @@ vi.mock('../src/api', () => ({
   adminApi: { resourceQueue: vi.fn(), reviewResource: vi.fn() },
   resourceApi: {},
 }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast }) }))
 let wrapper
 afterEach(() => wrapper?.unmount())
 it('审核提交当前版本，驳回需要原因，成功后刷新队列', async () => {

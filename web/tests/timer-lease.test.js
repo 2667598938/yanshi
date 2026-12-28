@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import { useTimerStore } from '../src/stores/timer'
+import { useTimerStore } from '../src/features/study/stores/timer'
 import { timerApi } from '../src/api'
-import { activateAccount, db, currentKey } from '../src/db'
-vi.mock('../src/stores/auth', () => ({
+import { activateAccount, db, currentKey } from '../src/platform/db'
+vi.mock('../src/features/account/stores/auth', () => ({
   useAuthStore: () => ({ isLoggedIn: true, user: { id: 7 } }),
 }))
 vi.mock('../src/api', () => ({ timerApi: { start: vi.fn(), release: vi.fn() } }))
-vi.mock('../src/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
+vi.mock('../src/platform/sync/engine', () => ({ enqueueRecord: vi.fn(), enqueueDelete: vi.fn() }))
 let timer
 beforeEach(async () => {
   await activateAccount(7)

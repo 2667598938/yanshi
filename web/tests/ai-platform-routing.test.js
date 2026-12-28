@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { expect, it } from 'vitest'
-import { routes } from '../src/router'
-import { authorizeRoute } from '../src/router/access'
+import { routes } from '../src/app/router'
+import { authorizeRoute } from '../src/app/router/access'
 
 it.each([true, false])('旧 AI 设置入口按登录状态转发，登录状态 %s', async (isLoggedIn) => {
   const stub = { template: '<div>页面</div>' }

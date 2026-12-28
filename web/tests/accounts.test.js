@@ -1,7 +1,7 @@
 import Dexie from 'dexie'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../src/sync/engine', () => ({
+vi.mock('../src/platform/sync/engine', () => ({
   enqueueRecord: vi.fn(),
   enqueueDelete: vi.fn(),
   initSyncForUser: vi.fn(),
@@ -11,7 +11,7 @@ vi.mock('../src/sync/engine', () => ({
 let database
 beforeEach(async () => {
   vi.resetModules()
-  database = await import('../src/db')
+  database = await import('../src/platform/db')
   await database.activateAccount(null)
 })
 afterEach(async () => {

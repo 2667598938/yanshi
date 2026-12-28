@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from 'vitest'
 
-vi.mock('../src/db', () => ({ localAccountScope: vi.fn() }))
-vi.mock('../src/sync/engine', () => ({ writeRecord: vi.fn() }))
+vi.mock('../src/platform/db', () => ({ localAccountScope: vi.fn() }))
+vi.mock('../src/platform/sync/engine', () => ({ writeRecord: vi.fn() }))
 
-import { DEFAULT_LEARNING_SETTINGS, validateLearningSettings } from '../src/stores/learningSettings'
+import { DEFAULT_LEARNING_SETTINGS, validateLearningSettings } from '../src/features/study/stores/learningSettings'
 
 it('个人梦校寄语最多 80 字，空白内容恢复公共寄语', () => {
   expect(

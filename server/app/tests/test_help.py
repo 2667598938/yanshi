@@ -155,3 +155,60 @@ def test_help_invalid_slug_and_missing_category(client):
         json={"category_id": 999, "title": "无分类", "slug": "no-category", "content": "正文"},
     )
     assert missing.status_code == 400
+
+
+def test_disabled_category_blocks_all_lists_and_feedback_until_reenabled(client):
+    ah = admin_headers(client)
+    category, article = seed(client, ah)
+    uh = member(client, ah, "visibility@test.com")
+    admin = "/api/v1/admin/help"
+    url = "/api/v1/help/articles"
+    feedback = url + "/" + article["slug"] + "/feedback"
+    toggle = f"{admin}/categories/{category['id']}"
+    assert client.post(f"{admin}/articles/{article['id']}/publish", headers=ah).status_code == 200
+    assert client.patch(toggle, headers=ah, json={"enabled": False}).status_code == 200
+    lists = [
+        client.get(url + suffix, headers=uh).json()["data"]
+        for suffix in ("", "?featured=true", "?q=付款", "?q=人工订单")
+    ]
+    status = client.post(feedback, headers=uh, json={"helpful": True}).status_code
+    assert ([len(items) for items in lists], status) == ([0, 0, 0, 0], 404)
+    assert client.get(admin + "/articles", headers=ah).json()["data"][0]["id"] == article["id"]
+    assert client.patch(toggle, headers=ah, json={"enabled": True}).status_code == 200
+    assert client.get(url + "?featured=true", headers=uh).json()["data"][0]["id"] == article["id"]
+    assert client.post(feedback, headers=uh, json={"helpful": True}).status_code == 200
+
+
+def test_search_filters_before_limiting_and_ranks_matches(client):
+    from app.models import HelpArticle, HelpCategory
+    from app.modules.support.services import help
+
+    with client.app.state.session_factory() as db:
+        cat = HelpCategory(slug="docs", name="帮助")
+        db.add(cat)
+        db.flush()
+        for n in range(303):
+            db.add(
+                HelpArticle(
+                    category_id=cat.id,
+                    slug=f"manual-{n}",
+                    title="人工订单" if n == 301 else "流程",
+                    content="人工订单" if n != 302 else "人工订单" + "说明" * 90,
+                    status="draft" if n < 301 else "published",
+                )
+            )
+        db.commit()
+        conn = db.connection()
+        if conn.dialect.name == "sqlite":
+            conn.exec_driver_sql(
+                "CREATE VIRTUAL TABLE help_articles_fts USING fts5(article_id UNINDEXED, title, summary, content, tags, tokenize='trigram')"
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO help_articles_fts(rowid,article_id,title,summary,content,tags) SELECT id,id,title,summary,content,tags FROM help_articles"
+            )
+        assert [r["slug"] for r in help.articles(db, q="人工订单")] == ["manual-301", "manual-302"]
+        assert [r["slug"] for r in help.articles(db)] == ["manual-302", "manual-301"]
+        cat.enabled = 0
+        db.flush()
+        assert help.articles(db, q="人工订单") == []
+        assert len(help.articles(db, q="人工订单", admin=True)) == 100

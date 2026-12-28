@@ -2,20 +2,20 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import MessagesView from '../src/views/MessagesView.vue'
+import MessagesView from '../src/features/notifications/pages/MessagesView.vue'
 import { messageApi } from '../src/api'
-import { useLiveEventsStore } from '../src/stores/liveEvents'
+import { useLiveEventsStore } from '../src/features/notifications/stores/liveEvents'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock('../src/stores/notifications', () => ({
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
+vi.mock('../src/features/notifications/stores/notifications', () => ({
   useNotificationsStore: () => ({ unread: 55, refresh: vi.fn() }),
 }))
 vi.mock('../src/api', () => ({
   messageApi: { list: vi.fn(), read: vi.fn(), readAll: vi.fn() },
 }))
 
-vi.mock('../src/stores/liveEvents', () => ({
+vi.mock('../src/features/notifications/stores/liveEvents', () => ({
   useLiveEventsStore: vi.fn(),
 }))
 
@@ -79,4 +79,26 @@ it('详情打开时合并多次刷新请求，关闭详情后补读，列表就�
   await flushPromises()
   expect(wrapper.get('.msg-title').text()).toBe(third.title)
   wrapper.unmount()
+})
+
+it('T194 列表 503 后自动补读，卸载后不再重试', async () => {
+  vi.useFakeTimers()
+  useLiveEventsStore.mockReturnValue(reactive({ messagesSeq: 0 }))
+  const unavailable = Object.assign(new Error('暂时不可用'), { status: 503 })
+  messageApi.list
+    .mockReset()
+    .mockRejectedValueOnce(unavailable)
+    .mockResolvedValueOnce([{ id: 88, title: '已恢复', kind: 'system', is_read: false }])
+  const view = mount(MessagesView)
+  try {
+    await flushPromises()
+    expect(view.text()).not.toContain('还没有消息')
+    expect(messageApi.list).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(2200)
+    await flushPromises()
+    expect(view.text()).toContain('已恢复')
+  } finally {
+    view.unmount()
+    vi.useRealTimers()
+  }
 })

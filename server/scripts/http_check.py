@@ -25,11 +25,23 @@ assert r.status_code == 200, r.text
 data = r.json()["data"]
 h = {"Authorization": "Bearer " + data["access_token"]}
 
+workspace = c.post(
+    "/api/v1/owner/workspace-session",
+    headers=h,
+    json={
+        "subject": os.environ["YANSHI_WORKSPACE_SUBJECT"],
+        "password": os.environ["YANSHI_WORKSPACE_PASSWORD"],
+        "otp": os.environ["YANSHI_WORKSPACE_OTP"],
+    },
+)
+if workspace.status_code != 200:
+    raise RuntimeError("隔离后台身份验证失败，请核对合成凭据及动态口令")
 print("me          :", c.get("/api/v1/auth/me", headers=h).text)
 r = c.post("/api/v1/admin/invites", json={"remark": "研友", "expires_days": 7}, headers=h)
-print("invite raw  :", r.text)
-print("members raw :", c.get("/api/v1/admin/members", headers=h).text)
+print("邀请状态", r.status_code)
+r.raise_for_status()
+c.get("/api/v1/admin/members", headers=h).raise_for_status()
 
 # 未授权访问后台应 401
-print("no-token admin:", c.get("/api/v1/admin/members").status_code)
+assert c.get("/api/v1/admin/members").status_code == 401
 print("ALL OK")

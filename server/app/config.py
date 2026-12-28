@@ -1,10 +1,20 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_AI_GENERATION_TIMEOUT = 180
 BASE_DIR = Path(__file__).resolve().parents[1]
+
+
+class WorkspaceOperator(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    admin_id: int = Field(gt=0)
+    subject: str = Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")
+    password_hash: str = Field(repr=False, min_length=1)
+    totp_secret: str = Field(repr=False, min_length=1)
+    access: Literal["overview", "full"]
 
 
 class Settings(BaseSettings):
@@ -76,6 +86,16 @@ class Settings(BaseSettings):
     # seed 初始管理员
     admin_email: str = "2667598938@qq.com"
     admin_password: str = ""
+    # 专用于独立恢复工单。任一项缺失即拒绝，绝不回退到业务管理员。
+    # 独立后台与恢复操作分别配置；任一身份未配置均拒绝对应操作。
+    privileged_policy_revision: int = Field(default=0, ge=0, le=2147483647)
+    workspace_operators: list[WorkspaceOperator] | None = Field(default=None, repr=False)
+    workspace_subject: str = Field(default="", pattern=r"^[A-Za-z0-9._-]{1,64}$|^$")
+    workspace_password_hash: str = Field(default="", repr=False)
+    workspace_totp_secret: str = Field(default="", repr=False)
+    owner_subject: str = Field(default="", pattern=r"^[A-Za-z0-9._-]{1,64}$|^$")
+    owner_password_hash: str = Field(default="", repr=False)
+    owner_totp_secret: str = Field(default="", repr=False)
 
     # 图片存储：本地开发用 data/uploads；生产切七牛 Kodo（私有 bucket + S3 签名 URL）
     image_storage: Literal["local", "qiniu"] = "local"
@@ -118,6 +138,7 @@ class Settings(BaseSettings):
     wechat_pay_platform_public_key: str = ""
     wechat_pay_notify_url: str = ""
     alipay_app_id: str = ""
+    alipay_seller_id: str = ""
     alipay_private_key: str = ""
     alipay_public_key: str = ""
     alipay_notify_url: str = ""
@@ -140,6 +161,8 @@ class Settings(BaseSettings):
     ai_isolated_wallet_enabled: bool = False
     # 可选。用户目录的默认模型；未配置或该模型不可用时，依次取后台设置的默认模型、目录中的第一个模型。
     ai_isolated_wallet_model_id: str = ""
+    ai_generation_timeout_seconds: int = Field(default=DEFAULT_AI_GENERATION_TIMEOUT, ge=1, le=600)
+    ai_history_budget_bytes: int = Field(default=65_536, ge=1024, le=1_048_576)
     ai_isolated_free_enabled: bool = False
     ai_probe_daily_limit: int = Field(default=0, ge=0, le=1000)
     ai_probe_daily_budget_minor: int = Field(default=0, ge=0, le=1_000_000_000)

@@ -2,13 +2,13 @@
 // 后台帮助/客服运营增强：批量反馈、绩效报表、低分回访。
 import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AdminHelpView from '../src/views/AdminHelpView.vue'
-import AdminSupportView from '../src/views/AdminSupportView.vue'
+import AdminHelpView from '../src/admin/support/AdminHelpView.vue'
+import AdminSupportView from '../src/admin/support/AdminSupportView.vue'
 import { adminHelpApi, adminSupportApi } from '../src/api'
 
 const toast = vi.hoisted(() => vi.fn())
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast }) }))
 vi.mock('../src/api', () => ({
   adminHelpApi: {
     summary: vi.fn(),

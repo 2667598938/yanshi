@@ -24,17 +24,23 @@ def admin(client):
     }
 
 
+def circle_credentials(n):
+    return {"email": f"circle-{n}@test.com", "password": "Circle2026!"}
+
+
+def circle_login(client, n):
+    token = login(client, **circle_credentials(n))["access_token"]
+    return {"Authorization": "Bearer " + token}
+
+
 def account(client, owner, n):
-    email = f"circle-{n}@test.com"
     r = client.post(
         "/api/v1/admin/members",
         headers=owner,
-        json={"email": email, "nickname": f"好友{n}", "password": "Circle2026!"},
+        json={**circle_credentials(n), "nickname": f"好友{n}"},
     )
     assert r.status_code == 200, r.text
-    return r.json()["data"]["id"], {
-        "Authorization": "Bearer " + login(client, email, "Circle2026!")["access_token"]
-    }
+    return r.json()["data"]["id"], circle_login(client, n)
 
 
 def room(client, h, name="好友房间", visibility="private"):
@@ -135,6 +141,20 @@ def test_public_room_requires_invitation_or_owner_approval_before_any_member_dat
             json={"approve": True},
         ).status_code
         == 200
+    )
+    result = client.get(f"/api/v1/group/members/{aid}/learning", headers=b).json()["data"]["items"]
+    # SOC-D05 supersedes implicit historical access. Admission alone is insufficient.
+    assert result == []
+    from app.tests.test_room_grants import grant
+    from app.time import utcnow
+
+    grant(
+        client,
+        a,
+        rid,
+        ["task_title"],
+        history_from="2020-01-01T00:00:00Z",
+        history_to=utcnow().isoformat() + "Z",
     )
     result = client.get(f"/api/v1/group/members/{aid}/learning", headers=b).json()["data"]["items"]
     assert result[0]["title"] == "加入前的历史任务"
@@ -316,7 +336,21 @@ def test_100_member_room_list_and_presence_use_constant_number_of_queries(client
             u = User(email=f"scale{i}@test.com", nickname=f"规模{i}", password_hash=password)
             db.add(u)
             db.flush()
-            db.add(RoomMember(room_id=r["id"], user_id=u.id, sharing_confirmed=True))
+            db.add(
+                RoomMember(
+                    room_id=r["id"],
+                    user_id=u.id,
+                    sharing_confirmed=True,
+                    share_grant={
+                        "granted_at": 1767225600000000,
+                        "history_from": 0,
+                        "history_to": 4102444800000000,
+                        "expires_at": None,
+                        "fields": ["session_time", "total_sec"],
+                        "mistakes": [],
+                    },
+                )
+            )
             for n in range(20):
                 key = f"s-{i}-{n}"
                 start = 1767225600000 + n * 120000

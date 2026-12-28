@@ -2,13 +2,13 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
-import { authorizeRoute } from '../src/router/access'
-import { useAuthStore } from '../src/stores/auth'
+import { authorizeRoute } from '../src/app/router/access'
+import { useAuthStore } from '../src/features/account/stores/auth'
 import { authApi } from '../src/api'
-import { afterLogin } from '../src/sync/account'
+import { afterLogin } from '../src/platform/sync/account'
 
 const state = vi.hoisted(() => ({ router: null }))
-vi.mock('../src/router', () => ({
+vi.mock('../src/app/router', () => ({
   get default() {
     return state.router
   },
@@ -17,23 +17,23 @@ vi.mock('../src/api', () => ({
   authApi: { refresh: vi.fn(), me: vi.fn() },
   publicApi: { config: vi.fn(async () => ({ site_name: '研时' })) },
 }))
-vi.mock('../src/sync/account', () => ({ afterLogin: vi.fn(), afterLogout: vi.fn() }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ resumeOnLoad: vi.fn() }) }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ load: vi.fn() }) }))
-vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
-vi.mock('../src/stores/notifications', () => ({
+vi.mock('../src/platform/sync/account', () => ({ afterLogin: vi.fn(), afterLogout: vi.fn() }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => ({ resumeOnLoad: vi.fn() }) }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ load: vi.fn() }) }))
+vi.mock('../src/features/study/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+vi.mock('../src/features/notifications/stores/notifications', () => ({
   useNotificationsStore: () => ({ start: vi.fn(), stop: vi.fn() }),
 }))
-vi.mock('../src/stores/clock', () => ({ useClockStore: () => ({ start: vi.fn(), stop: vi.fn() }) }))
-vi.mock('../src/composables/useGroupPresence', () => ({ useGroupPresence: vi.fn() }))
-vi.mock('../src/composables/useTimerOwnership', () => ({ useTimerOwnership: vi.fn() }))
-vi.mock('../src/components/DesktopNav.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../src/components/TabBar.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../src/components/SessionIssues.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../src/components/CommunityIssues.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../src/components/ToastLayer.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../src/components/ConflictDialog.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('../src/components/OfflineBanner.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/shared/stores/clock', () => ({ useClockStore: () => ({ start: vi.fn(), stop: vi.fn() }) }))
+vi.mock('../src/features/rooms/composables/useGroupPresence', () => ({ useGroupPresence: vi.fn() }))
+vi.mock('../src/features/study/composables/useTimerOwnership', () => ({ useTimerOwnership: vi.fn() }))
+vi.mock('../src/app/components/DesktopNav.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/app/components/TabBar.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/features/account/components/SessionIssues.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/features/community/components/CommunityIssues.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/shared/ui/ToastLayer.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/platform/sync/components/ConflictDialog.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../src/platform/sync/components/OfflineBanner.vue', () => ({ default: { template: '<div />' } }))
 beforeEach(() => {
   vi.resetAllMocks()
   document.body.innerHTML = '<div id="brand-opening"></div><div id="app">正在准备</div>'
@@ -106,4 +106,15 @@ it('已在首页时会话失效，立即卸载学习内容并返回登录', asyn
   useAuthStore().clear()
   await vi.waitFor(() => expect(state.router.currentRoute.value.path).toBe('/login'))
   expect(document.getElementById('app').textContent).not.toContain('本人学习工作台')
+})
+
+it('启动时本人资料请求被限流，仍可进入原账号首页', async () => {
+  authApi.refresh.mockResolvedValueOnce({ access_token: 'test-access', user: oldUser(94) })
+  authApi.me.mockRejectedValueOnce({ status: 429 })
+  await import('../src/main.js?startup=limited')
+  await vi.waitFor(() =>
+    expect(document.getElementById('app').textContent).toContain('本人学习工作台'),
+  )
+  expect(useAuthStore().user.id).toBe(94)
+  expect(useAuthStore().accessToken).toBe('test-access')
 })

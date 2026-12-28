@@ -9,9 +9,9 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, beforeEach } from 'vitest'
-import RoomsView from '../src/views/RoomsView.vue'
+import RoomsView from '../src/features/rooms/pages/RoomsView.vue'
 import { roomApi, publicApi } from '../src/api'
-import { askConfirm } from '../src/composables/useConfirm'
+import { askConfirm } from '../src/shared/composables/useConfirm'
 
 const toast = vi.hoisted(() => vi.fn())
 
@@ -20,11 +20,11 @@ vi.mock('../src/api', () => ({
   publicApi: { config: vi.fn().mockResolvedValue({ features: ['text_room', 'av_room'] }) },
   roomApi: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), joinByCode: vi.fn() },
 }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
-vi.mock('../src/composables/useClipboard', () => ({
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast }) }))
+vi.mock('../src/shared/composables/useClipboard', () => ({
   useClipboard: () => ({ copy: vi.fn(), manualCopy: { value: null } }),
 }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -51,7 +51,7 @@ it('点“创建并进入”后经应用内确认框确认，调 roomApi.create 
   await createBtn.trigger('click')
   await flushPromises()
   expect(askConfirm).toHaveBeenCalled()
-  expect(askConfirm.mock.calls[0][0]).toContain('互看任务、错题、番茄记录')
+  expect(askConfirm.mock.calls[0][0]).toContain('学习详情须逐项授权')
   expect(roomApi.create).toHaveBeenCalledWith(
     expect.objectContaining({
       name: '测试自习室',

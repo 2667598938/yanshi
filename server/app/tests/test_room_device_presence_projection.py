@@ -2,8 +2,8 @@
 
 from datetime import timedelta
 
-from app.services import presence as presence_service
-from app.services import room as room_service
+from app.modules.rooms.services import presence as presence_service
+from app.modules.rooms.services import room as room_service
 from app.tests.test_room_sharing import account, admin, join, room
 
 
@@ -114,3 +114,76 @@ def test_older_departure_preserves_newer_expired_device_in_same_room(client, mon
     assert_member_state(client, owner, room_id, uid, "stale", 0)
     post_presence(client, member, "newer-device", "offline")
     assert_member_state(client, owner, room_id, uid, "offline", 0)
+
+
+def test_background_device_does_not_displace_foreground_room(client):
+    owner = admin(client)
+    uid, learner = account(client, owner, 1)
+    first = room(client, owner, "前台")
+    second = room(client, owner, "后台")
+    join(client, learner, first)
+    join(client, learner, second)
+
+    def location():
+        rows = client.get("/api/v1/group/members", headers=owner).json()["data"]
+        row = next(m for m in rows if m["id"] == uid)
+        return row["status"], row["roomId"]
+
+    post_presence(client, learner, "desktop", "online", first["id"])
+    post_presence(client, learner, "mobile", "away", second["id"])
+    assert location() == ("online", first["id"])
+    assert_member_state(client, owner, first["id"], uid, "online", 1)
+    assert read_room(client, owner, second["id"])["room"]["online_count"] == 0
+    post_presence(client, learner, "desktop", "offline")
+    assert location() == ("away", second["id"])
+    assert_member_state(client, owner, first["id"], uid, "offline", 0)
+    post_presence(client, learner, "desktop", "idle", first["id"])
+    assert location() == ("idle", first["id"])
+
+
+def test_membership_end_detaches_old_devices_before_rejoining(client):
+    owner = admin(client)
+    uid, member = account(client, owner, 1)
+    first = room(client, owner, "原房间")
+    other = room(client, owner, "另一间")
+    join(client, member, first)
+    join(client, member, other)
+    post_presence(client, member, "mobile", "away", other["id"])
+    rid = first["id"]
+    path = f"/api/v1/rooms/{rid}"
+    for removed in (False, True):
+        post_presence(client, member, "tablet", "online", rid)
+        post_presence(client, member, "desktop", "focusing", rid)
+        assert read_room(client, owner, rid)["room"]["online_count"] == 1
+        if removed:
+            result = client.delete(f"{path}/members/{uid}", headers=owner)
+        else:
+            result = client.post(f"{path}/leave", headers=member)
+        assert result.status_code == 200, result.text
+        assert read_room(client, owner, other["id"])["room"]["online_count"] == 1
+        join(client, member, read_room(client, owner, rid)["room"])
+        post_presence(client, member, "mobile", "away", other["id"])
+        state = client.get("/api/v1/group/members", headers=owner).json()["data"]
+        assert next(row for row in state if row["id"] == uid)["roomId"] == other["id"]
+        assert read_room(client, owner, rid)["room"]["online_count"] == 0
+        post_presence(client, member, "desktop", "online", rid)
+        assert_member_state(client, owner, rid, uid, "online", 1)
+
+
+def test_scoped_members_do_not_project_another_room(client):
+    viewer = admin(client)
+    uid, member = account(client, viewer, 1)
+    first = room(client, viewer, "第一间")
+    second = room(client, viewer, "另一间")
+    for item in (first, second):
+        join(client, member, item)
+    post_presence(client, member, "desktop", "focusing", second["id"])
+
+    def state(rid):
+        response = client.get(f"/api/v1/group/members?room_id={rid}", headers=viewer)
+        return next(row for row in response.json()["data"] if row["id"] == uid)
+
+    hidden = state(first["id"])
+    assert hidden["roomId"] is None and hidden["roomName"] is None
+    assert hidden["status"] == "offline" and not hidden["isOnline"]
+    assert state(second["id"])["roomId"] == second["id"]

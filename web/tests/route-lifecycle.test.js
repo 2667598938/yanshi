@@ -3,14 +3,14 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, ref, onMounted } from 'vue'
 import { createRouter, createMemoryHistory, useRoute } from 'vue-router'
 import { it, expect, vi } from 'vitest'
-import App from '../src/App.vue'
-vi.mock('../src/composables/useGroupPresence', () => ({ useGroupPresence: vi.fn() }))
-vi.mock('../src/composables/useTimerOwnership', () => ({ useTimerOwnership: vi.fn() }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({}) }))
-vi.mock('../src/stores/app', () => ({ useAppStore: () => ({}) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 } }) }))
-vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
-vi.mock('../src/stores/notifications', () => ({
+import App from '../src/app/App.vue'
+vi.mock('../src/features/rooms/composables/useGroupPresence', () => ({ useGroupPresence: vi.fn() }))
+vi.mock('../src/features/study/composables/useTimerOwnership', () => ({ useTimerOwnership: vi.fn() }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => ({}) }))
+vi.mock('../src/app/stores/app', () => ({ useAppStore: () => ({}) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 } }) }))
+vi.mock('../src/features/study/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+vi.mock('../src/features/notifications/stores/notifications', () => ({
   useNotificationsStore: () => ({ start: vi.fn(), stop: vi.fn() }),
 }))
 it('相同页面组件切换资源ID时重新初始化，不带入上一份编辑内容', async () => {

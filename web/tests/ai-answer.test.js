@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
-import AiAnswer from '../src/components/AiAnswer.vue'
+import AiAnswer from '../src/features/ai/components/AiAnswer.vue'
 it('流式只为新文字标记淡入，完整内容保留可读Markdown', async () => {
   const wrapper = mount(AiAnswer, { props: { content: '先理解', streaming: true } })
   expect(wrapper.findAll('.stream-char')).toHaveLength(3)

@@ -3,6 +3,8 @@
 from app.models import Attachment
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.tests.conftest import login
+from app.tests.test_attachment import upload
+from app.tests.test_group_v1 import headers
 
 
 def h(token):
@@ -314,3 +316,74 @@ def test_admin_can_create_dynamic_membership_plan_with_metadata(client):
     assert product["perks"] == ["AI 不限量", "资料区全解锁"]
     assert product["featured"] is True
     assert product["purchase_limit_per_user"] == 1
+
+
+def test_manual_order_and_ticket_proof_stay_private_after_vip_grant(client):
+    admin = headers(client)
+    owner = h(member(client, admin, "proof-owner@test.invalid")["access_token"])
+    peer = h(member(client, admin, "proof-peer@test.invalid")["access_token"])
+    peer_id = client.get("/api/v1/auth/me", headers=peer).json()["data"]["id"]
+    setup_contact(client, admin)
+    orders = "/api/v1/commerce/manual-orders"
+    tickets = "/api/v1/support/tickets"
+    view = "/api/v1/attachments/view"
+
+    def create_order(actor):
+        response = client.post(
+            orders, headers=actor, json={"sku": "vip_monthly", "idempotency_key": "manual-proof"}
+        )
+        assert response.status_code == 200
+        return response.json()["data"]["order_no"]
+
+    mine, other = create_order(owner), create_order(peer)
+    assert mine != other
+    key = upload(client, "/api/v1/attachments/image", owner, "proof").json()["data"]["key"]
+    proof = {"proof_keys": [key], "note": "模拟附件"}
+    response = client.post(f"{orders}/{mine}/proof", headers=owner, json=proof)
+    assert response.json()["data"]["status"] == "awaiting_review"
+    question = {
+        "category": "payment",
+        "subject": "凭证查询",
+        "description": "验证合成测试附件的可见范围",
+        "attachment_keys": [key],
+    }
+    ticket = client.post(tickets, headers=owner, json=question).json()["data"]["ticket_no"]
+    admin_ticket = f"/api/v1/admin/support/tickets/{ticket}"
+    note = "内部核验标记"
+    posted = client.post(
+        admin_ticket + "/messages", headers=admin, json={"body": note, "internal": True}
+    )
+    assert posted.status_code == 200
+    assert note in client.get(admin_ticket, headers=admin).text
+    own_ticket = client.get(f"{tickets}/{ticket}", headers=owner)
+    assert own_ticket.status_code == 200 and key in own_ticket.text and note not in own_ticket.text
+    for actor in (admin, owner):
+        assert client.get(view, headers=actor, params={"key": key}).status_code == 200
+    assert client.get(view, params={"key": key}).status_code == 401
+    admin_order = f"/api/v1/admin/commerce/manual-orders/{mine}"
+    assert key in client.get(admin_order, headers=admin).text
+
+    for vip in (False, True):
+        if vip:
+            grant = client.put(
+                f"/api/v1/admin/members/{peer_id}",
+                headers=admin,
+                json={"vip_action": "grant", "vip_days": 1, "note": "会员隔离检查"},
+            )
+            assert grant.status_code == 200
+        assert client.get("/api/v1/vip/status", headers=peer).json()["data"]["is_vip"] is vip
+        assert client.get(admin_order, headers=peer).status_code == 403
+        assert client.get(f"{orders}/{mine}", headers=peer).status_code == 404
+        assert client.get(f"{tickets}/{ticket}", headers=peer).status_code == 404
+        denied = client.get(view, headers=peer, params={"key": key})
+        assert denied.status_code == 404 and denied.json()["code"] == 40401
+        assert key not in denied.text and denied.json().get("data") is None
+        assert client.post(f"{orders}/{other}/proof", headers=peer, json=proof).status_code == 403
+        assert client.post(tickets, headers=peer, json=question).status_code == 403
+        for endpoint in (orders, tickets):
+            listing = client.get(endpoint, headers=peer)
+            assert listing.status_code == 200
+            assert all(value not in listing.text for value in (key, mine, ticket))
+        unchanged = client.get(f"{orders}/{other}", headers=peer).json()["data"]
+        assert unchanged["proof_keys"] == [] and unchanged["status"] == "awaiting_contact"
+    assert client.get("/api/v1/vip/status", headers=owner).json()["data"]["is_vip"] is False

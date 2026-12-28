@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.routers import appearance as appearance_routes
+from app.modules.operations.routes import appearance as appearance_routes
 from app.tests.conftest import login
 
 

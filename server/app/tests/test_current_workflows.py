@@ -266,7 +266,14 @@ def test_admin_cannot_delete_learning_or_modify_preferences(client, friend):
     assert (
         client.put(
             f"/api/v1/admin/members/{uid}",
-            headers=ah,
+            headers=ah
+            | {
+                "Idempotency-Key": "workflow-renew-12345",
+                "X-Vip-Expected-Expiry": client.get("/api/v1/auth/me", headers=friend).json()[
+                    "data"
+                ]["vip_until"]
+                or "none",
+            },
             json={"vip_action": "renew", "vip_days": 5, "note": "延长测试授权"},
         ).status_code
         == 200

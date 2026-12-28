@@ -6,9 +6,9 @@ import pytest
 
 from app.config import Settings
 from app.errors import ApiError
-from app.services.persistent_transient import PersistentTransientStore
-from app.services.sms import send_sms
-from app.services.transient import digest
+from app.infra.services.persistent_transient import PersistentTransientStore
+from app.modules.account.services.sms import send_sms
+from app.infra.services.transient import digest
 from app.tests.conftest import login
 from app.tests.test_admin import ADMIN, h, make_member
 
@@ -52,8 +52,8 @@ def test_tencent_sms_request_and_provider_errors(monkeypatch):
         captured.update(url=url, **kwargs)
         return httpx.Response(200, json={"Response": {"SendStatusSet": [{"Code": "Ok"}]}})
 
-    monkeypatch.setattr("app.services.sms.httpx.post", post)
-    monkeypatch.setattr("app.services.sms.time.time", lambda: 1700000000)
+    monkeypatch.setattr("app.modules.account.services.sms.httpx.post", post)
+    monkeypatch.setattr("app.modules.account.services.sms.time.time", lambda: 1700000000)
     send_sms(settings, "13800138000", "123456")
     assert captured["url"] == "https://sms.tencentcloudapi.com/"
     assert json.loads(captured["content"])["PhoneNumberSet"] == ["+8613800138000"]
@@ -62,7 +62,7 @@ def test_tencent_sms_request_and_provider_errors(monkeypatch):
         "TC3-HMAC-SHA256 Credential=id/2023-11-14/sms/tc3_request"
     )
     monkeypatch.setattr(
-        "app.services.sms.httpx.post",
+        "app.modules.account.services.sms.httpx.post",
         lambda *a, **k: httpx.Response(
             200, json={"Response": {"SendStatusSet": [{"Code": "FailedOperation"}]}}
         ),
@@ -84,7 +84,7 @@ def test_oauth_requires_browser_state_cookie_and_consumes_it(client, monkeypatch
     async def profile(*args):
         return "provider-uid-001", "QQ学友", ""
 
-    monkeypatch.setattr("app.routers.oauth._qq_profile", profile)
+    monkeypatch.setattr("app.modules.account.routes.oauth._qq_profile", profile)
     callback = "/api/v1/auth/oauth/qq/callback"
     assert client.get(callback, params={"code": "code", "format": "json"}).status_code == 400
     state = client.get("/api/v1/auth/oauth/qq/authorize", params={"accepted_terms": True}).json()[

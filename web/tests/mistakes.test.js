@@ -1,10 +1,10 @@
 import Dexie from 'dexie'
 import { reactive } from 'vue'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db, activateAccount } from '../src/db'
-import { useMistakesStore } from '../src/stores/mistakes'
-import { afterLogin } from '../src/sync/account'
-import { enqueueRecord } from '../src/sync/engine'
+import { db, activateAccount } from '../src/platform/db'
+import { useMistakesStore } from '../src/features/study/stores/mistakes'
+import { afterLogin } from '../src/platform/sync/account'
+import { enqueueRecord } from '../src/platform/sync/engine'
 
 it('未到期的自由练习不推进节点；同一到期轮次并发确认只写一次', async () => {
   const store = useMistakesStore()
@@ -19,7 +19,7 @@ it('未到期的自由练习不推进节点；同一到期轮次并发确认只�
   expect(saved.history).toHaveLength(1)
 })
 
-vi.mock('../src/sync/engine', () => ({
+vi.mock('../src/platform/sync/engine', () => ({
   enqueueRecord: vi.fn(),
   enqueueDelete: vi.fn(),
   initSyncForUser: vi.fn(),
@@ -29,7 +29,7 @@ beforeEach(async () => {
   await activateAccount(null)
 })
 afterEach(async () => {
-  const { useTimerStore } = await import('../src/stores/timer')
+  const { useTimerStore } = await import('../src/features/study/stores/timer')
   useTimerStore().current = null
   useTimerStore().stopTicker()
   db.close()
@@ -52,7 +52,7 @@ it('实际登录载入本人账号的错题时迁移旧日期，待复习可见�
   expect(store.loaded).toBe(true)
   expect(store.dueReview.map((x) => x.id)).toEqual(['old'])
   expect(store.list[0]).toMatchObject({ stage: 3, history: ['keep'] })
-  expect(typeof (await db.mistakes.get('old')).nextReviewAt).toBe('number')
+  expect((await db.mistakes.get('old')).nextReviewAt).toBe(Date.parse('2020-01-01T00:00:00+08:00'))
   expect(enqueueRecord).toHaveBeenCalledWith(
     'mistakes',
     expect.objectContaining({ id: 'old', stage: 3 }),
@@ -142,4 +142,20 @@ it('编辑入队失败时原始内容仍在，内存与数据库保持一致', a
   await expect(store.update(row.id, { content: '新内容' })).rejects.toThrow('queue full')
   expect((await db.mistakes.get(row.id)).content).toBe('原始内容')
   expect(store.list[0].content).toBe('原始内容')
+})
+
+it('暂停不计待复习，自定义周期按快照推进且保留周期号', async () => {
+  const store = useMistakesStore()
+  const row = await store.add({ content: '自定义周期' })
+  await store.update(row.id, {
+    nextReviewAt: Date.now() - 1,
+    reviewPaused: true,
+    reviewPolicy: { kind: 'custom', version: 1, cycle: 2, minutes: [10, 45] },
+  })
+  expect(store.unreviewedCount()).toBe(0)
+  await store.update(row.id, { reviewPaused: false })
+  await store.review(row.id, true)
+  const saved = await db.mistakes.get(row.id)
+  expect(saved.history[0]).toMatchObject({ cycle: 2, intervalMinutes: 10 })
+  expect(saved.nextReviewAt - saved.updatedAt).toBe(45 * 60000)
 })

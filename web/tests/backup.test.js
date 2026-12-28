@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { buildBackup } from '../src/utils/backup'
+import { buildBackup } from '../src/platform/sync/utils/backup'
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -66,4 +66,12 @@ it('图片读取失败使整个备份失败，不静默丢图', async () => {
   await expect(
     buildBackup(database([{ id: 'm', answerImages: [new Blob(['bad'])] }]), {}),
   ).rejects.toThrow('read failed')
+})
+
+it('导出期间切换账号时中止，不把原账号的错题写入新账号备份', async () => {
+  const source = database([{ id: 'first-account' }])
+  source.name = 'yanshi_db_u1'
+  const pending = buildBackup(source, {})
+  source.name = 'yanshi_db_u2'
+  await expect(pending).rejects.toThrow('账号已切换')
 })

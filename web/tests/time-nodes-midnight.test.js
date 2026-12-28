@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
-import TimeNodesHome from '../src/components/TimeNodesHome.vue'
-import { useClockStore } from '../src/stores/clock'
-import { useTimerStore } from '../src/stores/timer'
-import { dayKey, diffDayKeys } from '../src/utils/date'
-import HomeView from '../src/views/HomeView.vue'
+import TimeNodesHome from '../src/features/study/components/TimeNodesHome.vue'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import { dayKey, diffDayKeys } from '../src/shared/utils/date'
+import HomeView from '../src/features/study/pages/HomeView.vue'
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-vi.mock('../src/stores/auth', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({
   useAuthStore: () => ({ user: { exam_date: '2026-10-30' } }),
 }))
-vi.mock('../src/stores/timeNodes', () => ({
+vi.mock('../src/features/study/stores/timeNodes', () => ({
   useTimeNodesStore: () => ({
     load: vi.fn().mockResolvedValue(),
     list: [

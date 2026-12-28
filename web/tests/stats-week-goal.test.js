@@ -3,10 +3,10 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { useAuthStore } from '../src/stores/auth'
-import { useClockStore } from '../src/stores/clock'
-import { useTimerStore } from '../src/stores/timer'
-import StatsView from '../src/views/StatsView.vue'
+import { useAuthStore } from '../src/features/account/stores/auth'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import StatsView from '../src/features/study/pages/StatsView.vue'
 
 it.each([
   { minutes: 0, actual: '0 分钟', rate: 0, fill: 0 },

@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { adminSegmentApi } from '../src/api'
-import AdminSegmentsView from '../src/views/AdminSegmentsView.vue'
+import AdminSegmentsView from '../src/admin/operations/AdminSegmentsView.vue'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('../src/api', () => ({ adminSegmentApi: { list: vi.fn(), preview: vi.fn() } }))

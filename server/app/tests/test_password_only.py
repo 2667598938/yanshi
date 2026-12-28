@@ -1,7 +1,8 @@
 """应急登录总开关：开启时只剩密码登录；默认策略另见公开邮箱用例。"""
 
 from app.config import Settings
-from app.services.transient import digest
+from app.infra.services.transient import digest
+from app.modules.account.legal_text import LEGAL_VERSION
 from app.tests.conftest import login, read_latest_code
 
 
@@ -38,6 +39,7 @@ def test_beta_blocks_all_other_login_paths_even_existing_codes(client):
                 "password": "Password2026",
                 "nickname": "新同学",
                 "code": "123456",
+                "legal_version": LEGAL_VERSION,
                 "accepted_terms": True,
             },
         ),
@@ -111,6 +113,7 @@ def test_qq_email_registration_password_and_code_login(client):
             "password": "Password2026",
             "nickname": "QQ新同学",
             "code": code,
+            "legal_version": LEGAL_VERSION,
             "accepted_terms": True,
         },
     )

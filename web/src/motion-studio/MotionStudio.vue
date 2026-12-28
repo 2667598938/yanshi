@@ -1,8 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Pause, Play, RotateCcw, Search, SkipBack, SkipForward } from 'lucide-vue-next'
-import FocusObject from '../components/FocusObject.vue'
-import { fmtClock } from '../utils/date'
+import FocusObject from '../features/study/components/FocusObject.vue'
+import { fmtClock } from '../shared/utils/date'
 import { focusAssets } from './assets'
 
 const ACTIVE_MS = 7200

@@ -103,12 +103,12 @@ REGISTRY=registry.cn-hangzhou.aliyuncs.com
 NAMESPACE=yanshi
 
 docker buildx build --push --platform linux/amd64 \
-  -f deploy/azure/Dockerfile.api \
+  -f deploy/images/Dockerfile.api \
   --build-arg SOURCE_REVISION="$SHA" \
   -t "$REGISTRY/$NAMESPACE/api:$SHA" .
 
 docker buildx build --push --platform linux/amd64 \
-  -f deploy/azure/Dockerfile.web \
+  -f deploy/images/Dockerfile.web \
   --build-arg SOURCE_REVISION="$SHA" \
   -t "$REGISTRY/$NAMESPACE/web:$SHA" .
 ```

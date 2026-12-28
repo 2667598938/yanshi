@@ -1,33 +1,25 @@
-# 研时前端（yanshi-web）
+# 研时前端
 
-Vue 3 + Vite 单页应用，移动端优先。开发端口 `27341`，`/api` 代理到本地 `http://127.0.0.1:8000`。
+Vue 3、Pinia、Dexie 和 Vite。学习端和后台共用一个应用。开发服务器使用 `27341` 端口，`/api` 转发到 `http://127.0.0.1:8000`。
 
-完整安装、后端启动与配置步骤见根目录 [README.md](../README.md)。
-
-## 命令
+从 `web/` 目录运行以下命令。安装依赖和启动后端的完整步骤见[本地环境](../docs/development/local.md)。
 
 ```bash
-npm ci          # 按 lockfile 安装依赖
-npm run dev     # 开发服务器 http://localhost:27341
-npm run build   # 生产构建，产物在 dist/
-npm run preview # 预览构建结果
+npm ci
+npm run dev
+npm test
+npm run build
 ```
 
-## 目录
+## 一次请求经过哪些文件
 
-```text
-src/
-├─ api/         后端接口封装（含 SSE 流式请求）
-├─ components/  通用组件（TabBar、离线横幅、冲突弹窗等）
-├─ db/          Dexie 本地库（学习数据、outbox、离线草稿）
-├─ stores/      Pinia（账号、计时、任务、错题、设置）
-├─ sync/        同步引擎与社区离线队列
-├─ utils/       时间、日期、图片等工具
-└─ views/       页面（番茄、统计、自习室、资料、动态、AI、后台…）
-```
+1. [入口](src/main.js)调用[启动流程](src/app/bootstrap.js)，恢复账号、选择本地库、安装路由后挂载 [App](src/app/App.vue)。
+2. [路由表](src/app/router/index.js)指向 `src/features/<业务>/pages` 或 `src/admin/<业务>`。组件、状态、专属样式和接口跟随业务目录。跨业务通用界面与工具放在 [shared](src/shared)。
+3. [接口索引](src/api/index.js)只转出业务实现。[HTTP 客户端](src/platform/http/client.js)处理鉴权、服务器响应和流式请求。独立身份验收使用 `src/api/identity.js`。
+4. [本地库](src/platform/db/index.js)按账号隔离。[同步引擎](src/platform/sync/engine.js)处理待发送变更与冲突。用户切换时核对数据所属账号。学习日按 UTC+8 划分。
 
-## 约定
+## 生成物与测试
 
-- 学习数据先写 IndexedDB，再经 `sync/` 入队同步；离线可用
-- 后端时间统一存UTC，学习统计归日统一UTC+8，显示格式由时间工具处理，不要直接切UTC字符串或按设备时区改业务日期
-- 接口统一返回 `{ code, message, data }`，业务错误由 `api/http.js` 抛出
+- [测试目录](tests)覆盖 Node、Vitest 与浏览器夹具。业务与测试的对应关系见[模块地图](../docs/development/modules.md)。
+- 离线演示来自[模板](scripts/neural-demo.template.html)与 [AI 样式](src/features/ai/styles/ai-neural.css)。启动、测试和构建前自动生成 `public/previews/ai-neural.html`，只提交源文件。
+- [动效工作台](motion-studio.html)和独立身份验收页保留各自入口。生产构建结果位于 `dist/`。

@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import SupportShift, SupportTicket, User
-from app.services import help
+from app.modules.support.services import help
 from app.tests.conftest import login
 from app.tests.test_notices import create_notice, h, member, publish
 from app.tests.test_room_type_update import setup_room

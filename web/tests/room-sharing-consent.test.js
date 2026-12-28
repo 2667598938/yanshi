@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import RoomView from '../src/views/RoomView.vue'
+import RoomView from '../src/features/rooms/pages/RoomView.vue'
 import { roomApi } from '../src/api'
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '7' }, name: 'room-detail' }),
@@ -17,11 +17,11 @@ vi.mock('../src/api', () => ({
     applies: vi.fn(),
   },
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 }, isAdmin: true }) }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 2 }, isAdmin: true }) }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
 const askConfirm = vi.hoisted(() => vi.fn())
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm }))
-vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm }))
+vi.mock('../src/features/study/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
 let wrapper
 beforeEach(() => {
   vi.useFakeTimers()

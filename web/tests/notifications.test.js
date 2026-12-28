@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { messageApi } from '../src/api'
-import { useAuthStore } from '../src/stores/auth'
-import { useNotificationsStore } from '../src/stores/notifications'
+import { useAuthStore } from '../src/features/account/stores/auth'
+import { useNotificationsStore } from '../src/features/notifications/stores/notifications'
 
 vi.mock('../src/api', () => ({ messageApi: { unread: vi.fn() } }))
 

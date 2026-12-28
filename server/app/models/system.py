@@ -135,3 +135,12 @@ class EmailJob(Base):
     last_error = Column(String(300), default="", server_default="")
     sent_at = Column(DateTime)
     created_at = Column(DateTime, nullable=False, default=now)
+
+
+class PrivilegedPolicy(Base):
+    """集群后台和恢复配置的最高版本，无凭据原文。"""
+
+    __tablename__ = "privileged_policy"
+    id = Column(Integer, primary_key=True, autoincrement=False)
+    revision = Column(Integer, nullable=False)
+    fingerprint = Column(String(64), nullable=False)

@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.models import MarketingCoupon
+from app.models import CommerceManualOrder, CommerceOrder, MarketingCoupon
 from app.tests.conftest import login
 from app.time import utcnow
 
@@ -217,3 +217,37 @@ def test_expired_coupon_lock_is_released(client):
     assert again.status_code == 200, again.text
     assert again.json()["data"]["amount_cents"] == created["amount_cents"]
     assert coupon_status(client, uh, code)["status"] == "locked"
+
+
+def test_legacy_discount_without_percent_is_unavailable_and_never_locked(client):
+    ah = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    uh = h(member(client, ah, "legacy-discount@test.com")["access_token"])
+    code = discount_coupon(client, ah, uh, "legacy_discount")
+    with client.app.state.session_factory() as db:
+        row = db.scalar(select(MarketingCoupon).where(MarketingCoupon.code == code))
+        row.value = {"days": 10, "units": 5}
+        owner = row.user_id
+        db.commit()
+    coupon = coupon_status(client, uh, code)
+    assert coupon["status"] == "invalid"
+    assert "user_id" not in coupon
+    listed = client.get("/api/v1/admin/marketing/coupons", headers=ah).json()["data"]
+    assert any(c["code"] == code and c["user_id"] == owner and c["status"] == "invalid" for c in listed)
+    for mode, url in (("manual", "manual-orders"), ("sandbox", "orders")):
+        config = client.put("/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": mode})
+        assert config.status_code == 200, config.text
+        response = client.post(
+            f"/api/v1/commerce/{url}",
+            headers=uh,
+            json={"sku": "vip_monthly", "idempotency_key": f"invalid-{mode}-001", "coupon_code": code},
+        )
+        assert response.status_code == 409, response.text
+        assert response.json()["code"] == 40908
+    with client.app.state.session_factory() as db:
+        row = db.scalar(select(MarketingCoupon).where(MarketingCoupon.code == code))
+        assert (row.status, row.locked_ref, row.used_at) == ("active", None, None)
+        assert db.scalar(select(CommerceOrder)) is None
+        assert db.scalar(select(CommerceManualOrder)) is None
+    revoked = client.post(f"/api/v1/admin/marketing/coupons/{coupon['id']}/revoke", headers=ah)
+    assert revoked.status_code == 200
+    assert coupon_status(client, uh, code)["status"] == "revoked"

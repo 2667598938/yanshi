@@ -5,17 +5,17 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parse, compileStyle } from '@vue/compiler-sfc'
 import { afterEach, expect, it, vi } from 'vitest'
-import App from '../src/App.vue'
-import AuthView from '../src/views/auth/AuthView.vue'
-vi.mock('../src/composables/useGroupPresence', () => ({ useGroupPresence: vi.fn() }))
-vi.mock('../src/composables/useTimerOwnership', () => ({ useTimerOwnership: vi.fn() }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({}) }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: null }) }))
-vi.mock('../src/stores/notifications', () => ({
+import App from '../src/app/App.vue'
+import AuthView from '../src/features/account/pages/AuthView.vue'
+vi.mock('../src/features/rooms/composables/useGroupPresence', () => ({ useGroupPresence: vi.fn() }))
+vi.mock('../src/features/study/composables/useTimerOwnership', () => ({ useTimerOwnership: vi.fn() }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => ({}) }))
+vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: null }) }))
+vi.mock('../src/features/notifications/stores/notifications', () => ({
   useNotificationsStore: () => ({ unread: 0, start: vi.fn(), stop: vi.fn() }),
 }))
-vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
-vi.mock('../src/sync/engine', () => ({ initSyncForUser: vi.fn() }))
+vi.mock('../src/features/study/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+vi.mock('../src/platform/sync/engine', () => ({ initSyncForUser: vi.fn() }))
 vi.mock('../src/api', () => ({
   authApi: {},
   publicApi: {
@@ -27,16 +27,16 @@ vi.mock('../src/api', () => ({
   },
 }))
 const globalCSS =
-  readFileSync('src/assets/styles/main.css', 'utf8') +
+  readFileSync('src/app/styles/main.css', 'utf8') +
   '\n' +
-  readFileSync('src/assets/styles/responsive.css', 'utf8')
-const authStyles = parse(readFileSync('src/views/auth/AuthView.vue', 'utf8')).descriptor.styles
+  readFileSync('src/app/styles/responsive.css', 'utf8')
+const authStyles = parse(readFileSync('src/features/account/pages/AuthView.vue', 'utf8')).descriptor.styles
 const authCSS = authStyles
   .map(
     (style) =>
       compileStyle({
         source: style.src
-          ? readFileSync(resolve('src/views/auth', style.src), 'utf8')
+          ? readFileSync(resolve('src/features/account/pages', style.src), 'utf8')
           : style.content,
         id: AuthView.__scopeId,
         scoped: style.scoped,

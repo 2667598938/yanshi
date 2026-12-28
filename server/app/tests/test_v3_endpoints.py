@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from sqlalchemy import select
 
-from app.models import LearningRecord
+from app.models import LearningRecord, PaperScore, StarEvent, User
 from app.tests.test_attachment import register_friend
 from app.tests.test_group_v1 import headers, push
 from app.tests.test_room import session_record
@@ -96,7 +96,9 @@ def test_cloze_crud_and_isolation(client):
 def test_paper_scores_unique_and_filter(client):
     me = headers(client)
     body = {"year": 2025, "subject": "数学", "score": 132, "attempt": 1}
-    assert client.post(f"{BASE}/paper-scores", headers=me, json=body).status_code == 200
+    initial = client.post(f"{BASE}/paper-scores", headers=me, json=body)
+    assert initial.status_code == 200
+    assert initial.json()["data"]["stars_awarded"] == 0
     dup = client.post(f"{BASE}/paper-scores", headers=me, json=body)
     assert dup.status_code == 409
     assert (
@@ -107,20 +109,74 @@ def test_paper_scores_unique_and_filter(client):
         ).status_code
         == 200
     )
-    assert (
-        client.post(
-            f"{BASE}/paper-scores",
-            headers=me,
-            json={"year": 2025, "subject": "数学", "score": 1, "attempt": 3},
-        ).status_code
-        == 400
-    )
+    for attempt in (3, 7):
+        reply = client.post(f"{BASE}/paper-scores", headers=me, json={**body, "attempt": attempt})
+        assert reply.status_code == 200, reply.text
+        assert reply.json()["data"]["attempt"] == attempt
+        assert reply.json()["data"]["stars_awarded"] == 0
+    for attempt in (0, 1.5):
+        assert (
+            client.post(
+                f"{BASE}/paper-scores", headers=me, json={**body, "attempt": attempt}
+            ).status_code
+            == 400
+        )
     rows = client.get(
         f"{BASE}/paper-scores", headers=me, params={"year": 2025, "subject": "数学"}
     ).json()["data"]
-    assert [r["attempt"] for r in rows] == [1, 2]
-    # 记一次套卷分发 5 星光（见 test_v3_stars_streak 的余额口径）。
-    assert client.get(f"{BASE}/stars", headers=me).json()["data"]["balance"] == 10
+    assert [r["attempt"] for r in rows] == [1, 2, 3, 7]
+    assert client.get(f"{BASE}/stars", headers=me).json()["data"]["balance"] == 0
+
+
+def test_manual_score_does_not_change_credited_historic_starlight(client):
+    me = headers(client)
+    with client.app.state.session_factory.begin() as db:
+        user_id = db.scalar(select(User.id).where(User.email == "admin@test.com"))
+        db.add(StarEvent(user_id=user_id, source="paper", ref="legacy-paper", amount=5))
+    result = client.post(
+        f"{BASE}/paper-scores", headers=me, json={"year": 2025, "subject": "数学", "score": 123}
+    )
+    assert result.status_code == 200
+    stars = client.get(f"{BASE}/stars", headers=me).json()["data"]
+    assert stars["balance"] == 5
+    assert [(row["source"], row["ref"]) for row in stars["events"]] == [("paper", "legacy-paper")]
+    assert "paper" not in stars["rules"]
+
+
+def test_paper_history_passes_the_legacy_window_without_mixing_accounts(client):
+    me = headers(client)
+    peer_email = "paper-history-peer@test.com"
+    peer = register_friend(client, me, peer_email, "其他账号")
+    with client.app.state.session_factory.begin() as db:
+        owner_id = db.scalar(select(User.id).where(User.email == "admin@test.com"))
+        peer_id = db.scalar(select(User.id).where(User.email == peer_email))
+        db.add_all(
+            PaperScore(user_id=owner_id, year=2024, subject="数学", attempt=attempt, score=90)
+            for attempt in range(1, 502)
+        )
+        db.add(PaperScore(user_id=peer_id, year=2024, subject="数学", attempt=900, score=70))
+
+    path = f"{BASE}/paper-scores"
+    assert len(client.get(path, headers=me).json()["data"]) == 500
+    cursor = 0
+    rows = []
+    for expected_size in (200, 200, 101):
+        response = client.get(
+            path, headers=me, params={"after_id": cursor, "limit": 200, "year": 2024}
+        )
+        assert response.status_code == 200
+        page = response.json()["data"]
+        assert len(page) == expected_size
+        assert all(row["id"] > cursor for row in page)
+        rows.extend(page)
+        cursor = page[-1]["id"]
+    assert [row["attempt"] for row in rows] == list(range(1, 502))
+    assert len({row["id"] for row in rows}) == 501
+    assert client.get(path, headers=me, params={"after_id": cursor}).json()["data"] == []
+    assert [
+        row["attempt"]
+        for row in client.get(path, headers=peer, params={"after_id": 0}).json()["data"]
+    ] == [900]
 
 
 def test_focus_review_validation_and_list(client):
@@ -158,7 +214,7 @@ def test_rewards_redeem_balance(client):
     big = next(r for r in rows if r["cost"] == 300)
     assert client.post(f"{BASE}/rewards/{big['id']}/redeem", headers=me).status_code == 400
     custom = client.post(
-        f"{BASE}/rewards", headers=me, json={"title": "奖励自己一杯果茶", "cost": 10}
+        f"{BASE}/rewards", headers=me, json={"title": "奖励自己一杯果茶", "cost": 5}
     ).json()["data"]
     assert client.post(f"{BASE}/rewards/{custom['id']}/redeem", headers=me).status_code == 400
     client.post(f"{BASE}/checkin", headers=me)  # +5
@@ -166,9 +222,14 @@ def test_rewards_redeem_balance(client):
         f"{BASE}/paper-scores",
         headers=me,
         json={"year": 2024, "subject": "英语", "score": 75, "attempt": 1},
-    )  # +5
-    client.post(f"{BASE}/focus-reviews", headers=me, json={"rating": 5, "note": "高效"})  # +2
-    assert client.get(f"{BASE}/stars", headers=me).json()["data"]["balance"] == 12
+    )  # 手动录分不产生星光
+    push(client, me, [session_record("reviewed", 600)])
+    client.post(
+        f"{BASE}/focus-reviews",
+        headers=me,
+        json={"session_id": "reviewed", "rating": 5, "note": "高效"},
+    )  # +2
+    assert client.get(f"{BASE}/stars", headers=me).json()["data"]["balance"] == 7
     redeemed = client.post(f"{BASE}/rewards/{custom['id']}/redeem", headers=me)
     assert redeemed.status_code == 200, redeemed.text
     assert redeemed.json()["data"]["balance"] == 2
@@ -444,6 +505,139 @@ def test_overview_aggregates(client):
         )
         _db.commit()
     got = client.get(f"{BASE}/overview", headers=me).json()["data"]
-    assert got["stars"] == 10  # 打卡 5 + 套卷 5（专注事实是直接写库的，不触发发星光）
+    assert got["stars"] == 5  # 仅打卡 5（专注事实是直接写库的，不触发发星光）
     assert got["focus_minutes_today"] == 30
     assert got["streak"] == 1 and got["papers"] == 1 and got["cloze_cards"] == 1
+
+
+def test_rollover_only_confirmed_open_tasks_on_same_day(client):
+    me = headers(client)
+    task = {
+        "id": "confirmed",
+        "type": "task",
+        "title": "复习",
+        "subjectId": "math",
+        "dueDate": today(),
+        "estimatedMin": 25,
+        "acceptCriteria": "",
+        "done": 0,
+    }
+    push(client, me, [task, dict(task, id="new"), dict(task, id="finished", done=1)])
+    path = f"{BASE}/tasks/rollover"
+    payload = {"date": today(), "task_ids": ["confirmed", "finished", "absent"]}
+    assert client.post(path, headers=me, json={**payload, "date": "2000-01-01"}).status_code == 409
+    assert client.post(path, headers=me, json={**payload, "task_ids": []}).status_code == 400
+    assert client.post(path, headers=me, json=payload).json()["data"]["task_ids"] == ["confirmed"]
+    assert client.post(path, headers=me, json=payload).json()["data"]["moved"] == 0
+    assert client.post(path, headers=me).json()["data"]["task_ids"] == ["new"]
+
+
+def test_mock_score_scale_feedback_and_isolation(client):
+    me = headers(client)
+    peer = register_friend(client, me, "mock-learner@test.com", "研友")
+    path = f"{BASE}/paper-scores"
+    body = {
+        "subject": "英语一",
+        "year": 2025,
+        "score": 73.5,
+        "total_score": 100,
+        "elapsed_min": 165,
+        "weak_point": "  长难句  ",
+        "error_reason": "method",
+    }
+    for invalid in (
+        {"score": 101},
+        {"total_score": 0},
+        {"elapsed_min": 1441},
+        {"weak_point": " "},
+        {"error_reason": "unknown"},
+        {"score": True},
+    ):
+        assert client.post(path, headers=me, json={**body, **invalid}).status_code == 400
+    saved = client.post(path, headers=me, json=body).json()["data"]
+    assert saved["stars_awarded"] == 0
+    assert saved["weak_point"] == "长难句"
+    assert saved["error_reason"] == "method"
+    assert saved["elapsed_min"] == 165
+    assert saved["total_score"] == 100
+    assert client.get(path, headers=peer).json()["data"] == []
+    assert client.delete(f"{path}/{saved['id']}", headers=peer).status_code == 404
+    assert client.get(path, headers=me).json()["data"][0]["weak_point"] == "长难句"
+
+
+def test_scheduled_tasks_roll_over_without_moving_the_deadline(client):
+    me = headers(client)
+    task = {
+        "id": "scheduled",
+        "type": "task",
+        "title": "背诵",
+        "scheduledDay": today(),
+        "dueDate": other_day(3),
+        "done": 0,
+    }
+    push(client, me, [task, dict(task, id="other", scheduledDay=other_day(2), dueDate=today())])
+    assert client.get(f"{BASE}/overview", headers=me).json()["data"]["tasks_total"] == 1
+    result = client.post(
+        f"{BASE}/tasks/rollover",
+        headers=me,
+        json={"date": today(), "task_ids": ["scheduled", "other"]},
+    )
+    assert result.json()["data"]["task_ids"] == ["scheduled"]
+    with client.app.state.session_factory() as db:
+        body = json.loads(
+            db.scalar(select(LearningRecord.body).where(LearningRecord.id == "scheduled"))
+        )
+        assert body["scheduledDay"] == other_day(1)
+        assert body["originalScheduledDay"] == today()
+        assert body["dueDate"] == other_day(3)
+
+
+def test_execution_date_and_completion_match_across_summaries(client):
+    from app.modules.ai.services.ai_agent import today_summary
+    from app.modules.ai.services.ai_context import account_context
+    from app.tests.test_sync import op_id, send
+
+    me = headers(client)
+    task = {
+        "type": "task",
+        "id": "a",
+        "done": "0",
+        "title": "复习",
+        "scheduledDay": today(),
+        "dueDate": other_day(1),
+    }
+    push(
+        client,
+        me,
+        [task, dict(task, id="b", title="预习", scheduledDay=other_day(1), dueDate=today())],
+    )
+    overview = client.get(f"{BASE}/overview", headers=me).json()["data"]
+    assert (overview["tasks_total"], overview["tasks_done"]) == (1, 0)
+    with client.app.state.session_factory() as db:
+        assert today_summary(db, 1)["tasks"]["pending"] == 1
+        summary = account_context(db, 1)
+        assert summary["task_counts"]["today_pending"] == 1
+        first = summary["tasks"]["pending"][0]
+        assert (first["title"], first["due"], first["deadline"]) == ("复习", today(), other_day(1))
+    for invalid in ({"id": "bad", "type": []}, {"type": "task", "title": "缺 ID"}):
+        result = send(
+            client,
+            me,
+            op_id(),
+            [{"id": invalid.get("id", "None"), "expectedRevision": 0, "record": invalid}],
+        )
+        assert result.status_code == 400
+
+
+def test_invalid_admission_score_preserves_previous_profile(client):
+    me = headers(client)
+    path = BASE + "/admission/profile"
+    assert client.put(path, headers=me, json={"initial_total": 360}).status_code == 200
+    for field, value in [
+        ("retest_total", 101),
+        ("initial_total", 501),
+        ("target_total", 501),
+        ("initial_total", True),
+    ]:
+        assert client.put(path, headers=me, json={field: value}).status_code == 400
+    assert client.get(path, headers=me).json()["data"]["initial_total"] == 360

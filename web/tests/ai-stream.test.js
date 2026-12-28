@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
-vi.mock('../src/stores/auth', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({
   useAuthStore: () => ({ user: { id: 1 }, accessToken: 'session' }),
 }))
 
-import { streamPost } from '../src/api/http'
+import { streamPost } from '../src/platform/http/client'
 
 const encoder = new TextEncoder()
 function serve(...pieces) {

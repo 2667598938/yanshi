@@ -3,10 +3,10 @@
 // 删除二次确认沿用 c0f6c19 的 danger 口径（confirmLabel '删除'）。
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
-import SchoolAdminView from '../src/views/SchoolAdminView.vue'
-import { db } from '../src/db'
+import SchoolAdminView from '../src/features/schools/pages/SchoolAdminView.vue'
+import { db } from '../src/platform/db'
 import { attachmentApi, schoolApi } from '../src/api'
-import { askConfirm } from '../src/composables/useConfirm'
+import { askConfirm } from '../src/shared/composables/useConfirm'
 
 const toast = vi.hoisted(() => vi.fn())
 const route = vi.hoisted(() => ({ query: {} }))
@@ -14,14 +14,14 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
   useRoute: () => route,
 }))
-vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
-vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
+vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast }) }))
+vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
 vi.mock('../src/api', () => ({
   schoolApi: { list: vi.fn(), update: vi.fn(), create: vi.fn(), remove: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() },
   aiApi: {},
 }))
-vi.mock('../src/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: vi.fn() }))
 
 let wrapper
 beforeEach(() => {

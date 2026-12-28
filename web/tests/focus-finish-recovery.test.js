@@ -1,8 +1,8 @@
 import Dexie from 'dexie'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
-import { activateAccount, currentKey, db, localAccountScope } from '../src/db'
-import { useTimerStore } from '../src/stores/timer'
+import { activateAccount, currentKey, db, localAccountScope } from '../src/platform/db'
+import { useTimerStore } from '../src/features/study/stores/timer'
 
 const firstAccount = 726
 const secondAccount = 727

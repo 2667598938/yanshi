@@ -2,18 +2,18 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import { roomApi } from '../src/api'
-import RoomView from '../src/views/RoomView.vue'
+import RoomView from '../src/features/rooms/pages/RoomView.vue'
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '4' }, name: 'room-detail' }),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }),
 }))
 vi.mock('../src/api', () => ({ roomApi: { get: vi.fn() } }))
-vi.mock('../src/stores/auth', () => ({
+vi.mock('../src/features/account/stores/auth', () => ({
   useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }),
 }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
-vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
+vi.mock('../src/features/study/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
+vi.mock('../src/features/study/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
 
 let wrapper
 

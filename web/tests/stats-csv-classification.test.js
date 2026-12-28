@@ -3,11 +3,11 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { activateAccount, db } from '../src/db'
-import { useClockStore } from '../src/stores/clock'
-import { useSubjectsStore } from '../src/stores/subjects'
-import { useTimerStore } from '../src/stores/timer'
-import StatsView from '../src/views/StatsView.vue'
+import { activateAccount, db } from '../src/platform/db'
+import { useClockStore } from '../src/shared/stores/clock'
+import { useSubjectsStore } from '../src/features/study/stores/subjects'
+import { useTimerStore } from '../src/features/study/stores/timer'
+import StatsView from '../src/features/study/pages/StatsView.vue'
 
 let wrapper
 afterEach(async () => {
