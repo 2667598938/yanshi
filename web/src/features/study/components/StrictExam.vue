@@ -9,7 +9,7 @@
     <p class="hint">自备试卷，连续计时 180 分钟。普通模考和手工录分相互独立。</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="localError" role="alert">{{ localError }}</p>
-    <details v-for="item in candidates" :key="item.key" open>
+    <details v-for="item in visibleCandidates" :key="item.key" open>
       <summary>
         本地未确认稿 · {{ item.year }} 年 {{ item.subject }} · 依据第 {{ item.revision }} 版 ·
         不计入正式答卷
@@ -30,7 +30,7 @@
       </div>
     </details>
     <template v-if="ready">
-      <template v-if="row">
+      <template v-if="row && !checkingSealed">
         <strong>{{ row.year }} 年 · {{ row.subject }} · 第 {{ row.revision }} 版</strong>
         <div v-if="open" class="clock" role="timer">剩余 {{ clock }}</div>
         <p v-else role="status">
@@ -99,7 +99,7 @@
         >
           {{ archive ? '收起封卷记录' : '回看封卷记录' }}
         </button>
-        <section v-if="archive" aria-label="封卷记录">
+        <section v-if="archive" v-show="!checkingSealed" aria-label="封卷记录">
           <p class="hint">
             {{ archive.length ? '最近 20 场，可核对答题稿和逐题自评。' : '暂无封卷记录。' }}
           </p>
@@ -171,6 +171,15 @@ const row = ref(null),
   localError = ref(''),
   remaining = ref(0)
 const open = computed(() => row.value?.state === 'open')
+const refreshQueued = ref(false)
+const checkingSealed = computed(
+  () => !open.value && (refreshQueued.value || busy.value === 'query' || uncertain.value),
+)
+const visibleCandidates = computed(() => {
+  if (checkingSealed.value) return []
+  if (!open.value) return candidates.value
+  return candidates.value.filter((item) => item.attempt === row.value.attempt_id)
+})
 const editable = computed(() => open.value && row.value.writable && remaining.value > 0)
 const dirty = computed(() => !!row.value && draft.value !== row.value.answer)
 const clock = computed(() => {
@@ -223,6 +232,7 @@ async function review(id) {
   }
 }
 function reset() {
+  refreshQueued.value = false
   clearArchive()
   clearTimeout(idle)
   clearInterval(interval)
@@ -354,13 +364,23 @@ async function request(kind, run) {
   const captured = scope
   if (!current(captured) || busy.value || scoresBusy.value) return
   clearTimeout(idle)
-  clearArchive()
+  if (kind !== 'query') clearArchive()
   const sent = local
   busy.value = kind
   error.value = ''
   try {
     const value = await run()
     if (!current(captured)) return
+    // 仍是同一封卷时保留未提交的自评。新场次不得带入旧卷或答案键。
+    if (
+      archive.value &&
+      (value?.state === 'open' ||
+        !value ||
+        value.attempt_id !== row.value?.attempt_id ||
+        value.sealed_at !== row.value?.sealed_at ||
+        value.revision !== row.value?.revision)
+    )
+      clearArchive()
     const newer = kind === 'save' && local !== sent && value?.writable && value.state === 'open'
     const pending = local
     if (!newer) {
@@ -387,6 +407,7 @@ async function request(kind, run) {
     if (current(captured) && newer) schedule()
   } catch (e) {
     if (current(captured)) {
+      if (kind === 'query' && e.code === 40948) return hideSealed()
       uncertain.value = true
       error.value = (e.message || '未收到确认') + '。请回查场次核对服务器版本。'
     }
@@ -437,8 +458,19 @@ async function change(action) {
   await request(action, () => http.post(api + '/' + original.attempt_id, command))
 }
 function refresh() {
-  if (current(scope) && !document.hidden && (open.value || uncertain.value)) query()
+  if (!current(scope) || document.hidden || (!ready.value && !uncertain.value)) return
+  if (scoresBusy.value || busy.value) {
+    if (!open.value) refreshQueued.value = true
+    return
+  }
+  query()
 }
+watch([busy, scoresBusy], () => {
+  if (refreshQueued.value && !busy.value && !scoresBusy.value) {
+    refreshQueued.value = false
+    refresh()
+  }
+})
 document.addEventListener('visibilitychange', refresh)
 window.addEventListener('online', refresh)
 onBeforeUnmount(() => {

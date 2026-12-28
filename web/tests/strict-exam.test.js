@@ -24,7 +24,10 @@ function button(label) {
   return view.findAll('button').find((b) => b.text() === label)
 }
 async function show() {
-  view = mount(StrictExam, { props: { subject: '数学', year: 2026, valid: true } })
+  view = mount(StrictExam, {
+    attachTo: document.body,
+    props: { subject: '数学', year: 2026, valid: true },
+  })
   await button('开始或回查').trigger('click')
   await vi.waitFor(() => expect(button('回查场次').element.disabled).toBe(false))
 }
@@ -184,14 +187,16 @@ it('封卷按原稿标出空白和重复题号，普通行内文字不作题号'
   expect(view.get('textarea').element.readOnly).toBe(true)
 })
 
-it('另一设备开考后，回查自评收到在考限制时立即收起旧封卷及答题稿', async () => {
-  const sealed = {
-    ...current,
-    state: 'submitted',
-    sealed_at: 10,
-    writable: false,
-    answer: '【第1题】\n旧稿',
-  }
+const sealed = {
+  ...current,
+  state: 'submitted',
+  sealed_at: 10,
+  writable: false,
+  answer: '【第1题】\n旧答卷',
+}
+const nextExam = { ...current, attempt_id: 'second-exam-2026', answer: '本场答题稿' }
+
+async function openArchive() {
   http.get.mockResolvedValueOnce(sealed)
   await show()
   http.get.mockResolvedValueOnce([sealed])
@@ -200,7 +205,11 @@ it('另一设备开考后，回查自评收到在考限制时立即收起旧封�
   http.get.mockResolvedValueOnce(sealed)
   await view.get('section[aria-label="封卷记录"] button').trigger('click')
   await flushPromises()
-  expect(view.text()).toContain('旧稿')
+}
+
+it('另一设备开考后，回查自评收到在考限制时立即收起旧封卷及答题稿', async () => {
+  await openArchive()
+  expect(view.text()).toContain('旧答卷')
   let deny
   http.get.mockReturnValueOnce(new Promise((_, reject) => (deny = reject)))
   await button('逐题自评').trigger('click')
@@ -209,8 +218,78 @@ it('另一设备开考后，回查自评收到在考限制时立即收起旧封�
   expect(view.get('section[aria-label="封卷记录"] button').element.disabled).toBe(true)
   deny(Object.assign(new Error('严格模考尚未交卷'), { code: 40948, status: 409 }))
   await flushPromises()
-  expect(view.text()).not.toContain('旧稿')
+  expect(view.text()).not.toContain('旧答卷')
   expect(view.find('textarea').exists()).toBe(false)
   expect(view.get('[role="alert"]').text()).toContain('在考')
   expect(button('开始或回查')).toBeDefined()
+})
+
+async function openScoring() {
+  await openArchive()
+  http.get.mockResolvedValueOnce([])
+  await button('逐题自评').trigger('click')
+  await flushPromises()
+  await view.get('[aria-label$="判分依据"]').setValue('旧场自评依据')
+}
+
+it('严格场次只展示本场本地稿，另一场草稿交卷后仍可找回', async () => {
+  const db = examDrafts(localAccountScope(), 71)
+  const old = db.make(sealed, '前场未确认答案')
+  const mine = db.make(nextExam, '本场未确认答案')
+  await db.put(old)
+  await db.put(mine)
+  http.get.mockResolvedValueOnce(nextExam)
+  await show()
+  expect(view.findAll('pre').map((el) => el.text())).toEqual(['本场未确认答案'])
+  expect(button('采用本地稿')).toBeDefined()
+  http.get.mockResolvedValueOnce({ ...nextExam, state: 'expired', writable: false })
+  await button('回查场次').trigger('click')
+  await vi.waitFor(() => expect(button('回查场次').element.disabled).toBe(false))
+  expect(view.text()).toContain('前场未确认答案')
+  expect(await db.list()).toContainEqual(old)
+  expect(http.post).not.toHaveBeenCalled()
+})
+
+it.each(['online', 'visibilitychange'])(
+  '已封卷页收到 %s 后核实异端已开考，收起旧卷和自评',
+  async (event) => {
+    await openScoring()
+    http.get.mockResolvedValueOnce({ ...nextExam, writable: false })
+    const target = event === 'online' ? window : document
+    target.dispatchEvent(new Event(event))
+    await flushPromises()
+    expect(http.get).toHaveBeenLastCalledWith('/v3/strict-exams/latest')
+    expect(view.get('textarea').element.value).toBe('本场答题稿')
+    expect(view.text()).not.toContain('旧答卷')
+    expect(view.find('[aria-label$="判分依据"]').exists()).toBe(false)
+    expect(button('接管答题')).toBeDefined()
+  },
+)
+
+it('回查失败暂时收起封卷，再次确认没有在考时保留未提交的自评', async () => {
+  await openScoring()
+  http.get.mockRejectedValueOnce(new Error('断网'))
+  window.dispatchEvent(new Event('online'))
+  await flushPromises()
+  expect(view.find('textarea').exists()).toBe(false)
+  expect(view.get('section[aria-label="封卷记录"]').isVisible()).toBe(false)
+  http.get.mockResolvedValueOnce(sealed)
+  window.dispatchEvent(new Event('online'))
+  await vi.waitFor(() => expect(view.get('section[aria-label="封卷记录"]').isVisible()).toBe(true))
+  expect(view.get('[aria-label$="判分依据"]').element.value).toBe('旧场自评依据')
+  expect(http.post).not.toHaveBeenCalled()
+})
+
+it('自评读取中恢复联网，回执结束后补查在考状态', async () => {
+  await openScoring()
+  let reply
+  http.get.mockReturnValueOnce(new Promise((resolve) => (reply = resolve)))
+  await button('回查自评').trigger('click')
+  http.get.mockResolvedValueOnce(nextExam)
+  window.dispatchEvent(new Event('online'))
+  expect(button('回查场次').element.disabled).toBe(true)
+  reply([])
+  await flushPromises()
+  expect(view.get('textarea').element.value).toBe('本场答题稿')
+  expect(view.find('[aria-label$="判分依据"]').exists()).toBe(false)
 })
