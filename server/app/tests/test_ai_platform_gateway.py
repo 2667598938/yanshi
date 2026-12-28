@@ -103,14 +103,16 @@ def upstream(tmp_path, monkeypatch):
         def log_message(self, *_):
             pass
 
+        def reference_headers(self, default):
+            for name, value in controls.get("reference_headers", [("request-id", default)]):
+                self.send_header(name, value)
+
         def reply(self, payload, code=200, request_id=None):
             data = json.dumps(payload).encode()
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
-            self.send_header(
-                "request-id", request_id or controls.get("request_id", "vendor-test-1")
-            )
+            self.reference_headers(request_id or controls.get("request_id", "vendor-test-1"))
             if code == 302:
                 self.send_header("Location", f"https://{HOST}/other")
             self.end_headers()
@@ -262,7 +264,7 @@ def upstream(tmp_path, monkeypatch):
                 return
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            self.send_header("request-id", controls.get("request_id", "native-test-1"))
+            self.reference_headers(controls.get("request_id", "native-test-1"))
             self.end_headers()
             try:
                 for index, row in enumerate(rows):

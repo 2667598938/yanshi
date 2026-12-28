@@ -281,6 +281,16 @@ def _http_exception(response):
     return error
 
 
+def _response_request_id(response):
+    """Resolve aliases before any callback, including for failed requests."""
+    primary = response.getheader("request-id")
+    alternate = response.getheader("x-request-id")
+    if primary is not None and alternate is not None and primary != alternate:
+        # Identifiers are opaque. Never select a preferred ID for reconciliation.
+        return None
+    return primary if primary is not None else alternate
+
+
 def request_json(
     base_url,
     method,
@@ -305,7 +315,7 @@ def request_json(
         body = json.dumps(payload, ensure_ascii=True).encode() if payload is not None else None
         client.request(method, url.path + suffix, body=body, headers=headers)
         with client.getresponse() as response:
-            request_id = response.getheader("request-id") or response.getheader("x-request-id")
+            request_id = _response_request_id(response)
             if request_id and on_request_id is not None:
                 on_request_id(request_id)
             if response.status != 200:
@@ -811,9 +821,7 @@ class Provider:
             )
             abort.bind(client.sock)
             with client.getresponse() as response:
-                reference = self._safe_request_id(
-                    response.getheader("request-id") or response.getheader("x-request-id")
-                )
+                reference = self._safe_request_id(_response_request_id(response))
                 if reference:
                     references.append(reference)
                 if reference and on_request_id:
