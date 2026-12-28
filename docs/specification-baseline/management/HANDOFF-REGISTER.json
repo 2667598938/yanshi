@@ -452,12 +452,33 @@
     "audit_status"
   ],
   "current_checkpoint": {
-    "date": "2026-12-07",
-    "main_sha": "5035e8b40bc64ec9c3a22fc9a595e9efd17fc935",
-    "authorization": "AUTH-OWNER-FULL-20261206",
+    "date": "2026-12-28",
+    "main_sha": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+    "authorization": "AUTH-OWNER-PR244-FULL",
     "authorization_ledger": "AUTHORIZATION-LEDGER.json",
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
     "references": [
+      {
+        "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-28",
+        "role": "codex-current",
+        "state": "in_progress",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
+        "code_base_ref": "4855080d01a244bdcd714bd786880207a72233cd",
+        "candidate_sha": "9cfbf6193dbb881fe22fd1522e614498d6a0a55c",
+        "implementation_sha": "9cfbf6193dbb881fe22fd1522e614498d6a0a55c",
+        "authorization_id": "AUTH-OWNER-PR244-FULL",
+        "donor_pr": 299,
+        "donor_ref": "4a2ab070df57eddc8c19d933959fa135512a13c6",
+        "evidence": "docs/development/integration-pr244-20261228.md",
+        "scope": "仅在 #244 逐项移植 #299。已汇合数据库迁移，核对会员期限、永久权益与付款和赠送额度，修复主备渠道未出站取消、跨日账单和过期退款。未合并，发布阻断。",
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "回读 #244 最新头与审查、CI 和制品。先核 #299 旧退款冻结和部分冲正，再核商户对账、优惠限购与订单恢复。按单写清单逐项移植并回归。禁止新增草稿 PR，禁止合并、部署或启用真实渠道。"
+      },
       {
         "task_id": "RELEASE-CHECK-20261226",
         "date": "2026-12-26",
