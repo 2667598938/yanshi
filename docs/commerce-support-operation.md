@@ -11,26 +11,28 @@
 | `disabled` | 商品只展示，不创建订单；保留邀请码与管理员发放 |
 | `manual` | 默认；创建人工订单，展示运营联系方式，用户上传付款凭证，管理员确认到账后履约 |
 | `sandbox` | 仅非生产环境；可走完整订单→支付→回调→履约→退款链路，不产生真实扣款 |
-| `wechat` / `alipay` | 仅登记模式与配置状态；真实适配器待商户凭证和联调，当前不会创建可支付订单 |
+| `wechat` / `alipay` | 在线总开关和商户配置均满足才提供入口。实际渠道验收仍未放行 |
 
-生产环境设置 `sandbox` 会被后端拒绝（`403`）。商品接口的 `purchasable` 只在非生产 `sandbox` 下为 `true`，前端据此隐藏或禁用购买按钮。
+生产环境设置 `sandbox` 会被后端拒绝（`403`）。商品接口按服务端配置分别返回人工和在线购买状态。
 
 ## 2. 用户链路
 
 1. `GET /api/v1/commerce/products` 获取商品与购买开放状态。
 2. `POST /api/v1/commerce/orders` 创建订单，必须带 `idempotency_key`；同一用户同一键重复请求返回同一订单，换商品返回 `409`。
-3. `POST /api/v1/commerce/orders/{order_no}/pay` 创建支付尝试，返回 `payment_url`。
+3. `POST /api/v1/commerce/orders/{order_no}/pay` 保留唯一待核实的支付记录，首次成功返回 `payment_url`。支付结果不明时刷新原单并查对账，切勿重发。
 4. 沙箱：`POST /api/v1/commerce/orders/{order_no}/sandbox-pay` 写支付成功事件并履约。
 5. 会员履约增加 `vip_until`；Token 履约写入 `AIWalletBucket` 与 `AIWalletEvent`，额度有效期取商品快照。
 6. 订单、支付流水、退款流水和财务流水均落库；`GET /api/v1/commerce/orders` 可查看自己的订单。
 
-真实微信/支付宝回调入口保留为 `POST /api/v1/commerce/webhooks/{provider}`，在验签、解密、商户号/金额核验完成前固定返回 `503`。
+订单明细出现「优惠已失效」后，未付款者取消后重选，已付款者从「联系订单客服」说明情况。客服页先按当前账号重读该单，用户补充说明后自行提交。未发起支付的优惠券超时可以重选。已发起支付、提交凭证待审或已确认收款的订单保留用券资格，直到有明确结论，后台不可直接撤销锁定券。
+
+微信及支付宝通知入口为 `POST /api/v1/commerce/webhooks/{provider}`。只采信核验后的交易记录，不凭浏览器返回标记付款。发起前保存原商户订单号。原渠道、同一待付记录且链接仍在本地许可期内方可继续。未返回链接或状态不明不得另发支付请求，需查原流水。未商用联调。
 
 ## 3. 退款与财务
 
 - 用户 `POST /api/v1/commerce/refunds` 提交退款申请；后台 `POST /api/v1/admin/commerce/refunds/{refund_no}/review` 审核。
 - 沙箱退款可自动成功并收回会员天数/未使用 Token；Token 已使用或存在预占时返回 `409`，进入人工处理。
-- 真实渠道退款未联调，后台审核会返回 `503`，不会把未成功的渠道退款伪造成成功。
+- 真实退款尚未联调。处理中的退款只查询原渠道结果，凭证不全或未开放时不发起真实退款。
 - `GET /api/v1/admin/commerce/finance` 返回订单数、履约数、实收、退款和净额；净额不等于利润，未扣渠道手续费。
 
 ## 4. 客服工单
