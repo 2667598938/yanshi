@@ -1,5 +1,9 @@
 # 首发前的第一阶段核对单
 
+## 47171e0 的只读预检
+
+本地隔离迁移、恢复及对账演练见[研发证据](backend-readiness.md)。无发布声明时运行 `python3 tools/check_release_snapshot.py`，按预期退出 1，报告 10 项缺口。包括提交和树、唯一目标、Azure 镜像与部署条件各一项、数据库与附件引用恢复各一项、数据库引擎适配、存储类型与远端恢复、API 与 Web 镜像证据各一项。工具自身 4 项单测通过。[开源复用核对](open-source-reuse.md)另列 PyMuPDF 授权依据待核。未接生产、未填占位值、未执行部署。独立签字与正式放行均待办。
+
 ## 当前只读核对
 
 在候选检出目录执行 `python tools/check_release_snapshot.py` 查看缺项。加 `--stdin` 时只接受脱敏 JSON，示例结构见 [sample](../../tools/test_release_snapshot.py)。不得传入环境文件、凭据或用户记录。commit 和 tree 应对应本地 HEAD，api/web 的 digest 来自构建记录，observed_digest 来自独立镜像清单，source_sha 来自各自版本标记。target 只能指定一个。分别核对 Azure 镜像发布与部署条件，核实数据库和附件恢复，使用远端对象时另核恢复。两套备份脚本均调用 SQLite 工具，PostgreSQL 迁移成功不证明生产备份可用。
