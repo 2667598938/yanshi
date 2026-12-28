@@ -75,7 +75,7 @@ def stage_grant(db, user_id, admin_id, key, units, expires_at, *, scope="general
     )
     if bucket is not None:
         totals = db.execute(
-            select(*_ledger_columns()).where(AIWalletEvent.bucket_id == bucket.id)
+            select(*_ledger_columns(bucket.id)).where(AIWalletEvent.bucket_id == bucket.id)
         ).one()
         if not _consistent(bucket, totals):
             raise ApiError(409, 40922, "原赠额或余额流水不一致，请先核对")
@@ -162,13 +162,47 @@ def _reserve(db, user_id, run_id, maximum, at):
     return allocation
 
 
-def _ledger_columns():
+def _invalid_reservations(condition):
+    # 同一笔预占只能由同一运行在原桶内结清。按桶或按运行单独求和均可能掩盖错退。
+    event, run, bucket = AIWalletEvent, AIWalletRun, AIWalletBucket
+    available, reserved = event.available_delta, event.reserved_delta
+    reserve = (event.kind == "reserve") & (reserved > 0) & (available == -reserved)
+    release = (event.kind == "release") & (available == -reserved)
+    settle = (event.kind == "settle") & (run.state == "succeeded") & (available == 0)
+    expire = (event.kind == "expire") & (available == 0)
+    closing = (run.state != "reserved") & (reserved < 0) & (release | settle | expire)
+    valid = (
+        (event.actor_id == bucket.user_id) & (run.user_id == bucket.user_id) & (reserve | closing)
+    )
+    # 普通发放、退款及未冻结余额过期没有运行编号。
+    standalone = (
+        event.run_id.is_(None)
+        & (reserved == 0)
+        & ((event.kind == "grant") | (event.kind.in_(("refund", "expire")) & (available < 0)))
+    )
+    return (
+        select(event.bucket_id)
+        .join(bucket, bucket.id == event.bucket_id)
+        .outerjoin(run, run.id == event.run_id)
+        .where(condition, ~standalone)
+        .group_by(event.bucket_id, event.run_id, run.state)
+        .having(
+            (func.count(case((valid, 1))) != func.count())
+            | ((run.state != "reserved") & (func.sum(reserved) != 0))
+        )
+        .correlate_except(event, bucket, run)
+        .exists()
+    )
+
+
+def _ledger_columns(bucket_id):
     event = AIWalletEvent
     grant = event.kind == "grant"
     original = (
         grant & (event.available_delta > 0) & (event.reserved_delta == 0) & event.run_id.is_(None)
     )
     return (
+        _invalid_reservations(event.bucket_id == bucket_id).label("invalid_reservations"),
         func.count(case((grant, 1))).label("grant_count"),
         func.max(case((original, event.available_delta))).label("granted"),
         func.coalesce(func.sum(event.available_delta), 0).label("ledger_available"),
@@ -179,7 +213,8 @@ def _ledger_columns():
 def _consistent(bucket, totals):
     # 余额相等也不能替代唯一、可归属的原始发放流水。缺证不补造，不重新发放。
     return (
-        totals.grant_count == 1
+        not totals.invalid_reservations
+        and totals.grant_count == 1
         and totals.granted is not None
         and bucket.available == totals.ledger_available
         and bucket.reserved == totals.ledger_reserved
@@ -209,7 +244,7 @@ def reconcile_buckets(db, user_id, after_id, limit):
             page.c.scope,
             page.c.available,
             page.c.reserved,
-            *_ledger_columns(),
+            *_ledger_columns(page.c.id),
         )
         .outerjoin(AIWalletEvent, AIWalletEvent.bucket_id == page.c.id)
         .group_by(
@@ -256,6 +291,7 @@ def reconcile_run(db, run_id):
             totals.c.held,
             totals.c.debited,
             totals.c.outstanding,
+            _invalid_reservations(event.run_id == run_id),
             AIFreeReservation,
             AIPlatformStatementEntry,
         )
@@ -272,7 +308,7 @@ def reconcile_run(db, run_id):
     ).one_or_none()
     if row is None:
         raise ApiError(404, 40401, "生成记录不存在")
-    run, held, debited, outstanding, reservation, statement = row
+    run, held, debited, outstanding, invalid, reservation, statement = row
     expected_outstanding = run.quoted_max if run.state == "reserved" else 0
     return {
         **receipt(run),
@@ -298,7 +334,8 @@ def reconcile_run(db, run_id):
         "ledger_held_units": int(held or 0),
         "ledger_debited_units": int(debited or 0),
         "ledger_outstanding_units": int(outstanding or 0),
-        "consistent": (held or 0) == run.quoted_max
+        "consistent": not invalid
+        and (held or 0) == run.quoted_max
         and (debited or 0) == run.debited
         and (outstanding or 0) == expected_outstanding,
     }

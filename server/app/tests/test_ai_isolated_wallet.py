@@ -978,12 +978,16 @@ def test_wallet_sweeper_recovers_expired_reservation_and_bucket(wallet, upstream
         db.scalar(select(AIWalletBucket)).expires_at = utcnow() - timedelta(seconds=1)
         db.commit()
         run_id = run.id
+        assert ai_wallet.reconcile_run(db, run_id)["consistent"]
+        assert ai_wallet.reconcile_buckets(db, uid, 0, 1)["items"][0]["consistent"]
     ai_wallet.sweep_expired(sessions)
     ai_wallet.sweep_expired(sessions)
     assert balance(wallet)["available"] == balance(wallet)["reserved"] == 0
     with sessions() as db:
         run = db.get(AIWalletRun, run_id)
         assert (run.state, run.debited, run.dispatched_at) == ("interrupted", 0, None)
+        assert ai_wallet.reconcile_run(db, run_id)["consistent"]
+        assert ai_wallet.reconcile_buckets(db, uid, 0, 1)["items"][0]["consistent"]
         rows = db.scalars(select(AIWalletEvent)).all()
         assert (
             sum(row.available_delta for row in rows) == sum(row.reserved_delta for row in rows) == 0
@@ -1189,3 +1193,49 @@ def test_slow_generation_keeps_stream_and_reservation_alive(wallet, upstream, mo
     assert [row["type"] for row in events(response)] == ["status", "delta", "done"]
     assert events(response)[-1]["receipt"]["debited_units"] == 13
     assert len(seen) == 1 and balance(wallet)["reserved"] == 0
+
+
+def test_wallet_reconciles_each_run_against_each_bucket(wallet):
+    client, admin, _, _, uid, _, sessions = wallet
+    expires = (datetime.now(UTC) + timedelta(minutes=20)).isoformat()
+    body = dict(user_id=uid, grant_key="split-1", units=100, expires_at=expires)
+    route = ADMIN + "/wallet/grants"
+    first = data(client.post(route, headers=admin, json=body))["bucket_id"]
+    second = grant(wallet, 1000, "split-2")["bucket_id"]
+    runs = [events(send(wallet, key))[-1]["receipt"]["run_id"] for key in ("one", "two")]
+
+    def checks():
+        with sessions() as db:
+            page = ai_wallet.reconcile_buckets(db, uid, 0, 1)
+            assert page["next_after_id"] == first
+            buckets = page["items"] + ai_wallet.reconcile_buckets(db, uid, first, 1)["items"]
+            reports = [ai_wallet.reconcile_run(db, run_id) for run_id in runs]
+            assert all(b["reserved"] == b["ledger_reserved"] == 0 for b in buckets)
+            assert all(b["available"] == b["ledger_available"] for b in buckets)
+            assert all(r["ledger_outstanding_units"] == 0 for r in reports)
+            return [r["consistent"] for r in buckets + reports]
+
+    assert checks() == [True] * 4
+    assert client.post(route, headers=admin, json=body).is_success
+    with sessions.begin() as db:
+        charge = db.query(AIWalletEvent).filter_by(run_id=runs[0], kind="settle").one()
+        charge.actor_id = (
+            db.query(AIWalletEvent).filter_by(bucket_id=first, kind="grant").one().actor_id
+        )
+        assert charge.actor_id != uid
+        charge_id = charge.id
+    assert checks() == [False, True, False, True]
+    with sessions.begin() as db:
+        db.get(AIWalletEvent, charge_id).actor_id = uid
+        # 两次生成反向错退 1 单位，按桶或按运行单独汇总都能对平。
+        for run_id, shift in zip(runs, (1, -1), strict=True):
+            for bucket_id, delta in ((first, shift), (second, -shift)):
+                release = (
+                    db.query(AIWalletEvent)
+                    .filter_by(run_id=run_id, bucket_id=bucket_id, kind="release")
+                    .one()
+                )
+                release.available_delta += delta
+                release.reserved_delta -= delta
+    assert checks() == [False] * 4
+    assert client.post(route, headers=admin, json=body).status_code == 409
