@@ -12,9 +12,8 @@ def require_text_access(db, user_id, *model_ids):
         raise ApiError(403, 40321, "该模型当前未发布或未授权")
 
 
-def select_model(db, user_id, selection, at):
-    # Shared with dispatch and administration. Checking a quote consumes no traffic slot.
-    ai_model_governance.lock_configuration(db)
+def select_model_locked(db, user_id, selection, at):
+    """Caller holds configuration and supplies its admission time. Quotes consume no slot."""
     if selection != "auto":
         require_text_access(db, user_id, str(selection))
         model = db.get(AIPlatformModel, str(selection))

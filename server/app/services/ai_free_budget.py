@@ -197,8 +197,8 @@ def reserve(db, run, connection_id, at, *, replace_unsent=False):
     )
 
 
-def can_dispatch(db, run, at):
-    lock_configuration(db)
+def can_dispatch_locked(db, run, at):
+    """The wallet holds configuration from the time check through dispatch commit."""
     entry = db.get(AIFreeReservation, run.id, populate_existing=True)
     if entry is None:
         return False

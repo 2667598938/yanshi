@@ -403,11 +403,18 @@ def _maximum(policy):
     return _credit_cost(policy, policy["input_max"], policy["max_output"])
 
 
+def _admission_time(db):
+    # The caller holds the user lock. Waiting for configuration can cross a
+    # quote deadline, the queue lease, a traffic minute or a UTC budget day.
+    ai_model_governance.lock_configuration(db)
+    return utcnow()
+
+
 def create_quote(db, user_id, body):
     _validate_text(body)
     lock_wallet(db, user_id)
-    at = utcnow()
-    model, route = ai_routing.select_model(db, user_id, body.model_id, at)
+    at = _admission_time(db)
+    model, route = ai_routing.select_model_locked(db, user_id, body.model_id, at)
     coverage = {}
     _, messages, size = _prepare_context(db, user_id, body, at, coverage=coverage)
     policy = _policy_for_model(model, size, db.info["settings"].ai_isolated_free_enabled)
@@ -458,8 +465,8 @@ def begin_run(db, user, body, request_key, quote_id=None):
         db.commit()
         return previous, None, None
 
-    at = utcnow()
-    model, route = ai_routing.select_model(db, user.id, body.model_id, at)
+    at = _admission_time(db)
+    model, route = ai_routing.select_model_locked(db, user.id, body.model_id, at)
     convo, messages, size = _prepare_context(db, user.id, body, at)
     free = db.info["settings"].ai_isolated_free_enabled
     quote = db.get(AIWalletQuote, quote_id) if quote_id else None
@@ -547,25 +554,20 @@ def begin_run(db, user, body, request_key, quote_id=None):
 def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERATION_TIMEOUT):
     lock_wallet(db, user_id)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
-    at = utcnow()
     if (
         not run
         or run.user_id != user_id
         or run.state != "reserved"
         or run.dispatched_at is not None
-        or run.expires_at <= at
     ):
         db.commit()
         return None
-    if run.policy.get("free_ai") and not ai_free_budget.can_dispatch(db, run, at):
-        db.commit()
-        return None
-    if not run.policy.get("free_ai") and not ai_supplier_budget.can_dispatch(db, run, at):
+    at = _admission_time(db)
+    budget = ai_free_budget if run.policy.get("free_ai") else ai_supplier_budget
+    if run.expires_at <= at or not budget.can_dispatch_locked(db, run, at):
         db.commit()
         return None
     if run.policy.get("native_stream") or "provider_connection_revision" in run.policy:
-        if not run.policy.get("free_ai"):
-            ai_model_governance.lock_configuration(db)
         model = db.get(AIPlatformModel, run.model_id, populate_existing=True)
         connection = (
             db.get(AIPlatformConnection, model.connection_id, populate_existing=True)

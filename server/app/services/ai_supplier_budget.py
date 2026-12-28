@@ -228,8 +228,8 @@ def reserve(db, run, connection_id, at, *, replace_unsent=False):
     }
 
 
-def can_dispatch(db, run, at):
-    lock_configuration(db)
+def can_dispatch_locked(db, run, at):
+    """The wallet holds configuration from the time check through dispatch commit."""
     snapshot = run.policy.get("supplier_budget")
     if not snapshot:
         return not configured(db)
