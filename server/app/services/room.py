@@ -12,7 +12,6 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.orm import aliased
 
 from ..errors import ApiError
 from ..models import (
@@ -33,7 +32,7 @@ from . import messages as message_service
 from .features import is_vip
 from .group import shared_user_ids
 from .presence import WINDOW as ONLINE_WINDOW_SEC
-from .presence import room_presence_status
+from .presence import room_presence_status, visible_room_presences
 
 # 中国时区固定 UTC+8（无夏令时），用固定偏移避免依赖系统时区库
 CN = timezone(timedelta(hours=8))
@@ -167,26 +166,10 @@ def room_summary(
             or 0
         )
     if online_count is None:
-        cutoff = utcnow() - timedelta(seconds=ONLINE_WINDOW_SEC)
-        online_count = (
-            db.scalar(
-                select(func.count())
-                .select_from(RoomPresence)
-                .join(User, User.id == RoomPresence.user_id)
-                .where(
-                    (
-                        (User.id == user.id)
-                        | (
-                            User.is_private_mode.is_(False)
-                            & User.id.in_(shared_user_ids(user.id, room.id))
-                        )
-                    ),
-                    RoomPresence.room_id == room.id,
-                    RoomPresence.status != "offline",
-                    RoomPresence.last_heartbeat_at >= cutoff,
-                )
-            )
-            or 0
+        online_count = db.scalar(
+            visible_room_presences(user.id, utcnow())
+            .where(RoomPresence.room_id == room.id)
+            .with_only_columns(func.count())
         )
     if owner is _UNLOADED:
         owner = db.get(User, room.owner_id) if room.owner_id else None
@@ -250,37 +233,11 @@ def list_rooms(db, user):
             .group_by(RoomMember.room_id)
         ).all()
     )
-    cutoff = utcnow() - timedelta(seconds=ONLINE_WINDOW_SEC)
-    viewer_member = aliased(RoomMember)
     online = dict(
         db.execute(
-            select(RoomPresence.room_id, func.count())
-            .join(User, User.id == RoomPresence.user_id)
-            .join(
-                RoomMember,
-                (RoomMember.room_id == RoomPresence.room_id) & (RoomMember.user_id == User.id),
-            )
-            .join(
-                viewer_member,
-                (viewer_member.room_id == RoomPresence.room_id)
-                & (viewer_member.user_id == user.id),
-            )
-            .where(
-                User.status == "active",
-                (
-                    (User.id == user.id)
-                    | (
-                        User.is_private_mode.is_(False)
-                        & RoomMember.sharing_confirmed.is_(True)
-                        & viewer_member.sharing_confirmed.is_(True)
-                        & (RoomMember.share_revision != "")
-                        & (viewer_member.share_revision != "")
-                    )
-                ),
-                RoomPresence.room_id.in_(ids),
-                RoomPresence.status != "offline",
-                RoomPresence.last_heartbeat_at >= cutoff,
-            )
+            visible_room_presences(user.id, utcnow())
+            .where(RoomPresence.room_id.in_(ids))
+            .with_only_columns(RoomPresence.room_id, func.count())
             .group_by(RoomPresence.room_id)
         ).all()
     )
@@ -778,6 +735,7 @@ def _streak(dates: set, today_str: str) -> int:
 
 
 def heartbeat(db, user, payload, room=None):
+    db.refresh(user, with_for_update=True)
     room = room or get_default_room(db, user)
     member = require_member(db, user, room)
     if not room_sharing.confirmed(member):
@@ -788,6 +746,19 @@ def heartbeat(db, user, payload, room=None):
         select(RoomPresence).where(RoomPresence.room_id == room.id, RoomPresence.user_id == user.id)
     )
     now = utcnow()
+    # Legacy room heartbeats have no device ID. An offline receipt from an old
+    # room must not close a newer visit, and expired samples stay unconfirmed.
+    if payload.status != "offline":
+        db.execute(
+            update(RoomPresence)
+            .where(
+                RoomPresence.user_id == user.id,
+                RoomPresence.room_id != room.id,
+                RoomPresence.status != "offline",
+                RoomPresence.last_heartbeat_at >= now - timedelta(seconds=ONLINE_WINDOW_SEC),
+            )
+            .values(status="offline", focus_started_at=None)
+        )
     if presence is None:
         presence = RoomPresence(room_id=room.id, user_id=user.id)
         db.add(presence)

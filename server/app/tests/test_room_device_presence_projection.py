@@ -182,3 +182,71 @@ def test_older_departure_preserves_newer_expired_device_in_same_room(client, mon
     assert_member_state(client, owner, room_id, uid, "stale", 0)
     post_presence(client, member, "newer-device", "offline")
     assert_member_state(client, owner, room_id, uid, "offline", 0)
+
+
+def global_card(client, viewer, uid):
+    response = client.get("/api/v1/group/members", headers=viewer)
+    assert response.is_success, response.text
+    return next(row for row in response.json()["data"] if row["id"] == uid)
+
+
+def test_global_card_cannot_fall_back_to_a_visible_secondary_device(client):
+    owner = admin(client)
+    uid, member = account(client, owner, 1)
+    shared = room(client, owner)
+    join(client, member, shared)
+    other = room(client, member, "另一个未共享的位置")
+    post_presence(client, member, "phone", "online", shared["id"])
+    assert global_card(client, owner, uid)["roomId"] == shared["id"]
+    post_presence(client, member, "laptop", "focusing", other["id"])
+    assert_member_state(client, owner, shared["id"], uid, "offline", 0)
+    listed = client.get("/api/v1/rooms", headers=owner).json()["data"]
+    assert next(item for item in listed if item["id"] == shared["id"])["online_count"] == 0
+    assert all(item["id"] != other["id"] for item in listed)
+    assert global_card(client, member, uid)["roomId"] == other["id"]
+    peer = global_card(client, owner, uid)
+    assert peer["status"] == "unknown" and peer["isOnline"] is None
+    assert peer["roomId"] is None and peer["roomName"] is None
+    join(client, owner, other)
+    peer = global_card(client, owner, uid)
+    assert peer["status"] == "focusing" and peer["roomId"] == other["id"]
+    listed = client.get("/api/v1/rooms", headers=owner).json()["data"]
+    assert sum(item["online_count"] for item in listed) == 1
+
+
+def test_unscoped_card_does_not_resurrect_a_nonprimary_device_on_timeout(client, monkeypatch):
+    owner = admin(client)
+    uid, member = account(client, owner, 1)
+    shared = room(client, owner)
+    join(client, member, shared)
+    other = room(client, member, "独立共学位置")
+    now = room_service.utcnow()
+    monkeypatch.setattr(presence_service, "utcnow", lambda: now)
+    monkeypatch.setattr(room_service, "utcnow", lambda: now)
+    post_presence(client, member, "laptop", "focusing", other["id"])
+    now += timedelta(seconds=60)
+    post_presence(client, member, "phone", "online", shared["id"])
+    now += timedelta(seconds=31)
+    assert global_card(client, owner, uid)["roomId"] is None
+    assert not read_room(client, owner, shared["id"])["members"][1]["online"]
+    post_presence(client, member, "phone", "online", shared["id"])
+    assert global_card(client, owner, uid)["roomId"] == shared["id"]
+
+
+def test_legacy_room_heartbeat_switch_closes_only_the_previous_position(client):
+    owner = admin(client)
+    uid, member = account(client, owner, 1)
+    first, second = room(client, owner, "第一间"), room(client, owner, "第二间")
+    for target in [first, second]:
+        join(client, member, target)
+        assert client.post(
+            f"/api/v1/rooms/{target['id']}/heartbeat", headers=member, json={"status": "online"}
+        ).is_success
+    assert_member_state(client, owner, first["id"], uid, "offline", 0)
+    assert_member_state(client, owner, second["id"], uid, "online", 1)
+    assert global_card(client, owner, uid)["roomId"] == second["id"]
+    assert client.post(
+        f"/api/v1/rooms/{first['id']}/heartbeat", headers=member, json={"status": "offline"}
+    ).is_success
+    assert_member_state(client, owner, second["id"], uid, "online", 1)
+    assert len(client.get("/api/v1/rooms", headers=member).json()["data"]) == 2

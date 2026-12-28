@@ -2,9 +2,10 @@ import json
 from datetime import UTC, timedelta
 
 from sqlalchemy import delete, select
+from sqlalchemy.orm import aliased
 
 from ..errors import ApiError
-from ..models import DevicePresence, Room, RoomMember, RoomPresence
+from ..models import DevicePresence, Room, RoomMember, RoomPresence, User
 from ..time import utcnow
 from . import room_sharing
 
@@ -226,8 +227,35 @@ def _member_card(status, room_id=None, room_name=None):
     }
 
 
+def visible_room_presences(viewer_id, now):
+    """Use the exact same live room for the visit and both sides of consent."""
+    viewer = aliased(RoomMember)
+    return (
+        select(RoomPresence.user_id, RoomPresence.room_id, Room.name, RoomPresence.status)
+        .select_from(RoomPresence)
+        .join(Room, Room.id == RoomPresence.room_id)
+        .join(User, User.id == RoomPresence.user_id)
+        .join(RoomMember, (RoomMember.room_id == Room.id) & (RoomMember.user_id == User.id))
+        .join(viewer, (viewer.room_id == Room.id) & (viewer.user_id == viewer_id))
+        .where(
+            Room.dissolved_at.is_(None),
+            User.status == "active",
+            RoomPresence.status != "offline",
+            RoomPresence.last_heartbeat_at >= now - timedelta(seconds=WINDOW),
+            (User.id == viewer_id)
+            | (
+                User.is_private_mode.is_(False)
+                & RoomMember.sharing_confirmed.is_(True)
+                & (RoomMember.share_revision != "")
+                & viewer.sharing_confirmed.is_(True)
+                & (viewer.share_revision != "")
+            ),
+        )
+    )
+
+
 def member_states(db, viewer, owners, room_scope=None):
-    """Batch devices/memberships/rooms once, independent of member count."""
+    """Read the projected visit once, independent of member count."""
     ids = [owner.id for owner in owners]
     if not ids:
         return {}
@@ -250,59 +278,35 @@ def member_states(db, viewer, owners, room_scope=None):
             status, _ = room_presence_status(presences.get(owner.id), now)
             result[owner.id] = _member_card(status, room_scope.id, room_scope.name)
         return result
-    devices = db.scalars(
-        select(DevicePresence).where(
-            DevicePresence.user_id.in_(ids),
-            DevicePresence.status != "offline",
-            DevicePresence.heartbeat_at >= utcnow() - timedelta(seconds=WINDOW),
-        )
-    ).all()
-    memberships = db.execute(
-        select(RoomMember.user_id, RoomMember.room_id)
-        .join(Room)
-        .where(
-            RoomMember.user_id.in_(set(ids) | {viewer.id}),
-            RoomMember.sharing_confirmed.is_(True),
-            RoomMember.share_revision != "",
-            Room.dissolved_at.is_(None),
-        )
-    ).all()
-    valid = {uid: set() for uid in set(ids) | {viewer.id}}
-    for uid, rid in memberships:
-        valid[uid].add(rid)
-    rooms = {
-        room.id: room
-        for room in db.scalars(
-            select(Room).where(Room.id.in_({rid for _, rid in memberships}))
-        ).all()
-    }
-    by_user = {uid: [] for uid in ids}
-    for device in devices:
-        by_user[device.user_id].append(device)
+    # Never elect another primary from the subset of devices visible to the viewer.
+    # A legacy client has no device rows. Otherwise require a live source in this room.
+    now = utcnow()
+    devices = select(DevicePresence.user_id).where(DevicePresence.user_id == RoomPresence.user_id)
+    live = devices.where(
+        DevicePresence.room_id == RoomPresence.room_id,
+        DevicePresence.status != "offline",
+        DevicePresence.heartbeat_at >= now - timedelta(seconds=WINDOW),
+    )
+    visible = visible_room_presences(viewer.id, now).where(
+        RoomPresence.user_id.in_(ids), ~devices.exists() | live.exists()
+    )
+    visits = {}
+    for uid, rid, name, status in db.execute(
+        visible.order_by(RoomPresence.last_heartbeat_at.desc(), RoomPresence.id.desc())
+    ):
+        if uid not in visits:
+            visits[uid] = _member_card(status, rid, name)
     result = {}
     for owner in owners:
         if owner.is_private_mode and viewer.id != owner.id:
             result[owner.id] = _member_card("private")
-            continue
-        current = by_user[owner.id]
-        if owner.id != viewer.id:
-            current = [d for d in current if d.room_id in valid[viewer.id] & valid[owner.id]]
-            if not current:
-                result[owner.id] = _member_card("unknown")
-                continue
-        p = primary(current)
-        location = primary([d for d in current if d.room_id in valid[owner.id]])
-        if not p:
-            result[owner.id] = _member_card("offline")
-            continue
-        room = rooms.get(location.room_id) if location else None
-        rid, name = None, None
-        if room:
-            if room.visibility == "public" or room.id in valid[viewer.id]:
-                rid, name = room.id, room.name
-            else:
-                name = "私密自习室" if room.visibility == "private" else "其他自习室"
-        result[owner.id] = _member_card(p.status, rid, name)
+        elif owner.id in visits:
+            result[owner.id] = visits[owner.id]
+        elif owner.id == viewer.id:
+            device = primary(active_devices(db, owner.id))
+            result[owner.id] = _member_card(device.status if device else "offline")
+        else:
+            result[owner.id] = _member_card("unknown")
     return result
 
 

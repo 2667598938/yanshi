@@ -6,7 +6,7 @@ from datetime import UTC, date, timedelta
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy import update as sa_update
 from sqlalchemy.exc import IntegrityError
 
@@ -50,9 +50,8 @@ from ..serializers import iso
 from ..services import billing, operation_policy
 from ..services import features as feature_service
 from ..services import room as room_service
-from ..services.group import shared_user_ids
 from ..services.messages import create_message
-from ..services.presence import WINDOW
+from ..services.presence import visible_room_presences
 from ..services.profile import profile_write
 from ..services.security import hash_password, new_invite_code
 from ..services.support import OPEN_STATUSES
@@ -185,34 +184,10 @@ def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
         or 0
     )
     # Online accounts are distinct, restricted to current memberships and visible data.
-    online_count = (
-        db.scalar(
-            select(func.count(func.distinct(RoomPresence.user_id)))
-            .select_from(RoomPresence)
-            .join(Room, Room.id == RoomPresence.room_id)
-            .join(
-                RoomMember,
-                and_(
-                    RoomMember.room_id == RoomPresence.room_id,
-                    RoomMember.user_id == RoomPresence.user_id,
-                ),
-            )
-            .join(User, User.id == RoomPresence.user_id)
-            .where(
-                Room.dissolved_at.is_(None),
-                User.status == "active",
-                RoomPresence.status != "offline",
-                RoomPresence.last_heartbeat_at >= utcnow() - timedelta(seconds=WINDOW),
-                or_(
-                    User.id == admin.id,
-                    and_(
-                        User.is_private_mode.is_(False),
-                        User.id.in_(shared_user_ids(admin.id)),
-                    ),
-                ),
-            )
+    online_count = db.scalar(
+        visible_room_presences(admin.id, utcnow()).with_only_columns(
+            func.count(func.distinct(RoomPresence.user_id))
         )
-        or 0
     )
 
     today_str, _ = room_service._cn_bounds()

@@ -53,7 +53,15 @@ def test_overview_aggregates_active_rooms_and_deduplicates_online_accounts(clien
         db.commit()
     result = client.get("/api/v1/admin/overview", headers=ah).json()["data"]
     assert result["room_member_count"] == 5  # 3 in first + 2 in second; dissolved excluded.
-    assert result["online_count"] == 2  # a is present in two rooms, counted once.
+    # Only the first room is shared with this admin. B's other visit is private.
+    assert result["online_count"] == 1
+    with client.app.state.session_factory() as db:
+        presence(db, second.id, 1, now, status="offline")
+        db.add(RoomMember(room_id=second.id, user_id=1, sharing_confirmed=True))
+        db.commit()
+    result = client.get("/api/v1/admin/overview", headers=ah).json()["data"]
+    assert result["room_member_count"] == 6
+    assert result["online_count"] == 2  # Both rooms visible, duplicate A counted once.
     assert "room_capacity" not in result
 
 
@@ -99,3 +107,32 @@ def test_overview_dissolved_rooms_keep_memberships_but_not_occupancy(client):
         assert db.scalar(select(RoomMember.id).limit(1)) is not None
     result = client.get("/api/v1/admin/overview", headers=ah).json()["data"]
     assert result["room_member_count"] == 0 and result["online_count"] == 0
+
+
+def test_overview_cannot_count_a_peer_in_a_different_unshared_room(client):
+    from app.tests.test_room_sharing import account, admin, join, room
+
+    owner = admin(client)
+    uid, member = account(client, owner, 1)
+    shared = room(client, owner, "共同成员")
+    join(client, member, shared)
+    other = room(client, member, "仅本人加入")
+
+    def online():
+        result = client.get("/api/v1/admin/overview", headers=owner)
+        assert result.is_success
+        return result.json()["data"]["online_count"]
+
+    assert client.post(
+        "/api/v1/group/presence",
+        headers=member,
+        json={"device_id": "phone", "status": "online", "room_id": other["id"]},
+    ).is_success
+    assert online() == 0
+    join(client, owner, other)
+    assert online() == 1
+    with client.app.state.session_factory() as db:
+        seat = db.scalar(select(RoomMember).filter_by(room_id=other["id"], user_id=uid))
+        seat.share_revision = ""
+        db.commit()
+    assert online() == 0
