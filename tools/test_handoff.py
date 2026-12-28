@@ -20,6 +20,34 @@ class HandoffTest(unittest.TestCase):
         self.assertEqual(len(data["验收分组"]), 33)
         self.assertEqual(data["新增正式通过"], 0)
 
+    def test_parent_location_does_not_grant_verification(self):
+        data = handoff.collect()
+        rows = {r["requirement_id"]: r for r in data["交付矩阵"]}
+        for item in data["F5"]:
+            self.assertTrue(item["父决策当前入口"])
+            row = rows[item["编号"]]
+            self.assertEqual(item["验证"], row["verification_status"])
+            if not row["implementation_paths"]:
+                self.assertFalse(item["本项当前入口"])
+        self.assertIn(
+            "server/app/routers/auth.py", rows["AUTH-D01"]["implementation_paths"]
+        )
+        auth = next(r for r in data["F5"] if r["编号"] == "AUTH-D01-R01")
+        self.assertIn(
+            "server/app/modules/account/routes/auth.py", auth["父决策当前入口"]
+        )
+
+    def test_location_is_explicit_and_must_exist(self):
+        target = "server/app/modules/rooms/routes/room.py"
+        old = "server/app/routers/room.py"
+        redirects = {old: {"当前入口": target}}
+        self.assertEqual(
+            handoff.current_locations(f"{old}|{target}", redirects), target
+        )
+        for path in ("unknown/room.py", "../", "server/app"):
+            with self.assertRaisesRegex(ValueError, "入口"):
+                handoff.current_locations(path, redirects)
+
     def test_bad_sources(self):
         base = handoff.baseline()
         for key in ("总点数", "折算点数"):

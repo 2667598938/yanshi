@@ -60,10 +60,25 @@ def validate_job(job):
         raise ValueError("制品应同时登记编号和摘要")
 
 
+def current_locations(paths, redirects):
+    """只查表内明确的入口。历史引用原样留在交付矩阵中。"""
+    locations = {}
+    for source in paths.split("|"):
+        if not source:
+            continue
+        path = redirects[source]["当前入口"] if source in redirects else source
+        target = (DOC.parent / path).resolve()
+        if not target.is_relative_to(DOC.parent) or not target.is_file():
+            raise ValueError(f"当前入口不存在或越界 {source} -> {path}")
+        locations[path] = None
+    return "|".join(locations)
+
+
 def collect(base=None):
     base = baseline() if base is None else base
     matrix = index(read(MGMT / "DELIVERY-CROSSWALK.tsv"), "requirement_id")
     atoms = index(read(SPEC / "contracts/f5-atomic-acceptance-matrix.tsv"), "id")
+    redirects = index(read(DEV / "handoff-paths.tsv"), "历史路径")
     cases = index(read(DEV / "release-evidence.tsv"), "验收编号")
     jobs = index(read(DEV / "ci-evidence.tsv"), "作业")
     suites = read(DEV / "junit-index.tsv")
@@ -131,6 +146,12 @@ def collect(base=None):
                 "模块": module["名称"],
                 "阶段": module["阶段"],
                 "父决策": atom["parent"],
+                "父决策当前入口": current_locations(
+                    matrix[atom["parent"]]["implementation_paths"], redirects
+                ),
+                "本项当前入口": current_locations(
+                    row["implementation_paths"], redirects
+                ),
                 "原始需求": atom["原始需求"],
                 "断言": atom["断言"],
                 "测试": atom["测试ID"],
@@ -260,6 +281,11 @@ def summary(data):
         "| 指标 | 基线 | 当前 | 净变化 |",
         "|---|---:|---:|---:|",
         *[f"| {k} | {start[k]} | {v} | {v - start[k]:+d} |" for k, v in counts.items()],
+        "",
+        (
+            "在 F5.tsv 先查本项与父决策的当前入口，再对照断言查找已有实现和测试。"
+            "入口只供检索，空白表示缺定位。历史路径见交付矩阵，迁移对照见 docs/development/handoff-paths.tsv。"
+        ),
         "",
         "## 交接表行数",
         "",
