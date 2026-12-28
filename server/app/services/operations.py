@@ -173,8 +173,12 @@ def set_contact_active(db, contact_id, active):
     return row
 
 
-def _get_manual_order(db, order_no):
-    row = db.scalar(select(CommerceManualOrder).where(CommerceManualOrder.order_no == order_no))
+def _get_manual_order(db, order_no, *, lock=False):
+    stmt = select(CommerceManualOrder).where(CommerceManualOrder.order_no == order_no)
+    if lock:
+        _write(db)
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    row = db.scalar(stmt)
     if row is None:
         raise ApiError(404, 40401, "人工订单不存在")
     return row
@@ -204,6 +208,12 @@ def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
+    if (
+        db is not None
+        and row.status in {"awaiting_contact", "awaiting_payment"}
+        and proof_urls is not None
+    ):
+        data["coupon_expired"] = not coupon.reservation_valid(db, row)
     if include_admin:
         user = db.get(User, row.user_id) if db is not None else None
         data["user"] = (
@@ -258,9 +268,11 @@ def create_manual_order(
 
 
 def mark_contacted(db, user, order_no):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
+    if not coupon.reservation_valid(db, order):
+        raise ApiError(409, 40904, "原订单优惠已失效，请勿转账，请联系官方客服")
     if order.status == "awaiting_contact":
         order.status = "awaiting_payment"
         order.updated_at = utcnow()
@@ -273,7 +285,7 @@ def mark_contacted(db, user, order_no):
 def submit_proof(db, user, order_no, proof_keys, note):
     from ..models import Attachment
 
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status not in {"awaiting_contact", "awaiting_payment"}:
@@ -289,6 +301,7 @@ def submit_proof(db, user, order_no, proof_keys, note):
     for row in rows:
         if row.uploader_id != user.id or row.biz_type != "proof" or row.deleted_at:
             raise ApiError(403, 40301, "无权使用该付款凭证")
+    coupon.retain(db, order)
     order.proof_keys = keys
     order.proof_note = note
     order.status = "awaiting_review"
@@ -298,7 +311,7 @@ def submit_proof(db, user, order_no, proof_keys, note):
 
 
 def cancel_manual_order(db, user, order_no):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
@@ -389,7 +402,7 @@ def _fulfill_manual(db, order):
         )
     else:
         raise ApiError(500, 50001, "商品类型配置错误")
-    coupon.consume(db, order.order_no)
+    coupon.consume(db, order)
     if order.source == "manual" and order.amount_cents > 0:
         db.add(
             CommerceManualLedger(
@@ -406,10 +419,11 @@ def _fulfill_manual(db, order):
 
 
 def admin_transition(db, admin, order_no, action, note=""):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if action == "confirm":
         if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
             raise ApiError(409, 40901, "当前状态不能确认收款")
+        coupon.retain(db, order)
         order.status = "confirmed"
         order.confirmed_at = utcnow()
         order.reviewer_id = admin.id

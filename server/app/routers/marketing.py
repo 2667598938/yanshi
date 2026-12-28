@@ -192,12 +192,14 @@ def admin_revoke_coupon(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(MarketingCoupon, coupon_id)
+    row = locked(db, MarketingCoupon, coupon_id)
     if not row:
         raise ApiError(404, 40401, "优惠券不存在")
+    if row.status == "locked":
+        raise ApiError(409, 40904, "优惠券正在订单中使用，请先核对订单")
     if row.status == "used":
         raise ApiError(409, 40901, "已使用的优惠券不能撤销")
     row.status = "revoked"
-    db.commit()
     audit(db, request, "admin.marketing.coupon.revoke", admin.id, detail=str(coupon_id))
+    db.commit()
     return ok(marketing.coupon_payload(row, admin=True))

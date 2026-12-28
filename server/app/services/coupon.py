@@ -6,11 +6,13 @@
 
 from datetime import timedelta
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..errors import ApiError
+from ..models.commerce import CommerceOrder
 from ..models.marketing import MarketingCoupon
+from ..models.operations import CommerceManualOrder
 from ..time import utcnow
 
 ONLINE_LOCK_MINUTES = 30
@@ -62,16 +64,77 @@ def _coupon_value(row):
         raise ApiError(409, 40908, INVALID_DISCOUNT_MESSAGE) from exc
 
 
+def _releasable(now):
+    # 旧版已发起的支付和待审核凭证可能还带有限时锁，不能释放给第二单。
+    online = (
+        select(CommerceOrder.id)
+        .where(
+            CommerceOrder.order_no == MarketingCoupon.locked_ref,
+            CommerceOrder.coupon_id == MarketingCoupon.id,
+            CommerceOrder.payment_status.in_(["processing", "paid"]),
+        )
+        .exists()
+    )
+    manual = (
+        select(CommerceManualOrder.id)
+        .where(
+            CommerceManualOrder.order_no == MarketingCoupon.locked_ref,
+            CommerceManualOrder.coupon_id == MarketingCoupon.id,
+            CommerceManualOrder.status.in_(["awaiting_review", "confirmed"]),
+        )
+        .exists()
+    )
+    return (
+        (MarketingCoupon.status == "locked")
+        & (MarketingCoupon.locked_until <= now)
+        & ~online
+        & ~manual
+    )
+
+
+def reservation_valid(db, order):
+    if not order.coupon_id:
+        return not order.discount_cents
+    return (
+        db.scalar(
+            select(MarketingCoupon.id).where(
+                MarketingCoupon.id == order.coupon_id,
+                MarketingCoupon.user_id == order.user_id,
+                MarketingCoupon.locked_ref == order.order_no,
+                MarketingCoupon.status == "locked",
+                ~_releasable(utcnow()) | MarketingCoupon.locked_until.is_(None),
+            )
+        )
+        is not None
+    )
+
+
+def retain(db, order):
+    """进入渠道支付、凭证审核或确认收款时，原订单独占到明确结论。"""
+    if not order.coupon_id and not order.discount_cents:
+        return
+    result = db.execute(
+        update(MarketingCoupon)
+        .where(
+            MarketingCoupon.id == order.coupon_id,
+            MarketingCoupon.user_id == order.user_id,
+            MarketingCoupon.locked_ref == order.order_no,
+            MarketingCoupon.status == "locked",
+            ~_releasable(utcnow()) | MarketingCoupon.locked_until.is_(None),
+        )
+        .values(locked_until=None)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        raise ApiError(409, 40904, "原订单优惠已失效。未付款请取消后重选，已付款请联系客服")
+
+
 def release_expired(db: Session, now=None):
     """把超过锁定时限的券原子释放为 active，返回释放数量。"""
     at = now or utcnow()
     result = db.execute(
         update(MarketingCoupon)
-        .where(
-            MarketingCoupon.status == "locked",
-            MarketingCoupon.locked_until.is_not(None),
-            MarketingCoupon.locked_until <= at,
-        )
+        .where(_releasable(at))
         .values(status="active", locked_at=None, locked_until=None, locked_ref=None)
         .execution_options(synchronize_session=False)
     )
@@ -96,7 +159,9 @@ def quote(db: Session, user, code, amount_cents):
         raise ApiError(404, 40401, "优惠券不存在或不属于当前账号")
     if row.kind != "discount":
         raise ApiError(409, 40903, "该优惠券不是折扣券，请在活动中心兑换")
-    released = row.status == "locked" and row.locked_until and row.locked_until <= now
+    released = row.status == "locked" and db.scalar(
+        select(MarketingCoupon.id).where(MarketingCoupon.id == row.id, _releasable(now))
+    )
     if row.status != "active" and not released:
         raise ApiError(409, 40904, "优惠券已被使用、锁定或已失效")
     if row.expires_at and row.expires_at <= now:
@@ -115,7 +180,6 @@ def quote(db: Session, user, code, amount_cents):
 
 def lock(db: Session, coupon: MarketingCoupon, order_no: str, minutes: int):
     """把 active 券原子地锁到订单；并发失败返回 409。"""
-    release_expired(db)
     now = utcnow()
     until = now + timedelta(minutes=minutes)
     result = db.execute(
@@ -123,7 +187,7 @@ def lock(db: Session, coupon: MarketingCoupon, order_no: str, minutes: int):
         .where(
             MarketingCoupon.id == coupon.id,
             (MarketingCoupon.expires_at.is_(None) | (MarketingCoupon.expires_at > now)),
-            MarketingCoupon.status == "active",
+            (MarketingCoupon.status == "active") | _releasable(now),
         )
         .values(
             status="locked",
@@ -151,14 +215,18 @@ def release(db: Session, order_no: str):
     )
 
 
-def consume(db: Session, order_no: str):
-    """履约时把锁定券核销；没有锁定券时静默。"""
+def consume(db: Session, order):
+    """折扣订单须在发放权益的同一事务核销本单的券。"""
+    if not order.coupon_id and not order.discount_cents:
+        return
     now = utcnow()
-    db.execute(
+    result = db.execute(
         update(MarketingCoupon)
         .where(
             MarketingCoupon.status == "locked",
-            MarketingCoupon.locked_ref == order_no,
+            MarketingCoupon.locked_ref == order.order_no,
+            MarketingCoupon.user_id == order.user_id,
+            MarketingCoupon.id == order.coupon_id,
         )
         .values(
             status="used",
@@ -169,3 +237,5 @@ def consume(db: Session, order_no: str):
         )
         .execution_options(synchronize_session=False)
     )
+    if result.rowcount != 1:
+        raise ApiError(409, 40904, "订单用券记录不一致，请联系人工核对")

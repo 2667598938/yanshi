@@ -31,9 +31,14 @@ const STATUS = {
   refunding: '退款处理中',
   refunded: '已退款',
 }
-const canMarkContacted = computed(() => order.value?.status === 'awaiting_contact')
+const canMarkContacted = computed(
+  () => !order.value?.coupon_expired && order.value?.status === 'awaiting_contact',
+)
 const canSubmit = computed(
-  () => order.value && ['awaiting_contact', 'awaiting_payment'].includes(order.value.status),
+  () =>
+    order.value &&
+    !order.value.coupon_expired &&
+    ['awaiting_contact', 'awaiting_payment'].includes(order.value.status),
 )
 const canCancel = computed(
   () =>
@@ -172,7 +177,10 @@ onMounted(load)
           <div v-if="order.review_note" class="row">
             <span class="label">管理员备注</span><span>{{ order.review_note }}</span>
           </div>
-          <p class="hint">
+          <p v-if="order.coupon_expired" role="alert" class="hint">
+            原订单优惠已失效，请勿转账。如已付款，请联系订单客服核对，不要取消订单。
+          </p>
+          <p v-else-if="canSubmit" class="hint">
             人工购买不会自动扣款。请通过下方官方联系方式联系管理员，确认付款方式后再转账；
             管理员确认实际收款后才会开通。付款截图仅作审核材料。
           </p>
@@ -231,6 +239,12 @@ onMounted(load)
           compact
         />
 
+        <button
+          class="ghost"
+          @click="router.push({ path: '/support', state: { supportOrder: order.order_no } })"
+        >
+          联系订单客服
+        </button>
         <div v-if="canCancel" class="card cancel-card">
           <button class="ghost" :disabled="busy" @click="cancelOrder">取消这笔人工订单</button>
         </div>

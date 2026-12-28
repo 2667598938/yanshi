@@ -111,7 +111,7 @@ def pay(
             "provider_trade_no": payment.provider_trade_no,
             "payment_url": payment.payment_url,
             "amount_cents": payment.amount_cents,
-            "expires_in": 900,
+            "expires_in": commerce.payment_seconds(payment),
         }
     )
 

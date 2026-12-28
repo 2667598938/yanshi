@@ -33,6 +33,13 @@ const onlineLabel = computed(() =>
 const canPay = computed(
   () => order.value && order.value.payment_status !== 'paid' && order.value.status === 'pending',
 )
+const processing = computed(() => order.value?.payment_status === 'processing')
+const canContinue = computed(() => {
+  if (order.value?.coupon_expired) return false
+  if (!processing.value) return order.value?.payment_status === 'pending'
+  const pending = order.value?.payments?.filter((p) => p.status === 'pending') || []
+  return pending.length === 1 && pending[0].provider === mode.value && pending[0].resume_available
+})
 const canRefund = computed(
   () =>
     order.value &&
@@ -51,6 +58,7 @@ const STATUS = {
 
 async function load() {
   loading.value = true
+  payLink.value = ''
   try {
     if (orderNo.value) {
       const [availability, selected] = await Promise.all([
@@ -70,7 +78,7 @@ async function load() {
 }
 
 async function sandboxPay() {
-  if (busy.value || !isSandbox.value || !canPay.value) return
+  if (busy.value || !isSandbox.value || !canPay.value || !canContinue.value) return
   busy.value = true
   try {
     await commerceApi.pay(order.value.order_no, 'sandbox')
@@ -78,13 +86,14 @@ async function sandboxPay() {
     toast('沙箱支付成功，订单已履约')
   } catch (e) {
     toast(e.message)
+    await load()
   } finally {
     busy.value = false
   }
 }
 
 async function onlinePay() {
-  if (busy.value || !onlineProvider.value || !canPay.value) return
+  if (busy.value || !onlineProvider.value || !canPay.value || !canContinue.value) return
   busy.value = true
   try {
     const result = await commerceApi.pay(order.value.order_no, onlineProvider.value)
@@ -94,6 +103,7 @@ async function onlinePay() {
     toast('支付请求已创建，请完成支付后等待回调确认')
   } catch (e) {
     toast(e.message)
+    await load()
   } finally {
     busy.value = false
   }
@@ -104,7 +114,7 @@ async function cancelOrder() {
   busy.value = true
   try {
     order.value = await commerceApi.cancelOrder(order.value.order_no)
-    toast('订单已取消，折扣券已释放')
+    toast('订单已取消')
   } catch (e) {
     toast(e.message)
   } finally {
@@ -165,14 +175,24 @@ onMounted(load)
             会员有效期增加 {{ order.product.days }} 天；到期不自动续费。
           </p>
           <p v-else-if="order.product.kind === 'token'" class="hint">
-            Token 额度 {{ order.product.token_units }}，有效期
+            AI 额度 {{ order.product.token_units }} 点，有效期
             {{ order.product.token_valid_days }} 天。
           </p>
         </div>
 
         <div v-if="canPay" class="card pay-card">
-          <div class="pay-title"><Clock3 :size="18" />待支付</div>
-          <p v-if="isSandbox" class="hint">
+          <div class="pay-title">
+            <Clock3 :size="18" />{{
+              order.coupon_expired ? '优惠已失效' : processing ? '正在确认支付结果' : '待支付'
+            }}
+          </div>
+          <p v-if="order.coupon_expired" class="hint">
+            请勿付款。可先取消这笔订单，再重新选择商品和优惠。
+          </p>
+          <p v-else-if="processing" class="hint">
+            如果已经付款，请刷新查看结果，切勿再次付款。如长时间没有更新，请联系客服。
+          </p>
+          <p v-else-if="isSandbox" class="hint">
             当前为沙箱模式：点击下面按钮会走真实订单/回调/履约链路，但不会产生真实扣款。
           </p>
           <p v-else-if="onlineProvider" class="hint">
@@ -181,16 +201,26 @@ onMounted(load)
           <p v-else-if="onlineChannelName" class="hint">{{ onlineChannelName }}暂未开放。</p>
           <p v-else-if="!paymentOptions" class="hint">暂时无法确认支付渠道，订单保持待支付。</p>
           <p v-else class="hint">在线购买尚未开放；订单不会自动扣费，可联系管理员或使用邀请码。</p>
-          <button v-if="isSandbox" class="primary" :disabled="busy" @click="sandboxPay">
+          <button
+            v-if="canContinue && isSandbox"
+            class="primary"
+            :disabled="busy"
+            @click="sandboxPay"
+          >
             {{ busy ? '处理中…' : '沙箱模拟支付' }}
           </button>
-          <button v-else-if="onlineProvider" class="primary" :disabled="busy" @click="onlinePay">
-            {{ busy ? '创建支付中…' : onlineLabel }}
+          <button
+            v-else-if="canContinue && onlineProvider"
+            class="primary"
+            :disabled="busy"
+            @click="onlinePay"
+          >
+            {{ busy ? '处理中…' : processing ? '继续原支付' : onlineLabel }}
           </button>
           <p v-if="payLink && onlineProvider" class="hint pay-link">
             若未自动打开，<a :href="payLink" target="_blank" rel="noopener">手动继续支付</a>
           </p>
-          <button v-if="!paymentOptions" class="ghost" :disabled="busy" @click="load">
+          <button v-if="!paymentOptions || processing" class="ghost" :disabled="busy" @click="load">
             刷新支付状态
           </button>
           <button
@@ -202,6 +232,13 @@ onMounted(load)
             取消订单
           </button>
         </div>
+
+        <button
+          class="ghost"
+          @click="router.push({ path: '/support', state: { supportOrder: order.order_no } })"
+        >
+          联系订单客服
+        </button>
 
         <div v-if="canRefund" class="card pay-card">
           <div class="pay-title"><RotateCcw :size="18" />申请退款</div>
@@ -407,6 +444,59 @@ textarea {
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 :is(.order-card,.pay-card){border:1px solid var(--line);border-radius:16px;}.ub-r2 :is(.amount,.mono){font-variant-numeric:tabular-nums;}.ub-r2 .amount{letter-spacing:-.02em;}.ub-r2 .row{gap:10px;}.ub-r2 .order-row{padding-block:14px;gap:10px;}.ub-r2 :is(.order-title,.order-sub,.pay-link){overflow-wrap:anywhere;}.ub-r2 .order-right{flex-shrink:0;}.ub-r2 :is(.primary,.ghost){min-height:42px;}.ub-r2 .refund-item{border-radius:10px;}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 :is(.order-card, .pay-card) {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.ub-r2 :is(.amount, .mono) {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 .amount {
+  letter-spacing: -0.02em;
+}
+.ub-r2 .row {
+  gap: 10px;
+}
+.ub-r2 .order-row {
+  padding-block: 14px;
+  gap: 10px;
+}
+.ub-r2 :is(.order-title, .order-sub, .pay-link) {
+  overflow-wrap: anywhere;
+}
+.ub-r2 .order-right {
+  flex-shrink: 0;
+}
+.ub-r2 :is(.primary, .ghost) {
+  min-height: 42px;
+}
+.ub-r2 .refund-item {
+  border-radius: 10px;
+}
 </style>

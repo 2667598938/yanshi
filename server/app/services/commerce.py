@@ -162,6 +162,9 @@ def order_payload(row, *, include_payments=False, db=None):
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
     if include_payments and db is not None:
+        data["coupon_expired"] = row.payment_status == "pending" and not coupon.reservation_valid(
+            db, row
+        )
         payments = db.scalars(
             select(CommercePayment)
             .where(CommercePayment.order_id == row.id)
@@ -173,7 +176,12 @@ def order_payload(row, *, include_payments=False, db=None):
                 "provider_trade_no": p.provider_trade_no,
                 "status": p.status,
                 "amount_cents": p.amount_cents,
-                "payment_url": p.payment_url,
+                "resume_available": p.status == "pending"
+                and bool(p.payment_url)
+                and (p.provider == "sandbox" or payment_seconds(p) > 0),
+                "payment_url": p.payment_url
+                if p.status == "pending" and payment_seconds(p) > 0
+                else "",
                 "created_at": p.created_at.isoformat() if p.created_at else None,
             }
             for p in payments
@@ -386,37 +394,65 @@ def start_payment(db, settings, user, order_no, provider):
         raise ApiError(409, 40901, "订单当前状态不可支付")
     if provider in REAL_PROVIDERS and order.amount_cents <= 0:
         raise ApiError(400, 40001, "零元订单不能发起在线支付，请使用免费权益或人工开通")
-    trade_no = "SBX" + secrets.token_hex(12).upper()
-    payment_url = f"/orders/{order.order_no}?sandbox=1"
-    mode_payload = {"mode": "sandbox", "order_no": order.order_no}
-    if provider in REAL_PROVIDERS:
-        try:
-            adapter = payment_adapters.adapter_for(settings, provider)
-            title = (order.product_snapshot or {}).get("title", "研时会员")
-            intent = (
-                adapter.create_native(order.order_no, order.amount_cents, title)
-                if provider == "wechat"
-                else adapter.create_page(order.order_no, order.amount_cents, title)
+    if order.payment_status == "processing":
+        payments = db.scalars(
+            select(CommercePayment).where(
+                CommercePayment.order_id == order.id, CommercePayment.status == "pending"
             )
-        except payment_adapters.PaymentError as exc:
-            raise ApiError(503, 50302, str(exc)) from exc
-        trade_no = intent.trade_no
-        payment_url = intent.payment_url
-        mode_payload = {"mode": "online", "order_no": order.order_no, "provider": provider}
+        ).all()
+        if len(payments) != 1 or payments[0].provider != provider:
+            raise ApiError(409, 40901, "原支付正在核实，请勿换渠道重复付款")
+        current = payments[0]
+        if not current.payment_url or (provider in REAL_PROVIDERS and not payment_seconds(current)):
+            raise ApiError(409, 40901, "支付结果待核实，请刷新订单或联系客服，请勿重复付款")
+        coupon.retain(db, order)
+        db.commit()
+        return current
+    if order.payment_status != "pending" or order.status != "pending":
+        raise ApiError(409, 40901, "订单当前状态不可支付")
+    coupon.retain(db, order)
+    real = provider in REAL_PROVIDERS
     payment = CommercePayment(
         order_id=order.id,
         provider=provider,
-        provider_trade_no=trade_no,
+        provider_trade_no=order.order_no if real else "SBX" + secrets.token_hex(12).upper(),
         amount_cents=order.amount_cents,
         currency=order.currency,
         status="pending",
-        payment_url=payment_url,
-        request_payload=mode_payload,
+        payment_url="" if real else f"/orders/{order.order_no}?sandbox=1",
+        request_payload={
+            "mode": "online" if real else "sandbox",
+            "order_no": order.order_no,
+            "provider": provider,
+        },
     )
     order.payment_status = "processing"
     db.add(payment)
+    # 渠道超时也可能已受理。先保存商户单号，后续只核对这一笔。
+    db.commit()
+    if not real:
+        return payment
+    try:
+        adapter = payment_adapters.adapter_for(settings, provider)
+        title = (order.product_snapshot or {}).get("title", "研时会员")
+        intent = (
+            adapter.create_native(order_no, order.amount_cents, title)
+            if provider == "wechat"
+            else adapter.create_page(order_no, order.amount_cents, title)
+        )
+    except payment_adapters.PaymentError as exc:
+        raise ApiError(503, 50302, "支付请求结果待核实，请刷新订单或联系客服") from exc
+    _write(db)
+    order = _get_order(db, order_no, lock=True)
+    if order.payment_status != "processing" or intent.trade_no != order_no:
+        raise ApiError(409, 40901, "支付状态已变化，请刷新原订单")
+    payment.payment_url = intent.payment_url
     db.commit()
     return payment
+
+
+def payment_seconds(payment):
+    return max(0, int((payment.created_at + timedelta(minutes=15) - utcnow()).total_seconds()))
 
 
 def _grant_token(db, user_id, order, snapshot):
@@ -514,7 +550,7 @@ def _fulfill(db, order):
             memo="订单实收",
         )
     )
-    coupon.consume(db, order.order_no)
+    coupon.consume(db, order)
     order.fulfillment_status = "done"
     order.fulfilled_at = utcnow()
     order.status = "fulfilled"
@@ -584,6 +620,18 @@ def mark_paid(
         if existing_event is not None:
             _fulfill(db, order)
             return order
+    if order.payment_status != "paid":
+        if (
+            provider == "sandbox"
+            and order.payment_status == "processing"
+            and db.scalar(
+                select(CommercePayment.id).where(
+                    CommercePayment.order_id == order.id, CommercePayment.provider != provider
+                )
+            )
+        ):
+            raise ApiError(409, 40901, "原渠道正在核实，请勿重复支付")
+        coupon.retain(db, order)
     if payment is None:
         # 微信 Native 下单时本地流水号是商户订单号，回调才带回微信支付单号；
         # 复用同一订单的待支付流水，避免同一笔支付出现两条记录。
@@ -636,6 +684,7 @@ def mark_paid(
 
 
 def pay_sandbox(db, settings, user, order_no):
+    _write(db)
     mode = payment_mode(db, settings)
     if settings.environment == "production" or mode != "sandbox":
         raise ApiError(403, 40301, "沙箱支付未开放")

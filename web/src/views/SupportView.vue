@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ChevronRight, LifeBuoy, Send, Star } from 'lucide-vue-next'
-import { supportApi } from '../api'
+import { commerceApi, supportApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
 import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
 import OperationContacts from '../components/OperationContacts.vue'
@@ -47,6 +47,25 @@ async function load() {
     if (ticketNo.value) {
       ticket.value = await supportApi.get(ticketNo.value)
     } else {
+      ticket.value = null
+      const state = window.history.state
+      const no = state?.supportOrder
+      if (typeof no === 'string' && /^(YS|MO)[0-9A-F]{16}$/.test(no)) {
+        window.history.replaceState({ ...state, supportOrder: null }, '')
+        try {
+          const manual = no.startsWith('MO')
+          const source = manual ? await commerceApi.manualOrder(no) : await commerceApi.order(no)
+          if (source.order_no === no) {
+            form.value = {
+              category: 'payment',
+              subject: (manual ? '人工订单' : '在线订单') + '咨询 · ' + no,
+              description: '',
+            }
+          }
+        } catch {
+          toast('未能读取订单，请核对当前账号')
+        }
+      }
       tickets.value = await supportApi.list()
     }
   } catch (e) {
@@ -57,6 +76,7 @@ async function load() {
 }
 
 async function submit() {
+  if (busy.value) return
   if (!form.value.subject.trim() || form.value.description.trim().length < 4) {
     toast('请填写标题和至少 4 个字的描述')
     return
@@ -67,6 +87,8 @@ async function submit() {
       ...form.value,
       attachment_keys: attachmentKeys.value,
     })
+    form.value = { category: 'other', subject: '', description: '' }
+    attachmentKeys.value = []
     toast(`工单已提交：${created.ticket_no}`)
     router.push(`/support/${created.ticket_no}`)
   } catch (e) {
@@ -519,6 +541,66 @@ button:disabled {
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .message{border:1px solid var(--line);border-radius:12px;padding:13px;}.ub-r2 :is(.message-body,.desc){line-height:1.8;overflow-wrap:anywhere;}.ub-r2 .message-head{gap:8px;flex-wrap:wrap;}.ub-r2 .ticket-row{cursor:pointer;border-radius:10px;transition:background .2s;}.ub-r2 .ticket-right{flex-shrink:0;}.ub-r2 :is(.reply,.rating-form){border-radius:12px;}.ub-r2 .primary{min-height:42px;}.ub-r2 .message-attachments{gap:8px;flex-wrap:wrap;}@media(hover:hover){.ub-r2 .ticket-row:hover{background:#3478eb0d;}}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .message {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px;
+}
+.ub-r2 :is(.message-body, .desc) {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.ub-r2 .message-head {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-r2 .ticket-row {
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.2s;
+}
+.ub-r2 .ticket-right {
+  flex-shrink: 0;
+}
+.ub-r2 :is(.reply, .rating-form) {
+  border-radius: 12px;
+}
+.ub-r2 .primary {
+  min-height: 42px;
+}
+.ub-r2 .message-attachments {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (hover: hover) {
+  .ub-r2 .ticket-row:hover {
+    background: #3478eb0d;
+  }
+}
 </style>

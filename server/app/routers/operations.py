@@ -56,6 +56,7 @@ def create_manual_order(
         body.confirmation,
     )
     audit(db, request, "commerce.manual.create", user.id, detail=row.order_no)
+    db.commit()
     return ok(operations.manual_order_payload(row, db, proof_urls=_proof_urls(db, row.proof_keys)))
 
 
@@ -82,6 +83,7 @@ def mark_contacted(
 ):
     row = operations.mark_contacted(db, user, order_no)
     audit(db, request, "commerce.manual.contacted", user.id, detail=order_no)
+    db.commit()
     return ok(operations.manual_order_payload(row, db))
 
 
@@ -95,6 +97,7 @@ def submit_proof(
 ):
     row = operations.submit_proof(db, user, order_no, body.proof_keys, body.note)
     audit(db, request, "commerce.manual.proof", user.id, detail=order_no)
+    db.commit()
     return ok(operations.manual_order_payload(row, db, proof_urls=_proof_urls(db, row.proof_keys)))
 
 
@@ -107,6 +110,7 @@ def cancel_manual_order(
 ):
     row = operations.cancel_manual_order(db, user, order_no)
     audit(db, request, "commerce.manual.cancel", user.id, detail=order_no)
+    db.commit()
     return ok(operations.manual_order_payload(row, db))
 
 
@@ -125,6 +129,7 @@ def admin_create_contact(
 ):
     row = operations.create_contact(db, body, admin.id)
     audit(db, request, "admin.operation.contact.create", admin.id, detail=str(row.id))
+    db.commit()
     return ok(operations.contact_payload(row))
 
 
@@ -142,6 +147,7 @@ def admin_update_contact(
     # update_contact expects fields; pass the validated patch object directly.
     row = operations.update_contact(db, contact_id, body)
     audit(db, request, "admin.operation.contact.update", admin.id, detail=str(contact_id))
+    db.commit()
     return ok(operations.contact_payload(row))
 
 
@@ -151,6 +157,7 @@ def admin_disable_contact(
 ):
     row = operations.set_contact_active(db, contact_id, False)
     audit(db, request, "admin.operation.contact.disable", admin.id, detail=str(contact_id))
+    db.commit()
     return ok(operations.contact_payload(row))
 
 
@@ -190,6 +197,7 @@ def admin_manual_transition(
         admin.id,
         detail=order_no,
     )
+    db.commit()
     return ok(
         operations.manual_order_payload(
             row, db, include_admin=True, proof_urls=_proof_urls(db, row.proof_keys)
@@ -209,4 +217,5 @@ def admin_manual_gift(
         raise ApiError(404, 40401, "用户不存在")
     row = operations.admin_gift(db, admin, user, body.sku, body.note)
     audit(db, request, "admin.commerce.manual.gift", admin.id, detail=row.order_no)
+    db.commit()
     return ok(operations.manual_order_payload(row, db, include_admin=True))

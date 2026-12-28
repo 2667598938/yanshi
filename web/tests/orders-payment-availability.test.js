@@ -54,3 +54,32 @@ it('渠道配置读取失败仍可查看订单，重试确认后开放沙箱入�
   expect(wrapper.get('.pay-card .primary').text()).toBe('沙箱模拟支付')
   wrapper.unmount()
 })
+
+it.each([
+  ['wechat', false],
+  ['alipay', true],
+])('原支付结果不明或已换渠道时只允许刷新 (%s)', async (provider, resume) => {
+  commerceApi.products.mockResolvedValue({ payment_mode: 'wechat', purchasable: true })
+  commerceApi.order.mockResolvedValue({
+    ...order,
+    payment_status: 'processing',
+    payments: [{ provider, status: 'pending', resume_available: resume }],
+  })
+  const wrapper = mount(OrdersView)
+  await flushPromises()
+  expect(wrapper.get('.pay-card').text()).toContain('刷新支付状态')
+  expect(wrapper.get('.pay-card').text()).toContain('切勿再次付款')
+  expect(wrapper.find('.pay-card .primary').exists()).toBe(false)
+  expect(wrapper.text()).toContain('联系订单客服')
+  wrapper.unmount()
+})
+it('已过期优惠不能继续支付', async () => {
+  commerceApi.products.mockResolvedValue({ payment_mode: 'sandbox', purchasable: true })
+  commerceApi.order.mockResolvedValue({ ...order, coupon_expired: true })
+  const wrapper = mount(OrdersView)
+  await flushPromises()
+  expect(wrapper.get('.pay-card').text()).toContain('优惠已失效')
+  expect(wrapper.get('.pay-card').text()).toContain('取消订单')
+  expect(wrapper.find('.pay-card .primary').exists()).toBe(false)
+  wrapper.unmount()
+})
