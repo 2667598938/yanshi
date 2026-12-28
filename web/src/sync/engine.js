@@ -64,19 +64,32 @@ function stripLocal(row, type) {
   return clean
 }
 
+function reflectConflict(id, value) {
+  const index = syncState.pendingConflicts.findIndex((entry) => entry.id === id)
+  if (!value) {
+    if (index >= 0) syncState.pendingConflicts.splice(index, 1)
+    heldIds.delete(id)
+    return
+  }
+  heldIds.add(id)
+  if (index >= 0) syncState.pendingConflicts.splice(index, 1, value)
+  else syncState.pendingConflicts.push(value)
+}
+
 async function upsertOutbox(recordId, type, expectedRevision, record) {
-  const { outbox, syncMeta } = Dexie.currentTransaction?.db ?? db
+  const scope = localAccountScope()
+  const tx = Dexie.currentTransaction
+  const { outbox, syncMeta } = tx?.db ?? scope.db
   const clean = record ? plain(record) : null
-  const held = syncState.pendingConflicts.find((item) => item.id === recordId)
+  const key = `conflict:${recordId}`
+  const held = (await syncMeta.get(key))?.value
   if (held) {
-    await syncMeta.put({
-      key: `conflict:${recordId}`,
-      value: { ...plain(held), localRecord: clean },
-    })
+    const updated = { ...held, localRecord: clean }
+    await syncMeta.put({ key, value: updated })
     const update = () => {
-      held.localRecord = clean
+      if (scope.isCurrent()) reflectConflict(recordId, updated)
     }
-    if (Dexie.currentTransaction) Dexie.currentTransaction.on('complete', update)
+    if (tx) tx.on('complete', update)
     else update()
     return
   }
@@ -116,7 +129,7 @@ export async function enqueueDelete(table, id) {
     const batch = await db.syncMeta.get('pendingLearningCommand')
     const inFlight = batch?.value?.items.some((item) => item.recordId === id)
     await db[table].delete(id)
-    if (expectedRevision === 0 && !inFlight && !heldIds.has(id)) {
+    if (expectedRevision === 0 && !inFlight && !(await db.syncMeta.get(`conflict:${id}`))) {
       if (existing) await db.outbox.delete(existing.id)
     } else {
       await upsertOutbox(id, type, expectedRevision, null)
@@ -159,29 +172,33 @@ async function applyRevision(id, revision, record, type) {
 }
 
 // 把一条 40902 冲突移出 outbox、挂起等待用户裁决；其余记录下一轮继续推送
-async function holdConflict(conflict, items) {
+async function holdConflict(conflict) {
   const { id, revision: serverRevision, record: serverRecord } = conflict
-  if (heldIds.has(id)) return
-  const local =
-    (await db.outbox.where('recordId').equals(id).first()) || items.find((x) => x.recordId === id)
-  if (!local) return
-  heldIds.add(id)
-  const entry = {
-    id,
-    type: local.type,
-    invalidSession: !!conflict.invalid_session,
-    message: conflict.message || '',
-    label: TYPE_LABEL[local.type] || '学习记录',
-    localRecord: local.record, // 本地待发内容；null 表示本地删除（墓碑）
-    expectedRevision: local.expectedRevision,
-    serverRevision, // 服务端当前版本
-    serverRecord, // 服务端当前内容；null 表示云端已删除
-  }
-  await db.transaction('rw', db.outbox, db.syncMeta, async () => {
-    if (local.id) await db.outbox.delete(local.id)
-    await db.syncMeta.put({ key: `conflict:${id}`, value: plain(entry) })
+  const scope = localAccountScope()
+  const { outbox, syncMeta } = scope.db
+  const key = `conflict:${id}`
+  const entry = await scope.db.transaction('rw', outbox, syncMeta, async () => {
+    scope.assertCurrent()
+    // 跨窗口的待发内容可能在请求期间改变，读取、移出队列与保存冲突一起提交。
+    const local = await outbox.where('recordId').equals(id).first()
+    if (!local) return (await syncMeta.get(key))?.value
+    const value = {
+      id,
+      type: local.type,
+      invalidSession: !!conflict.invalid_session,
+      message: conflict.message || '',
+      label: TYPE_LABEL[local.type] || '学习记录',
+      localRecord: local.record,
+      expectedRevision: local.expectedRevision,
+      serverRevision,
+      serverRecord,
+    }
+    await outbox.delete(local.id)
+    await syncMeta.put({ key, value: plain(value) })
+    return value
   })
-  syncState.pendingConflicts.push(entry)
+  scope.assertCurrent()
+  reflectConflict(id, entry)
 }
 
 // 用户裁决单条冲突：
@@ -192,37 +209,34 @@ export async function resolveConflict(id, choice) {
   const idx = syncState.pendingConflicts.findIndex((c) => c.id === id)
   if (idx < 0) return
   const c = plain(syncState.pendingConflicts[idx])
-  heldIds.delete(id)
-  syncState.pendingConflicts.splice(idx, 1)
-  try {
-    await db.transaction(
-      'rw',
-      ...SYNCABLE_TABLES.map((table) => db[table]),
-      db.outbox,
-      db.syncMeta,
-      async () => {
-        if (choice === 'local') {
-          await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
-          if (c.localRecord) {
-            await upsertOutbox(c.id, c.type, c.serverRevision, c.localRecord)
-          } else {
-            // 本地删除：以服务端最新 revision 重新入队删除墓碑
-            await upsertOutbox(c.id, c.type, c.serverRevision, null)
-          }
-        } else {
-          await applyServerRecord(c.id, c.serverRevision, c.serverRecord)
-          const old = await db.outbox.where('recordId').equals(id).first()
-          if (old) await db.outbox.delete(old.id)
-        }
-        await db.syncMeta.delete(`conflict:${id}`)
-        await db.syncMeta.delete('pullCursor')
-      },
-    )
-  } catch (error) {
-    heldIds.add(id)
-    syncState.pendingConflicts.push(c)
-    throw error
-  }
+  const scope = localAccountScope()
+  const { outbox, syncMeta } = scope.db
+  const key = `conflict:${id}`
+  const updated = await scope.db.transaction(
+    'rw',
+    ...SYNCABLE_TABLES.map((table) => scope.db[table]),
+    outbox,
+    syncMeta,
+    async () => {
+      scope.assertCurrent()
+      const saved = (await syncMeta.get(key))?.value
+      // 另一窗口已处理或编辑了冲突，不能把旧弹窗中的选择应用到新版本。
+      if (!saved || JSON.stringify(saved) !== JSON.stringify(c)) return saved
+      await syncMeta.delete(key)
+      if (choice === 'local') {
+        await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
+        await upsertOutbox(c.id, c.type, c.serverRevision, c.localRecord)
+      } else {
+        await applyServerRecord(c.id, c.serverRevision, c.serverRecord)
+        await outbox.where('recordId').equals(id).delete()
+      }
+      await syncMeta.delete('pullCursor')
+      scope.assertCurrent()
+    },
+  )
+  scope.assertCurrent()
+  reflectConflict(id, updated)
+  if (updated) return 'changed'
   await reloadStores()
   scheduleSync()
 }
@@ -313,23 +327,20 @@ async function pushOutbox() {
     if (e.code === 40902) {
       // 服务端在首个冲突处整批回滚、只回该条冲突；挂起它交用户裁决，其余下一轮再推
       const conflict = e?.data?.conflicts?.[0]
-      if (conflict) await holdConflict(conflict, batch.items)
+      if (conflict) await holdConflict(conflict)
       else console.warn('同步冲突缺少明细，稍后重试')
       await db.syncMeta.delete('pendingLearningCommand')
     } else if (e.code === 42201 && e.data?.record_id) {
       const id = e.data.record_id
       const cloud = await syncApi.records()
       const current = (cloud.records || []).find((row) => row.id === id)
-      await holdConflict(
-        {
-          id,
-          revision: current?.revision || 0,
-          record: current?.record || null,
-          invalid_session: true,
-          message: e.message,
-        },
-        batch.items,
-      )
+      await holdConflict({
+        id,
+        revision: current?.revision || 0,
+        record: current?.record || null,
+        invalid_session: true,
+        message: e.message,
+      })
       const local = await db.sessions.get(id)
       if (local)
         await db.sessions.put({
@@ -397,45 +408,57 @@ async function reconcileLegacyMistakes() {
 
 async function pullAll() {
   const scope = localAccountScope()
-  const cursor = (await db.syncMeta.get('pullCursor'))?.value
+  const localDb = scope.db
+  const { outbox, syncMeta } = localDb
+  const cursor = (await syncMeta.get('pullCursor'))?.value
   const data = await syncApi.records(cursor === undefined ? undefined : { since: cursor })
   scope.assertCurrent()
-  const records = data.records || []
   let changed = false
-  for (const { id, record, revision } of records) {
-    if (!record) continue
-    if (heldIds.has(id)) continue // 冲突待裁决，裁决前不覆盖本地改动
-    const table = TABLE_BY_TYPE[record.type]
-    if (!table) continue
-    const pending = await db.outbox.where('recordId').equals(id).first()
-    if (pending) continue // 本地有未推送改动，先不覆盖
-    const local = await db[table].get(id)
-    if (!local || (local._rev || 0) < revision) {
-      const { type: _t, ...rest } = record
-      rest._rev = revision
-      await db[table].put(rest)
-      changed = true
-    } else if (table === 'mistakes' && local._rev === revision) {
-      if (await repairMissedMistake(scope, { id, record, revision })) queued = true
-    }
-  }
-  // 软删（record 为 null）
-  for (const { id, record } of records) {
-    if (record) continue
-    if (heldIds.has(id)) continue // 冲突待裁决，裁决前不物理删除
-    for (const table of SYNCABLE_TABLES) {
-      const local = await db[table].get(id)
-      if (!local) continue
-      const pending = await db.outbox.where('recordId').equals(id).first()
-      if (pending) continue
-      await db[table].delete(id)
-      changed = true
-    }
-  }
-  if (cursor === undefined && !data.hasMore && Array.isArray(data.records))
-    await db.syncMeta.put({ key: LEGACY_MISTAKE_RECOVERY, value: 1 })
-  await db.syncMeta.put({ key: 'lastPullAt', value: Date.now() })
-  if (data.cursor !== undefined) await db.syncMeta.put({ key: 'pullCursor', value: data.cursor })
+  // 等待网络期间其他标签页可能已完成一次同步。读待发队列、合并和推进游标必须一起提交。
+  const applied = await localDb.transaction(
+    'rw',
+    ...SYNCABLE_TABLES.map((name) => localDb[name]),
+    outbox,
+    syncMeta,
+    async () => {
+      scope.assertCurrent()
+      if ((await syncMeta.get('pullCursor'))?.value !== cursor) return false
+      for (const entry of data.records || []) {
+        const { id, record, revision } = entry
+        if (heldIds.has(id) || (await syncMeta.get(`conflict:${id}`))) continue
+        if (await outbox.where('recordId').equals(id).first()) continue
+        if (!record) {
+          // 删除也有版本。旧响应不能删除本机刚获提交回执的更新版本。
+          for (const name of SYNCABLE_TABLES) {
+            const row = await localDb[name].get(id)
+            if (row && (row._rev || 0) < revision) {
+              await localDb[name].delete(id)
+              changed = true
+            }
+          }
+          continue
+        }
+        const name = TABLE_BY_TYPE[record.type]
+        if (!name) continue
+        const row = await localDb[name].get(id)
+        if (!row || (row._rev || 0) < revision) {
+          const { type: _t, ...value } = record
+          await localDb[name].put({ ...value, _rev: revision })
+          changed = true
+        } else if (name === 'mistakes' && row._rev === revision) {
+          if (await repairMissedMistake(scope, entry)) queued = true
+        }
+      }
+      if (cursor === undefined && !data.hasMore && Array.isArray(data.records))
+        await syncMeta.put({ key: LEGACY_MISTAKE_RECOVERY, value: 1 })
+      await syncMeta.put({ key: 'lastPullAt', value: Date.now() })
+      if (data.cursor !== undefined) await syncMeta.put({ key: 'pullCursor', value: data.cursor })
+      scope.assertCurrent()
+      return true
+    },
+  )
+  // 另一窗口已推进游标或用户刚完成冲突裁决，重新加载其提交的本地视图。
+  if (!applied) return true
   if (data.hasMore) queued = true
   if (Number.isFinite(data.serverTime)) {
     syncState.serverOffsetMs = data.serverTime - Date.now()

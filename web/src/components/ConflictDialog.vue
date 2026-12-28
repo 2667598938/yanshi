@@ -2,28 +2,45 @@
 // 多设备同步冲突裁决：40902 时由 sync/engine 把冲突记录挂起到 syncState.pendingConflicts，
 // 本组件弹层让用户选择「保留本机（覆盖云端）」或「采用云端（丢弃本机改动）」，
 // 保证冲突可收敛、不再无限重试。
+import { ref } from 'vue'
 import { syncState, resolveConflict } from '../sync/engine'
 import { askConfirm } from '../composables/useConfirm'
 
+const busy = ref(false)
+const error = ref('')
+
 async function choose(entry, choice) {
+  if (busy.value) return
   if (
     entry.invalidSession &&
     !(await askConfirm('确认放弃这条本机无效修改？云端有效版本会保留，若云端没有则删除本机记录。'))
   )
     return
-  resolveConflict(entry.id, choice)
+  busy.value = true
+  error.value = ''
+  try {
+    const result = await resolveConflict(entry.id, choice)
+    if (result === 'changed') error.value = '其他页面更新了内容，请重新核对后选择。'
+  } catch {
+    error.value = '保存选择失败，两个版本已保留，请重试。'
+  } finally {
+    busy.value = false
+  }
 }
 </script>
 
 <template>
   <div v-if="syncState.pendingConflicts.length" class="cf-mask">
     <div
-      v-for="c in syncState.pendingConflicts"
+      v-for="c in syncState.pendingConflicts.slice(0, 1)"
       :key="c.id"
       class="cf-card"
       role="dialog"
       aria-modal="true"
     >
+      <small v-if="syncState.pendingConflicts.length > 1" class="pending-count"
+        >还有 {{ syncState.pendingConflicts.length }} 项需要确认</small
+      >
       <div class="cf-title">
         {{ c.invalidSession ? '计时校验未通过' : '同步冲突' }} · {{ c.label }}
       </div>
@@ -36,7 +53,23 @@ async function choose(entry, choice) {
           }}在另一台设备上被改动过，与本机待同步内容不一致。请选择保留哪一份。</template
         >
       </p>
-      <div class="cf-hint">
+      <div v-if="c.type === 'task'" class="versions">
+        <div v-for="(version, label) in { 本机: c.localRecord, 云端: c.serverRecord }" :key="label">
+          <b>{{ label }}</b>
+          <div v-if="version">
+            <strong>{{ version.title }}</strong>
+            <small
+              >{{ version.done ? '已完成' : '未完成' }} ·
+              {{ version.dueDate ? '截止 ' + version.dueDate : '无截止日' }} ·
+              {{ version.scheduledDay ? '排期 ' + version.scheduledDay : '待排' }}</small
+            >
+            <small v-if="version.estimatedMin">预计 {{ version.estimatedMin }} 分钟</small>
+            <small v-if="version.acceptCriteria">验收要求 · {{ version.acceptCriteria }}</small>
+          </div>
+          <span v-else>已删除</span>
+        </div>
+      </div>
+      <div v-else class="cf-hint">
         <span class="chip" :class="{ del: !c.localRecord }">
           本机：{{ c.localRecord ? '已修改' : '已删除' }}
         </span>
@@ -44,18 +77,6 @@ async function choose(entry, choice) {
           云端：{{ c.serverRecord ? '已修改' : '已删除' }}
         </span>
       </div>
-      <p
-        v-if="
-          c.type === 'task' &&
-          c.localRecord &&
-          c.serverRecord &&
-          (c.localRecord.scheduledDay || '') !== (c.serverRecord.scheduledDay || '')
-        "
-        class="cf-desc"
-      >
-        排期 · 本机 {{ c.localRecord.scheduledDay || '待排' }} · 云端
-        {{ c.serverRecord.scheduledDay || '待排' }}
-      </p>
       <p
         v-if="
           c.type === 'preferences' &&
@@ -77,14 +98,20 @@ async function choose(entry, choice) {
             : '未设置'
         }}
       </p>
+      <p v-if="error" class="cf-desc" role="alert">{{ error }}</p>
       <div class="cf-actions">
-        <button class="cf-btn cloud" @click="choose(c, 'cloud')">
+        <button class="cf-btn cloud" :disabled="busy" @click="choose(c, 'cloud')">
           {{ c.invalidSession ? '确认后放弃本机无效修改' : '用云端' }}
           <small>{{
             c.invalidSession ? '云端有效版本保留；云端无此项则删除本机记录' : '丢弃本机改动'
           }}</small>
         </button>
-        <button v-if="!c.invalidSession" class="cf-btn local" @click="choose(c, 'local')">
+        <button
+          v-if="!c.invalidSession"
+          class="cf-btn local"
+          :disabled="busy"
+          @click="choose(c, 'local')"
+        >
           保留本机
           <small>覆盖云端</small>
         </button>
@@ -110,6 +137,10 @@ async function choose(entry, choice) {
 .cf-card {
   width: 100%;
   max-width: 420px;
+  box-sizing: border-box;
+  max-height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
   background: var(--card);
   border-radius: var(--radius);
   box-shadow: 0 12px 36px rgba(22, 41, 77, 0.22);
@@ -126,6 +157,30 @@ async function choose(entry, choice) {
   font-size: 14px;
   color: var(--sub);
   line-height: 1.6;
+}
+.versions {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.versions > div {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--night);
+}
+.versions b {
+  color: var(--primary-deep);
+}
+.versions small,
+.pending-count {
+  display: block;
+  color: var(--sub);
+  margin-top: 3px;
 }
 .cf-hint {
   display: flex;

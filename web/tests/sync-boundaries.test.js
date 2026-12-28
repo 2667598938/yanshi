@@ -175,3 +175,138 @@ it('大量待处理社区草稿不会挡住后面的学习记录同步', async (
     true,
   )
 })
+
+it('另一页面已保存更新版本时，迟到的云端删除不能删除新任务或回退游标', async () => {
+  await db.syncMeta.bulkPut([
+    { key: 'bootstrapDone', value: 1 },
+    { key: 'pullCursor', value: 12 },
+  ])
+  await db.tasks.put({ id: 't', title: '原任务', _rev: 1 })
+  syncApi.records.mockImplementationOnce(async () => {
+    // 在旧窗口等待网络时，另一窗口已经同步删除后重新创建的任务。
+    await db.tasks.put({ id: 't', title: '新任务', _rev: 3 })
+    await db.syncMeta.put({ key: 'pullCursor', value: 16 })
+    return { records: [{ id: 't', record: null, revision: 2 }], cursor: 14 }
+  })
+  expect(await syncNow()).toBe(true)
+  expect(await db.tasks.get('t')).toMatchObject({ title: '新任务', _rev: 3 })
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(16)
+})
+
+it('本机刚收到的提交回执比删除记录新，仍可合并同页其他变化', async () => {
+  await db.syncMeta.bulkPut([
+    { key: 'bootstrapDone', value: 1 },
+    { key: 'pullCursor', value: 10 },
+  ])
+  await db.tasks.bulkPut([
+    { id: 'keep', title: '另一页面刚提交', _rev: 4 },
+    { id: 'remove', title: '旧任务', _rev: 1 },
+  ])
+  syncApi.records.mockResolvedValueOnce({
+    records: [
+      { id: 'keep', revision: 3, record: null },
+      { id: 'remove', revision: 2, record: null },
+      { id: 'other', revision: 1, record: { id: 'other', type: 'task', title: '云端新增' } },
+    ],
+    cursor: 13,
+  })
+  expect(await syncNow()).toBe(true)
+  expect(await db.tasks.get('keep')).toMatchObject({ _rev: 4 })
+  expect(await db.tasks.get('remove')).toBeUndefined()
+  expect(await db.tasks.get('other')).toMatchObject({ title: '云端新增', _rev: 1 })
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(13)
+})
+
+it('另一页面已挂起冲突时，即使内存中没有提示也不能覆盖待裁决内容', async () => {
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await db.tasks.put({ id: 't', title: '本机离线修改', _rev: 1 })
+  const cloud = { id: 't', type: 'task', title: '设备二的修改' }
+  syncApi.records.mockImplementationOnce(async () => {
+    await db.syncMeta.put({
+      key: 'conflict:t',
+      value: { id: 't', type: 'task', serverRecord: cloud, serverRevision: 2 },
+    })
+    return { records: [{ id: 't', record: cloud, revision: 2 }], cursor: 20 }
+  })
+  expect(await syncNow()).toBe(true)
+  expect((await db.tasks.get('t')).title).toBe('本机离线修改')
+  expect((await db.syncMeta.get('conflict:t')).value.serverRecord).toEqual(cloud)
+})
+
+it('同一页中途写入失败时，不留下半页学习数据或推进游标', async () => {
+  await db.syncMeta.bulkPut([
+    { key: 'bootstrapDone', value: 1 },
+    { key: 'pullCursor', value: 3 },
+  ])
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  syncApi.records.mockResolvedValueOnce({
+    records: [
+      { id: 't', revision: 2, record: { id: 't', type: 'task', title: '新标题' } },
+      { id: 'bad', revision: 2, record: { type: 'task', title: '缺少主键' } },
+    ],
+    cursor: 5,
+  })
+  expect(await syncNow()).toBe(false)
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(3)
+  expect(await db.tasks.get('t')).toBeUndefined()
+  warn.mockRestore()
+})
+
+it('其他窗口已采用云端版本，旧冲突弹窗不能重发过期的本机选择', async () => {
+  await writeRecord('tasks', { id: 't', title: '本机待确认' }, { create: true })
+  const cloud = { id: 't', type: 'task', title: '已选云端版' }
+  syncApi.commands.mockRejectedValueOnce({
+    code: 40902,
+    data: { conflicts: [{ id: 't', revision: 2, record: cloud }] },
+  })
+  await syncNow()
+  expect(syncState.pendingConflicts).toHaveLength(1)
+  await db.transaction('rw', db.tasks, db.syncMeta, async () => {
+    await db.tasks.put({ id: 't', title: cloud.title, _rev: 2 })
+    await db.syncMeta.delete('conflict:t')
+  })
+  await resolveConflict('t', 'local')
+  expect(await db.outbox.count()).toBe(0)
+  expect(await db.tasks.get('t')).toMatchObject({ title: cloud.title, _rev: 2 })
+  expect(syncState.pendingConflicts).toHaveLength(0)
+})
+
+it('另一窗口未加载冲突提示时，编辑仍更新待确认的本机版本', async () => {
+  await writeRecord('tasks', { id: 't', title: '本机' }, { create: true })
+  const cloud = { id: 't', type: 'task', title: '云端' }
+  syncApi.commands.mockRejectedValueOnce({
+    code: 40902,
+    data: { conflicts: [{ id: 't', revision: 2, record: cloud }] },
+  })
+  await syncNow()
+  resetSyncRuntime()
+  await patchRecord('tasks', 't', { title: '本机新标题' })
+  expect(await db.outbox.count()).toBe(0)
+  expect((await db.syncMeta.get('conflict:t')).value.localRecord.title).toBe('本机新标题')
+  expect(syncState.pendingConflicts[0].localRecord.title).toBe('本机新标题')
+  await resolveConflict('t', 'local')
+  expect(await db.outbox.toArray()).toMatchObject([
+    { expectedRevision: 2, record: { title: '本机新标题' } },
+  ])
+})
+
+it('选择用云端前若另一窗口又编辑了本机版本，必须先展示改动再确认', async () => {
+  await writeRecord('tasks', { id: 't', title: '本机旧版' }, { create: true })
+  const cloud = { id: 't', type: 'task', title: '云端' }
+  syncApi.commands.mockRejectedValueOnce({
+    code: 40902,
+    data: { conflicts: [{ id: 't', revision: 2, record: cloud }] },
+  })
+  await syncNow()
+  const fresh = { id: 't', title: '另一窗口新标题' }
+  await db.tasks.put(fresh)
+  const stored = await db.syncMeta.get('conflict:t')
+  stored.value.localRecord = { ...fresh, type: 'task' }
+  await db.syncMeta.put(stored)
+  expect(await resolveConflict('t', 'cloud')).toBe('changed')
+  expect(await db.tasks.get('t')).toEqual(fresh)
+  expect(syncState.pendingConflicts[0].localRecord.title).toBe(fresh.title)
+  await resolveConflict('t', 'cloud')
+  expect((await db.tasks.get('t')).title).toBe('云端')
+  expect(syncState.pendingConflicts).toHaveLength(0)
+})

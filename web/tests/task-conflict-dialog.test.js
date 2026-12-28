@@ -1,0 +1,89 @@
+// @vitest-environment happy-dom
+import { mount, flushPromises } from '@vue/test-utils'
+import { expect, it, vi } from 'vitest'
+import { syncState, resolveConflict } from '../src/sync/engine'
+import ConflictDialog from '../src/components/ConflictDialog.vue'
+
+vi.mock('../src/sync/engine', async () => {
+  const { reactive } = await import('vue')
+  return { syncState: reactive({ pendingConflicts: [] }), resolveConflict: vi.fn() }
+})
+
+it('对照本机和云端的任务内容，保存期间不重复提交，失败保留选择', async () => {
+  syncState.pendingConflicts = [
+    {
+      id: 'one',
+      type: 'task',
+      label: '任务',
+      localRecord: {
+        title: '积分练习',
+        estimatedMin: 30,
+        dueDate: '2026-12-30',
+        acceptCriteria: '写出推导',
+      },
+      serverRecord: { title: '线代复习', done: 1, scheduledDay: '2026-12-31' },
+    },
+    {
+      id: 'two',
+      type: 'task',
+      label: '任务',
+      localRecord: null,
+      serverRecord: { title: '英语真题' },
+    },
+  ]
+  const w = mount(ConflictDialog)
+  expect(w.findAll('[role=dialog]')).toHaveLength(1)
+  expect(w.text()).toContain('2 项需要确认')
+  for (const detail of [
+    '积分练习',
+    '30 分钟',
+    '截止 2026-12-30',
+    '写出推导',
+    '线代复习',
+    '已完成',
+    '排期 2026-12-31',
+  ])
+    expect(w.text()).toContain(detail)
+  expect(w.text()).not.toContain('英语真题')
+  let reject
+  resolveConflict.mockImplementationOnce(
+    () =>
+      new Promise((_, fail) => {
+        reject = fail
+      }),
+  )
+  await w.get('.cloud').trigger('click')
+  expect(w.get('.local').element.disabled).toBe(true)
+  expect(resolveConflict).toHaveBeenCalledWith('one', 'cloud')
+  reject(new Error('storage'))
+  await flushPromises()
+  expect(w.get('[role=alert]').text()).toContain('重试')
+  resolveConflict.mockResolvedValueOnce('changed')
+  await w.get('.local').trigger('click')
+  await flushPromises()
+  expect(w.get('[role=alert]').text()).toContain('重新核对')
+  expect(resolveConflict).toHaveBeenCalledWith('one', 'local')
+  w.unmount()
+})
+
+it('删除冲突仍可辨认另一份任务，计时无效的场景只允许原来的放弃操作', async () => {
+  syncState.pendingConflicts = [
+    {
+      id: 'two',
+      type: 'task',
+      label: '任务',
+      localRecord: null,
+      serverRecord: { title: '英语真题' },
+    },
+  ]
+  const w = mount(ConflictDialog)
+  expect(w.text()).toContain('已删除')
+  expect(w.text()).toContain('英语真题')
+  syncState.pendingConflicts = [
+    { id: 's', type: 'session', invalidSession: true, message: '计时记录缺少起止时间' },
+  ]
+  await flushPromises()
+  expect(w.find('.local').exists()).toBe(false)
+  expect(w.get('.cloud').text()).toContain('确认后放弃本机无效修改')
+  w.unmount()
+})
