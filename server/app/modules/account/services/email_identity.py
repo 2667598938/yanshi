@@ -30,7 +30,7 @@ def valid_confirmation(db, user, proof, *, lock=False):
         and proof.email_hash == digest(user.email)
         and proof.confirmed_at
         and proof.expires_at
-        and proof.confirmed_at < proof.expires_at
+        and timedelta(0) < proof.expires_at - proof.confirmed_at <= timedelta(seconds=CODE_TTL)
         # 旧版创建时刻晚于确认（先做密码哈希），但不能沿用上一个账号的确认。
         and proof.confirmed_at <= user.created_at <= proof.confirmed_at + timedelta(seconds=CODE_TTL)
         and (proof.legal_version or "").strip()
@@ -38,21 +38,22 @@ def valid_confirmation(db, user, proof, *, lock=False):
     ):
         return False
     # 原注册在同一事务留下协议审计。账号同号重建、协议记录矛盾或缺证均转人工。
-    # 确认时间在密码哈希及账号 INSERT 之前采集，不能用它作账号创建时间的下界。
+    # 从本人确认起查全部建号记录。若只查当前账号创建之后，同号重建会隐藏旧代审计。
     query = (
-        select(Audit.detail, Audit.created_at)
+        select(Audit.action, Audit.detail, Audit.created_at)
         .where(
-            Audit.action == "auth.register",
+            Audit.action.in_(("auth.register", "admin.create_member")),
             Audit.user_id == user.id,
-            Audit.created_at >= user.created_at,
+            Audit.created_at >= proof.confirmed_at,
         )
         .limit(2)
     )
     records = db.execute(query.with_for_update(read=True) if lock else query).all()
     return (
         len(records) == 1
+        and records[0].action == "auth.register"
         and records[0].detail == f"legal_version={proof.legal_version}"
-        and records[0].created_at >= proof.confirmed_at
+        and records[0].created_at >= user.created_at
     )
 
 

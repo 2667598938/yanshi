@@ -134,7 +134,7 @@ def test_owner_policy_rotation_cannot_revoke_live_ticket(client, monkeypatch):
     assert client.post(RESET, json=payload).is_success
 
 
-@pytest.mark.parametrize("field", ["legal_version", "intent_hash", "expires_at"])
+@pytest.mark.parametrize("field", ["legal_version", "intent_hash", "expires_at", "extended"])
 def test_incomplete_confirmation_cannot_authorize_recovery(client, monkeypatch, field):
     from datetime import timedelta
 
@@ -152,8 +152,11 @@ def test_incomplete_confirmation_cannot_authorize_recovery(client, monkeypatch, 
         )
         confirmed = proof.confirmed_at
     fault = {
-        field: {"legal_version": "  ", "intent_hash": "invalid", "expires_at": confirmed}[field]
-    }
+        "legal_version": {"legal_version": "  "},
+        "intent_hash": {"intent_hash": "invalid"},
+        "expires_at": {"expires_at": confirmed},
+        "extended": {"expires_at": confirmed + timedelta(seconds=301)},
+    }[field]
     with factory.begin() as db:
         db.query(RegistrationProof).filter_by(user_id=uid).update(original | fault)
     for scene in ("login", "reset"):
@@ -261,7 +264,17 @@ def test_login_code_only_usable_after_delivery_returns(client, monkeypatch):
     assert client.post(LOGIN, json=payload).status_code == 400
 
 
-@pytest.mark.parametrize("fault", ["new_account", "wrong_terms", "missing_audit", "prior_proof"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "new_account",
+        "reused_id",
+        "provisioned_again",
+        "wrong_terms",
+        "missing_audit",
+        "prior_proof",
+    ],
+)
 def test_registration_requires_original_account_and_audit(client, monkeypatch, fault):
     from datetime import timedelta
 
@@ -271,8 +284,18 @@ def test_registration_requires_original_account_and_audit(client, monkeypatch, f
     uid = body["user_id"]
     with client.app.state.session_factory.begin() as db:
         log = db.query(Audit).filter_by(user_id=uid, action="auth.register").one()
-        if fault == "new_account":
+        if fault in ("new_account", "reused_id", "provisioned_again"):
             db.get(User, uid).created_at = log.created_at + timedelta(seconds=1)
+            if fault != "new_account":
+                # 确认仍在五分钟内，后来的同协议审计不能替前一个账号证明邮箱归属。
+                db.add(
+                    Audit(
+                        user_id=uid,
+                        action="auth.register" if fault == "reused_id" else "admin.create_member",
+                        detail=log.detail if fault == "reused_id" else EMAIL,
+                        created_at=log.created_at + timedelta(seconds=2),
+                    )
+                )
         elif fault == "prior_proof":
             proof = db.query(RegistrationProof).filter_by(user_id=uid).one()
             proof.confirmed_at -= timedelta(days=365)
