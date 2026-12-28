@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Send, Trash2, MessageCircle } from 'lucide-vue-next'
 import { postApi } from '../api'
-import { queuePostEdit, queuePostDelete, cachedPosts } from '../sync/community'
+import { queuePostEdit, queuePostDelete, cachedPost, SYNCED_EVENT } from '../sync/community'
+import { localAccountScope } from '../db'
 import { scheduleSync } from '../sync/engine'
 import { fmtShort } from '../utils/time'
 import BlobImage from '../components/BlobImage.vue'
@@ -49,12 +50,12 @@ function fmtTime(v) {
 async function load() {
   try {
     const [p, cs] = await Promise.all([postApi.get(id.value), postApi.comments(id.value)])
-    const cached = (await cachedPosts()).find((x) => x.id === p.id)
-    post.value = cached?.pending ? { ...p, ...cached } : p
+    const cached = await cachedPost(p.id)
+    post.value = cached?.pending && !cached.deleted_at ? { ...p, ...cached } : p
     comments.value = cs
   } catch (e) {
-    const cached = !e.status ? (await cachedPosts()).find((p) => p.id === id.value) : null
-    if (cached) {
+    const cached = !e.status ? await cachedPost(id.value) : null
+    if (cached && !cached.deleted_at) {
       post.value = cached
       toast('离线中，显示本机帖子')
     } else {
@@ -126,7 +127,31 @@ async function removePost() {
   }
 }
 
-onMounted(load)
+async function refreshPendingPost() {
+  if (!post.value?.pending || editing.value) return
+  const scope = localAccountScope()
+  const current = post.value
+  const saved = await cachedPost(current.id)
+  if (
+    !saved ||
+    !scope.isCurrent() ||
+    current !== post.value ||
+    editing.value ||
+    current.id !== id.value
+  )
+    return
+  if (saved.deleted_at) {
+    router.replace('/posts')
+    return
+  }
+  post.value = saved
+}
+
+onMounted(() => {
+  window.addEventListener(SYNCED_EVENT, refreshPendingPost)
+  load()
+})
+onBeforeUnmount(() => window.removeEventListener(SYNCED_EVENT, refreshPendingPost))
 function startEditing() {
   editText.value = post.value.content
   editing.value = true

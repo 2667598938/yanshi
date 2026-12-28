@@ -348,13 +348,13 @@ export const routes = [
       {
         path: '/posts',
         name: 'posts',
-        component: () => import('../views/PostsView.vue'),
+        component: () => import('./postViews').then((views) => views.list),
         meta: { title: '动态', workspaceTab: 'posts' },
       },
       {
         path: '/posts/:id',
         name: 'post-detail',
-        component: () => import('../views/PostDetailView.vue'),
+        component: () => import('./postViews').then((views) => views.detail),
         meta: { title: '动态详情', workspaceTab: 'posts', hideTabbar: true },
       },
       {
