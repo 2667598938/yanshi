@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-GW-10",
-    "scope": "额度钱包供应商账单关联与核对",
+    "task_id": "AI-GW-11",
+    "scope": "AI-GW-10 扩展回归和取消/迟到响应头锁序整改",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/ai-wallet-statements-dec28",
+    "target_branch": "integration/ai-wallet-regression-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "0528c2eb631162bb5f2483c58657a2b2560604c5",
-    "current_action": "独立分支回归与候选回读",
-    "next_action": "按要求立即交接，接续扩展回归、独立审计与授权联调。"
+    "code_base_ref": "1a0db557f79f4d9123319dd027653060405f45b6",
+    "current_action": "双库回归、独立审查及草稿 PR 交付",
+    "next_action": "复核管理员默认价目与供应商成本配置缺口，然后执行授权模型联调"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4611,7 +4611,36 @@
         "web/src/views/admin-ai/WalletPanel.vue",
         "web/src/views/admin-ai/state.js",
         "web/tests/ai-admin-workflow.test.js"
-      ]
+      ],
+      "candidate_sha": "1a0db557f79f4d9123319dd027653060405f45b6",
+      "pr": 259,
+      "base_branch": "integration/ai-gateway-probe-audit-dec28"
+    },
+    {
+      "id": "AI-GW-11",
+      "scope": "AI-GW-10 扩展回归和取消/迟到响应头锁序整改",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-wallet-regression-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "1a0db557f79f4d9123319dd027653060405f45b6",
+      "owner": "codex-current",
+      "reviewer": "pr259_review (read-only)",
+      "depends_on": [
+        "AI-GW-10"
+      ],
+      "status": "review",
+      "audit_status": "code_candidate_reviewed",
+      "base_branch": "integration/ai-wallet-statements-dec28",
+      "write_paths": [
+        "server/app/services/ai_wallet.py",
+        "server/app/tests/test_ai_wallet_statement_regression.py",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/specification-baseline/evidence/20261228-ai-wallet-regression/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-wallet-regression/results.json",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "code_candidate_sha": "e089fd417baec5f3a473a96d6ce08d1e1b40c365"
     }
   ],
   "required_workflows_by_pr": {

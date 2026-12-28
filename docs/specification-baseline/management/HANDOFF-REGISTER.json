@@ -553,6 +553,27 @@
       "local_status": "SQLite 和 PostgreSQL 各 7 项、后台 23 项、双库升级回滚、构建、Ruff 通过。扩展回归未确认。",
       "audit_status": "pending",
       "next_action": "按要求立即交接，接续扩展回归、独立审计与授权联调。"
+    },
+    {
+      "id": "H-AI-GW-11",
+      "state": "candidate_independently_reviewed",
+      "task_id": "AI-GW-11",
+      "scope": "AI-GW-10 扩展回归与取消锁序整改",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-wallet-regression-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "1a0db557f79f4d9123319dd027653060405f45b6",
+      "code_candidate_sha": "e089fd417baec5f3a473a96d6ce08d1e1b40c365",
+      "authorization": "Owner current chat: continue per-batch draft PRs; no main merge or production deploy",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-wallet-regression/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-wallet-regression/results.json",
+        "docs/specification-baseline/evidence/20261228-ai-wallet-regression/INDEPENDENT-AUDIT.md"
+      ],
+      "evidence_sha256": "6a7359e332b4c407cae7b07112b4afc3cd01c4c56a56b24b6b681296039abfb9",
+      "local_status": "原298+skip1；修复后304+skip1，配额残留失败1在干净schema重跑1通过；SQLite13+skip1、PG35、锁序单跑1；Node5、Vitest832、Chromium1、构建及Ruff通过",
+      "audit_status": "code_candidate_reviewed_by_read_only_subagent",
+      "next_action": "补钱包配置诊断与供应商成本上限；本地验收后做授权模型联调"
     }
   ],
   "required_fields": [

@@ -1,6 +1,6 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
-当前从 `integration/ai-wallet-statements-dec28` 继续，父分支为 [#258](https://github.com/2667598938/yanshi/pull/258) 的 `0528c2eb631162bb5f2483c58657a2b2560604c5`。先检查 [AI-GW-10 验收及续跑命令](../../specification-baseline/evidence/20261228-ai-wallet-statements/README.md)。本次按要求提前交接，扩展回归尚未确认。
+当前接续 `integration/ai-wallet-regression-dec28`，代码父提交为 #259 的 `1a0db557f79f4d9123319dd027653060405f45b6`。先检查 [AI-GW-11 扩展回归与锁序整改](../../specification-baseline/evidence/20261228-ai-wallet-regression/README.md)和 [AI-GW-10 原始验收](../../specification-baseline/evidence/20261228-ai-wallet-statements/README.md)。
 
 ## 可直接交给下一位执行者
 
@@ -28,13 +28,13 @@
 | 供应商 | 已有成功证据 | 失败、未测或限制 |
 |---|---|---|
 | 天翼 | [#255](../../specification-baseline/evidence/20261228-ai-gateway-controls/README.md) 的 OpenAI 兼容短答、三消息长输入召回、SSE、固定工具参数和合成红图通过。[#256](../../specification-baseline/evidence/20261228-ai-gateway-failover/README.md) 在 SDK 接入后复测 Anthropic 256 上限文本和 SSE 通过 | Anthropic 默认 32 上限四次未通过，A4B 未复测高上限。SDK 接入后尚缺对应 OpenAI 兼容矩阵和 Anthropic 长上下文、工具及图片的真实证据。早期视频下载失败 |
-| 678 | [#254](../../specification-baseline/evidence/20261228-ai-provider-live/README.md) 目录 44 条，代表性检查 8/9 通过，涵盖文本、SSE、工具、视觉及 Anthropic 文本 | 一次未按要求回答。流式用量修复有离线重放。保守预留 45.948 元，实扣待账单，不得继续发起付费请求 |
+| 678 | [#254](../../specification-baseline/evidence/20261228-ai-provider-live/README.md) 目录 44 条，代表性检查 8/9 通过，涵盖文本、SSE、工具、视觉及 Anthropic 文本 | 一次未按要求回答。流式用量修复有离线重放。保守预留 45.948 元，实扣待账单，此前禁止新增付费测试；Owner 当前会话已明确允许 678 测试，后续结果另记，不将历史估算冒充实际扣款 |
 | 腾讯 TokenHub | 同一记录确认目录 174 条 | 免费权限未核实，当前授权范围未调用生成。禁止根据目录状态推断免费 |
 
 只在有授权的安全环境中通过独立进程环境变量或后台凭据管理使用天翼做必要联调。先确认模型和协议，限制输出及请求次数，使用合成输入，失败不自动重试。禁止把凭据放进代码、命令行参数、日志、报告、交接或 Git。真实账单只能来自供应商记录，未核实的保留待核。生产全链路、实扣和独立审计没有通过证据。不要以历史实测或本地 TLS 模拟代替当前版本真实验证。
 
 ## 接续顺序
 
-1. 先完成 AI-GW-10 扩展回归和前端全量回归。检查三类请求共用供应商请求 ID 时的匹配、取消、主备切换与旧库回滚。禁止账单反向修改用户额度。
+1. AI-GW-11 已补三类重复 ID、取消锁序、主备、带数据回滚及前端回归，详见证据。禁止账单反向修改用户额度；修复后全量与独立审计状态以证据和队列为准。
 2. 按上述矩阵补当前 SDK 的真实证据。没有安全注入或授权时保持未验证，继续可独立执行的本地测试。
 3. 复核默认价目、供应商成本上限和按费率估算的适用范围。优先复用已有策略。账单、真实套餐和生产门禁单独核实。不要为扩大覆盖率改变正式计费规则。

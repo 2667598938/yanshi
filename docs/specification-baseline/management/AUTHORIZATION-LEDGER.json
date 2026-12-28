@@ -97,6 +97,20 @@
         "产品候选需核定，真实技术依赖、凭据、资金和生产门禁继续有效",
         "实施者自测和独立审计分别登记"
       ]
+    },
+    {
+      "id": "AUTH-AI-PROVIDER-TEST-20261228",
+      "state": "approved",
+      "source": "Owner current Codex chat: 678 可以允许测试不做限制；模型联调在研发与本地验收后执行",
+      "scope": [
+        "678 使用现有额度进行必要模型联调，取代此前禁止新增付费测试的限制",
+        "天翼必要授权联调",
+        "腾讯先核实免费权限"
+      ],
+      "conditions": [
+        "不泄露密钥、不伪造结果；用量估算与真实账单分开记录",
+        "无 main 合并或生产部署授权"
+      ]
     }
   ],
   "future_research_push": "authorized by AUTH-OWNER-FULL-20261206 within project scope"
