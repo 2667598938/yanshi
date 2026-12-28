@@ -1,0 +1,385 @@
+{
+  "repository": "2667598938/yanshi",
+  "checked_utc": "2026-12-28 09:40–09:46 UTC",
+  "pulls": [
+    {
+      "pr": 255,
+      "draft": true,
+      "head": "integration/ai-gateway-controls-dec28",
+      "head_sha": "15208faf57cd75081374c2688f5dc44a19050f42",
+      "base": "integration/ai-live-provider-compat-dec28",
+      "base_sha": "f762c33a8197104588ac448e37f9eb3cd71533a4",
+      "git_parent": "f762c33a8197104588ac448e37f9eb3cd71533a4",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52232813838,
+          "run_number": 1935,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 256,
+      "draft": true,
+      "head": "integration/ai-gateway-failover-dec28",
+      "head_sha": "d822198403a4b2531c37f4083d250714b253c530",
+      "base": "integration/ai-gateway-controls-dec28",
+      "base_sha": "15208faf57cd75081374c2688f5dc44a19050f42",
+      "git_parent": "15208faf57cd75081374c2688f5dc44a19050f42",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52235524889,
+          "run_number": 1936,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 257,
+      "draft": true,
+      "head": "integration/ai-gateway-route-safety-dec28",
+      "head_sha": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
+      "base": "integration/ai-gateway-failover-dec28",
+      "base_sha": "d822198403a4b2531c37f4083d250714b253c530",
+      "git_parent": "d822198403a4b2531c37f4083d250714b253c530",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52238096052,
+          "run_number": 1937,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 258,
+      "draft": true,
+      "head": "integration/ai-gateway-probe-audit-dec28",
+      "head_sha": "0528c2eb631162bb5f2483c58657a2b2560604c5",
+      "base": "integration/ai-gateway-route-safety-dec28",
+      "base_sha": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
+      "git_parent": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52239183588,
+          "run_number": 1938,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 259,
+      "draft": true,
+      "head": "integration/ai-wallet-statements-dec28",
+      "head_sha": "1a0db557f79f4d9123319dd027653060405f45b6",
+      "base": "integration/ai-gateway-probe-audit-dec28",
+      "base_sha": "0528c2eb631162bb5f2483c58657a2b2560604c5",
+      "git_parent": "0528c2eb631162bb5f2483c58657a2b2560604c5",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52239581956,
+          "run_number": 1939,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 260,
+      "draft": true,
+      "head": "integration/ai-wallet-regression-dec28",
+      "head_sha": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+      "base": "integration/ai-wallet-statements-dec28",
+      "base_sha": "1a0db557f79f4d9123319dd027653060405f45b6",
+      "git_parent": "e089fd417baec5f3a473a96d6ce08d1e1b40c365",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52241224663,
+          "run_number": 1940,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 261,
+      "draft": true,
+      "head": "integration/ai-supplier-budgets-dec28",
+      "head_sha": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+      "base": "integration/ai-wallet-regression-dec28",
+      "base_sha": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+      "git_parent": "890bf597c513f060994502806230e9852e39b7b3",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52243270618,
+          "run_number": 1941,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 262,
+      "draft": true,
+      "head": "integration/ai-sdk-live-validation-dec28",
+      "head_sha": "c8853c9967f99ce832248a471361ae149b49a7e6",
+      "base": "integration/ai-supplier-budgets-dec28",
+      "base_sha": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+      "git_parent": "95f55527c7eec420574d37881ecf3f130210ca56",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52244976024,
+          "run_number": 1943,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 263,
+      "draft": true,
+      "head": "integration/ai-provider-failure-evidence-dec28",
+      "head_sha": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+      "base": "integration/ai-sdk-live-validation-dec28",
+      "base_sha": "c8853c9967f99ce832248a471361ae149b49a7e6",
+      "git_parent": "73bb76c1febd5fe4b5f3bb28e37b392b59ae4a2e",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52255090989,
+          "run_number": 1944,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 264,
+      "draft": true,
+      "head": "integration/ai-pillow-backport-dec28",
+      "head_sha": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+      "base": "integration/ai-provider-failure-evidence-dec28",
+      "base_sha": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+      "git_parent": "bbd66197856bb3bac26c64b0f50e24dc86cb2fa9",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52257613501,
+          "run_number": 1945,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 265,
+      "draft": true,
+      "head": "integration/ai-teleai-contract-dec28",
+      "head_sha": "69ed3dc58e1a5883a5f03d42ad9e2d457dc29b80",
+      "base": "integration/ai-pillow-backport-dec28",
+      "base_sha": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+      "git_parent": "979cef9b88bef2c7705d10c40df4d0321fe99b9c",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52258343170,
+          "run_number": 1946,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 266,
+      "draft": true,
+      "head": "integration/ai-model-billing-evidence-dec28",
+      "head_sha": "2618eca89a811abe096a4a821a78b44097211656",
+      "base": "integration/ai-teleai-contract-dec28",
+      "base_sha": "69ed3dc58e1a5883a5f03d42ad9e2d457dc29b80",
+      "git_parent": "e7e35ffef18400efe1dcbfe86b09780e86e50d4b",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52259941540,
+          "run_number": 1947,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "pr": 267,
+      "draft": true,
+      "head": "integration/ai-admin-test-security-dec28",
+      "head_sha": "3846e60bda9c5cdeec38caf156f8a9fa318bef42",
+      "base": "integration/ai-model-billing-evidence-dec28",
+      "base_sha": "2618eca89a811abe096a4a821a78b44097211656",
+      "git_parent": "21c8bae4278ccacc0567a6b07ea7f6251fb1fb09",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52260852926,
+          "run_number": 1948,
+          "conclusion": "success"
+        },
+        {
+          "event": "workflow_dispatch",
+          "name": "PostgreSQL migrations",
+          "id": 52260879201,
+          "run_number": 85,
+          "conclusion": "success"
+        },
+        {
+          "event": "workflow_dispatch",
+          "name": "CI",
+          "id": 52260871718,
+          "run_number": 724,
+          "conclusion": "cancelled"
+        }
+      ]
+    },
+    {
+      "pr": 268,
+      "draft": true,
+      "head": "integration/ai-ci-audit-evidence-dec28",
+      "head_sha": "e22d8f5fec0304ea18e7c79c86e4f8160b5fa8be",
+      "base": "integration/ai-admin-test-security-dec28",
+      "base_sha": "3846e60bda9c5cdeec38caf156f8a9fa318bef42",
+      "git_parent": "1545b3a3f9be1450ac4152c874797959b6691849",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        {
+          "event": "pull_request",
+          "name": "Codex task status",
+          "id": 52264340295,
+          "run_number": 1951,
+          "conclusion": "success"
+        },
+        {
+          "event": "workflow_dispatch",
+          "name": "CI",
+          "id": 52264363602,
+          "run_number": 725,
+          "conclusion": "failure"
+        }
+      ]
+    }
+  ],
+  "ci725": {
+    "id": 52264363602,
+    "head_sha": "e22d8f5fec0304ea18e7c79c86e4f8160b5fa8be",
+    "event": "workflow_dispatch",
+    "conclusion": "failure",
+    "jobs": [
+      {
+        "name": "后端依赖安全审计",
+        "id": 161625702087,
+        "conclusion": "failure",
+        "audit_steps": [
+          [
+            "扫描完整锁文件",
+            "failure"
+          ],
+          [
+            "Preserve dependency audit even when blocked",
+            "success"
+          ]
+        ]
+      },
+      {
+        "name": "Linux容器部署验收",
+        "id": 161625702369,
+        "conclusion": "success"
+      },
+      {
+        "name": "后端测试",
+        "id": 161625702409,
+        "conclusion": "success"
+      },
+      {
+        "name": "四人任务队列与审查规则",
+        "id": 161625702479,
+        "conclusion": "success"
+      },
+      {
+        "name": "前端构建",
+        "id": 161625702504,
+        "conclusion": "success",
+        "audit_steps": [
+          [
+            "前端依赖安全审计",
+            "success"
+          ]
+        ]
+      }
+    ],
+    "log_summaries": {
+      "backend": "771 passed, 3 skipped, 29 warnings in 1104.35s",
+      "frontend": "Node 5 passed, Vitest 834 passed, 1 skipped, npm audit 0, build success",
+      "queue": "28 tests",
+      "audit": "Found 1 known vulnerability in 1 package"
+    },
+    "artifact": {
+      "id": 18037596866,
+      "zip_sha256": "0a4435a0fdd6044fbf27513f21484b8aadd30473c0d41487804467d942de6f08",
+      "report_sha256": "3ea41c63afdec360cd8e1d1904fb4ced21d88227dd3bb93d1f7b5685e9d90e12",
+      "verified_download": true
+    }
+  },
+  "main": {
+    "head": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+    "protected": true,
+    "protection_detail_http": 403
+  },
+  "migrations85": {
+    "run_id": 52260879201,
+    "head_sha": "3846e60bda9c5cdeec38caf156f8a9fa318bef42",
+    "artifact": 18034498743,
+    "zip_sha256": "f533fb8e36f25b1f03b07e669af85602ee6bfa95b066e571a7907daf42e5a89a",
+    "verified_download": true,
+    "report": "postgres-room.xml",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

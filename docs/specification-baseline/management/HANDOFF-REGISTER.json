@@ -769,7 +769,42 @@
       "local_status": "CI 724 后端日志 771 通过、3 跳过，作业超时取消，三项其他作业通过，迁移 85 通过。已隔离严格扫描和测试时限。原告警保留。",
       "audit_status": "bounded_read_only_review_formal_audit_pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "检查最新交付头的五个 CI 作业、扫描报告和分支保护，保留供应商账单及正式独审阻塞。"
+      "next_action": "检查最新交付头的五个 CI 作业、扫描报告和分支保护，保留供应商账单及正式独审阻塞。",
+      "pr": 268,
+      "delivery_head_sha": "e22d8f5fec0304ea18e7c79c86e4f8160b5fa8be"
+    },
+    {
+      "id": "H-AI-GW-20",
+      "task_id": "AI-GW-20",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "免费请求派发前复核当日限额",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-free-dispatch-limits-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "e22d8f5fec0304ea18e7c79c86e4f8160b5fa8be",
+      "code_candidate_sha": "b545bdf2d03a0dbb88b2f1e8cd3344be792a1979",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "server/app/services/ai_free_budget.py",
+        "server/app/tests/test_ai_free_dispatch.py",
+        "docs/specification-baseline/evidence/20261228-ai-free-dispatch-limits/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-free-dispatch-limits/catalog.json",
+        "docs/specification-baseline/evidence/20261228-ai-free-dispatch-limits/pip-audit.json",
+        "docs/specification-baseline/evidence/20261228-ai-free-dispatch-limits/public.json",
+        "docs/specification-baseline/evidence/20261228-ai-free-dispatch-limits/remote.json",
+        "docs/specification-baseline/evidence/20261228-ai-free-dispatch-limits/test-results.txt",
+        "docs/specification-baseline/evidence/20261228-ai-free-dispatch-limits/verify-manifests.txt",
+        "docs/specification-baseline/evidence/20261228-ai-free-dispatch-limits/SHA256SUMS.txt",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "45dec2ba1d8640d2f98186694effd652de484b6543ad3b3ce2e30b7591fb717b",
+      "local_status": "原版 8 个策略收紧场景仍发送。修复后 SQLite 定向 9 项、相关回归 39 项通过，PostgreSQL 钱包及预算 141 项、独立额度并发 1 项通过。#268 严格扫描仅命中 Pillow，发布阻塞。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "检查配置锁等待期间跨 UTC 日与过期时刻的派发行为。保留 Pillow 告警和供应商异名、超限、图片支持及实际成本阻塞。"
     }
   ],
   "required_fields": [

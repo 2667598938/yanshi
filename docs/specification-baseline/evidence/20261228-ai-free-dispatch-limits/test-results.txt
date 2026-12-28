@@ -1,0 +1,46 @@
+[free-red] exit=1
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_free_dispatch.py:52: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_free_dispatch.py:52: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_free_dispatch.py:52: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_free_dispatch.py:52: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_free_dispatch.py:52: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_free_dispatch.py:52: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_free_dispatch.py:52: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_free_dispatch.py:52: AssertionError: assert ('done' == 'error'
+FAILED app/tests/test_ai_free_dispatch.py::test_worker_rechecks_free_limits_and_releases_only_unsent_run[requests]
+FAILED app/tests/test_ai_free_dispatch.py::test_worker_rechecks_free_limits_and_releases_only_unsent_run[tokens]
+FAILED app/tests/test_ai_free_dispatch.py::test_worker_rechecks_free_limits_and_releases_only_unsent_run[models]
+FAILED app/tests/test_ai_free_dispatch.py::test_worker_rechecks_free_limits_and_releases_only_unsent_run[ceiling]
+FAILED app/tests/test_ai_free_dispatch.py::test_worker_rechecks_free_limits_and_releases_only_unsent_run[platform]
+FAILED app/tests/test_ai_free_dispatch.py::test_worker_rechecks_free_limits_and_releases_only_unsent_run[currency]
+FAILED app/tests/test_ai_free_dispatch.py::test_worker_rechecks_free_limits_and_releases_only_unsent_run[providers]
+FAILED app/tests/test_ai_free_dispatch.py::test_worker_rechecks_free_limits_and_releases_only_unsent_run[removed]
+8 failed, 1 passed, 4 warnings in 31.82s
+
+[free-green] exit=0
+9 passed, 4 warnings in 28.27s
+
+[free-sqlite] exit=0
+39 passed, 80 deselected, 1 warning in 196.65s (0:03:16)
+
+[free-pg] exit=0
+141 passed, 8 warnings in 280.78s (0:04:40)
+
+[quota] exit=0
+INFO  [alembic.runtime.migration] Running upgrade 6b2f53ce84bd -> 051e0f7d3c86, Reconcile supplier charges for wallet runs independently of user credits.
+1 passed, 1 warning in 0.28s
+
+[pg-upgrade] exit=0
+INFO  [alembic.runtime.migration] Running upgrade 6b2f53ce84bd -> 051e0f7d3c86, Reconcile supplier charges for wallet runs independently of user credits.
+No new upgrade operations detected.
+
+[audit] exit=1
+Found 1 known vulnerability in 1 package

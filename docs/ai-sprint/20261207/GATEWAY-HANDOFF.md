@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-20 · 免费请求派发前复核当日限额
+
+从 [#268](https://github.com/2667598938/yanshi/pull/268) 的 `e22d8f5fec0304ea18e7c79c86e4f8160b5fa8be` 接续，分支 `integration/ai-free-dispatch-limits-dec28`，代码候选 `b545bdf2d03a0dbb88b2f1e8cd3344be792a1979`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-free-dispatch-limits/README.md)。原版 8 个策略收紧场景仍发送。修复后 SQLite 定向 9 项、相关回归 39 项通过，PostgreSQL 钱包及预算 141 项、独立额度并发 1 项通过。#268 严格扫描仅命中 Pillow，发布阻塞。
+
+检查配置锁等待期间跨 UTC 日与过期时刻的派发行为。保留 Pillow 告警和供应商异名、超限、图片支持及实际成本阻塞。 正式审查需绑定候选 SHA。未取得独审签字或发布放行，禁止重发历史失败、腾讯生成、变更收费、合并或部署。
+
 ## AI-GW-19 · 后端审计独立运行与超时证据
 
 从 [#267](https://github.com/2667598938/yanshi/pull/267) 的 `3846e60bda9c5cdeec38caf156f8a9fa318bef42` 接续，分支 `integration/ai-ci-audit-evidence-dec28`，代码 `1545b3a3f9be1450ac4152c874797959b6691849`。[证据与限制](../../specification-baseline/evidence/20261228-ai-ci-audit-evidence/README.md)。CI 724 后端日志 771 通过、3 跳过，作业超时取消，三项其他作业通过，迁移 85 通过。已隔离严格扫描和测试时限。原告警保留。
