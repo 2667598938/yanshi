@@ -1,4 +1,5 @@
 <script setup>
+import ProductCard from '../components/ProductCard.vue'
 import CampaignStrip from '../components/CampaignStrip.vue'
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
@@ -151,7 +152,7 @@ const benefits = [
 async function load() {
   try {
     try {
-      commerce.value = await commerceApi.products()
+      commerce.value = await commerceApi.products(Boolean(auth.user))
       unavailable.value = false
     } catch {
       commerce.value = { items: [] }
@@ -313,41 +314,13 @@ onMounted(load)
         <div class="section-title">会员与 AI 额度</div>
         <div class="card plan-card">
           <p v-if="!products.length && !loading" class="plan-note">暂无在售商品</p>
-          <div v-for="p in products" :key="p.sku" class="benefit-row">
-            <span class="benefit-ic"
-              ><Sparkles v-if="p.kind === 'token'" :size="18" /><Crown v-else :size="18"
-            /></span>
-            <div class="benefit-main">
-              <div class="benefit-title">
-                {{ p.title }} · ¥{{ p.price_cny }}
-                <em v-if="p.badge || p.featured" class="plan-badge">{{ p.badge || '推荐' }}</em>
-              </div>
-              <div class="benefit-sub">
-                {{ benefit(p) }}
-                <template v-if="p.original_price_cny"> · 原价 ¥{{ p.original_price_cny }}</template>
-                <template v-if="p.purchase_limit_per_user">
-                  · 每人限购 {{ p.purchase_limit_per_user }} 次</template
-                >
-                <template v-if="p.audience === 'new_user'"> · 仅限新用户</template>
-                <template v-if="p.audience === 'existing_user'"> · 仅限老用户</template>
-              </div>
-              <div
-                v-if="
-                  p.description && p.description !== '有效期 ' + p.days + ' 天，到期不自动续费。'
-                "
-                class="benefit-sub"
-              >
-                {{ p.description }}
-              </div>
-              <div v-if="p.perks?.length" class="plan-perks">
-                <span v-for="(perk, index) in p.perks" :key="index">{{ perk }}</span>
-              </div>
-            </div>
-            <button v-if="canBuy" class="buy-btn" :disabled="!!buying" @click="preview(p)">
+          <ProductCard v-for="p in products" :key="p.sku" :p="p">
+            <span v-if="p.limit_reached" class="plan-closed">已达限购</span>
+            <button v-else-if="canBuy" class="buy-btn" :disabled="!!buying" @click="preview(p)">
               {{ buying === p.sku ? '计算中…' : '看实付' }}
             </button>
             <span v-else class="plan-closed">暂未开放</span>
-          </div>
+          </ProductCard>
           <p v-if="unavailable" class="plan-note">
             商品暂时无法加载，当前套餐展示价仅供参考。可使用邀请码开通会员。
           </p>
@@ -571,28 +544,6 @@ onMounted(load)
 .buy-btn:disabled {
   opacity: 0.55;
   cursor: wait;
-}
-.plan-badge {
-  font-style: normal;
-  font-size: 11px;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  color: var(--accent, #7c3aed);
-  background: color-mix(in srgb, var(--accent, #7c3aed) 12%, transparent);
-}
-.plan-perks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 5px;
-}
-.plan-perks span {
-  font-size: 11px;
-  color: var(--muted, #6b7280);
-  border: 1px solid var(--line, #e5e7eb);
-  border-radius: 999px;
-  padding: 1px 6px;
 }
 .plan-closed {
   font-size: 12px;

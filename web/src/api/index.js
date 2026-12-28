@@ -192,7 +192,8 @@ export const operationApi = {
 }
 
 export const commerceApi = {
-  products: () => http.get('/commerce/products', { auth: false }),
+  products: (personal = false) =>
+    personal ? http.get('/commerce/my-products') : http.get('/commerce/products', { auth: false }),
   quote: (sku, couponCode = '') => http.post('/commerce/quotes', { sku, coupon_code: couponCode }),
   createManualOrder: (sku, idempotencyKey, note = '', couponCode = '', confirmation) =>
     http.post('/commerce/manual-orders', {
@@ -384,7 +385,8 @@ export const adminCommerceApi = {
   setConfig: (paymentMode) => http.put('/admin/commerce/config', { payment_mode: paymentMode }),
   products: () => http.get('/admin/commerce/products'),
   createProduct: (body) => http.post('/admin/commerce/products', body),
-  patchProduct: (sku, body) => http.patch(`/admin/commerce/products/${sku}`, body),
+  patchProduct: (sku, body) =>
+    http.patch(`/admin/commerce/products/${encodeURIComponent(sku)}`, body),
   orders: () => http.get('/admin/commerce/orders'),
   refunds: () => http.get('/admin/commerce/refunds'),
   reviewRefund: (refundNo, decision, note = '', units = null) =>

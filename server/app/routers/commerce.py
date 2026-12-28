@@ -5,6 +5,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
@@ -30,13 +31,22 @@ router = APIRouter(prefix="/api/v1", tags=["commerce"])
 
 @router.get("/commerce/products")
 def products(request: Request, db=Depends(get_db)):
+    return _catalog(request, db)
+
+
+@router.get("/commerce/my-products")
+def my_products(request: Request, user=Depends(get_current_user), db=Depends(get_db)):
+    return _catalog(request, db, user)
+
+
+def _catalog(request, db, user=None):
     mode = commerce.payment_mode(db, request.app.state.settings)
     return ok(
         {
             "payment_mode": mode,
             "purchasable": commerce.purchasable(db, request.app.state.settings),
             "manual_purchasable": commerce.manual_purchasable(db, request.app.state.settings),
-            "items": commerce.list_products(db),
+            "items": commerce.list_products(db, user=user),
         }
     )
 
@@ -236,7 +246,7 @@ def admin_create_product(
         raise ApiError(400, 40001, "Token 商品必须设置发放额度")
     exists = db.scalar(select(CommerceProduct).where(CommerceProduct.sku == body.sku))
     if exists is not None:
-        raise ApiError(409, 40901, "SKU 已存在")
+        raise ApiError(409, 40901, "这个商品编号已使用，请换一个")
     row = CommerceProduct(
         sku=body.sku,
         kind=body.kind,
@@ -259,7 +269,11 @@ def admin_create_product(
     )
     db.add(row)
     audit(db, request, "commerce.product.create", admin.id, detail=body.sku)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 40901, "商品创建冲突，请刷新列表后核对") from None
     db.refresh(row)
     return ok(commerce.product_payload(row))
 
@@ -272,9 +286,12 @@ def admin_patch_product(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.scalar(select(CommerceProduct).where(CommerceProduct.sku == sku))
+    commerce._write(db)
+    row = db.scalar(select(CommerceProduct).where(CommerceProduct.sku == sku).with_for_update())
     if row is None:
         raise ApiError(404, 40401, "商品不存在")
+    if body.expected_version is not None and body.expected_version != row.version:
+        raise ApiError(409, 40901, "商品刚被其他人修改，请重新查看后再保存")
     changed = False
     for field in (
         "title",
@@ -301,10 +318,19 @@ def admin_patch_product(
     if body.featured is not None and bool(row.featured) != body.featured:
         row.featured = 1 if body.featured else 0
         changed = True
+    if row.active and (row.days if row.kind == "membership" else row.token_units) <= 0:
+        raise ApiError(400, 40001, "请先填写有效的会员天数或额度再上架")
     if changed:
         row.version += 1
         row.updated_at = utcnow()
-    audit(db, request, "commerce.product.patch", admin.id, detail=sku)
+    fields = sorted(body.model_fields_set - {"expected_version"})
+    audit(
+        db,
+        request,
+        "commerce.product.patch",
+        admin.id,
+        detail=f"{sku} v{row.version} {','.join(fields)}",
+    )
     db.commit()
     return ok(commerce.product_payload(row))
 

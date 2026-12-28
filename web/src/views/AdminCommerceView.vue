@@ -1,8 +1,10 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, CircleDollarSign, PackagePlus, ReceiptText, RotateCcw } from 'lucide-vue-next'
+import { ArrowLeft, CircleDollarSign, ReceiptText, RotateCcw } from 'lucide-vue-next'
 import { adminCommerceApi } from '../api'
+import ProductShelf from '../components/ProductShelf.vue'
+import { askConfirm } from '../composables/useConfirm'
 import CommerceChecks from '../components/CommerceChecks.vue'
 import { useToast } from '../composables/useToast'
 
@@ -16,133 +18,76 @@ const refunds = ref([])
 const finance = ref(null)
 const mode = ref('manual')
 const saving = ref(false)
-const newProduct = ref({
-  sku: '',
-  kind: 'membership',
-  title: '',
-  priceYuan: '',
-  originalPriceYuan: '',
-  days: 30,
-  tokenUnits: '',
-  tokenValidDays: 365,
-  badge: '',
-  perksText: '',
-  featured: false,
-  limit: 0,
-  audience: 'all',
-})
-
-const modeLabel = computed(
-  () =>
-    ({
-      disabled: '免费运营（关闭购买）',
-      manual: '人工交易',
-      sandbox: '沙箱（仅本地/测试）',
-      wechat: '微信支付（适配器已接入，真实扣费关闭）',
-      alipay: '支付宝（适配器已接入，真实扣费关闭）',
-    })[mode.value] || mode.value,
-)
-
+const tab = ref('商品')
+const orderState = {
+  pending: '待支付',
+  paid: '已支付',
+  fulfilled: '已开通',
+  closed: '已关闭',
+  refunded: '已退款',
+  partially_refunded: '部分退款',
+}
+const grantState = { none: '未发放', pending: '待发放', done: '已发放', failed: '发放失败' }
+const refundState = {
+  requested: '待审核',
+  approved: '已通过',
+  processing: '退款中',
+  failed: '退款失败',
+  success: '已退款',
+  rejected: '已驳回',
+}
+const modeNames = {
+  disabled: '关闭购买',
+  manual: '人工收款',
+  sandbox: '模拟支付',
+  wechat: '微信支付',
+  alipay: '支付宝',
+}
+const modeLabel = computed(() => modeNames[config.value?.payment_mode] || '未设置')
+const failed = ref([])
 async function load() {
   loading.value = true
+  failed.value = []
+  const sections = [
+    ['收款设置', config, adminCommerceApi.config],
+    ['商品', products, adminCommerceApi.products],
+    ['订单与退款', orders, adminCommerceApi.orders],
+    ['订单与退款', refunds, adminCommerceApi.refunds],
+    ['对账', finance, adminCommerceApi.finance],
+  ]
   try {
-    const [cfg, prod, ord, ref, fin] = await Promise.all([
-      adminCommerceApi.config(),
-      adminCommerceApi.products(),
-      adminCommerceApi.orders(),
-      adminCommerceApi.refunds(),
-      adminCommerceApi.finance(),
-    ])
-    config.value = cfg
-    mode.value = cfg.payment_mode
-    products.value = prod
-    orders.value = ord
-    refunds.value = ref
-    finance.value = fin
-  } catch (e) {
-    toast(e.message)
+    await Promise.all(
+      sections.map(async ([area, target, read]) => {
+        try {
+          target.value = await read()
+        } catch {
+          if (!failed.value.includes(area)) failed.value.push(area)
+        }
+      }),
+    )
+    if (config.value) mode.value = config.value.payment_mode
   } finally {
     loading.value = false
   }
 }
 
 async function saveMode() {
+  if (saving.value || mode.value === config.value.payment_mode) return
+  if (
+    !(await askConfirm(
+      '将收款方式从「' +
+        modeLabel.value +
+        '」切换为「' +
+        modeNames[mode.value] +
+        '」？请先核对尚未完成的订单。',
+      { confirmLabel: '确认切换' },
+    ))
+  )
+    return
   saving.value = true
   try {
     await adminCommerceApi.setConfig(mode.value)
     toast('支付模式已保存')
-    await load()
-  } catch (e) {
-    toast(e.message)
-  } finally {
-    saving.value = false
-  }
-}
-
-async function toggle(product) {
-  try {
-    await adminCommerceApi.patchProduct(product.sku, { active: !product.active })
-    await load()
-  } catch (e) {
-    toast(e.message)
-  }
-}
-
-async function addProduct() {
-  const p = newProduct.value
-  const price = Math.round(Number(p.priceYuan) * 100)
-  const original = p.originalPriceYuan ? Math.round(Number(p.originalPriceYuan) * 100) : 0
-  const units = Number(p.tokenUnits)
-  const days = Number(p.days)
-  if (!p.sku.trim() || !p.title.trim() || !Number.isFinite(price) || price < 0) {
-    toast('请填写 SKU、名称和合法价格')
-    return
-  }
-  if (p.kind === 'token' && (!Number.isInteger(units) || units <= 0)) {
-    toast('Token 额度必须为正整数')
-    return
-  }
-  if (p.kind === 'membership' && (!Number.isInteger(days) || days <= 0)) {
-    toast('会员天数必须为正整数')
-    return
-  }
-  saving.value = true
-  try {
-    await adminCommerceApi.createProduct({
-      sku: p.sku.trim(),
-      kind: p.kind,
-      title: p.title.trim(),
-      description: '',
-      price_cents: price,
-      original_price_cents: original,
-      days: p.kind === 'membership' ? days : 0,
-      token_units: p.kind === 'token' ? units : 0,
-      token_valid_days: Number(p.tokenValidDays) || 365,
-      badge: p.badge.trim(),
-      perks: p.perksText
-        .split(/[\n,，]/)
-        .map((v) => v.trim())
-        .filter(Boolean),
-      featured: p.featured,
-      purchase_limit_per_user: Number(p.limit) || 0,
-      audience: p.audience,
-    })
-    newProduct.value = {
-      sku: '',
-      kind: 'membership',
-      title: '',
-      priceYuan: '',
-      originalPriceYuan: '',
-      days: 30,
-      tokenUnits: '',
-      tokenValidDays: 365,
-      badge: '',
-      perksText: '',
-      featured: false,
-      limit: 0,
-      audience: 'all',
-    }
-    toast('商品已创建')
     await load()
   } catch (e) {
     toast(e.message)
@@ -156,7 +101,7 @@ async function review(refund, decision) {
   if (reviewing.value) return
   if (
     decision === 'approve' &&
-    !window.confirm(
+    !(await askConfirm(
       '请核对订单 ' +
         refund.order_no +
         '，原路退回 ' +
@@ -165,7 +110,16 @@ async function review(refund, decision) {
         (refund.benefit_units ?? '原单剩余') +
         (refund.benefit_kind === 'token' ? ' Token' : ' 天会员') +
         '。确认符合退款约定并继续？',
-    )
+      { confirmLabel: '确认退款', danger: true },
+    ))
+  )
+    return
+  if (
+    decision === 'reject' &&
+    !(await askConfirm('驳回订单 ' + refund.order_no + ' 的退款申请？', {
+      confirmLabel: '确认驳回',
+      danger: true,
+    }))
   )
     return
   reviewing.value = true
@@ -215,181 +169,133 @@ onMounted(load)
   <div class="ub-studio">
     <div class="nav">
       <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">商业化与财务</div>
+      <div class="nav-title">商品与收款</div>
     </div>
 
     <div class="page">
-      <div v-if="loading" class="empty">读取商业化数据中…</div>
+      <div v-if="loading" class="empty">正在读取…</div>
       <template v-else>
-        <div class="card">
-          <div class="section-title"><CircleDollarSign :size="18" />支付模式</div>
-          <p class="hint">
-            默认人工交易：用户创建人工订单并联系官方客服，管理员确认实际收款后履约。
-            沙箱只在非生产环境可用；微信/支付宝需要真实商户凭证与适配器联调。
-          </p>
+        <nav class="areas" aria-label="商品与收款">
+          <button
+            v-for="name in ['商品', '订单与退款', '对账', '收款设置']"
+            :key="name"
+            :aria-pressed="tab === name"
+            @click="tab = name"
+          >
+            {{ name
+            }}<small v-if="name === '订单与退款' && refunds.some((r) => r.status === 'requested')">
+              · 待办</small
+            >
+          </button>
+        </nav>
+        <div v-if="failed.includes(tab)" class="card" role="alert">
+          <p>暂时无法读取{{ tab }}，其他栏目仍可使用。</p>
+          <button class="ghost" @click="load">重新读取</button>
+        </div>
+        <ProductShelf v-if="!failed.includes('商品')" v-show="tab === '商品'" v-model="products" />
+        <section v-if="!failed.includes('订单与退款')" v-show="tab === '订单与退款'">
           <div class="inline">
-            <router-link class="ghost small" to="/admin/contacts">运营联系方式</router-link>
             <router-link class="ghost small" to="/admin/manual-orders">人工订单审核</router-link>
           </div>
-          <div class="inline">
-            <select v-model="mode">
-              <option value="disabled">免费运营（关闭购买）</option>
-              <option value="manual">人工交易（默认）</option>
-              <option value="sandbox">沙箱（仅本地/测试）</option>
-              <option value="wechat">微信支付</option>
-              <option value="alipay">支付宝</option>
-            </select>
-            <button class="primary small" :disabled="saving" @click="saveMode">保存</button>
-          </div>
-          <p class="hint">
-            当前：{{ modeLabel }}。在线总开关
-            <b>{{ config.online_enabled ? '已开启' : '关闭中' }}</b>；微信凭证
-            {{ config.wechat_configured ? '已配置' : '未配置' }}，支付宝凭证
-            {{
-              config.alipay_configured ? '已配置' : '未配置'
-            }}。未配置凭证或总开关关闭时，用户端仍不可在线支付。
-          </p>
-        </div>
-
-        <div v-if="finance" class="metrics">
-          <div class="metric">
-            <span>订单</span><b>{{ finance.orders }}</b>
-          </div>
-          <div class="metric">
-            <span>已履约</span><b>{{ finance.fulfilled }}</b>
-          </div>
-          <div class="metric">
-            <span>实收</span><b>{{ fmt(finance.paid_cents) }}</b>
-          </div>
-          <div class="metric">
-            <span>退款</span><b>{{ fmt(finance.refunded_cents) }}</b>
-          </div>
-          <div class="metric wide">
-            <span>净额</span><b>{{ fmt(finance.net_cents) }}</b>
-          </div>
-        </div>
-        <p v-if="finance" class="hint">
-          {{ finance.note }} 在线订单 {{ finance.online_orders }} / 人工订单
-          {{ finance.manual_orders }}；在线实收 {{ fmt(finance.online_paid_cents) }}，人工实收
-          {{ fmt(finance.manual_paid_cents) }}。人工优惠或赠送不计入现金收入。
-        </p>
-
-        <CommerceChecks />
-        <div class="card">
-          <div class="section-title"><PackagePlus :size="18" />商品</div>
-          <div v-for="p in products" :key="p.sku" class="row">
-            <div>
-              <div class="title">{{ p.title }}</div>
-              <div class="sub">{{ p.sku }} · {{ p.kind }} · {{ fmt(p.price_cents) }}</div>
+          <div class="card">
+            <div class="section-title"><ReceiptText :size="18" />订单</div>
+            <div v-if="!orders.length" class="empty small">暂无订单</div>
+            <div v-for="o in orders" :key="o.order_no" class="row">
+              <div>
+                <div class="title">{{ o.product.title }} · {{ fmt(o.amount_cents) }}</div>
+                <div class="sub">
+                  {{ o.order_no }} · {{ orderState[o.status] || '待核实' }} ·
+                  {{ o.created_at?.slice(0, 10) }}
+                </div>
+              </div>
+              <span class="badge">{{ grantState[o.fulfillment_status] || '待核实' }}</span>
             </div>
-            <button class="ghost small" @click="toggle(p)">
-              {{ p.active ? '下架' : '上架' }}
+          </div>
+
+          <div class="card">
+            <div class="section-title"><RotateCcw :size="18" />退款</div>
+            <div v-if="!refunds.length" class="empty small">暂无退款申请</div>
+            <div v-for="r in refunds" :key="r.refund_no" class="row">
+              <div>
+                <div class="title">{{ fmt(r.amount_cents) }} · {{ r.reason }}</div>
+                <div class="sub">{{ r.refund_no }} · {{ refundState[r.status] || '待核实' }}</div>
+                <div class="sub">
+                  {{ r.order_no }} · 申请收回 {{ r.benefit_units ?? '待核' }}
+                  {{ r.benefit_kind === 'token' ? '点 AI 额度' : '会员天数' }}
+                </div>
+                <div v-if="r.held_units" class="sub">
+                  已冻结 {{ r.held_units }} Token，等待渠道确认
+                </div>
+              </div>
+              <div v-if="r.status === 'requested'" class="actions">
+                <button class="primary small" @click="review(r, 'approve')">通过</button>
+                <button class="ghost small" @click="review(r, 'reject')">驳回</button>
+              </div>
+              <div v-else-if="['processing', 'failed'].includes(r.status)" class="actions">
+                <button class="primary small" @click="syncRefund(r)">查询退款结果</button>
+                <button
+                  v-if="r.status === 'failed'"
+                  class="ghost small"
+                  @click="review(r, 'approve')"
+                >
+                  重试退款
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section v-if="!failed.includes('对账')" v-show="tab === '对账'">
+          <div v-if="finance" class="metrics">
+            <div class="metric">
+              <span>订单</span><b>{{ finance.orders }}</b>
+            </div>
+            <div class="metric">
+              <span>已发放</span><b>{{ finance.fulfilled }}</b>
+            </div>
+            <div class="metric">
+              <span>实收</span><b>{{ fmt(finance.paid_cents) }}</b>
+            </div>
+            <div class="metric">
+              <span>退款</span><b>{{ fmt(finance.refunded_cents) }}</b>
+            </div>
+            <div class="metric wide">
+              <span>净额</span><b>{{ fmt(finance.net_cents) }}</b>
+            </div>
+          </div>
+          <p v-if="finance" class="hint">
+            {{ finance.note }} 在线订单 {{ finance.online_orders }} / 人工订单
+            {{ finance.manual_orders }}；在线实收 {{ fmt(finance.online_paid_cents) }}，人工实收
+            {{ fmt(finance.manual_paid_cents) }}。人工优惠或赠送不计入现金收入。
+          </p>
+
+          <CommerceChecks />
+        </section>
+        <div v-if="config && !failed.includes('收款设置')" v-show="tab === '收款设置'" class="card">
+          <div class="section-title"><CircleDollarSign :size="18" />当前使用{{ modeLabel }}</div>
+          <p class="hint">人工收款需要客服核实到账后再开通。模拟支付只供测试，不会扣款。</p>
+          <div class="inline">
+            <router-link class="ghost small" to="/admin/contacts">设置客服联系方式</router-link>
+            <router-link class="ghost small" to="/admin/manual-orders">审核人工订单</router-link>
+          </div>
+          <div class="inline">
+            <select v-model="mode" aria-label="收款方式" :disabled="saving">
+              <option v-for="(name, key) in modeNames" :key="key" :value="key">{{ name }}</option>
+            </select>
+            <button
+              class="primary small"
+              :disabled="saving || config.payment_mode === mode"
+              @click="saveMode"
+            >
+              切换收款方式
             </button>
           </div>
-          <div class="divider" />
-          <div class="sub-title">新增会员 / Token 商品</div>
-          <div class="grid2">
-            <select v-model="newProduct.kind">
-              <option value="membership">会员套餐</option>
-              <option value="token">Token 商品</option>
-            </select>
-            <input v-model="newProduct.sku" placeholder="SKU，如 vip_annual" />
-            <input v-model="newProduct.title" placeholder="商品名称" />
-            <input v-model="newProduct.priceYuan" type="number" min="0" placeholder="售价（元）" />
-            <input
-              v-model="newProduct.originalPriceYuan"
-              type="number"
-              min="0"
-              placeholder="原价（元，可选）"
-            />
-            <input
-              v-if="newProduct.kind === 'membership'"
-              v-model="newProduct.days"
-              type="number"
-              min="1"
-              placeholder="会员天数"
-            />
-            <input
-              v-else
-              v-model="newProduct.tokenUnits"
-              type="number"
-              min="1"
-              placeholder="Token 额度"
-            />
-            <input
-              v-model="newProduct.tokenValidDays"
-              type="number"
-              min="1"
-              placeholder="Token 有效天数"
-            />
-            <input v-model="newProduct.badge" placeholder="推荐标签，如 最超值" />
-            <input
-              v-model="newProduct.limit"
-              type="number"
-              min="0"
-              placeholder="每人限购（0 不限）"
-            />
-            <select v-model="newProduct.audience">
-              <option value="all">全部用户</option>
-              <option value="new_user">新用户</option>
-              <option value="existing_user">老用户</option>
-            </select>
-          </div>
-          <input
-            v-model="newProduct.perksText"
-            class="perks-input"
-            placeholder="权益说明，用逗号或换行分隔"
-          />
-          <label class="check-line">
-            <input v-model="newProduct.featured" type="checkbox" />设为推荐套餐
-          </label>
-          <button class="primary small" :disabled="saving" @click="addProduct">创建商品</button>
-        </div>
-
-        <div class="card">
-          <div class="section-title"><ReceiptText :size="18" />订单</div>
-          <div v-if="!orders.length" class="empty small">暂无订单</div>
-          <div v-for="o in orders" :key="o.order_no" class="row">
-            <div>
-              <div class="title">{{ o.product.title }} · {{ fmt(o.amount_cents) }}</div>
-              <div class="sub">
-                {{ o.order_no }} · {{ o.status }} · {{ o.created_at?.slice(0, 10) }}
-              </div>
-            </div>
-            <span class="badge">{{ o.fulfillment_status }}</span>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="section-title"><RotateCcw :size="18" />退款</div>
-          <div v-if="!refunds.length" class="empty small">暂无退款申请</div>
-          <div v-for="r in refunds" :key="r.refund_no" class="row">
-            <div>
-              <div class="title">{{ fmt(r.amount_cents) }} · {{ r.reason }}</div>
-              <div class="sub">{{ r.refund_no }} · {{ r.status }}</div>
-              <div class="sub">
-                {{ r.order_no }} · 申请收回 {{ r.benefit_units ?? '待核' }}
-                {{ r.benefit_kind === 'token' ? 'Token' : '会员天数' }}
-              </div>
-              <div v-if="r.held_units" class="sub">
-                已冻结 {{ r.held_units }} Token，等待渠道确认
-              </div>
-            </div>
-            <div v-if="r.status === 'requested'" class="actions">
-              <button class="primary small" @click="review(r, 'approve')">通过</button>
-              <button class="ghost small" @click="review(r, 'reject')">驳回</button>
-            </div>
-            <div v-else-if="['processing', 'failed'].includes(r.status)" class="actions">
-              <button class="primary small" @click="syncRefund(r)">同步渠道结果</button>
-              <button
-                v-if="r.status === 'failed'"
-                class="ghost small"
-                @click="review(r, 'approve')"
-              >
-                重试退款
-              </button>
-            </div>
-          </div>
+          <p class="hint">
+            在线收款{{ config.online_enabled ? '已启用' : '未启用' }}。微信商户资料{{
+              config.wechat_configured ? '已配置' : '未配置'
+            }}，支付宝商户资料{{
+              config.alipay_configured ? '已配置' : '未配置'
+            }}。商户资料不全或在线收款未启用时，用户无法在线付款。
+          </p>
         </div>
       </template>
     </div>
@@ -397,6 +303,35 @@ onMounted(load)
 </template>
 
 <style scoped>
+.areas {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.areas button {
+  border: 0;
+  padding: 10px 12px;
+  min-height: 42px;
+  font-weight: 650;
+  color: var(--sub);
+  font-size: 14px;
+  background: transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.areas button[aria-pressed='true'] {
+  background: var(--primary);
+  color: white;
+}
+@media (max-width: 500px) {
+  .areas button {
+    font-size: 13px;
+    flex: 1 0 auto;
+    padding: 9px 6px;
+  }
+}
+
 .nav {
   display: flex;
   align-items: center;
@@ -572,6 +507,74 @@ button:disabled {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .metrics{gap:10px;}.ub-studio .metric{border-radius:12px;border:1px solid var(--line);font-variant-numeric:tabular-nums;}.ub-studio .row{gap:10px;padding-block:12px;}.ub-studio .title,.ub-studio .sub{overflow-wrap:anywhere;}.ub-studio .check-line{min-height:36px;}.ub-studio .perks-input{min-height:72px;}.ub-studio .inline{gap:8px;flex-wrap:wrap;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .metrics {
+  gap: 10px;
+}
+.ub-studio .metric {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio .row {
+  gap: 10px;
+  padding-block: 12px;
+}
+.ub-studio .title,
+.ub-studio .sub {
+  overflow-wrap: anywhere;
+}
+.ub-studio .check-line {
+  min-height: 36px;
+}
+.ub-studio .perks-input {
+  min-height: 72px;
+}
+.ub-studio .inline {
+  gap: 8px;
+  flex-wrap: wrap;
+}
 </style>

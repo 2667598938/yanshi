@@ -26,7 +26,7 @@ const links = [
   ['/admin/schools', '院校管理'],
   ['/admin/appearance', '网站装修'],
   ['/admin/contacts', '运营联系方式'],
-  ['/admin/commerce', '商业化与财务'],
+  ['/admin/commerce', '商品与收款'],
   ['/admin/manual-orders', '人工订单'],
   ['/admin/support', '客服工单'],
   ['/admin/help', '帮助中心管理'],

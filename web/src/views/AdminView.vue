@@ -429,7 +429,7 @@ function openReset(m) {
     <div class="admin-group-caption">快捷入口</div>
     <nav class="admin-subnav" aria-label="后台功能">
       <router-link class="btn btn-ghost btn-sm" to="/rooms">一起学与入房审批</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/commerce">商业化与财务</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/commerce">商品与收款</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/manual-orders">人工订单</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/contacts">运营联系方式</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/marketing">办活动</router-link

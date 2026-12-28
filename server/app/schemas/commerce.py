@@ -60,6 +60,7 @@ class ProductInput(Strict):
 
 
 class ProductPatchInput(Strict):
+    expected_version: int | None = Field(default=None, ge=1, strict=True)
     title: str | None = Field(default=None, min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     price_cents: int | None = Field(default=None, ge=0, le=100_000_000)

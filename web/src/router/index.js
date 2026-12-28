@@ -53,7 +53,7 @@ export const routes = [
     path: '/admin/commerce',
     name: 'admin-commerce',
     component: () => import('../views/AdminCommerceView.vue'),
-    meta: { title: '商业化与财务', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: { title: '商品与收款', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
     path: '/admin/marketing',

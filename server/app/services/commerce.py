@@ -136,11 +136,51 @@ def product_payload(row):
     }
 
 
-def list_products(db, *, include_inactive=False):
-    query = select(CommerceProduct).order_by(CommerceProduct.sort_order, CommerceProduct.id)
+def _eligible_audience(product, user):
+    if product.audience == "all":
+        return True
+    new = (utcnow() - user.created_at).days <= 7
+    return (product.audience == "new_user") == new
+
+
+def _purchase_counts(db, user, ids):
+    counts = {}
+    if ids:
+        for model in (CommerceManualOrder, CommerceOrder):
+            rows = db.execute(
+                select(model.product_id, func.count(model.id))
+                .where(
+                    model.user_id == user.id,
+                    model.product_id.in_(ids),
+                    model.status.notin_(["cancelled", "rejected", "closed"]),
+                )
+                .group_by(model.product_id)
+            )
+            for product_id, count in rows:
+                counts[product_id] = counts.get(product_id, 0) + count
+    return counts
+
+
+def list_products(db, *, include_inactive=False, user=None):
+    query = select(CommerceProduct).order_by(
+        CommerceProduct.featured.desc(), CommerceProduct.sort_order, CommerceProduct.id
+    )
     if not include_inactive:
         query = query.where(CommerceProduct.active == 1)
-    return [product_payload(row) for row in db.scalars(query).all()]
+    rows = db.scalars(query).all()
+    if user is None:
+        return [product_payload(row) for row in rows]
+    rows = [row for row in rows if _eligible_audience(row, user)]
+    counts = _purchase_counts(db, user, [row.id for row in rows if row.purchase_limit_per_user])
+    return [
+        dict(
+            product_payload(row),
+            limit_reached=bool(
+                row.purchase_limit_per_user and counts.get(row.id, 0) >= row.purchase_limit_per_user
+            ),
+        )
+        for row in rows
+    ]
 
 
 def order_payload(row, *, include_payments=False, db=None):
@@ -274,21 +314,10 @@ def manual_purchasable(db, settings):
 
 
 def _check_purchase(db, product, user):
-    if product.audience != "all":
-        new = (utcnow() - user.created_at).days <= 7
-        if (product.audience == "new_user") != new:
-            raise ApiError(403, 40301, "这个商品暂不对你的账号开放")
+    if not _eligible_audience(product, user):
+        raise ApiError(403, 40301, "这个商品暂不对你的账号开放")
     if product.purchase_limit_per_user:
-        count = sum(
-            db.scalar(
-                select(func.count(model.id)).where(
-                    model.user_id == user.id,
-                    model.product_id == product.id,
-                    model.status.notin_(["cancelled", "rejected", "closed"]),
-                )
-            )
-            for model in (CommerceManualOrder, CommerceOrder)
-        )
+        count = _purchase_counts(db, user, [product.id]).get(product.id, 0)
         if count >= product.purchase_limit_per_user:
             raise ApiError(409, 40901, "该商品已达到购买次数上限，请查看已有订单")
 
