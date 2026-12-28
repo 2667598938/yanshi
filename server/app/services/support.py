@@ -77,6 +77,9 @@ def _least_loaded_agent(db):
     ).all()
     if not agents:
         return None
+    from .support_schedule import on_duty
+
+    agents = on_duty(db, agents, utcnow())
     loads = dict(
         db.execute(
             select(SupportTicket.assignee_id, func.count(SupportTicket.id))

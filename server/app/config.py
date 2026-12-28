@@ -129,6 +129,7 @@ class Settings(BaseSettings):
     ai_vision_enabled: bool = True
     ai_context_budget: int = 6000
     support_auto_dispatch: bool = False
+    support_sla_alerts: bool = True
     support_first_response_minutes: int = 30
     support_resolution_minutes: int = 1440
     ai_tools_enabled: bool = True

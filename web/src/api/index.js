@@ -270,6 +270,9 @@ export const supportApi = {
 }
 
 export const adminSupportApi = {
+  schedules: (start) => http.get('/admin/support/schedules', { query: { start } }),
+  schedule: (body) => http.post('/admin/support/schedules', body),
+  cancelSchedule: (id) => http.del('/admin/support/schedules/' + id),
   list: (status = '', assignee = '') =>
     http.get('/admin/support/tickets', { query: { status, assignee } }),
   agents: () => http.get('/admin/support/agents'),

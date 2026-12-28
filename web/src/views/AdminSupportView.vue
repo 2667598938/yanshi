@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Clock, LifeBuoy, Send, Star } from 'lucide-vue-next'
 import { adminSupportApi } from '../api'
+import SupportSchedule from '../components/SupportSchedule.vue'
 import BlobImage from '../components/BlobImage.vue'
 import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
 import { useToast } from '../composables/useToast'
@@ -188,6 +189,7 @@ onMounted(async () => {
     </div>
 
     <div class="page">
+      <SupportSchedule :agents="agents" />
       <div v-if="reportOpen && report" class="card report-card">
         <div class="section">
           <BarChart3 :size="18" />客服绩效与工作量
