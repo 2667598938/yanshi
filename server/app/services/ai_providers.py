@@ -204,6 +204,18 @@ def _deadline_response(sock, *, deadline, **kwargs):
     return http.client.HTTPResponse(_ResponseSocket(sock, deadline), **kwargs)
 
 
+def _unique_fields(pairs):
+    # Compare decoded names within each object, including escaped spellings.
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate provider field")
+    return fields
+
+
+def _decode_provider_json(raw):
+    return json.loads(raw, object_pairs_hook=_unique_fields)
+
+
 def _http_error(response, *, details=None):
     status = response.status
     if status in (401, 403):
@@ -222,7 +234,7 @@ def _http_error(response, *, details=None):
         # Some compatible APIs only describe context overflow in the message.
         # Inspect a bounded body and return only our own fixed error codes.
         try:
-            body = json.loads(response.read(8192))
+            body = _decode_provider_json(response.read(8192))
         except (ValueError, RecursionError):
             return "upstream_http_error"
         error = body.get("error", body) if isinstance(body, dict) else None
@@ -328,7 +340,7 @@ def request_json(
                 buffer.extend(chunk)
             if len(buffer) > _MAX_RESPONSE:
                 raise ProviderError("response_too_large")
-            value = json.loads(buffer)
+            value = _decode_provider_json(buffer)
             if not isinstance(value, dict):
                 raise ProviderError("upstream_protocol_error")
             return value, request_id
@@ -945,7 +957,8 @@ class Provider:
                 if capability == "tools":
                     return any(
                         call["function"]["name"] == _TOOL_NAME
-                        and json.loads(call["function"]["arguments"]) == {"result": "verified"}
+                        and _decode_provider_json(call["function"]["arguments"])
+                        == {"result": "verified"}
                         for call in message.get("tool_calls", [])
                     )
                 if capability == "reasoning":

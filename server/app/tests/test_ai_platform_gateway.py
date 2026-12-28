@@ -107,8 +107,14 @@ def upstream(tmp_path, monkeypatch):
             for name, value in controls.get("reference_headers", [("request-id", default)]):
                 self.send_header(name, value)
 
+        def encode_json(self, payload, *, ensure_ascii=True):
+            raw = json.dumps(payload, ensure_ascii=ensure_ascii)
+            if replacement := controls.get("wire_replacement"):
+                raw = raw.replace(*replacement)
+            return raw
+
         def reply(self, payload, code=200, request_id=None):
-            data = json.dumps(payload).encode()
+            data = self.encode_json(payload).encode()
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
@@ -268,7 +274,7 @@ def upstream(tmp_path, monkeypatch):
             self.end_headers()
             try:
                 for index, row in enumerate(rows):
-                    raw = row if isinstance(row, str) else json.dumps(row, ensure_ascii=False)
+                    raw = row if isinstance(row, str) else self.encode_json(row, ensure_ascii=False)
                     frame = ("data: " + raw + "\r\n\r\n").encode()
                     if controls.get("stream_split_bytes"):
                         for byte in frame:

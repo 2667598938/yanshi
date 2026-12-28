@@ -1,11 +1,10 @@
 """Bounded parsing of provider text streams; no tools or hidden reasoning are delivered."""
 
 import contextlib
-import json
 import socket
 import threading
 
-from .ai_providers import _MAX_RESPONSE, ProviderError, _is_error_envelope
+from .ai_providers import _MAX_RESPONSE, ProviderError, _decode_provider_json, _is_error_envelope
 
 MAX_FRAMES = 32_768
 
@@ -118,7 +117,7 @@ def _dict(value):
 
 
 def _payload(raw):
-    obj = _dict(json.loads(raw))
+    obj = _dict(_decode_provider_json(raw))
     if _is_error_envelope(obj):
         raise ProviderError("upstream_incomplete")
     return obj
