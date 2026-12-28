@@ -1,7 +1,8 @@
 import time
 
 from ..errors import ApiError
-from . import ai_probe_budget
+from ..time import utcnow
+from . import ai_probe_budget, ai_traffic
 from .ai_model_governance import (
     get_model,
     lock_configuration,
@@ -42,6 +43,7 @@ def probe(db, settings, actor_id, model_id, capability, max_output_tokens=None):
             model_id,
             {"capability": capability, "max_output_tokens": limit},
         )
+    epoch = ai_traffic.admit(connection, utcnow(), min(60, settings.ai_generation_timeout_seconds))
     attempt = ai_probe_budget.reserve(db, settings, actor_id, model, capability)
     started = time.monotonic()
     outcome, request_id, error = "failed", None, None
@@ -65,9 +67,7 @@ def probe(db, settings, actor_id, model_id, capability, max_output_tokens=None):
         and model.revision == model_revision
         and connection.revision == connection_revision
     )
-    if not unchanged:
-        attempt.status = "superseded"
-    elif error in {
+    transient = error in {
         "upstream_timeout",
         "upstream_rate_limited",
         "upstream_unavailable",
@@ -75,9 +75,14 @@ def probe(db, settings, actor_id, model_id, capability, max_output_tokens=None):
         "dns_failed",
         "upstream_protocol_error",
         "upstream_incomplete",
-        "upstream_interrupted",
         "response_too_large",
-    }:
+    }
+    if connection.revision == connection_revision:
+        reason = "provider_unavailable" if transient else "probe_failed" if error else None
+        ai_traffic.observe(db, connection, epoch, reason, actor_id, utcnow())
+    if not unchanged:
+        attempt.status = "superseded"
+    elif transient or error == "upstream_interrupted":
         attempt.status = "unknown"
     else:
         attempt.status = outcome

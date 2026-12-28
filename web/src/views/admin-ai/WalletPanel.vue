@@ -4,7 +4,7 @@ import { aiAdminApi } from '../../api/aiAdmin'
 import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
-import { errorMessage, labelFor, number, useRequest } from './state'
+import { errorMessage, labelFor, money, number, useRequest } from './state'
 
 const scopes = { general: '通用', local_only: '仅本地' }
 const usageQuality = { exact: '已核验', unknown: '待核', not_dispatched: '未向供应商发送' }
@@ -244,6 +244,12 @@ async function submitGrant() {
       <dd>{{ number(receipt.input_tokens) }} / {{ number(receipt.output_tokens) }}</dd>
       <dt>供应商用量质量</dt>
       <dd>{{ labelFor(usageQuality, receipt.provider_usage_quality) }}</dd>
+      <dt>供应商估算</dt>
+      <dd>
+        {{
+          money(receipt.estimated_supplier_cost_minor, receipt.estimated_supplier_currency, '待核')
+        }}
+      </dd>
       <dt>供应商实付</dt>
       <dd>
         {{

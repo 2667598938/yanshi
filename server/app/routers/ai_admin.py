@@ -120,7 +120,9 @@ def create_platform_run(
     except Exception:
         db.rollback()
         raise
-    return ai_wallet_stream.stream_run(request.app.state.session_factory, run, provider, call)
+    return ai_wallet_stream.stream_run(
+        request.app.state.session_factory, run, provider, call, settings=request.app.state.settings
+    )
 
 
 @catalog_router.get("/wallet")

@@ -992,6 +992,7 @@ function reconcilePendingWallet() {
 }
 
 const walletRejection = {
+  42927: '该模型渠道正在限流或冷却，请稍后重试。',
   40220: '研时额度不足，当前请求没有生成回答。',
   40421: '研时额度报价不存在，请重新发送原问题。',
   40923: '研时额度报价已失效（有效期两分钟，或会话上下文已变化），请重新获取报价后重试。',
@@ -1104,8 +1105,11 @@ async function send(attempt) {
   const useWallet = isolatedText.value
   const learningRecords = !useWallet && !files.length && useLearningRecords.value
   const useLearningOptOut = supportsLearningOptOut.value
-  const selectedModelId = currentModel.value?.id
   const manualModelId = modelId.value
+  const selectedModelId =
+    useWallet && !manualModelId && catalog.value?.automatic_routing
+      ? 'auto'
+      : currentModel.value?.id
   const sendTools = learningRecords && canUseTools.value && useTools.value
   const independentSearch = publicSearch.value
   const sendSearch = (independentSearch || learningRecords) && canUseSearch.value && useSearch.value
@@ -2417,6 +2421,10 @@ async function importTasks() {
                     : '研时额度消耗 ' + m.receipt.debited_units
                 }}</span>
               </span>
+              <span v-if="m.receipt.routing_mode === 'auto' && m.receipt.model_name">
+                {{ m.receipt.fallback_used ? '已切换至备用模型' : '自动选择' }} ·
+                {{ m.receipt.model_name }}
+              </span>
               <details class="ai-receipt-details">
                 <summary>供应商明细</summary>
                 <div>
@@ -2840,6 +2848,9 @@ async function importTasks() {
                 <span class="popover-icon-tile is-auto"><Sparkles :size="16" /></span>
                 <span class="popover-copy">
                   <strong>自动选择</strong>
+                  <small v-if="catalog?.automatic_routing && catalog?.fallback_model_id"
+                    >主渠道不可用时可切换到授权的备用模型</small
+                  >
                   <small>{{
                     platform
                       ? automaticModel?.name || '平台暂无可用的默认或备用模型'

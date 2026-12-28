@@ -1079,6 +1079,32 @@ describe('AI 管理合同', () => {
     expect(wrapper.text()).toContain('普通文本关闭默认思考')
   })
 
+  it('设置渠道限流和冷却策略，无需重发凭据', async () => {
+    let updated
+    await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === base + '/connections') return envelope({ items: [item] })
+      if (url === base + '/connections/conn' && method === 'PATCH') {
+        updated = body
+        return envelope({ ...item, ...body, traffic: { circuit: 'open', remaining_seconds: 17 } })
+      }
+      throw new Error('Unexpected request')
+    })
+    await click('渠道与密钥')
+    await click('编辑')
+    await wrapper.get('[name=channel-rpm]').setValue(80)
+    await wrapper.get('[name=channel-failures]').setValue(4)
+    await wrapper.get('[name=channel-cooldown]').setValue(90)
+    await submit()
+    expect(updated.traffic_policy).toEqual({
+      requests_per_minute: 80,
+      failure_threshold: 4,
+      cooldown_seconds: 90,
+    })
+    expect(updated).not.toHaveProperty('api_key')
+    expect(wrapper.text()).toContain('熔断中 · 剩余 17 秒')
+  })
+
   it('删除渠道必须先确认，成功后移除该行', async () => {
     let deleted = 0
     await render((url, method) => {

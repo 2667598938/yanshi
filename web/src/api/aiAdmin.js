@@ -12,13 +12,41 @@ function safeConnection({
   enabled,
   key_configured,
   request_profile,
+  traffic_policy,
+  traffic,
 }) {
   const profile = ['standard', 'completion_tokens', 'completion_tokens_no_thinking'].includes(
     request_profile,
   )
     ? { request_profile }
     : {}
-  return { id, name, protocol, base_url, enabled, key_configured, ...profile }
+  const limits = traffic_policy
+    ? {
+        requests_per_minute: traffic_policy.requests_per_minute,
+        failure_threshold: traffic_policy.failure_threshold,
+        cooldown_seconds: traffic_policy.cooldown_seconds,
+      }
+    : null
+  const health = traffic
+    ? {
+        circuit: traffic.circuit,
+        remaining_seconds: traffic.remaining_seconds,
+        minute_requests: traffic.minute_requests,
+        rate_limited: traffic.rate_limited,
+        failures: traffic.failures,
+      }
+    : null
+  return {
+    id,
+    name,
+    protocol,
+    base_url,
+    enabled,
+    key_configured,
+    ...profile,
+    ...(limits ? { traffic_policy: limits } : {}),
+    ...(health ? { traffic: health } : {}),
+  }
 }
 
 export const aiAdminApi = {

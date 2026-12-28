@@ -101,7 +101,7 @@ def _check_extended_ceiling(db, run, currency, ceiling):
                 raise ApiError(409, 40925, "长回复预计成本超过管理员配置的单次预算上限")
 
 
-def reserve(db, run, connection_id, at):
+def reserve(db, run, connection_id, at, *, replace_unsent=False):
     # Shared configuration lock serializes the platform budget even across users and workers.
     lock_configuration(db)
     user, budgets = _policies(db, run.user_id, connection_id, run.model_id)
@@ -116,6 +116,18 @@ def reserve(db, run, connection_id, at):
         raise ApiError(429, 42926, "免费 AI 账单已超过预留，今日调用暂停")
     entry = AIFreeReservation
     active = (entry.day == day, entry.state != "released")
+    if replace_unsent:
+        previous = db.get(entry, run.id)
+        if (
+            previous is None
+            or previous.state != "reserved"
+            or previous.provider_request_id
+            or previous.day != day
+            or previous.currency != currency
+            or previous.actual_tokens is not None
+        ):
+            raise ApiError(409, 40925, "免费 AI 原预留无法安全转移")
+        active = (*active, entry.run_id != run.id)
     tokens = run.policy["input_max"] + run.policy["max_output"]
     requests, consumed = db.execute(
         select(
@@ -148,6 +160,11 @@ def reserve(db, run, connection_id, at):
         for used, policy in zip((total, connection_total, model_total), budgets, strict=False)
     ):
         raise ApiError(429, 42926, "免费 AI 今日供应商预算不足")
+    if replace_unsent:
+        previous.connection_id = connection_id
+        previous.model_id = run.model_id
+        previous.cost_ceiling_minor = ceiling
+        return
     db.add(
         entry(
             run_id=run.id,

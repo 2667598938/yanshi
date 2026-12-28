@@ -130,7 +130,14 @@ class PlatformPatch(PlatformInput):
         return self
 
 
+class AITrafficPolicy(PlatformInput):
+    requests_per_minute: int = Field(default=0, ge=0, le=1_000_000, strict=True)
+    failure_threshold: int = Field(default=0, ge=0, le=100, strict=True)
+    cooldown_seconds: int = Field(default=60, ge=1, le=86400, strict=True)
+
+
 class AIConnectionCreate(PlatformInput):
+    traffic_policy: AITrafficPolicy = Field(default_factory=AITrafficPolicy)
     name: PlatformName
     protocol: Protocol
     base_url: BaseURL
@@ -140,6 +147,7 @@ class AIConnectionCreate(PlatformInput):
 
 
 class AIConnectionPatch(PlatformPatch):
+    traffic_policy: AITrafficPolicy | None = None
     name: PlatformName | None = None
     protocol: Protocol | None = None
     base_url: BaseURL | None = None
@@ -269,7 +277,7 @@ PLATFORM_MESSAGE_CHARS = 32_000
 
 
 class AIPlatformChatInput(PlatformInput):
-    model_id: UUID4
+    model_id: UUID4 | Literal["auto"]
     request_id: UUID4 | None = None
     scene: Scene = "general"
     content: str | None = Field(default=None, min_length=1, max_length=PLATFORM_MESSAGE_CHARS)

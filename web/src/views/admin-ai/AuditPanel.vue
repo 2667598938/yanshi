@@ -28,6 +28,9 @@ const actions = {
   'model.update': '修改模型',
   'model.grant': '变更用户授权',
   'model.verification': '更新能力验证',
+  'routing.fallback': '自动切换备用模型',
+  'circuit.open': '渠道熔断',
+  'circuit.close': '渠道恢复',
   'routing.update': '切换模型路由',
   'supplier.statement': '录入供应商账单',
 }
@@ -78,6 +81,9 @@ function snapshot(value, kind) {
   if (kind === 'model.grant' && typeof value === 'boolean') return [['用户权限', allowed(value)]]
   if (!value || typeof value !== 'object') return []
   const fields = [
+    ['每分钟请求数', value.traffic_policy?.requests_per_minute ?? null],
+    ['熔断阈值', value.traffic_policy?.failure_threshold ?? null],
+    ['冷却秒数', value.traffic_policy?.cooldown_seconds ?? null],
     ['名称', typeof value.name === 'string' ? value.name : null],
     ['协议', Object.hasOwn(protocols, value.protocol) ? protocols[value.protocol] : null],
     ['渠道状态', typeof value.enabled === 'boolean' ? enabled(value.enabled) : null],
@@ -116,6 +122,11 @@ const summary = computed(() => {
   const change = detail.value?.changes ?? {}
   const kind = detail.value?.action
   const fields = [
+    ['原模型 ID', change.from_model_id ?? null],
+    ['备用模型 ID', change.to_model_id ?? null],
+    ['原因代码', change.reason ?? null],
+    ['冷却秒数', change.cooldown_seconds ?? null],
+    ['探测输出上限', change.max_output_tokens ?? null],
     ['目标用户 ID', typeof change.user_id === 'number' ? change.user_id : null],
     [
       '账单明细 ID',

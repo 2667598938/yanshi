@@ -10,12 +10,13 @@ from queue import Empty, Full, Queue
 import anyio
 from fastapi.responses import StreamingResponse
 
+from ..errors import ApiError
 from ..models import AIMessage
 from ..models.ai import AIWalletRun
 from ..time import utcnow
 from . import ai_free_budget, ai_wallet
 from .ai_provider_sse import StreamAbort
-from .ai_providers import ProviderError
+from .ai_providers import BeforeSendError, ProviderError
 
 KEEPALIVE_SECONDS = 10
 DELIVERY_CHARS = 4096
@@ -28,7 +29,7 @@ class WalletStreamResponse(StreamingResponse):
             await super().stream_response(send)
 
 
-def stream_run(sessions, run, provider, call):
+def stream_run(sessions, run, provider, call, *, settings=None):
     run_id, user_id = run.id, run.user_id
     native = bool(
         provider is not None and run.policy.get("free_ai") and run.policy.get("native_stream")
@@ -36,46 +37,62 @@ def stream_run(sessions, run, provider, call):
     abort = StreamAbort()
     deltas = Queue(maxsize=32)
 
-    def finish(reason=None, result=None):
+    def finish(reason=None, result=None, **details):
         with sessions() as db:
-            return ai_wallet.finish(db, user_id, run_id, reason=reason, result=result)
+            return ai_wallet.finish(db, user_id, run_id, reason=reason, result=result, **details)
+
+    def invoke(active, model, messages, publish):
+        abort.check()
+        remember = partial(ai_free_budget.record_provider_reference, sessions, run_id)
+        if native:
+            streamed = active.stream_text(
+                model,
+                messages,
+                run.policy["max_output"],
+                on_delta=publish,
+                on_request_id=remember,
+                abort=abort,
+            )
+            content, inputs, outputs, truncated, served, _ = streamed
+            return content, inputs or None, outputs or None, truncated, served
+        kwargs = {"on_request_id": remember} if run.policy.get("free_ai") else {}
+        return active.complete_text(model, messages, run.policy["max_output"], **kwargs)
 
     def generate(publish):
-        # Claim only after the thread pool has a worker. A canceled or expired queue
-        # entry must never cause a new supplier request.
-        with sessions() as db:
-            claimed = ai_wallet.claim_dispatch(
-                db, user_id, run_id, generation_timeout=provider.generation_timeout
-            )
+        # Claim only once a worker is available. A closed or expired queue item must not send.
+        try:
+            with sessions() as db:
+                claimed = ai_wallet.claim_dispatch(
+                    db, user_id, run_id, generation_timeout=provider.generation_timeout
+                )
+        except ApiError as exc:
+            if exc.code != 42927:
+                raise
+            return finish(reason="channel_limit")
         if claimed is None:
             return finish(reason="interrupted")
         model, messages = call
-        complete = provider.complete_text
-        if run.policy.get("free_ai"):
-            remember = partial(ai_free_budget.record_provider_reference, sessions, run_id)
-            complete = partial(complete, on_request_id=remember)
         try:
-            if native:
+            try:
+                result = invoke(provider, model, messages, publish)
+            except BeforeSendError:
+                # Never infer retry safety from status codes, a timeout, missing usage or empty output.
+                if (
+                    not settings
+                    or not run.policy.get("automatic")
+                    or run.policy.get("route_reason")
+                ):
+                    raise
                 abort.check()
-                streamed = provider.stream_text(
-                    model,
-                    messages,
-                    run.policy["max_output"],
-                    on_delta=publish,
-                    on_request_id=remember,
-                    abort=abort,
-                )
-                content, inputs, outputs, truncated, served, _ = streamed
-                # A nonempty reply with zero tokens cannot provide verified usage.
-                result = (
-                    content,
-                    inputs if inputs else None,
-                    outputs if outputs else None,
-                    truncated,
-                    served,
-                )
-            else:
-                result = complete(model, messages, run.policy["max_output"])
+                try:
+                    with sessions() as db:
+                        alternative = ai_wallet.switch_before_send(db, settings, user_id, run_id)
+                except ApiError:
+                    alternative = None
+                if not alternative:
+                    raise
+                backup, backup_model = alternative
+                result = invoke(backup, backup_model, messages, publish)
         except ProviderError as error:
             code = str(error)
             reason = "provider_" + code.removeprefix("upstream_")
@@ -84,7 +101,9 @@ def stream_run(sessions, run, provider, call):
             elif code == "upstream_interrupted":
                 reason = "interrupted"
             return finish(
-                reason=reason if reason in ai_wallet.TERMINAL_REASONS else "provider_failed"
+                reason=reason if reason in ai_wallet.TERMINAL_REASONS else "provider_failed",
+                unsent=isinstance(error, BeforeSendError),
+                mismatched_model=getattr(error, "served_model", None),
             )
         return finish(result=result)
 

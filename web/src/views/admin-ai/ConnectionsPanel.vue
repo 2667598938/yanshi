@@ -14,6 +14,7 @@ const requestProfiles = {
   completion_tokens: 'max_completion_tokens',
   completion_tokens_no_thinking: 'max_completion_tokens + 普通文本关闭默认思考',
 }
+const defaults = { requests_per_minute: 0, failure_threshold: 0, cooldown_seconds: 60 }
 const items = ref(null)
 const query = ref('')
 const status = ref('')
@@ -55,6 +56,7 @@ function open(mode, item = null) {
     base_url: item?.base_url ?? '',
     request_profile: item?.request_profile ?? 'standard',
     api_key: '',
+    limits: { ...defaults, ...item?.traffic_policy },
   }
   dialog.value = mode
 }
@@ -113,6 +115,14 @@ async function save() {
   const profile = input.protocol === 'openai_compatible' ? input.request_profile : 'standard'
   const profileChanged = profile !== (item?.request_profile ?? 'standard')
   if (profile !== 'standard' || profileChanged) body.request_profile = profile
+  if (
+    mode !== 'rotate' &&
+    Object.keys(defaults).some(
+      (name) => input.limits[name] !== (item?.traffic_policy?.[name] ?? defaults[name]),
+    )
+  ) {
+    body.traffic_policy = { ...input.limits }
+  }
   if (key) body.api_key = key
   await run(
     async () => {
@@ -258,6 +268,22 @@ async function discover(item) {
                 <span class="ai-chip" :data-active="item.enabled">{{
                   item.enabled ? '启用' : '停用'
                 }}</span>
+                <small v-if="item.traffic && item.enabled">
+                  <template v-if="item.traffic.circuit === 'open'"
+                    >熔断中 · 剩余 {{ item.traffic.remaining_seconds }} 秒</template
+                  >
+                  <template v-else-if="item.traffic.circuit === 'half_open'"
+                    >冷却结束 · 等待试发</template
+                  >
+                  <template v-else-if="item.traffic.rate_limited">本分钟已限流</template>
+                  <template v-else-if="item.traffic_policy?.failure_threshold"
+                    >连续异常 {{ item.traffic.failures }} 次</template
+                  >
+                </small>
+                <small v-if="item.traffic_policy?.requests_per_minute"
+                  >本分钟 {{ item.traffic?.minute_requests ?? 0 }} /
+                  {{ item.traffic_policy.requests_per_minute }}</small
+                >
               </td>
               <td>
                 <div class="ai-actions">
@@ -350,6 +376,40 @@ async function discover(item) {
           <p v-if="form.protocol === 'openai_compatible'" class="ai-note">
             按供应商文档选择，不确定时保留默认。修改后需要重新验证模型；不会提高 Token 限制。
           </p>
+          <details>
+            <summary>限流与熔断</summary>
+            <p class="ai-note">
+              用户生成和管理员探测共用渠道限额。每分钟请求数或连续异常次数填 0
+              可分别关闭限制。冷却结束后只允许一个请求试发。
+            </p>
+            <label
+              >每分钟请求数<input
+                v-model.number="form.limits.requests_per_minute"
+                type="number"
+                name="channel-rpm"
+                min="0"
+                max="1000000"
+                required
+            /></label>
+            <label
+              >连续异常次数<input
+                v-model.number="form.limits.failure_threshold"
+                type="number"
+                name="channel-failures"
+                min="0"
+                max="100"
+                required
+            /></label>
+            <label
+              >冷却秒数<input
+                v-model.number="form.limits.cooldown_seconds"
+                type="number"
+                name="channel-cooldown"
+                min="1"
+                max="86400"
+                required
+            /></label>
+          </details>
           <p id="ai-base-url-hint" class="ai-note">
             填写供应商公布的 HTTPS API 前缀，通常以 /v1 结尾，网关会自动追加模型目录等接口路径。
           </p>

@@ -29,6 +29,10 @@ sys.path.insert(0, str(root / 'server/app/tests'))
 
 import conftest
 import test_ai_platform_gateway as gateway
+from app.services.ai_litellm import adapters
+
+# Uvicorn lifespan is disabled for the fixture. Match the wallet worker warmup.
+adapters()
 
 CHANNEL = 'TLS 回归渠道'
 MODEL = 'public-alpha'
@@ -93,7 +97,7 @@ def verify_workflow(page, origin, controls, width):
     assert created.value.ok, f"Channel create returned HTTP {created.value.status}"
     assert gateway.KEY not in created.value.text(), 'The connection response must not contain the saved key.'
     connection_id = created.value.json()['data']['id']
-    connection = row(CHANNEL)
+    connection = page.locator('[aria-labelledby="ai-connections-title"] tbody tr').filter(has_text=CHANNEL)
     expect(connection).to_contain_text('已配置 · ••••••••')
     expect(page.locator('.admin-ai')).not_to_contain_text(gateway.KEY)
 
@@ -101,6 +105,22 @@ def verify_workflow(page, origin, controls, width):
     expect(dialog.get_by_label('API Key')).to_have_value('')
     bounds = dialog.bounding_box()
     assert bounds and 0 <= bounds['x'] and bounds['x'] + bounds['width'] <= width + 1
+    dialog.locator('details summary').click()
+    dialog.locator('[name=channel-rpm]').fill('4')
+    dialog.locator('[name=channel-failures]').fill('2')
+    dialog.locator('[name=channel-cooldown]').fill('92')
+    with page.expect_response(lambda r: r.request.method == 'PATCH' and r.url.endswith(connection_id)) as update:
+        button('保存', dialog).click()
+    assert update.value.ok
+    assert 'api_key' not in update.value.request.post_data_json
+    assert update.value.json()['data']['traffic_policy'] == {
+        'requests_per_minute': 4, 'failure_threshold': 2, 'cooldown_seconds': 92,
+    }
+    expect(connection).to_contain_text('本分钟 0 / 4')
+    button('编辑', connection).click()
+    dialog.locator('details summary').click()
+    expect(dialog.locator('[name=channel-cooldown]')).to_have_value('92')
+    assert dialog.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
     button('取消', dialog).click()
 
     button('停用', connection).click()
@@ -128,6 +148,7 @@ def verify_workflow(page, origin, controls, width):
     expect(page.locator('.admin-ai')).to_contain_text('模型已保存')
 
     button('探测', model).click()
+    expect(dialog.locator('[name=probe-output]')).to_have_value('32')
     try:
         controls['reject'] = True
         with page.expect_response(lambda response: response.url.endswith('/probe')
@@ -195,6 +216,18 @@ def verify_workflow(page, origin, controls, width):
     button('探测', model).click()
     expect(dialog).to_contain_text('账单超过探测预留')
     expect(button('开始探测', dialog)).to_be_disabled()
+    dialog.get_by_label('关闭').click()
+    button('渠道与密钥').click()
+    button('删除渠道', connection).click()
+    expect(dialog).to_contain_text('清除密钥')
+    button('取消', dialog).click()
+    expect(connection).to_have_count(1)
+    button('删除渠道', connection).click()
+    with page.expect_response(lambda r: r.request.method == 'DELETE' and r.url.endswith(connection_id)) as retired:
+        button('确认', dialog).click()
+    assert retired.value.ok
+    expect(connection).to_have_count(0)
+    expect(page.locator('.admin-ai')).to_contain_text('尚未配置服务商')
     print(f'Chromium {width}px: administrator workflow passed', flush=True)
 
 

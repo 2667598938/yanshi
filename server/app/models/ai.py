@@ -120,6 +120,8 @@ class AIPlatformConnection(Base):
     base_url = Column(String(350), nullable=False)
     key_cipher = Column(Text, nullable=False)
     deleted_at = Column(DateTime)
+    traffic_policy = Column(JSON, nullable=False, default=dict, server_default="{}")
+    traffic_state = Column(JSON, nullable=False, default=dict, server_default="{}")
     enabled = Column(Boolean, nullable=False)
     revision = Column(Integer, nullable=False, default=1)
     request_profile = Column(

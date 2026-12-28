@@ -1885,6 +1885,30 @@ function isolatedCatalog(options = {}) {
   aiPlatform.quote.mockResolvedValue({ quote_id: 'wallet-quote', model_id: isolatedModel.id })
 }
 
+it('自动路由保留报价和执行的选择语义，并展示实际备用模型', async () => {
+  isolatedCatalog({ automatic_routing: true })
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) => {
+    onEvent({
+      type: 'done',
+      message_id: 42,
+      run_id: 'auto-route',
+      receipt: {
+        routing_mode: 'auto',
+        fallback_used: true,
+        model_name: '备用文本模型',
+        debited_units: 3,
+      },
+    })
+  })
+  await render({ consent: false })
+  await wrapper.get('.composer textarea').setValue('合成测试问题')
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledOnce())
+  expect(aiPlatform.chatStream.mock.calls[0][0].modelId).toBe('auto')
+  expect(aiPlatform.quote.mock.calls[0][0].modelId).toBe('auto')
+  expect(wrapper.text()).toContain('已切换至备用模型 · 备用文本模型')
+})
+
 it('按网关公布的字符上限发送长消息，超限时原稿仍可编辑', async () => {
   isolatedCatalog({ max_message_chars: 32000 })
   aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) =>

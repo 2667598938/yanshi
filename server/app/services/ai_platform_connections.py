@@ -6,7 +6,7 @@ from sqlalchemy import select
 from ..errors import ApiError
 from ..models.ai import AIPlatformConnection, AIPlatformModel
 from ..time import utcnow
-from . import ai_key
+from . import ai_key, ai_traffic
 from .ai_model_governance import lock_configuration, record_change, remove_route, routing_view
 from .ai_providers import Provider, ProviderError, normalize_base_url
 
@@ -27,6 +27,8 @@ def connection_view(row):
         "enabled": row.enabled,
         "request_profile": row.request_profile or "standard",
         "key_configured": bool(row.key_cipher),
+        "traffic_policy": ai_traffic.policy(row),
+        "traffic": ai_traffic.status(row, utcnow()),
     }
 
 
@@ -91,6 +93,7 @@ def create(db, settings, actor_id, body):
         base_url=normalize_base_url(body.base_url),
         enabled=body.enabled,
         request_profile=body.request_profile,
+        traffic_policy=body.traffic_policy.model_dump(),
     )
     row.key_cipher = _encrypt(settings, body.api_key, row)
     db.add(row)
@@ -123,7 +126,17 @@ def update(db, settings, actor_id, connection_id, fields, *, rotate=False):
     row.enabled = fields.get("enabled", row.enabled)
     if service_key is not None:
         row.key_cipher = _encrypt(settings, service_key, row)
-    if service_key is not None or profile_changed or before["enabled"] != row.enabled:
+    next_policy = {**before["traffic_policy"], **fields.get("traffic_policy", {})}
+    policy_changed = next_policy != before["traffic_policy"]
+    if policy_changed:
+        row.traffic_policy = next_policy
+    if (
+        service_key is not None
+        or profile_changed
+        or before["enabled"] != row.enabled
+        or policy_changed
+    ):
+        row.traffic_state = {}
         row.revision += 1
     invalidated = []
     if service_key is not None or profile_changed or not row.enabled:
@@ -167,6 +180,7 @@ def retire(db, actor_id, connection_id):
         row.enabled = False
         row.deleted_at = utcnow()
         row.key_cipher = ""
+        row.traffic_state = {}
         row.revision += 1
         for model in db.scalars(
             select(AIPlatformModel).where(AIPlatformModel.connection_id == row.id)

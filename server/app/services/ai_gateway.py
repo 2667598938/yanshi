@@ -59,12 +59,22 @@ def user_catalog(db, user_id):
         default = next(
             (
                 value
-                for value in (result["default_model_id"], settings.ai_isolated_wallet_model_id)
+                for value in (
+                    result["default_model_id"],
+                    result["fallback_model_id"],
+                    settings.ai_isolated_wallet_model_id,
+                )
                 if value in ids
             ),
             ids[0] if ids else None,
         )
-        result.update(models=models, default_model_id=default, fallback_model_id=None)
+        fallback = result["fallback_model_id"]
+        result.update(
+            models=models,
+            default_model_id=default,
+            fallback_model_id=fallback if fallback in ids and fallback != default else None,
+            automatic_routing=True,
+        )
     blocked_code = None
     if not ready:
         blocked_code = BILLING_BLOCKED_CODE

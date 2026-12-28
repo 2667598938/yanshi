@@ -17,6 +17,7 @@ from PIL import Image
 
 from ..config import DEFAULT_AI_GENERATION_TIMEOUT
 from ..errors import ApiError
+from . import ai_litellm
 
 _LOGGER = logging.getLogger("yanshi.ai")
 
@@ -36,6 +37,10 @@ _MAX_CATALOG = 10000
 
 class ProviderError(Exception):
     """Only fixed error codes are exposed outside the adapter."""
+
+
+class BeforeSendError(ProviderError):
+    """DNS or connect failed before any HTTP request bytes could be sent."""
 
 
 def normalize_base_url(value):
@@ -133,7 +138,14 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
 
     def connect(self):
         deadline = time.monotonic() + self.timeout
-        addresses = public_addresses(self.host)
+        try:
+            addresses = public_addresses(self.host)
+        except socket.gaierror:
+            raise BeforeSendError("dns_failed") from None
+        except ProviderError as exc:
+            if str(exc) == "dns_failed":
+                raise BeforeSendError("dns_failed") from None
+            raise
         for family, address in addresses:
             sock = None
             try:
@@ -154,7 +166,7 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
                     sock.close()
                 if time.monotonic() >= deadline:
                     raise TimeoutError from None
-        raise ProviderError("connect_failed")
+        raise BeforeSendError("connect_failed")
 
 
 class _DeadlineReader(RawIOBase):
@@ -361,6 +373,7 @@ class Provider:
     ):
         self.base_url = base_url
         self.key = key
+        self.require_model_match = False
         self.proxy_url = proxy_url
         self.generation_timeout = generation_timeout
         self.anthropic = protocol == "anthropic"
@@ -504,14 +517,16 @@ class Provider:
         )
 
     def _served_model(self, requested, response):
-        """Return the model the upstream names in its reply. A different name is recorded, not refused."""
+        """Reject substitution on wallet runs. Administrators can inspect aliases in probes."""
         served = response.get("model")
         if not isinstance(served, str) or not served.strip() or self.key in served:
             return None
         if not _model_matches(requested, served):
-            _LOGGER.warning(
-                "上游返回的模型标识与请求不一致 requested=%s served=%s", requested, served.strip()
-            )
+            if self.require_model_match:
+                error = ProviderError("upstream_model_mismatch")
+                error.served_model = served.strip()[:200]
+                raise error
+            _LOGGER.warning("上游返回的模型标识与请求不一致")
         return served.strip()[:200]
 
     def _apply_text_profile(self, payload, *, reasoning=False):
@@ -524,20 +539,23 @@ class Provider:
                 payload["chat_template_kwargs"] = {"enable_thinking": reasoning}
         return payload
 
-    def _completion_payload(self, model_id, messages, max_output, *, stream=False):
-        payload = {"model": model_id, "max_tokens": max_output}
-        if stream:
-            payload["stream"] = True
-        if self.anthropic:
-            payload["system"] = "\n".join(
-                item["content"] for item in messages if item["role"] == "system"
+    def _render(self, model_id, messages, options, *, probe_png=None, reasoning=False):
+        try:
+            payload = ai_litellm.render(
+                self.anthropic, model_id, messages, options, probe_png=probe_png
             )
-            payload["messages"] = [item for item in messages if item["role"] != "system"]
-        else:
-            payload["messages"] = messages
-            if stream:
-                payload["stream_options"] = {"include_usage": True}
-        return self._apply_text_profile(payload)
+        except Exception:
+            # SDK exceptions can contain input messages. Keep the boundary opaque.
+            raise ProviderError("upstream_protocol_error") from None
+        return self._apply_text_profile(payload, reasoning=reasoning)
+
+    def _completion_payload(self, model_id, messages, max_output, *, stream=False):
+        options = {"max_tokens": max_output}
+        if stream:
+            options["stream"] = True
+            if not self.anthropic:
+                options["stream_options"] = {"include_usage": True}
+        return self._render(model_id, messages, options)
 
     def complete_text(self, model_id, messages, max_output, *, on_request_id=None):
         """Return a complete bounded text response and verifiable token counts."""
@@ -650,37 +668,19 @@ class Provider:
 
     def _probe_payload(self, model_id, capability, *, max_output_tokens=32):
         content = "Reply with exactly OK."
-        payload = {
-            "model": model_id,
-            "max_tokens": max_output_tokens if capability == "text" else 32,
-        }
+        payload = {"max_tokens": max_output_tokens if capability == "text" else 32}
+        image = None
         if capability == "vision":
-            data = _image_data()
-            text = (
+            image = _image_data()
+            content = (
                 "What is the dominant color of this image? Reply with the English color name only."
             )
-            image = (
-                {
-                    "type": "image",
-                    "source": {"type": "base64", "media_type": "image/png", "data": data},
-                }
-                if self.anthropic
-                else {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{data}"}}
-            )
-            content = [{"type": "text", "text": text}, image]
         elif capability == "tools":
             content = "Call record_probe with result set to verified."
-            if self.anthropic:
-                payload["tools"] = [{"name": _TOOL_NAME, "input_schema": _TOOL_SCHEMA}]
-                payload["tool_choice"] = {"type": "tool", "name": _TOOL_NAME}
-            else:
-                payload["tools"] = [
-                    {
-                        "type": "function",
-                        "function": {"name": _TOOL_NAME, "parameters": _TOOL_SCHEMA},
-                    }
-                ]
-                payload["tool_choice"] = {"type": "function", "function": {"name": _TOOL_NAME}}
+            payload["tools"] = [
+                {"type": "function", "function": {"name": _TOOL_NAME, "parameters": _TOOL_SCHEMA}}
+            ]
+            payload["tool_choice"] = {"type": "function", "function": {"name": _TOOL_NAME}}
             payload["max_tokens"] = 96
         elif capability == "reasoning":
             content = "A bag holds 8 red and 5 blue marbles. How many choices are there for 2 of the same color?"
@@ -689,8 +689,13 @@ class Provider:
             else:
                 payload.pop("max_tokens")
                 payload["max_completion_tokens"] = 256
-        payload["messages"] = [{"role": "user", "content": content}]
-        return self._apply_text_profile(payload, reasoning=capability == "reasoning")
+        return self._render(
+            model_id,
+            [{"role": "user", "content": content}],
+            payload,
+            probe_png=image,
+            reasoning=capability == "reasoning",
+        )
 
     def _usage(self, response):
         usage = response.get("usage")
