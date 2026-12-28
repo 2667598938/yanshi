@@ -153,6 +153,7 @@ watch(
       'auth-shell': !showDesktopNav && !auth.isSuperAdmin,
       'admin-shell': auth.isSuperAdmin,
       'login-shell': route.name === 'login',
+      'guest-shell': route.path === GUEST_TASK_PATH,
       'onboarding-shell': route.name === 'onboarding',
     }"
     :style="{ '--notice-h': noticeH + 'px' }"
