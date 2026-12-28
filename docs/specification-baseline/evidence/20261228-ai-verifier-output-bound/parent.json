@@ -1,0 +1,22 @@
+{
+  "pr": 275,
+  "head": "integration/ai-probe-budget-clock-dec28",
+  "head_sha": "28654a3d72e5d0ed9b10eeca5073fc55a386b38d",
+  "tree": "018ca4fca18a43b75998bffc7c531945523c8f35",
+  "code_candidate": "8fa20e52f2f9ee6d9ada1d9db02525e4ef541819",
+  "base": "integration/ai-provider-json-fields-dec28",
+  "base_sha": "411c684dc8455dabc6dca5cd3f93b9b01f22b8ae",
+  "draft": true,
+  "manifest_sha256": "cdcab964e2cbd8ac8f3c76cee53bd4c426767cb590ade590ad1ecaf1fafc71d7",
+  "formal_reviews": 0,
+  "comments": 0,
+  "workflows": [
+    {
+      "name": "Codex task status",
+      "run_number": 1960,
+      "id": 52276502891,
+      "event": "pull_request",
+      "conclusion": "success"
+    }
+  ]
+}

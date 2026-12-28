@@ -1,0 +1,15 @@
+[model27-red] exit=1
+FAILED app/tests/test_ai_provider_verifier.py::test_fixed_probe_exceeding_job_limit_never_reaches_transport[anthropic-reasoning-256-1152]
+FAILED app/tests/test_ai_provider_verifier.py::test_fixed_probe_exceeding_job_limit_never_reaches_transport[openai_compatible-reasoning-128-256]
+FAILED app/tests/test_ai_provider_verifier.py::test_fixed_probe_exceeding_job_limit_never_reaches_transport[openai_compatible-tools-32-96]
+FAILED app/tests/test_ai_provider_verifier.py::test_fixed_probe_exceeding_job_limit_never_reaches_transport[anthropic-tools-95-96]
+4 failed, 11 passed, 1 warning in 3.34s
+
+[model27-green] exit=0
+15 passed, 1 warning in 3.41s
+
+[model27-routes] exit=0
+29 passed, 1 warning in 11.28s
+
+[model27-final] exit=0
+168 passed, 4 warnings in 51.81s

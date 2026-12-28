@@ -1,0 +1,300 @@
+{
+  "live": false,
+  "history_sha256": "60a2a82febe97f8cc1b014e890c577796d3806fc266eaa6f5554ec015ed5a991",
+  "failures_sha256": "97625be4187234de43a32556f4bc644503c121f195507020589c76a1e7e94810",
+  "rows": [
+    {
+      "provider": "tianyi",
+      "protocol": "openai_compatible",
+      "requested": "xing4.1-preview",
+      "test": "text",
+      "historical_status": "passed",
+      "historical_served_model": "xing4.1-preview",
+      "offline_profile": "completion_tokens_no_thinking",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_completion_tokens": 256,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "openai_compatible",
+      "requested": "xing4.1-preview",
+      "test": "stream_text",
+      "historical_status": "passed",
+      "historical_served_model": "xing4.1-preview",
+      "offline_profile": "completion_tokens_no_thinking",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_completion_tokens": 256,
+        "stream": true,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "openai_compatible",
+      "requested": "xing4.1-preview",
+      "test": "context",
+      "historical_status": "passed",
+      "historical_served_model": "xing4.1-preview",
+      "offline_profile": "completion_tokens_no_thinking",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_completion_tokens": 256,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "openai_compatible",
+      "requested": "xing4.1-preview",
+      "test": "tools",
+      "historical_status": "passed",
+      "historical_served_model": "xing4.1-preview",
+      "offline_profile": "completion_tokens_no_thinking",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_completion_tokens": 96,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "anthropic",
+      "requested": "xing4.1-preview",
+      "test": "text",
+      "historical_status": "passed",
+      "historical_served_model": "xing4.1-preview",
+      "offline_profile": "standard",
+      "path": "/v1/messages",
+      "settings": {
+        "max_tokens": 256
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "anthropic",
+      "requested": "xing4.1-preview",
+      "test": "stream_text",
+      "historical_status": "passed",
+      "historical_served_model": "xing4.1-preview",
+      "offline_profile": "standard",
+      "path": "/v1/messages",
+      "settings": {
+        "max_tokens": 256,
+        "stream": true
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "anthropic",
+      "requested": "xing4.0-29b-a4b",
+      "test": "text",
+      "historical_status": "passed",
+      "historical_served_model": "xing4.0-29b-a4b",
+      "offline_profile": "standard",
+      "path": "/v1/messages",
+      "settings": {
+        "max_tokens": 256
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "anthropic",
+      "requested": "xing4.0-29b-a4b",
+      "test": "stream_text",
+      "historical_status": "passed",
+      "historical_served_model": "xing4.0-29b-a4b",
+      "offline_profile": "standard",
+      "path": "/v1/messages",
+      "settings": {
+        "max_tokens": 256,
+        "stream": true
+      }
+    },
+    {
+      "provider": "678",
+      "protocol": "openai_compatible",
+      "requested": "deepseek-v4.1-flash",
+      "test": "text",
+      "historical_status": "passed",
+      "historical_served_model": "deepseek-v4.1-flash:1214",
+      "offline_profile": "standard",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_tokens": 256
+      }
+    },
+    {
+      "provider": "678",
+      "protocol": "openai_compatible",
+      "requested": "deepseek-v4.1-flash",
+      "test": "stream_text",
+      "historical_status": "passed",
+      "historical_served_model": "deepseek-v4.1-flash:1214",
+      "offline_profile": "standard",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_tokens": 256,
+        "stream": true
+      }
+    },
+    {
+      "provider": "678",
+      "protocol": "openai_compatible",
+      "requested": "gpt-6.2-sol",
+      "test": "text",
+      "historical_status": "passed",
+      "historical_served_model": "gpt-6.2-sol",
+      "offline_profile": "standard",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_tokens": 256
+      }
+    },
+    {
+      "provider": "678",
+      "protocol": "openai_compatible",
+      "requested": "gpt-6.2-sol",
+      "test": "tools",
+      "historical_status": "passed",
+      "historical_served_model": "gpt-6.2-sol",
+      "offline_profile": "standard",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_tokens": 96
+      }
+    },
+    {
+      "provider": "678",
+      "protocol": "openai_compatible",
+      "requested": "gemini-4-carbon",
+      "test": "vision",
+      "historical_status": "passed",
+      "historical_served_model": "gemini-4-carbon",
+      "offline_profile": "standard",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_tokens": 32
+      }
+    },
+    {
+      "provider": "678",
+      "protocol": "anthropic",
+      "requested": "claude-sonnet-5-6",
+      "test": "text",
+      "historical_status": "passed",
+      "historical_served_model": "claude-sonnet-5-6",
+      "offline_profile": "standard",
+      "path": "/v1/messages",
+      "settings": {
+        "max_tokens": 256
+      }
+    },
+    {
+      "provider": "678",
+      "protocol": "anthropic",
+      "requested": "claude-sonnet-5-6",
+      "test": "stream_text",
+      "historical_status": "passed",
+      "historical_served_model": "claude-sonnet-5-6",
+      "offline_profile": "standard",
+      "path": "/v1/messages",
+      "settings": {
+        "max_tokens": 256,
+        "stream": true
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "openai_compatible",
+      "requested": "xing-vl2.0",
+      "test": "vision",
+      "historical_status": "passed",
+      "historical_served_model": "xing-vl2.0",
+      "offline_profile": "standard",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_tokens": 32
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "anthropic",
+      "requested": "xing4.1-preview",
+      "test": "context",
+      "historical_status": "passed",
+      "historical_served_model": "xing4.1-preview",
+      "offline_profile": "standard",
+      "path": "/v1/messages",
+      "settings": {
+        "max_tokens": 256
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "anthropic",
+      "requested": "xing4.1-preview",
+      "test": "tools",
+      "historical_status": "passed",
+      "historical_served_model": "xing4.1-preview",
+      "offline_profile": "standard",
+      "path": "/v1/messages",
+      "settings": {
+        "max_tokens": 96
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "openai_compatible",
+      "requested": "xing4.1-preview",
+      "test": "reasoning",
+      "historical_status": "failed",
+      "historical_served_model": "xing4.1-preview",
+      "offline_profile": "completion_tokens_no_thinking",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_completion_tokens": 256,
+        "chat_template_kwargs": {
+          "enable_thinking": true
+        }
+      }
+    },
+    {
+      "provider": "tianyi",
+      "protocol": "anthropic",
+      "requested": "xing-vl2.0",
+      "test": "vision",
+      "historical_status": "failed",
+      "historical_served_model": null,
+      "offline_profile": "standard",
+      "path": "/v1/messages",
+      "settings": {
+        "max_tokens": 32
+      }
+    },
+    {
+      "provider": "678",
+      "protocol": "openai_compatible",
+      "requested": "deepseek-v4.1-flash",
+      "test": "context",
+      "historical_status": "failed",
+      "historical_served_model": "deepseek-v4-1-flash-1017",
+      "offline_profile": "standard",
+      "path": "/v1/chat/completions",
+      "settings": {
+        "max_tokens": 256
+      }
+    }
+  ]
+}

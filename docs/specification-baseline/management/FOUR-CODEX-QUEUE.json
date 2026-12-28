@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-GW-26",
-    "scope": "统一管理员探测的 UTC 预算日和计数时刻",
+    "task_id": "AI-GW-27",
+    "scope": "调试前核对模型实际请求上限",
     "workspace": "/workspace/gateway",
-    "target_branch": "integration/ai-probe-budget-clock-dec28",
+    "target_branch": "integration/ai-verifier-output-bound-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "411c684dc8455dabc6dca5cd3f93b9b01f22b8ae",
-    "current_action": "原版 PostgreSQL 2 项失败、2 项通过。修复后 PostgreSQL 13 项通过、3 条警告，SQLite 48 项通过、4 条警告。",
-    "next_action": "验证只请求一个回答时，上游返回多项或错误序号会否误结算。继续跟踪 #259 正式审查、完整手动 CI、Pillow 修复版和供应商实扣。"
+    "code_base_ref": "28654a3d72e5d0ed9b10eeca5073fc55a386b38d",
+    "current_action": "原版 4 项失败、11 项通过。修正后定向 15 项通过，扩展至 29 项通过，最终 168 项通过、4 条警告。21 组请求参数离线核验，无实际供应商调用。",
+    "next_action": "先回读本轮交付、#259 独审和完整手动 CI。按分册核对同一模型、协议与实际参数，继续验证单回答请求的候选数量和序号。保留天翼超限、图片支持、678 映射和实际账单门禁。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -5191,7 +5191,7 @@
       ],
       "status": "blocked",
       "audit_status": "pending",
-      "draft_status": "local_candidate",
+      "draft_status": "draft_verified",
       "base_branch": "integration/ai-provider-json-fields-dec28",
       "execution_authorization": "AUTH-AI-STACK-20261228",
       "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
@@ -5200,6 +5200,37 @@
         "server/app/services/ai_probe_budget.py",
         "server/app/tests/test_ai_probe_clock.py",
         "docs/specification-baseline/evidence/20261228-ai-probe-budget-clock/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/ai-sprint/20261207/API-CONTRACT.md"
+      ],
+      "pr": 275,
+      "delivery_head_sha": "28654a3d72e5d0ed9b10eeca5073fc55a386b38d"
+    },
+    {
+      "id": "AI-GW-27",
+      "scope": "调试前核对模型实际请求上限",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-verifier-output-bound-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "28654a3d72e5d0ed9b10eeca5073fc55a386b38d",
+      "code_candidate_sha": "e3f84f0d76adcd2d321d9b1a0edce403352ef387",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "AI-GW-26"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "draft_status": "local_candidate",
+      "base_branch": "integration/ai-probe-budget-clock-dec28",
+      "execution_authorization": "AUTH-AI-STACK-20261228",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "server/app/tests/test_ai_provider_verifier.py",
+        "server/scripts/verify_ai_provider.py",
+        "docs/specification-baseline/evidence/20261228-ai-verifier-output-bound/",
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json",
         "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",

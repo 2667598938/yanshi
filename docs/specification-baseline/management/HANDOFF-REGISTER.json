@@ -1003,7 +1003,41 @@
       "local_status": "原版 PostgreSQL 2 项失败、2 项通过。修复后 PostgreSQL 13 项通过、3 条警告，SQLite 48 项通过、4 条警告。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "验证只请求一个回答时，上游返回多项或错误序号会否误结算。继续跟踪 #259 正式审查、完整手动 CI、Pillow 修复版和供应商实扣。"
+      "next_action": "验证只请求一个回答时，上游返回多项或错误序号会否误结算。继续跟踪 #259 正式审查、完整手动 CI、Pillow 修复版和供应商实扣。",
+      "pr": 275,
+      "delivery_head_sha": "28654a3d72e5d0ed9b10eeca5073fc55a386b38d"
+    },
+    {
+      "id": "H-AI-GW-27",
+      "task_id": "AI-GW-27",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "调试前核对模型实际请求上限",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-verifier-output-bound-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "28654a3d72e5d0ed9b10eeca5073fc55a386b38d",
+      "code_candidate_sha": "e3f84f0d76adcd2d321d9b1a0edce403352ef387",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "server/app/tests/test_ai_provider_verifier.py",
+        "server/scripts/verify_ai_provider.py",
+        "docs/specification-baseline/evidence/20261228-ai-verifier-output-bound/MODEL-CHECKS.md",
+        "docs/specification-baseline/evidence/20261228-ai-verifier-output-bound/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-verifier-output-bound/capture_models.py",
+        "docs/specification-baseline/evidence/20261228-ai-verifier-output-bound/models.json",
+        "docs/specification-baseline/evidence/20261228-ai-verifier-output-bound/parent.json",
+        "docs/specification-baseline/evidence/20261228-ai-verifier-output-bound/test-results.txt",
+        "docs/specification-baseline/evidence/20261228-ai-verifier-output-bound/SHA256SUMS.txt",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "5f98b300ba9a6fc1891929a859600a623c859868c7baaec5226da7c059ed1b1b",
+      "local_status": "原版 4 项失败、11 项通过。修正后定向 15 项通过，扩展至 29 项通过，最终 168 项通过、4 条警告。21 组请求参数离线核验，无实际供应商调用。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "先回读本轮交付、#259 独审和完整手动 CI。按分册核对同一模型、协议与实际参数，继续验证单回答请求的候选数量和序号。保留天翼超限、图片支持、678 映射和实际账单门禁。"
     }
   ],
   "required_fields": [

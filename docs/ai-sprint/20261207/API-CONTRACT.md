@@ -199,3 +199,7 @@ Provider 内部异常可携带过滤后的 request_id、served_model、实际 ht
 ### AI-GW-26 统一管理员探测的 UTC 预算日和计数时刻
 
 管理员探测在持有配置锁时取得一个 UTC 准入时刻，渠道分钟计数、预算核查和探测记录创建时间共用该时刻。探测次数、预留、币种差异及估算超额按当日零点至次日零点前统计。账单超额仍按首次匹配审计的 UTC 日计算。并发中的请求继续跨日占用并发名额，响应完成时的渠道健康记录使用完成时刻。
+
+### AI-GW-27 调试前核对模型实际请求上限
+
+显式调试脚本对生成类任务按实际渲染的 max_tokens 或 max_completion_tokens 校验任务上限。固定模板超过授权上限时输出 not_run、not_sent、probe_limit_exceeded，并分别留存 requested_output_limit 与 rendered_output_limit，不发送、不抬高限额、不静默换模型。已渲染并进入正常请求流程时，HTTP 或模型核对失败也可记录 effective_output_limit。管理员和普通用户业务 API 不变。
