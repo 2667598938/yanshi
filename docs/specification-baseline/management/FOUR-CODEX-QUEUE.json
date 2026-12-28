@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "PAY-13",
-    "scope": "重复到账和关单后到账单列复核，保护原单权益、用券和退款",
+    "task_id": "SYNC-01",
+    "scope": "学习数据跨窗口同步时保护新版任务、待处理冲突与离线改动",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/payment-exceptions-dec29",
+    "target_branch": "integration/learning-sync-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "b9ffbdd863204910b7e8380bb8ff549a293d3d45",
-    "current_action": "验签后按渠道交易号分流和留证，原订单、权益、用券与退款保持独立。分批覆盖 SQLite 96 项、PostgreSQL 24 项，前端 59 项和两种宽度的浏览器复核通过。两库迁移及有异常流水时拒绝降级已核验。",
-    "next_action": "按项目验收清单推进整体验收。先核对全量回归失败及任务、专注、跨设备同步、冲突处理，优先修复可复现的用户数据丢失。独立审计、正式 CI 和生产门禁继续单独核验。"
+    "code_base_ref": "82157f1aadd756d3f1dc0a878cbdc052ec5b8686",
+    "current_action": "在原同步引擎中合并整页与游标，保留新版本、离线队列与冲突证据。同步和弹窗相关 28 项通过。两组 Chromium 会话通过 T19 双向同步、T20 两种选择与换账号隔离验证。",
+    "next_action": "继续执行项目核心验收。优先核验 T21 错题题图与解析图离线补传期间的编辑与删除，随后按全量回归结果处理可复现的失败，并核对 T22 换号和 T23 恢复。独审、真机与生产门禁保持独立。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6240,7 +6240,40 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "pr": 301
+      "pr": 301,
+      "delivery_head_sha": "82157f1aadd756d3f1dc0a878cbdc052ec5b8686"
+    },
+    {
+      "id": "SYNC-01",
+      "scope": "学习数据跨窗口同步时保护新版任务、待处理冲突与离线改动",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/learning-sync-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "82157f1aadd756d3f1dc0a878cbdc052ec5b8686",
+      "code_candidate_sha": "7215056de4c0f49cd5a5328b851a9a725985d87e",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "PAY-13"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "draft_status": "draft_verified",
+      "base_branch": "integration/payment-exceptions-dec29",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "docs/acceptance-checklist.md",
+        "web/src/components/ConflictDialog.vue",
+        "web/src/sync/engine.js",
+        "web/tests/sync-boundaries.test.js",
+        "web/tests/task-conflict-dialog.test.js",
+        "docs/specification-baseline/evidence/20261229-learning-sync/",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "pr": 302
     }
   ],
   "required_workflows_by_pr": {
