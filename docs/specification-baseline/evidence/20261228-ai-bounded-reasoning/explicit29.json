@@ -1,0 +1,112 @@
+{
+  "scope": "Provider layer only; no real wallet HTTP billing or actual supplier charges verified",
+  "code_revision": "8a7cf851d0759260694d901f4388e6f6b8504ed1",
+  "source_files_sha256": {
+    "server/scripts/verify_ai_provider.py": "ab53b34d06b63944c1590951fbfe5c4907f4a46b6d0f585bd9cbaac59a62ec61",
+    "server/app/services/ai_providers.py": "334d1bff9120f805c24840690585d75a8c55d3d578ce51460dd00f875d8e4eca",
+    "server/app/services/ai_litellm.py": "9948c84f5cee9278606aab12591490c0c2211b4bc664e52b37f0e916f0183659",
+    "server/app/services/ai_provider_sse.py": "199cf6461a905591587eb1f630f8e0dbeb163915fc8a66f8d81185a80fde4535"
+  },
+  "source_worktree_dirty": false,
+  "actual_supplier_charges": null,
+  "records": [
+    {
+      "kind": "probe",
+      "model": "deepseek-v4-1-flash-1017",
+      "protocol": "openai_compatible",
+      "capability": "text",
+      "status": "failed",
+      "error": "upstream_unavailable",
+      "failure_phase": "sent_or_unknown",
+      "http_status": 503,
+      "diagnostic_terms": [],
+      "served_model": null,
+      "request_id_sha256": null,
+      "effective_output_limit": 256,
+      "elapsed_ms": 5544,
+      "provider": "678",
+      "observed_at": "2026-12-28T11:07:06.466579+00:00"
+    },
+    {
+      "kind": "probe",
+      "model": "deepseek-v4-pro",
+      "protocol": "openai_compatible",
+      "capability": "text",
+      "status": "failed",
+      "error": "upstream_model_mismatch",
+      "failure_phase": "sent_or_unknown",
+      "http_status": 200,
+      "diagnostic_terms": [],
+      "served_model": "gpt-6.1-sol",
+      "request_id_sha256": "db2ef504a2d049a4db87014bde6d342d51677586392f1e9f9d7c0a06ca0ab5fd",
+      "effective_output_limit": 256,
+      "reported_input_tokens": 162,
+      "reported_output_tokens": 5,
+      "reported_usage_details": {
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "usage_confirmed": false,
+      "elapsed_ms": 1301,
+      "provider": "678",
+      "observed_at": "2026-12-28T11:07:07.768575+00:00"
+    },
+    {
+      "kind": "probe",
+      "model": "gpt-6.2-sol",
+      "protocol": "openai_compatible",
+      "capability": "text",
+      "status": "passed",
+      "provider_outcome": "succeeded",
+      "input_tokens": 162,
+      "output_tokens": 5,
+      "usage_details": {
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "usage_confirmed": true,
+      "effective_output_limit": 256,
+      "served_model": "gpt-6.2-sol",
+      "request_id_sha256": "b0e81fafcea01a57d32dab04cc97f81df7800109eed9b2a3ab02b05fcbeff8cd",
+      "elapsed_ms": 1758,
+      "provider": "678",
+      "observed_at": "2026-12-28T11:07:09.527329+00:00"
+    },
+    {
+      "kind": "probe",
+      "model": "gpt-6.2-sol",
+      "protocol": "openai_compatible",
+      "capability": "stream_text",
+      "status": "passed",
+      "provider_outcome": "succeeded",
+      "input_tokens": 162,
+      "output_tokens": 5,
+      "usage_details": {
+        "cached_input_tokens": 0
+      },
+      "usage_confirmed": true,
+      "effective_output_limit": 256,
+      "served_model": "gpt-6.2-sol",
+      "request_id_sha256": null,
+      "elapsed_ms": 2010,
+      "provider": "678",
+      "observed_at": "2026-12-28T11:07:27.216348+00:00"
+    },
+    {
+      "kind": "context",
+      "model": "gpt-6.2-sol",
+      "protocol": "openai_compatible",
+      "capability": null,
+      "status": "passed",
+      "input_tokens": 6909,
+      "output_tokens": 13,
+      "truncated": false,
+      "effective_output_limit": 256,
+      "served_model": "gpt-6.2-sol",
+      "request_id_sha256": "7065826bb52de1b033c2e66f865d2e05e7400b27e9e588453e1f0ea304803316",
+      "elapsed_ms": 2167,
+      "provider": "678",
+      "observed_at": "2026-12-28T11:07:29.384117+00:00"
+    }
+  ]
+}

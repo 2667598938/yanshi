@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-29 · 缩短思考探测并验证答案和推理信号
+
+从 [#277](https://github.com/2667598938/yanshi/pull/277) 的 `d02feba6478d4f2459c4bb24475443eadee2a778` 接续，分支 `integration/ai-bounded-reasoning-dec28`，代码候选 `8a7cf851d0759260694d901f4388e6f6b8504ed1`。[复现与限制](../../specification-baseline/evidence/20261228-ai-bounded-reasoning/README.md)。天翼显式思考探测在 256 限额内实测答对 38，总输出 56，推理 51。协议 194 通过，全量 AI 514 通过、4 条件跳过。
+
+按用户最新指示先推进整体开发，余下模型兼容问题后置。保留独审、CI、Pillow 和账单门禁。 #259 及后继独审待定，Pillow 严格审计未通过。未授权合并、部署、代签或改变收费。
+
 ## AI-GW-28 · 单回答候选与结算
 
 从 [#276](https://github.com/2667598938/yanshi/pull/276) 的 `dd456f1d86c784443f83c22751f31be2f6430612` 接续，分支 `integration/ai-single-choice-contract-dec28`，代码候选 `a3bff074d2970dc779483dd272f28f2cf427391b`。[复现与限制](../../specification-baseline/evidence/20261228-ai-single-choice/README.md)。合成钱包原版多回答扣 13 单位，修复后拒收且零扣。全量 AI 511 通过、4 条件跳过，隔离 PostgreSQL 48 通过。真实目录 2 项通过，生成 4/9 通过，678 三种请求均返回异名，天翼思考超限和 Messages 图片 400 仍在。

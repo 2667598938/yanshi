@@ -207,3 +207,7 @@ Provider 内部异常可携带过滤后的 request_id、served_model、实际 ht
 ### AI-GW-28 单回答候选
 
 OpenAI 兼容单回答 JSON 和流式回答帧只接受一个对象。省略 index 仍兼容，显式值必须是整数 0。保留流式结束后的空 choices 用量帧与 Anthropic 多内容块。歧义结果按 upstream_protocol_error 拒收，不交付第一项，不据汇总用量扣费。已出站成本待核，临时正文丢弃。模型身份门禁及管理员已知超限诊断优先级不变。
+
+### AI-GW-29 显式思考合成探测
+
+OpenAI 兼容 completion_tokens_no_thinking 配置的 reasoning 探测使用原配对题的算式，要求可见答案去除首尾空白后等于 38，同时保留推理信号、有效用量、结束原因与上限检查。显式开启思考，max_completion_tokens 仍为 256。普通用户文本、其他配置和历史失败记录不变。短探测成功不证明任意复杂问题均能在相同上限内完成。

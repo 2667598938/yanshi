@@ -1071,7 +1071,41 @@
       "local_status": "合成钱包原版多回答扣 13 单位，修复后拒收且零扣。全量 AI 511 通过、4 条件跳过，隔离 PostgreSQL 48 通过。真实目录 2 项通过，生成 4/9 通过，678 三种请求均返回异名，天翼思考超限和 Messages 图片 400 仍在。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "回读本批草稿和正式独审、完整 CI。继续核验模型身份与账单关联、天翼推理计数和 Messages 视觉支持。不得重发真实失败。"
+      "next_action": "回读本批草稿和正式独审、完整 CI。继续核验模型身份与账单关联、天翼推理计数和 Messages 视觉支持。不得重发真实失败。",
+      "pr": 277,
+      "delivery_head_sha": "d02feba6478d4f2459c4bb24475443eadee2a778"
+    },
+    {
+      "id": "H-AI-GW-29",
+      "task_id": "AI-GW-29",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "缩短思考探测并验证答案和推理信号",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-bounded-reasoning-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "d02feba6478d4f2459c4bb24475443eadee2a778",
+      "code_candidate_sha": "8a7cf851d0759260694d901f4388e6f6b8504ed1",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "server/app/services/ai_providers.py",
+        "server/app/tests/test_ai_provider_verifier.py",
+        "docs/specification-baseline/evidence/20261228-ai-bounded-reasoning/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-bounded-reasoning/SHA256SUMS.txt",
+        "docs/specification-baseline/evidence/20261228-ai-bounded-reasoning/controls29.json",
+        "docs/specification-baseline/evidence/20261228-ai-bounded-reasoning/explicit29.json",
+        "docs/specification-baseline/evidence/20261228-ai-bounded-reasoning/routes29.json",
+        "docs/specification-baseline/evidence/20261228-ai-bounded-reasoning/short29.json",
+        "docs/specification-baseline/evidence/20261228-ai-bounded-reasoning/vision29.json",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "b875d592de27f72bf3869e65eaa5c96321a2c7224e5976d5227b286b117edea7",
+      "local_status": "天翼显式思考探测在 256 限额内实测答对 38，总输出 56，推理 51。协议 194 通过，全量 AI 514 通过、4 条件跳过。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "按用户最新指示先推进整体开发，余下模型兼容问题后置。保留独审、CI、Pillow 和账单门禁。"
     }
   ],
   "required_fields": [
