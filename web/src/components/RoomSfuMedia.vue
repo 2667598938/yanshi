@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { ConnectionState, Room, RoomEvent, Track, VideoPresets } from 'livekit-client'
 import { roomApi } from '../api'
 
@@ -11,7 +11,17 @@ const connectionState = ref('disconnected')
 const muted = ref(false)
 const cameraOff = ref(true)
 const needsAudio = ref(false)
-const videos = ref([])
+const videos = shallowRef([])
+const sharing = ref(false)
+const changing = ref(false)
+const microphones = ref([])
+const cameras = ref([])
+const microphoneId = ref('')
+const cameraId = ref('')
+const peers = ref([])
+const volumes = ref({})
+const capacity = ref(25)
+const canShare = !!navigator.mediaDevices?.getDisplayMedia
 const selfVideo = ref(null)
 const audioHost = ref(null)
 const participantCount = ref(0)
@@ -21,10 +31,42 @@ let alive = true
 let generation = 0
 let stopping = false
 const remoteAudio = new Map()
+let subscriptionTimer = null
+
+// Pace WebRTC renegotiations on entry. Subscribe to every track, audio first.
+function subscriptions(client, current) {
+  const pending = new Map()
+  const requested = new WeakSet()
+  function drain() {
+    subscriptionTimer = null
+    if (!current()) return
+    const batch = [...pending.values()]
+      .sort((a, b) => Number(a.kind !== Track.Kind.Audio) - Number(b.kind !== Track.Kind.Audio))
+      .slice(0, 2)
+    for (const pub of batch) {
+      pending.delete(pub.trackSid)
+      if (pub.isSubscribed || requested.has(pub)) continue
+      requested.add(pub)
+      pub.setSubscribed(true)
+    }
+    if (pending.size) subscriptionTimer = setTimeout(drain, 300)
+  }
+  function enqueue(pub) {
+    if (!pub.isSubscribed && !requested.has(pub)) pending.set(pub.trackSid, pub)
+    if (!subscriptionTimer && pending.size) subscriptionTimer = setTimeout(drain, 0)
+  }
+  function sync() {
+    pending.clear()
+    for (const participant of client.remoteParticipants.values()) {
+      for (const pub of participant.trackPublications.values()) enqueue(pub)
+    }
+  }
+  return { enqueue, sync, remove: (pub) => pending.delete(pub.trackSid) }
+}
 
 const statusText = computed(() => {
   if (connectionState.value === ConnectionState.Connected)
-    return `${participantCount.value} / 25 在线`
+    return `${participantCount.value} / ${capacity.value} 在线`
   if (connecting.value) return '正在连接…'
   return '未连接'
 })
@@ -44,56 +86,118 @@ function bindSelf(element) {
 }
 
 function bindRemote(element, row) {
-  if (!element || !row.track) return
-  row.track.attach(element)
+  if (element && !row.track.attachedElements?.includes(element)) row.track.attach(element)
 }
 
 function clearRemote(row) {
-  row.track?.detach()
+  row.track.detach()
 }
 
-async function refreshParticipants() {
+function refreshParticipants() {
   if (!room) return
-  participantCount.value = room.participants.size + 1
+  participantCount.value = room.remoteParticipants.size + 1
   const rows = []
-  for (const participant of room.participants.values()) {
-    const publication = [...participant.videoTrackPublications.values()].find(
-      (item) => item.track && !item.isMuted,
-    )
-    if (publication?.track) {
+  const people = []
+  for (const participant of room.remoteParticipants.values()) {
+    people.push({ id: participant.identity, name: participantName(participant) })
+    for (const pub of participant.videoTrackPublications.values()) {
+      if (!pub.track || pub.isMuted) continue
+      const screen = pub.source === Track.Source.ScreenShare
       rows.push({
-        id: participant.identity,
-        nickname: participantName(participant),
-        track: publication.track,
+        id: participant.identity + ':' + pub.trackSid,
+        screen,
+        nickname: participantName(participant) + (screen ? ' · 共享屏幕' : ''),
+        track: pub.track,
       })
     }
   }
-  videos.value = rows
-  await nextTick()
+  const current = new Set(rows.map((r) => r.track))
+  for (const old of videos.value) if (!current.has(old.track)) clearRemote(old)
+  videos.value = rows.sort((a, b) => Number(b.screen) - Number(a.screen))
+  peers.value = people
+  sharing.value = room.localParticipant.isScreenShareEnabled
+}
+
+function setVolume(id, value) {
+  volumes.value[id] = Number(value)
+  room?.remoteParticipants.get(id)?.setVolume(Number(value) / 100)
 }
 
 function attachAudio(track, participant) {
+  if (remoteAudio.has(track)) return
   const element = track.attach()
   element.autoplay = true
   element.setAttribute('data-livekit-audio', participant.identity)
   audioHost.value?.appendChild(element)
-  remoteAudio.set(participant.identity, element)
+  remoteAudio.set(track, { element, id: participant.identity })
+  if (volumes.value[participant.identity] != null)
+    setVolume(participant.identity, volumes.value[participant.identity])
   element.play?.().catch(() => {
-    needsAudio.value = true
+    if (remoteAudio.has(track)) needsAudio.value = true
   })
 }
 
-function detachAudio(identity) {
-  const element = remoteAudio.get(identity)
-  if (element) {
-    element.remove()
-    remoteAudio.delete(identity)
-  }
+function detachAudio(track) {
+  const attached = remoteAudio.get(track)
+  if (!attached) return
+  track.detach(attached.element)
+  attached.element.remove()
+  remoteAudio.delete(track)
 }
 
 async function playAudio() {
-  for (const element of remoteAudio.values()) await element.play?.().catch(() => {})
-  needsAudio.value = false
+  const client = room
+  try {
+    await client.startAudio()
+    await Promise.all([...remoteAudio.values()].map(({ element }) => element.play()))
+    if (client === room) needsAudio.value = false
+  } catch {
+    if (client === room) needsAudio.value = true
+  }
+}
+
+async function refreshDevices(client) {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices()
+    if (client !== room) return
+    microphones.value = devices.filter((d) => d.kind === 'audioinput' && d.deviceId)
+    cameras.value = devices.filter((d) => d.kind === 'videoinput' && d.deviceId)
+    microphoneId.value = client.getActiveDevice('audioinput') || ''
+    cameraId.value = client.getActiveDevice('videoinput') || ''
+  } catch {
+    /* 浏览器可限制设备枚举，仍可使用默认设备。 */
+  }
+}
+
+async function changeMedia(fn) {
+  if (!room || changing.value) return
+  const client = room
+  changing.value = true
+  error.value = ''
+  try {
+    await fn(client)
+    if (client !== room) return
+    muted.value = !client.localParticipant.isMicrophoneEnabled
+    cameraOff.value = !client.localParticipant.isCameraEnabled
+    refreshParticipants()
+    await nextTick()
+    if (client === room) bindSelf(selfVideo.value)
+  } catch (e) {
+    if (client === room)
+      error.value =
+        e.name === 'NotAllowedError' ? '未获得设备或共享权限' : '设备切换失败，请检查权限和设备状态'
+  } finally {
+    if (client === room) {
+      changing.value = false
+      refreshDevices(client)
+    }
+  }
+}
+
+function switchDevice(kind, id) {
+  return changeMedia(async (client) => {
+    if (!(await client.switchActiveDevice(kind, id))) throw new Error()
+  })
 }
 
 async function connect(withCamera = true) {
@@ -108,78 +212,112 @@ async function connect(withCamera = true) {
     const grant = await roomApi.sfuToken(props.roomId)
     if (!alive || seq !== generation) return
     const client = new Room({
+      singlePeerConnection: false,
       adaptiveStream: true,
       dynacast: true,
       videoCaptureDefaults: { resolution: VideoPresets.h360.resolution },
       audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true },
     })
     room = client
-    client.on(RoomEvent.ConnectionStateChanged, (state) => {
+    capacity.value = grant.max_participants || 25
+    const current = () => alive && client === room && seq === generation
+    const listen = (event, handler) =>
+      client.on(event, (...args) => {
+        if (current()) handler(...args)
+      })
+    listen(RoomEvent.ConnectionStateChanged, (state) => {
       connectionState.value = state
-      if (state === ConnectionState.Disconnected && active.value) {
+      if (state === ConnectionState.Disconnected) {
         error.value ||= '音视频连接已断开，请重新加入'
         stop()
       }
     })
-    client.on(RoomEvent.ParticipantConnected, () => refreshParticipants())
-    client.on(RoomEvent.ParticipantDisconnected, (participant) => {
-      detachAudio(participant.identity)
+    const queue = subscriptions(client, current)
+    listen(RoomEvent.TrackPublished, queue.enqueue)
+    listen(RoomEvent.TrackSubscriptionFailed, () => {
+      error.value = '部分研友的音视频暂时无法接收，请重新加入'
+    })
+    listen(RoomEvent.TrackUnpublished, queue.remove)
+    listen(RoomEvent.Reconnected, queue.sync)
+    listen(RoomEvent.ParticipantConnected, refreshParticipants)
+    listen(RoomEvent.ParticipantDisconnected, (participant) => {
+      for (const [track, entry] of remoteAudio)
+        if (entry.id === participant.identity) detachAudio(track)
+      delete volumes.value[participant.identity]
+      queue.sync()
       refreshParticipants()
     })
-    client.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
-      if (track.kind === Track.Kind.Video) refreshParticipants()
-      else if (track.kind === Track.Kind.Audio) attachAudio(track, participant)
-      else if (track.kind === Track.Kind.Stream) {
-        for (const child of track.stream?.getTracks?.() || []) {
-          if (child.kind === 'video') refreshParticipants()
-        }
-      }
-    })
-    client.on(RoomEvent.TrackUnsubscribed, (track, _publication, participant) => {
-      if (track.kind === Track.Kind.Audio) detachAudio(participant.identity)
+    listen(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+      if (track.kind === Track.Kind.Audio) attachAudio(track, participant)
       refreshParticipants()
     })
-    client.on(RoomEvent.LocalTrackPublished, async () => {
-      await nextTick()
-      bindSelf(selfVideo.value)
-      refreshParticipants()
+    listen(RoomEvent.TrackUnsubscribed, (track) => {
+      detachAudio(track)
+      // SDK emits unsubscribe before clearing publication.track.
+      queueMicrotask(() => {
+        if (current()) refreshParticipants()
+      })
     })
-    client.on(RoomEvent.LocalTrackUnpublished, async () => {
-      await nextTick()
-      bindSelf(selfVideo.value)
-      refreshParticipants()
+    for (const event of [
+      RoomEvent.TrackUnpublished,
+      RoomEvent.TrackMuted,
+      RoomEvent.TrackUnmuted,
+      RoomEvent.LocalTrackPublished,
+      RoomEvent.LocalTrackUnpublished,
+      RoomEvent.Reconnected,
+    ]) {
+      listen(event, () => {
+        refreshParticipants()
+        muted.value = !client.localParticipant.isMicrophoneEnabled
+        cameraOff.value = !client.localParticipant.isCameraEnabled
+        nextTick(() => {
+          if (current()) bindSelf(selfVideo.value)
+        })
+      })
+    }
+    listen(RoomEvent.MediaDevicesChanged, () => refreshDevices(client))
+    listen(RoomEvent.AudioPlaybackStatusChanged, () => {
+      needsAudio.value = !client.canPlaybackAudio
     })
-    client.on(RoomEvent.ActiveSpeakersChanged, () => {})
-    client.on(RoomEvent.MediaDevicesError, (event) => {
-      error.value = event?.message || '无法访问摄像头或麦克风，请检查浏览器权限'
+    listen(RoomEvent.MediaDevicesError, () => {
+      error.value = '无法访问摄像头或麦克风，请检查浏览器权限'
     })
-    await client.connect(grant.url, grant.token, { autoSubscribe: true })
+    await client.connect(grant.url, grant.token, { autoSubscribe: false })
     if (!alive || seq !== generation) {
       await client.disconnect()
       return
     }
     await nextTick()
+    if (!current()) return
+    queue.sync()
     if (selfVideo.value) bindSelf(selfVideo.value)
     try {
       await client.localParticipant.setMicrophoneEnabled(true)
+      if (!current()) return
       muted.value = false
     } catch {
+      if (!current()) return
       muted.value = true
       error.value = '麦克风未开启，可在浏览器允许权限后重新连接'
     }
     if (withCamera) {
       try {
         await client.localParticipant.setCameraEnabled(true)
+        if (!current()) return
         cameraOff.value = false
       } catch {
+        if (!current()) return
         error.value ||= '摄像头未开启，可仅用麦克风继续'
       }
     }
     cameraOff.value = !client.localParticipant.getTrackPublication(Track.Source.Camera)?.track
+    if (!current()) return
+    refreshDevices(client)
     active.value = true
     connecting.value = false
     connectionState.value = client.state
     await nextTick()
+    if (!current()) return
     bindSelf(selfVideo.value)
     refreshParticipants()
   } catch (e) {
@@ -191,42 +329,28 @@ async function connect(withCamera = true) {
       stop()
     }
   }
-  connecting.value = false
-}
-
-async function toggleAudio() {
-  if (!room) return
-  try {
-    const next = muted.value
-    await room.localParticipant.setMicrophoneEnabled(next)
-    muted.value = !next
-  } catch {
-    error.value = '麦克风切换失败，请检查浏览器权限'
-  }
-}
-
-async function toggleVideo() {
-  if (!room) return
-  try {
-    await room.localParticipant.setCameraEnabled(cameraOff.value)
-    cameraOff.value = !cameraOff.value
-    await nextTick()
-    bindSelf(selfVideo.value)
-    refreshParticipants()
-  } catch {
-    error.value = '摄像头切换失败，请检查浏览器权限'
-  }
+  if (seq === generation) connecting.value = false
 }
 
 function stop() {
   if (stopping) return
   stopping = true
   generation += 1
+  clearTimeout(subscriptionTimer)
+  subscriptionTimer = null
   for (const row of videos.value) clearRemote(row)
   videos.value = []
   for (const identity of [...remoteAudio.keys()]) detachAudio(identity)
   const current = room
   room = null
+  microphones.value = []
+  cameras.value = []
+  cameraId.value = ''
+  microphoneId.value = ''
+  peers.value = []
+  volumes.value = {}
+  sharing.value = false
+  changing.value = false
   if (current) current.disconnect().catch(() => {})
   if (selfVideo.value) selfVideo.value.srcObject = null
   active.value = false
@@ -239,6 +363,7 @@ function stop() {
   stopping = false
 }
 
+watch(() => props.roomId, stop)
 onBeforeUnmount(() => {
   alive = false
   stop()
@@ -259,7 +384,7 @@ onBeforeUnmount(() => {
         <span v-if="cameraOff" class="camera-placeholder">摄像头已关闭</span>
         <figcaption>我{{ muted ? ' · 已静音' : '' }}</figcaption>
       </figure>
-      <figure v-for="user in videos" :key="user.id">
+      <figure v-for="user in videos" :key="user.id" :class="{ screen: user.screen }">
         <video
           :ref="(element) => bindRemote(element, user)"
           autoplay
@@ -273,8 +398,53 @@ onBeforeUnmount(() => {
     <button v-if="needsAudio" class="btn btn-outline btn-block" @click="playAudio">
       点击播放研友声音
     </button>
+    <details v-if="active" class="media-config">
+      <summary>设备与研友音量</summary>
+      <label v-if="microphones.length"
+        >麦克风
+        <select
+          :value="microphoneId"
+          :disabled="changing"
+          @change="switchDevice('audioinput', $event.target.value)"
+        >
+          <option disabled value="">系统默认</option>
+          <option
+            v-for="(device, i) in microphones"
+            :key="device.deviceId"
+            :value="device.deviceId"
+          >
+            {{ device.label || '麦克风 ' + (i + 1) }}
+          </option>
+        </select></label
+      >
+      <label v-if="cameras.length"
+        >摄像头
+        <select
+          :value="cameraId"
+          :disabled="changing"
+          @change="switchDevice('videoinput', $event.target.value)"
+        >
+          <option disabled value="">系统默认</option>
+          <option v-for="(device, i) in cameras" :key="device.deviceId" :value="device.deviceId">
+            {{ device.label || '摄像头 ' + (i + 1) }}
+          </option>
+        </select></label
+      >
+      <label v-for="peer in peers" :key="peer.id"
+        >{{ peer.name }}
+        <input
+          type="range"
+          min="0"
+          max="100"
+          :value="volumes[peer.id] ?? 100"
+          @input="setVolume(peer.id, $event.target.value)"
+        />
+        {{ volumes[peer.id] ?? 100 }}%
+      </label>
+    </details>
     <div class="media-actions">
       <template v-if="!active">
+        <button v-if="connecting" class="btn btn-danger" @click="stop">取消连接</button>
         <button class="btn btn-primary" :disabled="connecting" @click="connect(true)">
           {{ connecting ? '正在连接…' : '开启摄像头共学' }}
         </button>
@@ -283,11 +453,29 @@ onBeforeUnmount(() => {
         </button>
       </template>
       <template v-else>
-        <button class="btn btn-outline" @click="toggleAudio">
+        <button
+          class="btn btn-outline"
+          :disabled="changing"
+          @click="changeMedia((c) => c.localParticipant.setMicrophoneEnabled(muted))"
+        >
           {{ muted ? '取消静音' : '静音' }}
         </button>
-        <button class="btn btn-outline" @click="toggleVideo">
+        <button
+          class="btn btn-outline"
+          :disabled="changing"
+          @click="changeMedia((c) => c.localParticipant.setCameraEnabled(cameraOff))"
+        >
           {{ cameraOff ? '打开画面' : '关闭画面' }}
+        </button>
+        <button
+          v-if="canShare"
+          class="btn btn-outline"
+          :disabled="changing"
+          @click="
+            changeMedia((c) => c.localParticipant.setScreenShareEnabled(!sharing, { audio: false }))
+          "
+        >
+          {{ sharing ? '停止共享' : '共享屏幕' }}
         </button>
         <button class="btn btn-danger" @click="stop">关闭音视频</button>
       </template>
@@ -357,6 +545,32 @@ figcaption {
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font-size: 11px;
+}
+.screen {
+  grid-column: 1/-1;
+  aspect-ratio: 16/9;
+}
+.screen video {
+  object-fit: contain;
+}
+.media-config {
+  font-size: 0.86rem;
+  margin: 0.6rem 0;
+}
+.media-config summary {
+  cursor: pointer;
+}
+.media-config label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+.media-config select {
+  max-width: 100%;
+  min-width: 0;
 }
 .audio-host {
   display: none;
