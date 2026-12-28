@@ -1920,7 +1920,35 @@
       "local_status": "修复跨事务旧余额覆盖退款冻结、旧报价重用与旧请求状态误判。实测并发退款通知、取消和清扫，过期额度不恢复。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "继续核对现有额度和供应商预算在取消、切换渠道及重放时的守恒与到期说明。保留独立审计、真实渠道、完整 CI、严格依赖和正式发布门禁。"
+      "next_action": "继续核对现有额度和供应商预算在取消、切换渠道及重放时的守恒与到期说明。保留独立审计、真实渠道、完整 CI、严格依赖和正式发布门禁。",
+      "pr": 298,
+      "delivery_head_sha": "03c431b36301421f3b40757f1064a16f7a1c8162"
+    },
+    {
+      "id": "H-PAY-11",
+      "task_id": "PAY-11",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "到期取消及供应商预算独立释放",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/expiry-budget-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "03c431b36301421f3b40757f1064a16f7a1c8162",
+      "code_candidate_sha": "784a1d483aa6254fa60ba87a879390ac7d4a54c9",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "server/app/tests/test_ai_supplier_budget.py",
+        "docs/specification-baseline/evidence/20261228-expiry-budget/README.md",
+        "docs/specification-baseline/evidence/20261228-expiry-budget/SHA256SUMS.txt",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "7ba3e26a6d01eff77e06df06b8e15247d224a2134c9289c80138f46cbf49df36",
+      "local_status": "核对赠额到期取消与供应商成本释放，补充迟到回执、账单和请求重放的两库回归。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "继续核对供应商预算与用户钱包在实际渠道切换、取消及跨日对账时的一致性，限合成回归。保留独审、完整 CI、严格依赖与发布门禁。"
     }
   ],
   "required_fields": [
