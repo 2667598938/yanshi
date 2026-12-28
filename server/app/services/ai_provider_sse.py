@@ -175,6 +175,23 @@ def openai_text(events, provider, model, on_delta):
     return content.finish(reason), inputs, outputs, reason == "length", served, details
 
 
+def _cumulative_usage(initial, final):
+    """Messages reports running totals, not increments. Keep omitted initial fields."""
+    for name in (
+        "input_tokens",
+        "output_tokens",
+        "cache_read_input_tokens",
+        "cache_creation_input_tokens",
+    ):
+        if name in initial and name in final:
+            before, after = initial[name], final[name]
+            if type(before) is not int or type(after) is not int or not 0 <= before <= after:
+                # Never let a later frame erase contradictory evidence and
+                # turn a provisional reply into a settled one.
+                return {}
+    return {**initial, **final}
+
+
 def anthropic_text(events, provider, model, on_delta):
     content = TextBuffer(provider.key, on_delta)
     started, ended = False, False
@@ -228,7 +245,7 @@ def anthropic_text(events, provider, model, on_delta):
             final_usage = _dict(obj.get("usage"))
             if "output_tokens" not in final_usage:
                 raise ProviderError("upstream_protocol_error")
-            usage.update(final_usage)
+            usage = _cumulative_usage(usage, final_usage)
         elif kind == "message_stop":
             ended = True
             break

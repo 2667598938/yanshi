@@ -200,7 +200,10 @@ def upstream(tmp_path, monkeypatch):
                     {
                         "type": "message_delta",
                         "delta": {"stop_reason": controls.get("stream_stop", "end_turn")},
-                        "usage": {"output_tokens": controls.get("completion_tokens", 3)},
+                        "usage": {
+                            "output_tokens": controls.get("completion_tokens", 3),
+                            **controls.get("anthropic_final_usage", {}),
+                        },
                     },
                     {"type": "message_stop"},
                 ]
