@@ -1891,7 +1891,36 @@
       "local_status": "原购买包到期后无冻结记录的退款冲销统一转人工核对，回调重放不重复扣减。退款试算、回执和后台按实际期限与本地时间显示。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "继续核对已授权的存量钱包及退款流程，重点验证并发清扫与预占释放的账本守恒。保留严格依赖、完整 CI、独立审计和发布门禁。"
+      "next_action": "继续核对已授权的存量钱包及退款流程，重点验证并发清扫与预占释放的账本守恒。保留严格依赖、完整 CI、独立审计和发布门禁。",
+      "pr": 297,
+      "delivery_head_sha": "7b2615f86f37db8529fb3c7b5bc3d09b7c36719d"
+    },
+    {
+      "id": "H-PAY-10",
+      "task_id": "PAY-10",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "并发退款冻结、到期清扫与 AI 预占守恒",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/wallet-races-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "7b2615f86f37db8529fb3c7b5bc3d09b7c36719d",
+      "code_candidate_sha": "b58ee858e040093a0409343e110a7877ab2878a7",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "server/app/services/ai_wallet.py",
+        "server/app/tests/test_wallet_release_races.py",
+        "docs/specification-baseline/evidence/20261228-wallet-races/README.md",
+        "docs/specification-baseline/evidence/20261228-wallet-races/SHA256SUMS.txt",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "06527b9fc1eb426b0a8f018772f64ddfe03bc4967998e5b93d93b30dc1e1cb48",
+      "local_status": "修复跨事务旧余额覆盖退款冻结、旧报价重用与旧请求状态误判。实测并发退款通知、取消和清扫，过期额度不恢复。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "继续核对现有额度和供应商预算在取消、切换渠道及重放时的守恒与到期说明。保留独立审计、真实渠道、完整 CI、严格依赖和正式发布门禁。"
     }
   ],
   "required_fields": [
