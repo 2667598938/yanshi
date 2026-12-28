@@ -16,15 +16,17 @@ const current = () => mounted && scope.isCurrent() && paper === props.row
 const history = ref(null),
   pending = ref(null),
   busy = ref(false),
+  conflict = ref(false),
+  expanded = ref(null),
   error = ref('')
 const headings = Array.from(paper.answer.matchAll(/^【第([1-9]\d{0,2})题】(?:\r?\n|$)/gm))
 const rows = ref(
   headings.map((heading, i) => {
-    const text = paper.answer
-      .slice(heading.index + heading[0].length, headings[i + 1]?.index)
-      .trim()
+    const original = paper.answer.slice(heading.index + heading[0].length, headings[i + 1]?.index)
+    const text = original.trim()
     return {
       number: Number(heading[1]),
+      original,
       blank: !text,
       answer: /^[a-zA-Z]$/.test(text) ? text.toUpperCase() : '',
       rule: 'manual_v1',
@@ -77,46 +79,114 @@ function fill(receipt) {
     r.possible = String(item.possible / 100)
   }
 }
+function loadLatest() {
+  fill(history.value[0])
+  conflict.value = false
+}
 function matches(record) {
+  if (
+    !record ||
+    record.attempt_id !== paper.attempt_id ||
+    record.revision !== paper.revision ||
+    record.sealed_at !== paper.sealed_at ||
+    record.scale !== 100 ||
+    record.source !== 'self' ||
+    record.confirmed !== true ||
+    !Number.isSafeInteger(record.version) ||
+    record.version < 1 ||
+    record.previous_version !== record.version - 1 ||
+    !Array.isArray(record.items) ||
+    record.items.length !== rows.value.length ||
+    !record.items.length ||
+    duplicate
+  )
+    return false
+  let earned = 0,
+    possible = 0,
+    mixed = false
+  for (const [i, item] of record.items.entries()) {
+    const row = rows.value[i]
+    if (
+      item?.number !== row.number ||
+      !Number.isInteger(item.possible) ||
+      item.possible <= 0 ||
+      !Number.isInteger(item.earned) ||
+      item.earned < 0 ||
+      item.earned > item.possible ||
+      (row.blank && item.earned)
+    )
+      return false
+    if (item.rule === undefined) {
+      if (item.key !== undefined || item.answer !== undefined) return false
+    } else {
+      if (
+        item.rule !== 'single_exact_v1' ||
+        !row.answer ||
+        item.answer !== row.answer ||
+        typeof item.key !== 'string' ||
+        !/^[A-Z]$/.test(item.key) ||
+        item.earned !== (item.key === row.answer ? item.possible : 0)
+      )
+        return false
+      mixed = true
+    }
+    earned += item.earned
+    possible += item.possible
+  }
   return (
-    record.attempt_id === paper.attempt_id &&
-    record.revision === paper.revision &&
-    record.sealed_at === paper.sealed_at &&
-    (record.rule === 'manual_v1' || record.rule === 'mixed_v1') &&
-    record.scale === 100 &&
-    record.source === 'self' &&
-    record.items?.length === rows.value.length &&
+    record.rule === (mixed ? 'mixed_v1' : 'manual_v1') &&
+    possible <= 100000 &&
+    possible === record.possible &&
+    earned === record.earned
+  )
+}
+function matchesPending(record) {
+  const sent = pending.value
+  return (
+    record.command_id === sent.command_id &&
+    record.previous_version === sent.previous_version &&
     record.items.every((item, i) => {
-      const row = rows.value[i]
-      if (item.number !== row.number) return false
-      if (item.rule === undefined) return true
+      const expected = sent.items[i]
       return (
-        record.rule === 'mixed_v1' &&
-        item.rule === 'single_exact_v1' &&
-        row.answer &&
-        item.answer === row.answer &&
-        /^[A-Z]$/.test(item.key) &&
-        item.earned === (item.key === row.answer ? item.possible : 0)
+        item.number === expected.number &&
+        item.rule === expected.rule &&
+        item.key === expected.key &&
+        item.possible === expected.possible &&
+        item.earned === expected.earned
       )
     })
   )
 }
-async function load() {
+const oldest = computed(() => history.value?.at(-1)?.version)
+async function load(older = false) {
   if (busy.value || !current()) return
   busy.value = true
   error.value = ''
   try {
-    const data = await http.get(api)
+    const before = older ? oldest.value : null
+    const data = before
+      ? await http.get(api, { query: { before_version: before } })
+      : await http.get(api)
     if (!current()) return
     if (!Array.isArray(data) || !data.every(matches)) throw new Error('自评与当前封卷不一致')
-    if (pending.value) {
-      const prior = data.find((r) => r.command_id === pending.value.command_id)
-      if (prior) pending.value = null
-      else if ((data[0]?.version || 0) !== pending.value.previous_version) {
-        error.value = '已有新版自评。请先核对当前填写的分数再决定是否重新确认。'
-        pending.value = null
-      } else error.value = '尚未查到这次确认。可安全重试同一次确认。'
-    } else if (!history.value && data.length) fill(data[0])
+    const head = data[0]?.version || 0
+    const previous = history.value?.[0]?.version || 0
+    if (
+      (before ? head !== before - 1 : head < previous) ||
+      data.some((record, i) => record.version !== head - i)
+    )
+      throw new Error('自评版本不连续，请重新回查')
+    if (older) {
+      history.value.push(...data)
+      return
+    }
+    if (!history.value && head) fill(data[0])
+    else if (head > previous) {
+      const prior = pending.value && data.find((r) => r.command_id === pending.value.command_id)
+      if (prior && !matchesPending(prior)) throw new Error('未核实对应的确认回执')
+      conflict.value = prior?.version !== head
+      pending.value = null
+    } else if (pending.value) error.value = '尚未查到这次确认。可安全重试同一次确认。'
     history.value = data
   } catch (e) {
     if (current()) error.value = e.message || '未能读取自评，请回查。'
@@ -125,7 +195,7 @@ async function load() {
   }
 }
 async function save() {
-  if (busy.value || !current() || !history.value || !proposal.value) return
+  if (busy.value || !current() || conflict.value || !history.value || !proposal.value) return
   busy.value = true
   error.value = ''
   try {
@@ -161,12 +231,7 @@ async function save() {
     }
     const result = await http.post(api, pending.value)
     if (!current()) return
-    if (
-      !matches(result) ||
-      result.command_id !== pending.value.command_id ||
-      result.version !== pending.value.previous_version + 1
-    )
-      throw new Error('未核实对应的确认回执')
+    if (!matches(result) || !matchesPending(result)) throw new Error('未核实对应的确认回执')
     history.value = [result, ...history.value].slice(0, 20)
     pending.value = null
   } catch (e) {
@@ -182,7 +247,7 @@ async function save() {
 
 <template>
   <section class="self-scores" aria-label="封卷逐题自评">
-    <button class="btn btn-outline" :disabled="busy" @click="load">
+    <button class="btn btn-outline" :disabled="busy" @click="load()">
       {{ history ? '回查自评' : '逐题自评' }}
     </button>
     <p v-if="error" role="alert">{{ error }}</p>
@@ -191,26 +256,54 @@ async function save() {
       <p v-if="!rows.length">封卷无独立题号，无法逐题核分。</p>
       <p v-else-if="duplicate">封卷题号重复，无法唯一对应作答。</p>
       <template v-else>
-        <details v-for="record in history" :key="record.version">
-          <summary>
+        <details
+          v-for="record in history"
+          :key="record.version"
+          :open="expanded === record.version"
+        >
+          <summary @click.prevent="expanded = expanded === record.version ? null : record.version">
             自评第 {{ record.version }} 版 · {{ record.earned / 100 }} / {{ record.possible / 100 }}
           </summary>
-          <p>
-            按封卷第 {{ record.revision }} 版核对 ·
-            {{ new Date(record.confirmed_at).toLocaleString() }}
-          </p>
-          <p v-for="item in record.items" :key="item.number">
-            第 {{ item.number }} 题 · {{ item.earned / 100 }} / {{ item.possible / 100 }}
-            <span v-if="item.rule === 'single_exact_v1'">
-              · 单选全对计分 v1 · 作答 {{ item.answer }} · 本人提供的答案键 {{ item.key }}
-            </span>
-            <span v-else> · 手动自评</span>
-          </p>
+          <template v-if="expanded === record.version">
+            <p>
+              按封卷第 {{ record.revision }} 版核对 ·
+              {{ new Date(record.confirmed_at).toLocaleString() }}
+            </p>
+            <p v-for="(item, i) in record.items" :key="item.number">
+              第 {{ item.number }} 题 · {{ item.earned / 100 }} / {{ item.possible / 100 }}
+              <span v-if="item.rule === 'single_exact_v1'">
+                · 单选全对计分 v1 · 作答 {{ item.answer }} · 本人提供的答案键 {{ item.key }}
+              </span>
+              <span v-else> · 手动自评</span>
+              <span class="original"
+                >封卷原文 · {{ rows[i].blank ? '空白' : rows[i].original }}</span
+              >
+            </p>
+          </template>
         </details>
-        <p v-if="history.length">上方保留最近 20 版。再次确认将新增一版自评。</p>
+        <button
+          v-if="oldest > 1"
+          class="btn btn-outline"
+          :disabled="busy || !!pending"
+          @click="load(true)"
+        >
+          查看更早自评
+        </button>
+        <p v-if="history.length">展开版本可核对当时的评分依据。再次确认将新增一版自评。</p>
+        <div v-if="conflict" role="alert">
+          <p>
+            已查到新版自评，当前填写尚未更新。请核对第
+            {{ history[0].version }} 版的评分方式、答案键和分数。载入将替换当前填写。
+          </p>
+          <button class="btn btn-outline" :disabled="busy" @click="loadLatest">载入最新自评</button>
+          <button class="btn btn-outline" :disabled="busy" @click="conflict = false">
+            已核对，保留当前填写
+          </button>
+        </div>
         <p>每题满分须大于零，分数最多两位小数。空白题请核对后填 0，满分合计上限为 1000。</p>
         <fieldset v-for="item in rows" :key="item.number" :disabled="busy || !!pending">
           <legend>第 {{ item.number }} 题{{ item.blank ? ' · 空白' : '' }}</legend>
+          <p v-if="!item.blank" class="rule original">封卷原文 · {{ item.original }}</p>
           <label v-if="item.answer" class="rule">
             评分方式
             <select v-model="item.rule" :aria-label="'第 ' + item.number + ' 题评分方式'">
@@ -255,7 +348,7 @@ async function save() {
           分项小计 {{ proposal.earned / 100 }} / {{ proposal.possible / 100 }}
         </p>
         <p v-else>请核对满分、自评分和所选单选题的答案键。自评分不能超过满分。</p>
-        <button class="btn-primary" :disabled="busy || !proposal" @click="save">
+        <button class="btn-primary" :disabled="busy || conflict || !proposal" @click="save">
           {{ pending ? '重试同一次确认' : '确认保存自评' }}
         </button>
       </template>
@@ -298,6 +391,11 @@ input {
   border-radius: 8px;
   border: 1px solid #a2afc8;
   font-size: 16px;
+}
+.original {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 summary {
   cursor: pointer;

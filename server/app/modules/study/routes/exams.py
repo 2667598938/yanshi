@@ -1,6 +1,6 @@
 """严格场次不允许由通用同步接口写入。"""
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.deps import get_current_user, get_db
 from app.errors import ok
@@ -59,11 +59,15 @@ def sealed(
 
 @router.get("/{attempt_id}/scores")
 def score_history(
-    attempt_id: str, response: Response, user=Depends(get_current_user), db=Depends(get_db)
+    attempt_id: str,
+    response: Response,
+    before_version: int | None = Query(default=None, ge=1, le=2147483647),
+    user=Depends(get_current_user),
+    db=Depends(get_db),
 ):
     response.headers["Cache-Control"] = "no-store"
     with account_write(db, user.id):
-        return ok(exam_scores.history(db, user.id, attempt_id))
+        return ok(exam_scores.history(db, user.id, attempt_id, before_version))
 
 
 @router.post("/{attempt_id}/scores")

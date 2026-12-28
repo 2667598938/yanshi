@@ -50,14 +50,14 @@ def _paper(db, uid, key):
     return row
 
 
-def history(db, uid, key):
+def history(db, uid, key, before_version=None):
     _paper(db, uid, key)
-    scores = db.scalars(
-        select(StrictExamScore.receipt)
-        .where(StrictExamScore.user_id == uid, StrictExamScore.attempt_id == key)
-        .order_by(StrictExamScore.version.desc())
-        .limit(20)
+    query = select(StrictExamScore.receipt).where(
+        StrictExamScore.user_id == uid, StrictExamScore.attempt_id == key
     )
+    if before_version is not None:
+        query = query.where(StrictExamScore.version < before_version)
+    scores = db.scalars(query.order_by(StrictExamScore.version.desc()).limit(20))
     result = [json.loads(record) for record in scores]
     db.commit()
     return result

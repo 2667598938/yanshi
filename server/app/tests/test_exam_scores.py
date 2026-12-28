@@ -138,3 +138,33 @@ def test_single_choice_requires_sealed_answer_and_explicit_key(client):
     assert client.post(API, headers=me, json=START | {"attempt_id": uuid4().hex}).is_success
     assert client.get(SCORES, headers=me).status_code == 409
     assert save(choice).status_code == 409
+
+
+def test_score_history_pages_stay_bound_to_sealed_exam(client):
+    me, other, _ = pair(client)
+    assert client.post(API, headers=me, json=START).is_success
+    sealed = client.post(PATH, headers=me, json=CMD | {"action": "submit", "answer": TEXT})
+    row = sealed.json()["data"]
+
+    def save(previous):
+        body = marks(row)
+        body["previous_version"] = previous
+        body["items"][0]["earned"] = previous
+        return client.post(SCORES, headers=me, json=body).json()["data"]
+
+    records = [save(i) for i in range(22)]
+    recent = client.get(SCORES, headers=me).json()["data"]
+    assert recent == records[:1:-1]
+    cursor = {"before_version": recent[-1]["version"]}
+    # 翻页之间另一设备已新增一版。仍按上一页末尾读，无遗漏或重复。
+    save(22)
+    older = client.get(SCORES, headers=me, params=cursor)
+    assert older.headers["cache-control"] == "no-store"
+    assert older.json()["data"] == records[1::-1]
+    assert client.get(SCORES, headers=me, params={"before_version": 1}).json()["data"] == []
+    assert client.get(SCORES, headers=me, params={"before_version": 0}).status_code == 400
+    assert client.get(SCORES, headers=other, params=cursor).status_code == 404
+    assert client.get(API + "/latest", headers=me).json()["data"]["answer"] == TEXT
+    assert client.get("/api/v1/v3/paper-scores", headers=me).json()["data"] == []
+    assert client.post(API, headers=me, json=START | {"attempt_id": uuid4().hex}).is_success
+    assert client.get(SCORES, headers=me, params=cursor).status_code == 409

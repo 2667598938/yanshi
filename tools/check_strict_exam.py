@@ -183,11 +183,31 @@ def main():
         previous.get_by_role("button").filter(has_text="英语").click()
         previous.get_by_role("button", name="逐题自评").click()
         previous.locator("summary").click()
-        expect(previous.locator("details")).to_contain_text("作答 B · 本人提供的答案键 B")
+        expect(previous.locator("details")).to_contain_text(
+            "作答 B · 本人提供的答案键 B"
+        )
         expect(previous.get_by_label("第 1 题答案键")).to_have_value("B")
         expect(previous.locator("pre")).to_have_text(answer)
         assert len(set(scores)) == len(scores) == 3
-        print("本人指定单选键和规则、手动分项与异端回读通过。")
+        expect(previous.locator("details")).to_contain_text("封卷原文 · 推导过程")
+        # 手机修正本人答案键。桌面回查须显式选择，不把旧键静默用于新版。
+        key.fill("C")
+        confirm.click()
+        confirm_dialog.click()
+        expect(history).to_contain_text("自评第 2 版 · 0.25 / 2.25")
+        previous.get_by_role("button", name="回查自评").click()
+        expect(previous.get_by_role("alert")).to_contain_text("已查到新版自评")
+        expect(previous.get_by_role("button", name="确认保存自评")).to_be_disabled()
+        desktop_key = previous.get_by_label("第 1 题答案键")
+        expect(desktop_key).to_have_value("B")
+        previous.get_by_role("button", name="载入最新自评").click()
+        expect(desktop_key).to_have_value("C")
+        expect(previous.locator("details[open]")).to_contain_text("本人提供的答案键 B")
+        previous.locator("summary").filter(has_text="自评第 2 版").click()
+        expect(previous.locator("details[open]")).to_contain_text("本人提供的答案键 C")
+        expect(previous.locator("pre")).to_have_text(answer)
+        assert len(set(scores)) == len(scores) == 4
+        print("本人指定单选键和规则、封卷原文、历史分项与异端改键回查通过。")
         browser.close()
         print(
             "390 自动保存、断网刷新恢复、回执丢失后刷新回查，1366 接管，旧端拒写保留候选，双端同一封卷，自评丢回执回查与两版分项小计一致。"

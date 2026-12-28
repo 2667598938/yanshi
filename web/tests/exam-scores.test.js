@@ -113,6 +113,125 @@ it('本人选择单选规则并提供答案键，按封卷复算，主观题仍�
   await open('【第3题】\r\n b \r\n【第7题】\r\n推导过程')
   expect(view.get('select').element.value).toBe('single_exact_v1')
   expect(view.get('[aria-label$="答案键"]').element.value).toBe('B')
+  await view.get('summary').trigger('click')
   expect(view.get('details').text()).toContain('本人提供')
   expect(view.get('details').text()).toContain('作答 B')
+})
+
+const mixedAnswer = '【第3题】\nb\n【第7题】\n推导过程\n第二行'
+function receipt(version, key = 'B') {
+  const earned = key === 'B' ? 125 : 0
+  return {
+    attempt_id: row.attempt_id,
+    revision: row.revision,
+    sealed_at: row.sealed_at,
+    command_id: 'score_command_' + version,
+    confirmed: true,
+    confirmed_at: row.sealed_at + version,
+    source: 'self',
+    scale: 100,
+    rule: 'mixed_v1',
+    version,
+    previous_version: version - 1,
+    earned: earned + 25,
+    possible: 225,
+    items: [
+      { number: 3, rule: 'single_exact_v1', answer: 'B', key, possible: 125, earned },
+      { number: 7, earned: 25, possible: 100 },
+    ],
+  }
+}
+
+it('翻到第 1 版核对原文和当时的个人键，不把历史答案键或分数套进本次填写', async () => {
+  http.get.mockResolvedValueOnce(Array.from({ length: 20 }, (_, i) => receipt(21 - i)))
+  await open(mixedAnswer)
+  const draft = view.get('[aria-label$="自评分"]')
+  await draft.setValue('0.75')
+  http.get.mockResolvedValueOnce([receipt(1, 'C')])
+  await button('查看更早自评').trigger('click')
+  await flushPromises()
+  expect(http.get.mock.calls[1][1]).toEqual({ query: { before_version: 2 } })
+  const oldest = view.findAll('details').at(-1)
+  await oldest.get('summary').trigger('click')
+  expect(oldest.text()).toContain('本人提供的答案键 C')
+  expect(oldest.text()).toContain('推导过程\n第二行')
+  expect(view.get('[aria-label$="答案键"]').element.value).toBe('B')
+  expect(draft.element.value).toBe('0.75')
+  expect(button('查看更早自评')).toBeUndefined()
+  await button('确认保存自评').trigger('click')
+  await flushPromises()
+  expect(http.post.mock.calls[0][1].previous_version).toBe(21)
+})
+
+it('另一端改键后，回查不能把旧键直接当成新一版的依据', async () => {
+  http.get.mockResolvedValueOnce([receipt(1)])
+  await open(mixedAnswer)
+  http.get.mockResolvedValueOnce([receipt(2, 'C'), receipt(1)])
+  await button('回查自评').trigger('click')
+  await flushPromises()
+  expect(button('确认保存自评').element.disabled).toBe(true)
+  expect(view.get('[aria-label$="答案键"]').element.value).toBe('B')
+  await button('载入最新自评').trigger('click')
+  expect(view.get('[aria-label$="答案键"]').element.value).toBe('C')
+  expect(button('确认保存自评').element.disabled).toBe(false)
+})
+
+it.each([
+  ['旧封卷', { revision: row.revision - 1 }],
+  ['失配小计', { earned: 0 }],
+  ['题号改序', { items: receipt(1).items.reverse() }],
+  ['非连续版本', { previous_version: 1 }],
+  ['手动冒用答案键', { rule: 'manual_v1' }],
+])('拒绝将%s的回执载入填写区', async (_, changes) => {
+  http.get.mockResolvedValueOnce([{ ...receipt(1), ...changes }])
+  await open(mixedAnswer)
+  expect(view.get('[role="alert"]').text()).toContain('不一致')
+  expect(view.find('input').exists()).toBe(false)
+  expect(http.post).not.toHaveBeenCalled()
+})
+
+it('同一操作号返回另一答案键，不能认作已确认或在回查时解锁', async () => {
+  http.get.mockResolvedValueOnce([receipt(1)])
+  await open(mixedAnswer)
+  // C、D 都是零分，核对小计不足以判断回执是否对应本次确认。
+  await view.get('[aria-label$="答案键"]').setValue('C')
+  let wrong
+  http.post.mockImplementationOnce(async (_, body) => {
+    wrong = { ...receipt(2, 'D'), command_id: body.command_id }
+    return wrong
+  })
+  await button('确认保存自评').trigger('click')
+  await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('未核实')
+  http.get.mockResolvedValueOnce([wrong, receipt(1)])
+  await button('回查自评').trigger('click')
+  await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('未核实')
+  expect(button('重试同一次确认')).toBeDefined()
+  expect(view.findAll('summary')).toHaveLength(1)
+})
+
+it('回查到丢失的确认回执及更新版本，须再次核对后才能沿用当前填写', async () => {
+  http.get.mockResolvedValueOnce([receipt(1)])
+  await open(mixedAnswer)
+  await view.get('[aria-label$="答案键"]').setValue('A')
+  http.post.mockRejectedValueOnce(new Error('回执丢失'))
+  await button('确认保存自评').trigger('click')
+  await flushPromises()
+  const pending = http.post.mock.calls[0][1]
+  http.get.mockResolvedValueOnce([
+    receipt(3, 'C'),
+    { ...receipt(2, 'A'), command_id: pending.command_id },
+    receipt(1),
+  ])
+  await button('回查自评').trigger('click')
+  await flushPromises()
+  expect(button('确认保存自评').element.disabled).toBe(true)
+  await button('已核对，保留当前填写').trigger('click')
+  await button('确认保存自评').trigger('click')
+  await flushPromises()
+  const next = http.post.mock.calls[1][1]
+  expect(next.command_id).not.toBe(pending.command_id)
+  expect(next.previous_version).toBe(3)
+  expect(next.items).toEqual(pending.items)
 })
