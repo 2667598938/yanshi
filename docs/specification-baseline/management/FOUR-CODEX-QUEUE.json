@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "OPS-06",
-    "scope": "保护离线启动时的应用页面并校验备份恢复",
+    "task_id": "FOCUS-01",
+    "scope": "修复长休息分钟调节、跨天统计和设备时区引起的热力图缺日",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/offline-recovery-dec29",
+    "target_branch": "integration/focus-cycle-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "09b28003ba14f2533a9d69da40d3dc2e09565802",
-    "current_action": "修复直接访问资源后离线首页被覆盖。离线专项 29 项通过。T65 临时 HTTPS 断网重开、T68 新目录恢复、独立端口就绪与登录通过。#304 前端全量默认跳过的 AI 管理用例已独立通过。",
-    "next_action": "按 T11 修复无法设置 2 分钟长休息的问题，核验两轮专注、浏览器通知与 T13 统计。真实扣费保持关闭。"
+    "code_base_ref": "b53ff83e1185ef5732db25585a259addf4d2137e",
+    "current_action": "T11–T14 浏览器核验两轮休息、断网刷新、跨时区统计、年度热力图和任务重开。19 文件 95 项通过，构建通过。真机锁屏和通知送达待验。",
+    "next_action": "按 SOC-D05、SOC-D13 检查一起学房间内外的位置、隐私和撤权。旧 T69 的默认完整共享步骤不得当作扩大权限的依据。真实扣费保持关闭。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6378,7 +6378,44 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "pr": 305
+      "pr": 305,
+      "delivery_head_sha": "b53ff83e1185ef5732db25585a259addf4d2137e"
+    },
+    {
+      "id": "FOCUS-01",
+      "scope": "修复长休息分钟调节、跨天统计和设备时区引起的热力图缺日",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/focus-cycle-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "b53ff83e1185ef5732db25585a259addf4d2137e",
+      "code_candidate_sha": "afc95b78d7cc7c69aa2930b6ea176c3305373eca",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "OPS-06"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "draft_status": "draft_verified",
+      "base_branch": "integration/offline-recovery-dec29",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "docs/acceptance-checklist.md",
+        "docs/specification-baseline/management/PROJECT-STATUS.md",
+        "web/src/utils/date.js",
+        "web/src/utils/stats.js",
+        "web/src/views/LearningSettingsView.vue",
+        "web/src/views/StatsView.vue",
+        "web/tests/crud-w1.test.js",
+        "web/tests/learning-cycle.test.js",
+        "web/tests/p2-mistakes-stats.test.js",
+        "docs/specification-baseline/evidence/20261229-focus-cycle/",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "pr": 306
     }
   ],
   "required_workflows_by_pr": {
