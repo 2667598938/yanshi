@@ -116,9 +116,21 @@ def main():
         page.route("**/schedule-templates/foundation/apply", lose_response, times=1)
         card.get_by_role("button", name="应用模板").click()
         expect(page.get_by_text("结果未确认", exact=False)).to_be_visible()
+        # 另一独立会话无首端操作号，可直接回查，不必再次提交。
+        other = login(LEARNER, "/settings/time-nodes")
+        saved = other.locator(".tn-tpl").first.locator("li").filter(has_text="已保存")
+        expect(saved).to_have_count(5)
+        assert other.evaluate(
+            "Object.keys(sessionStorage).every(k => !k.startsWith('yanshi:template:'))"
+        )
+        other.context.close()
         page.reload()
         expect(card).to_contain_text("2028-12-22")
-        replay = apply()
+        # 回放会刷新节点和模板。等首端完整取得旧版，再模拟服务端发布新版。
+        with page.expect_response("**/api/v1/v3/schedule-templates") as refresh:
+            replay = apply()
+        assert refresh.value.ok and refresh.value.json()["data"][0]["version"] == 1
+        expect(card.get_by_role("button", name="应用模板")).to_be_enabled()
         assert replay.ok and replay.request.post_data_json["operation_id"] == lost[0]
         assert replay.json()["data"]["replayed"] and replay.json()["data"]["nodes"] == []
         assert replay.json()["data"]["created"] == 5
