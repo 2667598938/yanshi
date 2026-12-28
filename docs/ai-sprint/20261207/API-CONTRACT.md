@@ -159,3 +159,7 @@ AI-GW-10 复用管理员账单入口。返回的 `wallet_run_id` 与 `attempt_id
 Provider 内部异常可携带过滤后的 request_id、served_model、实际 http_status 及 reported_usage。后者是供应商报告的白名单整数诊断，不能作为钱包成功 result、模型一致性证明或真实实付。HTTP 错误仅抽取固定诊断词，不传递自由错误正文。保持 BeforeSendError 类型与同一请求的安全回调，不新增重试或模型替换。
 
 非流式文本、视觉、工具和推理探测统一核对实际请求 payload 的 max_tokens/max_completion_tokens，已知输出超过实际上限即 truncated，不授予新验证能力；不夹断计数或增加原有上限。SSE、用户额度预占结算、管理员运维预算和真实账单各自保留原有权威。
+
+### AI-GW-16 探测和异常响应
+
+推理总输出上限包含推理用量。只按供应商报告的总输出与实际 payload 比较，分项不叠加。探测失败、超限和异常结束不能授予能力。旧接口可省略结束字段，显式未完成或过滤不接受。HTTP 200 携带明确错误的目录、生成和流式帧按错误处理。天翼 OpenAI 兼容视觉保留原路径，专用端点和 Anthropic 能力分别核验，不自动转换。

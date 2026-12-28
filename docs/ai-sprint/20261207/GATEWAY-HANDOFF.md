@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-16 · 天翼总输出合同、视觉分流与错误响应
+
+从 [#264](https://github.com/2667598938/yanshi/pull/264) 的 `fb960cd92d69e01b50238b9cf644d03140fd5fab` 接续，分支 `integration/ai-teleai-contract-dec28`，代码 `979cef9b88bef2c7705d10c40df4d0321fe99b9c`。[证据与限制](../../specification-baseline/evidence/20261228-ai-teleai-contract/README.md)。天翼合同已核，三个配置的离线实际发送体均为 256 上限，258/256 仍超限。视觉保留 OpenAI 兼容路径，Anthropic 400 未通过。修复错误体和结束状态漏判，122 项通过。
+
+核对678官方价目目录、模型映射、账单和未知支出预留。 正式依赖、独立签字及发布门禁尚未通过。腾讯未生成，上轮供应商实扣未知。
+
 ## AI-GW-15 · Pillow 13.0.0 官方修复回补与 native 验证
 
 从 [#263](https://github.com/2667598938/yanshi/pull/263) 的 `72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c` 接续，分支 `integration/ai-pillow-backport-dec28`，代码 `bbd66197856bb3bac26c64b0f50e24dc86cb2fa9`。[证据与限制](../../specification-baseline/evidence/20261228-ai-pillow-backport/README.md)。两次独立构建同哈希，上游26、项目23及负向3通过。原版与修复版版本号相同，严格审计仍命中 CVE-2026-137940，发布阻塞。

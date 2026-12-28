@@ -668,6 +668,31 @@
       "audit_status": "bounded_read_only_review_formal_audit_pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "核天翼推理总上限及视觉协议、678模型标识和账单。"
+    },
+    {
+      "id": "H-AI-GW-16",
+      "task_id": "AI-GW-16",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "天翼总输出合同、视觉分流与错误响应",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-teleai-contract-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+      "code_candidate_sha": "979cef9b88bef2c7705d10c40df4d0321fe99b9c",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-teleai-contract/INDEPENDENT-AUDIT.md",
+        "docs/specification-baseline/evidence/20261228-ai-teleai-contract/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-teleai-contract/official.json",
+        "docs/specification-baseline/evidence/20261228-ai-teleai-contract/offline.json",
+        "docs/specification-baseline/evidence/20261228-ai-teleai-contract/verify_contract.py",
+        "docs/specification-baseline/evidence/20261228-ai-teleai-contract/SHA256SUMS.txt"
+      ],
+      "evidence_sha256": "8b41b33edf9983ae952502fc6c99020b4d0b6dc5128d3ef87fe3cb697c78dd1d",
+      "local_status": "天翼合同已核，三个配置的离线实际发送体均为 256 上限，258/256 仍超限。视觉保留 OpenAI 兼容路径，Anthropic 400 未通过。修复错误体和结束状态漏判，122 项通过。",
+      "audit_status": "bounded_read_only_review_formal_audit_pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "核对678官方价目目录、模型映射、账单和未知支出预留。"
     }
   ],
   "required_fields": [

@@ -1,0 +1,75 @@
+{
+  "live": false,
+  "source_sha256": "97625be4187234de43a32556f4bc644503c121f195507020589c76a1e7e94810",
+  "replay": {
+    "model": "xing4.1-preview",
+    "choices": [
+      {
+        "message": {
+          "content": "38"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 30,
+      "completion_tokens": 258,
+      "completion_tokens_details": {
+        "reasoning_tokens": 256
+      }
+    }
+  },
+  "captures": [
+    {
+      "profile": "standard",
+      "method": "POST",
+      "path": "/chat/completions",
+      "body": {
+        "model": "xing4.1-preview",
+        "messages": [
+          {
+            "role": "user",
+            "content": "A bag holds 8 red and 5 blue marbles. How many choices are there for 2 of the same color?"
+          }
+        ],
+        "max_completion_tokens": 256
+      },
+      "status": "truncated"
+    },
+    {
+      "profile": "completion_tokens",
+      "method": "POST",
+      "path": "/chat/completions",
+      "body": {
+        "model": "xing4.1-preview",
+        "messages": [
+          {
+            "role": "user",
+            "content": "A bag holds 8 red and 5 blue marbles. How many choices are there for 2 of the same color?"
+          }
+        ],
+        "max_completion_tokens": 256
+      },
+      "status": "truncated"
+    },
+    {
+      "profile": "completion_tokens_no_thinking",
+      "method": "POST",
+      "path": "/chat/completions",
+      "body": {
+        "model": "xing4.1-preview",
+        "messages": [
+          {
+            "role": "user",
+            "content": "A bag holds 8 red and 5 blue marbles. How many choices are there for 2 of the same color?"
+          }
+        ],
+        "max_completion_tokens": 256,
+        "chat_template_kwargs": {
+          "enable_thinking": true
+        }
+      },
+      "status": "truncated"
+    }
+  ]
+}

@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-GW-15",
-    "scope": "Pillow 13.0.0 官方修复回补与 native 验证",
+    "task_id": "AI-GW-16",
+    "scope": "天翼总输出合同、视觉分流与错误响应",
     "workspace": "/workspace/gateway",
-    "target_branch": "integration/ai-pillow-backport-dec28",
+    "target_branch": "integration/ai-teleai-contract-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
-    "current_action": "两次独立构建同哈希，上游26、项目23及负向3通过。原版与修复版版本号相同，严格审计仍命中 CVE-2026-137940，发布阻塞。",
-    "next_action": "核天翼推理总上限及视觉协议、678模型标识和账单。"
+    "code_base_ref": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+    "current_action": "天翼合同已核，三个配置的离线实际发送体均为 256 上限，258/256 仍超限。视觉保留 OpenAI 兼容路径，Anthropic 400 未通过。修复错误体和结束状态漏判，122 项通过。",
+    "next_action": "核对678官方价目目录、模型映射、账单和未知支出预留。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4826,6 +4826,44 @@
         "agent_alias": "gateway_audit",
         "reviewed_code_sha": "bbd66197856bb3bac26c64b0f50e24dc86cb2fa9",
         "conclusion": "只读复验四个输入、两个构建及加载扩展，139 个 RECORD 项通过，仅扩展、WHEEL 和 RECORD 有变化。确认扫描仍阻塞，建议补充备用安装文档，已在交接提交补充。"
+      },
+      "pr": 264,
+      "delivery_head_sha": "fb960cd92d69e01b50238b9cf644d03140fd5fab"
+    },
+    {
+      "id": "AI-GW-16",
+      "scope": "天翼总输出合同、视觉分流与错误响应",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-teleai-contract-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+      "code_candidate_sha": "979cef9b88bef2c7705d10c40df4d0321fe99b9c",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "AI-GW-15"
+      ],
+      "status": "blocked",
+      "audit_status": "bounded_read_only_review_formal_audit_pending",
+      "draft_status": "local_candidate",
+      "base_branch": "integration/ai-pillow-backport-dec28",
+      "execution_authorization": "AUTH-AI-STACK-20261228",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "server/app/services/ai_provider_sse.py",
+        "server/app/services/ai_providers.py",
+        "server/app/tests/test_ai_platform_gateway.py",
+        "server/app/tests/test_ai_protocol_contract.py",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/evidence/20261228-ai-teleai-contract/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md"
+      ],
+      "subagent_read_only_review": {
+        "agent_alias": "gateway_audit",
+        "reviewed_code_sha": "979cef9b88bef2c7705d10c40df4d0321fe99b9c",
+        "conclusion": "首轮 e97bd87 指出未完成响应、平铺错误、显式总量冲突和非文本推理证据。修正后按最新代码 SHA 再次只读复核，四项已修，未见新增阻塞。未执行真实复测。"
       }
     }
   ],
