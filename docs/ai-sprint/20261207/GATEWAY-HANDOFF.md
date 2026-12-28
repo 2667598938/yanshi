@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-19 · 后端审计独立运行与超时证据
+
+从 [#267](https://github.com/2667598938/yanshi/pull/267) 的 `3846e60bda9c5cdeec38caf156f8a9fa318bef42` 接续，分支 `integration/ai-ci-audit-evidence-dec28`，代码 `1545b3a3f9be1450ac4152c874797959b6691849`。[证据与限制](../../specification-baseline/evidence/20261228-ai-ci-audit-evidence/README.md)。CI 724 后端日志 771 通过、3 跳过，作业超时取消，三项其他作业通过，迁移 85 通过。已隔离严格扫描和测试时限。原告警保留。
+
+检查最新交付头的五个 CI 作业、扫描报告和分支保护，保留供应商账单及正式独审阻塞。 正式依赖、独立签字及发布门禁尚未通过。腾讯未生成，上轮供应商实扣未知。
+
 ## AI-GW-18 · 管理端测试依赖安全整改与网关复测
 
 从 [#266](https://github.com/2667598938/yanshi/pull/266) 的 `2618eca89a811abe096a4a821a78b44097211656` 接续，分支 `integration/ai-admin-test-security-dec28`，代码 `21c8bae4278ccacc0567a6b07ea7f6251fb1fb09`。[证据与限制](../../specification-baseline/evidence/20261228-ai-admin-test-security/README.md)。开发依赖原有 6 项中危，更新后 npm 全量和生产依赖审计均为 0 项。Node 5 和 Vitest 834 通过，1 项浏览器条件跳过后单独通过，构建成功。最终 PostgreSQL 84 通过，清理退出 0。

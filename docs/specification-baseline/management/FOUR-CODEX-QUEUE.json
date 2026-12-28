@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-GW-18",
-    "scope": "管理端测试依赖安全整改与网关复测",
+    "task_id": "AI-GW-19",
+    "scope": "后端审计独立运行与超时证据",
     "workspace": "/workspace/gateway",
-    "target_branch": "integration/ai-admin-test-security-dec28",
+    "target_branch": "integration/ai-ci-audit-evidence-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "2618eca89a811abe096a4a821a78b44097211656",
-    "current_action": "开发依赖原有 6 项中危，更新后 npm 全量和生产依赖审计均为 0 项。Node 5 和 Vitest 834 通过，1 项浏览器条件跳过后单独通过，构建成功。最终 PostgreSQL 84 通过，清理退出 0。",
-    "next_action": "回读最新草稿与手动工作流，先核对正式审查和 Pillow 严格审计，继续收集已授权的模型与实扣凭据。"
+    "code_base_ref": "3846e60bda9c5cdeec38caf156f8a9fa318bef42",
+    "current_action": "CI 724 后端日志 771 通过、3 跳过，作业超时取消，三项其他作业通过，迁移 85 通过。已隔离严格扫描和测试时限。原告警保留。",
+    "next_action": "检查最新交付头的五个 CI 作业、扫描报告和分支保护，保留供应商账单及正式独审阻塞。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4942,6 +4942,41 @@
         "agent_alias": "gateway_audit",
         "reviewed_code_sha": "21c8bae4278ccacc0567a6b07ea7f6251fb1fb09",
         "conclusion": "仅静态只读审查和差异检查，未发现新增阻塞。锁文件变化限开发依赖，核对 Node 22 约束与临时目录清理范围。两个跨主版本的覆盖需保留兼容测试，审查者未执行运行时验证，未签署正式审计。"
+      },
+      "pr": 267,
+      "delivery_head_sha": "3846e60bda9c5cdeec38caf156f8a9fa318bef42"
+    },
+    {
+      "id": "AI-GW-19",
+      "scope": "后端审计独立运行与超时证据",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-ci-audit-evidence-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "3846e60bda9c5cdeec38caf156f8a9fa318bef42",
+      "code_candidate_sha": "1545b3a3f9be1450ac4152c874797959b6691849",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "AI-GW-18"
+      ],
+      "status": "blocked",
+      "audit_status": "bounded_read_only_review_formal_audit_pending",
+      "draft_status": "local_candidate",
+      "base_branch": "integration/ai-admin-test-security-dec28",
+      "execution_authorization": "AUTH-AI-STACK-20261228",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        ".github/workflows/ci.yml",
+        "docs/specification-baseline/evidence/20261228-ai-ci-audit-evidence/verify_ci.py",
+        "docs/specification-baseline/evidence/20261228-ai-ci-audit-evidence/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md"
+      ],
+      "subagent_read_only_review": {
+        "agent_alias": "gateway_audit",
+        "reviewed_code_sha": "1545b3a3f9be1450ac4152c874797959b6691849",
+        "conclusion": "未发现新增代码阻塞。独立作业不依赖测试结果，严格审计失败仍阻断工作流。自身超时或取消仍可能无报告，需核对分支必需检查。仅静态审查，未联网、运行测试或代签。"
       }
     }
   ],

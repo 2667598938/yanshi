@@ -1,0 +1,230 @@
+{
+  "pull_request": {
+    "number": 267,
+    "draft": true,
+    "state": "open",
+    "head_sha": "3846e60bda9c5cdeec38caf156f8a9fa318bef42",
+    "base_sha": "2618eca89a811abe096a4a821a78b44097211656",
+    "base": "integration/ai-model-billing-evidence-dec28",
+    "head": "integration/ai-admin-test-security-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52260852926,
+        "run_number": 1948,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  "ci": {
+    "run_id": 52260871718,
+    "number": 724,
+    "conclusion": "cancelled",
+    "reason": "The job has exceeded the maximum execution time of 20m0s",
+    "jobs": [
+      {
+        "name": "Linux容器部署验收",
+        "id": 161614132752,
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          [
+            "Set up job",
+            "success"
+          ],
+          [
+            "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "success"
+          ],
+          [
+            "构建镜像并验证生产路径",
+            "success"
+          ],
+          [
+            "以镜像摘要验证阿里云发布、重复更新和备份恢复",
+            "success"
+          ],
+          [
+            "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "success"
+          ],
+          [
+            "Complete job",
+            "success"
+          ]
+        ],
+        "summary": []
+      },
+      {
+        "name": "四人任务队列与审查规则",
+        "id": 161614133120,
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          [
+            "Set up job",
+            "success"
+          ],
+          [
+            "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "success"
+          ],
+          [
+            "Run python3 tools/codex_queue.py",
+            "success"
+          ],
+          [
+            "Run python3 -m unittest discover -s tools -p 'test_codex_*.py'",
+            "success"
+          ],
+          [
+            "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "success"
+          ],
+          [
+            "Complete job",
+            "success"
+          ]
+        ],
+        "summary": [
+          "Ran 28 tests in 0.010s"
+        ]
+      },
+      {
+        "name": "后端测试",
+        "id": 161614133153,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "steps": [
+          [
+            "Set up job",
+            "success"
+          ],
+          [
+            "检出代码",
+            "success"
+          ],
+          [
+            "安装 Python",
+            "success"
+          ],
+          [
+            "安装依赖",
+            "success"
+          ],
+          [
+            "Verify pinned Pillow native backport",
+            "success"
+          ],
+          [
+            "校验数据库迁移",
+            "success"
+          ],
+          [
+            "运行测试",
+            "cancelled"
+          ],
+          [
+            "后端依赖安全审计",
+            "skipped"
+          ],
+          [
+            "Preserve dependency audit even when blocked",
+            "skipped"
+          ],
+          [
+            "Post 安装 Python",
+            "skipped"
+          ],
+          [
+            "Post 检出代码",
+            "success"
+          ],
+          [
+            "Complete job",
+            "success"
+          ]
+        ],
+        "summary": [
+          "Pillow 13.0.0 native verified _imagingmath.cpython-312-x86_64-linux-gnu.so d426f562f957a9749c98a16ba69f812e7663b2b418139377a8199124d4c4",
+          "771 passed, 3 skipped, 29 warnings in 1127.18s (0:18:47)"
+        ]
+      },
+      {
+        "name": "前端构建",
+        "id": 161614133186,
+        "status": "completed",
+        "conclusion": "success",
+        "steps": [
+          [
+            "Set up job",
+            "success"
+          ],
+          [
+            "检出代码",
+            "success"
+          ],
+          [
+            "安装 Node.js",
+            "success"
+          ],
+          [
+            "安装依赖",
+            "success"
+          ],
+          [
+            "前端回归测试",
+            "success"
+          ],
+          [
+            "前端依赖安全审计",
+            "success"
+          ],
+          [
+            "构建",
+            "success"
+          ],
+          [
+            "Post 安装 Node.js",
+            "success"
+          ],
+          [
+            "Post 检出代码",
+            "success"
+          ],
+          [
+            "Complete job",
+            "success"
+          ]
+        ],
+        "summary": [
+          "found 0 vulnerabilities",
+          "# tests 5",
+          "# pass 5",
+          "# fail 0",
+          "Test Files  139 passed | 1 skipped (140)",
+          "Tests  834 passed | 1 skipped (835)",
+          "found 0 vulnerabilities"
+        ]
+      }
+    ],
+    "artifacts": []
+  },
+  "postgres_migrations": {
+    "run_id": 52260879201,
+    "number": 85,
+    "job": 161614145612,
+    "conclusion": "success",
+    "artifact_id": 18034498743,
+    "zip_sha256": "f533fb8e36f25b1f03b07e669af85602ee6bfa95b066e571a7907daf42e5a89a",
+    "xml": {
+      "tests": 1,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    }
+  }
+}
