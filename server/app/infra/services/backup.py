@@ -66,11 +66,12 @@ def create_backup(settings, output, *, verify_restore=False):
                 if has_attachments
                 else []
             )
-            deleted_keys = (
+            excluded_keys = (
                 {
                     key
                     for (key,) in db.execute(
-                        "SELECT object_key FROM attachments WHERE deleted_at IS NOT NULL"
+                        "SELECT object_key FROM attachments "
+                        "WHERE deleted_at IS NOT NULL OR storage_backend IS NOT 'local'"
                     )
                 }
                 if has_attachments
@@ -89,7 +90,7 @@ def create_backup(settings, output, *, verify_restore=False):
             for path in uploads.rglob("*"):
                 if path.is_file() and not path.is_symlink():
                     key = path.relative_to(uploads).as_posix()
-                    if key not in deleted_keys:
+                    if key not in excluded_keys:
                         files["uploads/" + key] = path
         if not expected_local_sizes.keys() <= files.keys():
             raise ValueError("备份缺少数据库中仍有效的本地附件")

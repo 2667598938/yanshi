@@ -356,3 +356,59 @@ def test_rebackup_of_copy_ignores_original_upload_directory(client, tmp_path):
     with ZipFile(create_backup(inherited, tmp_path)) as archive:
         assert "uploads/source-only.jpg" not in archive.namelist()
         assert archive.read("uploads/local.jpg") == b"local"
+
+
+def _mixed_storage(client, tmp_path):
+    settings = client.app.state.settings
+    keys = [f"mistake/1/{i:032x}.jpg" for i in range(3)]
+    with client.app.state.session_factory.begin() as db:
+        for key, backend in zip(keys, ("qiniu", "local", "local"), strict=True):
+            source = settings.image_directory / key
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(b"synthetic")
+            db.add(
+                Attachment(
+                    object_key=key,
+                    uploader_id=1,
+                    biz_type="mistake",
+                    storage_backend=backend,
+                    size_bytes=9,
+                    deleted_at=utcnow() if key == keys[2] else None,
+                )
+            )
+    return settings, keys, create_backup(settings, tmp_path / "archives")
+
+
+def test_backup_excludes_local_shadows_of_remote_objects(client, tmp_path):
+    settings, keys, archive = _mixed_storage(client, tmp_path)
+    with ZipFile(archive) as z:
+        assert [p for p in z.namelist() if p.startswith("uploads/")] == ["uploads/" + keys[1]]
+    assert all((settings.image_directory / key).is_file() for key in keys)
+
+
+def test_old_archive_does_not_publish_shadow_or_deleted_bytes(client, tmp_path):
+    import hashlib
+    import json
+
+    settings, keys, archive = _mixed_storage(client, tmp_path)
+    # 构造旧格式制品，校验清单与实际内容一致，但含有不应发布的本地残留。
+    old = tmp_path / "legacy.zip"
+    with ZipFile(archive) as z, ZipFile(old, "w") as legacy:
+        manifest = json.loads(z.read("manifest.json"))
+        legacy.writestr("database.sqlite", z.read("database.sqlite"))
+        for key in keys:
+            name = "uploads/" + key
+            data = (settings.image_directory / key).read_bytes()
+            legacy.writestr(name, data)
+            manifest["files"][name] = {
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "bytes": len(data),
+            }
+        legacy.writestr("manifest.json", json.dumps(manifest))
+    target = tmp_path / "restored"
+    report = verify_and_restore(old, target)
+    assert (target / "uploads" / keys[1]).read_bytes() == b"synthetic"
+    assert not (target / "uploads" / keys[0]).exists()
+    assert not (target / "uploads" / keys[2]).exists()
+    assert report["isolation"]["files_removed"] == 2
+    assert all((settings.image_directory / key).is_file() for key in keys)

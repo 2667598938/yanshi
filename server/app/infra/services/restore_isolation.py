@@ -25,6 +25,7 @@ def isolate_copy(staging):
             (MARKER,),
         )
         external = 0
+        excluded = set()
         if "attachments" in tables:
             # 包中没有远端字节。包括已进入物理删除队列的行，均不得再解析为可操作的后端。
             external = db.execute(
@@ -32,6 +33,12 @@ def isolate_copy(staging):
                    deleted_at=coalesce(deleted_at,CURRENT_TIMESTAMP)
                    WHERE storage_backend IS NOT 'local'"""
             ).rowcount
+            excluded = {
+                key
+                for (key,) in db.execute(
+                    "SELECT object_key FROM attachments WHERE deleted_at IS NOT NULL"
+                )
+            }
         # 仅在最终发布隔离副本时收紧一次。内部参照库须保留原始版本以比对身份。
         if "users" in tables:
             db.execute("UPDATE users SET token_version=token_version+1, is_private_mode=1")
@@ -50,7 +57,21 @@ def isolate_copy(staging):
             db.execute("DELETE FROM transient_states")
         if db.execute("PRAGMA foreign_key_check").fetchone():
             raise ValueError("隔离后外键检查失败")
-    return {"external_objects": external, "maintenance_disabled": True, "login_required": True}
+    # 旧包可能带有迁移到外部存储前的同名残留。仅处理已校验的临时副本，
+    # 不将数据库里的对象键拼成文件路径。未登记的历史本地文件沿用旧版行为。
+    removed = 0
+    uploads = staging / "uploads"
+    if excluded:
+        for path in uploads.rglob("*"):
+            if path.is_file() and path.relative_to(uploads).as_posix() in excluded:
+                path.unlink()
+                removed += 1
+    return {
+        "external_objects": external,
+        "files_removed": removed,
+        "maintenance_disabled": True,
+        "login_required": True,
+    }
 
 
 def isolated(db):
