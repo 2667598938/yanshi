@@ -101,34 +101,39 @@ def _check_extended_ceiling(db, run, currency, ceiling):
                 raise ApiError(409, 40925, "长回复预计成本超过管理员配置的单次预算上限")
 
 
-def reserve(db, run, connection_id, at, *, replace_unsent=False):
-    # Shared configuration lock serializes the platform budget even across users and workers.
-    lock_configuration(db)
+def _check_limits(db, run, connection_id, at, *, existing=None, transfer=False):
+    """Under the configuration lock, count this call once at its applicable ceiling."""
     user, budgets = _policies(db, run.user_id, connection_id, run.model_id)
     currency = budgets[0]["currency"]
     ceiling = budgets[-1].get("max_request_minor")
     if not ceiling or any(row["currency"] != currency for row in budgets):
         raise ApiError(409, 40925, "免费 AI 需要同币种预算和已核对的单次成本上限")
 
-    _check_extended_ceiling(db, run, currency, ceiling)
     day = at.date().isoformat()
-    if _overrun(db, at):
-        raise ApiError(429, 42926, "免费 AI 账单已超过预留，今日调用暂停")
+    tokens = run.policy["input_max"] + run.policy["max_output"]
     entry = AIFreeReservation
     active = (entry.day == day, entry.state != "released")
-    if replace_unsent:
-        previous = db.get(entry, run.id)
+    if existing is not None:
         if (
-            previous is None
-            or previous.state != "reserved"
-            or previous.provider_request_id
-            or previous.day != day
-            or previous.currency != currency
-            or previous.actual_tokens is not None
+            existing.state != "reserved"
+            or existing.provider_request_id
+            or existing.day != day
+            or existing.currency != currency
+            or existing.actual_tokens is not None
+            or existing.user_id != run.user_id
+            or existing.token_ceiling != tokens
         ):
-            raise ApiError(409, 40925, "免费 AI 原预留无法安全转移")
+            raise ApiError(409, 40925, "免费 AI 原预留已失效")
+        if not transfer:
+            if existing.model_id != run.model_id or existing.cost_ceiling_minor > ceiling:
+                raise ApiError(409, 40925, "免费 AI 模型或单次成本上限已变更")
+            # A higher limit does not enlarge the hold or change future reconciliation.
+            ceiling = existing.cost_ceiling_minor
         active = (*active, entry.run_id != run.id)
-    tokens = run.policy["input_max"] + run.policy["max_output"]
+
+    _check_extended_ceiling(db, run, currency, ceiling)
+    if _overrun(db, at):
+        raise ApiError(429, 42926, "免费 AI 账单已超过预留，今日调用暂停")
     requests, consumed = db.execute(
         select(
             func.count(),
@@ -160,15 +165,27 @@ def reserve(db, run, connection_id, at, *, replace_unsent=False):
         for used, policy in zip((total, connection_total, model_total), budgets, strict=False)
     ):
         raise ApiError(429, 42926, "免费 AI 今日供应商预算不足")
-    if replace_unsent:
+    return currency, ceiling, tokens
+
+
+def reserve(db, run, connection_id, at, *, replace_unsent=False):
+    # Shared configuration lock serializes the platform budget even across users and workers.
+    lock_configuration(db)
+    previous = db.get(AIFreeReservation, run.id) if replace_unsent else None
+    if replace_unsent and previous is None:
+        raise ApiError(409, 40925, "免费 AI 原预留无法安全转移")
+    currency, ceiling, tokens = _check_limits(
+        db, run, connection_id, at, existing=previous, transfer=replace_unsent
+    )
+    if previous is not None:
         previous.connection_id = connection_id
         previous.model_id = run.model_id
         previous.cost_ceiling_minor = ceiling
         return
     db.add(
-        entry(
+        AIFreeReservation(
             run_id=run.id,
-            day=day,
+            day=at.date().isoformat(),
             user_id=run.user_id,
             connection_id=connection_id,
             model_id=run.model_id,
@@ -182,21 +199,14 @@ def reserve(db, run, connection_id, at, *, replace_unsent=False):
 
 def can_dispatch(db, run, at):
     lock_configuration(db)
-    entry = db.get(AIFreeReservation, run.id)
-    if entry is None or entry.day != at.date().isoformat():
+    entry = db.get(AIFreeReservation, run.id, populate_existing=True)
+    if entry is None:
         return False
     try:
-        _, budgets = _policies(db, run.user_id, entry.connection_id, run.model_id)
-        if run.policy["max_output"] > DEFAULT_OUTPUT_TOKENS:
-            current_ceiling = budgets[-1].get("max_request_minor")
-            if not current_ceiling or any(row["currency"] != entry.currency for row in budgets):
-                return False
-            _check_extended_ceiling(
-                db, run, entry.currency, min(entry.cost_ceiling_minor, current_ceiling)
-            )
+        _check_limits(db, run, entry.connection_id, at, existing=entry)
     except ApiError:
         return False
-    return not _overrun(db, at)
+    return True
 
 
 def finish(db, run):
