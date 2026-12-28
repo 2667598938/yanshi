@@ -896,6 +896,10 @@ class Provider:
             if self.anthropic:
                 payload.update(max_tokens=1152, thinking={"type": "enabled", "budget_tokens": 1024})
             else:
+                if self.request_profile == "completion_tokens_no_thinking":
+                    # Same pair count as the marble problem. Keep the diagnostic
+                    # inside its budget without changing ordinary user prompts.
+                    content = "Calculate 8*7/2+5*4/2. Reply with only the number."
                 payload.pop("max_tokens")
                 payload["max_completion_tokens"] = 256
         return self._render(
@@ -973,6 +977,10 @@ class Provider:
                         for call in message.get("tool_calls", [])
                     )
                 if capability == "reasoning":
+                    if self.request_profile == "completion_tokens_no_thinking" and (
+                        not isinstance(text, str) or text.strip() != "38"
+                    ):
+                        return False
                     detail = response.get("usage", {}).get("completion_tokens_details", {})
                     count = detail.get("reasoning_tokens")
                     return bool(text.strip()) and (

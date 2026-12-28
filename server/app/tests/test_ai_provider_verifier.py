@@ -288,3 +288,42 @@ def test_unusable_rendered_limits_cannot_send(verifier, monkeypatch, limits):
     )
     assert row["status"] == "not_run" and row["error"] == "invalid_rendered_limit"
     assert row["failure_phase"] == "not_sent"
+
+
+@pytest.mark.parametrize(
+    "answer,signal,passed", [("38", 36, True), ("37", 36, False), ("38", 0, False)]
+)
+def test_bounded_reasoning_checks_answer_and_signal(verifier, monkeypatch, answer, signal, passed):
+    from app.services import ai_providers
+
+    model = "xing4.1-preview"
+    calls = []
+
+    def reply(base, method, path, headers, body, **kwargs):
+        calls.append(body)
+        return {
+            "model": model,
+            "choices": [{"message": {"content": answer}, "finish_reason": "stop"}],
+            "usage": {
+                "prompt_tokens": 18,
+                "completion_tokens": 41,
+                "completion_tokens_details": {"reasoning_tokens": signal},
+            },
+        }, None
+
+    monkeypatch.setattr(ai_providers, "request_json", reply)
+    row = verifier.run_job(
+        diagnostic_config(model),
+        dict(
+            kind="probe",
+            model=model,
+            capability="reasoning",
+            profile="completion_tokens_no_thinking",
+        ),
+    )
+    (body,) = calls
+    assert body["max_completion_tokens"] == 256 and body["chat_template_kwargs"] == {
+        "enable_thinking": True
+    }
+    assert (row["status"] == "passed") is passed
+    assert "8*7/2+5*4/2" in body["messages"][0]["content"]
