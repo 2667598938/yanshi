@@ -2,7 +2,9 @@
 // without the field follow the same 365-day default as fulfillment.
 export function productBenefit(product) {
   if (product.kind !== 'token') {
-    const period = product.calendar_months ? product.calendar_months + ' 个月' : product.days + ' 天'
+    const period = product.calendar_months
+      ? product.calendar_months + ' 个月'
+      : product.days + ' 天'
     return `有效期 ${period} · 到期不自动续费`
   }
   const duration =

@@ -119,7 +119,8 @@ def test_ai_probe_rotation_keeps_only_actual_receipt(client, monkeypatch, when):
             rotate_in_another_process(state)
         return result
 
-    def upstream(self, name, capability):
+    def upstream(self, name, capability, *, max_output_tokens):
+        assert capability == "text" and max_output_tokens == 32
         calls.append(name)
         if when == "during":
             rotate_in_another_process(state)
