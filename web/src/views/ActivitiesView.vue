@@ -42,7 +42,7 @@ function couponText(item) {
   if (item.status === 'unavailable') return item.unavailable_reason || '暂不可用，请联系管理员'
   if (item.kind === 'discount') {
     const percent = Number(item.value?.percent_off || 0)
-    return `${percent}% 折扣券 · 下单时填写代码抵扣`
+    return `${percent}% 减免 · 确认订单前可看实付金额`
   }
   return item.kind === 'membership_days' ? '会员天数' : 'Token 额度'
 }
@@ -221,9 +221,14 @@ watch(requested, () => {
           >
             兑换
           </button>
-          <span v-else class="chip">{{
-            item.status === 'unavailable' ? '暂不可用' : '下单抵扣'
-          }}</span>
+          <button
+            v-else-if="item.status === 'active'"
+            class="primary"
+            @click="router.push({ path: '/vip', state: { selectedCouponId: item.id } })"
+          >
+            去使用
+          </button>
+          <span v-else class="chip">暂不可用</span>
         </div>
       </section>
 

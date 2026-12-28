@@ -11,6 +11,7 @@ from ..errors import ApiError, ok
 from ..models import CommerceProduct
 from ..models.commerce import CommerceBill
 from ..schemas.commerce import (
+    CheckoutQuoteInput,
     CheckReviewInput,
     CommerceConfigInput,
     CreateOrderInput,
@@ -40,6 +41,15 @@ def products(request: Request, db=Depends(get_db)):
     )
 
 
+@router.post("/commerce/quotes")
+def checkout_quote(
+    body: CheckoutQuoteInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
+):
+    return ok(
+        commerce.checkout_quote(db, request.app.state.settings, user, body.sku, body.coupon_code)
+    )
+
+
 @router.post("/commerce/orders")
 def create_order(
     body: CreateOrderInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
@@ -51,6 +61,7 @@ def create_order(
         body.sku,
         body.idempotency_key,
         body.coupon_code,
+        body.confirmation,
     )
     audit(db, request, "commerce.order.create", user.id, detail=row.order_no)
     db.commit()

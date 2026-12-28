@@ -80,7 +80,7 @@ def release_expired(db: Session, now=None):
 
 def quote(db: Session, user, code, amount_cents):
     """校验归属/状态/有效期并算出抵扣分；不修改目标券状态。"""
-    release_expired(db)
+    now = utcnow()
     code = (code or "").strip().upper()
     if not code:
         return None, 0
@@ -96,9 +96,10 @@ def quote(db: Session, user, code, amount_cents):
         raise ApiError(404, 40401, "优惠券不存在或不属于当前账号")
     if row.kind != "discount":
         raise ApiError(409, 40903, "该优惠券不是折扣券，请在活动中心兑换")
-    if row.status != "active":
+    released = row.status == "locked" and row.locked_until and row.locked_until <= now
+    if row.status != "active" and not released:
         raise ApiError(409, 40904, "优惠券已被使用、锁定或已失效")
-    if row.expires_at and row.expires_at <= utcnow():
+    if row.expires_at and row.expires_at <= now:
         raise ApiError(409, 40905, "优惠券已过期")
     percent, minimum, maximum = _coupon_value(row)
     if amount_cents < minimum:
@@ -121,6 +122,7 @@ def lock(db: Session, coupon: MarketingCoupon, order_no: str, minutes: int):
         update(MarketingCoupon)
         .where(
             MarketingCoupon.id == coupon.id,
+            (MarketingCoupon.expires_at.is_(None) | (MarketingCoupon.expires_at > now)),
             MarketingCoupon.status == "active",
         )
         .values(

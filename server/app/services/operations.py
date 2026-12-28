@@ -19,7 +19,7 @@ from ..models.operations import CommerceManualLedger, CommerceManualOrder, Opera
 from ..time import utcnow
 from . import coupon
 from .billing import is_vip
-from .commerce import payment_mode, product_payload
+from .commerce import prepare_order, product_payload
 
 CONTACT_PLACEMENTS = {"vip", "token", "support", "me", "activity", "all"}
 CONTACT_AUDIENCES = {"all", "user", "vip"}
@@ -222,53 +222,17 @@ def _product_for_order(db, sku):
     return row
 
 
-def _audience_ok(db, product, user):
-    if product.audience == "new_user":
-        return (utcnow() - user.created_at).days <= 7
-    if product.audience == "existing_user":
-        return (utcnow() - user.created_at).days > 7
-    return True
-
-
-def _purchase_limit_ok(db, product, user):
-    if not product.purchase_limit_per_user:
-        return True
-    count = db.scalar(
-        select(func.count(CommerceManualOrder.id)).where(
-            CommerceManualOrder.user_id == user.id,
-            CommerceManualOrder.product_id == product.id,
-            CommerceManualOrder.status.notin_(["cancelled", "rejected", "closed"]),
-        )
-    )
-    return int(count or 0) < product.purchase_limit_per_user
-
-
-def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupon_code=""):
-    mode = payment_mode(db, settings)
-    if mode != "manual":
-        raise ApiError(403, 40301, "人工购买当前未开放")
-    existing = db.scalar(
-        select(CommerceManualOrder).where(
-            CommerceManualOrder.user_id == user.id,
-            CommerceManualOrder.idempotency_key == idempotency_key,
-        )
+def create_manual_order(
+    db, settings, user, sku, idempotency_key, note="", coupon_code="", confirmation=None
+):
+    existing, product, locked_coupon, discount = prepare_order(
+        db, settings, user, sku, idempotency_key, coupon_code, confirmation, manual=True
     )
     if existing is not None:
-        if existing.product_snapshot.get("sku") != sku:
-            raise ApiError(409, 40901, "幂等键已用于另一件商品")
         return existing
-    product = _product_for_order(db, sku)
-    if not _audience_ok(db, product, user):
-        raise ApiError(403, 40301, "当前商品不面向该用户开放")
-    if not _purchase_limit_ok(db, product, user):
-        raise ApiError(409, 40901, "该商品已达到购买次数上限")
     placement = "vip" if product.kind == "membership" else "token"
     contacts = visible_contacts(db, user, placement)
     snapshot = product_payload(product)
-    discount = 0
-    locked_coupon = None
-    if coupon_code:
-        locked_coupon, discount = coupon.quote(db, user, coupon_code, product.price_cents)
     row = CommerceManualOrder(
         order_no=manual_order_no(),
         user_id=user.id,

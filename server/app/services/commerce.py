@@ -235,9 +235,9 @@ def _assert_provider(db, settings, provider, mode):
         raise ApiError(503, 50303, "在线支付总开关未开启，真实扣费保持关闭")
 
 
-def purchasable(db, settings):
+def purchasable(db, settings, *, mode=None):
     """在线支付购买入口；manual 模式走独立人工订单，不算在线可支付。"""
-    mode = payment_mode(db, settings)
+    mode = mode or payment_mode(db, settings)
     if mode == "sandbox":
         return settings.environment != "production"
     if mode == "wechat":
@@ -265,29 +265,89 @@ def manual_purchasable(db, settings):
     return payment_mode(db, settings) == "manual"
 
 
-def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
-    if not purchasable(db, settings):
-        raise ApiError(403, 40301, "购买暂未开放，请使用邀请码或等待管理员开启")
-    existing = db.scalar(
-        select(CommerceOrder).where(
-            CommerceOrder.user_id == user.id,
-            CommerceOrder.idempotency_key == idempotency_key,
+def _check_purchase(db, product, user):
+    if product.audience != "all":
+        new = (utcnow() - user.created_at).days <= 7
+        if (product.audience == "new_user") != new:
+            raise ApiError(403, 40301, "这个商品暂不对你的账号开放")
+    if product.purchase_limit_per_user:
+        count = sum(
+            db.scalar(
+                select(func.count(model.id)).where(
+                    model.user_id == user.id,
+                    model.product_id == product.id,
+                    model.status.notin_(["cancelled", "rejected", "closed"]),
+                )
+            )
+            for model in (CommerceManualOrder, CommerceOrder)
         )
-    )
-    if existing is not None:
-        if existing.product_snapshot.get("sku") != sku:
-            raise ApiError(409, 40901, "幂等键已用于另一件商品")
-        return existing
-    product = db.scalar(
-        select(CommerceProduct).where(CommerceProduct.sku == sku, CommerceProduct.active == 1)
-    )
+        if count >= product.purchase_limit_per_user:
+            raise ApiError(409, 40901, "该商品已达到购买次数上限，请查看已有订单")
+
+
+def _checkout(db, settings, user, sku, coupon_code, *, manual=None):
+    mode = payment_mode(db, settings)
+    if manual is not None and manual != (mode == "manual"):
+        raise ApiError(403, 40301, "购买方式已变更，请刷新后重新选择")
+    if mode != "manual" and not purchasable(db, settings, mode=mode):
+        raise ApiError(403, 40301, "购买暂未开放，请使用邀请码或等待管理员开启")
+    query = select(CommerceProduct).where(CommerceProduct.sku == sku, CommerceProduct.active == 1)
+    product = db.scalar(query if manual is None else query.with_for_update(read=True))
     if product is None:
         raise ApiError(404, 40401, "商品不存在或已下架")
+    if (product.days if product.kind == "membership" else product.token_units) <= 0:
+        raise ApiError(409, 40901, "商品权益暂不可用，请联系客服")
+    _check_purchase(db, product, user)
+    ticket, discount = coupon.quote(db, user, coupon_code, product.price_cents)
+    amount = product.price_cents - discount
+    if mode in REAL_PROVIDERS and amount <= 0:
+        raise ApiError(400, 40001, "零元订单不能在线支付，请联系官方客服")
+    terms = dict(
+        payment_mode=mode,
+        product_id=product.id,
+        version=product.version,
+        price_cents=product.price_cents,
+        discount_cents=discount,
+        amount_cents=amount,
+        coupon_code=ticket.code if ticket else "",
+    )
+    return product, ticket, terms
+
+
+def checkout_quote(db, settings, user, sku, coupon_code):
+    product, _, terms = _checkout(db, settings, user, sku, coupon_code)
+    return {"product": product_payload(product), "confirmation": terms}
+
+
+def prepare_order(db, settings, user, sku, key, code, confirmation, *, manual):
+    # 同一购买者的两种订单共用限购与重试检查。锁内重算，客户端金额只用于比对。
+    _write(db)
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    for model in (CommerceManualOrder, CommerceOrder):
+        old = db.scalar(select(model).where(model.user_id == user.id, model.idempotency_key == key))
+        if old is None:
+            continue
+        if (
+            manual != (model is CommerceManualOrder)
+            or old.product_snapshot.get("sku") != sku
+            or (old.coupon_code or "") != code.strip().upper()
+        ):
+            raise ApiError(409, 40901, "已有其他订单使用这次提交，请查看我的订单")
+        return old, None, None, None
+
+    product, ticket, terms = _checkout(db, settings, user, sku, code, manual=manual)
+    if confirmation is not None and confirmation.model_dump() != terms:
+        raise ApiError(409, 40901, "商品或优惠已变化，请重新确认订单")
+    return None, product, ticket, terms["discount_cents"]
+
+
+def create_order(db, settings, user, sku, idempotency_key, coupon_code="", confirmation=None):
+    existing, product, locked_coupon, discount = prepare_order(
+        db, settings, user, sku, idempotency_key, coupon_code, confirmation, manual=False
+    )
+    if existing is not None:
+        return existing
     snapshot = product_payload(product)
-    discount = 0
-    locked_coupon = None
-    if coupon_code:
-        locked_coupon, discount = coupon.quote(db, user, coupon_code, product.price_cents)
     row = CommerceOrder(
         order_no=_order_no(),
         user_id=user.id,
@@ -310,15 +370,7 @@ def create_order(db, settings, user, sku, idempotency_key, coupon_code=""):
         db.commit()
     except IntegrityError:
         db.rollback()
-        existing = db.scalar(
-            select(CommerceOrder).where(
-                CommerceOrder.user_id == user.id,
-                CommerceOrder.idempotency_key == idempotency_key,
-            )
-        )
-        if existing is None:
-            raise ApiError(409, 40901, "订单创建冲突，请重试") from None
-        return existing
+        raise ApiError(409, 40901, "订单创建冲突，请重试") from None
     db.refresh(row)
     return row
 

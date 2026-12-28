@@ -7,10 +7,24 @@ from pydantic import Field
 from .account import Strict
 
 
-class CreateOrderInput(Strict):
+class CheckoutQuoteInput(Strict):
     sku: str = Field(min_length=1, max_length=48)
-    idempotency_key: str = Field(min_length=8, max_length=64)
     coupon_code: str = Field(default="", max_length=32)
+
+
+class CheckoutConfirmation(Strict):
+    payment_mode: Literal["manual", "sandbox", "wechat", "alipay"]
+    product_id: int = Field(strict=True, ge=1)
+    version: int = Field(strict=True, ge=1)
+    price_cents: int = Field(strict=True, ge=0)
+    discount_cents: int = Field(strict=True, ge=0)
+    amount_cents: int = Field(strict=True, ge=0)
+    coupon_code: str = Field(max_length=32)
+
+
+class CreateOrderInput(CheckoutQuoteInput):
+    idempotency_key: str = Field(min_length=8, max_length=64)
+    confirmation: CheckoutConfirmation | None = None
 
 
 class StartPaymentInput(Strict):

@@ -53,6 +53,7 @@ def create_manual_order(
         body.idempotency_key,
         body.note,
         body.coupon_code,
+        body.confirmation,
     )
     audit(db, request, "commerce.manual.create", user.id, detail=row.order_no)
     return ok(operations.manual_order_payload(row, db, proof_urls=_proof_urls(db, row.proof_keys)))

@@ -1,6 +1,6 @@
 <script setup>
 import CampaignStrip from '../components/CampaignStrip.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft,
@@ -42,37 +42,89 @@ const unavailableDiscountCoupons = computed(() =>
   coupons.value.filter((item) => item.kind === 'discount' && item.status === 'unavailable'),
 )
 
+const checkout = ref(null)
+const uncertain = ref(false)
+const unavailable = ref(false)
+const canBuy = computed(
+  () => auth.user && (commerce.value.purchasable || commerce.value.manual_purchasable),
+)
+const money = (cents) => '¥' + (cents / 100).toFixed(2)
 function couponDiscountText(coupon) {
   const value = coupon.value || {}
-  return `减免 ${Number(value.percent_off || 0)}%${
-    value.max_discount_cents ? `，最高 ¥${(value.max_discount_cents / 100).toFixed(2)}` : ''
-  }`
+  return [
+    value.min_amount_cents && `满 ${money(value.min_amount_cents)}`,
+    `减免 ${value.percent_off}%`,
+    value.max_discount_cents && `最多减 ${money(value.max_discount_cents)}`,
+  ]
+    .filter(Boolean)
+    .join('，')
 }
-const membershipPlans = computed(() => {
-  const items = commerce.value.items.filter((item) => item.kind === 'membership')
-  if (items.length) {
-    return items.map((item) => ({
-      ...item,
-      label: item.title.replace(/^研时 VIP /, ''),
-    }))
-  }
-  return plans.value.map((plan) => ({ ...plan, sku: plan.key }))
-})
-
-async function buy(plan) {
-  if ((!commerce.value.purchasable && !commerce.value.manual_purchasable) || buying.value) return
+function benefit(p) {
+  return p.kind === 'token'
+    ? `${p.token_units} 点 AI 额度 · 有效期 ${p.token_valid_days} 天`
+    : `有效期 ${p.days} 天 · 到期不自动续费`
+}
+const products = computed(() =>
+  unavailable.value
+    ? plans.value.map((p) => ({ ...p, sku: p.key, title: p.label }))
+    : commerce.value.items,
+)
+const channels = {
+  manual: '联系官方客服付款，核实后开通',
+  sandbox: '仅供测试，不会实际扣款',
+  wechat: '提交后使用微信支付',
+  alipay: '提交后使用支付宝付款',
+}
+async function preview(plan) {
+  if (!canBuy.value || buying.value || checkout.value) return
   buying.value = plan.sku
+  const owner = auth.user.id
   try {
-    const key = globalThis.crypto?.randomUUID?.() || `buy-${Date.now()}-${plan.sku}`
-    if (commerce.value.manual_purchasable) {
-      const order = await commerceApi.createManualOrder(plan.sku, key, '', couponCode.value)
-      router.push(`/manual-orders/${order.order_no}`)
-    } else {
-      const order = await commerceApi.createOrder(plan.sku, key, couponCode.value)
-      router.push(`/orders/${order.order_no}`)
+    const quote = await commerceApi.quote(plan.sku, couponCode.value.trim())
+    checkout.value = {
+      ...quote,
+      owner,
+      key:
+        globalThis.crypto?.randomUUID?.() ||
+        `buy-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     }
+    await nextTick()
+    document.getElementById('order-review')?.focus()
   } catch (e) {
     toast(e.message)
+  } finally {
+    buying.value = ''
+  }
+}
+
+async function submit() {
+  if (buying.value || !checkout.value) return
+  const {
+    owner,
+    product: { sku },
+    key,
+    confirmation,
+  } = checkout.value
+  if (auth.user?.id !== owner) {
+    checkout.value = null
+    return toast('账号已切换，请重新选择')
+  }
+  const manual = confirmation.payment_mode === 'manual'
+  buying.value = sku
+  try {
+    const order = manual
+      ? await commerceApi.createManualOrder(sku, key, '', confirmation.coupon_code, confirmation)
+      : await commerceApi.createOrder(sku, key, confirmation.coupon_code, confirmation)
+    await router.push(`/${manual ? 'manual-orders' : 'orders'}/${order.order_no}`)
+  } catch (e) {
+    if (e.status >= 400 && e.status < 500 && e.status !== 408) {
+      checkout.value = null
+      uncertain.value = false
+      toast(e.message)
+      await load()
+    } else {
+      uncertain.value = true
+    }
   } finally {
     buying.value = ''
   }
@@ -85,7 +137,7 @@ const benefits = [
   {
     icon: Sparkles,
     title: 'AI 问答权限',
-    sub: '免费每天少量次数，VIP 包月有效期内不限量，可查看当日用量',
+    sub: '可用额度和当日用量可在 AI 问答中查看',
   },
   { icon: ShieldCheck, title: '功能申请免审核', sub: '免人工审批，功能以站点开放状态为准' },
   { icon: Crown, title: 'VIP 专属标识', sub: '个人中心展示会员身份' },
@@ -98,12 +150,25 @@ const benefits = [
 
 async function load() {
   try {
+    try {
+      commerce.value = await commerceApi.products()
+      unavailable.value = false
+    } catch {
+      commerce.value = { items: [] }
+      unavailable.value = true
+      plans.value = await vipApi.plans()
+    }
     status.value = await vipApi.status()
-    plans.value = await vipApi.plans()
-    commerce.value = await commerceApi.products()
     if (auth.user) {
       try {
         coupons.value = await marketingApi.coupons()
+        const state = window.history.state
+        if (state?.selectedCouponId != null) {
+          const selected = activeDiscountCoupons.value.find((c) => c.id === state.selectedCouponId)
+          window.history.replaceState({ ...state, selectedCouponId: null }, '')
+          if (selected) couponCode.value = selected.code
+          else toast('这张券暂不可用，请重新选择')
+        }
       } catch {
         coupons.value = []
       }
@@ -134,7 +199,7 @@ onMounted(load)
     </div>
 
     <div class="page">
-    <CampaignStrip placement="vip"/>
+      <CampaignStrip placement="vip" />
       <!-- 会员卡 -->
       <div class="vip-hero">
         <div class="vh-top">
@@ -168,23 +233,34 @@ onMounted(load)
         </div>
       </div>
 
-      <div
-        v-if="auth.user && (commerce.purchasable || commerce.manual_purchasable)"
-        class="card coupon-box"
-      >
+      <div v-if="canBuy && !checkout" class="card coupon-box">
         <div class="coupon-head">
           <span><Ticket :size="17" /> 折扣券</span>
-          <small>下单锁定，取消订单释放，履约后核销</small>
+          <small>下单时才占用，取消后可再次使用</small>
         </div>
         <div class="coupon-input-row">
-          <input v-model="couponCode" maxlength="32" placeholder="输入折扣券代码（可不填）" />
-          <span v-if="couponCode" class="coupon-picked">已选 {{ couponCode }}</span>
+          <input
+            v-model="couponCode"
+            :disabled="!!buying"
+            aria-label="折扣券代码"
+            maxlength="32"
+            placeholder="输入折扣券代码（可不填）"
+          />
+          <button
+            v-if="couponCode"
+            :disabled="!!buying"
+            class="btn btn-ghost btn-sm"
+            @click="couponCode = ''"
+          >
+            不使用
+          </button>
         </div>
         <div v-if="activeDiscountCoupons.length" class="coupon-chips">
           <button
             v-for="coupon in activeDiscountCoupons"
             :key="coupon.code"
             type="button"
+            :disabled="!!buying"
             :class="{ active: couponCode === coupon.code }"
             @click="couponCode = coupon.code"
           >
@@ -197,46 +273,94 @@ onMounted(load)
         </p>
       </div>
 
-      <!-- 套餐：月/季/年三档，默认定价；暂未接支付网关，只展示 -->
-      <div class="section-title">套餐 · 月 / 季 / 年</div>
-      <div class="card plan-card">
-        <div v-for="p in membershipPlans" :key="p.sku" class="benefit-row">
-          <span class="benefit-ic"><Crown :size="18" /></span>
-          <div class="benefit-main">
-            <div class="benefit-title">
-              {{ p.label }} · ¥{{ p.price_cny }}
-              <em v-if="p.badge" class="plan-badge">{{ p.badge }}</em>
-            </div>
-            <div class="benefit-sub">
-              有效期 {{ p.days }} 天 · 到期不自动续费
-              <template v-if="p.original_price_cny"> · 原价 ¥{{ p.original_price_cny }}</template>
-            </div>
-            <div v-if="p.perks?.length" class="plan-perks">
-              <span v-for="perk in p.perks" :key="perk">{{ perk }}</span>
-            </div>
-          </div>
+      <section
+        v-if="checkout"
+        id="order-review"
+        tabindex="-1"
+        class="card review"
+        aria-label="确认订单"
+      >
+        <h3>确认订单</h3>
+        <strong>{{ checkout.product.title }}</strong>
+        <div class="benefit-sub">{{ benefit(checkout.product) }}</div>
+        <div class="summary">
+          <span>商品金额</span>{{ money(checkout.confirmation.price_cents) }}
+        </div>
+        <div v-if="checkout.confirmation.discount_cents" class="summary">
+          <span>优惠券 · {{ checkout.confirmation.coupon_code }}</span
+          >−{{ money(checkout.confirmation.discount_cents) }}
+        </div>
+        <strong class="summary due"
+          ><span>需支付</span>{{ money(checkout.confirmation.amount_cents) }}</strong
+        >
+        <p>{{ channels[checkout.confirmation.payment_mode] }}</p>
+        <p v-if="uncertain" role="alert">还没收到提交结果。可用原订单重试，或从上方查看订单。</p>
+        <div class="review-actions">
           <button
-            v-if="commerce.purchasable || commerce.manual_purchasable"
-            class="buy-btn"
-            :disabled="buying === p.sku"
-            @click="buy(p)"
+            v-if="!uncertain"
+            class="btn btn-ghost"
+            :disabled="!!buying"
+            @click="checkout = null"
           >
-            {{ buying === p.sku ? '创建中…' : commerce.manual_purchasable ? '人工购买' : '购买' }}
+            返回修改
           </button>
-          <span v-else class="plan-closed">暂未开放</span>
+          <button class="btn btn-primary" :disabled="!!buying" @click="submit">
+            {{ buying ? '提交中…' : uncertain ? '重试原订单' : '确认下单' }}
+          </button>
         </div>
-        <div v-if="membershipPlans.length" class="plan-note">
-          {{
-            commerce.manual_purchasable
-              ? '当前套餐展示价 · 使用邀请码；人工购买需联系官方客服，管理员确认收款后开通。'
-              : commerce.purchasable
-                ? '当前套餐展示价 · 使用邀请码可开通；支付结果以渠道回调为准，沙箱模式仅供本地验收。'
-                : '当前套餐展示价 · 使用邀请码；在线购买暂未开放，不会静默扣费。'
-          }}
+      </section>
+      <template v-else>
+        <div class="section-title">会员与 AI 额度</div>
+        <div class="card plan-card">
+          <p v-if="!products.length && !loading" class="plan-note">暂无在售商品</p>
+          <div v-for="p in products" :key="p.sku" class="benefit-row">
+            <span class="benefit-ic"
+              ><Sparkles v-if="p.kind === 'token'" :size="18" /><Crown v-else :size="18"
+            /></span>
+            <div class="benefit-main">
+              <div class="benefit-title">
+                {{ p.title }} · ¥{{ p.price_cny }}
+                <em v-if="p.badge || p.featured" class="plan-badge">{{ p.badge || '推荐' }}</em>
+              </div>
+              <div class="benefit-sub">
+                {{ benefit(p) }}
+                <template v-if="p.original_price_cny"> · 原价 ¥{{ p.original_price_cny }}</template>
+                <template v-if="p.purchase_limit_per_user">
+                  · 每人限购 {{ p.purchase_limit_per_user }} 次</template
+                >
+                <template v-if="p.audience === 'new_user'"> · 仅限新用户</template>
+                <template v-if="p.audience === 'existing_user'"> · 仅限老用户</template>
+              </div>
+              <div
+                v-if="
+                  p.description && p.description !== '有效期 ' + p.days + ' 天，到期不自动续费。'
+                "
+                class="benefit-sub"
+              >
+                {{ p.description }}
+              </div>
+              <div v-if="p.perks?.length" class="plan-perks">
+                <span v-for="(perk, index) in p.perks" :key="index">{{ perk }}</span>
+              </div>
+            </div>
+            <button v-if="canBuy" class="buy-btn" :disabled="!!buying" @click="preview(p)">
+              {{ buying === p.sku ? '计算中…' : '看实付' }}
+            </button>
+            <span v-else class="plan-closed">暂未开放</span>
+          </div>
+          <p v-if="unavailable" class="plan-note">
+            商品暂时无法加载，当前套餐展示价仅供参考。可使用邀请码开通会员。
+          </p>
+          <p v-else-if="canBuy" class="plan-note">先看实付金额，再决定是否下单。</p>
         </div>
-      </div>
+      </template>
 
-      <OperationContacts placement="vip" title="人工购买联系方式" />
+      <OperationContacts
+        v-if="commerce.manual_purchasable"
+        :placement="checkout?.product.kind === 'token' ? 'token' : 'vip'"
+        :key="checkout?.product.kind"
+        title="人工购买联系方式"
+      />
 
       <!-- 权益 -->
       <div class="section-title">专属权益</div>
@@ -260,6 +384,39 @@ onMounted(load)
 </template>
 
 <style scoped>
+.review {
+  display: grid;
+  gap: 12px;
+  line-height: 1.55;
+  padding: 18px;
+  scroll-margin-top: 80px;
+}
+.summary,
+.review-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+.due {
+  font-size: 18px;
+  color: var(--primary);
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.review p {
+  font-size: 13px;
+  color: var(--sub);
+}
+.review,
+.benefit-main,
+.coupon-chips button {
+  overflow-wrap: anywhere;
+}
+.buy-btn {
+  flex-shrink: 0;
+}
+
 .back {
   border: none;
   background: #fff;
@@ -507,6 +664,66 @@ onMounted(load)
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .vip-hero{border-radius:18px;border:1px solid var(--line);}.ub-r2 .vh-state{font-variant-numeric:tabular-nums;line-height:1.5;}.ub-r2 .vh-actions{flex-wrap:wrap;gap:8px;}.ub-r2 :is(.plan-card,.benefit-card){border:1px solid var(--line);border-radius:15px;}.ub-r2 .benefit-main{min-width:0;}.ub-r2 :is(.benefit-sub,.plan-perks){line-height:1.7;}.ub-r2 .buy-btn{min-height:44px;transition:box-shadow .2s;}.ub-r2 .coupon-picked{animation:ub-local-in .25s both;}.ub-r2 .coupon-input-row{gap:8px;flex-wrap:wrap;}.ub-r2 .plan-closed{line-height:1.6;}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .vip-hero {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+}
+.ub-r2 .vh-state {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.ub-r2 .vh-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-r2 :is(.plan-card, .benefit-card) {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-r2 .benefit-main {
+  min-width: 0;
+}
+.ub-r2 :is(.benefit-sub, .plan-perks) {
+  line-height: 1.7;
+}
+.ub-r2 .buy-btn {
+  min-height: 44px;
+  transition: box-shadow 0.2s;
+}
+.ub-r2 .coupon-picked {
+  animation: ub-local-in 0.25s both;
+}
+.ub-r2 .coupon-input-row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-r2 .plan-closed {
+  line-height: 1.6;
+}
 </style>
