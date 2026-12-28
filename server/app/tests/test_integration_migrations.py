@@ -81,7 +81,27 @@ def test_converge_existing_heads(tmp_path, monkeypatch, source):
             old = "ce46b8a31d72" if source == "no_index" else "b31a4d8e76c2"
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == old
             if source == "held":
+                inventory = (root / "scripts/legacy_refund_holds.sql").read_text()
+                hold = db.execute(text(inventory)).one()
+                assert (hold.refund_no, hold.next_step) == ("old", "manual_review")
                 assert db.scalar(text("SELECT held_units FROM commerce_refunds")) == 1
+                # A matching reservation alone could belong to an AI run.
+                db.execute(text("UPDATE commerce_refunds SET benefit_units=1"))
+                db.execute(
+                    text(
+                        "INSERT INTO ai_wallet_buckets (id,user_id,grant_key,scope,available,reserved,expires_at) VALUES (1,1,'commerce:old','general',0,1,'2020-01-01')"
+                    )
+                )
+                assert db.execute(text(inventory)).one().next_step == "manual_review"
+                db.execute(
+                    text(
+                        "INSERT INTO ai_wallet_events (bucket_id,actor_id,kind,available_delta,reserved_delta,created_at) VALUES (1,1,'refund_hold',-1,1,'2019-01-01')"
+                    )
+                )
+                assert db.execute(text(inventory)).one().next_step == "verify_original_receipt"
+                assert db.execute(
+                    text("SELECT available,reserved FROM ai_wallet_buckets")
+                ).one() == (0, 1)
     else:
         command.upgrade(cfg, "head")
         command.upgrade(cfg, "head")
