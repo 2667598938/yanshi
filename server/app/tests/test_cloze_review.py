@@ -210,6 +210,7 @@ def test_whole_card_reveal_due_version_and_account(client, monkeypatch):
     assert reveal(item | {"version": 2}).status_code == 409
     assert reveal(item | {"created_at": "旧卡"}).status_code == 409
     assert reveal(item, item).status_code == 400
+    assert reveal(item | {"practice_occurrence": None}).status_code == 409
     assert evidence() == {}
     assert reveal(item).is_success and reveal(item).is_success
     assert evidence() == {p["id"]: "revealed" for p in body["parts"]}

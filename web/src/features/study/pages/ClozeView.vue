@@ -215,7 +215,8 @@ async function expose(rows, viewVersion = false) {
         id,
         version,
         created_at,
-        practice_occurrence,
+        // 新建或换版回执可能省略轮次。显式传空，防止异端刚开始的首轮被当作旧端揭示。
+        practice_occurrence: practice_occurrence ?? null,
       }))
     if (stamped.length) {
       const response = await http.post('/v3/cloze-cards/reveal', { cards: stamped })
@@ -226,7 +227,7 @@ async function expose(rows, viewVersion = false) {
         stamped.some(
           ({ id, practice_occurrence }, index) =>
             response.confirmed[index] !== id ||
-            currentRows.get(id)?.practice_occurrence !== practice_occurrence,
+            (currentRows.get(id)?.practice_occurrence ?? null) !== practice_occurrence,
         ) ||
         rows.some((row) => !cards.value.includes(row))
       ) throw new Error('卡片已变化或确认不完整')

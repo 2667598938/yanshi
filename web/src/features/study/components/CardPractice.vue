@@ -186,7 +186,7 @@ async function enroll() {
     if (!current()) return
     if (completed && data?.policy?.cycle !== completed + 1) throw new Error('周期已变化')
     state.value.schedule = data
-    emit('occurrence', data.occurrence)
+    emit('occurrence', practiceStamp(data))
     if (completed) {
       state.value.occurrence_aids = {}
       await nextTick()

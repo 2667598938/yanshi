@@ -418,7 +418,7 @@ it('到期整卡显示和查看版本须先确认，全部揭示只涉及当前�
   await buttonByText('全部揭示').trigger('click')
   await flushPromises()
   expect(mocks.http.post).toHaveBeenLastCalledWith('/v3/cloze-cards/reveal', {
-    cards: [{ id: 2, version: 1, created_at: cards[1].created_at }],
+    cards: [{ id: 2, version: 1, created_at: cards[1].created_at, practice_occurrence: null }],
   })
   await wrapper.get('[aria-label="按科目筛选"]').setValue('')
   expect(wrapper.text()).not.toContain(cards[0].answer)

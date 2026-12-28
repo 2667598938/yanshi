@@ -317,3 +317,40 @@ it('已完成的自由练习携带周期，旧页被拒后保留作答', async (
   expect(http.post.mock.calls.at(-1)[1].practice_occurrence).toBe('completed-2')
   expect(view.get('textarea').element.value).toBe('原周期草稿')
 })
+
+it('新增卡片明确携带未排期状态，异端已加入首轮时不能揭示', async () => {
+  http.get.mockResolvedValueOnce([])
+  view = mount(ClozeView)
+  await flushPromises()
+  const saved = { ...card, version: 1, front: '新卡题面', answer: '新卡答案' }
+  http.post.mockResolvedValueOnce(saved)
+  await view.get('.form-card textarea').setValue(saved.front)
+  await view.get('.form-card input').setValue(saved.answer)
+  await click('新增卡片')
+  await flushPromises()
+  http.post.mockRejectedValueOnce(new Error('复习轮次已变化'))
+  await click('揭示答案')
+  await flushPromises()
+  expect(JSON.parse(JSON.stringify(http.post.mock.calls.at(-1)[1])).cards[0]).toMatchObject({
+    id: saved.id,
+    practice_occurrence: null,
+  })
+  expect(view.text()).toContain('复习轮次已变化')
+  expect(view.text()).not.toContain(saved.answer)
+  http.post.mockResolvedValueOnce({ confirmed: [saved.id] })
+  await click('揭示答案')
+  await flushPromises()
+  expect(view.text()).toContain(saved.answer)
+})
+
+it('异端已结束本次重开的周期，重试回执仍按已结束周期通知列表', async () => {
+  http.get.mockResolvedValueOnce(structuredClone(completed))
+  await open()
+  http.post.mockResolvedValueOnce({
+    ...completed.schedule,
+    policy: { ...completed.presets.fixed, cycle: 3 },
+  })
+  await click('重新加入固定间隔复习')
+  await flushPromises()
+  expect(view.emitted('occurrence').at(-1)).toEqual(['completed-3'])
+})
