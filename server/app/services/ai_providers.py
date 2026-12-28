@@ -364,6 +364,17 @@ def _is_error_envelope(response):
     )
 
 
+def _single_choice(choices):
+    """A single requested answer cannot be attributed aggregate multi-answer usage."""
+    if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+        raise ProviderError("upstream_protocol_error")
+    choice = choices[0]
+    index = choice.get("index", 0)
+    if type(index) is not int or index != 0:
+        raise ProviderError("upstream_protocol_error")
+    return choice
+
+
 def _check_envelope(response):
     # As for SSE, a 200 response can still be an error. Never forward its text.
     if _is_error_envelope(response):
@@ -574,15 +585,20 @@ class Provider:
         except ProviderError as exc:
             self._failure_evidence(exc, references, response)
             raise
+        usage = self._usage(response)
+        output_limit = payload.get("max_completion_tokens", payload.get("max_tokens"))
+        # Preserve known overrun diagnostics even for malformed choices.
+        if usage[1] is not None and usage[1] > output_limit:
+            return "truncated", usage, request_id, served_model
         if self.anthropic:
             reason = response.get("stop_reason")
         else:
-            choices = response.get("choices")
-            reason = (
-                choices[0].get("finish_reason")
-                if isinstance(choices, list) and choices and isinstance(choices[0], dict)
-                else None
-            )
+            try:
+                choice = _single_choice(response.get("choices"))
+            except ProviderError as exc:
+                self._failure_evidence(exc, references, response)
+                raise
+            reason = choice.get("finish_reason")
         terminal_status = {
             "length": "truncated",
             "max_tokens": "truncated",
@@ -592,12 +608,7 @@ class Provider:
         outcome = terminal_status.get(reason) if isinstance(reason, str) else None
         if outcome is None:
             outcome = "succeeded" if self._capability_verified(response, capability) else "failed"
-        usage = self._usage(response)
-        output_limit = payload.get("max_completion_tokens", payload.get("max_tokens"))
-        if usage[1] is not None and usage[1] > output_limit:
-            # A contradictory total cannot hide a known probe overrun.
-            outcome = "truncated"
-        elif not self._consistent_usage(response, usage):
+        if not self._consistent_usage(response, usage):
             error = ProviderError("upstream_protocol_error")
             raise self._failure_evidence(error, references, response)
         elif outcome == "succeeded":
@@ -609,7 +620,7 @@ class Provider:
                     ("tool_use",) if capability == "tools" else ()
                 )
             else:
-                reported = "finish_reason" in choices[0]
+                reported = "finish_reason" in choice
                 allowed = ("stop",) + (
                     ("tool_calls", "function_call") if capability == "tools" else ()
                 )
@@ -774,7 +785,7 @@ class Provider:
                     raise ProviderError("upstream_incomplete")
                 content = "".join(item["text"] for item in raw["content"] if item["type"] == "text")
             else:
-                choice = raw["choices"][0]
+                choice = _single_choice(raw.get("choices"))
                 finish_reason = choice["finish_reason"]
                 if finish_reason not in {"stop", "length"}:
                     raise ProviderError("upstream_incomplete")

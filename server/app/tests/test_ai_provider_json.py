@@ -22,17 +22,21 @@ DUPLICATE = ('"completion_tokens": 3', r'"completion_tok\u0065ns": 5000, "comple
 
 @pytest.mark.parametrize("native", [False, True])
 def test_duplicate_usage_in_json_or_sse_cannot_settle(wallet, upstream, native):
+    _assert_unsettled(wallet, upstream, native, DUPLICATE)
+
+
+def _assert_unsettled(wallet, upstream, native, replacement):
     if native:
         channel, _ = enable_free_ai(wallet, token_limit=5000, budget_minor=4)
         enable_native(wallet)
     else:
         channel = budgets(wallet, daily=4)
     ref = "duplicate-counts"
-    upstream[2].update(wire_replacement=DUPLICATE, request_id=ref)
+    upstream[2].update(wire_replacement=replacement, request_id=ref)
     terminal = events(send(wallet, "duplicate"))[-1]
     assert terminal["type"] == "error"
     receipt = terminal["receipt"]
-    assert receipt["debited_units"] == 0
+    assert receipt["debited_units"] == 0 and ref not in str(receipt)
     if native:
         assert terminal["discard_provisional"]
     else:
@@ -88,3 +92,65 @@ def test_duplicated_error_message_cannot_supply_diagnostics(upstream):
     with pytest.raises(ProviderError, match="upstream_http_error") as exc:
         Provider("openai_compatible", f"https://{HOST}/v1", KEY).probe("requested", "text")
     assert not exc.value.diagnostic_terms and exc.value.request_id == "safe-ref"
+
+
+@pytest.mark.parametrize(
+    "native,replacement",
+    [
+        (
+            False,
+            ('"choices": [', '"choices": [{"message":{"content":"other"},"finish_reason":"stop"},'),
+        ),
+        (True, ('"index": 0, "delta": {}', '"index": false, "delta": {}')),
+        (True, ('"index": 0, "delta": {}', '"index": 0.0, "delta": {}')),
+        (True, ('"index": 0, "delta": {}', '"index": 1, "delta": {}')),
+    ],
+)
+def test_ambiguous_answer_does_not_settle(wallet, upstream, native, replacement):
+    _assert_unsettled(wallet, upstream, native, replacement)
+
+
+_ANSWER = {"message": {"content": "OK"}, "finish_reason": "stop"}
+
+
+@pytest.mark.parametrize(
+    "choices",
+    [
+        [],
+        [None],
+        [_ANSWER, dict(_ANSWER, message={"content": "other"})],
+        *[[dict(_ANSWER, index=i)] for i in (1, False, 0.0, None, "0")],
+    ],
+)
+@pytest.mark.parametrize("probe", [False, True])
+def test_reject_ambiguous_choice(monkeypatch, choices, probe):
+    client = Provider("openai_compatible", f"https://{HOST}/v1", KEY)
+    raw = {"choices": choices, "usage": {"prompt_tokens": 10, "completion_tokens": 3}}
+    monkeypatch.setattr(
+        "app.services.ai_providers.request_json", lambda *a, **kw: (raw, "choice-ref")
+    )
+    with pytest.raises(ProviderError, match="upstream_protocol_error"):
+        if probe:
+            client.probe("test", "text")
+        else:
+            client.complete_text("test", [{"role": "user", "content": "hi"}], 32)
+    raw["usage"]["completion_tokens"] = 33
+    assert client.probe("test", "text")[0] == "truncated"
+
+
+@pytest.mark.parametrize(
+    "protocol,raw",
+    [
+        ("openai_compatible", {"choices": [_ANSWER]}),
+        ("openai_compatible", {"choices": [dict(_ANSWER, index=0)]}),
+        (
+            "anthropic",
+            {"stop_reason": "end_turn", "content": [{"type": "text", "text": c} for c in "OK"]},
+        ),
+    ],
+)
+def test_single_answer_compatibility(monkeypatch, protocol, raw):
+    client = Provider(protocol, f"https://{HOST}/v1", KEY)
+    monkeypatch.setattr("app.services.ai_providers.request_json", lambda *a, **kw: (raw, None))
+    assert client.complete_text("test", [{"role": "user", "content": "hi"}], 32)[0] == "OK"
+    assert client.probe("test", "text")[0] == "succeeded"

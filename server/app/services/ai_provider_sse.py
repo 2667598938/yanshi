@@ -4,7 +4,13 @@ import contextlib
 import socket
 import threading
 
-from .ai_providers import _MAX_RESPONSE, ProviderError, _decode_provider_json, _is_error_envelope
+from .ai_providers import (
+    _MAX_RESPONSE,
+    ProviderError,
+    _decode_provider_json,
+    _is_error_envelope,
+    _single_choice,
+)
 
 MAX_FRAMES = 32_768
 
@@ -149,9 +155,7 @@ def openai_text(events, provider, model, on_delta):
             continue
         if reason is not None:
             raise ProviderError("upstream_protocol_error")
-        choice = _dict(choices[0])
-        if choice.get("index", 0) != 0:
-            raise ProviderError("upstream_protocol_error")
+        choice = _single_choice(choices)
         delta = _dict(choice.get("delta", {}))
         if delta.get("tool_calls") or delta.get("function_call"):
             raise ProviderError("upstream_protocol_error")
