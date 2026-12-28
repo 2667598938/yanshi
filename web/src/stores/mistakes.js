@@ -125,16 +125,6 @@ export const useMistakesStore = defineStore('mistakes', {
       // A due review advances at most once. Free practice remains available in
       // the detail view; it cannot compress spaced repetition into eight taps.
       if (m.mastered || (m.nextReviewAt && m.nextReviewAt > now)) return { advanced: false }
-      const history = [
-        ...(m.history || []),
-        {
-          date: todayKey(),
-          remembered,
-          at: now,
-          fromStage: m.stage,
-          intervalMinutes: REVIEW_INTERVALS[m.stage],
-        },
-      ]
       let stage = m.stage || 0
       let mastered = 0
       let nextReviewAt
@@ -150,20 +140,30 @@ export const useMistakesStore = defineStore('mistakes', {
         stage = Math.max(0, stage - 1)
         nextReviewAt = scheduleAt(stage, now)
       }
-      const patch = toPlain({ stage, mastered, nextReviewAt, history })
-      let advanced = false
-      await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
+      const fromStage = m.stage
+      const saved = await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
         const current = await db.mistakes.get(id)
         if (!current || current.mastered || (current.nextReviewAt && current.nextReviewAt > now))
           return
-        if (current.stage !== m.stage) return
-        await db.mistakes.update(id, patch)
-        await enqueueRecord('mistakes', { ...toPlain(m), ...patch })
-        advanced = true
+        if (current.stage !== fromStage) return
+        const history = [
+          ...(current.history || []),
+          {
+            date: todayKey(),
+            remembered,
+            at: now,
+            fromStage,
+            intervalMinutes: REVIEW_INTERVALS[fromStage],
+          },
+        ]
+        const row = { ...current, stage, mastered, nextReviewAt, history }
+        await db.mistakes.put(row)
+        await enqueueRecord('mistakes', row)
+        return row
       })
       scope.assertCurrent()
-      if (advanced) Object.assign(m, patch)
-      return { advanced }
+      if (saved) Object.assign(m, saved)
+      return { advanced: !!saved }
     },
     // 某日期新增错题数（仪表盘用）
     countByDateRange(startKey, endKey) {

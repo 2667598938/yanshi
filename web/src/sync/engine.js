@@ -578,8 +578,7 @@ export async function syncNow() {
     if (!bootstrap.ready) return false
     await reconcileLegacyMistakes()
     // 先把离线拍的错题图补传为附件 key，再推送记录
-    const uploaded = await flushMistakeImages()
-    for (const row of uploaded) await enqueueRecord('mistakes', row)
+    const uploaded = await flushMistakeImages(enqueueRecord)
     await flushCommunity()
     const pushed = await pushOutbox()
     const changed = await pullAll()

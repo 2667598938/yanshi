@@ -385,3 +385,90 @@ it('不推断本地改动、不同 revision、云端删除或已确认的新格�
   expect(syncApi.commands).not.toHaveBeenCalled()
   expect(await db.outbox.count()).toBe(0)
 })
+
+it('题图补传期间整条错题被删除，旧响应不能让它重新入队或从云端复活', async () => {
+  const store = useMistakesStore()
+  const item = await store.add({
+    content: '待删除错题',
+    images: [new Blob(['old'])],
+    answerImages: [],
+  })
+  syncApi.commands.mockImplementation(async (_op, changes) => ({
+    changed: changes.map((change) => ({ ...change, revision: 1 })),
+  }))
+  attachmentApi.uploadImage.mockImplementationOnce(async () => {
+    await store.remove(item.id)
+    return { key: 'key/old' }
+  })
+  expect(await syncNow()).toBe(true)
+  expect(await db.mistakes.get(item.id)).toBeUndefined()
+  expect(await db.outbox.where('recordId').equals(item.id).count()).toBe(0)
+  expect(
+    syncApi.commands.mock.calls
+      .flatMap(([, changes]) => changes)
+      .some((x) => x.id === item.id && x.record),
+  ).toBe(false)
+})
+
+it.each(['images', 'answerImages'])(
+  '%s 补传期间换成同大小图片并编辑内容，旧响应不覆盖新版本',
+  async (field) => {
+    const store = useMistakesStore()
+    const item = await store.add({ content: '原题', [field]: [new Blob(['old'])] })
+    attachmentApi.uploadImage
+      .mockImplementationOnce(async () => {
+        await store.update(item.id, { content: '替换题', [field]: [new Blob(['new'])] })
+        return { key: 'key/old' }
+      })
+      .mockResolvedValueOnce({ key: 'key/new' })
+    syncApi.commands.mockImplementation(async (_op, changes) => ({
+      changed: changes.map((change) => ({ ...change, revision: 1 })),
+    }))
+    expect(await syncNow()).toBe(true)
+    const saved = await db.mistakes.get(item.id)
+    expect(saved.content).toBe('替换题')
+    expect(await saved[field][0].text()).toBe('new')
+    expect(await db.outbox.where('recordId').equals(item.id).count()).toBe(1)
+    expect(await syncNow()).toBe(true)
+    expect(await db.mistakes.get(item.id)).toMatchObject({
+      content: '替换题',
+      [field]: ['key/new'],
+      _rev: 1,
+    })
+    const sent = syncApi.commands.mock.calls
+      .flatMap(([, changes]) => changes)
+      .filter((x) => x.id === item.id)
+    expect(sent).toHaveLength(1)
+    expect(sent[0].record[field]).toEqual(['key/new'])
+  },
+)
+
+it('旧窗口复习时保留其他窗口写入的题文、附件和历史，视图与待同步内容一致', async () => {
+  const store = useMistakesStore()
+  const item = await store.add({ content: '原题' })
+  await store.update(item.id, { nextReviewAt: Date.now() - 1 })
+  const previous = {
+    date: '2026-12-01',
+    remembered: false,
+    at: 1,
+    fromStage: 0,
+    intervalMinutes: 5,
+  }
+  await db.mistakes.update(item.id, {
+    content: '修正题文',
+    images: ['key/updated'],
+    history: [previous],
+    _rev: 8,
+  })
+  expect(await store.review(item.id, true)).toEqual({ advanced: true })
+  const queued = await db.outbox.where('recordId').equals(item.id).first()
+  for (const row of [
+    await db.mistakes.get(item.id),
+    store.list.find((m) => m.id === item.id),
+    queued.record,
+  ]) {
+    expect(row).toMatchObject({ content: '修正题文', images: ['key/updated'], stage: 1 })
+    expect(row.history).toHaveLength(2)
+    expect(row.history[0]).toEqual(previous)
+  }
+})

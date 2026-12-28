@@ -58,3 +58,60 @@ it('4xx 失败保留该图，其他图片可成功补传', async () => {
   expect(await saved.images[0].text()).toBe('bad')
   expect(saved.images[1]).toBe('key/good')
 })
+
+it('一条错题的图片格式被拒绝时，仍补传下一条的解析图', async () => {
+  await db.mistakes.bulkAdd([
+    { id: 'a', images: [new Blob(['bad'])] },
+    { id: 'b', answerImages: [new Blob(['good'])] },
+  ])
+  attachmentApi.uploadImage
+    .mockRejectedValueOnce(Object.assign(new Error('unsupported'), { status: 415 }))
+    .mockResolvedValueOnce({ key: 'key/good' })
+  const completed = await flushMistakeImages()
+  expect(completed).toEqual([{ id: 'b', answerImages: ['key/good'] }])
+  expect(await (await db.mistakes.get('a')).images[0].text()).toBe('bad')
+})
+
+it('图片键落库和记录入队同一事务，入队失败时原图仍可重试', async () => {
+  await db.mistakes.add({ id: 'm', images: [new Blob(['offline'])] })
+  attachmentApi.uploadImage.mockResolvedValue({ key: 'key/ok' })
+  const reject = vi.fn(async () => {
+    throw new Error('队列写入失败')
+  })
+  await expect(flushMistakeImages(reject)).rejects.toThrow('队列写入失败')
+  expect(await (await db.mistakes.get('m')).images[0].text()).toBe('offline')
+  const accept = vi.fn()
+  await flushMistakeImages(accept)
+  expect(accept).toHaveBeenCalledWith('mistakes', { id: 'm', images: ['key/ok'] })
+})
+
+it('两个窗口分别成功补传不同图片时，合并已有图片键且不重复上传', async () => {
+  await db.mistakes.add({ id: 'm', images: [new Blob(['a']), new Blob(['b'])] })
+  attachmentApi.uploadImage
+    .mockImplementationOnce(async () => {
+      await db.mistakes.update('m', { images: ['key/a', new Blob(['b'])] })
+      throw Object.assign(new Error('unsupported'), { status: 415 })
+    })
+    .mockResolvedValueOnce({ key: 'key/b' })
+  const enqueue = vi.fn()
+  await flushMistakeImages(enqueue)
+  const saved = { id: 'm', images: ['key/a', 'key/b'] }
+  expect(await db.mistakes.get('m')).toEqual(saved)
+  expect(enqueue).toHaveBeenCalledWith('mistakes', saved)
+  await flushMistakeImages(enqueue)
+  expect(attachmentApi.uploadImage).toHaveBeenCalledTimes(2)
+})
+
+it.each([
+  ['image/jpeg', 'jpg'],
+  ['image/png', 'png'],
+  ['image/webp', 'webp'],
+])('从备份恢复的 %s 按原格式命名，满足服务端文件名校验', async (type, ext) => {
+  await db.mistakes.add({ id: 'm', images: [new Blob(['restored'], { type })] })
+  attachmentApi.uploadImage.mockResolvedValue({ key: 'key/stored' })
+  await flushMistakeImages()
+  const [file, biz] = attachmentApi.uploadImage.mock.calls[0]
+  expect(file.name).toBe('mistake.' + ext)
+  expect(file.type).toBe(type)
+  expect(biz).toBe('mistake')
+})

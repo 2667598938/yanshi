@@ -362,7 +362,7 @@ async function exportBackup() {
     a.download = `研时个人学习备份_${todayKey()}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast('已导出个人学习备份（不含全站数据库、图片二进制与管理员配置）')
+    toast('已导出个人学习备份，本机题图和解析图已打包，云端图片仅保存引用')
   } catch {
     toast('导出失败，图片可能无法读取，请重试')
   }
