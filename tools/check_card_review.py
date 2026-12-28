@@ -151,9 +151,26 @@ def main():
         p.reload()
         open_custom()
         expect(box).to_contain_text("2、9 分钟")
+        click("暂停复习")
+        click("确认暂停")
+        expect(box).to_contain_text("已暂停")
+        p.reload()
+        open_custom()
+        expect(box).to_contain_text("已暂停")
+        click("恢复复习")
+        click("确认恢复")
+        expect(box).to_contain_text("下次复习")
+        click("延期一天")
+        click("确认延期")
+        expect(box).to_contain_text("本轮原定")
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        p.reload()
+        open_custom()
+        expect(box).to_contain_text("本轮原定")
+        expect(box).to_contain_text("2、9 分钟")
         browser.close()
         print(
-            "320×568 自定义间隔刷新回读、逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、逐空提示与整卡揭示刷新后分别按 1 / 2 和 0 / 2 结算。"
+            "320×568 自定义间隔暂停、恢复、延期及刷新回读、逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、逐空提示与整卡揭示刷新后分别按 1 / 2 和 0 / 2 结算。"
         )
 
 

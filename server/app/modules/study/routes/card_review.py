@@ -28,6 +28,19 @@ def enroll_card(
         return ok(result)
 
 
+@router.post("/schedule")
+def change_schedule(
+    card_id: int,
+    body: card_review.ScheduleChange,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    with account_write(db, user.id):
+        result = card_review.reschedule(db, _owned(db, ClozeCard, card_id, user.id), body)
+        db.commit()
+        return ok(result)
+
+
 @router.post("/aid")
 def mark_aid(
     card_id: int, body: card_review.Aid, user=Depends(get_current_user), db=Depends(get_db)

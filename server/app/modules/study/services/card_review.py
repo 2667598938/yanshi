@@ -33,6 +33,13 @@ class Enrollment(Stamp):
     rule: Literal["all_independent"]
 
 
+class ScheduleChange(Stamp):
+    occurrence: str = Field(pattern=r"^[0-9a-f]{32}$")
+    revision: int = Field(ge=0)
+    action: Literal["pause", "resume", "defer"]
+    due_at: int | None = None
+
+
 class Part(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     id: str = Field(min_length=1, max_length=32)
@@ -77,8 +84,16 @@ def schedule(cycle):
     if not cycle:
         return None
     state = json.loads(cycle.state)
+    events = state.get("scheduleHistory", [])
+    original = repetition.scheduled_ms(state)
+    if events and events[-1]["ordinal"] == len(state.get("history", [])) + 1:
+        original = events[-1]["originalDueAt"]
     return dict(
         occurrence=cycle.occurrence,
+        revision=len(events),
+        paused=bool(state.get("reviewPaused")),
+        scheduled_at=repetition.scheduled_ms(state),
+        original_due_at=original,
         due_at=repetition.due_ms(state),
         stage=state["stage"],
         complete=bool(state["mastered"]),
@@ -158,6 +173,29 @@ def enroll(db, card, body):
         )
         db.add(cycle)
     return schedule(cycle)
+
+
+def reschedule(db, card, body):
+    require_version(db, card, body)
+    cycle = db.get(ClozeCycle, (card.id, body.version))
+    if not cycle or cycle.occurrence != body.occurrence:
+        raise ApiError(409, 40902, "复习轮次已变化，请回查")
+    saved = json.loads(cycle.state)
+    events = saved.get("scheduleHistory", [])
+    now = repetition.now_ms()
+    if body.revision == len(events):
+        # 保留原实例、策略与本轮辅助证据。调度调整本身不生成作答。
+        updated = repetition.reschedule(saved, body.action, body.due_at, now)
+        updated["scheduleHistory"][-1]["occurrence"] = cycle.occurrence
+        cycle.state = json.dumps(updated)
+    elif not (
+        body.revision == len(events) - 1
+        and events[-1].get("occurrence") == body.occurrence
+        and events[-1]["action"] == body.action
+        and body.due_at == (events[-1]["dueAt"] if body.action == "defer" else None)
+    ):
+        raise ApiError(409, 40902, "复习安排已变化，请回查")
+    return {"schedule": schedule(cycle), "server_time": now}
 
 
 def _remember_aid(state, key, aid):

@@ -265,3 +265,50 @@ def test_card_policy_selection_keeps_one_versioned_cycle(client, monkeypatch):
     stamp["version"] = 2
     assert join(graded).json()["data"]["due_at"] == now + 86400000
     assert client.post(url, headers=h, json=formal).json()["data"] == last
+
+
+def test_card_pause_resume_defer_keeps_occurrence_and_aids(client, monkeypatch):
+    now = 1780000000000
+    monkeypatch.setattr(repetition, "now_ms", lambda: now)
+    h, other, url, stamp, body = setup_card(client)
+    first = client.post(
+        url + "/enroll", headers=h, json=stamp | {"rule": "all_independent", "confirmed": True}
+    ).json()["data"]
+    now = first["due_at"]
+    queue = "/api/v1/v3/reviews/due"
+    occurrence = first["occurrence"]
+    path = url + "/schedule"
+    pause = stamp | {"action": "pause", "occurrence": occurrence, "revision": 0}
+    assert client.get(queue, headers=h).json()["data"]["total"] == 1
+    aid = stamp | {"occurrence": occurrence, "id": body["parts"][0]["id"], "aid": "hint"}
+    assert client.post(url + "/aid", headers=h, json=aid).is_success
+    assert client.post(path, headers=other, json=pause).status_code == 404
+    assert client.post(path, headers=h, json=pause | {"version": 2}).status_code == 409
+    assert client.post(path, headers=h, json=pause | {"occurrence": uuid4().hex}).status_code == 409
+    paused = client.post(path, headers=h, json=pause).json()["data"]["schedule"]
+    assert paused["paused"] and paused["due_at"] is None and paused["scheduled_at"] == now
+    assert paused["revision"] == 1 and paused["occurrence"] == occurrence
+    assert client.post(path, headers=h, json=pause).json()["data"]["schedule"] == paused
+    assert client.get(queue, headers=h).json()["data"]["total"] == 0
+    formal = body | {"mode": "scheduled", "occurrence": occurrence}
+    assert client.post(url, headers=h, json=formal).status_code == 409
+    resume = pause | {"action": "resume", "revision": 1}
+    resumed = client.post(path, headers=h, json=resume).json()["data"]["schedule"]
+    assert resumed["due_at"] == now and resumed["stage"] == 0 and not resumed["paused"]
+    assert client.post(path, headers=h, json=pause).status_code == 409
+    defer = pause | {"action": "defer", "revision": 2, "due_at": now + 60000}
+    assert client.post(path, headers=h, json=defer | {"due_at": now}).status_code == 400
+    later = client.post(path, headers=h, json=defer).json()["data"]["schedule"]
+    assert later["occurrence"] == occurrence and later["policy"] == first["policy"]
+    assert later["original_due_at"] == now and later["due_at"] == now + 60000
+    assert client.post(path, headers=h, json=defer | {"due_at": now + 120000}).status_code == 409
+    assert client.get(url, headers=h).json()["data"]["last"] is None
+    assert client.get(queue, headers=h).json()["data"]["total"] == 0
+    assert client.post(url, headers=h, json=formal).status_code == 409
+    now += 60000
+    assert client.get(queue, headers=h).json()["data"]["total"] == 1
+    result = client.post(url, headers=h, json=formal).json()["data"]
+    assert not result["advanced"] and result["independent"] == 1
+    assert result["schedule"]["occurrence"] != occurrence
+    assert client.post(path, headers=h, json=defer).status_code == 409
+    assert client.post(url, headers=h, json=formal).json()["data"] == result

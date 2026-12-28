@@ -168,3 +168,37 @@ it('背诵卡自定义周期先校验递增分钟数，再确认，回读策略�
   expect(view.text()).toContain('自定义 · 版本 1')
   expect(view.text()).toContain('2、9 分钟')
 })
+
+it('暂停后不允许到期提交，恢复同一轮，延期绑定当前修订并保留草稿', async () => {
+  const active = { ...viewState.schedule, revision: 0, paused: false, scheduled_at: 1000 }
+  const paused = { ...active, paused: true, revision: 1, due_at: null }
+  http.get.mockResolvedValueOnce({ ...viewState, schedule: active })
+  http.post
+    .mockResolvedValueOnce({ schedule: paused, server_time: 1200 })
+    .mockResolvedValueOnce({ schedule: { ...active, revision: 2 }, server_time: 1300 })
+    .mockResolvedValueOnce({
+      schedule: { ...active, revision: 3, due_at: 86401300, original_due_at: 1000 },
+      server_time: 1400,
+    })
+  await open()
+  await view.get('textarea').setValue('未提交的草稿')
+  await click('暂停复习')
+  await flushPromises()
+  expect(view.text()).toContain('已暂停')
+  expect(view.text()).not.toContain('提交到期复习')
+  await click('恢复复习')
+  await flushPromises()
+  expect(view.text()).toContain('提交到期复习')
+  await click('延期一天')
+  await flushPromises()
+  expect(http.post).toHaveBeenLastCalledWith('/v3/cloze-cards/99/practice/schedule', {
+    created_at: card.created_at,
+    version: 2,
+    occurrence: active.occurrence,
+    revision: 2,
+    action: 'defer',
+    due_at: 86401300,
+  })
+  expect(view.get('textarea').element.value).toBe('未提交的草稿')
+  expect(view.text()).not.toContain('提交到期复习')
+})

@@ -748,3 +748,9 @@ def test_partial_quote_rechecks_remaining_amount_and_pending(postgres_client):
     from app.tests import test_refund_quote as cases
 
     cases.test_partial_quote_rechecks_remaining_amount_and_pending(postgres_client)
+
+
+def test_card_pause_resume_defer_keeps_occurrence_and_aids(postgres_client, monkeypatch):
+    from app.tests import test_cloze_review as cases
+
+    cases.test_card_pause_resume_defer_keeps_occurrence_and_aids(postgres_client, monkeypatch)

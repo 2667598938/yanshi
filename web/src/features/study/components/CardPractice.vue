@@ -25,6 +25,8 @@ const due = computed(
   () =>
     !staleDraft.value &&
     schedule.value?.occurrence &&
+    !schedule.value.paused &&
+    Number.isSafeInteger(schedule.value.due_at) &&
     schedule.value.due_at <= state.value.server_time,
 )
 const ready = computed(
@@ -167,6 +169,42 @@ async function enroll() {
     busy.value = false
   }
 }
+async function changeSchedule(action) {
+  const plan = schedule.value
+  if (!current() || locked.value || !plan?.occurrence) return
+  const dueAt = Math.max(plan.scheduled_at, state.value.server_time) + 86400000
+  const label = { pause: '暂停', resume: '恢复', defer: '延期' }[action]
+  const message = {
+    pause: '暂停后本轮不再出现在到期列表。已有作答和提示记录会保留。',
+    resume: '按原排期恢复同一轮复习。已到期的卡片会重新出现在到期列表。',
+    defer: '将本轮延期至 ' + new Date(dueAt).toLocaleString() + '。已用提示仍计入本轮。',
+  }
+  busy.value = true
+  error.value = ''
+  try {
+    if (!(await askConfirm(message[action], { confirmLabel: '确认' + label })) || !current()) return
+    const result = await http.post(api + '/schedule', {
+      ...stamp,
+      occurrence: plan.occurrence,
+      revision: plan.revision,
+      action,
+      ...(action === 'defer' ? { due_at: dueAt } : {}),
+    })
+    if (!current()) return
+    if (
+      result.schedule?.occurrence !== plan.occurrence ||
+      result.schedule.revision !== plan.revision + 1
+    )
+      throw new Error('未核实本次排期')
+    state.value.schedule = result.schedule
+    state.value.server_time = result.server_time
+  } catch (e) {
+    if (current()) error.value = (e.message || '排期未确认') + '，请回查记录。'
+  } finally {
+    busy.value = false
+  }
+}
+
 async function submit(mode) {
   if (busy.value || !current()) return
   if (!pending.value) {
@@ -221,15 +259,37 @@ async function submit(mode) {
           {{ aidLabels[part.aid] }}
         </p>
       </details>
-      <p v-if="schedule">
-        {{
-          schedule.complete
-            ? '本周期已结束，不代表永久掌握'
-            : due
-              ? '本轮已到期'
-              : '下次复习 ' + new Date(schedule.due_at).toLocaleString()
-        }}
-      </p>
+      <div v-if="schedule" class="schedule">
+        <p v-if="schedule.complete">本周期已结束，不代表永久掌握</p>
+        <template v-else>
+          <p v-if="schedule.paused" role="status">
+            已暂停 · 保留排期 {{ new Date(schedule.scheduled_at).toLocaleString() }}
+          </p>
+          <p v-else-if="due">本轮已到期</p>
+          <p v-else>下次复习 {{ new Date(schedule.due_at).toLocaleString() }}</p>
+          <p v-if="schedule.original_due_at && schedule.original_due_at !== schedule.scheduled_at">
+            本轮原定 {{ new Date(schedule.original_due_at).toLocaleString() }}
+          </p>
+          <div v-if="Number.isSafeInteger(schedule.revision)" class="row">
+            <button
+              v-if="schedule.paused"
+              class="btn btn-outline"
+              :disabled="locked"
+              @click="changeSchedule('resume')"
+            >
+              恢复复习
+            </button>
+            <template v-else>
+              <button class="btn btn-outline" :disabled="locked" @click="changeSchedule('pause')">
+                暂停复习
+              </button>
+              <button class="btn btn-outline" :disabled="locked" @click="changeSchedule('defer')">
+                延期一天
+              </button>
+            </template>
+          </div>
+        </template>
+      </div>
       <fieldset v-else :disabled="locked">
         <legend>加入本版复习</legend>
         <template v-if="state.presets">
