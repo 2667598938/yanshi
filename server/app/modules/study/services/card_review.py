@@ -51,7 +51,9 @@ class Part(BaseModel):
 
 class PracticeStamp(Stamp):
     # 自由练习和整卡揭示只核对轮次，不占用正式结算的唯一键。
-    practice_occurrence: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    practice_occurrence: str | None = Field(
+        default=None, pattern=r"^(?:[0-9a-f]{32}|completed-[1-9][0-9]{0,9})$"
+    )
 
 
 class VisibleCard(PracticeStamp):
@@ -241,12 +243,18 @@ def _remember_aid(state, key, aid):
             aids[key] = aid
 
 
+def practice_stamp(occurrence, cycle):
+    # 不同周期完成时均无下一个正式实例，使用已结束的周期编号区分自由练习。
+    return occurrence or (f"completed-{cycle}" if cycle else None)
+
+
 def _check_practice(stamp, occurrence, state):
+    cycle = state["reviewPolicy"]["cycle"] if state else None
     # 旧端没有轮次字段，仍兼容首周期。重开后必须核对，防止迟到的旧揭示污染新周期。
     if "practice_occurrence" in stamp.model_fields_set:
-        if stamp.practice_occurrence == occurrence:
+        if stamp.practice_occurrence == practice_stamp(occurrence, cycle):
             return
-    elif not occurrence or state["reviewPolicy"]["cycle"] == 1:
+    elif cycle in (None, 1):
         return
     raise ApiError(409, 40902, "复习轮次已变化，请刷新后重试")
 
@@ -282,13 +290,14 @@ def reveal_cards(db, uid, body):
         )
         .where(
             tuple_(ClozeCycle.card_id, ClozeCycle.version).in_(pairs),
-            ClozeCycle.occurrence.is_not(None),
         )
     )
     now = repetition.now_ms()
     for cycle, payload in cycles:
         state = json.loads(cycle.state)
         _check_practice(stamps.pop(cycle.card_id), cycle.occurrence, state)
+        if not cycle.occurrence:
+            continue
         due = _aid_start(state)
         if due is not None and due <= now:
             for part in parts(json.loads(payload)):

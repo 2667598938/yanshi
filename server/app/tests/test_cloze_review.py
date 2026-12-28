@@ -415,6 +415,16 @@ def test_card_restart_keeps_old_receipts_and_rejects_late_aids(client, monkeypat
     assert client.post(url, headers=h, json=answer(first)).status_code == 409
     assert client.get(url, headers=h).json()["data"]["occurrence_aids"] == {}
     assert client.post(url, headers=h, json=answer(new)).json()["data"]["advanced"]
+    # 不同周期结束后均无正式待结算实例，自由练习仍须分辨原周期。
+    stale = practice | {"practice_occurrence": None}
+    assert client.post(url, headers=h, json=stale).status_code == 409
+    assert reveal(item | {"practice_occurrence": None}).status_code == 409
+    completed = client.get(BASE, headers=h).json()["data"][0]["practice_occurrence"]
+    assert completed == "completed-2"
+    assert client.post(
+        url, headers=h, json=practice | {"practice_occurrence": completed}
+    ).is_success
+    assert reveal(item | {"practice_occurrence": completed}).is_success
     # 首次重开请求的迟到重试不能再开第三个周期。
     assert enroll(restart).json()["data"]["complete"]
     third = enroll(restart | {"completed_cycle": 2}).json()["data"]
@@ -422,7 +432,7 @@ def test_card_restart_keeps_old_receipts_and_rejects_late_aids(client, monkeypat
     now = third["due_at"]
     listed = client.get(BASE, headers=h).json()["data"][0]
     assert listed["practice_occurrence"] == third["occurrence"]
-    current = practice | {"practice_occurrence": third["occurrence"]}
+    current = practice | {"practice_occurrence": third["occurrence"], "command_id": uuid4().hex}
     assert client.post(url, headers=h, json=current).is_success
     assert client.get(url, headers=h).json()["data"]["occurrence_aids"] == {
         p["id"]: "hint" for p in body["parts"]

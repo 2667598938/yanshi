@@ -22,6 +22,11 @@ const state = ref(null),
   pending = ref(null)
 const staleDraft = ref(false)
 const schedule = computed(() => state.value?.schedule)
+function practiceStamp(plan) {
+  return plan?.complete && plan.policy?.cycle
+    ? 'completed-' + plan.policy.cycle
+    : (plan?.occurrence ?? null)
+}
 const hasDraft = computed(() => parts.value.some((p) => p.answer || p.grade))
 const due = computed(
   () =>
@@ -125,7 +130,7 @@ async function load() {
       error.value = '复习轮次已变化，旧作答仅保留在本页，请先复制需要的内容。'
     }
     state.value = value
-    emit('occurrence', value.schedule?.occurrence ?? null)
+    emit('occurrence', practiceStamp(value.schedule))
     await nextTick()
     if (!current()) return
     if (confirmed) {
@@ -238,7 +243,7 @@ async function submit(mode) {
       command_id: crypto.randomUUID(),
       mode,
       occurrence: mode === 'scheduled' ? schedule.value.occurrence : null,
-      ...(mode === 'practice' ? { practice_occurrence: schedule.value?.occurrence ?? null } : {}),
+      ...(mode === 'practice' ? { practice_occurrence: practiceStamp(schedule.value) } : {}),
       parts: parts.value.map((p) => ({ ...p })),
     }
   }
@@ -251,7 +256,7 @@ async function submit(mode) {
     state.value.schedule = result.schedule
     if (result.mode === 'scheduled') {
       state.value.occurrence_aids = {}
-      emit('occurrence', result.schedule.occurrence)
+      emit('occurrence', practiceStamp(result.schedule))
       await nextTick()
       if (!current()) return
     }

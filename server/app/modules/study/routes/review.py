@@ -76,13 +76,21 @@ def list_cloze(subject: str | None = None, user=Depends(get_current_user), db=De
     versions = cloze.versions(db, rows)
     # 只取当前版本的轮次标识，不读取整段复习历史。
     pairs = [(r.id, versions.get(r.id, 1)) for r in rows]
-    occurrences = dict(
-        db.execute(
-            select(ClozeCycle.card_id, ClozeCycle.occurrence).where(
-                tuple_(ClozeCycle.card_id, ClozeCycle.version).in_(pairs)
-            )
-        ).all()
+    cycle = (
+        cast(ClozeCycle.state, JSON)["reviewPolicy"]["cycle"].as_integer()
+        if db.get_bind().dialect.name == "postgresql"
+        else func.json_extract(ClozeCycle.state, "$.reviewPolicy.cycle")
     )
+    occurrences = {
+        cid: card_review.practice_stamp(occurrence, completed)
+        for cid, occurrence, completed in db.execute(
+            select(
+                ClozeCycle.card_id,
+                ClozeCycle.occurrence,
+                case((ClozeCycle.occurrence.is_(None), cycle)),
+            ).where(tuple_(ClozeCycle.card_id, ClozeCycle.version).in_(pairs))
+        )
+    }
     return ok(
         [
             cloze.payload(r, versions.get(r.id, 1)) | {"practice_occurrence": occurrences.get(r.id)}

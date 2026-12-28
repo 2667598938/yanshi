@@ -303,3 +303,17 @@ it('重开隐藏整卡旧答案，迟到的揭示回执不能跨入新周期', a
   })
   expect(view.text()).toContain('整卡答案')
 })
+
+it('已完成的自由练习携带周期，旧页被拒后保留作答', async () => {
+  http.get.mockResolvedValueOnce(structuredClone(completed))
+  await open()
+  for (const f of view.findAll('fieldset').filter((field) => field.find('textarea').exists())) {
+    await f.get('textarea').setValue('原周期草稿')
+    await f.get('select').setValue('remembered')
+  }
+  http.post.mockRejectedValueOnce(Object.assign(new Error('复习周期已变化'), { status: 409 }))
+  await click('记录自由练习')
+  await flushPromises()
+  expect(http.post.mock.calls.at(-1)[1].practice_occurrence).toBe('completed-2')
+  expect(view.get('textarea').element.value).toBe('原周期草稿')
+})
