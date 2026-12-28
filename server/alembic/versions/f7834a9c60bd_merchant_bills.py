@@ -1,6 +1,7 @@
 """Separate imported merchant bills from signed queries."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "f7834a9c60bd"

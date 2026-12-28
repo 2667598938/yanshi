@@ -1,6 +1,7 @@
 """Join the module and supplier lines without renumbering installed revisions."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "97caf23e814d"
@@ -13,15 +14,44 @@ def upgrade():
     # Both histories shipped 51db6b2c73a8, but the supplier line branched
     # directly off e3f4a5b6c7d8. Alembic thus considers these seven ancestors
     # installed even on a supplier-only DB. Never stamp over missing DDL.
-    inspector = sa.inspect(op.get_bind())
+    db = op.get_bind()
+    if db.scalar(sa.text("SELECT 1 FROM commerce_refunds WHERE held_units <> 0 LIMIT 1")):
+        # A #299 refund hold is not an AI run. Never release it automatically or
+        # let a #244 refund workflow spend it a second time.
+        raise RuntimeError("原渠道退款额度仍有冻结，请先在原版本核对并结清")
+    inspector = sa.inspect(db)
     scores = {c["name"] for c in inspector.get_columns("v3_paper_scores")}
-    markers = (
+    members = {c["name"] for c in inspector.get_columns("room_members")}
+    markers = [
         inspector.has_table("room_transfers"),
-        "total_score" in scores,
-        "mock_session_id" in scores,
-        "share_grant" in {c["name"] for c in inspector.get_columns("room_members")},
+        *[
+            name in scores
+            for name in (
+                "total_score",
+                "elapsed_min",
+                "weak_point",
+                "error_reason",
+                "mock_session_id",
+            )
+        ],
+        any(
+            index["name"] == "uq_v3_paper_mock_session"
+            and index["unique"]
+            and index["column_names"] == ["user_id", "mock_session_id"]
+            for index in inspector.get_indexes("v3_paper_scores")
+        ),
+        "share_grant" in members,
+        "share_revision" in members,
+        "share_origin_at" in {c["name"] for c in inspector.get_columns("learning_records")},
         inspector.has_table("vip_adjustment_receipts"),
-    )
+    ]
+    if db.dialect.name == "sqlite":
+        for table in ("ai_messages", "user_error_types"):
+            ddl = db.scalar(
+                sa.text("SELECT sql FROM sqlite_master WHERE type='table' AND name=:table"),
+                {"table": table},
+            )
+            markers.append("AUTOINCREMENT" in (ddl or "").upper())
     if not any(markers):
         script = op.get_context().script
         for rev in (
