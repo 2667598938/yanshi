@@ -196,8 +196,11 @@ def order_payload(row, *, include_payments=False, db=None):
     return data
 
 
-def _get_order(db, order_no):
-    row = db.scalar(select(CommerceOrder).where(CommerceOrder.order_no == order_no))
+def _get_order(db, order_no, *, lock=False):
+    stmt = select(CommerceOrder).where(CommerceOrder.order_no == order_no)
+    row = db.scalar(
+        stmt.with_for_update().execution_options(populate_existing=True) if lock else stmt
+    )
     if row is None:
         raise ApiError(404, 40401, "订单不存在")
     return row
@@ -322,7 +325,7 @@ def start_payment(db, settings, user, order_no, provider):
     mode = payment_mode(db, settings)
     _assert_provider(db, settings, provider, mode)
     _write(db)
-    order = _get_order(db, order_no)
+    order = _get_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
     if order.status in {"closed", "refunded"} or order.payment_status == "paid":
@@ -398,6 +401,8 @@ def _grant_token(db, user_id, order, snapshot):
 
 
 def _fulfill(db, order):
+    _write(db)
+    order = _get_order(db, order.order_no, lock=True)
     if order.fulfillment_status == "done":
         return
     if order.payment_status != "paid":
@@ -458,7 +463,7 @@ def _fulfill(db, order):
 def cancel_order(db, settings, user, order_no):
     """用户取消未发起支付的订单，释放折扣券。"""
     _write(db)
-    order = _get_order(db, order_no)
+    order = _get_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
     if order.payment_status != "pending" or order.status != "pending":
@@ -485,7 +490,7 @@ def mark_paid(
 ):
     """支付成功统一入口；金额/币种/归属校验通过后只履约一次。"""
     _write(db)
-    order = _get_order(db, order_no)
+    order = _get_order(db, order_no, lock=True)
     if order.status in {"closed", "refunded"}:
         raise ApiError(409, 40901, "订单已关闭，支付回调不能履约，请人工核对")
     existing_event = db.scalar(
@@ -494,10 +499,6 @@ def mark_paid(
             CommercePaymentEvent.event_id == event_id,
         )
     )
-    if existing_event is not None:
-        if order.payment_status == "paid" and order.fulfillment_status != "done":
-            _fulfill(db, order)
-        return order
     if amount_cents != order.amount_cents or currency != order.currency:
         raise ApiError(400, 40001, "支付金额或币种与订单不一致")
     payment = db.scalar(
@@ -506,6 +507,22 @@ def mark_paid(
             CommercePayment.provider_trade_no == provider_trade_no,
         )
     )
+    if not provider_trade_no or not event_id or len(event_id) > 120 or len(provider_trade_no) > 80:
+        raise ApiError(400, 40001, "支付事件标识无效")
+    if existing_event is not None or order.payment_status == "paid":
+        if (
+            not payment
+            or payment.order_id != order.id
+            or payment.status != "paid"
+            or (
+                existing_event
+                and (existing_event.order_id != order.id or "refund_no" in existing_event.payload)
+            )
+        ):
+            raise ApiError(409, 40901, "重复支付事件与原始交易不一致")
+        if existing_event is not None:
+            _fulfill(db, order)
+            return order
     if payment is None:
         # 微信 Native 下单时本地流水号是商户订单号，回调才带回微信支付单号；
         # 复用同一订单的待支付流水，避免同一笔支付出现两条记录。
@@ -518,6 +535,8 @@ def mark_paid(
         )
         if payment is not None:
             payment.provider_trade_no = provider_trade_no
+    if payment is None and provider in REAL_PROVIDERS:
+        raise ApiError(409, 40901, "无对应渠道待支付记录，请人工核对")
     if payment is None:
         payment = CommercePayment(
             order_id=order.id,
@@ -559,7 +578,7 @@ def pay_sandbox(db, settings, user, order_no):
     mode = payment_mode(db, settings)
     if settings.environment == "production" or mode != "sandbox":
         raise ApiError(403, 40301, "沙箱支付未开放")
-    order = _get_order(db, order_no)
+    order = _get_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
     trade_no = "SBX" + order.order_no
@@ -591,6 +610,8 @@ def handle_webhook(db, settings, provider, *, headers=None, raw_body="", params=
             event = adapter.verify_webhook(params or {})
     except payment_adapters.PaymentError as exc:
         raise ApiError(400, 40001, str(exc)) from exc
+    if isinstance(event, payment_adapters.RefundNotice):
+        return _receive_refund(db, adapter, provider, event)
     if not event.paid:
         return {"received": True, "paid": False, "order_no": event.order_no}
     if not event.order_no:
@@ -621,7 +642,7 @@ def list_user_orders(db, user_id, limit=50):
 
 def request_refund(db, user, order_no, reason, amount_cents=None):
     _write(db)
-    order = _get_order(db, order_no)
+    order = _get_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
     if order.status not in {"paid", "fulfilled", "partially_refunded"}:
@@ -732,6 +753,111 @@ def _assert_refundable_fulfillment(db, refund):
         raise ApiError(409, 40901, "Token 已使用，无法自动全额退款，请人工处理")
 
 
+def _lock_refund(db, refund_no):
+    _write(db)
+    row = db.scalar(
+        select(CommerceRefund)
+        .where(CommerceRefund.refund_no == refund_no)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if row is None:
+        raise ApiError(404, 40401, "退款单不存在")
+    order = db.scalar(
+        select(CommerceOrder)
+        .where(CommerceOrder.id == row.order_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    payment = db.scalar(
+        select(CommercePayment)
+        .where(
+            CommercePayment.order_id == order.id, CommercePayment.status.in_(["paid", "refunded"])
+        )
+        .order_by(CommercePayment.id.desc())
+    )
+    return row, order, payment
+
+
+def _receive_refund(db, adapter, provider, event):
+    row, order, payment = _lock_refund(db, event.refund_no)
+    if (
+        not payment
+        or payment.provider != provider
+        or not row.reviewer_id
+        or row.status not in {"processing", "success", "failed"}
+        or event.order_no != order.order_no
+        or event.provider_trade_no != payment.provider_trade_no
+        or event.total_cents != order.amount_cents
+        or payment.currency != order.currency
+        or order.currency != "CNY"
+        or (row.provider_refund_no and event.provider_refund_no != row.provider_refund_no)
+        or (provider == "wechat" and event.amount_cents != row.amount_cents)
+    ):
+        raise ApiError(409, 40901, "渠道退款通知与原交易不一致")
+    prior = db.scalar(
+        select(CommercePaymentEvent).where(
+            CommercePaymentEvent.provider == provider,
+            CommercePaymentEvent.event_id == event.event_id,
+        )
+    )
+    payload = {"refund_no": row.refund_no, "status": event.status}
+    if prior:
+        if prior.order_id != order.id or prior.payload != payload:
+            raise ApiError(409, 40901, "退款通知标识冲突")
+    else:
+        status = event.status
+        if status == "query" and row.status != "success":
+            result = _query_refund(adapter, row, order, payment)
+            status = result.status
+        db.add(
+            CommercePaymentEvent(
+                provider=provider, event_id=event.event_id, order_id=order.id, payload=payload
+            )
+        )
+        if row.status != "success":
+            if status == "success":
+                _settle_refund_success(db, row, event.provider_refund_no)
+            elif status == "failed":
+                row.status = "failed"
+        db.commit()
+    return {"received": True, "paid": False, "order_no": order.order_no}
+
+
+def validate_refund_result(result, refund, order, payment):
+    raw = result.raw
+    if (
+        result.provider != payment.provider
+        or result.refund_no != refund.refund_no
+        or not result.provider_refund_no
+        or type(result.amount_cents) is not int
+        or result.amount_cents != refund.amount_cents
+        or result.amount_cents <= 0
+        or (refund.provider_refund_no and refund.provider_refund_no != result.provider_refund_no)
+        or (payment.provider == "alipay" and result.provider_refund_no != payment.provider_trade_no)
+        or (
+            payment.provider == "wechat"
+            and raw
+            and (
+                raw.get("out_trade_no") != order.order_no
+                or raw.get("transaction_id") != payment.provider_trade_no
+                or raw.get("amount", {}).get("total") != order.amount_cents
+            )
+        )
+    ):
+        raise ApiError(502, 50201, "渠道退款标识或金额与申请不一致，请人工核对")
+
+
+def _query_refund(adapter, refund, order, payment):
+    try:
+        kwargs = {"order_no": order.order_no} if payment.provider == "alipay" else {}
+        result = adapter.query_refund(refund.refund_no, **kwargs)
+    except payment_adapters.PaymentError as exc:
+        raise ApiError(503, 50302, str(exc)) from exc
+    validate_refund_result(result, refund, order, payment)
+    return result
+
+
 def _settle_refund_success(db, refund, provider_refund_no):
     if refund.status == "success":
         return refund
@@ -741,6 +867,12 @@ def _settle_refund_success(db, refund, provider_refund_no):
         .where(CommercePayment.order_id == order.id, CommercePayment.status == "paid")
         .order_by(CommercePayment.id.desc())
     )
+    if (
+        not payment
+        or refund.amount_cents <= 0
+        or refund.amount_cents + order.refunded_cents > order.amount_cents
+    ):
+        raise ApiError(409, 40901, "退款金额超出可退范围")
     _reverse_fulfillment(db, refund)
     refund.status = "success"
     refund.provider_refund_no = provider_refund_no
@@ -758,35 +890,34 @@ def _settle_refund_success(db, refund, provider_refund_no):
 def _request_online_refund(db, settings, refund, payment, order):
     adapter = payment_adapters.adapter_for(settings, payment.provider)
     _assert_refundable_fulfillment(db, refund)
+    # 先持久化发起意图。超时、进程退出或不一致结果只允许查单。
+    args = (
+        order.order_no,
+        refund.refund_no,
+        refund.amount_cents,
+        order.amount_cents,
+        refund.reason,
+    )
+    refund.status = "processing"
+    db.commit()
     try:
-        result = adapter.create_refund(
-            order.order_no,
-            refund.refund_no,
-            refund.amount_cents,
-            order.amount_cents,
-            refund.reason,
-        )
+        result = adapter.create_refund(*args)
     except payment_adapters.PaymentError as exc:
-        refund.status = "failed"
-        db.commit()
-        raise ApiError(503, 50302, str(exc)) from exc
-    if result.amount_cents and result.amount_cents != refund.amount_cents:
-        refund.status = "failed"
-        db.commit()
-        raise ApiError(502, 50201, "渠道退款金额与申请金额不一致，请人工核对")
+        raise ApiError(503, 50302, "退款结果待核对，请同步渠道结果") from exc
+    refund, order, payment = _lock_refund(db, args[1])
+    if refund.status != "processing":
+        return refund
+    validate_refund_result(result, refund, order, payment)
     refund.provider_refund_no = result.provider_refund_no
     if result.status == "success":
         return _settle_refund_success(db, refund, result.provider_refund_no)
-    refund.status = "processing"
+    refund.status = "failed" if result.status == "failed" else "processing"
     db.commit()
     return refund
 
 
 def review_refund(db, settings, admin, refund_no, decision, note=""):
-    _write(db)
-    refund = db.scalar(select(CommerceRefund).where(CommerceRefund.refund_no == refund_no))
-    if refund is None:
-        raise ApiError(404, 40401, "退款单不存在")
+    refund, order, payment = _lock_refund(db, refund_no)
     if refund.status not in {"requested", "failed"}:
         raise ApiError(409, 40901, "退款单已处理")
     if decision == "reject":
@@ -796,12 +927,19 @@ def review_refund(db, settings, admin, refund_no, decision, note=""):
         refund.reviewed_at = utcnow()
         db.commit()
         return refund
-    order = db.scalar(select(CommerceOrder).where(CommerceOrder.id == refund.order_id))
-    payment = db.scalar(
-        select(CommercePayment)
-        .where(CommercePayment.order_id == order.id, CommercePayment.status == "paid")
-        .order_by(CommercePayment.id.desc())
-    )
+    if (
+        not payment
+        or payment.status != "paid"
+        or refund.amount_cents > order.amount_cents - order.refunded_cents
+        or db.scalar(
+            select(CommerceRefund.id).where(
+                CommerceRefund.order_id == order.id,
+                CommerceRefund.id != refund.id,
+                CommerceRefund.status.in_(["requested", "approved", "processing"]),
+            )
+        )
+    ):
+        raise ApiError(409, 40901, "退款单与原订单或在途申请冲突")
     refund.reviewer_id = admin.id
     refund.review_note = note
     refund.reviewed_at = utcnow()
@@ -817,30 +955,14 @@ def review_refund(db, settings, admin, refund_no, decision, note=""):
 
 def sync_refund(db, settings, admin, refund_no):
     """查询渠道退款结果；仅处理异步 processing 单，成功后才收回权益。"""
-    _write(db)
-    refund = db.scalar(select(CommerceRefund).where(CommerceRefund.refund_no == refund_no))
-    if refund is None:
-        raise ApiError(404, 40401, "退款单不存在")
-    if refund.status not in {"processing", "failed"}:
+    refund, order, payment = _lock_refund(db, refund_no)
+    if refund.status not in {"processing", "failed"} or not refund.reviewer_id:
         raise ApiError(409, 40901, "退款单当前状态无需同步")
-    order = db.scalar(select(CommerceOrder).where(CommerceOrder.id == refund.order_id))
-    payment = db.scalar(
-        select(CommercePayment)
-        .where(CommercePayment.order_id == order.id, CommercePayment.status == "paid")
-        .order_by(CommercePayment.id.desc())
-    )
     if payment is None or payment.provider not in REAL_PROVIDERS:
         raise ApiError(409, 40901, "该退款单不是在线渠道退款")
-    try:
-        result = payment_adapters.adapter_for(settings, payment.provider).query_refund(
-            refund.refund_no
-        )
-    except payment_adapters.PaymentError as exc:
-        raise ApiError(503, 50302, str(exc)) from exc
-    if result.amount_cents and result.amount_cents != refund.amount_cents:
-        refund.status = "failed"
-        db.commit()
-        raise ApiError(502, 50201, "渠道退款金额与申请金额不一致，请人工核对")
+    result = _query_refund(
+        payment_adapters.adapter_for(settings, payment.provider), refund, order, payment
+    )
     if result.status == "success":
         return _settle_refund_success(db, refund, result.provider_refund_no)
     if result.status == "failed":

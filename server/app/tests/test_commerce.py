@@ -260,7 +260,8 @@ def test_online_alipay_processing_refund_sync_then_settles(client, monkeypatch):
                 "alipay", refund_no, "2026120922009", "processing", amount_cents, {}
             )
 
-        def query_refund(self, refund_no):
+        def query_refund(self, refund_no, *, order_no):
+            assert order_no == order["order_no"]
             return payment_adapters.RefundResult(
                 "alipay", refund_no, "2026120922009", "success", 1900, {}
             )

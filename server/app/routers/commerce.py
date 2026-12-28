@@ -147,7 +147,12 @@ async def webhook(provider: str, request: Request, db=Depends(get_db)):
             db, request.app.state.settings, provider, headers=request.headers, raw_body=body
         )
     else:
-        form = dict(await request.form())
+        fields = await request.form()
+        if len(fields.multi_items()) != len(fields) or any(
+            not isinstance(v, str) for v in fields.values()
+        ):
+            raise ApiError(400, 40001, "支付回调字段重复或类型错误")
+        form = dict(fields)
         result = commerce.handle_webhook(db, request.app.state.settings, provider, params=form)
     if provider == "alipay":
         return PlainTextResponse("success" if result["received"] else "failure")
