@@ -58,16 +58,16 @@ def test_room_consent_never_grants_mistake_history_delta_or_image_access(client)
         assert page.json()["data"]["items"] == []
         assert page.json()["data"]["next"] is None
     first = client.get(changes, headers=peer).json()["data"]
-    assert first["items"] == [] and first["cursor"] > 0
+    assert first["items"] == [] and first["cursor"] == 0
     change(client, owner, question["id"], 1, {**question, "analysis": "补充解析"})
     updated = client.get(changes, headers=peer, params={"since": first["cursor"], "room_id": 1})
     data = updated.json()["data"]
-    assert data["items"] == [] and data["cursor"] > first["cursor"]
+    assert data["items"] == [] and data["cursor"] == first["cursor"] == 0
     assert "补充解析" in client.get(changes, headers=owner).text
     change(client, owner, question["id"], 2, None)
     deleted = client.get(changes, headers=peer, params={"since": data["cursor"]}).json()["data"]
-    assert deleted["items"] == [] and deleted["cursor"] > data["cursor"]
-    own_delta = client.get(changes, headers=owner, params={"since": data["cursor"]})
+    assert deleted["items"] == [] and deleted["cursor"] == data["cursor"] == 0
+    own_delta = client.get(changes, headers=owner, params={"since": 0})
     assert own_delta.json()["data"]["items"] == [{"id": question["id"], "record": None}]
 
 
@@ -77,11 +77,11 @@ def test_incremental_updates_deletions_and_private_ids(client):
     uid = client.get("/api/v1/auth/me", headers=peer).json()["data"]["id"]
     base = f"/api/v1/group/members/{uid}/learning"
     push(client, peer, [{"id": "math", "type": "task", "title": "数学"}])
-    first = client.get(base, headers=admin).json()["data"]
+    first = client.get(base, headers=peer).json()["data"]
     cursor = first["cursor"]
     change(client, peer, "math", 1, {"id": "math", "type": "task", "title": "英语"})
     push(client, peer, [{"id": "secret-id", "type": "userSchool", "note": "私人内容"}])
-    response = client.get(base + "/changes", headers=admin, params={"since": cursor})
+    response = client.get(base + "/changes", headers=peer, params={"since": cursor})
     data = response.json()["data"]
     assert data["items"] == [
         {"id": "math", "record": {"id": "math", "type": "task", "title": "英语"}}
@@ -89,18 +89,18 @@ def test_incremental_updates_deletions_and_private_ids(client):
     assert "secret" not in response.text
     change(client, peer, "math", 2, None)
     change(client, peer, "secret-id", 1, None)
-    data2 = client.get(base + "/changes", headers=admin, params={"since": data["cursor"]}).json()[
+    data2 = client.get(base + "/changes", headers=peer, params={"since": data["cursor"]}).json()[
         "data"
     ]
     assert data2["items"] == [{"id": "math", "record": None}]
     assert (
-        client.get(base + "/changes", headers=admin, params={"since": data2["cursor"]}).json()[
+        client.get(base + "/changes", headers=peer, params={"since": data2["cursor"]}).json()[
             "data"
         ]["items"]
         == []
     )
-    assert client.get(base + "/changes", headers=admin, params={"since": -1}).status_code == 400
-    assert client.get(base + "/changes", headers=admin, params={"since": 10**40}).status_code == 400
+    assert client.get(base + "/changes", headers=peer, params={"since": -1}).status_code == 400
+    assert client.get(base + "/changes", headers=peer, params={"since": 10**40}).status_code == 400
 
 
 def test_snapshot_pagination_keeps_first_watermark_and_rechecks_acl(client):
@@ -120,13 +120,13 @@ def test_snapshot_pagination_keeps_first_watermark_and_rechecks_acl(client):
             )
         db.commit()
     base = f"/api/v1/group/members/{uid}/learning"
-    page = client.get(base, headers=h).json()["data"]
+    page = client.get(base, headers=peer).json()["data"]
     assert len(page["items"]) == 200 and page["next"] == "t199"
     change(client, peer, "t001", 1, None)
     change(client, peer, "t200", 1, {"id": "t200", "type": "task", "title": "更新"})
-    last = client.get(base, headers=h, params={"after": page["next"]}).json()["data"]
+    last = client.get(base, headers=peer, params={"after": page["next"]}).json()["data"]
     assert last["items"][0]["title"] == "更新"
-    delta = client.get(base + "/changes", headers=h, params={"since": page["cursor"]}).json()[
+    delta = client.get(base + "/changes", headers=peer, params={"since": page["cursor"]}).json()[
         "data"
     ]
     assert {"id": "t001", "record": None} in delta["items"]

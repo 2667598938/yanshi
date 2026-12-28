@@ -1,6 +1,6 @@
 """多房间自习室领域服务：准入、成员、心跳在线、统计聚合、留言、目标墙。
 
-排行榜从校验后的 session_facts 按人/日期聚合，冲突与非法记录不计入；
+排行榜只计授权共学区间与已校验 session_facts 的交集，冲突与非法记录不计入；
 在线 / 正在学由心跳维持（room_presence），与学习记录解耦。
 """
 
@@ -27,7 +27,7 @@ from ..models import (
 )
 from ..serializers import iso
 from ..time import utcnow
-from . import billing
+from . import billing, room_sharing
 from . import messages as message_service
 from .features import is_vip
 from .group import shared_user_ids
@@ -203,7 +203,8 @@ def room_summary(
         "intro": room.intro or "",
         "visibility": room.visibility,
         "capacity": room.capacity,
-        "sharing_confirmed": bool(membership and membership.sharing_confirmed),
+        "sharing_confirmed": room_sharing.confirmed(membership),
+        "sharing": room_sharing.settings(membership, utcnow()),
         "legacy_member": legacy_member,
         "room_type": room.room_type,
         "media_mode": room.media_mode or "",
@@ -271,6 +272,8 @@ def list_rooms(db, user):
                         User.is_private_mode.is_(False)
                         & RoomMember.sharing_confirmed.is_(True)
                         & viewer_member.sharing_confirmed.is_(True)
+                        & (RoomMember.share_revision != "")
+                        & (viewer_member.share_revision != "")
                     )
                 ),
                 RoomPresence.room_id.in_(ids),
@@ -690,6 +693,8 @@ def ensure_member(
     if existing:
         if sharing_confirmed:
             existing.sharing_confirmed = True
+            if not existing.share_revision:
+                existing.share_revision = secrets.token_hex(16)
         return existing
     if not ignore_capacity and room.capacity > 0:
         count = len(
@@ -715,13 +720,14 @@ def _cn_bounds():
     return today.isoformat(), monday.isoformat()
 
 
-def _aggregate_sessions(db, member_ids):
+def _aggregate_sessions(db, member_ids, grants):
     """Aggregate validated facts by user/date; no per-record queries on polling."""
     from ..models import SessionFact
 
     today_str, monday_str = _cn_bounds()
     result = {
-        uid: {"today_sec": 0, "week_sec": 0, "total_sec": 0, "dates": set()} for uid in member_ids
+        uid: {"today_sec": 0, "week_sec": 0, "total_sec": 0, "dates": set(), "history_sec": 0}
+        for uid in member_ids
     }
     if not member_ids:
         return result
@@ -745,6 +751,12 @@ def _aggregate_sessions(db, member_ids):
     ).all()
     for uid, day, seconds in rows:
         agg = result[uid]
+        grant = grants.get(uid, {})
+        if (
+            "history" in grant.get("fields", [])
+            and grant["history_from"] <= day <= grant["history_to"]
+        ):
+            agg["history_sec"] += seconds
         agg["total_sec"] += seconds
         if monday_str <= day <= today_str:
             agg["week_sec"] += seconds
@@ -767,7 +779,9 @@ def _streak(dates: set, today_str: str) -> int:
 
 def heartbeat(db, user, payload, room=None):
     room = room or get_default_room(db, user)
-    require_member(db, user, room)
+    member = require_member(db, user, room)
+    if not room_sharing.confirmed(member):
+        raise ApiError(403, 40301, "请先重新确认本房间共享")
     from ..models import DevicePresence
 
     if db.scalar(select(DevicePresence.user_id).where(DevicePresence.user_id == user.id).limit(1)):
@@ -781,6 +795,7 @@ def heartbeat(db, user, payload, room=None):
         db.add(presence)
     presence.status = payload.status
     presence.subject_client_id = payload.subject_client_id or ""
+    presence.task_client_id = payload.task_client_id if payload.status == "focusing" else ""
     presence.subject_name = payload.subject_name or ""
     presence.activity_type = payload.activity_type or ""
     presence.mode = payload.mode or ""
@@ -841,18 +856,32 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
     }
 
     peer_ids = set(db.scalars(shared_user_ids(current_user.id, room.id)).all())
-    readable_ids = [
-        u.id
-        for u in users.values()
-        if u.id == current_user.id or (not u.is_private_mode and u.id in peer_ids)
-    ]
-    stats = _aggregate_sessions(db, readable_ids)
-    today_str, _ = _cn_bounds()
     now = utcnow()
     now_ms = int(time.time() * 1000)
-
+    today_str, monday = _cn_bounds()
+    grants = {
+        m.user_id: room_sharing.options(m, now)
+        for m in members
+        if m.user_id in users and m.user_id in peer_ids and not users[m.user_id].is_private_mode
+    }
+    scopes = {uid: set(grant.get("fields", [])) for uid, grant in grants.items()}
+    stats_ids = {
+        uid for uid, fields in scopes.items() if fields & {"today", "week", "streak", "history"}
+    }
+    stats = _aggregate_sessions(db, stats_ids | {current_user.id}, grants)
+    titles = room_sharing.task_titles(
+        db,
+        {
+            uid: p.task_client_id
+            for uid, p in presences.items()
+            if p.task_client_id
+            and (uid == current_user.id or "task" in scopes.get(uid, set()))
+            and room_presence_status(p, now) == ("focusing", True)
+        },
+    )
+    rank_members = [m.id for m in members if "ranking" in scopes.get(m.user_id, set())]
+    ranking = room_sharing.room_ranking(db, rank_members, today_str, monday, CN)
     member_payload = []
-    rankable = []
     online_count = 0
     # 席位按成员加入顺序：members 已按 RoomMember.id（加入顺序）排序，
     # seat 为 1 起的席号，房主天然是 1 号席；退出删行、重进取新号，
@@ -872,8 +901,26 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
         focus_sec = None
         if online and p and p.status == "focusing" and p.focus_started_at:
             focus_sec = min(max(now_ms - p.focus_started_at, 0) // 1000, MAX_FOCUS_SEC)
-        agg = stats.get(m.user_id, {"today_sec": 0, "week_sec": 0, "total_sec": 0, "dates": set()})
-        g = goals.get(m.user_id)
+        mine = u.id == current_user.id
+        fields = scopes.get(u.id, set())
+        status = {"status": display_status}
+        if hide:
+            status = {"status": "private" if private else "unshared"}
+        elif mine:
+            status.update(
+                subject_name=p.subject_name if online else "",
+                activity_type=p.activity_type if online else "",
+                mode=p.mode if online else "",
+                focus_started_at=p.focus_started_at if online and p.status == "focusing" else None,
+                focus_sec=focus_sec,
+            )
+        elif online and display_status == "focusing":
+            if "subject" in fields:
+                status["subject_name"] = p.subject_name
+            if "clock" in fields:
+                status.update(focus_started_at=p.focus_started_at, focus_sec=focus_sec)
+        if not hide and u.id in titles:
+            status["task_title"] = titles[u.id]
         item = {
             "seat": seat_no,
             "joined_at": iso(m.joined_at),
@@ -882,65 +929,39 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
             "avatar_key": "" if hide else (u.avatar_key or ""),
             "figure_id": "figure-1" if hide else (u.figure_id or "figure-1"),
             "role": "owner" if u.id == room.owner_id else "member",
-            "target_school": "" if hide else (u.target_school or ""),
-            "exam_year": 0 if hide else u.exam_year,
             "online": False if hide else online,
             "privacy": private,
-            "presence": {
-                "status": "private" if hide else display_status,
-                "subject_name": "" if hide else (p.subject_name if online else ""),
-                "activity_type": "" if hide else (p.activity_type if online else ""),
-                "mode": "" if hide else (p.mode if online else ""),
-                "focus_started_at": None
-                if hide
-                else (p.focus_started_at if online and p.status == "focusing" else None),
-                "focus_sec": None if hide else focus_sec,
-            },
-            "today_sec": None if hide else agg["today_sec"],
-            "week_sec": None if hide else agg["week_sec"],
-            "total_sec": None if hide else agg["total_sec"],
-            "streak": None if hide else _streak(agg["dates"], today_str),
-            "goal": None
-            if hide or not g
-            else {
-                "target_school": g.target_school,
-                "target_score": g.target_score,
-                "words": g.words,
-            },
+            "presence": status,
         }
-        if hide:
-            for key in (
-                "target_school",
-                "exam_year",
-                "today_sec",
-                "week_sec",
-                "total_sec",
-                "streak",
-                "goal",
-            ):
-                item.pop(key, None)
-            item["presence"] = {"status": "private" if private else "unshared"}
+        if mine:
+            item.update(
+                target_school=u.target_school or "",
+                exam_year=u.exam_year,
+                total_sec=stats[u.id]["total_sec"],
+            )
+        for period in ("today", "week"):
+            if mine or period in fields:
+                item[period + "_sec"] = stats[u.id][period + "_sec"]
+        if mine or "streak" in fields:
+            item["streak"] = _streak(stats[u.id]["dates"], today_str)
+        if "history" in fields:
+            item["history"] = {
+                "from": grants[u.id]["history_from"],
+                "to": grants[u.id]["history_to"],
+                "sec": stats[u.id]["history_sec"],
+            }
+        g = goals.get(u.id)
+        if not hide:
+            item["goal"] = (
+                None
+                if not g
+                else {
+                    "target_school": g.target_school,
+                    "target_score": g.target_score,
+                    "words": g.words,
+                }
+            )
         member_payload.append(item)
-        if not hide and not private:
-            rankable.append(item)
-
-    ranking = {
-        "today": sorted(
-            ({"user_id": m["user_id"], "sec": m["today_sec"]} for m in rankable),
-            key=lambda x: x["sec"],
-            reverse=True,
-        ),
-        "week": sorted(
-            ({"user_id": m["user_id"], "sec": m["week_sec"]} for m in rankable),
-            key=lambda x: x["sec"],
-            reverse=True,
-        ),
-        "all": sorted(
-            ({"user_id": m["user_id"], "sec": m["total_sec"]} for m in rankable),
-            key=lambda x: x["sec"],
-            reverse=True,
-        ),
-    }
 
     messages = []
     if joined:
@@ -1019,5 +1040,16 @@ def upsert_goal(db, user, payload, room=None):
 def confirm_sharing(db, user, room):
     member = require_member(db, user, room)
     member.sharing_confirmed = True
+    if not member.share_revision:
+        member.share_revision = secrets.token_hex(16)
     db.commit()
     return room_summary(db, room, user)
+
+
+@room_write
+def update_sharing(db, user, room, payload):
+    member = require_member(db, user, room)
+    db.refresh(member, with_for_update=True)
+    result = room_sharing.replace_grant(db, member, payload, utcnow(), _cn_bounds()[0])
+    db.commit()
+    return result

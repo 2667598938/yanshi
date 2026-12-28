@@ -122,6 +122,9 @@ def test_room_state_heartbeat_and_stats(client):
     ah = auth_header(admin["access_token"])
     fh = register_friend(client, ah, "f1@test.com", "研友一号")
 
+    from app.tests.test_room_scopes import grant
+
+    assert grant(client, fh, 1, "subject", "clock", "today", "week", "streak").is_success
     # 固定房间：管理员（房主）+ 研友一号 = 2 人
     state = client.get("/api/v1/room", headers=ah).json()["data"]
     assert state["room"]["member_count"] == 2
@@ -178,12 +181,13 @@ def test_room_state_heartbeat_and_stats(client):
     assert me["week_sec"] == (
         1500 if start_day >= current_day - timedelta(days=current_day.weekday()) else 0
     )
-    assert me["total_sec"] == 1500
-    assert me["streak"] == 1
+    assert "total_sec" not in me
     assert (
-        next(row for row in state["ranking"]["today"] if row["user_id"] == me["user_id"])["sec"]
-        == me["today_sec"]
+        find_member(client.get("/api/v1/room", headers=fh).json()["data"], "研友一号")["total_sec"]
+        == 1500
     )
+    assert me["streak"] == 1
+    assert state["ranking"]["today"] == []
 
 
 def test_room_messages_and_goal(client):
@@ -280,6 +284,9 @@ def test_room_detail_distinguishes_unknown_stale_and_offline(client, monkeypatch
     ah = auth_header(admin["access_token"])
     _, fh = _admin_create_member(client, ah, "hb@test.com", "心跳同学")
     room_id = client.get("/api/v1/room", headers=ah).json()["data"]["room"]["id"]
+    from app.tests.test_room_scopes import grant
+
+    assert grant(client, fh, room_id, "subject", "clock").is_success
     detail_url = f"/api/v1/rooms/{room_id}"
     now = room_service.utcnow()
     monkeypatch.setattr(room_service, "utcnow", lambda: now)
@@ -316,8 +323,8 @@ def test_room_detail_distinguishes_unknown_stale_and_offline(client, monkeypatch
     now += timedelta(seconds=1)
     member, count = read_member()
     assert (member["presence"]["status"], member["online"], count) == ("stale", False, 0)
-    assert member["presence"]["subject_name"] == ""
-    assert member["presence"]["focus_started_at"] is None
+    assert "subject_name" not in member["presence"]
+    assert "focus_started_at" not in member["presence"]
 
     r = client.post(f"{detail_url}/heartbeat", headers=fh, json={"status": "offline"})
     assert r.status_code == 200, r.text
@@ -372,7 +379,7 @@ def test_ranking_today_week_all_aggregation(client, monkeypatch):
     )
     assert r.status_code == 200, r.text
 
-    state = client.get("/api/v1/room", headers=ah).json()["data"]
+    state = client.get("/api/v1/room", headers=fh).json()["data"]
     me = find_member(state, "排行同学")
     assert me["today_sec"] == 100, me  # 只有今天那条
     assert me["week_sec"] == 100, me  # 30 天前不计入本周
@@ -382,10 +389,8 @@ def test_ranking_today_week_all_aggregation(client, monkeypatch):
     wk = client.get("/api/v1/room/ranking", headers=ah, params={"range": "week"}).json()["data"]
     al = client.get("/api/v1/room/ranking", headers=ah, params={"range": "all"}).json()["data"]
     assert wk["range"] == "week" and al["range"] == "all"
-    my_week = next(x for x in wk["items"] if x["user_id"] == me["user_id"])
-    my_all = next(x for x in al["items"] if x["user_id"] == me["user_id"])
-    assert my_week["sec"] == 100
-    assert my_all["sec"] == 360
+    # Personal history alone grants no room ranking.
+    assert wk["items"] == al["items"] == []
 
 
 def test_message_validation(client):

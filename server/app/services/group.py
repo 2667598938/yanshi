@@ -23,6 +23,7 @@ def shared_user_ids(viewer_id, room_id=None):
         .where(
             RoomMember.user_id == viewer_id,
             RoomMember.sharing_confirmed.is_(True),
+            RoomMember.share_revision != "",
             Room.dissolved_at.is_(None),
         )
     )
@@ -33,6 +34,7 @@ def shared_user_ids(viewer_id, room_id=None):
         .where(
             RoomMember.room_id.in_(rooms),
             RoomMember.sharing_confirmed.is_(True),
+            RoomMember.share_revision != "",
         )
         .distinct()
     )
@@ -123,11 +125,6 @@ FIELDS = {
 }
 
 
-def visible_kinds(viewer, owner_id):
-    # Room membership is not consent to share a particular mistake and its images.
-    return FIELDS.keys() if viewer.id == owner_id else {"subject", "session", "task"}
-
-
 def project(record):
     kind = record.get("type")
     return {
@@ -138,12 +135,14 @@ def project(record):
 
 def shared_records(db, viewer, owner_id, after="", kind=None):
     require_read(db, viewer, owner_id)
-    allowed = visible_kinds(viewer, owner_id)
+    # Room grants cover only the room card and board, never a sync archive.
+    if viewer.id != owner_id:
+        return {"items": [], "next": None, "cursor": 0}
     query = select(LearningRecord).where(
         LearningRecord.user_id == owner_id,
         LearningRecord.deleted == 0,
         LearningRecord.id > after,
-        LearningRecord.kind_expression(db).in_(allowed),
+        LearningRecord.kind_expression(db).in_(FIELDS.keys()),
     )
     if kind:
         query = query.where(LearningRecord.kind_expression(db) == kind)
@@ -170,7 +169,10 @@ def shared_changes(db, viewer, owner_id, since):
     Non-shared changes advance the cursor but never expose record identifiers.
     """
     require_read(db, viewer, owner_id)
-    allowed = visible_kinds(viewer, owner_id)
+    if viewer.id != owner_id:
+        # Do not expose activity via a moving watermark. Old clients must reset.
+        return {"items": [], "cursor": 0, "has_more": False, "reset": True}
+    allowed = FIELDS.keys()
     changes = db.scalars(
         select(LearningChange)
         .where(LearningChange.user_id == owner_id, LearningChange.id > since)

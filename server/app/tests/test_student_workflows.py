@@ -19,7 +19,10 @@ from app.time import utcnow
 
 
 def test_pauses_excluded_from_room_display_and_background_keeps_co_study(client, friend):
+    from app.tests.test_room_scopes import grant
+
     ah, uid = admin(client), me(client, friend)
+    assert grant(client, friend, 1, "clock").is_success
     now = int(utcnow().replace(tzinfo=UTC).timestamp() * 1000)
     body = {
         "device_id": "student-laptop",

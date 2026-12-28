@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 from ..errors import ApiError
 from ..models import DevicePresence, Room, RoomMember, RoomPresence
 from ..time import utcnow
+from . import room_sharing
 
 WINDOW = 90
 
@@ -43,7 +44,8 @@ def room_devices(db, uid, devices):
             .join(RoomMember, RoomMember.room_id == Room.id)
             .where(
                 RoomMember.user_id == uid,
-                ((RoomMember.sharing_confirmed.is_(True)) | (Room.owner_id == uid)),
+                RoomMember.sharing_confirmed.is_(True),
+                RoomMember.share_revision != "",
                 Room.dissolved_at.is_(None),
             )
         ).all()
@@ -77,11 +79,15 @@ def project_rooms(db, uid, cleared_room_id):
                 "focus_started_at",
             ]:
                 setattr(row, key, values.get(key))
+            row.task_client_id = values.get("task_client_id", "") if p.status == "focusing" else ""
             row.status = p.status
             row.last_heartbeat_at = p.heartbeat_at
+    return p
 
 
 def update_presence(db, user, body):
+    # Serialize competing devices before projecting the authoritative room.
+    db.refresh(user, with_for_update=True)
     now = utcnow()
     db.execute(
         delete(DevicePresence).where(
@@ -99,22 +105,41 @@ def update_presence(db, user, body):
         device = DevicePresence(user_id=user.id, device_id=body.device_id, entered_at=now)
         db.add(device)
     rid = body.room_id
+    member = None
     if rid:
         room = db.get(Room, rid)
         member = db.scalar(
-            select(RoomMember.id).where(
+            select(RoomMember)
+            .where(
                 RoomMember.user_id == user.id,
                 RoomMember.room_id == rid,
-                (
-                    (RoomMember.sharing_confirmed.is_(True))
-                    | (room.owner_id == user.id if room else False)
-                ),
+                RoomMember.sharing_confirmed.is_(True),
+                RoomMember.share_revision != "",
             )
+            .with_for_update()
         )
         if not room or room.dissolved_at or not member:
             rid = None
     if body.status == "offline":
         rid = None
+    previous = None
+    ranking = bool(
+        rid
+        and not user.is_private_mode
+        and body.status == "focusing"
+        and body.focus_session_id
+        and body.focus_elapsed_sec is not None
+        and "ranking" in room_sharing.options(member, now).get("fields", [])
+    )
+    if ranking and device.room_id == rid and device.status == "focusing":
+        prior = json.loads(device.detail)
+        if (
+            prior.get("rank_revision") == member.share_revision
+            and prior.get("focus_session_id") == body.focus_session_id
+            and 0 < (now - device.heartbeat_at).total_seconds() <= WINDOW
+            and primary(room_devices(db, user.id, active_devices(db, user.id))) is device
+        ):
+            previous = device.heartbeat_at, body.focus_elapsed_sec - prior["focus_elapsed_sec"]
     departed_room_id = None
     if device.room_id != rid:
         departed_room_id = device.room_id
@@ -123,6 +148,8 @@ def update_presence(db, user, body):
     device.status = body.status
     device.heartbeat_at = now
     detail = body.model_dump(exclude={"device_id", "room_id"})
+    if ranking:
+        detail["rank_revision"] = member.share_revision
     if body.status != "focusing":
         detail["focus_started_at"] = None
     elif body.focus_elapsed_sec is not None:
@@ -147,7 +174,10 @@ def update_presence(db, user, body):
         )
         if remaining_device is None:
             cleared_room_id = departed_room_id
-    project_rooms(db, user.id, cleared_room_id)
+    selected = project_rooms(db, user.id, cleared_room_id)
+    if previous and selected is device:
+        start, elapsed = previous
+        room_sharing.record_interval(db, member, body.focus_session_id, start, now, elapsed)
     db.commit()
     return {"status": body.status, "roomId": rid}
 
@@ -222,7 +252,8 @@ def member_states(db, viewer, owners, room_scope=None):
         .join(Room)
         .where(
             RoomMember.user_id.in_(set(ids) | {viewer.id}),
-            ((RoomMember.sharing_confirmed.is_(True)) | (Room.owner_id == RoomMember.user_id)),
+            RoomMember.sharing_confirmed.is_(True),
+            RoomMember.share_revision != "",
             Room.dissolved_at.is_(None),
         )
     ).all()
@@ -244,6 +275,11 @@ def member_states(db, viewer, owners, room_scope=None):
             result[owner.id] = _member_card("private")
             continue
         current = by_user[owner.id]
+        if owner.id != viewer.id:
+            current = [d for d in current if d.room_id in valid[viewer.id] & valid[owner.id]]
+            if not current:
+                result[owner.id] = _member_card("unknown")
+                continue
         p = primary(current)
         location = primary([d for d in current if d.room_id in valid[owner.id]])
         if not p:

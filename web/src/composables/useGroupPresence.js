@@ -44,6 +44,8 @@ export function useGroupPresence() {
       device_id: presenceDeviceId(),
       room_id: roomId,
       status,
+      focus_session_id: status === 'focusing' && roomId ? current.id || '' : '',
+      task_client_id: status === 'focusing' && roomId ? current.taskId || '' : '',
       subject_client_id: current?.subjectId || '',
       subject_name: subjects.byId[current?.subjectId]?.name || '',
       mode: current?.mode || '',

@@ -137,7 +137,8 @@ def test_public_room_requires_invitation_or_owner_approval_before_any_member_dat
         == 200
     )
     result = client.get(f"/api/v1/group/members/{aid}/learning", headers=b).json()["data"]["items"]
-    assert result[0]["title"] == "加入前的历史任务"
+    assert result == []
+    assert "加入前的历史任务" in client.get(f"/api/v1/group/members/{aid}/learning", headers=a).text
 
 
 def test_explicit_consent_required_on_all_sharing_operations(client):
@@ -374,14 +375,14 @@ def test_100_member_room_list_and_presence_use_constant_number_of_queries(client
         state = client.get(f"/api/v1/rooms/{r['id']}", headers=ah)
         assert state.status_code == 200 and len(state.json()["data"]["members"]) == 100
         assert len(statements) < 20, len(statements)
-        assert sum(m["total_sec"] for m in state.json()["data"]["members"]) == 99 * 20 * 60
+        assert all("total_sec" not in m for m in state.json()["data"]["members"][1:])
         for path in [
             "/api/v1/group/members/2/learning",
             "/api/v1/group/members/2/learning/changes",
         ]:
             statements.clear()
             response = client.get(path, headers=ah)
-            assert response.status_code == 200 and len(response.json()["data"]["items"]) == 20
+            assert response.status_code == 200 and response.json()["data"]["items"] == []
             assert len(statements) < 15, len(statements)
     finally:
         event.remove(engine, "before_cursor_execute", count)

@@ -276,7 +276,7 @@ function openJoinSheet() {
           <div class="sheet-title">凭房间码加入</div>
           <p class="sheet-tip">
             向朋友要 6
-            位邀请房间码；公开房可申请加入；私密房请向房主要邀请码。加入后默认共享学习数据，隐私模式可隐藏。
+            位邀请房间码；公开房可申请加入；私密房请向房主要邀请码。确认后仅共享在线与学习状态，隐私模式可隐藏。
           </p>
           <input
             v-model="codeInput"

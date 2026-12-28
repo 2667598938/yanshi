@@ -1,5 +1,6 @@
 """自习室入参。"""
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,12 +11,26 @@ class HeartbeatInput(BaseModel):
 
     status: Literal["offline", "online", "idle", "focusing", "resting", "away"]
     subject_client_id: str = Field(default="", max_length=500)
+    task_client_id: str = Field(default="", max_length=500)
+    focus_session_id: str = Field(default="", max_length=500)
     subject_name: str = Field(default="", max_length=100)
     activity_type: str = Field(default="", max_length=20)
     mode: str = Field(default="", max_length=12)
     focus_started_at: int | None = Field(default=None, ge=0)
     # Display only; learning totals are still derived from validated session facts.
     focus_elapsed_sec: int | None = Field(default=None, ge=0, le=10800)
+
+
+class RoomSharingInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    fields: set[
+        Literal["subject", "task", "clock", "today", "week", "streak", "ranking", "history"]
+    ]
+    days: int = Field(ge=1, le=365, strict=True)
+    history_from: date | None = None
+    history_to: date | None = None
 
 
 class MessageInput(BaseModel):

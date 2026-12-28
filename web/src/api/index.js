@@ -83,6 +83,7 @@ export const roomApi = {
     http.post(`/rooms/${id}/join`, { code, accept_sharing: acceptSharing }),
   joinByCode: (code, acceptSharing = false) =>
     http.post('/rooms/join-by-code', { code, accept_sharing: acceptSharing }),
+  updateSharing: (id, data) => http.put(`/rooms/${id}/sharing`, data),
   confirmSharing: (id) => http.post(`/rooms/${id}/sharing/confirm`, { accept_sharing: true }),
   preview: (id) => http.get(`/rooms/${id}/preview`),
   sfuToken: (id) => http.get(`/rooms/${id}/sfu-token`),

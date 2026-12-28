@@ -29,7 +29,15 @@ from .operations import (
     CommerceManualOrder,
     OperationContact,
 )
-from .room import Room, RoomGoal, RoomJoinApply, RoomMember, RoomMessage, RoomPresence
+from .room import (
+    Room,
+    RoomFocusInterval,
+    RoomGoal,
+    RoomJoinApply,
+    RoomMember,
+    RoomMessage,
+    RoomPresence,
+)
 from .segments import UserSegment
 from .session import SessionFact, TimerLease
 from .support import SupportMessage, SupportShift, SupportTicket
@@ -119,6 +127,7 @@ __all__ = [
     "ResourceLike",
     "Reward",
     "Room",
+    "RoomFocusInterval",
     "RoomGoal",
     "RoomJoinApply",
     "RoomMember",

@@ -62,7 +62,8 @@ def test_group_privacy_owner_admin_and_public_room_boundaries(client):
     )
     path = f"/api/v1/group/members/{uid}/learning"
     visible = client.get(path, headers=admin).json()["data"]["items"]
-    assert len(visible) == 1 and visible[0].get("estimatedMin") == 40
+    assert visible == []
+    assert "estimatedMin" in client.get(path, headers=owner).text
     assert "wrong-one" not in str(visible) and key not in str(visible)
     assert (
         client.get("/api/v1/attachments/view", headers=admin, params={"key": key}).status_code

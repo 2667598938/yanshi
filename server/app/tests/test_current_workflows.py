@@ -57,7 +57,7 @@ def test_device_presence_location_and_private_room(client, friend):
     ).json()["data"]["id"]
     beat(client, friend, "desktop", "focusing", room)
     row = member(client, ah, uid)
-    assert row["roomId"] is None and row["roomName"] == "私密自习室"
+    assert row["roomId"] is None and row["roomName"] is None
     assert member(client, friend, uid)["roomId"] == room
     with client.app.state.session_factory() as db:
         assert (
@@ -73,13 +73,13 @@ def test_device_presence_location_and_private_room(client, friend):
     ).json()["data"]
     beat(client, friend, "desktop", "focusing", public["id"])
     row = member(client, ah, uid)
-    assert row["roomId"] == public["id"] and row["roomName"] == "公开学习房"
+    assert row["roomId"] is None and row["roomName"] is None
     # A friend's public location does not grant room membership or reveal peers.
     assert client.get(f"/api/v1/rooms/{public['id']}", headers=ah).status_code == 403
     beat(client, friend, "desktop")
     assert (
         member(client, ah, uid)["roomName"] is None
-        and "未在自习室" in member(client, ah, uid)["statusText"]
+        and member(client, ah, uid)["status"] == "unknown"
     )
 
 
@@ -100,7 +100,7 @@ def test_presence_privacy_and_expiry(client, friend):
     with client.app.state.session_factory() as db:
         db.get(DevicePresence, (uid, "desktop")).heartbeat_at = utcnow() - timedelta(seconds=91)
         db.commit()
-    assert member(client, ah, uid)["isOnline"] is False
+    assert member(client, ah, uid)["isOnline"] is None
 
 
 def test_ai_selected_import_receipt_and_safe_undo(client, history_owner):

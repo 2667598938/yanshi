@@ -25,6 +25,7 @@ import { useSchoolsStore } from '../stores/schools'
 import { roomApi } from '../api'
 import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
 import BlobImage from '../components/BlobImage.vue'
+import RoomSharing from '../components/RoomSharing.vue'
 import RoomMedia from '../components/RoomMedia.vue'
 const RoomSfuMedia = defineAsyncComponent(() => import('../components/RoomSfuMedia.vue'))
 import { useToast } from '../composables/useToast'
@@ -222,7 +223,7 @@ const rankList = computed(() => {
 const rankEmptyText = computed(
   () =>
     ({
-      today: '今天还没有人专注，先坐下的同学加油',
+      today: '今天暂无授权且已核实的共学时长',
       week: '本周还没有专注记录',
       all: '还没有累计专注记录',
     })[rankTab.value] || '还没有专注记录',
@@ -796,7 +797,7 @@ onBeforeUnmount(() => {
             <div class="rs-line"></div>
             <div>
               <div class="rs-num tnum">{{ fmtSec(todayTotal) }}</div>
-              <div class="rs-label">今日共学</div>
+              <div class="rs-label">可见个人今日合计</div>
             </div>
           </div>
         </div>
@@ -804,12 +805,13 @@ onBeforeUnmount(() => {
         <div v-if="joined && room?.sharing_confirmed === false" class="card sharing-consent">
           <strong>旧房间需要重新确认共享</strong>
           <p>
-            确认后，本房间已确认共享的成员可查看你的任务、番茄记录、热力图、学习时长与状态，包含历史数据。错题和题图不共享。可随时开启隐私模式。
+            确认后仅共享在线与学习状态。其他字段按本房设置授权，可随时开启隐私模式。
           </p>
           <button class="btn btn-primary" :disabled="joining" @click="confirmRoomSharing">
             了解并开启本房间共享
           </button>
         </div>
+        <RoomSharing v-if="joined && room?.sharing" :key="room.sharing.revision + room.sharing.until" :room="room" @refresh="fetchRoom" />
         <section v-if="joined && room?.sharing_confirmed !== false" class="card co-study-controls" aria-label="房间专注">
           <div class="room-focus-heading">
             <strong>{{
@@ -918,7 +920,7 @@ onBeforeUnmount(() => {
           <div class="ac-divider"></div>
           <div v-if="room?.visibility === 'public'" class="ac-title">申请加入公开房间</div>
           <p class="field-hint">
-            确认后可互看历史任务和专注记录。错题、题图、解析图、账号密码、AI
+            确认后仅共享在线与学习状态。错题、题图、解析图、账号密码、AI
             密钥和聊天、个人备注不共享。可随时开启隐私模式。
           </p>
           <template
@@ -995,6 +997,11 @@ onBeforeUnmount(() => {
                     :style="{ background: presenceText(seat).color }"
                   ></span>
                   {{ presenceText(seat).label }}
+                </div>
+                <div v-if="seat.presence?.task_title" class="seat-school">{{ seat.presence.task_title }}</div>
+                <div v-if="seat.week_sec != null" class="seat-school">本周 {{ fmtSec(seat.week_sec) }}</div>
+                <div v-if="seat.history" class="seat-school">
+                  {{ seat.history.from }} 至 {{ seat.history.to }} · {{ fmtSec(seat.history.sec) }}
                 </div>
               </div>
               <div v-if="seat.today_sec != null" class="seat-min tnum">

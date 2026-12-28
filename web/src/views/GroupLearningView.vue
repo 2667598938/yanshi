@@ -66,6 +66,7 @@ async function load() {
     for (;;) {
       const data = await groupApi.changes(member.id, nextCursor, roomId.value)
       if (!valid(seq, account)) return
+      if (data.reset) result.clear()
       for (const change of data.items) {
         if (change.record && (change.record.type !== 'mistake' || member.id === account))
           result.set(change.id, change.record)

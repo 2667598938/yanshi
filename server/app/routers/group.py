@@ -29,6 +29,7 @@ def members(
                 RoomMember.room_id == room_id,
                 RoomMember.user_id == user.id,
                 RoomMember.sharing_confirmed.is_(True),
+                RoomMember.share_revision != "",
                 Room.dissolved_at.is_(None),
             )
         )

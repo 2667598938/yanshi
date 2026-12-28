@@ -16,6 +16,7 @@ from ..schemas.room import (
     RoomApplyInput,
     RoomCreate,
     RoomJoin,
+    RoomSharingInput,
     RoomUpdate,
 )
 from ..services import room as room_service
@@ -281,8 +282,23 @@ def require_sharing(accepted):
         raise ApiError(
             400,
             40001,
-            "请先确认：加入后与本房间成员共享学习数据，随时可开启隐私模式隐藏",
+            "请先确认加入后与本房成员共享在线与学习状态，其他学习信息需单独授权",
         )
+
+
+@router.put("/{room_id}/sharing")
+def update_sharing(
+    room_id: int,
+    body: RoomSharingInput,
+    request: Request,
+    db=Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    room = room_service.get_room(db, room_id)
+    result = room_service.update_sharing(db, user, room, body)
+    audit(db, request, "room.sharing.update", user_id=user.id, detail=str(room_id))
+    db.commit()
+    return ok(result)
 
 
 @router.post("/{room_id}/sharing/confirm")
