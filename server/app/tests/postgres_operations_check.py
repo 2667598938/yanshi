@@ -279,3 +279,20 @@ def test_mail_claim_rechecks_recipient(postgres_client, monkeypatch):
     from app.tests import test_entitlements_jobs as jobs
 
     jobs.test_mail_claim_rechecks_recipient_and_active_account(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize("fault", ["new_account", "wrong_terms", "missing_audit"])
+def test_registration_evidence(postgres_client, monkeypatch, fault):
+    from app.tests import test_email_binding
+
+    test_email_binding.test_registration_requires_original_account_and_audit(
+        postgres_client, monkeypatch, fault
+    )
+
+
+def test_revoked_eligibility(postgres_client, monkeypatch):
+    from app.tests import test_email_binding
+
+    test_email_binding.test_recovery_eligibility_rechecks_owner_before_disclosure(
+        postgres_client, monkeypatch
+    )

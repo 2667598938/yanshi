@@ -20,16 +20,34 @@ def confirmation(db, uid, *, lock=False):
     return db.execute(query.with_for_update(read=True) if lock else query).first()
 
 
-def valid_confirmation(proof, email):
+def valid_confirmation(db, user, proof, *, lock=False):
     # 核对当时的确认事实，不因当前协议升级或短期注册意向已到期而改变历史。
-    return bool(
+    if not (
         proof
-        and proof.email_hash == digest(email)
+        and proof.email_hash == digest(user.email)
         and proof.confirmed_at
         and proof.expires_at
         and proof.confirmed_at < proof.expires_at
         and (proof.legal_version or "").strip()
         and re.fullmatch("[0-9a-f]{64}", proof.intent_hash or "")
+    ):
+        return False
+    # 原注册在同一事务留下协议审计。账号同号重建、协议记录矛盾或缺证均转人工。
+    # 确认时间在密码哈希及账号 INSERT 之前采集，不能用它作账号创建时间的下界。
+    query = (
+        select(Audit.detail, Audit.created_at)
+        .where(
+            Audit.action == "auth.register",
+            Audit.user_id == user.id,
+            Audit.created_at >= user.created_at,
+        )
+        .limit(2)
+    )
+    records = db.execute(query.with_for_update(read=True) if lock else query).all()
+    return (
+        len(records) == 1
+        and records[0].detail == f"legal_version={proof.legal_version}"
+        and records[0].created_at >= proof.confirmed_at
     )
 
 
@@ -45,7 +63,7 @@ def binding(db, settings, email, scene, *, lock=False):
 
     proof = confirmation(db, user.id, lock=lock)
     if proof:
-        if not valid_confirmation(proof, email):
+        if not valid_confirmation(db, user, proof, lock=lock):
             return user, None
         source = f"confirmed:{proof.intent_hash}:{proof.confirmed_at}:{proof.legal_version}"
     elif user.role == "admin" and email.casefold() == settings.admin_email.casefold():

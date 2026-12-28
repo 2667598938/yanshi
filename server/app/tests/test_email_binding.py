@@ -259,3 +259,52 @@ def test_login_code_only_usable_after_delivery_returns(client, monkeypatch):
     assert attempts[0].status_code == 400 and "set-cookie" not in attempts[0].headers
     assert client.post(LOGIN, json=payload).json()["data"]["registration_required"]
     assert client.post(LOGIN, json=payload).status_code == 400
+
+
+@pytest.mark.parametrize("fault", ["new_account", "wrong_terms", "missing_audit"])
+def test_registration_requires_original_account_and_audit(client, monkeypatch, fault):
+    from datetime import timedelta
+
+    from app.models import Audit
+
+    _, owner, body = setup(client)
+    uid = body["user_id"]
+    with client.app.state.session_factory.begin() as db:
+        log = db.query(Audit).filter_by(user_id=uid, action="auth.register").one()
+        if fault == "new_account":
+            db.get(User, uid).created_at = log.created_at + timedelta(seconds=1)
+        elif fault == "wrong_terms":
+            log.detail = "legal_version=unrelated"
+        else:
+            db.delete(log)
+    sent = []
+    monkeypatch.setattr(auth, "deliver", lambda *args: sent.append(args))
+    for scene in ("login", "reset"):
+        clear_limit(client)
+        assert client.post(CODE, json={"email": EMAIL, "scene": scene}).json()["data"] == {
+            "sent": True
+        }
+    assert not sent
+    path = f"{REQUESTS}/eligibility/{uid}"
+    assert client.get(path, headers=owner).json()["data"] == {"channel": "needs_review"}
+    assert client.post(REQUESTS, headers=owner, json=body).status_code == 403
+
+
+def test_recovery_eligibility_rechecks_owner_before_disclosure(client, monkeypatch):
+    from app.tests.test_refund_authority import rotate
+
+    _, owner, body = setup(client)
+    original = recovery.require_owner
+    from fastapi import Depends, Request
+
+    from app.deps import get_db
+
+    def after_login(request: Request, db=Depends(get_db)):
+        result = original(request, db)
+        rotate(client)
+        return result
+
+    client.app.dependency_overrides[original] = after_login
+    result = client.get(f"{REQUESTS}/eligibility/{body['user_id']}", headers=owner)
+    assert result.status_code == 403
+    assert "channel" not in result.text

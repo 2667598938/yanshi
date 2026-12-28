@@ -210,10 +210,15 @@ def channel(user, proof):
 
 
 @router.get("/recovery-requests/eligibility/{uid}")
-def eligibility(uid: int, response: Response, owner=Depends(require_owner), db=Depends(get_db)):
+def eligibility(
+    uid: int, request: Request, response: Response, owner=Depends(require_owner), db=Depends(get_db)
+):
     response.headers["Cache-Control"] = "no-store"
-    user = db.get(User, uid)
-    return ok({"channel": channel(user, verified_email(db, user) if user else None)})
+    begin_development_transaction(db)
+    user = db.get(User, uid, with_for_update=True)
+    proof = verified_email(db, user) if user else None
+    require_locked_owner(db, request)
+    return ok({"channel": channel(user, proof)})
 
 
 def require_locked_owner(db, request):
@@ -381,7 +386,7 @@ def revoke(rid: str, request: Request, owner=Depends(require_owner), db=Depends(
 def verified_email(db, user):
     # 工单绑定本次确认和账号实例。同地址重新验证也须重开，旧版仅含地址摘要的工单失效。
     proof = confirmation(db, user.id, lock=True)
-    if not valid_confirmation(proof, user.email):
+    if not valid_confirmation(db, user, proof, lock=True):
         return None
     return digest(
         f"recovery:v2:{user.id}:{user.created_at}:{proof.email_hash}:"
