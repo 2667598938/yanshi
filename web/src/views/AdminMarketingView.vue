@@ -1,4 +1,5 @@
 <script setup>
+import { campaignTerms, claimTerms, ticketTerms } from '../utils/creditTerms'
 import RecipientPicker from '../components/RecipientPicker.vue'
 import { askConfirm, askInput } from '../composables/useConfirm'
 import {
@@ -112,6 +113,9 @@ const emptyForm = () => ({
 })
 const form = reactive(emptyForm())
 
+const formTerms = computed(() =>
+  campaignTerms({ ...form, reward_value: { kind: form.coupon_kind } }),
+)
 const pendingClaims = computed(() => claims.value.filter((item) => item.status === 'pending'))
 const campaignTitle = computed(() => {
   const map = new Map(campaigns.value.map((item) => [item.id, item.title]))
@@ -280,9 +284,12 @@ async function save() {
     if (
       editingId.value &&
       campaigns.value.some((x) => x.id === editingId.value && x.status === 'published') &&
-      !(await askConfirm('这是已经发布的活动。保存后立即生效，之前的领取记录按原奖励发放。', {
-        confirmLabel: '确认修改',
-      }))
+      !(await askConfirm(
+        '这是已经发布的活动。保存后立即生效，之前的领取记录按原奖励发放。' + formTerms.value,
+        {
+          confirmLabel: '确认修改',
+        },
+      ))
     )
       return
     if (editingId.value) {
@@ -309,6 +316,7 @@ async function setStatus(item, status) {
     const summary =
       publicationPreview(item, audiences) +
       rewardSummary(item.reward_type, item.reward_value) +
+      (campaignTerms(item) ? '，' + campaignTerms(item) : '') +
       '，每人限领 ' +
       item.per_user_limit +
       ' 次，' +
@@ -459,6 +467,13 @@ onMounted(load)
             "
             >赠送额度<input v-model.number="form.reward_units" type="number" min="0"
           /></label>
+          <label v-if="formTerms"
+            >{{ form.reward_type === 'coupon' ? '兑换期限（天）' : '额度有效期（天）' }}
+            <input v-model.number="form.reward_valid_days" type="number" min="0" max="3650" />
+          </label>
+          <div v-if="formTerms" class="wide" role="status">
+            {{ formTerms }}。填 0 时按 30 天计算。
+          </div>
           <label v-if="form.reward_type === 'coupon' && form.coupon_kind === 'discount'"
             >减免比例（%）<input
               v-model.number="form.discount_percent"
@@ -536,7 +551,7 @@ onMounted(load)
                 ><input v-model="form.vip_required" type="checkbox" />
                 仅限有效会员参与和接收站内信</label
               >
-              <label
+              <label v-if="!formTerms"
                 >奖励有效期（天）<input
                   v-model.number="form.reward_valid_days"
                   type="number"
@@ -618,6 +633,7 @@ onMounted(load)
                 >{{ optionLabel(rewards, item.reward_type) }} ·
                 {{ item.reward_value?.days || item.reward_value?.units || '' }}</span
               >
+              <span v-if="campaignTerms(item)">{{ campaignTerms(item) }}</span>
               <span>{{ item.budget_cents ? '预算 ' + fmt(item.budget_cents) : '不限预算' }}</span>
               <span>名额 {{ item.total_quota || '不限' }}</span>
             </div>
@@ -672,6 +688,7 @@ onMounted(load)
                 >{{ item.reward_snapshot?.campaign_title || campaignTitle(item.campaign_id) }} ·
                 {{ rewardSummary(item.reward_snapshot?.type, item.reward_snapshot?.value) }}</strong
               >
+              <small v-if="claimTerms(item, Date.now())">{{ claimTerms(item, Date.now()) }}</small>
               <small
                 >{{ item.claim_no }} · 用户 #{{ item.user_id }} · {{ fmt(item.cost_cents) }}</small
               >
@@ -688,6 +705,9 @@ onMounted(load)
           <div v-for="item in coupons" :key="item.id" class="card row">
             <div>
               <strong>{{ item.code }}</strong>
+              <small v-if="ticketTerms(item, Date.now())">{{
+                ticketTerms(item, Date.now())
+              }}</small>
               <small
                 >{{ item.kind === 'discount' ? '折扣券' : optionLabel(rewards, item.kind) }} ·
                 {{ statusLabel(item.status) }} ·

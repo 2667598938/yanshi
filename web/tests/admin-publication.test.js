@@ -12,6 +12,7 @@ vi.mock('../src/api', () => ({
     claims: vi.fn(),
     coupons: vi.fn(),
     patchCampaign: vi.fn(),
+    setStatus: vi.fn(),
   },
   attachmentApi: {},
 }))
@@ -96,5 +97,35 @@ it('发布前确认范围，取消不发送，确认后绑定当前草稿版本'
   )
   await click(w, '发布')
   expect(n.publish).toHaveBeenCalledWith(7, 3)
+  w.unmount()
+})
+
+it('在活动编辑区和发布确认中区分直接赠额与额度券的有效期', async () => {
+  const ticket = {
+    ...item,
+    status: 'draft',
+    reward_type: 'coupon',
+    reward_value: { kind: 'token_units', units: 20 },
+    reward_valid_days: 3,
+  }
+  m.campaigns.mockResolvedValue([ticket])
+  m.claims.mockResolvedValue([])
+  m.coupons.mockResolvedValue([])
+  const w = mount(Marketing)
+  await flushPromises()
+  askConfirm.mockResolvedValueOnce(false)
+  await click(w, '发布')
+  expect(askConfirm).toHaveBeenLastCalledWith(
+    expect.stringContaining('3 天内兑换，兑换后额度有效 30 天'),
+    expect.anything(),
+  )
+  expect(m.setStatus).not.toHaveBeenCalled()
+  await click(w, '编辑')
+  expect(w.text()).toContain('兑换期限（天）')
+  w.vm.form.reward_type = 'token_units'
+  w.vm.form.reward_valid_days = 0
+  await flushPromises()
+  expect(w.text()).toContain('额度有效期（天）')
+  expect(w.text()).toContain('额度自发放起有效 30 天')
   w.unmount()
 })

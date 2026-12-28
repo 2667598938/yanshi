@@ -2,6 +2,7 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { Gift, ChevronRight } from 'lucide-vue-next'
 import { marketingApi } from '../api'
+import { campaignTerms } from '../utils/creditTerms'
 import { useLiveEventsStore } from '../stores/liveEvents'
 
 const props = defineProps({ placement: { type: String, required: true } })
@@ -53,7 +54,8 @@ watch(() => live.noticesSeq, refresh)
       <Gift :size="19" aria-hidden="true" />
       <span
         ><strong>{{ item.title }}</strong
-        ><small v-if="item.subtitle">{{ item.subtitle }}</small></span
+        ><small v-if="item.subtitle">{{ item.subtitle }}</small
+        ><small v-if="campaignTerms(item)" class="terms">{{ campaignTerms(item) }}</small></span
       >
       <span>看活动</span><ChevronRight :size="16" aria-hidden="true" />
     </router-link>
@@ -102,6 +104,11 @@ watch(() => live.noticesSeq, refresh)
 .offer small {
   margin-top: 0.15rem;
   color: var(--muted);
+}
+.offer small.terms {
+  white-space: normal;
+  line-height: 1.5;
+  color: var(--text);
 }
 @media (min-width: 750px) {
   .offer {

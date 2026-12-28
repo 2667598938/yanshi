@@ -92,6 +92,7 @@ class CampaignPatch(Strict):
 
 
 class ClaimInput(Strict):
+    expected_version: int | None = Field(default=None, ge=1, strict=True)
     idempotency_key: str = Field(min_length=8, max_length=64)
 
 

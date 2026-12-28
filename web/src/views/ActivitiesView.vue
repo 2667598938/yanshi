@@ -1,10 +1,14 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, Gift, RefreshCw, Ticket, Trophy } from 'lucide-vue-next'
 import { marketingApi } from '../api'
 import { useToast } from '../composables/useToast'
+import { campaignTerms, claimTerms, ticketExpired, ticketTerms } from '../utils/creditTerms'
+import { fmtDateTime } from '../utils/time'
 
+const now = ref(Date.now())
+let timer
 const router = useRouter()
 const route = useRoute()
 const requested = computed(() =>
@@ -20,7 +24,11 @@ const coupons = ref([])
 
 const activeClaims = computed(() => claims.value.filter((item) => item.status !== 'revoked'))
 const visibleCoupons = computed(() =>
-  coupons.value.filter((item) => ['active', 'unavailable'].includes(item.status)),
+  coupons.value.filter(
+    (item) =>
+      ['active', 'unavailable'].includes(item.status) ||
+      (item.kind === 'token_units' && item.status === 'expired'),
+  ),
 )
 
 function rewardText(campaign) {
@@ -28,12 +36,11 @@ function rewardText(campaign) {
   if (campaign.reward_type === 'membership_days' || campaign.reward_type === 'vip_trial') {
     return `会员 ${value.days || 1} 天`
   }
-  if (campaign.reward_type === 'token_units') return `Token ${value.units || 0}`
+  if (campaign.reward_type === 'token_units') return `${value.units || 0} 点 AI 额度`
+  if (campaign.reward_type === 'coupon' && value.kind === 'token_units')
+    return `${value.units || 0} 点额度券`
   if (campaign.reward_type === 'coupon')
-    return (
-      { discount: '折扣券', membership_days: '会员券', token_units: 'AI 额度券' }[value.kind] ||
-      '优惠券'
-    )
+    return { discount: '折扣券', membership_days: '会员券' }[value.kind] || '优惠券'
   if (campaign.reward_type === 'feature') return '功能权益'
   return '人工发放'
 }
@@ -44,7 +51,7 @@ function couponText(item) {
     const percent = Number(item.value?.percent_off || 0)
     return `${percent}% 减免 · 确认订单前可看实付金额`
   }
-  return item.kind === 'membership_days' ? '会员天数' : 'Token 额度'
+  return item.kind === 'membership_days' ? '会员天数' : ticketTerms(item, now.value)
 }
 
 function statusText(status) {
@@ -84,15 +91,16 @@ async function claim(item) {
   if (busy.value) return
   busy.value = item.id
   try {
-    const result = await marketingApi.claim(item.id, idem(`claim-${item.id}`))
+    const result = await marketingApi.claim(item.id, idem(`claim-${item.id}`), item.version)
     toast(
       result.status === 'granted'
-        ? `领取成功：${result.reward_snapshot?.coupon_code || rewardText(item)}`
+        ? `领取成功，${claimTerms(result, Date.now()) || result.reward_snapshot?.coupon_code || rewardText(item)}`
         : '已提交，等待管理员审核',
     )
     await load()
   } catch (e) {
     toast(e.message)
+    if (e.status === 409) await load()
   } finally {
     busy.value = 0
   }
@@ -102,11 +110,12 @@ async function redeem(item) {
   if (busy.value) return
   busy.value = item.id
   try {
-    await marketingApi.redeem(item.code)
-    toast('优惠券已兑换')
+    const result = await marketingApi.redeem(item.code)
+    toast(result?.kind === 'token_units' ? ticketTerms(result, Date.now()) : '优惠券已兑换')
     await load()
   } catch (e) {
     toast(e.message)
+    if (e.status === 409) await load()
   } finally {
     busy.value = 0
   }
@@ -122,7 +131,13 @@ async function openCta(item) {
   else if (item.cta_url) window.open(item.cta_url, '_blank', 'noopener,noreferrer')
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  timer = setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
+})
+onBeforeUnmount(() => clearInterval(timer))
 watch(requested, () => {
   campaigns.value = []
   load()
@@ -142,7 +157,7 @@ watch(requested, () => {
         <Trophy :size="26" />
         <div>
           <h2>研时活动中心</h2>
-          <p>领取后可以在下方查看进度。</p>
+          <p>领取进度见下方，时间为本地时间。</p>
         </div>
       </div>
 
@@ -165,11 +180,10 @@ watch(requested, () => {
             </div>
             <span class="reward">{{ rewardText(item) }}</span>
           </div>
+          <p v-if="campaignTerms(item)" class="credit-terms">{{ campaignTerms(item) }}</p>
           <div class="campaign-meta">
-            <span v-if="item.starts_at"
-              >{{ new Date(item.starts_at).toLocaleDateString() }} 起</span
-            >
-            <span v-if="item.ends_at">至 {{ new Date(item.ends_at).toLocaleDateString() }}</span>
+            <span v-if="item.starts_at">活动开始 {{ fmtDateTime(item.starts_at) }}</span>
+            <span v-if="item.ends_at">活动结束 {{ fmtDateTime(item.ends_at) }}</span>
             <span v-if="item.total_quota">限 {{ item.total_quota }} 份</span>
           </div>
           <div class="campaign-actions">
@@ -198,8 +212,9 @@ watch(requested, () => {
         <div v-for="item in activeClaims" :key="item.claim_no" class="card row">
           <div>
             <strong>{{ item.reward_snapshot?.campaign_title || '活动奖励' }}</strong>
+            <p v-if="claimTerms(item, now)" class="credit-terms">{{ claimTerms(item, now) }}</p>
             <p v-if="item.note">{{ item.note }}</p>
-            <small>{{ item.claim_no }} · {{ item.created_at?.slice(0, 10) }}</small>
+            <small>{{ item.claim_no }} · {{ fmtDateTime(item.created_at) }}</small>
           </div>
           <span :class="['chip', item.status]">{{ statusText(item.status) }}</span>
         </div>
@@ -214,7 +229,7 @@ watch(requested, () => {
             <small>{{ couponText(item) }}</small>
           </div>
           <button
-            v-if="item.status === 'active' && item.kind !== 'discount'"
+            v-if="item.status === 'active' && item.kind !== 'discount' && !ticketExpired(item, now)"
             class="primary"
             :disabled="busy === item.id"
             @click="redeem(item)"
@@ -222,13 +237,13 @@ watch(requested, () => {
             兑换
           </button>
           <button
-            v-else-if="item.status === 'active'"
+            v-else-if="item.status === 'active' && item.kind === 'discount'"
             class="primary"
             @click="router.push({ path: '/vip', state: { selectedCouponId: item.id } })"
           >
             去使用
           </button>
-          <span v-else class="chip">暂不可用</span>
+          <span v-else class="chip">{{ ticketExpired(item, now) ? '已过期' : '暂不可用' }}</span>
         </div>
       </section>
 
@@ -384,6 +399,21 @@ watch(requested, () => {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 8px;
+}
+.credit-terms {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.row > div,
+.coupon > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row .chip,
+.coupon > :is(svg, .chip, button) {
+  flex: none;
 }
 .row strong,
 .coupon strong {

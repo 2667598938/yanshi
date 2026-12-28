@@ -1,7 +1,7 @@
 """营销活动规则引擎、领取履约、事件统计与优惠券。"""
 
 import secrets
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import and_, func, or_, select
@@ -78,6 +78,15 @@ def _coupon_code():
     return "YSC" + secrets.token_hex(5).upper()
 
 
+# Legacy campaigns use 0 for the default. The coupon redemption window and
+# lifetime of the redeemed credits are independent.
+REDEEMED_CREDIT_DAYS = 30
+
+
+def _reward_days(days):
+    return max(int(days or 30), 1)
+
+
 def campaign_payload(row, *, admin=False):
     data = {
         "id": row.id,
@@ -108,6 +117,10 @@ def campaign_payload(row, *, admin=False):
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
+    if row.reward_type == "token_units":
+        data["token_valid_days"] = _reward_days(row.reward_valid_days)
+    elif row.reward_type == "coupon" and data["reward_value"].get("kind") == "token_units":
+        data["token_valid_days"] = REDEEMED_CREDIT_DAYS
     if admin:
         data["created_by"] = row.created_by
         data["audience_value"] = list(row.audience_value or [])
@@ -119,7 +132,7 @@ def campaign_payload(row, *, admin=False):
     return data
 
 
-def claim_payload(row, db=None, *, admin=False):
+def _claim_payload(row, *, admin=False):
     data = {
         "claim_no": row.claim_no,
         "campaign_id": row.campaign_id,
@@ -127,20 +140,75 @@ def claim_payload(row, db=None, *, admin=False):
         "reward_snapshot": dict(row.reward_snapshot or {}),
         "coupon_id": row.coupon_id,
         "note": row.note,
-        "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
-        "granted_at": row.granted_at.isoformat() if row.granted_at else None,
-        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "reviewed_at": iso(row.reviewed_at),
+        "granted_at": iso(row.granted_at),
+        "created_at": iso(row.created_at),
     }
     if admin:
         data.update(cost_cents=row.cost_cents, user_id=row.user_id)
-    if db is not None and row.coupon_id:
-        coupon = db.get(MarketingCoupon, row.coupon_id)
-        if coupon:
-            data["coupon"] = coupon_payload(coupon)
+    # Older grants stored naive UTC in their JSON snapshot. Normalize only
+    # the response, without moving the deadline or rewriting history.
+    snapshot = data["reward_snapshot"]
+    if snapshot.get("type") == "token_units" and snapshot.get("token_expires_at"):
+        try:
+            snapshot["token_expires_at"] = iso(
+                _naive(datetime.fromisoformat(snapshot["token_expires_at"]))
+            )
+        except (ValueError, TypeError):
+            snapshot["token_expires_at"] = None
     return data
 
 
-def coupon_payload(row, *, admin=False):
+def claim_payloads(db, rows, *, admin=False):
+    ids = [row.coupon_id for row in rows if row.coupon_id]
+    tickets = {}
+    if ids:
+        coupons = db.scalars(select(MarketingCoupon).where(MarketingCoupon.id.in_(ids))).all()
+        tickets = {
+            (c.user_id, c.id): payload
+            for c, payload in zip(coupons, coupon_payloads(db, coupons), strict=True)
+        }
+    results = []
+    for row in rows:
+        data = _claim_payload(row, admin=admin)
+        if ticket := tickets.get((row.user_id, row.coupon_id)):
+            data["coupon"] = ticket
+        results.append(data)
+    return results
+
+
+def claim_payload(row, db, *, admin=False):
+    return claim_payloads(db, [row], admin=admin)[0]
+
+
+def coupon_payloads(db, rows, *, admin=False):
+    # Read actual wallet grants in one query. A historical redemption may
+    # have a different lifetime from today's rule, or no verifiable grant.
+    keys = [
+        f"coupon:{row.id}" for row in rows if row.kind == "token_units" and row.status == "used"
+    ]
+    deadlines = {}
+    if keys:
+        deadlines = {
+            (user_id, key): expiry
+            for user_id, key, expiry in db.execute(
+                select(
+                    AIWalletBucket.user_id, AIWalletBucket.grant_key, AIWalletBucket.expires_at
+                ).where(
+                    AIWalletBucket.grant_key.in_(keys),
+                    AIWalletBucket.user_id.in_({row.user_id for row in rows}),
+                )
+            )
+        }
+    return [
+        coupon_payload(
+            row, admin=admin, token_expires_at=deadlines.get((row.user_id, f"coupon:{row.id}"))
+        )
+        for row in rows
+    ]
+
+
+def coupon_payload(row, *, admin=False, token_expires_at=None):
     reason = coupon_service.unavailable_reason(row)
     data = {
         "id": row.id,
@@ -150,13 +218,21 @@ def coupon_payload(row, *, admin=False):
         "value": row.value if isinstance(row.value, dict) else {},
         "status": "unavailable" if reason else row.status,
         "unavailable_reason": reason or None,
-        "expires_at": row.expires_at.isoformat() if row.expires_at else None,
-        "used_at": row.used_at.isoformat() if row.used_at else None,
+        "expires_at": iso(row.expires_at),
+        "used_at": iso(row.used_at),
         "locked_at": row.locked_at.isoformat() if row.locked_at else None,
         "locked_until": row.locked_until.isoformat() if row.locked_until else None,
         "locked_ref": row.locked_ref,
-        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "created_at": iso(row.created_at),
     }
+    if row.kind == "token_units":
+        if row.status == "used":
+            data["token_expires_at"] = iso(token_expires_at)
+        elif row.status == "active":
+            if row.expires_at and _naive(row.expires_at) <= utcnow():
+                data["status"] = "expired"
+            else:
+                data["token_valid_days"] = REDEEMED_CREDIT_DAYS
     if admin:
         data["user_id"] = row.user_id
     return data
@@ -242,6 +318,19 @@ def list_user_campaigns(db, user, placement="all", campaign_id=None):
         )
         .order_by(MarketingCampaign.priority.desc(), MarketingCampaign.id.desc())
     ).all()
+    # Count every application, matching the per-user check under the
+    # campaign lock. The public history may be truncated to 100 rows.
+    participation = (
+        dict(
+            db.execute(
+                select(MarketingClaim.campaign_id, func.count(MarketingClaim.id))
+                .where(MarketingClaim.user_id == user.id)
+                .group_by(MarketingClaim.campaign_id)
+            ).all()
+        )
+        if rows
+        else {}
+    )
     items = []
     for row in rows:
         if not _active_window(row):
@@ -252,6 +341,8 @@ def list_user_campaigns(db, user, placement="all", campaign_id=None):
         eligible, reason = _eligible(db, row, user)
         if not eligible and row.audience != "all":
             continue
+        if eligible and participation.get(row.id, 0) >= row.per_user_limit:
+            eligible, reason = False, "已达到每人参与次数"
         items.append({**campaign_payload(row), "eligible": eligible, "reason": reason})
         if eligible:
             _record_event(db, row, user, "exposure", utcnow().strftime("%Y-%m-%d"))
@@ -349,7 +440,7 @@ def _used_budget(db, campaign):
     )
 
 
-def claim_campaign(db, user, campaign_id, idempotency_key):
+def claim_campaign(db, user, campaign_id, idempotency_key, expected_version=None):
     # 在核对名额和预算前锁定活动。先锁活动再锁用户，避免并发延长会员时覆盖。
     row = scheduled_inbox.locked(db, MarketingCampaign, campaign_id)
     if not row:
@@ -363,6 +454,8 @@ def claim_campaign(db, user, campaign_id, idempotency_key):
     )
     if existing:
         return claim_payload(existing, db)
+    if expected_version is not None and expected_version != row.version:
+        raise ApiError(409, 40905, "活动已更新，请核对最新奖励和期限后再领取")
     if not _active_window(row):
         raise ApiError(409, 40901, "活动不在进行中")
     user = db.get(User, user.id, with_for_update=True, populate_existing=True)
@@ -453,8 +546,7 @@ def _grant_reward(db, campaign, claim, user):
         units = int(value.get("units") or value.get("amount") or 0)
         if units <= 0:
             raise ApiError(500, 50001, "Token 奖励数量无效")
-        now = utcnow()
-        expires = now + timedelta(days=max(int(snapshot["valid_days"] or 30), 1))
+        expires = claim.granted_at + timedelta(days=_reward_days(snapshot["valid_days"]))
         bucket = AIWalletBucket(
             user_id=user.id,
             grant_key=f"campaign:{campaign.id}:{claim.claim_no}",
@@ -475,7 +567,7 @@ def _grant_reward(db, campaign, claim, user):
             )
         )
         snapshot["token_units"] = units
-        snapshot["token_expires_at"] = expires.isoformat()
+        snapshot["token_expires_at"] = iso(expires)
     elif kind == "coupon":
         coupon = MarketingCoupon(
             campaign_id=campaign.id,
@@ -484,7 +576,7 @@ def _grant_reward(db, campaign, claim, user):
             kind=str(value.get("kind") or "membership_days"),
             value=dict(value),
             status="active",
-            expires_at=utcnow() + timedelta(days=max(int(snapshot["valid_days"] or 30), 1)),
+            expires_at=claim.granted_at + timedelta(days=_reward_days(snapshot["valid_days"])),
         )
         db.add(coupon)
         db.flush()
@@ -533,7 +625,7 @@ def list_claims(db, user):
         .order_by(MarketingClaim.id.desc())
         .limit(100)
     ).all()
-    return [claim_payload(row, db) for row in rows]
+    return claim_payloads(db, rows)
 
 
 def list_coupons(db, user):
@@ -543,20 +635,22 @@ def list_coupons(db, user):
         .order_by(MarketingCoupon.id.desc())
         .limit(100)
     ).all()
-    return [coupon_payload(row) for row in rows]
+    return coupon_payloads(db, rows)
 
 
 def redeem_coupon(db, user, code):
+    _write(db)
     row = db.scalar(
-        select(MarketingCoupon).where(
-            MarketingCoupon.user_id == user.id, MarketingCoupon.code == code.strip().upper()
-        )
+        select(MarketingCoupon)
+        .where(MarketingCoupon.user_id == user.id, MarketingCoupon.code == code.strip().upper())
+        .with_for_update()
     )
     if not row:
         raise ApiError(404, 40401, "优惠券不存在")
     if row.status != "active":
         raise ApiError(409, 40901, "优惠券已使用或已失效")
-    if row.expires_at and _naive(row.expires_at) <= utcnow():
+    redeemed_at = utcnow()
+    if row.expires_at and _naive(row.expires_at) <= redeemed_at:
         row.status = "expired"
         db.commit()
         raise ApiError(409, 40902, "优惠券已过期")
@@ -572,7 +666,7 @@ def redeem_coupon(db, user, code):
         units = int((row.value or {}).get("units") or 0)
         if units <= 0:
             raise ApiError(500, 50001, "优惠券权益无效")
-        expires = utcnow() + timedelta(days=30)
+        expires = redeemed_at + timedelta(days=REDEEMED_CREDIT_DAYS)
         bucket = AIWalletBucket(
             user_id=user.id,
             grant_key=f"coupon:{row.id}",
@@ -595,10 +689,10 @@ def redeem_coupon(db, user, code):
     else:
         raise ApiError(500, 50001, "优惠券类型暂不支持")
     row.status = "used"
-    row.used_at = utcnow()
+    row.used_at = redeemed_at
     db.commit()
     db.refresh(row)
-    return coupon_payload(row)
+    return coupon_payloads(db, [row])[0]
 
 
 def admin_list_campaigns(db):
@@ -727,7 +821,7 @@ def admin_list_claims(db, status=""):
             raise ApiError(400, 40001, "领取状态无效")
         query = query.where(MarketingClaim.status == status)
     rows = db.scalars(query.limit(200)).all()
-    return [claim_payload(row, db, admin=True) for row in rows]
+    return claim_payloads(db, rows, admin=True)
 
 
 def review_claim(db, claim, decision, note, actor_id):

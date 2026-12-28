@@ -238,8 +238,11 @@ export const marketingApi = {
     http.get('/marketing/campaigns', {
       query: { placement, ...(campaignId ? { campaign_id: campaignId } : {}) },
     }),
-  claim: (campaignId, idempotencyKey) =>
-    http.post(`/marketing/campaigns/${campaignId}/claim`, { idempotency_key: idempotencyKey }),
+  claim: (campaignId, idempotencyKey, expectedVersion) =>
+    http.post(`/marketing/campaigns/${campaignId}/claim`, {
+      idempotency_key: idempotencyKey,
+      expected_version: expectedVersion,
+    }),
   event: (campaignId, kind, eventKey = '') =>
     http.post(`/marketing/campaigns/${campaignId}/event`, { kind, event_key: eventKey }),
   claims: () => http.get('/marketing/claims'),

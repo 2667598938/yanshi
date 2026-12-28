@@ -1,5 +1,5 @@
 <script setup>
-import { productBenefit } from '../utils/productBenefit'
+import { expiryCopyFields, productBenefit } from '../utils/productBenefit'
 import { computed, ref, nextTick } from 'vue'
 import { Crown, Sparkles, Plus, ArrowLeft, Undo2 } from 'lucide-vue-next'
 import { adminCommerceApi as api } from '../api'
@@ -18,8 +18,21 @@ const busy = ref(false)
 const conflict = ref(false)
 const heading = ref(null)
 const audiences = { all: '所有人', new_user: '新用户', existing_user: '老用户' }
+const review = computed(() => items.value.filter((p) => expiryCopyFields(p).length))
+const reviewOnly = ref(false)
+function toggleReview() {
+  reviewOnly.value = !reviewOnly.value
+  scope.value = '全部'
+  search.value = ''
+}
+function reviewHint(p) {
+  const fields = expiryCopyFields(p)
+  return fields.length
+    ? fields.join('、') + '含期限字样。请核对新购额度无固定到期日，赠送期限需单独说明。'
+    : ''
+}
 const rows = computed(() =>
-  items.value.filter(
+  (reviewOnly.value ? review.value : items.value).filter(
     (p) =>
       (scope.value === '全部' || p.active === (scope.value === '在售')) &&
       (p.title + ' ' + p.sku).toLowerCase().includes(search.value.trim().toLowerCase()),
@@ -139,7 +152,8 @@ async function toggle(p) {
             cash(p.price_cents) +
             '，面向' +
             audiences[p.audience] +
-            '。购买入口仍由收款设置控制。'),
+            '。购买入口仍由收款设置控制。' +
+            reviewHint(p)),
       { confirmLabel: '确认' + action, danger: p.active },
     ))
   )
@@ -184,7 +198,10 @@ async function save() {
     if (
       row.active &&
       !(await askConfirm(
-        '更新后，' + audiences[fields.audience] + '会看到上方预览的内容。已创建的订单保持原样。',
+        '更新后，' +
+          audiences[fields.audience] +
+          '会看到上方预览的内容。已创建的订单保持原样。' +
+          reviewHint(preview.value),
         { confirmLabel: '确认更新' },
       ))
     )
@@ -224,6 +241,7 @@ async function save() {
     replaceProduct(saved)
     edit.value = null
     history.value = null
+    reviewOnly.value = false
     scope.value = '未上架'
     search.value = ''
     toast('已保存。确认上架后用户才能看到')
@@ -257,10 +275,17 @@ async function save() {
         </div>
         <input v-model="search" aria-label="搜索商品" type="search" placeholder="搜索名称或编号" />
       </div>
+      <div v-if="review.length || reviewOnly" class="review-bar">
+        <button :aria-pressed="reviewOnly" @click="toggleReview">
+          {{ reviewOnly ? '返回全部商品' : '核对文案（' + review.length + '）' }}
+        </button>
+        <span>仅筛查额度包的期限字样，请逐项确认。</span>
+      </div>
       <button class="undo" v-if="history" :disabled="busy" @click="undo">
         <Undo2 :size="15" />撤销刚才的修改 · {{ history.saved.title }}
       </button>
-      <p v-if="!rows.length">没有符合条件的商品</p>
+      <p v-if="reviewOnly && !review.length">当前额度包未检出待核对的期限字样。</p>
+      <p v-else-if="!rows.length">没有符合条件的商品</p>
       <article v-for="row in rows" :key="row.id" class="entry">
         <div class="intro">
           <span class="icon"
@@ -276,6 +301,7 @@ async function save() {
                   : ''
               }}
             </p>
+            <p v-if="reviewHint(row)" class="copy-alert">{{ reviewHint(row) }}</p>
           </div>
         </div>
         <div class="actions">
@@ -294,6 +320,9 @@ async function save() {
         <aside>
           <strong>用户看到的样子</strong>
           <ProductCard :p="preview" />
+          <p v-if="reviewHint(preview)" class="copy-alert" role="status">
+            {{ reviewHint(preview) }}
+          </p>
           <p>{{ original ? '售价和实际权益保持不变。' : '先保存，核对后再上架。' }}</p>
         </aside>
         <fieldset :disabled="busy">
@@ -398,6 +427,21 @@ async function save() {
   </section>
 </template>
 <style scoped>
+.review-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.shelf .copy-alert {
+  color: var(--text);
+  border-left: 3px solid #d18a24;
+  padding: 4px 8px;
+  line-height: 1.55;
+  font-size: 13px;
+}
+
 .shelf {
   display: grid;
   gap: 14px;

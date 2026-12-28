@@ -131,3 +131,45 @@ it('额度包区分用户购买与后台赠送的期限', async () => {
   )
   expect(w.get('article').text()).toContain('无固定到期日')
 })
+
+it('核对在售和草稿中的期限文案，不改会员或自动重写内容', async () => {
+  const w = open()
+  const pack = {
+    ...item,
+    kind: 'token',
+    id: 11,
+    sku: 'credits',
+    title: '学习包',
+    description: '有效期 ３６５ 天',
+    badge: '年包',
+    perks: ['即买即用', '会员到期清零'],
+    token_units: 500,
+    token_valid_days: null,
+  }
+  w.vm.rows = [
+    { ...item, description: '有效期 30 天' },
+    pack,
+    {
+      ...pack,
+      id: 12,
+      sku: 'draft',
+      active: false,
+      description: '',
+      title: '30天补给包',
+      badge: '',
+      perks: [],
+    },
+  ]
+  await flushPromises()
+  await click(w, '核对文案（2）')
+  expect(w.findAll('article')).toHaveLength(2)
+  expect(w.text()).toContain('一句介绍')
+  expect(w.text()).toContain('亮点 2')
+  expect(w.text()).not.toContain('月卡')
+  await click(w, '调整展示')
+  expect(w.get('textarea').element.value).toBe('有效期 ３６５ 天')
+  expect(w.get('aside').text()).toContain('无固定到期日')
+  expect(api.patchProduct).not.toHaveBeenCalled()
+  await w.get('textarea').setValue('新购额度无固定到期日')
+  expect(w.get('.copy-alert').text()).not.toContain('一句介绍')
+})

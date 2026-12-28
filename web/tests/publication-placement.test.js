@@ -44,7 +44,7 @@ it('搜昵称或邮箱，只选择启用的普通用户，提交编号，分组�
 it('会员页只展示能参加的活动，切换页面后不保留已下架的内容', async () => {
   marketingApi.campaigns
     .mockResolvedValueOnce([
-      { id: 7, eligible: true, title: '开学礼' },
+      { id: 7, eligible: true, title: '开学礼', reward_type: 'token_units', reward_valid_days: 7 },
       { id: 8, eligible: false, title: '不可见' },
     ])
     .mockResolvedValue([])
@@ -59,6 +59,7 @@ it('会员页只展示能参加的活动，切换页面后不保留已下架的�
   await flushPromises()
   expect(marketingApi.campaigns).toHaveBeenCalledWith('vip')
   expect(w.get('a').attributes('href')).toBe('7')
+  expect(w.text()).toContain('额度自发放起有效 7 天')
   expect(w.text()).not.toContain('不可见')
   await w.setProps({ placement: 'me' })
   await flushPromises()

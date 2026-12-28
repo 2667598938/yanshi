@@ -40,7 +40,9 @@ def claim(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    row = marketing.claim_campaign(db, user, campaign_id, body.idempotency_key)
+    row = marketing.claim_campaign(
+        db, user, campaign_id, body.idempotency_key, body.expected_version
+    )
     audit(db, request, "marketing.claim", user.id, detail=str(campaign_id))
     return ok(row)
 
@@ -182,7 +184,7 @@ def admin_coupons(db=Depends(get_db), admin=Depends(get_admin)):
     coupon.release_expired(db)
     db.commit()
     rows = db.scalars(select(MarketingCoupon).order_by(MarketingCoupon.id.desc()).limit(200)).all()
-    return ok([marketing.coupon_payload(row, admin=True) for row in rows])
+    return ok(marketing.coupon_payloads(db, rows, admin=True))
 
 
 @router.post("/admin/marketing/coupons/{coupon_id}/revoke")
