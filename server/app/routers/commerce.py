@@ -117,6 +117,11 @@ def sandbox_pay(
     return ok(commerce.order_payload(row, include_payments=True, db=db))
 
 
+@router.get("/commerce/orders/{order_no}/refund-preview")
+def preview_refund(order_no: str, user=Depends(get_current_user), db=Depends(get_db)):
+    return ok(commerce.refund_preview(db, user, order_no))
+
+
 @router.post("/commerce/refunds")
 def request_refund(
     body: RefundRequestInput,
@@ -124,7 +129,9 @@ def request_refund(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    row = commerce.request_refund(db, user, body.order_no, body.reason, body.amount_cents)
+    row = commerce.request_refund(
+        db, user, body.order_no, body.reason, body.amount_cents, body.benefit_units
+    )
     audit(db, request, "commerce.refund.request", user.id, detail=row.refund_no)
     db.commit()
     return ok(
@@ -308,7 +315,13 @@ def admin_review_refund(
     admin=Depends(get_admin),
 ):
     row = commerce.review_refund(
-        db, request.app.state.settings, admin, refund_no, body.decision, body.note
+        db,
+        request.app.state.settings,
+        admin,
+        refund_no,
+        body.decision,
+        body.note,
+        body.benefit_units,
     )
     audit(db, request, "commerce.refund.review", admin.id, detail=f"{refund_no}:{body.decision}")
     db.commit()

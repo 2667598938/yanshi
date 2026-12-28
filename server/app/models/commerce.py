@@ -166,6 +166,8 @@ class CommerceRefund(Base):
     status = Column(String(16), nullable=False, default="requested", server_default="requested")
     reviewer_id = Column(ForeignKey("users.id"), nullable=True)
     provider_refund_no = Column(String(80), nullable=True)
+    benefit_units = Column(BigInteger)
+    held_units = Column(BigInteger, nullable=False, default=0, server_default="0")
     review_note = Column(String(300), nullable=False, default="", server_default="")
     created_at = Column(DateTime, default=now, nullable=False)
     reviewed_at = Column(DateTime)

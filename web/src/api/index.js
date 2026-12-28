@@ -212,8 +212,15 @@ export const commerceApi = {
   pay: (orderNo, provider = 'sandbox') =>
     http.post(`/commerce/orders/${orderNo}/pay`, { provider }),
   sandboxPay: (orderNo) => http.post(`/commerce/orders/${orderNo}/sandbox-pay`, {}),
-  refund: (orderNo, reason, amountCents = null) =>
-    http.post('/commerce/refunds', { order_no: orderNo, reason, amount_cents: amountCents }),
+  refundPreview: (orderNo) =>
+    http.get('/commerce/orders/' + encodeURIComponent(orderNo) + '/refund-preview'),
+  refund: (orderNo, reason, amountCents = null, units = null) =>
+    http.post('/commerce/refunds', {
+      order_no: orderNo,
+      reason,
+      amount_cents: amountCents,
+      benefit_units: units,
+    }),
 }
 
 export const marketingApi = {
@@ -357,8 +364,12 @@ export const adminCommerceApi = {
   patchProduct: (sku, body) => http.patch(`/admin/commerce/products/${sku}`, body),
   orders: () => http.get('/admin/commerce/orders'),
   refunds: () => http.get('/admin/commerce/refunds'),
-  reviewRefund: (refundNo, decision, note = '') =>
-    http.post(`/admin/commerce/refunds/${refundNo}/review`, { decision, note }),
+  reviewRefund: (refundNo, decision, note = '', units = null) =>
+    http.post(`/admin/commerce/refunds/${refundNo}/review`, {
+      decision,
+      note,
+      benefit_units: units,
+    }),
   syncRefund: (refundNo) => http.post(`/admin/commerce/refunds/${refundNo}/sync`, {}),
   finance: () => http.get('/admin/commerce/finance'),
 }

@@ -151,15 +151,40 @@ async function addProduct() {
   }
 }
 
+const reviewing = ref(false)
 async function review(refund, decision) {
+  if (reviewing.value) return
+  if (
+    decision === 'approve' &&
+    !window.confirm(
+      '请核对订单 ' +
+        refund.order_no +
+        '，原路退回 ' +
+        fmt(refund.amount_cents) +
+        '，拟收回 ' +
+        (refund.benefit_units ?? '原单剩余') +
+        (refund.benefit_kind === 'token' ? ' Token' : ' 天会员') +
+        '。确认符合退款约定并继续？',
+    )
+  )
+    return
+  reviewing.value = true
   try {
-    const result = await adminCommerceApi.reviewRefund(refund.refund_no, decision, '后台审核')
+    const result = await adminCommerceApi.reviewRefund(
+      refund.refund_no,
+      decision,
+      '后台审核',
+      refund.benefit_units,
+    )
     if (decision === 'reject') toast('退款已驳回')
     else if (result.status === 'processing') toast('渠道退款处理中，稍后同步结果')
-    else toast('退款已到账并收回权益')
-    await load()
+    else if (result.status === 'success') toast('退款已确认，权益已处理')
+    else toast('退款未成功，请核对渠道结果')
   } catch (e) {
     toast(e.message)
+  } finally {
+    reviewing.value = false
+    await load()
   }
 }
 
@@ -342,6 +367,13 @@ onMounted(load)
             <div>
               <div class="title">{{ fmt(r.amount_cents) }} · {{ r.reason }}</div>
               <div class="sub">{{ r.refund_no }} · {{ r.status }}</div>
+              <div class="sub">
+                {{ r.order_no }} · 申请收回 {{ r.benefit_units ?? '待核' }}
+                {{ r.benefit_kind === 'token' ? 'Token' : '会员天数' }}
+              </div>
+              <div v-if="r.held_units" class="sub">
+                已冻结 {{ r.held_units }} Token，等待渠道确认
+              </div>
             </div>
             <div v-if="r.status === 'requested'" class="actions">
               <button class="primary small" @click="review(r, 'approve')">通过</button>

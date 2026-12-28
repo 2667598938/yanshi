@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, CheckCircle2, Clock3, ReceiptText, RotateCcw } from 'lucide-vue-next'
 import { commerceApi } from '../api'
+import RefundRequest from '../components/RefundRequest.vue'
 import { useToast } from '../composables/useToast'
 
 const route = useRoute()
@@ -13,7 +14,6 @@ const loading = ref(true)
 const paymentOptions = ref(null)
 const orders = ref([])
 const order = ref(null)
-const refundReason = ref('')
 const busy = ref(false)
 const payLink = ref('')
 
@@ -34,7 +34,10 @@ const canPay = computed(
   () => order.value && order.value.payment_status !== 'paid' && order.value.status === 'pending',
 )
 const canRefund = computed(
-  () => order.value && ['paid', 'fulfilled', 'partially_refunded'].includes(order.value.status),
+  () =>
+    order.value &&
+    ['paid', 'fulfilled', 'partially_refunded'].includes(order.value.status) &&
+    !order.value.refunds?.some((r) => ['processing', 'approved', 'requested'].includes(r.status)),
 )
 
 const STATUS = {
@@ -102,26 +105,6 @@ async function cancelOrder() {
   try {
     order.value = await commerceApi.cancelOrder(order.value.order_no)
     toast('订单已取消，折扣券已释放')
-  } catch (e) {
-    toast(e.message)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function requestRefund() {
-  if (busy.value) return
-  const reason = refundReason.value.trim()
-  if (reason.length < 2) {
-    toast('请填写退款原因')
-    return
-  }
-  busy.value = true
-  try {
-    const result = await commerceApi.refund(order.value.order_no, reason)
-    toast(`退款申请已提交：${result.refund_no}`)
-    refundReason.value = ''
-    order.value = await commerceApi.order(order.value.order_no)
   } catch (e) {
     toast(e.message)
   } finally {
@@ -222,9 +205,7 @@ onMounted(load)
 
         <div v-if="canRefund" class="card pay-card">
           <div class="pay-title"><RotateCcw :size="18" />申请退款</div>
-          <p class="hint">退款需管理员审核；Token 已使用或会员权益已消费时可能转人工处理。</p>
-          <textarea v-model="refundReason" maxlength="300" placeholder="请填写退款原因" />
-          <button class="ghost" :disabled="busy" @click="requestRefund">提交退款申请</button>
+          <RefundRequest :key="order.order_no" :order-no="order.order_no" @submitted="load" />
         </div>
 
         <div v-for="refund in order.refunds || []" :key="refund.refund_no" class="card refund-item">
@@ -237,6 +218,16 @@ onMounted(load)
           </div>
           <div class="row">
             <span class="label">状态</span><span>{{ refund.status }}</span>
+          </div>
+          <div v-if="refund.benefit_units != null" class="row">
+            <span class="label">申请收回</span
+            ><span
+              >{{ refund.benefit_units }}
+              {{ order.product.kind === 'token' ? 'Token' : '会员天数' }}</span
+            >
+          </div>
+          <div v-if="refund.held_units" class="row">
+            <span class="label">退款冻结</span><span>{{ refund.held_units }} Token</span>
           </div>
         </div>
       </template>
