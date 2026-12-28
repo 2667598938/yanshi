@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+from collections import Counter, defaultdict
 from datetime import timedelta
+from itertools import groupby
 from uuid import uuid4
 
 from sqlalchemy import case, delete, func, select
@@ -77,13 +79,11 @@ def stage_grant(db, user_id, admin_id, key, units, expires_at, *, scope="general
         totals = db.execute(
             select(*_ledger_columns(bucket.id)).where(AIWalletEvent.bucket_id == bucket.id)
         ).one()
-        if not _consistent(bucket, totals):
-            raise ApiError(409, 40922, "原赠额或余额流水不一致，请先核对")
-        if (
-            totals.granted != units
-            or bucket.expires_at != expires_at
-            or bucket.scope != scope
+        if not _consistent(bucket, totals) or bucket.id in _allocation_drift(
+            db, AIWalletRun.user_id == user_id
         ):
+            raise ApiError(409, 40922, "原赠额或余额流水不一致，请先核对")
+        if totals.granted != units or bucket.expires_at != expires_at or bucket.scope != scope:
             raise ApiError(409, 40922, "额度发放键已用于另一笔操作")
     else:
         if expires_at <= utcnow():
@@ -160,6 +160,85 @@ def _reserve(db, user_id, run_id, maximum, at):
         if not remaining:
             break
     return allocation
+
+
+def _allocation_errors(rows):
+    # 不能仅比较净额。用保存的分配顺序、实扣和结算时点重建逐桶应有流水。
+    first = rows[0]
+    actual = defaultdict(Counter)
+    expiry = {}
+    for row in rows:
+        if row.bucket_id is not None:
+            actual[row.bucket_id][row.kind, row.available_delta, row.reserved_delta] += 1
+            expiry[row.bucket_id] = row.expires_at
+
+    expected = {}
+    remaining = first.debited
+    allocated = 0
+    pending = first.state == "reserved"
+    invalid = (
+        not isinstance(first.allocation, list)
+        or pending != (first.finished_at is None)
+        or remaining < 0
+        or (first.state != "succeeded" and remaining != 0)
+    )
+    for part in first.allocation if isinstance(first.allocation, list) else ():
+        if not isinstance(part, dict):
+            invalid = True
+            continue
+        key, units = part.get("bucket_id"), part.get("units")
+        if type(key) is not int or key in expected or type(units) is not int or units <= 0:
+            invalid = True
+            continue
+        allocated += units
+        events = expected[key] = Counter([("reserve", -units, units)])
+        if pending:
+            continue
+        debit = min(remaining, units)
+        if debit:
+            events["settle", 0, -debit] += 1
+            remaining -= debit
+        refund = units - debit
+        if refund and first.finished_at and expiry.get(key):
+            if expiry[key] > first.finished_at:
+                events["release", refund, -refund] += 1
+            else:
+                events["expire", 0, -refund] += 1
+
+    keys = expected.keys() | actual.keys()
+    if invalid or remaining or allocated != first.quoted_max:
+        return keys | {None}  # 无法定位桶时，运行本身仍须报错。
+    return {key for key in keys if expected.get(key) != actual.get(key)}
+
+
+def _allocation_drift(db, condition):
+    # 以运行而非流水为起点，才能发现整笔缺失。按账号或单次运行流式读取，避免每桶单独查询。
+    run, event, bucket = AIWalletRun, AIWalletEvent, AIWalletBucket
+    query = (
+        select(
+            run.id,
+            run.allocation,
+            run.quoted_max,
+            run.debited,
+            run.state,
+            run.finished_at,
+            event.bucket_id,
+            event.kind,
+            event.available_delta,
+            event.reserved_delta,
+            bucket.expires_at,
+        )
+        .select_from(run)
+        .outerjoin(event, event.run_id == run.id)
+        .outerjoin(bucket, bucket.id == event.bucket_id)
+        .where(condition)
+        .order_by(run.id)
+        .execution_options(yield_per=256)
+    )
+    errors = set()
+    for _, rows in groupby(db.execute(query), key=lambda row: row.id):
+        errors.update(_allocation_errors(list(rows)))
+    return errors
 
 
 def _invalid_reservations(condition):
@@ -255,6 +334,7 @@ def reconcile_buckets(db, user_id, after_id, limit):
         )
         .order_by(page.c.id)
     ).all()
+    errors = _allocation_drift(db, AIWalletRun.user_id == user_id) if rows else set()
     items = [
         {
             "bucket_id": row.id,
@@ -263,7 +343,7 @@ def reconcile_buckets(db, user_id, after_id, limit):
             "reserved": row.reserved,
             "ledger_available": int(row.ledger_available),
             "ledger_reserved": int(row.ledger_reserved),
-            "consistent": _consistent(row, row),
+            "consistent": _consistent(row, row) and row.id not in errors,
         }
         for row in rows[:limit]
     ]
@@ -335,6 +415,7 @@ def reconcile_run(db, run_id):
         "ledger_debited_units": int(debited or 0),
         "ledger_outstanding_units": int(outstanding or 0),
         "consistent": not invalid
+        and not _allocation_drift(db, AIWalletRun.id == run_id)
         and (held or 0) == run.quoted_max
         and (debited or 0) == run.debited
         and (outstanding or 0) == expected_outstanding,

@@ -1217,6 +1217,61 @@ def test_wallet_reconciles_each_run_against_each_bucket(wallet):
 
     assert checks() == [True] * 4
     assert client.post(route, headers=admin, json=body).is_success
+    # 保持每桶净额与快照同步，但把扣款挪到第二桶或把未过期余额提前作废。
+    for fault in ("debit_order", "early_expiry", "missing_events", "malformed"):
+        # 第二次扣款后的可退余额才能在不透支的前提下模拟过期。
+        run_id = runs[1] if fault == "early_expiry" else runs[0]
+        with sessions() as db:
+            entries = db.query(AIWalletEvent).filter_by(run_id=run_id)
+            release = entries.filter_by(bucket_id=first, kind="release").one()
+            if fault == "debit_order":
+                charge = entries.filter_by(kind="settle").one()
+                charge.bucket_id = second
+                other = entries.filter_by(bucket_id=second, kind="release").one()
+                for entry, change in (
+                    (release, -charge.reserved_delta),
+                    (other, charge.reserved_delta),
+                ):
+                    entry.available_delta += change
+                    entry.reserved_delta -= change
+                    db.get(AIWalletBucket, entry.bucket_id).available += change
+            elif fault == "early_expiry":
+                db.get(AIWalletBucket, first).available -= release.available_delta
+                release.kind, release.available_delta = "expire", 0
+            elif fault == "missing_events":
+                entries.filter_by(bucket_id=second).delete()
+            else:
+                run = db.get(AIWalletRun, run_id)
+                run.allocation = [*run.allocation, {"bucket_id": first, "units": True}]
+            db.flush()
+            buckets = ai_wallet.reconcile_buckets(db, uid, 0, 2)["items"]
+            assert all(b["available"] == b["ledger_available"] for b in buckets)
+            assert not ai_wallet.reconcile_run(db, run_id)["consistent"]
+            assert [b["consistent"] for b in buckets] == [
+                fault == "missing_events",
+                fault == "early_expiry",
+            ]
+    # 预占与退回一起错桶，按运行和按桶分别核对甚至每组净额都会对平。
+    with sessions.begin() as db:
+        for bucket_id, delta in ((first, -1), (second, 1)):
+            for kind, change in (("reserve", delta), ("release", -delta)):
+                entry = (
+                    db.query(AIWalletEvent)
+                    .filter_by(run_id=runs[0], bucket_id=bucket_id, kind=kind)
+                    .one()
+                )
+                entry.available_delta -= change
+                entry.reserved_delta += change
+    assert checks() == [False, False, False, True]
+    assert client.post(route, headers=admin, json=body).status_code == 409
+    with sessions.begin() as db:
+        for entry in db.query(AIWalletEvent).filter_by(run_id=runs[0]):
+            if entry.kind in ("reserve", "release"):
+                sign = 1 if entry.bucket_id == first else -1
+                correction = sign if entry.kind == "reserve" else -sign
+                entry.available_delta -= correction
+                entry.reserved_delta += correction
+    assert checks() == [True] * 4
     with sessions.begin() as db:
         charge = db.query(AIWalletEvent).filter_by(run_id=runs[0], kind="settle").one()
         charge.actor_id = (
