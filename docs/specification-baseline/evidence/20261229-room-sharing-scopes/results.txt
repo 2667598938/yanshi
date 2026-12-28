@@ -1,0 +1,32 @@
+sqlite.log  sha256 12d3c1f2291c750d53ec5a801a585f46afb10ae49f459ec2e74a73c2acb2dbf3
+89 passed, 16 warnings in 95.02s (0:01:35)
+
+postgres-final.log  sha256 2e4dbfe847aaecabe02b67cc4cf31138e8e0b21166ee274f153152fffe9f52ad
+1c87f3949958b57c88a6b58a9ff42b7669a6ff47
+17.12 (Debian 17.12-1.pgdg13+1)
+1 passed, 8 warnings in 1.32s
+
+pg-runtime.log  sha256 7b8c69d57a06366ba9a560b039c41c1c41f7180152935feed72c1c4ea57c51d6
+17.12 (Debian 17.12-1.pgdg13+1)
+15 passed, 1 warning in 55.12s
+
+web-final2.log  sha256 771aa09f14058788d520e68ce83d22364f3cd7168eec79247518a8b7a1112fbb
+ Test Files  15 passed (15)
+      Tests  71 passed (71)
+
+fullweb-final.log  sha256 1249a2d5d7b28d4e05d37e35fed76e6254a434dfd3bfb852b428907b6cf179b2
+ℹ pass 5
+ℹ fail 0
+ Test Files  155 passed (155)
+      Tests  955 passed (955)
+
+build-final.log  sha256 6d65f35b2bb5fffaafc9379f7421a286cb0cf96120b051d1ab277fa2d7a53bdc
+✓ built in 3.20s
+
+ui-final.log  sha256 f254449f46b0eccbbabdc460381959aacaf327d11a10d0dbcb3954717c61e531
+PASS initial desktop peer visible, no history
+PASS mobile 3-day grant, desktop received 12m via poll
+PASS cross-room isolation
+PASS revoke with blank days, stale tab 409 and reset, desktop cleared
+PASS offline desktop expired independently, mobile poll reset
+PASS viewport width and browser exceptions
