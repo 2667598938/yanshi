@@ -204,7 +204,7 @@ def _deadline_response(sock, *, deadline, **kwargs):
     return http.client.HTTPResponse(_ResponseSocket(sock, deadline), **kwargs)
 
 
-def _http_error(response):
+def _http_error(response, *, details=None):
     status = response.status
     if status in (401, 403):
         return "upstream_access_denied"
@@ -227,6 +227,33 @@ def _http_error(response):
             return "upstream_http_error"
         error = body.get("error") if isinstance(body, dict) else None
         if isinstance(error, dict):
+            if details is not None:
+                # Only fixed diagnostic vocabulary leaves this boundary. Vendor
+                # messages and codes may echo credentials or request content.
+                text = " ".join(
+                    value.casefold()
+                    for key in ("code", "type", "message")
+                    if isinstance(value := error.get(key), str)
+                )
+                details["terms"] = tuple(
+                    term
+                    for term in (
+                        "image",
+                        "image_url",
+                        "base64",
+                        "media_type",
+                        "content",
+                        "vision",
+                        "unsupported",
+                        "not supported",
+                        "invalid_request_error",
+                        "invalid_parameter",
+                        "max_tokens",
+                        "max_completion_tokens",
+                        "thinking",
+                    )
+                    if term in text
+                )
             markers = ("context_length_exceeded", "context_window_exceeded", "prompt_too_long")
             message = error.get("message")
             if error.get("code") in markers or error.get("type") in markers:
@@ -241,6 +268,15 @@ def _http_error(response):
             ):
                 return "upstream_input_limit"
     return "upstream_http_error"
+
+
+def _http_exception(response):
+    details = {}
+    error = ProviderError(_http_error(response, details=details))
+    if type(response.status) is int and 100 <= response.status <= 599:
+        error.http_status = response.status
+    error.diagnostic_terms = details.get("terms", ())
+    return error
 
 
 def request_json(
@@ -271,7 +307,7 @@ def request_json(
             if request_id and on_request_id is not None:
                 on_request_id(request_id)
             if response.status != 200:
-                raise ProviderError(_http_error(response))
+                raise _http_exception(response)
             buffer = bytearray()
             while not response.isclosed() and len(buffer) <= _MAX_RESPONSE:
                 chunk = response.read1(min(65536, _MAX_RESPONSE + 1 - len(buffer)))
@@ -477,6 +513,7 @@ class Provider:
         endpoint = "/messages" if self.anthropic else "/chat/completions"
         # An HTTP error or unreadable body can still have a billable request ID.
         references = []
+        response = None
         try:
             response, request_id = request_json(
                 self.base_url,
@@ -488,11 +525,13 @@ class Provider:
                 proxy_url=self.proxy_url,
                 on_request_id=lambda value: references.append(self._safe_request_id(value)),
             )
+            request_id = self._safe_request_id(request_id)
+            if request_id and request_id not in references:
+                references.append(request_id)
+            served_model = self._served_model(model_id, response)
         except ProviderError as exc:
-            exc.request_id = references[0] if references else None
+            self._failure_evidence(exc, references, response)
             raise
-        request_id = self._safe_request_id(request_id)
-        served_model = self._served_model(model_id, response)
         if self.anthropic:
             reason = response.get("stop_reason")
         else:
@@ -512,16 +551,44 @@ class Provider:
         if outcome is None:
             outcome = "succeeded" if self._capability_verified(response, capability) else "failed"
         usage = self._usage(response)
-        if capability == "text" and usage[1] is not None and usage[1] > max_output_tokens:
+        output_limit = payload.get("max_completion_tokens", payload.get("max_tokens"))
+        if usage[1] is not None and usage[1] > output_limit:
             outcome = "truncated"
         return outcome, usage, request_id, served_model
 
     def _safe_request_id(self, value):
         return (
             value
-            if value and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", value) and self.key not in value
+            if isinstance(value, str)
+            and value
+            and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", value)
+            and self.key not in value
             else None
         )
+
+    def _failure_evidence(self, error, references=(), response=None):
+        error.request_id = next(
+            (ref for value in references if (ref := self._safe_request_id(value))), None
+        ) or self._safe_request_id(getattr(error, "request_id", None))
+        if isinstance(response, dict):
+            # Counts are provider-reported diagnostics, not a successful wallet
+            # result or confirmation of cost at the requested model's rates.
+            error.reported_usage = self._usage(response)
+            error.http_status = 200
+        served = getattr(error, "served_model", None) or (
+            response.get("model") if isinstance(response, dict) else None
+        )
+        if isinstance(served, str):
+            served = served.strip()
+        if served is not None:
+            error.served_model = (
+                served
+                if isinstance(served, str)
+                and re.fullmatch(r"[^\x00-\x20\x7f]{1,200}", served)
+                and self.key not in served
+                else None
+            )
+        return error
 
     def _served_model(self, requested, response):
         """Reject substitution on wallet runs. Administrators can inspect aliases in probes."""
@@ -568,24 +635,29 @@ class Provider:
         """Return a complete bounded text response and verifiable token counts."""
         payload = self._completion_payload(model_id, messages, max_output)
         endpoint = "/messages" if self.anthropic else "/chat/completions"
+        references = []
+        raw = None
 
         def save_reference(value):
             reference = self._safe_request_id(value)
-            if reference:
-                on_request_id(reference)
+            if reference and reference not in references:
+                references.append(reference)
+                if on_request_id is not None:
+                    on_request_id(reference)
 
-        raw, _ = request_json(
-            self.base_url,
-            "POST",
-            endpoint,
-            self.headers,
-            payload,
-            timeout=self.generation_timeout,
-            proxy_url=self.proxy_url,
-            on_request_id=save_reference if on_request_id is not None else None,
-        )
-        served_model = self._served_model(model_id, raw)
         try:
+            raw, request_id = request_json(
+                self.base_url,
+                "POST",
+                endpoint,
+                self.headers,
+                payload,
+                timeout=self.generation_timeout,
+                proxy_url=self.proxy_url,
+                on_request_id=save_reference,
+            )
+            save_reference(request_id)
+            served_model = self._served_model(model_id, raw)
             if self.anthropic:
                 finish_reason = raw["stop_reason"]
                 if finish_reason not in {"end_turn", "stop_sequence", "max_tokens"}:
@@ -603,8 +675,13 @@ class Provider:
                 raise ProviderError("upstream_protocol_error")
             inputs, outputs, _ = self._usage(raw)
             return content, inputs, outputs, finish_reason in {"length", "max_tokens"}, served_model
+        except ProviderError as exc:
+            self._failure_evidence(exc, references, raw)
+            raise
         except (KeyError, IndexError, TypeError):
-            raise ProviderError("upstream_protocol_error") from None
+            error = ProviderError("upstream_protocol_error")
+            self._failure_evidence(error, references, raw)
+            raise error from None
 
     def stream_text(
         self,
@@ -636,6 +713,7 @@ class Provider:
             proxy=_proxy_address(self.proxy_url),
         )
         client.response_class = partial(_deadline_response, deadline=time.monotonic() + timeout)
+        references = []
         try:
             client.request(
                 "POST",
@@ -648,27 +726,32 @@ class Provider:
                 reference = self._safe_request_id(
                     response.getheader("request-id") or response.getheader("x-request-id")
                 )
+                if reference:
+                    references.append(reference)
                 if reference and on_request_id:
                     on_request_id(reference)
                 if response.status != 200:
-                    raise ProviderError(_http_error(response))
+                    raise _http_exception(response)
                 if (
                     response.getheader("Content-Type", "").split(";")[0].strip().lower()
                     != "text/event-stream"
                 ):
                     raise ProviderError("upstream_protocol_error")
                 return parse(frames(response, abort), self, model_id, on_delta)
-        except ProviderError:
+        except ProviderError as error:
+            self._failure_evidence(error, references)
             abort.check()
             raise
         except socket.gaierror:
-            raise ProviderError("dns_failed") from None
+            raise self._failure_evidence(ProviderError("dns_failed"), references) from None
         except TimeoutError:
             abort.check()
-            raise ProviderError("upstream_timeout") from None
+            raise self._failure_evidence(ProviderError("upstream_timeout"), references) from None
         except (ValueError, TypeError, http.client.HTTPException, OSError, RecursionError):
             abort.check()
-            raise ProviderError("upstream_protocol_error") from None
+            raise self._failure_evidence(
+                ProviderError("upstream_protocol_error"), references
+            ) from None
         finally:
             abort.unbind()
             client.close()
