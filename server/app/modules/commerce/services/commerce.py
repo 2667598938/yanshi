@@ -184,7 +184,7 @@ def order_payload(row, *, include_payments=False, db=None):
         ]
         refunds = db.execute(
             select(CommerceRefund, _pending_difference())
-            .where(CommerceRefund.order_id == row.id, CommerceRefund.user_id == row.user_id)
+            .where(CommerceRefund.order_id == row.id)
             .order_by(CommerceRefund.id)
         ).all()
         data["refunds"] = [
@@ -197,7 +197,9 @@ def order_payload(row, *, include_payments=False, db=None):
                 "created_at": r.created_at.isoformat() if r.created_at else None,
             }
             for r, pending in refunds
+            if r.user_id == row.user_id
         ]
+        data["refund_quote"] = _refund_quote(row, [r for r, _ in refunds], payments)
     return data
 
 
@@ -737,24 +739,71 @@ def list_user_orders(db, user_id, limit=50):
     return [order_payload(row, include_payments=True, db=db) for row in rows]
 
 
+def _refund_quote(order, refunds, payments):
+    """申请上限只取原单实收与已成功退款。未确认的权益冲正仍须单独审核。"""
+    review = {"state": "review", "amount_cents": None}
+    if order.status not in {"paid", "fulfilled", "partially_refunded"}:
+        return {"state": "closed", "amount_cents": None}
+    paid = [p for p in payments if p.status == "paid"]
+    if (
+        order.payment_status != "paid"
+        or len(paid) != 1
+        or not paid[0].verified_at
+        or not (paid[0].provider_trade_no or "").strip()
+        or paid[0].amount_cents != order.amount_cents
+        or paid[0].currency != order.currency
+        or any(p.status == "refunded" for p in payments)
+    ):
+        return review
+    receipts = set()
+    settled = 0
+    pending = False
+    for row in refunds:
+        if row.user_id != order.user_id:
+            return review
+        if row.status == "rejected":
+            continue
+        if row.status != "success":
+            pending = True
+            continue
+        receipt = (row.provider_refund_no or "").strip()
+        if not receipt or receipt in receipts or not row.completed_at or row.amount_cents <= 0:
+            return review
+        receipts.add(receipt)
+        settled += row.amount_cents
+    if (
+        settled != order.refunded_cents
+        or settled >= order.amount_cents
+        or bool(settled) != (order.status == "partially_refunded")
+    ):
+        return review
+    if pending:
+        return {"state": "pending", "amount_cents": None}
+    return {"state": "available", "amount_cents": order.amount_cents - settled}
+
+
 def request_refund(db, user, order_no, reason, amount_cents=None):
     order = _get_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
-    if order.status not in {"paid", "fulfilled", "partially_refunded"}:
+    # 与审核保持同一锁顺序。金额在提交时复核，不能直接采用页面上的旧试算。
+    refunds = db.scalars(
+        select(CommerceRefund).where(CommerceRefund.order_id == order.id).with_for_update()
+    ).all()
+    payments = db.scalars(
+        select(CommercePayment).where(CommercePayment.order_id == order.id).with_for_update()
+    ).all()
+    quote = _refund_quote(order, refunds, payments)
+    if quote["state"] == "pending":
+        raise ApiError(409, 40901, "已有退款申请，请核对或重试原申请")
+    if quote["state"] == "review":
+        raise ApiError(409, 40901, "支付或历史退款记录需要核对，请联系管理员")
+    if quote["state"] != "available":
         raise ApiError(409, 40901, "订单当前状态不可申请退款")
-    refundable = order.amount_cents - order.refunded_cents
+    refundable = quote["amount_cents"]
     amount = refundable if amount_cents is None else amount_cents
     if amount <= 0 or amount > refundable:
         raise ApiError(400, 40001, "退款金额超出可退范围")
-    existing = db.scalar(
-        select(CommerceRefund).where(
-            CommerceRefund.order_id == order.id,
-            CommerceRefund.status.in_(["requested", "approved", "processing", "failed"]),
-        )
-    )
-    if existing is not None:
-        raise ApiError(409, 40901, "已有退款申请，请核对或重试原申请")
     row = CommerceRefund(
         refund_no=_refund_no(),
         order_id=order.id,

@@ -735,3 +735,16 @@ def test_login_code_only_usable_after_delivery_returns(postgres_client, monkeypa
     from app.tests import test_email_binding as cases
 
     cases.test_login_code_only_usable_after_delivery_returns(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize("fault", ["total", "owner", "duplicate", "incomplete"])
+def test_inconsistent_partial_history_blocks_request(postgres_client, fault):
+    from app.tests import test_refund_quote as cases
+
+    cases.test_inconsistent_partial_history_blocks_request(postgres_client, fault)
+
+
+def test_partial_quote_rechecks_remaining_amount_and_pending(postgres_client):
+    from app.tests import test_refund_quote as cases
+
+    cases.test_partial_quote_rechecks_remaining_amount_and_pending(postgres_client)
