@@ -812,3 +812,17 @@ def test_refund_checks_original_run_allocation(postgres_client, monkeypatch, dri
     test_refund_wallet.test_refund_checks_original_run_allocation(
         postgres_client, monkeypatch, drift
     )
+
+
+def test_request_pins_trade_before_first_approval(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority
+
+    test_refund_authority.test_request_pins_trade_before_first_approval(
+        postgres_client, monkeypatch
+    )
+
+
+def test_existing_refund_does_not_invent_request_event(postgres_client):
+    from app.tests import test_refund_authority
+
+    test_refund_authority.test_existing_refund_does_not_invent_request_event(postgres_client)

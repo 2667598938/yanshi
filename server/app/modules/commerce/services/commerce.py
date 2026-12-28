@@ -820,6 +820,16 @@ def request_refund(db, user, order_no, reason, amount_cents=None):
     )
     db.add(row)
     db.flush()
+    # 申请与渠道提交是两个时点。即使金额相同，审核也不能改用另一笔实收。
+    paid = next(payment for payment in payments if payment.status == "paid")
+    db.add(
+        CommercePaymentEvent(
+            provider=_REQUEST,
+            event_id=row.refund_no,
+            order_id=order.id,
+            payload=_original_trade(order, row, paid),
+        )
+    )
     return row
 
 
@@ -936,24 +946,27 @@ def _paid_for_refund(db, order, refund, *, pin=False):
         or payments[0].provider not in REAL_PROVIDERS | {"sandbox"}
     ):
         raise ApiError(409, 40901, "无法核实唯一已付流水，请人工核对")
-    submitted = db.scalar(
-        select(CommercePaymentEvent).where(
-            CommercePaymentEvent.provider == _SUBMISSION,
+    # 旧单只核已有事件，不由当前流水反推历史申请。新单分别核对申请与发送依据。
+    events = db.scalars(
+        select(CommercePaymentEvent)
+        .where(
+            CommercePaymentEvent.provider.in_((_REQUEST, _SUBMISSION)),
             CommercePaymentEvent.event_id == refund.refund_no,
         )
-    )
-    if submitted is not None and (
-        submitted.order_id != order.id
-        or submitted.payload != _original_trade(order, refund, payments[0])
-    ):
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    original = _original_trade(order, refund, payments[0])
+    if any(event.order_id != order.id or event.payload != original for event in events):
         raise ApiError(409, 40901, "原退款交易已变化，请人工对账")
-    if pin and submitted is None and payments[0].provider in REAL_PROVIDERS:
+    submitted = any(event.provider == _SUBMISSION for event in events)
+    if pin and not submitted and payments[0].provider in REAL_PROVIDERS:
         db.add(
             CommercePaymentEvent(
                 provider=_SUBMISSION,
                 event_id=refund.refund_no,
                 order_id=order.id,
-                payload=_original_trade(order, refund, payments[0]),
+                payload=original,
             )
         )
     return payments[0]
@@ -991,9 +1004,10 @@ def _settle_refund_success(db, order, refund, payment, provider_refund_no):
     return refund
 
 
-# 内部事件由已核准的渠道成功回执产生。外部回调只能写真实渠道命名空间。
-_DIFFERENCE = "refund_difference"
+# 申请、正式提交及已确认的差异分别登记。外部回调只能写真实渠道命名空间。
+_REQUEST = "refund_request"
 _SUBMISSION = "refund_submission"
+_DIFFERENCE = "refund_difference"
 
 
 def _difference(db, refund):
@@ -1007,7 +1021,7 @@ def _difference(db, refund):
 
 def _receipt(order, refund, payment):
     # 只保留核对原交易和原权益需要的字段，不存第三方原始响应。
-    product = order.product_snapshot or {}
+    product = order.product_snapshot if isinstance(order.product_snapshot, dict) else {}
     return {
         "order_no": order.order_no,
         "user_id": order.user_id,

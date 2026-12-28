@@ -21,6 +21,13 @@ from app.tests.test_refund_integrity import (
 )
 
 
+def submit_online(client, buyer, body):
+    # 在申请前准备渠道替身，之后修改已付流水应当触发差异保护。
+    with client.app.state.session_factory.begin() as db:
+        payment(db).provider = "wechat"
+    return submit(client, buyer, body)
+
+
 def rotate(client):
     state = client.app.state
     activate(
@@ -45,9 +52,7 @@ def revoke_on_entry(client, monkeypatch):
 
 def test_stale_operator_cannot_dispatch(client, monkeypatch):
     admin, buyer, body = paid_order(client)
-    number = submit(client, buyer, body)
-    with client.app.state.session_factory.begin() as db:
-        payment(db).provider = "wechat"
+    number = submit_online(client, buyer, body)
     sent = []
 
     class Stub:
@@ -67,9 +72,7 @@ def test_stale_operator_cannot_dispatch(client, monkeypatch):
 
 def test_accepted_receipt_survives_operator_rotation(client, monkeypatch):
     admin, buyer, body = paid_order(client)
-    number = submit(client, buyer, body)
-    with client.app.state.session_factory.begin() as db:
-        payment(db).provider = "wechat"
+    number = submit_online(client, buyer, body)
 
     class Stub:
         def create_refund(self, *args):
@@ -121,9 +124,7 @@ def test_mismatched_manual_grant_cannot_be_debited(client):
 
 def test_success_with_duplicate_credit_waits_for_reconciliation(client, monkeypatch):
     admin, buyer, body = paid_order(client)
-    number = submit(client, buyer, body)
-    with client.app.state.session_factory.begin() as db:
-        payment(db).provider = "wechat"
+    number = submit_online(client, buyer, body)
     calls = []
 
     class Stub:
@@ -153,9 +154,8 @@ def test_success_with_duplicate_credit_waits_for_reconciliation(client, monkeypa
 
 def test_stale_operator_cannot_query(client, monkeypatch):
     admin, buyer, body = paid_order(client)
-    number = submit(client, buyer, body)
+    number = submit_online(client, buyer, body)
     with client.app.state.session_factory.begin() as db:
-        payment(db).provider = "wechat"
         db.query(CommerceRefund).one().status = "processing"
     called = []
 
@@ -192,9 +192,8 @@ def test_stale_operator_cannot_change_payment_mode(client, monkeypatch):
 
 def test_query_inflight_cannot_reenter_or_retry(client, monkeypatch):
     admin, buyer, body = paid_order(client)
-    number = submit(client, buyer, body)
+    number = submit_online(client, buyer, body)
     with client.app.state.session_factory.begin() as db:
-        payment(db).provider = "wechat"
         db.query(CommerceRefund).one().status = "failed"
     log = []
     url = ADMIN + number + "/sync"
@@ -257,10 +256,9 @@ def test_unverified_payment_is_not_refundable(client):
 
 def test_pending_refund_pins_original_payment(client, monkeypatch):
     admin, buyer, body = paid_order(client)
-    number = submit(client, buyer, body)
+    number = submit_online(client, buyer, body)
     factory = client.app.state.session_factory
     with factory.begin() as db:
-        payment(db).provider = "wechat"
         original = payment(db).provider_trade_no
     calls = []
 
@@ -291,10 +289,9 @@ def test_receipt_during_payment_replacement_retains_original(client, monkeypatch
     from app.models import CommercePaymentEvent
 
     admin, buyer, body = paid_order(client)
-    number = submit(client, buyer, body)
+    number = submit_online(client, buyer, body)
     factory = client.app.state.session_factory
     with factory.begin() as db:
-        payment(db).provider = "wechat"
         original = payment(db).provider_trade_no
 
     class Stub:
@@ -325,10 +322,8 @@ def test_failed_query_cannot_reopen_inflight_submission(client, monkeypatch):
     from app.tests.test_refund_integrity import REFUNDS
 
     admin, buyer, body = paid_order(client)
-    number = submit(client, buyer, body)
+    number = submit_online(client, buyer, body)
     factory = client.app.state.session_factory
-    with factory.begin() as db:
-        payment(db).provider = "wechat"
     sent, finish = Event(), Event()
     calls = []
 
@@ -370,10 +365,8 @@ def test_failed_submission_cannot_discard_inflight_success(client, monkeypatch):
     from threading import Event
 
     admin, buyer, body = paid_order(client)
-    number = submit(client, buyer, body)
+    number = submit_online(client, buyer, body)
     factory = client.app.state.session_factory
-    with factory.begin() as db:
-        payment(db).provider = "wechat"
     sent, queried, finish = Event(), Event(), Event()
 
     class Stub:
@@ -408,11 +401,10 @@ def test_completed_refund_cannot_be_retried_or_overwritten(client, monkeypatch):
     from app.time import utcnow
 
     admin, buyer, body = paid_order(client)
-    number = submit(client, buyer, body)
+    number = submit_online(client, buyer, body)
     factory = client.app.state.session_factory
     completed = utcnow()
     with factory.begin() as db:
-        payment(db).provider = "wechat"
         row = db.query(CommerceRefund).one()
         row.status, row.completed_at = "failed", completed
     calls = []
@@ -441,3 +433,51 @@ def test_completed_refund_cannot_be_retried_or_overwritten(client, monkeypatch):
         row = db.query(CommerceRefund).one()
         assert row.status == "failed" and row.completed_at == completed
     unchanged(client, buyer)
+
+
+def test_request_pins_trade_before_first_approval(client, monkeypatch):
+    admin, buyer, body = paid_order(client)
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        payment(db).provider = "wechat"
+        original = payment(db).provider_trade_no
+    number = submit(client, buyer, body)
+    sent = []
+
+    class Stub:
+        def create_refund(self, *args):
+            sent.append(args)
+            return payment_adapters.RefundResult("wechat", number, "one", "success", 1900, {})
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    with factory.begin() as db:
+        payment(db).provider_trade_no = "changed-before-review"
+    assert approve(client, admin, number).status_code == 409
+    unchanged(client, buyer)
+    with factory.begin() as db:
+        payment(db).provider_trade_no = original
+        payment(db).provider = "sandbox"
+    assert approve(client, admin, number).status_code == 409
+    assert not sent
+    unchanged(client, buyer)
+    with factory.begin() as db:
+        payment(db).provider = "wechat"
+    assert approve(client, admin, number).is_success
+    assert len(sent) == 1
+
+
+def test_existing_refund_does_not_invent_request_event(client):
+    from app.models import CommercePaymentEvent
+
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        history = db.query(CommercePaymentEvent).filter_by(
+            provider="refund_request", event_id=number
+        )
+        assert history.delete() == 1
+    assert approve(client, admin, number).is_success
+    with factory() as db:
+        assert db.query(CommerceRefund).one().status == "success"
+        assert db.query(CommercePaymentEvent).filter_by(provider="refund_request").count() == 0
