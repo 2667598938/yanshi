@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.models import CommerceLedger, CommerceRefund
+from app.models import CommerceLedger, CommerceRefund, User
 from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.modules.ai.services import ai_wallet
 from app.tests.test_commerce import h, member
@@ -161,7 +161,9 @@ def test_grant_retry_requires_consistent_original_entry(client, fault):
     assert check.json()["data"]["items"][0]["consistent"] is False
 
 
-@pytest.mark.parametrize("fault", ["actor", "early_expire", "refund", "wrong_owner"])
+@pytest.mark.parametrize(
+    "fault", ["actor", "future_actor", "early_expire", "refund", "wrong_owner"]
+)
 def test_grant_retry_rejects_balanced_but_unattributed_events(client, fault):
     admin = headers(client)
     uid = member(client, admin)["user"]["id"]
@@ -179,6 +181,9 @@ def test_grant_retry_rejects_balanced_but_unattributed_events(client, fault):
         original = db.query(AIWalletEvent).filter_by(bucket_id=bucket_id).one()
         if fault == "actor":
             original.actor_id = uid
+        elif fault == "future_actor":
+            # 当前为管理员也不能证明经办了自己建号前的赠额。
+            original.created_at = db.get(User, original.actor_id).created_at - timedelta(seconds=1)
         else:
             bucket.available = 0
             db.add(
@@ -197,4 +202,4 @@ def test_grant_retry_rejects_balanced_but_unattributed_events(client, fault):
     assert row["available"] == row["ledger_available"]
     assert not row["consistent"]
     with state.session_factory() as db:
-        assert db.query(AIWalletEvent).count() == (1 if fault == "actor" else 2)
+        assert db.query(AIWalletEvent).count() == (1 if fault in ("actor", "future_actor") else 2)

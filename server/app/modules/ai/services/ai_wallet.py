@@ -260,7 +260,13 @@ def _invalid_reservations(condition):
     # 订单与活动由受益人入账，独立赠额与人工退款由管理员经办。历史经办权限
     # 无法再核实时标记待核，不凭对平的净额重发，也不自动调整余额。
     owner = event.actor_id == bucket.user_id
-    operator = event.actor_id.in_(select(User.id).where(User.role == "admin"))
+    # 同号管理员重建后，不能拿今天的角色为其建号前的历史经办背书。
+    operator = (
+        select(User.id)
+        .where(User.id == event.actor_id, User.role == "admin", User.created_at <= event.created_at)
+        .correlate(event)
+        .exists()
+    )
     online = func.substr(bucket.grant_key, 1, 9) == "commerce:"
     manual = func.substr(bucket.grant_key, 1, 7) == "manual:"
     marketing = (func.substr(bucket.grant_key, 1, 9) == "campaign:") | (
