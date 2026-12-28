@@ -91,7 +91,7 @@ def upstream(tmp_path, monkeypatch):
         "redirect": False,
         "hold": False,
         "unknown_usage": False,
-        "finish_reason": None,
+        "finish_reason": "stop",
         "reject_catalog": False,
         "hold_catalog": False,
         "empty_catalog": False,

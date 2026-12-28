@@ -225,7 +225,7 @@ def _http_error(response, *, details=None):
             body = json.loads(response.read(8192))
         except (ValueError, RecursionError):
             return "upstream_http_error"
-        error = body.get("error") if isinstance(body, dict) else None
+        error = body.get("error", body) if isinstance(body, dict) else None
         if isinstance(error, dict):
             if details is not None:
                 # Only fixed diagnostic vocabulary leaves this boundary. Vendor
@@ -235,6 +235,8 @@ def _http_error(response, *, details=None):
                     for key in ("code", "type", "message")
                     if isinstance(value := error.get(key), str)
                 )
+                if error.get("code") == "InvalidParameter":
+                    text += " invalid_parameter"
                 details["terms"] = tuple(
                     term
                     for term in (
@@ -330,9 +332,19 @@ def request_json(
         client.close()
 
 
+def _is_error_envelope(response):
+    return (
+        response.get("type") == "error"
+        or response.get("error") is not None
+        or response.get("success") is False
+        or response.get("errorType") == "REQUEST_REJECTED"
+        or response.get("code") == "InvalidParameter"
+    )
+
+
 def _check_envelope(response):
     # As for SSE, a 200 response can still be an error. Never forward its text.
-    if response.get("type") == "error" or response.get("error") is not None:
+    if _is_error_envelope(response):
         raise ProviderError("upstream_protocol_error")
 
 
@@ -562,13 +574,25 @@ class Provider:
         output_limit = payload.get("max_completion_tokens", payload.get("max_tokens"))
         if usage[1] is not None and usage[1] > output_limit:
             outcome = "truncated"
-        elif outcome == "succeeded" and capability == "reasoning":
-            # Reasoning is already included in the total. Never add it a second
-            # time or infer a total from the visible text or a partial breakdown.
-            if reason not in (None, "stop", "end_turn", "stop_sequence"):
+        elif outcome == "succeeded":
+            # Legacy non-streaming endpoints may omit a stop field. An explicit
+            # null, filter, abort or a tool handoff for a text prompt is not success.
+            if self.anthropic:
+                reported = "stop_reason" in response
+                allowed = ("end_turn", "stop_sequence") + (
+                    ("tool_use",) if capability == "tools" else ()
+                )
+            else:
+                reported = "finish_reason" in choices[0]
+                allowed = ("stop",) + (
+                    ("tool_calls", "function_call") if capability == "tools" else ()
+                )
+            if reported and reason not in allowed:
                 error = ProviderError("upstream_incomplete")
                 raise self._failure_evidence(error, references, response)
-            if not self._valid_reasoning_usage(response, usage):
+            # Reasoning is already included in the total. Never add it a second
+            # time or infer a total from the visible text or a partial breakdown.
+            if capability == "reasoning" and not self._valid_reasoning_usage(response, usage):
                 error = ProviderError("upstream_protocol_error")
                 raise self._failure_evidence(error, references, response)
         return outcome, usage, request_id, served_model
@@ -579,6 +603,10 @@ class Provider:
             return False
         if self.anthropic:
             return True
+        if "total_tokens" in response["usage"]:
+            total = response["usage"]["total_tokens"]
+            if type(total) is not int or total != inputs + outputs:
+                return False
         breakdown = response["usage"].get("completion_tokens_details")
         if breakdown is None:
             return True
@@ -872,7 +900,9 @@ class Provider:
                     )
                 if capability == "reasoning":
                     return bool(text.strip()) and any(
-                        block.get("type") == "thinking" and bool(block.get("thinking"))
+                        block.get("type") == "thinking"
+                        and isinstance(block.get("thinking"), str)
+                        and bool(block["thinking"].strip())
                         for block in blocks
                     )
             else:
@@ -888,7 +918,11 @@ class Provider:
                     detail = response.get("usage", {}).get("completion_tokens_details", {})
                     count = detail.get("reasoning_tokens")
                     return bool(text.strip()) and (
-                        bool(message.get("reasoning_content")) or (type(count) is int and count > 0)
+                        (
+                            isinstance(message.get("reasoning_content"), str)
+                            and bool(message["reasoning_content"].strip())
+                        )
+                        or (type(count) is int and count > 0)
                     )
             expected = "red" if capability == "vision" else "ok"
             return text.strip().strip(".!").casefold() == expected

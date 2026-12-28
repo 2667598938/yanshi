@@ -5,7 +5,7 @@ import json
 import socket
 import threading
 
-from .ai_providers import _MAX_RESPONSE, ProviderError
+from .ai_providers import _MAX_RESPONSE, ProviderError, _is_error_envelope
 
 MAX_FRAMES = 32_768
 
@@ -119,7 +119,7 @@ def _dict(value):
 
 def _payload(raw):
     obj = _dict(json.loads(raw))
-    if obj.get("type") == "error" or obj.get("error") is not None:
+    if _is_error_envelope(obj):
         raise ProviderError("upstream_incomplete")
     return obj
 

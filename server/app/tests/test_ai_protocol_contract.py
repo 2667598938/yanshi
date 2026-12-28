@@ -117,3 +117,67 @@ def test_error_envelope_must_not_deliver_even_when_mixed_with_content(monkeypatc
             provider().complete_text("m", [{"role": "user", "content": "test"}], 32)
     assert caught.value.reported_usage == (4, 1, {})
     assert KEY not in json.dumps(vars(caught.value))
+
+
+@pytest.mark.parametrize("reason", [None, "abort", "content_filter", "tool_calls", ["stop"]])
+@pytest.mark.parametrize("capability", ["reasoning", "vision", "text"])
+def test_incomplete_or_inapplicable_stop_never_grants_capability(monkeypatch, reason, capability):
+    raw = {
+        "choices": [
+            {
+                "finish_reason": reason,
+                "message": {
+                    "content": {"reasoning": "38", "vision": "red", "text": "OK"}[capability],
+                    "reasoning_content": "private",
+                },
+            }
+        ],
+        "usage": {"prompt_tokens": 4, "completion_tokens": 1},
+    }
+    monkeypatch.setattr(ai_providers, "request_json", lambda *a, **kw: (raw, "safe-ref"))
+    with pytest.raises(ProviderError, match=r"^upstream_incomplete$") as caught:
+        provider().probe("fixture", capability)
+    assert caught.value.request_id == "safe-ref"
+
+
+@pytest.mark.parametrize(
+    "marker", [{"success": False}, {"errorType": "REQUEST_REJECTED"}, {"code": "InvalidParameter"}]
+)
+def test_flat_errors_fail_closed_on_json_and_sse(monkeypatch, marker):
+    from app.services import ai_provider_sse
+
+    raw = dict(marker, data=[], message=KEY)
+    monkeypatch.setattr(ai_providers, "request_json", lambda *a, **kw: (raw, None))
+    with pytest.raises(ProviderError, match="upstream_protocol_error"):
+        provider().discover()
+    with pytest.raises(ProviderError, match="upstream_incomplete"):
+        ai_provider_sse._payload(json.dumps(raw))
+
+
+def test_flat_error_uses_fixed_vocabulary_only():
+    class Response:
+        status = 400
+
+        def read(self, n):
+            return json.dumps(dict(code="InvalidParameter", message=KEY, request_id=KEY)).encode()[
+                :n
+            ]
+
+    error = ai_providers._http_exception(Response())
+    assert error.diagnostic_terms == ("invalid_parameter",)
+    assert KEY not in repr(vars(error))
+
+
+@pytest.mark.parametrize("reasoning", ["  ", {"text": "hidden"}])
+def test_reasoning_signal_must_be_real_text_or_a_positive_count(monkeypatch, reasoning):
+    raw = {
+        "choices": [
+            {"message": {"content": "38", "reasoning_content": reasoning}, "finish_reason": "stop"}
+        ],
+        "usage": {"prompt_tokens": 1, "completion_tokens": 2},
+    }
+    monkeypatch.setattr(ai_providers, "request_json", lambda *a, **kw: (raw, None))
+    assert provider().probe("test", "reasoning")[0] == "failed"
+    raw["usage"].update(completion_tokens_details={"reasoning_tokens": 1}, total_tokens=4)
+    with pytest.raises(ProviderError, match="upstream_protocol_error"):
+        provider().probe("test", "reasoning")
