@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SYNC-01",
-    "scope": "学习数据跨窗口同步时保护新版任务、待处理冲突与离线改动",
+    "task_id": "SYNC-02",
+    "scope": "离线错题补传时保护题图、解析图与最新复习记录",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/learning-sync-dec29",
+    "target_branch": "integration/mistake-uploads-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "82157f1aadd756d3f1dc0a878cbdc052ec5b8686",
-    "current_action": "在原同步引擎中合并整页与游标，保留新版本、离线队列与冲突证据。同步和弹窗相关 28 项通过。两组 Chromium 会话通过 T19 双向同步、T20 两种选择与换账号隔离验证。",
-    "next_action": "继续执行项目核心验收。优先核验 T21 错题题图与解析图离线补传期间的编辑与删除，随后按全量回归结果处理可复现的失败，并核对 T22 换号和 T23 恢复。独审、真机与生产门禁保持独立。"
+    "code_base_ref": "ba116092690ac31969a795f5dd6f9ed7d9f6a455",
+    "current_action": "错题、附件补传、复习和备份等 76 项专项通过。Chromium 已验证专注计时、切号隔离、恢复及补传、私密房移出换码和离线发帖回放。",
+    "next_action": "继续核验 T48、T49 帖子编辑与删除冲突，优先检查重复保存和旧选择覆盖。收齐后端剩余用例结果，继续学习统计和休息循环。独审、真机与生产门禁单独跟踪。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6273,7 +6273,43 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "pr": 302
+      "pr": 302,
+      "delivery_head_sha": "ba116092690ac31969a795f5dd6f9ed7d9f6a455"
+    },
+    {
+      "id": "SYNC-02",
+      "scope": "离线错题补传时保护题图、解析图与最新复习记录",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/mistake-uploads-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "ba116092690ac31969a795f5dd6f9ed7d9f6a455",
+      "code_candidate_sha": "ba10404f7521261d3c3b6f2f9cd64c42f0bc4e2c",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "SYNC-01"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "draft_status": "draft_verified",
+      "base_branch": "integration/learning-sync-dec29",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "docs/acceptance-checklist.md",
+        "docs/specification-baseline/management/PROJECT-STATUS.md",
+        "web/src/stores/mistakes.js",
+        "web/src/sync/attachments.js",
+        "web/src/sync/engine.js",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/tests/attachments.test.js",
+        "web/tests/sync.test.js",
+        "docs/specification-baseline/evidence/20261229-mistake-uploads/",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "pr": 303
     }
   ],
   "required_workflows_by_pr": {

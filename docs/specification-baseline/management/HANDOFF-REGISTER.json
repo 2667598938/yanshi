@@ -2056,7 +2056,41 @@
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "继续执行项目核心验收。优先核验 T21 错题题图与解析图离线补传期间的编辑与删除，随后按全量回归结果处理可复现的失败，并核对 T22 换号和 T23 恢复。独审、真机与生产门禁保持独立。",
-      "pr": 302
+      "pr": 302,
+      "delivery_head_sha": "ba116092690ac31969a795f5dd6f9ed7d9f6a455"
+    },
+    {
+      "id": "H-SYNC-02",
+      "task_id": "SYNC-02",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "离线错题补传时保护题图、解析图与最新复习记录",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/mistake-uploads-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "ba116092690ac31969a795f5dd6f9ed7d9f6a455",
+      "code_candidate_sha": "ba10404f7521261d3c3b6f2f9cd64c42f0bc4e2c",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "docs/acceptance-checklist.md",
+        "docs/specification-baseline/management/PROJECT-STATUS.md",
+        "web/src/stores/mistakes.js",
+        "web/src/sync/attachments.js",
+        "web/src/sync/engine.js",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/tests/attachments.test.js",
+        "web/tests/sync.test.js",
+        "docs/specification-baseline/evidence/20261229-mistake-uploads/README.md",
+        "docs/specification-baseline/evidence/20261229-mistake-uploads/SHA256SUMS.txt",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "cb7b93866937f249929b1aa4fbc9056f9c886d0e1245834133c8c154365a7ebd",
+      "local_status": "错题、附件补传、复习和备份等 76 项专项通过。Chromium 已验证专注计时、切号隔离、恢复及补传、私密房移出换码和离线发帖回放。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "继续核验 T48、T49 帖子编辑与删除冲突，优先检查重复保存和旧选择覆盖。收齐后端剩余用例结果，继续学习统计和休息循环。独审、真机与生产门禁单独跟踪。",
+      "pr": 303
     }
   ],
   "required_fields": [
