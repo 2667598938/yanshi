@@ -203,6 +203,14 @@ def platform_probe_metrics(db, now):
     }
 
 
+def model_match_evidence(requested, served):
+    # Missing either side is not evidence of an identity match. Never guess
+    # aliases by normalizing punctuation or by consulting today's directory.
+    if not requested or not served:
+        return None
+    return _model_matches(requested, served)
+
+
 def platform_attempt_view(row, statement=None, requested_model=None):
     status = row.status
     error = row.error
@@ -223,11 +231,7 @@ def platform_attempt_view(row, statement=None, requested_model=None):
         "provider_request_id": row.provider_request_id,
         "requested_model": requested_model,
         "served_model": row.served_model,
-        "model_matches": (
-            _model_matches(requested_model, row.served_model)
-            if requested_model and row.served_model
-            else None
-        ),
+        "model_matches": model_match_evidence(requested_model, row.served_model),
         "latency_ms": row.latency_ms,
         "cost_minor": statement.amount_minor if statement else row.cost_minor,
         "estimated_cost_minor": row.estimated_cost_minor,

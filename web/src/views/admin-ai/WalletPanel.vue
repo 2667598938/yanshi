@@ -4,7 +4,7 @@ import { aiAdminApi } from '../../api/aiAdmin'
 import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
-import { errorMessage, labelFor, money, number, useRequest } from './state'
+import { errorMessage, labelFor, money, number, statementStatuses, useRequest } from './state'
 
 const scopes = { general: '通用', local_only: '仅本地' }
 const usageQuality = { exact: '已核验', unknown: '待核', not_dispatched: '未向供应商发送' }
@@ -231,6 +231,13 @@ async function submitGrant() {
       <dd>{{ receipt.user_id }}</dd>
       <dt>模型 ID</dt>
       <dd>{{ receipt.model_id }}</dd>
+      <dt>请求模型</dt>
+      <dd class="ai-break">{{ receipt.requested_model || '未记录' }}</dd>
+      <dt>返回模型</dt>
+      <dd class="ai-break">{{ receipt.served_model || '未提供' }}</dd>
+      <dt>模型标识</dt>
+      <dd v-if="receipt.model_matches === false" class="ai-error">标识不一致，请核对渠道映射</dd>
+      <dd v-else>{{ receipt.model_matches === true ? '匹配' : '待核' }}</dd>
       <dt>状态</dt>
       <dd>{{ labelFor(runStates, receipt.state) }}</dd>
       <dt>收据预占 / 扣减</dt>
@@ -248,6 +255,14 @@ async function submitGrant() {
       <dd class="ai-break">{{ receipt.provider_request_id ?? '未提供' }}</dd>
       <dt>账单明细 ID</dt>
       <dd>{{ receipt.supplier_statement_id ?? '待核' }}</dd>
+      <dt>账单状态</dt>
+      <dd>
+        {{
+          receipt.supplier_statement_status
+            ? labelFor(statementStatuses, receipt.supplier_statement_status)
+            : '待核'
+        }}
+      </dd>
       <dt>供应商估算</dt>
       <dd>
         {{
@@ -256,7 +271,7 @@ async function submitGrant() {
       </dd>
       <dt>供应商实付</dt>
       <dd>{{ money(receipt.supplier_cost_minor, receipt.supplier_currency, '待核') }}</dd>
-      <dt>核对结果</dt>
+      <dt>额度账本核对</dt>
       <dd>{{ receipt.consistent ? '一致' : '有差异' }}</dd>
     </dl>
     <p class="ai-note ai-footnote">

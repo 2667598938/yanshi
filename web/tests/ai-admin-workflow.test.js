@@ -889,9 +889,14 @@ describe('AI 管理合同', () => {
     await flushPromises()
     expect(wrapper.get('.ai-details').text()).toContain('200 / 13 / 0')
     expect(wrapper.get('.ai-details').text()).toContain('供应商实付待核')
+    expect(wrapper.get('.ai-details').text()).toContain('模型标识待核')
     Object.assign(receipt, {
       provider_request_id: 'supplier-ref-42',
       supplier_statement_id: 57,
+      supplier_statement_status: 'matched_no_estimate',
+      requested_model: 'deepseek-v4.1-flash',
+      served_model: 'deepseek-v4-1-flash-1017',
+      model_matches: false,
       supplier_currency: 'USD',
       supplier_cost_minor: 0,
     })
@@ -899,6 +904,12 @@ describe('AI 管理合同', () => {
     await flushPromises()
     expect(wrapper.get('.ai-details').text()).toContain('供应商实付USD 0')
     expect(wrapper.get('.ai-details').text()).toContain('账单明细 ID57')
+    const details = wrapper.get('.ai-details').text()
+    expect(details).toContain('请求模型deepseek-v4.1-flash')
+    expect(details).toContain('返回模型deepseek-v4-1-flash-1017')
+    expect(details).toContain('标识不一致，请核对渠道映射')
+    expect(details).toContain('已匹配 · 无估算')
+    expect(details).toContain('额度账本核对')
     expect(wrapper.get('.ai-details').text()).toContain('供应商请求 IDsupplier-ref-42')
   })
 

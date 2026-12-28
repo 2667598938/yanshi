@@ -260,8 +260,12 @@ def reconcile_run(db, run_id):
     expected_outstanding = run.quoted_max if run.state == "reserved" else 0
     rates = run.policy.get("supplier_rates")
     estimate = ai_usage.wallet_supplier_estimate(run)
+    requested = run.policy.get("provider_model_id")
     return {
         **receipt(run),
+        "requested_model": requested,
+        "model_matches": ai_usage.model_match_evidence(requested, run.served_model),
+        "supplier_statement_status": statement.status if statement else None,
         "estimated_supplier_cost_minor": estimate,
         "estimated_supplier_currency": rates["currency"] if estimate is not None else None,
         "user_id": run.user_id,
@@ -487,7 +491,9 @@ def begin_run(db, user, body, request_key, quote_id=None):
     # request; changing a compatibility profile or rotating a key invalidates
     # any not-yet-dispatched run without exposing the captured credential.
     policy.update(
-        provider_model_revision=model.revision, provider_connection_revision=connection.revision
+        provider_model_id=model.provider_model_id,
+        provider_model_revision=model.revision,
+        provider_connection_revision=connection.revision,
     )
     # Only a model explicitly declared and probed by an administrator may emit
     # provisional upstream text. Free mode keeps its full cost/token hold on
@@ -666,6 +672,7 @@ def switch_before_send(db, settings, user_id, run_id):
         **run.policy,
         "model_name": model.name,
         "route_reason": "connect_failed",
+        "provider_model_id": model.provider_model_id,
         "provider_model_revision": model.revision,
         "provider_connection_revision": target.revision,
         "supplier_rates": model.supplier_rates,

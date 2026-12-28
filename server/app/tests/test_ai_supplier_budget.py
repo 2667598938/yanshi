@@ -170,6 +170,7 @@ def test_fallback_transfers_only_one_supplier_hold(wallet, upstream, monkeypatch
     fail_first_dns(monkeypatch)
     receipt = events(send(wallet, "fallback", model_id="auto"))[-1]["receipt"]
     assert receipt["model_id"] == backup and receipt["fallback_used"]
+    assert report(wallet, receipt["run_id"])["requested_model"] == "backup-model"
     assert usage(wallet, "providers", source)["held_minor"] == 0
     assert usage(wallet, "providers", target)["held_minor"] == 4
     assert usage(wallet)["requests"] == 1 and len(upstream[0]) == 1
@@ -345,3 +346,52 @@ def test_readiness_distinguishes_draft_and_zero_prices_and_hides_retired_models(
             connection.deleted_at = utcnow() if state == "deleted" else None
         assert configuration()["published_text_models"] == 0
     assert not upstream[0]
+
+
+@pytest.mark.parametrize("reference", [None, "test-vendor-reference"])
+def test_unconfirmed_model_and_statement_do_not_authorize_each_other(wallet, upstream, reference):
+    channel = budgets(wallet, daily=4)
+    requested = "deepseek-v4.1-flash"
+    returned = "deepseek-v4-1-flash-1017"
+    with wallet[6].begin() as db:
+        db.get(AIPlatformModel, wallet[5]).provider_model_id = requested
+    upstream[2].update(reply_model=returned, request_id=reference or "")
+    before = balance(wallet)
+    receipt = events(send(wallet, "identity"))[-1]["receipt"]
+    assert receipt["reason"] == "provider_model_mismatch" and receipt["debited_units"] == 0
+    assert "requested_model" not in receipt and "supplier_statement_status" not in receipt
+    run = receipt["run_id"]
+    view = report(wallet, run)
+    assert view["requested_model"] == requested and view["served_model"] == returned
+    assert view["provider_request_id"] == reference
+    assert view["model_matches"] is False and view["provider_usage_quality"] == "unknown"
+    assert view["supplier_statement_status"] is None and view["supplier_cost_minor"] is None
+    assert usage(wallet)["held_minor"] == 4
+    assert send(wallet, "blocked").status_code == 429
+    # A later catalog revision must not rewrite an earlier request.
+    with wallet[6].begin() as db:
+        db.get(AIPlatformModel, wallet[5]).provider_model_id = returned
+    entry = data(statement(wallet, channel, reference or "unrelated", amount=0))
+    view = report(wallet, run)
+    assert view["requested_model"] == requested and view["model_matches"] is False
+    if reference:
+        assert entry["status"] == view["supplier_statement_status"] == "matched_no_estimate"
+        assert view["supplier_cost_minor"] == 0 and usage(wallet)["held_minor"] == 0
+    else:
+        assert entry["status"] == "unmatched" and view["supplier_cost_minor"] is None
+        assert usage(wallet)["held_minor"] == 4
+    assert balance(wallet) == before
+    assert events(send(wallet, "identity"))[-1]["receipt"] == receipt
+    assert len(upstream[0]) == 1
+
+
+def test_legacy_model_snapshot_is_unknown_not_backfilled(wallet, upstream):
+    budgets(wallet)
+    upstream[2].update(reply_model="fixture-chat-20260101")
+    run = events(send(wallet, "old-request"))[-1]["receipt"]["run_id"]
+    assert report(wallet, run)["model_matches"] is True
+    with wallet[6].begin() as db:
+        record = db.get(AIWalletRun, run)
+        record.policy = {k: v for k, v in record.policy.items() if k != "provider_model_id"}
+    old = report(wallet, run)
+    assert old["requested_model"] is None and old["model_matches"] is None
