@@ -1,4 +1,5 @@
 <script setup>
+import { inboxLabel, localTime as toLocal, publicationResult } from '../utils/publication'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Megaphone, Plus, RefreshCw, X } from 'lucide-vue-next'
@@ -45,6 +46,9 @@ const empty = () => ({
   placements: ['top', 'home', 'message'],
   link: '/messages',
   button_label: '查看详情',
+  send_inbox: true,
+  version: null,
+  inbox_locked: false,
   starts_at: '',
   ends_at: '',
   pinned: false,
@@ -53,15 +57,6 @@ const empty = () => ({
 const form = reactive(empty())
 const published = computed(() => rows.value.filter((x) => x.status === 'published'))
 
-function toLocal(value) {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours(),
-  )}:${pad(d.getMinutes())}`
-}
 function iso(value) {
   return value ? new Date(value).toISOString() : null
 }
@@ -73,6 +68,8 @@ function startCreate() {
 function startEdit(row) {
   Object.assign(form, empty())
   Object.assign(form, {
+    version: row.version,
+    send_inbox: row.send_inbox !== false,
     title: row.title,
     content: row.content,
     content_format: row.content_format || 'plain',
@@ -91,6 +88,11 @@ function startEdit(row) {
   editing.value = row.id
   showForm.value = true
 }
+function duplicate(row) {
+  startEdit(row)
+  editing.value = null
+  Object.assign(form, { version: null, starts_at: '', ends_at: '', send_inbox: false })
+}
 function body() {
   return {
     title: form.title.trim(),
@@ -107,6 +109,8 @@ function body() {
     placements: form.placements,
     link: form.link.trim(),
     button_label: form.button_label.trim(),
+    send_inbox: form.send_inbox,
+    ...(form.version ? { expected_version: form.version } : {}),
     starts_at: iso(form.starts_at),
     ends_at: iso(form.ends_at),
     pinned: form.pinned,
@@ -140,7 +144,7 @@ async function save() {
 async function publish(row) {
   try {
     const data = await adminNoticeApi.publish(row.id)
-    toast(`已发布，写入站内消息 ${data.notified_users} 人`)
+    toast(publicationResult(data))
     await load()
   } catch (e) {
     toast(e.message)
@@ -182,7 +186,7 @@ onMounted(load)
         <div>
           <h2>公告与消息发布</h2>
           <p>
-            发布后按全体、会员、新用户或指定用户写入站内消息；送达与阅读数据来自真实消息记录，不做虚拟统计。
+            可按全体、会员、新用户或指定用户选择是否发送站内信；送达与阅读数据来自真实消息记录，不做虚拟统计。
           </p>
         </div>
         <button class="primary" @click="startCreate"><Plus :size="16" /> 新建公告</button>
@@ -201,6 +205,9 @@ onMounted(load)
           </div>
           <p class="content">{{ row.content_text || row.content }}</p>
           <div class="meta">
+            <span>{{ inboxLabel(row) }}</span>
+            <span v-if="row.starts_at">{{ toLocal(row.starts_at).replace('T', ' ') }} 起</span>
+            <span v-if="row.ends_at">至 {{ toLocal(row.ends_at).replace('T', ' ') }}</span>
             <span>{{ row.kind }}</span>
             <span>{{ row.audience }}</span>
             <span v-if="row.audience_value?.length"
@@ -214,7 +221,8 @@ onMounted(load)
             <button v-if="row.status !== 'published'" class="ghost" @click="startEdit(row)">
               编辑
             </button>
-            <button v-if="row.status !== 'published'" class="primary" @click="publish(row)">
+            <button class="ghost" @click="duplicate(row)">复制为草稿</button>
+            <button v-if="row.status === 'draft'" class="primary" @click="publish(row)">
               发布
             </button>
             <button v-if="row.status === 'published'" class="ghost" @click="revoke(row)">
@@ -293,6 +301,11 @@ onMounted(load)
                 form.audience === 'segment' ? '逗号分隔，如 support_users' : '逗号分隔'
               "
           /></label>
+          <label class="wide checks">
+            <input v-model="form.send_inbox" type="checkbox" :disabled="form.inbox_locked" />
+            {{ form.inbox_locked ? '已发布过站内信，不重复投递' : '生效时同步发送站内信' }}
+          </label>
+          <small class="wide">按设备本地时间填写，留空表示不限制。到点后由后台周期任务投递。</small>
           <label>开始时间<input v-model="form.starts_at" type="datetime-local" /></label>
           <label>结束时间<input v-model="form.ends_at" type="datetime-local" /></label>
           <label>跳转链接<input v-model="form.link" placeholder="/messages" /></label>
@@ -313,7 +326,7 @@ onMounted(load)
         </div>
       </div>
       <p class="fine">
-        发布后的公告会同步进入消息中心；撤回只停止后续展示，不删除已送达的历史消息。
+        勾选站内信后，公告生效时投递到消息中心；撤回只停止后续展示，不删除已送达的历史消息。
       </p>
     </div>
   </div>
@@ -525,6 +538,70 @@ onMounted(load)
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .head{gap:8px;flex-wrap:wrap;}.ub-studio .content{line-height:1.75;overflow-wrap:anywhere;}.ub-studio .meta{flex-wrap:wrap;gap:8px;}.ub-studio .stat-grid{gap:8px;font-variant-numeric:tabular-nums;}.ub-studio .form{min-width:0;}.ub-studio .checks{gap:8px;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .head {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .content {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.ub-studio .meta {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-studio .stat-grid {
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio .form {
+  min-width: 0;
+}
+.ub-studio .checks {
+  gap: 8px;
+}
 </style>

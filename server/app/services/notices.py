@@ -6,7 +6,9 @@ from sqlalchemy import func, select
 
 from ..errors import ApiError
 from ..models import Message, Notice, User
+from ..serializers import iso
 from ..time import utcnow
+from . import scheduled_inbox
 from . import segments as segment_service
 from .richtext import html_to_text, normalize_content, sanitize_html
 
@@ -48,14 +50,13 @@ def payload(row, *, admin=False):
         "kind": row.kind,
         "priority": row.priority,
         "audience": row.audience,
-        "audience_value": list(row.audience_value or []),
         "placements": list(row.placements or []),
         "image_key": row.image_key,
         "link": row.link,
         "button_label": row.button_label,
         "status": row.status,
-        "starts_at": row.starts_at.isoformat() if row.starts_at else None,
-        "ends_at": row.ends_at.isoformat() if row.ends_at else None,
+        "starts_at": iso(row.starts_at),
+        "ends_at": iso(row.ends_at),
         "pinned": bool(row.pinned),
         "force": bool(row.force),
         "version": row.version,
@@ -64,6 +65,9 @@ def payload(row, *, admin=False):
     }
     if admin:
         data["created_by"] = row.created_by
+        data["audience_value"] = list(row.audience_value or [])
+        data["inbox_state"] = row.inbox_state
+        data["send_inbox"] = row.inbox_state != "off"
     return data
 
 
@@ -165,11 +169,12 @@ def _target_users(db, row):
         if not ids:
             return []
         query = query.where(User.id.in_(ids))
-    return db.scalars(query.order_by(User.id).limit(10000)).all()
+    return db.scalars(query.order_by(User.id)).all()
 
 
 def create(db, body, actor_id):
     values = body.model_dump()
+    scheduled_inbox.configure(values)
     values["content"] = normalize_content(values["content"], values["content_format"])
     if not values["content"]:
         raise ApiError(400, 40001, "公告正文不能为空")
@@ -198,6 +203,7 @@ def create(db, body, actor_id):
 
 def patch(db, row, body):
     values = body.model_dump(exclude_none=True, exclude={"status"})
+    scheduled_inbox.configure(values, row, body)
     content_format = values.get("content_format", row.content_format or "plain")
     if "content" in values or "content_format" in values:
         content = normalize_content(values.get("content", row.content), content_format)
@@ -212,10 +218,13 @@ def patch(db, row, body):
         raise ApiError(400, 40002, "指定用户公告必须选择用户")
     if target_audience == "segment" and not target_ids:
         raise ApiError(400, 40002, "分群公告必须选择至少一个分群")
-    if "starts_at" in values:
-        values["starts_at"] = _naive(values["starts_at"])
-    if "ends_at" in values:
-        values["ends_at"] = _naive(values["ends_at"])
+    if row.status == "revoked":
+        row.status = "draft"
+        row.inbox_state = (
+            "pending"
+            if body.send_inbox is not False and (row.inbox_state != "off" or body.send_inbox)
+            else "off"
+        )
     for key, value in values.items():
         setattr(row, key, value)
     row.version += 1
@@ -226,6 +235,8 @@ def patch(db, row, body):
 
 
 def publish(db, row):
+    if row.status == "published":
+        return payload(row, admin=True), 0
     if row.status == "revoked":
         raise ApiError(409, 40901, "已撤回公告不能直接发布")
     if row.ends_at and _naive(row.ends_at) <= utcnow():
@@ -234,31 +245,7 @@ def publish(db, row):
     row.published_at = utcnow()
     row.version += 1
     row.updated_at = utcnow()
-    sent = 0
-    if not row.starts_at or _naive(row.starts_at) <= utcnow():
-        dedupe = f"notice:{row.id}:{row.version}"
-        for user in _target_users(db, row):
-            exists = db.scalar(
-                select(Message.id).where(Message.user_id == user.id, Message.dedupe_key == dedupe)
-            )
-            if exists:
-                continue
-            db.add(
-                Message(
-                    user_id=user.id,
-                    notice_id=row.id,
-                    kind="notice",
-                    title=row.title[:80],
-                    content=(
-                        html_to_text(row.content)
-                        if (row.content_format or "plain") == "html"
-                        else row.content
-                    )[:500],
-                    link=row.link or "/messages",
-                    dedupe_key=dedupe,
-                )
-            )
-            sent += 1
+    sent = scheduled_inbox.dispatch(db, row, utcnow())
     db.commit()
     db.refresh(row)
     return payload(row, admin=True), sent

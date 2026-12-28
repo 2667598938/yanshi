@@ -1,4 +1,5 @@
 <script setup>
+import { inboxLabel, localTime as toLocal, publicationResult } from '../utils/publication'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Gift, Plus, RefreshCw, Ticket, X } from 'lucide-vue-next'
@@ -60,6 +61,9 @@ const emptyForm = () => ({
   title: '',
   subtitle: '',
   description: '',
+  send_inbox: true,
+  version: null,
+  inbox_locked: false,
   starts_at: '',
   ends_at: '',
   audience: 'all',
@@ -83,7 +87,9 @@ const emptyForm = () => ({
   placements: ['activity'],
   cta_label: '立即参与',
   cta_url: '/activities',
-  config_json: '{}',
+  extra: {},
+  vip_required: false,
+  new_user_days: 7,
 })
 const form = reactive(emptyForm())
 
@@ -97,16 +103,6 @@ function fmt(cents) {
   return `¥${(Number(cents || 0) / 100).toFixed(2)}`
 }
 
-function toLocal(value) {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours(),
-  )}:${pad(d.getMinutes())}`
-}
-
 function iso(value) {
   return value ? new Date(value).toISOString() : null
 }
@@ -114,10 +110,13 @@ function iso(value) {
 function setForm(item) {
   Object.assign(form, emptyForm())
   editingId.value = item.id
+  form.version = item.version
+  form.inbox_locked = ['sent', 'legacy'].includes(item.inbox_state)
+  form.send_inbox = item.send_inbox !== false
   form.code = item.code
   form.activity_type = item.activity_type
   form.title = item.title
-  form.subtitle = item.subtitle
+  form.subtitle = item.subtitle || ''
   form.description = item.description
   form.starts_at = toLocal(item.starts_at)
   form.ends_at = toLocal(item.ends_at)
@@ -142,10 +141,24 @@ function setForm(item) {
   form.placements = item.placements?.length ? item.placements : ['activity']
   form.cta_label = item.cta_label
   form.cta_url = item.cta_url
-  form.config_json = JSON.stringify(item.config || {}, null, 2)
+  form.extra = item.config || {}
+  form.vip_required = item.config?.condition?.vip_required === true
+  form.new_user_days = item.config?.new_user_days ?? 7
   showForm.value = true
 }
 
+function duplicate(item) {
+  setForm(item)
+  editingId.value = null
+  Object.assign(form, {
+    code: '',
+    version: null,
+    inbox_locked: false,
+    starts_at: '',
+    ends_at: '',
+    send_inbox: false,
+  })
+}
 function newCampaign() {
   Object.assign(form, emptyForm())
   editingId.value = null
@@ -153,12 +166,17 @@ function newCampaign() {
 }
 
 function buildBody() {
-  let config
-  try {
-    config = JSON.parse(form.config_json || '{}')
-  } catch {
-    throw new Error('活动条件 JSON 格式不正确')
+  const config = {
+    ...form.extra,
+    condition: { ...form.extra.condition, vip_required: form.vip_required },
+    new_user_days: form.new_user_days,
   }
+  if (
+    !Number.isInteger(config.new_user_days) ||
+    config.new_user_days < 0 ||
+    config.new_user_days > 36500
+  )
+    throw new Error('请填写 0 至 36500 之间的整数天数')
   const reward_value = {}
   if (form.reward_type === 'membership_days' || form.reward_type === 'vip_trial') {
     reward_value.days = Number(form.reward_days || (form.reward_type === 'vip_trial' ? 1 : 0))
@@ -187,6 +205,8 @@ function buildBody() {
     title: form.title.trim(),
     subtitle: form.subtitle.trim(),
     description: form.description,
+    send_inbox: form.send_inbox,
+    ...(form.version ? { expected_version: form.version } : {}),
     starts_at: iso(form.starts_at),
     ends_at: iso(form.ends_at),
     audience: form.audience,
@@ -237,6 +257,7 @@ async function save() {
     const body = buildBody()
     if (editingId.value) {
       delete body.code
+      delete body.activity_type
       await adminMarketingApi.patchCampaign(editingId.value, body)
     } else {
       await adminMarketingApi.createCampaign(body)
@@ -254,7 +275,7 @@ async function save() {
 async function setStatus(item, status) {
   try {
     const result = await adminMarketingApi.setStatus(item.id, status)
-    toast(status === 'published' ? `已发布，站内通知 ${result.notified_users} 人` : '状态已更新')
+    toast(status === 'published' ? publicationResult(result) : '状态已更新')
     await load()
   } catch (e) {
     toast(e.message)
@@ -319,6 +340,9 @@ onMounted(load)
             <span :class="['chip', item.status]">{{ item.status }}</span>
           </div>
           <div class="meta">
+            <span>{{ inboxLabel(item) }}</span>
+            <span v-if="item.starts_at">{{ toLocal(item.starts_at).replace('T', ' ') }} 起</span>
+            <span v-if="item.ends_at">至 {{ toLocal(item.ends_at).replace('T', ' ') }}</span>
             <span>{{ item.code }}</span>
             <span>{{ item.activity_type }}</span>
             <span
@@ -330,6 +354,7 @@ onMounted(load)
           </div>
           <div class="actions">
             <button class="ghost" @click="setForm(item)">编辑</button>
+            <button class="ghost" @click="duplicate(item)">复制为草稿</button>
             <button
               v-if="item.status === 'draft'"
               class="primary"
@@ -462,7 +487,7 @@ onMounted(load)
               placeholder="token_gift_2026"
           /></label>
           <label
-            >活动类型<select v-model="form.activity_type">
+            >活动类型<select v-model="form.activity_type" :disabled="!!editingId">
               <option v-for="t in types" :key="t[0]" :value="t[0]">{{ t[1] }}</option>
             </select></label
           >
@@ -473,6 +498,11 @@ onMounted(load)
             >副标题<input v-model="form.subtitle" placeholder="登录即可领取"
           /></label>
           <label class="wide">介绍<textarea v-model="form.description" rows="3" /></label>
+          <label class="wide checks">
+            <input v-model="form.send_inbox" type="checkbox" :disabled="form.inbox_locked" />
+            {{ form.inbox_locked ? '已发布过站内信，不重复投递' : '生效时同步发送站内信' }}
+          </label>
+          <small class="wide">按设备本地时间填写，留空表示不限制。到点后由后台周期任务投递。</small>
           <label>开始时间<input v-model="form.starts_at" type="datetime-local" /></label>
           <label>结束时间<input v-model="form.ends_at" type="datetime-local" /></label>
           <label
@@ -567,13 +597,17 @@ onMounted(load)
               >
             </div>
           </label>
-          <label class="wide"
-            >活动条件 JSON<textarea
-              v-model="form.config_json"
-              rows="4"
-              placeholder='{"condition":{"vip_required":false},"new_user_days":7}'
-            />
-          </label>
+          <label class="checks"
+            ><input v-model="form.vip_required" type="checkbox" />
+            仅限有效会员参与和接收站内信</label
+          >
+          <label v-if="form.audience === 'new_user'"
+            >注册不超过（天）<input
+              v-model.number="form.new_user_days"
+              type="number"
+              min="0"
+              max="36500"
+          /></label>
           <label class="checks"
             ><input v-model="form.auto_approve" type="checkbox" /> 自动发放（人工奖励除外）</label
           >
@@ -827,6 +861,73 @@ onMounted(load)
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .campaign{border-radius:15px;}.ub-studio .campaign-head{flex-wrap:wrap;gap:8px;}.ub-studio .meta{flex-wrap:wrap;}.ub-studio .stat-grid{gap:8px;}.ub-studio .stats{font-variant-numeric:tabular-nums;}.ub-studio .drawer{max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;}.ub-studio .drawer-actions{gap:8px;flex-wrap:wrap;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .campaign {
+  border-radius: 15px;
+}
+.ub-studio .campaign-head {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-studio .meta {
+  flex-wrap: wrap;
+}
+.ub-studio .stat-grid {
+  gap: 8px;
+}
+.ub-studio .stats {
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio .drawer {
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ub-studio .drawer-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
 </style>

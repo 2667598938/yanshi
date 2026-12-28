@@ -14,6 +14,7 @@ from ..schemas.marketing import (
     EventInput,
 )
 from ..services import coupon, marketing
+from ..services.scheduled_inbox import locked
 
 router = APIRouter(prefix="/api/v1", tags=["marketing"])
 
@@ -92,6 +93,7 @@ def admin_create_campaign(
 ):
     row = marketing.create_campaign(db, body, admin.id)
     audit(db, request, "admin.marketing.create", admin.id, detail=row["code"])
+    db.commit()
     return ok(row)
 
 
@@ -103,16 +105,12 @@ def admin_patch_campaign(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.get(MarketingCampaign, campaign_id)
+    row = locked(db, MarketingCampaign, campaign_id)
     if not row:
         raise ApiError(404, 40401, "活动不存在")
-    sent = 0
-    if body.status:
-        marketing.set_status(db, row, body.status)
-        if body.status == "published":
-            sent = marketing.notify_campaign(db, row)
-    data = marketing.patch_campaign(db, row, body, admin.id)
+    data, sent = marketing.patch_campaign(db, row, body, admin.id)
     audit(db, request, "admin.marketing.update", admin.id, detail=str(campaign_id))
+    db.commit()
     return ok({**data, "notified_users": sent})
 
 
@@ -126,11 +124,10 @@ def admin_campaign_status(
 ):
     if not body.status:
         raise ApiError(400, 40001, "缺少目标状态")
-    row = db.get(MarketingCampaign, campaign_id)
+    row = locked(db, MarketingCampaign, campaign_id)
     if not row:
         raise ApiError(404, 40401, "活动不存在")
-    data = marketing.set_status(db, row, body.status)
-    sent = marketing.notify_campaign(db, row) if body.status == "published" else 0
+    data, sent = marketing.set_status(db, row, body.status)
     audit(
         db,
         request,
@@ -138,6 +135,7 @@ def admin_campaign_status(
         admin.id,
         detail=f"{campaign_id}:{body.status}:notified={sent}",
     )
+    db.commit()
     return ok({**data, "notified_users": sent})
 
 

@@ -229,9 +229,11 @@ def run_maintenance(session_factory, settings, secret=None):
     enqueue_expiry_notifications(session_factory, settings)
     deliver_email_jobs(session_factory, settings)
     from .commerce_checks import daily
+    from .scheduled_inbox import deliver_due
     from .support_schedule import notify_due
 
     notify_due(session_factory, settings)
+    deliver_due(session_factory)
 
     daily(session_factory, settings)
     if secret:

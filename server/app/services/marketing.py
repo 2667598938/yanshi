@@ -15,13 +15,14 @@ from ..models import (
     MarketingClaim,
     MarketingCoupon,
     MarketingEvent,
-    Message,
     User,
     UserFeatureGrant,
 )
 from ..models.ai import AIWalletBucket, AIWalletEvent
+from ..serializers import iso
 from ..time import utcnow
 from . import coupon as coupon_service
+from . import scheduled_inbox
 from . import segments as segment_service
 
 STATUSES = {"draft", "published", "paused", "ended", "archived"}
@@ -87,13 +88,11 @@ def campaign_payload(row, *, admin=False):
         "banner_key": row.banner_key,
         "icon": row.icon,
         "status": row.status,
-        "starts_at": row.starts_at.isoformat() if row.starts_at else None,
-        "ends_at": row.ends_at.isoformat() if row.ends_at else None,
+        "starts_at": iso(row.starts_at),
+        "ends_at": iso(row.ends_at),
         "audience": row.audience,
-        "audience_value": list(row.audience_value or []),
         "total_quota": row.total_quota,
         "per_user_limit": row.per_user_limit,
-        "budget_cents": row.budget_cents,
         "unit_cost_cents": row.unit_cost_cents,
         "reward_type": row.reward_type,
         "reward_value": dict(row.reward_value or {}),
@@ -104,13 +103,17 @@ def campaign_payload(row, *, admin=False):
         "placements": list(row.placements or []),
         "cta_label": row.cta_label,
         "cta_url": row.cta_url,
-        "config": dict(row.config or {}),
         "version": row.version,
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
     if admin:
         data["created_by"] = row.created_by
+        data["audience_value"] = list(row.audience_value or [])
+        data["budget_cents"] = row.budget_cents
+        data["config"] = dict(row.config or {})
+        data["inbox_state"] = row.inbox_state
+        data["send_inbox"] = row.inbox_state != "off"
     return data
 
 
@@ -197,7 +200,9 @@ def _audience_users(db, row):
         if not ids:
             return []
         query = query.where(User.id.in_(ids))
-    return db.scalars(query.order_by(User.id).limit(10000)).all()
+    if ((row.config or {}).get("condition") or {}).get("vip_required"):
+        query = query.where(or_(User.vip_permanent.is_(True), User.vip_until > utcnow()))
+    return db.scalars(query.order_by(User.id)).all()
 
 
 def _eligible(db, row, user):
@@ -586,8 +591,22 @@ def admin_list_campaigns(db):
     return [campaign_payload(row, admin=True) for row in rows]
 
 
+def _validate_conditions(config):
+    days = config.get("new_user_days", 7)
+    condition = config.get("condition", {})
+    if (
+        type(days) is not int
+        or not 0 <= days <= 36500
+        or not isinstance(condition, dict)
+        or not isinstance(condition.get("vip_required", False), bool)
+    ):
+        raise ApiError(400, 40001, "新用户天数或会员条件无效")
+
+
 def create_campaign(db, body, actor_id):
     values = body.model_dump()
+    scheduled_inbox.configure(values)
+    _validate_conditions(values["config"])
     if values["activity_type"] not in ACTIVITY_TYPES:
         raise ApiError(400, 40001, "活动类型无效")
     if values["audience"] not in AUDIENCES:
@@ -621,9 +640,8 @@ def create_campaign(db, body, actor_id):
 
 def patch_campaign(db, row, body, actor_id):
     values = body.model_dump(exclude_none=True, exclude={"status"})
-    for key in ("starts_at", "ends_at"):
-        if key in values:
-            values[key] = _naive(values[key])
+    scheduled_inbox.configure(values, row, body)
+    _validate_conditions(values.get("config", row.config or {}))
     if "audience" in values and values["audience"] not in AUDIENCES:
         raise ApiError(400, 40001, "参与人群无效")
     target_audience = values.get("audience", row.audience)
@@ -637,14 +655,20 @@ def patch_campaign(db, row, body, actor_id):
     _validate_reward(target_reward_type, target_reward_value)
     for key, value in values.items():
         setattr(row, key, value)
+    if body.status and body.status != row.status:
+        return set_status(db, row, body.status)
     row.version += 1
     row.updated_at = utcnow()
     db.commit()
     db.refresh(row)
-    return campaign_payload(row, admin=True)
+    return campaign_payload(row, admin=True), 0
 
 
 def set_status(db, row, status):
+    if status == "published" and row.status == "published":
+        return campaign_payload(row, admin=True), 0
+    if status == "published" and row.status not in {"draft", "paused"}:
+        raise ApiError(409, 40901, "已结束或归档活动不能再次发布")
     if status not in STATUSES:
         raise ApiError(400, 40001, "活动状态无效")
     if status == "published":
@@ -673,35 +697,10 @@ def set_status(db, row, status):
         row.status = "draft"
     row.version += 1
     row.updated_at = utcnow()
+    sent = scheduled_inbox.dispatch(db, row, utcnow())
     db.commit()
     db.refresh(row)
-    return campaign_payload(row, admin=True)
-
-
-def notify_campaign(db, row):
-    if row.status != "published" or not _active_window(row):
-        return 0
-    users = _audience_users(db, row)
-    sent = 0
-    for user in users:
-        dedupe = f"campaign:{row.id}:{row.version}"
-        if db.scalar(
-            select(Message.id).where(Message.user_id == user.id, Message.dedupe_key == dedupe)
-        ):
-            continue
-        db.add(
-            Message(
-                user_id=user.id,
-                kind="campaign",
-                title=row.title[:80],
-                content=(row.subtitle or row.description or "新的运营活动已上线")[:500],
-                link="/activities",
-                dedupe_key=dedupe,
-            )
-        )
-        sent += 1
-    db.commit()
-    return sent
+    return campaign_payload(row, admin=True), sent
 
 
 def admin_list_claims(db, status=""):

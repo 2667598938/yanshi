@@ -23,6 +23,7 @@ ContentFormat = Literal["plain", "markdown", "html"]
 
 
 class NoticeInput(Strict):
+    send_inbox: bool = Field(default=True, strict=True)
     title: str = Field(min_length=1, max_length=100)
     content: str = Field(min_length=1, max_length=20000)
     content_format: ContentFormat = "plain"
@@ -41,6 +42,8 @@ class NoticeInput(Strict):
 
 
 class NoticePatch(Strict):
+    send_inbox: bool | None = Field(default=None, strict=True)
+    expected_version: int | None = Field(default=None, ge=1)
     title: str | None = Field(default=None, min_length=1, max_length=100)
     content: str | None = Field(default=None, min_length=1, max_length=20000)
     content_format: ContentFormat | None = None
