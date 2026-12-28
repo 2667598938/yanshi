@@ -183,3 +183,44 @@ it('网络迟滞时按授权剩余时间清除其他成员的额外字段和排�
   expect(peer.find('.seat-min').exists()).toBe(false)
   expect(wrapper.get('.seat-card.me .seat-min').text()).toBe('5m')
 })
+
+it('切后台立即清除额外字段，回到前台在途旧响应不能恢复授权', async () => {
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  const old = snapshot(null, {
+    members: [
+      {
+        user_id: 3,
+        nickname: '研友',
+        online: true,
+        presence: { status: 'focusing', task_title: '旧任务标题' },
+      },
+    ],
+    sharing_ttl_ms: 15000,
+  })
+  let releaseOld, releaseFresh
+  roomApi.get
+    .mockResolvedValueOnce(old)
+    .mockImplementationOnce(() => new Promise((resolve) => (releaseOld = resolve)))
+    .mockImplementationOnce(() => new Promise((resolve) => (releaseFresh = resolve)))
+  wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  await flushPromises()
+  expect(wrapper.text()).toContain('旧任务标题')
+  await vi.advanceTimersByTimeAsync(5000)
+  visibility.mockReturnValue('hidden')
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('旧任务标题')
+  visibility.mockReturnValue('visible')
+  document.dispatchEvent(new Event('visibilitychange'))
+  releaseOld(old)
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('旧任务标题')
+  releaseFresh(
+    snapshot(null, {
+      members: [{ user_id: 3, nickname: '研友', presence: { status: 'private' } }],
+    }),
+  )
+  await flushPromises()
+  expect(wrapper.text()).toContain('隐私中')
+  expect(wrapper.text()).not.toContain('旧任务标题')
+})

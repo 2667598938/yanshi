@@ -257,6 +257,7 @@ async function applyMessages(list, sourceRoomId) {
 }
 
 let sharingTimer = null
+let visibilityVersion = 0
 function discardSharedDetails() {
   clearTimeout(sharingTimer)
   ranking.value = { today: [], week: [], all: [] }
@@ -294,9 +295,12 @@ function clearMembership(destination) {
 async function pullRoom() {
   const destination = roomId.value
   const version = membershipVersion
+  const visibility = visibilityVersion
   const requestedAt = Date.now()
   const data = await roomApi.get(destination)
   if (!alive || roomId.value !== destination || membershipVersion !== version) return
+  // Returning to the foreground queues a fresh read. Ignore pre-hide responses.
+  if (visibility !== visibilityVersion) return
   if (data.joined === false) {
     clearMembership(data.room.id)
     room.value = data.room
@@ -312,7 +316,9 @@ async function pullRoom() {
   members.value = data.members || []
   ranking.value = data.ranking || { today: [], week: [], all: [] }
   clearTimeout(sharingTimer)
-  if (Number.isFinite(data.sharing_ttl_ms)) {
+  if (document.visibilityState === 'hidden') {
+    discardSharedDetails()
+  } else if (Number.isFinite(data.sharing_ttl_ms)) {
     // Deduct the whole round trip so a delayed response cannot extend consent.
     const remaining = data.sharing_ttl_ms - Math.max(0, Date.now() - requestedAt)
     if (remaining <= 0) discardSharedDetails()
@@ -724,19 +730,19 @@ async function retryLoad() {
 
 onMounted(async () => {
   loading.value = true
+  document.addEventListener('visibilitychange', onVisibility)
   await fetchRoom()
   if (!alive) return
   loading.value = false
   pollTimer = setInterval(fetchRoom, 5000)
-  document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('beforeunload', onLeave)
 })
 
 function onVisibility() {
-  if (!joined.value) return
-  beat(document.visibilityState === 'visible' ? undefined : 'offline')
-  // 回到前台立刻补一次，避免手机上放很久后看到过期状态
-  if (document.visibilityState === 'visible' && alive) fetchRoom()
+  visibilityVersion++
+  if (joined.value) beat()
+  if (document.visibilityState === 'hidden') discardSharedDetails()
+  else if (alive) fetchRoom()
 }
 function onLeave() {
   /* App级pagehide按设备上报 */
