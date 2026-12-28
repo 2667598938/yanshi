@@ -243,3 +243,48 @@ def test_personal_scoring_basis_size_per_version(client):
     assert client.get(SCORES, headers=me).json()["data"] == []
     body["items"][-1]["basis"] = "据" * 160
     assert client.post(SCORES, headers=me, json=body).json()["data"]["items"] == body["items"]
+
+
+def test_competing_choice_keys_and_late_receipt(client):
+    """同一人两次登录，同时确认不同的答案键。重放原命令只能取得原版。"""
+    from app.tests.test_sync import headers
+
+    first, second = headers(client), headers(client)
+    assert first != second
+    assert client.post(API, headers=first, json=START).is_success
+    answer = TEXT.replace("解答甲", "B")
+    sealed = client.post(PATH, headers=first, json=CMD | {"action": "submit", "answer": answer})
+    row = sealed.json()["data"]
+
+    def submit(actor, data):
+        return client.post(SCORES, headers=actor, json=data)
+
+    requests = []
+    for actor, key in ((first, "B"), (second, "C")):
+        body = marks(row)
+        body["rule"] = "mixed_v1"
+        body["items"][0].update(
+            rule="single_exact_v1",
+            key=key,
+            earned=300 if key == "B" else 0,
+            basis=f"本人核对 {key}",
+        )
+        requests.append((actor, body))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda args: submit(*args), requests))
+    assert sorted(r.status_code for r in results) == [200, 409]
+    index = next(i for i, r in enumerate(results) if r.is_success)
+    winner = results[index].json()["data"]
+    assert winner["version"] == 1
+    other, changes = requests[1 - index]
+    assert client.get(SCORES, headers=other).json()["data"] == [winner]
+    revised = submit(other, changes | {"command_id": uuid4().hex, "previous_version": 1})
+    latest = revised.json()["data"]
+    assert latest["version"] == 2
+    assert latest["items"][0] == changes["items"][0] | {"answer": "B"}
+    assert winner["earned"] != latest["earned"]
+    assert submit(*requests[index]).json()["data"] == winner
+    for actor in (first, second):
+        assert client.get(SCORES, headers=actor).json()["data"] == [latest, winner]
+        assert client.get(API + "/latest", headers=actor).json()["data"]["answer"] == answer

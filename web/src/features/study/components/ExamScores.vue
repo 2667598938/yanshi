@@ -16,6 +16,7 @@ onBeforeUnmount(() => {
 const current = () => mounted && scope.isCurrent() && paper === props.row
 const history = ref(null),
   pending = ref(null),
+  checkingRetry = ref(false),
   busy = ref(false),
   conflict = ref(false),
   expanded = ref(null),
@@ -170,8 +171,7 @@ function matches(record) {
     earned === record.earned
   )
 }
-function matchesPending(record) {
-  const sent = pending.value
+function matchesConfirmation(record, sent) {
   return (
     record.command_id === sent.command_id &&
     record.previous_version === sent.previous_version &&
@@ -192,6 +192,13 @@ const oldest = computed(() => history.value?.at(-1)?.version)
 async function load(older = false) {
   if (busy.value || !current()) return
   busy.value = true
+  try {
+    await readHistory(older)
+  } finally {
+    busy.value = false
+  }
+}
+async function readHistory(older = false) {
   error.value = ''
   try {
     const before = older ? oldest.value : null
@@ -211,28 +218,45 @@ async function load(older = false) {
       history.value.push(...data)
       return
     }
+    // 重试回执只证明原操作成功。若该版仍在最近 20 版内，须核对原命令和逐项依据。
+    if (checkingRetry.value && head - previous < 20) {
+      const saved = data[head - previous]
+      if (!saved || !matchesConfirmation(saved, history.value[0]))
+        throw new Error('未核实对应的确认回执')
+    }
     if (!history.value && head) fill(data[0])
     else if (head > previous) {
       const prior = pending.value && data.find((r) => r.command_id === pending.value.command_id)
-      if (prior && !matchesPending(prior)) throw new Error('未核实对应的确认回执')
+      if (prior && !matchesConfirmation(prior, pending.value))
+        throw new Error('未核实对应的确认回执')
       conflict.value = prior?.version !== head
       pending.value = null
     } else if (pending.value) error.value = '尚未查到这次确认。可安全重试同一次确认。'
     history.value = data
+    checkingRetry.value = false
   } catch (e) {
     if (!current()) return
     if (e.code === 40948) return emit('exam-active')
-    error.value = e.message || '未能读取自评，请回查。'
-  } finally {
-    busy.value = false
+    error.value = checkingRetry.value
+      ? '已收到原确认回执。最新版本尚未核实，请回查自评后再修改。'
+      : e.message || '未能读取自评，请回查。'
   }
 }
 async function save() {
-  if (busy.value || !current() || conflict.value || !history.value || !proposal.value) return
+  if (
+    busy.value ||
+    !current() ||
+    checkingRetry.value ||
+    conflict.value ||
+    !history.value ||
+    !proposal.value
+  )
+    return
+  const retry = !!pending.value
   busy.value = true
   error.value = ''
   try {
-    if (!pending.value) {
+    if (!retry) {
       const summary = proposal.value
       const version = history.value[0]?.version || 0
       if (
@@ -265,9 +289,14 @@ async function save() {
     }
     const result = await http.post(api, pending.value)
     if (!current()) return
-    if (!matches(result) || !matchesPending(result)) throw new Error('未核实对应的确认回执')
+    if (!matches(result) || !matchesConfirmation(result, pending.value))
+      throw new Error('未核实对应的确认回执')
     history.value = [result, ...history.value].slice(0, 20)
     pending.value = null
+    if (retry) {
+      checkingRetry.value = true
+      await readHistory()
+    }
   } catch (e) {
     if (current()) {
       if (e.code === 40948) return emit('exam-active')
@@ -320,7 +349,7 @@ async function save() {
         <button
           v-if="oldest > 1"
           class="btn btn-outline"
-          :disabled="busy || !!pending"
+          :disabled="busy || !!pending || checkingRetry"
           @click="load(true)"
         >
           查看更早自评
@@ -337,7 +366,11 @@ async function save() {
           </button>
         </div>
         <p>每题满分须大于零，分数最多两位小数。空白题请核对后填 0，满分合计上限为 1000。</p>
-        <fieldset v-for="item in rows" :key="item.number" :disabled="busy || !!pending">
+        <fieldset
+          v-for="item in rows"
+          :key="item.number"
+          :disabled="busy || !!pending || checkingRetry"
+        >
           <legend>第 {{ item.number }} 题{{ item.blank ? ' · 空白' : '' }}</legend>
           <p v-if="!item.blank" class="rule original">封卷原文 · {{ item.original }}</p>
           <label v-if="item.answer" class="rule">
@@ -394,7 +427,11 @@ async function save() {
         </p>
         <p v-else-if="basisError" role="alert">{{ basisError }}</p>
         <p v-else>请核对满分、自评分和所选单选题的答案键。自评分不能超过满分。</p>
-        <button class="btn-primary" :disabled="busy || conflict || !proposal" @click="save">
+        <button
+          class="btn-primary"
+          :disabled="busy || checkingRetry || conflict || !proposal"
+          @click="save"
+        >
           {{ pending ? '重试同一次确认' : '确认保存自评' }}
         </button>
       </template>

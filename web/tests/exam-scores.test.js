@@ -299,3 +299,89 @@ it('拒绝把异常个人判分依据载入可确认的自评', async () => {
   expect(view.find('input').exists()).toBe(false)
   expect(http.post).not.toHaveBeenCalled()
 })
+
+async function lostConfirmation() {
+  http.get.mockResolvedValueOnce([receipt(1)])
+  await open(mixedAnswer)
+  await view.get('[aria-label$="答案键"]').setValue('A')
+  await view.get('[aria-label$="判分依据"]').setValue('本人第 2 版')
+  http.post.mockRejectedValueOnce(new Error('断网'))
+  await button('确认保存自评').trigger('click')
+  await flushPromises()
+  const saved = { ...receipt(2, 'A'), command_id: http.post.mock.calls[0][1].command_id }
+  saved.items[0].basis = '本人第 2 版'
+  http.post.mockResolvedValueOnce(saved)
+  return saved
+}
+
+it('同号重试拿到的历史回执不代表最新版本，异端已改键时保留填写并等待核对', async () => {
+  const saved = await lostConfirmation()
+  const remote = receipt(3, 'C')
+  remote.items[0].basis = '异端订正'
+  let reply
+  http.get.mockReturnValueOnce(new Promise((resolve) => (reply = resolve)))
+  await button('重试同一次确认').trigger('click')
+  await flushPromises()
+  expect(http.post.mock.calls[1]).toEqual(http.post.mock.calls[0])
+  expect(button('回查自评').element.disabled).toBe(true)
+  expect(view.emitted('busy').at(-1)).toEqual([true])
+  reply([remote, saved, receipt(1)])
+  await flushPromises()
+  expect(button('确认保存自评').element.disabled).toBe(true)
+  expect(view.get('[role="alert"]').text()).toContain('已查到新版自评')
+  expect(view.get('[aria-label$="答案键"]').element.value).toBe('A')
+  expect(view.get('[aria-label$="判分依据"]').element.value).toBe('本人第 2 版')
+  await button('载入最新自评').trigger('click')
+  expect(view.get('[aria-label$="答案键"]').element.value).toBe('C')
+  expect(view.get('[aria-label$="判分依据"]').element.value).toBe('异端订正')
+  await button('确认保存自评').trigger('click')
+  await flushPromises()
+  expect(http.post.mock.calls[2][1].previous_version).toBe(3)
+})
+
+it('已取得重试回执但最新版本暂不可查，仅回查，不再发确认或放行下一版', async () => {
+  const saved = await lostConfirmation()
+  http.get.mockRejectedValueOnce(new Error('再度断网'))
+  await button('重试同一次确认').trigger('click')
+  await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('回查')
+  expect(button('重试同一次确认')).toBeUndefined()
+  expect(button('确认保存自评').element.disabled).toBe(true)
+  expect(view.get('[aria-label$="判分依据"]').element.value).toBe('本人第 2 版')
+  const altered = structuredClone(saved)
+  altered.items[0].basis = '同版本错误依据'
+  http.get.mockResolvedValueOnce([altered, receipt(1)])
+  await button('回查自评').trigger('click')
+  await flushPromises()
+  expect(button('确认保存自评').element.disabled).toBe(true)
+  http.get.mockResolvedValueOnce([saved, receipt(1)])
+  await button('回查自评').trigger('click')
+  await flushPromises()
+  expect(button('确认保存自评').element.disabled).toBe(false)
+  expect(http.post).toHaveBeenCalledTimes(2)
+})
+
+it('重试确认已在历史第二页时仍按最新版本发起核对，保留原填写', async () => {
+  await lostConfirmation()
+  http.get.mockResolvedValueOnce(Array.from({ length: 20 }, (_, i) => receipt(22 - i)))
+  await button('重试同一次确认').trigger('click')
+  await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('22 版')
+  expect(button('确认保存自评').element.disabled).toBe(true)
+  await button('已核对，保留当前填写').trigger('click')
+  await button('确认保存自评').trigger('click')
+  await flushPromises()
+  const next = http.post.mock.calls[2][1]
+  expect(next.previous_version).toBe(22)
+  expect(next.items).toEqual(http.post.mock.calls[0][1].items)
+})
+
+it('重试回执到达后异端已开考，回查收到限制即通知父组件收起封卷', async () => {
+  await lostConfirmation()
+  http.get.mockRejectedValueOnce(Object.assign(new Error('在考'), { code: 40948, status: 409 }))
+  await button('重试同一次确认').trigger('click')
+  await flushPromises()
+  expect(view.emitted('exam-active')).toHaveLength(1)
+  expect(button('确认保存自评').element.disabled).toBe(true)
+  expect(http.post).toHaveBeenCalledTimes(2)
+})
