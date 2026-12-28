@@ -1,4 +1,5 @@
 <script setup>
+import RefundCreditTerms from './RefundCreditTerms.vue'
 import { computed, ref } from 'vue'
 import { commerceApi as api } from '../api'
 import { useToast } from '../composables/useToast'
@@ -73,11 +74,7 @@ async function send() {
           本单剩余实付 ¥{{ (quote.remaining_cents / 100).toFixed(2) }} · 未冲正权益
           {{ quote.remaining_units }} {{ quote.kind === 'token' ? 'Token' : '会员天数' }}
         </p>
-        <p v-if="quote.kind === 'token'">
-          原购买包当前可用
-          {{ quote.available_units ?? '待核' }}
-          Token。审核通过后只冻结本包的约定数量，渠道确认成功后收回，确认失败后解冻。
-        </p>
+        <RefundCreditTerms v-if="quote.kind === 'token'" :record="quote" preview />
         <p>
           退款须经审核。部分退款请按与客服确认的方案填写金额和收回数量。已使用的权益可能需要人工处理。
         </p>

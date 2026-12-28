@@ -28,6 +28,7 @@ from ..models import (
 )
 from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
+from ..serializers import iso
 from ..time import utcnow
 from . import coupon, payment_adapters
 from .billing import VIP_PLANS_DEFAULT
@@ -202,9 +203,9 @@ def order_payload(row, *, include_payments=False, db=None):
         "discount_cents": row.discount_cents,
         "original_amount_cents": row.amount_cents + row.discount_cents,
         "refunded_cents": row.refunded_cents,
-        "paid_at": row.paid_at.isoformat() if row.paid_at else None,
-        "fulfilled_at": row.fulfilled_at.isoformat() if row.fulfilled_at else None,
-        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "paid_at": iso(row.paid_at),
+        "fulfilled_at": iso(row.fulfilled_at),
+        "created_at": iso(row.created_at),
     }
     if include_payments and db is not None:
         data["coupon_expired"] = row.payment_status == "pending" and not coupon.reservation_valid(
@@ -227,26 +228,28 @@ def order_payload(row, *, include_payments=False, db=None):
                 "payment_url": p.payment_url
                 if p.status == "pending" and payment_seconds(p) > 0
                 else "",
-                "created_at": p.created_at.isoformat() if p.created_at else None,
+                "created_at": iso(p.created_at),
             }
             for p in payments
         ]
-        refunds = db.scalars(
-            select(CommerceRefund)
+        refunds = db.execute(
+            _refunds_with_credit()
             .where(CommerceRefund.order_id == row.id)
             .order_by(CommerceRefund.id)
-        ).all()
+        )
+        now = utcnow()
         data["refunds"] = [
             {
                 "refund_no": r.refund_no,
+                "credit": _credit_terms(bucket, now),
                 "benefit_units": r.benefit_units,
                 "held_units": r.held_units,
                 "amount_cents": r.amount_cents,
                 "status": r.status,
                 "reason": r.reason,
-                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "created_at": iso(r.created_at),
             }
-            for r in refunds
+            for r, _, bucket in refunds
         ]
     return data
 
@@ -827,6 +830,24 @@ def _original_bucket(db, order, *, lock=False):
     return db.scalar(stmt)
 
 
+def _refunds_with_credit():
+    return (
+        select(CommerceRefund, CommerceOrder, AIWalletBucket)
+        .join_from(CommerceRefund, CommerceOrder, CommerceRefund.order_id == CommerceOrder.id)
+        .outerjoin(
+            AIWalletBucket,
+            (AIWalletBucket.user_id == CommerceOrder.user_id)
+            & (AIWalletBucket.grant_key == "commerce:" + CommerceOrder.order_no),
+        )
+    )
+
+
+def _credit_terms(bucket, now):
+    if bucket is None:
+        return None
+    return {"expires_at": iso(bucket.expires_at), "expired": not bucket.valid_at(now)}
+
+
 def refund_preview(db, user, order_no):
     order = _get_order(db, order_no)
     if order.user_id != user.id:
@@ -835,12 +856,14 @@ def refund_preview(db, user, order_no):
         raise ApiError(409, 40901, "订单当前状态不可试算")
     kind = order.product_snapshot["kind"]
     bucket = _original_bucket(db, order) if kind == "token" else None
+    credit = _credit_terms(bucket, utcnow())
     return dict(
+        credit=credit,
         order_no=order_no,
         kind=kind,
         remaining_cents=order.amount_cents - order.refunded_cents,
         remaining_units=_remaining_units(db, order),
-        available_units=(bucket.available if bucket.valid_at(utcnow()) else 0) if bucket else None,
+        available_units=(0 if credit["expired"] else bucket.available) if credit else None,
     )
 
 
@@ -957,6 +980,10 @@ def _move_refund_tokens(db, order, refund, units, action):
         else:
             available_delta, reserved_delta = held, -held
     else:
+        # A late success after a failed refund no longer owns a reservation.
+        # Never debit an expired balance just because cleanup has not run yet.
+        if not held and not bucket.valid_at(utcnow()):
+            raise ApiError(409, 40901, "原订单额度已过期且无冻结记录，请人工核对退款")
         available_delta, reserved_delta = held - units, -held
     if bucket.available + available_delta < 0:
         raise ApiError(409, 40901, "Token 已使用或预占，请人工处理")
@@ -1189,7 +1216,7 @@ def review_refund(db, settings, admin, refund_no, decision, note="", benefit_uni
 
 
 def sync_refund(db, settings, admin, refund_no):
-    """查询渠道退款结果；仅处理异步 processing 单，成功后才收回权益。"""
+    """查询处理中或失败的退款，渠道确认成功后才收回权益。"""
     refund, order, payment = _lock_refund(db, refund_no)
     if refund.status not in {"processing", "failed"} or not refund.reviewer_id:
         raise ApiError(409, 40901, "退款单当前状态无需同步")
@@ -1207,25 +1234,29 @@ def sync_refund(db, settings, admin, refund_no):
 
 
 def refund_payload(row, db=None):
-    order = None
-    order_no = None
-    if db is not None:
-        order = db.get(CommerceOrder, row.order_id)
-        order_no = order.order_no if order else None
+    order = db.get(CommerceOrder, row.order_id) if db is not None else None
+    bucket = (
+        _original_bucket(db, order) if order and order.product_snapshot["kind"] == "token" else None
+    )
+    return _refund_payload(row, order, _credit_terms(bucket, utcnow()))
+
+
+def _refund_payload(row, order, credit):
     return {
         "refund_no": row.refund_no,
+        "credit": credit,
         "benefit_units": row.benefit_units,
         "held_units": row.held_units,
-        "benefit_kind": order.product_snapshot["kind"] if db is not None and order else None,
-        "order_no": order_no,
+        "benefit_kind": order.product_snapshot["kind"] if order else None,
+        "order_no": order.order_no if order else None,
         "amount_cents": row.amount_cents,
         "status": row.status,
         "reason": row.reason,
         "review_note": row.review_note,
         "provider_refund_no": row.provider_refund_no,
-        "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "completed_at": row.completed_at.isoformat() if row.completed_at else None,
+        "reviewed_at": iso(row.reviewed_at),
+        "created_at": iso(row.created_at),
+        "completed_at": iso(row.completed_at),
     }
 
 
@@ -1235,19 +1266,9 @@ def admin_orders(db, limit=100):
 
 
 def admin_refunds(db, limit=100):
-    rows = db.scalars(select(CommerceRefund).order_by(CommerceRefund.id.desc()).limit(limit)).all()
-    orders = {
-        row.id: row.order_no
-        for row in db.scalars(
-            select(CommerceOrder).where(CommerceOrder.id.in_([r.order_id for r in rows] or [-1]))
-        ).all()
-    }
-    data = []
-    for row in rows:
-        item = refund_payload(row, db)
-        item["order_no"] = orders.get(row.order_id, "")
-        data.append(item)
-    return data
+    rows = db.execute(_refunds_with_credit().order_by(CommerceRefund.id.desc()).limit(limit))
+    now = utcnow()
+    return [_refund_payload(row, order, _credit_terms(bucket, now)) for row, order, bucket in rows]
 
 
 def finance_summary(db):

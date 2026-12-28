@@ -1,4 +1,7 @@
 <script setup>
+import RefundCreditTerms from '../components/RefundCreditTerms.vue'
+import { fmtDate } from '../utils/time'
+import { REFUND_STATUS, needsManualReview } from '../utils/refund'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, CircleDollarSign, ReceiptText, RotateCcw } from 'lucide-vue-next'
@@ -28,14 +31,6 @@ const orderState = {
   partially_refunded: '部分退款',
 }
 const grantState = { none: '未发放', pending: '待发放', done: '已发放', failed: '发放失败' }
-const refundState = {
-  requested: '待审核',
-  approved: '已通过',
-  processing: '退款中',
-  failed: '退款失败',
-  success: '已退款',
-  rejected: '已驳回',
-}
 const modeNames = {
   disabled: '关闭购买',
   manual: '人工收款',
@@ -71,6 +66,23 @@ async function load() {
   }
 }
 
+const reviewing = ref(false)
+let refreshingRefunds = false
+// Recheck with the server before changing which refund actions are available.
+async function refreshRefunds() {
+  if (loading.value || reviewing.value || refreshingRefunds) return
+  refreshingRefunds = true
+  const previous = refunds.value
+  try {
+    const rows = await adminCommerceApi.refunds()
+    if (refunds.value === previous) refunds.value = rows
+  } catch {
+    toast('未能更新退款期限，请刷新后核对')
+  } finally {
+    refreshingRefunds = false
+  }
+}
+
 async function saveMode() {
   if (saving.value || mode.value === config.value.payment_mode) return
   if (
@@ -96,7 +108,6 @@ async function saveMode() {
   }
 }
 
-const reviewing = ref(false)
 async function review(refund, decision) {
   if (reviewing.value) return
   if (
@@ -109,6 +120,9 @@ async function review(refund, decision) {
         '，拟收回 ' +
         (refund.benefit_units ?? '原单剩余') +
         (refund.benefit_kind === 'token' ? ' Token' : ' 天会员') +
+        (refund.benefit_kind === 'token' && refund.benefit_units && refund.credit?.expires_at
+          ? '。若渠道退款失败，过期额度不会退回'
+          : '') +
         '。确认符合退款约定并继续？',
       { confirmLabel: '确认退款', danger: true },
     ))
@@ -205,7 +219,7 @@ onMounted(load)
                 <div class="title">{{ o.product.title }} · {{ fmt(o.amount_cents) }}</div>
                 <div class="sub">
                   {{ o.order_no }} · {{ orderState[o.status] || '待核实' }} ·
-                  {{ o.created_at?.slice(0, 10) }}
+                  {{ fmtDate(o.created_at) }}
                 </div>
               </div>
               <span class="badge">{{ grantState[o.fulfillment_status] || '待核实' }}</span>
@@ -218,23 +232,34 @@ onMounted(load)
             <div v-for="r in refunds" :key="r.refund_no" class="row">
               <div>
                 <div class="title">{{ fmt(r.amount_cents) }} · {{ r.reason }}</div>
-                <div class="sub">{{ r.refund_no }} · {{ refundState[r.status] || '待核实' }}</div>
+                <div class="sub">{{ r.refund_no }} · {{ REFUND_STATUS[r.status] || '待核实' }}</div>
                 <div class="sub">
                   {{ r.order_no }} · 申请收回 {{ r.benefit_units ?? '待核' }}
                   {{ r.benefit_kind === 'token' ? '点 AI 额度' : '会员天数' }}
                 </div>
+                <RefundCreditTerms
+                  v-if="r.benefit_kind === 'token'"
+                  :record="r"
+                  @elapsed="refreshRefunds"
+                />
                 <div v-if="r.held_units" class="sub">
                   已冻结 {{ r.held_units }} Token，等待渠道确认
                 </div>
               </div>
               <div v-if="r.status === 'requested'" class="actions">
-                <button class="primary small" @click="review(r, 'approve')">通过</button>
+                <button
+                  v-if="!needsManualReview(r)"
+                  class="primary small"
+                  @click="review(r, 'approve')"
+                >
+                  通过
+                </button>
                 <button class="ghost small" @click="review(r, 'reject')">驳回</button>
               </div>
               <div v-else-if="['processing', 'failed'].includes(r.status)" class="actions">
                 <button class="primary small" @click="syncRefund(r)">查询退款结果</button>
                 <button
-                  v-if="r.status === 'failed'"
+                  v-if="r.status === 'failed' && !needsManualReview(r)"
                   class="ghost small"
                   @click="review(r, 'approve')"
                 >

@@ -1,4 +1,7 @@
 <script setup>
+import RefundCreditTerms from '../components/RefundCreditTerms.vue'
+import { REFUND_STATUS } from '../utils/refund'
+import { fmtDate, fmtDateTime } from '../utils/time'
 import { productBenefit } from '../utils/productBenefit'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -169,8 +172,8 @@ onMounted(load)
             </span>
           </div>
           <div v-if="order.fulfilled_at" class="row">
-            <span class="label">开通时间</span>
-            <span>{{ new Date(order.fulfilled_at).toLocaleString() }}</span>
+            <span class="label">开通时间（本地）</span>
+            <span>{{ fmtDateTime(order.fulfilled_at) }}</span>
           </div>
           <p v-if="order.product.kind === 'membership'" class="hint">
             会员有效期增加 {{ order.product.days }} 天；到期不自动续费。
@@ -254,7 +257,8 @@ onMounted(load)
             <span class="label">金额</span><span>{{ fmt(refund.amount_cents) }}</span>
           </div>
           <div class="row">
-            <span class="label">状态</span><span>{{ refund.status }}</span>
+            <span class="label">状态</span
+            ><span>{{ REFUND_STATUS[refund.status] || '待核对' }}</span>
           </div>
           <div v-if="refund.benefit_units != null" class="row">
             <span class="label">申请收回</span
@@ -263,6 +267,7 @@ onMounted(load)
               {{ order.product.kind === 'token' ? 'Token' : '会员天数' }}</span
             >
           </div>
+          <RefundCreditTerms v-if="order.product.kind === 'token'" :record="refund" />
           <div v-if="refund.held_units" class="row">
             <span class="label">退款冻结</span><span>{{ refund.held_units }} Token</span>
           </div>
@@ -282,7 +287,7 @@ onMounted(load)
         >
           <div>
             <div class="order-title">{{ item.product.title }}</div>
-            <div class="order-sub">{{ item.order_no }} · {{ item.created_at?.slice(0, 10) }}</div>
+            <div class="order-sub">{{ item.order_no }} · {{ fmtDate(item.created_at) }}</div>
           </div>
           <div class="order-right">
             <div class="amount">{{ fmt(item.amount_cents) }}</div>

@@ -99,3 +99,31 @@ it.each([
   expect(wrapper.get('.order-card').text()).toContain(text)
   wrapper.unmount()
 })
+
+it('查看已冻结的原单时提示过期后退款失败不会恢复余额', async () => {
+  commerceApi.products.mockResolvedValue({ payment_mode: 'sandbox', purchasable: true })
+  commerceApi.order.mockResolvedValue({
+    ...order,
+    status: 'fulfilled',
+    payment_status: 'paid',
+    product: { kind: 'token', title: '旧购额度', token_units: 10000, token_valid_days: 365 },
+    refunds: [
+      {
+        refund_no: 'RF1',
+        status: 'processing',
+        benefit_units: 3000,
+        held_units: 3000,
+        amount_cents: 300,
+        credit: { expires_at: '2024-05-31T23:10:00Z', expired: true },
+      },
+    ],
+  })
+  const wrapper = mount(OrdersView)
+  await flushPromises()
+  const text = wrapper.get('.refund-item').text()
+  expect(text).toContain('退款中')
+  expect(text).toContain('已过期')
+  expect(text).toContain('过期额度不会退回')
+  expect(text).toContain('3000')
+  wrapper.unmount()
+})
