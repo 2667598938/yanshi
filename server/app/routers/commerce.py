@@ -1,6 +1,8 @@
 """商业化接口：商品、订单、沙箱支付、退款、财务与后台商品管理。"""
 
-from fastapi import APIRouter, Depends, Request
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import select
 
@@ -8,6 +10,7 @@ from ..deps import audit, get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
 from ..models import CommerceProduct
 from ..schemas.commerce import (
+    CheckReviewInput,
     CommerceConfigInput,
     CreateOrderInput,
     ProductInput,
@@ -16,7 +19,7 @@ from ..schemas.commerce import (
     RefundReviewInput,
     StartPaymentInput,
 )
-from ..services import commerce
+from ..services import commerce, commerce_checks
 from ..time import utcnow
 
 router = APIRouter(prefix="/api/v1", tags=["commerce"])
@@ -325,3 +328,59 @@ def admin_sync_refund(
 @router.get("/admin/commerce/finance")
 def admin_finance(db=Depends(get_db), admin=Depends(get_admin)):
     return ok(commerce.finance_summary(db))
+
+
+@router.get("/admin/commerce/checks")
+def checks(
+    day: date,
+    request: Request,
+    offset: int = Query(0, ge=0),
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    return ok(
+        dict(
+            enabled=request.app.state.settings.commerce_reconciliation_enabled,
+            **commerce_checks.report(db, day, offset),
+        )
+    )
+
+
+@router.post("/admin/commerce/checks/run/{day}")
+def run_checks(day: date, request: Request, db=Depends(get_db), admin=Depends(get_admin)):
+    settings = request.app.state.settings
+    if not settings.commerce_reconciliation_enabled:
+        raise ApiError(409, 40901, "渠道对账未开启")
+    audit(db, request, "commerce.check.run", admin.id, detail=day.isoformat())
+    db.commit()
+    return ok(
+        dict(count=commerce_checks.reconcile(request.app.state.session_factory, settings, day))
+    )
+
+
+@router.post("/admin/commerce/checks/{subject}/review")
+def review_check(
+    subject: str,
+    body: CheckReviewInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    commerce_checks.review(db, subject, admin.id, body.note)
+    audit(db, request, "commerce.check.review", admin.id, detail=subject)
+    db.commit()
+    return ok()
+
+
+@router.get("/admin/commerce/checks/export")
+def export_checks(day: date, request: Request, db=Depends(get_db), admin=Depends(get_admin)):
+    audit(db, request, "commerce.check.export", admin.id, detail=day.isoformat())
+    db.commit()
+    return PlainTextResponse(
+        commerce_checks.export_csv(db, day),
+        media_type="text/csv",
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": f'attachment; filename="checks-{day.isoformat()}.csv"',
+        },
+    )

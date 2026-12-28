@@ -194,3 +194,21 @@ class CommerceLedger(Base):
     units = Column(BigInteger, nullable=False, default=0, server_default="0")
     memo = Column(String(300), nullable=False, default="", server_default="")
     created_at = Column(DateTime, default=now, nullable=False, index=True)
+
+
+class CommerceCheck(Base):
+    """按本地流水创建日记录签名查询结果，绝不回写金额。"""
+
+    __tablename__ = "commerce_checks"
+    subject = Column(String(40), primary_key=True)
+    day = Column(String(10), nullable=False, index=True)
+    provider = Column(String(16), nullable=False)
+    order_no = Column(String(32), nullable=False)
+    refund_no = Column(String(32), nullable=False)
+    status = Column(String(24), nullable=False)
+    snapshot = Column(JSON, nullable=False)
+    lease = Column(String(32))
+    checked_at = Column(DateTime, nullable=False)
+    reviewer_id = Column(ForeignKey("users.id"))
+    note = Column(String(300))
+    reviewed_at = Column(DateTime)

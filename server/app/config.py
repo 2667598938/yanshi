@@ -111,6 +111,7 @@ class Settings(BaseSettings):
     commerce_sandbox_secret: str = ""
     # 在线支付总开关。默认关闭；即使配置了商户凭证，也只有该开关为 true 才会创建真实支付单。
     commerce_online_enabled: bool = False
+    commerce_reconciliation_enabled: bool = False
     wechat_pay_mch_id: str = ""
     wechat_pay_app_id: str = ""
     wechat_pay_api_v3_key: str = ""

@@ -1,5 +1,5 @@
 // 后端接口集中封装（统一前缀 /api/v1）。所有方法返回 data 部分。
-import { http, streamPost } from './http'
+import { http, streamPost, fetchBlob } from './http'
 
 // 多标签页共享 refresh Cookie，按顺序轮换，避免同时续期互相作废。
 function sessionCookieRequest(request) {
@@ -327,13 +327,20 @@ export const adminMarketingApi = {
 }
 
 export const adminCommerceApi = {
+  checks: (day, offset) => http.get('/admin/commerce/checks', { query: { day, offset } }),
+  runChecks: (day) => http.post('/admin/commerce/checks/run/' + encodeURIComponent(day), {}),
+  reviewCheck: (subject, note) =>
+    http.post('/admin/commerce/checks/' + encodeURIComponent(subject) + '/review', { note }),
+  exportChecks: (day) =>
+    fetchBlob('/api/v1/admin/commerce/checks/export?day=' + encodeURIComponent(day)),
   contacts: () => http.get('/admin/operation/contacts'),
   createContact: (body) => http.post('/admin/operation/contacts', body),
   updateContact: (id, body) => http.patch(`/admin/operation/contacts/${id}`, body),
   disableContact: (id) => http.del(`/admin/operation/contacts/${id}`),
   manualOrders: (status = '') =>
     http.get('/admin/commerce/manual-orders', { query: status ? { status } : {} }),
-  manualOrder: (orderNo) => http.get(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}`),
+  manualOrder: (orderNo) =>
+    http.get(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}`),
   transitionManual: (orderNo, action, note = '') =>
     http.post(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}/transition`, {
       action,

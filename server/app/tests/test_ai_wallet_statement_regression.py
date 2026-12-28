@@ -197,7 +197,7 @@ def test_rollback_preserves_all_three_statement_types_and_the_user_ledger(
     cfg.set_main_option("script_location", str(server / "alembic"))
     monkeypatch.setenv("DATABASE_URL", client.app.state.settings.database_url)
     # The application fixture creates the exact head metadata; stamp it before the roundtrip.
-    command.stamp(cfg, "051e0f7d3c86")
+    command.stamp(cfg, "head")
     command.downgrade(cfg, "6b2f53ce84bd")
     with client.app.state.engine.connect() as conn:
         rows = conn.execute(

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, CircleDollarSign, PackagePlus, ReceiptText, RotateCcw } from 'lucide-vue-next'
 import { adminCommerceApi } from '../api'
+import CommerceChecks from '../components/CommerceChecks.vue'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
@@ -248,6 +249,7 @@ onMounted(load)
           {{ fmt(finance.manual_paid_cents) }}。人工优惠或赠送不计入现金收入。
         </p>
 
+        <CommerceChecks />
         <div class="card">
           <div class="section-title"><PackagePlus :size="18" />商品</div>
           <div v-for="p in products" :key="p.sku" class="row">

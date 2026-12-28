@@ -228,5 +228,8 @@ def run_maintenance(session_factory, settings, secret=None):
     purge_deleted_attachments(session_factory, settings)
     enqueue_expiry_notifications(session_factory, settings)
     deliver_email_jobs(session_factory, settings)
+    from .commerce_checks import daily
+
+    daily(session_factory, settings)
     if secret:
         refresh_model_catalogs(session_factory, settings, secret)
