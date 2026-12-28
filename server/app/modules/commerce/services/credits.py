@@ -7,9 +7,10 @@ from sqlalchemy import select
 from app.errors import ApiError
 from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.modules.ai.services import ai_wallet
+from app.time import utcnow
 
 
-def refundable(db, order, source, units):
+def refundable(db, order, source, units, *, refund=None):
     error = ApiError(409, 40901, "原订单额度已使用、存在预占或流水不一致，需人工核对")
     bucket = db.scalar(
         select(AIWalletBucket)
@@ -20,10 +21,19 @@ def refundable(db, order, source, units):
         .with_for_update()
         .execution_options(populate_existing=True)
     )
+    held = (
+        source == "commerce"
+        and refund is not None
+        and refund.order_id == order.id
+        and refund.user_id == order.user_id
+        and refund.status == "processing"
+        and refund.held_units == units
+    )
     if (
         not bucket
         or units <= 0
         or bucket.scope != "general"
+        or (not held and not bucket.valid_at(utcnow()))
         or bucket.available != units
         or bucket.reserved
     ):

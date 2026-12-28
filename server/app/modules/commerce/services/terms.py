@@ -44,9 +44,9 @@ def fulfill(db, user, order, source, now):
     months = snapshot.get("calendar_months")
     anchor = None
     if months is not None:
-        if type(months) is not int or months != plan_months(snapshot["sku"], days):
+        if type(months) is not int or months != plan_months(snapshot.get("sku"), days):
             raise ApiError(409, 40901, "公历会员期与原订单不符，请人工核对")
-        if start == user.vip_until:
+        if user.vip_until and user.vip_until > now:
             # Only the live predecessor can supply the original anchor.
             anchor = db.scalar(
                 select(MembershipTerm.anchor_day).where(

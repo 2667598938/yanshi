@@ -27,7 +27,7 @@ from app.models import (
     Config,
     User,
 )
-from app.models.ai import AIWalletEvent
+from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.commerce import MembershipTerm
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.modules.account.services.workspace import commit_workspace
@@ -777,6 +777,14 @@ def _refund_quote(db, order, refunds, payments):
         return review
     if pending:
         return {"state": "pending", "amount_cents": None}
+    if (order.product_snapshot or {}).get("kind") == "token" and db.scalar(
+        select(AIWalletBucket.id).where(
+            AIWalletBucket.user_id == order.user_id,
+            AIWalletBucket.grant_key == f"commerce:{order.order_no}",
+            ~AIWalletBucket.valid_at(utcnow()),
+        )
+    ) is not None:
+        return review
     return {"state": "available", "amount_cents": order.amount_cents - settled}
 
 
@@ -851,7 +859,7 @@ def _reverse_fulfillment(db, order, refund):
         )
     elif snapshot.get("kind") == "token":
         units = int(snapshot.get("token_units") or 0)
-        bucket = credits.refundable(db, order, "commerce", units)
+        bucket = credits.refundable(db, order, "commerce", units, refund=refund)
         bucket.available -= units
         db.add(
             AIWalletEvent(
@@ -968,7 +976,7 @@ def _paid_for_refund(db, order, refund, *, pin=False):
     return payments[0]
 
 
-def _assert_refundable_fulfillment(db, order):
+def _assert_refundable_fulfillment(db, order, refund=None):
     """Hold the wallet owner's lock during submission, as for AI reservations."""
     ledger.require_original(db, order)
     snapshot = order.product_snapshot or {}
@@ -985,11 +993,12 @@ def _assert_refundable_fulfillment(db, order):
     if snapshot.get("kind") != "token" or units <= 0:
         raise ApiError(409, 40901, "无法核实订单权益，请人工核对")
     db.scalar(select(User.id).where(User.id == order.user_id).with_for_update())
-    credits.refundable(db, order, "commerce", units)
+    credits.refundable(db, order, "commerce", units, refund=refund)
 
 
 def _settle_refund_success(db, order, refund, payment, provider_refund_no):
     _reverse_fulfillment(db, order, refund)
+    refund.held_units = 0
     refund.status = "success"
     refund.provider_refund_no = provider_refund_no
     refund.completed_at = utcnow()
@@ -1135,7 +1144,7 @@ def _apply_refund_result(db, order, refund, original, result, request, other_key
         if _original_trade(order, refund, payment) != original:
             raise ApiError(409, 40901, "原交易已变化，请人工核对")
         if result.status == "success":
-            _assert_refundable_fulfillment(db, order)
+            _assert_refundable_fulfillment(db, order, refund)
     except ApiError as exc:
         if exc.status != 409 or result.status != "success":
             raise
@@ -1143,6 +1152,8 @@ def _apply_refund_result(db, order, refund, original, result, request, other_key
     if result.status == "success":
         return _settle_refund_success(db, order, refund, payment, result.provider_refund_no)
     refund.provider_refund_no = result.provider_refund_no
+    if result.status == "failed":
+        refund.held_units = 0
     refund.status = result.status
     db.flush()
     return refund
@@ -1197,6 +1208,10 @@ def review_refund(db, request, admin, refund_no, decision, note=""):
         refund.reason,
     )
     original = _original_trade(order, refund, payment)
+    if order.product_snapshot.get("kind") == "token":
+        # The order-level freeze excludes the original bucket from all spending.
+        # Do not also reserve it as an AI run. Rechecking a failure cannot recreate this hold.
+        refund.held_units = order.product_snapshot["token_units"]
     refund.status = "processing"
     _dispatch(db, request, refund)
     try:
@@ -1225,7 +1240,7 @@ def sync_refund(db, request, refund_no):
             or event.payload != _receipt(order, refund, payment)
         ):
             raise ApiError(409, 40901, "原交易与差异记录不符，请人工核对")
-        _assert_refundable_fulfillment(db, order)
+        _assert_refundable_fulfillment(db, order, refund)
         return _settle_refund_success(db, order, refund, payment, refund.provider_refund_no), False
     if payment.provider not in REAL_PROVIDERS:
         raise ApiError(409, 40901, "该退款单不是在线渠道退款")

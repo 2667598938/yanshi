@@ -58,6 +58,10 @@ DATABASE_URL="$YANSHI_TEST_POSTGRES_URL" python -m alembic upgrade head
 export AI_WALLET_TEST_DATABASE_URL="$YANSHI_TEST_COMMERCE_URL"
 python -m pytest -q app/tests/postgres_room_migration_check.py app/tests/postgres_commerce_check.py \
     app/tests/postgres_operations_check.py app/tests/test_ai_free_quota_postgres.py \
+    app/tests/test_ai_dispatch_clock.py::test_postgres_worker_waiting_on_configuration_cannot_dispatch_yesterdays_hold \
+    app/tests/test_ai_wallet_statement_regression.py::test_postgres_cancellation_and_late_reference_use_the_same_lock_order \
+    app/tests/test_wallet_release_races.py::test_postgres_cancel_waiting_for_wallet_lock_crosses_gift_deadline \
+    app/tests/test_ai_supplier_budget.py::test_midnight_cancel_has_one_final_channel_and_no_credit_revival \
     app/tests/test_ai_isolated_wallet.py::test_wallet_reconciles_each_run_against_each_bucket \
     app/tests/test_ai_isolated_wallet.py::test_wallet_admin_reconciles_snapshots_against_events \
     app/tests/test_ai_isolated_wallet.py::test_wallet_sweeper_recovers_expired_reservation_and_bucket \

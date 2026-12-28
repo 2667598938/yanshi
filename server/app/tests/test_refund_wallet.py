@@ -175,7 +175,9 @@ def test_refund_checks_original_run_allocation(client, monkeypatch, drift):
         original = db.query(AIWalletBucket).one()
         target = original.id
         if drift == "other":
-            target = ai_wallet.stage_grant(db, uid, 1, "unrelated", 20, original.expires_at)
+            target = ai_wallet.stage_grant(
+                db, uid, 1, "unrelated", 20, utcnow() + timedelta(days=1)
+            )
         db.add(
             AIPlatformConnection(
                 id="c",
@@ -229,3 +231,33 @@ def test_refund_checks_original_run_allocation(client, monkeypatch, drift):
         assert ai_wallet.balance(db, uid)["refund_pending"] == (100000 if held else 0)
     if held:
         assert client.post(url, headers=admin).status_code == 409
+
+
+@pytest.mark.parametrize("swept", [False, True])
+def test_late_success_without_active_hold_cannot_debit_expired_credit(client, monkeypatch, swept):
+    uid, url, admin = processing(client, monkeypatch, ["failed", "success"])
+    sessions = client.app.state.session_factory
+    assert client.post(url, headers=admin).json()["data"]["status"] == "failed"
+    with sessions.begin() as db:
+        db.query(AIWalletBucket).one().expires_at = utcnow() - timedelta(seconds=1)
+    if swept:
+        ai_wallet.sweep_expired(sessions)
+    result = client.post(url, headers=admin).json()["data"]
+    assert result["benefit_reconciliation_pending"]
+    # A new sync of the same difference is not proof of the previous hold.
+    assert client.post(url, headers=admin).status_code == 409
+    ai_wallet.sweep_expired(sessions)
+    with sessions() as db:
+        assert ai_wallet.balance(db, uid)["available"] == 0
+        assert db.query(CommerceRefund).one().held_units == 0
+        assert db.query(AIWalletEvent).filter_by(kind="refund").count() == 0
+        assert db.query(AIWalletEvent).filter_by(kind="expire").count() == 1
+        assert ai_wallet.reconcile_buckets(db, uid, 0, 10)["items"][0]["consistent"]
+
+
+def test_manual_grant_requires_a_deadline(client):
+    with client.app.state.session_factory.begin() as db:
+        with pytest.raises(ApiError) as exc:
+            ai_wallet.stage_grant(db, 1, 1, "open-ended-gift", 100, None)
+        assert exc.value.code == 40022
+        assert db.query(AIWalletBucket).count() == 0

@@ -5,12 +5,14 @@ from datetime import datetime
 import pytest
 from sqlalchemy import select
 
+from app.errors import ApiError
 from app.models import CommerceOrder, User, ai
 from app.models.ai import AIWalletBucket
 from app.models.commerce import MembershipTerm
 from app.modules.ai.services import ai_wallet
-from app.modules.commerce.services import commerce, terms
+from app.modules.commerce.services import commerce, credits, terms
 from app.modules.operations.services import operations
+from app.serializers import iso
 from app.tests.test_commerce import _make_paid_sandbox_membership, h, member
 from app.tests.test_group_v1 import headers
 from app.tests.test_operations import setup_contact
@@ -55,6 +57,11 @@ def test_calendar_renewal_crosses_manual_and_online_and_reverses(client, monkeyp
     ).is_success
     with client.app.state.session_factory() as db:
         assert db.get(User, uid).vip_until == datetime(2027, 2, 27, 17)
+    start = datetime(2027, 2, 27, 17)
+    assert client.put(ADMIN + "config", headers=admin, json={"payment_mode": "sandbox"}).is_success
+    _make_paid_sandbox_membership(client, admin, buyer, "mar-benefit-003")
+    with client.app.state.session_factory() as db:
+        assert db.get(User, uid).vip_until == datetime(2027, 3, 27, 17)
 
 
 @pytest.mark.parametrize("manual", [False, True])
@@ -107,15 +114,26 @@ def test_purchase_outlives_gift_and_legacy_deadline(client, monkeypatch):
         path = BASE + "orders/" + no
         assert client.post(path + "/pay", headers=buyer, json={"provider": "sandbox"}).is_success
         assert client.post(path + "/sandbox-pay", headers=buyer).is_success
-    assert client.post(
+    gift = client.post(
         ADMIN + "manual-orders/gift",
         headers=admin,
         json={"user_id": uid, "sku": pack["sku"], "note": "隔离赠额"},
-    ).is_success
+    ).json()["data"]
+    assert gift["token_expires_at"] and gift["product"]["token_valid_days"] == 365
+    detail = client.get(BASE + "manual-orders/" + gift["order_no"], headers=buyer).json()["data"]
+    assert detail["token_expires_at"] == gift["token_expires_at"]
     sessions = client.app.state.session_factory
     with sessions() as db:
         assert ai_wallet.balance(db, uid)["available"] == 3000
         deadline = max(x for x in db.scalars(select(AIWalletBucket.expires_at)) if x)
+        assert iso(deadline) == gift["token_expires_at"]
+    monkeypatch.setattr(credits, "utcnow", lambda: deadline)
+    monkeypatch.setattr(commerce, "utcnow", lambda: deadline)
+    detail = client.get(path, headers=buyer).json()["data"]
+    assert detail["refund_quote"] == {"state": "review", "amount_cents": None}
+    with sessions() as db, pytest.raises(ApiError, match="核对"):
+        row = db.scalar(select(CommerceOrder).where(CommerceOrder.order_no == no))
+        credits.refundable(db, row, "commerce", pack["token_units"])
     monkeypatch.setattr(ai_wallet, "utcnow", lambda: deadline)
     monkeypatch.setattr(ai, "utcnow", lambda: deadline)
     ai_wallet.sweep_expired(sessions)
@@ -125,3 +143,31 @@ def test_purchase_outlives_gift_and_legacy_deadline(client, monkeypatch):
         assert all(
             row["consistent"] for row in ai_wallet.reconcile_buckets(db, uid, 0, 10)["items"]
         )
+
+
+@pytest.mark.parametrize(
+    "sku,days,months,start,expected",
+    [
+        ("vip_monthly", 30, 1, datetime(2028, 1, 31), datetime(2028, 2, 29)),
+        ("vip_quarterly", 90, 3, datetime(2027, 11, 30), datetime(2028, 2, 29)),
+        ("vip_yearly", 365, 12, datetime(2028, 2, 29), datetime(2029, 2, 28)),
+        ("vip_monthly", 45, None, datetime(2028, 1, 31), datetime(2028, 3, 16)),
+    ],
+)
+def test_calendar_skus_and_custom_duration(sku, days, months, start, expected):
+    from types import SimpleNamespace
+
+    assert terms.plan_months(sku, days) == months
+    rows = []
+    order = SimpleNamespace(
+        order_no="fixture",
+        product_snapshot={
+            "sku": sku,
+            "days": days,
+            "calendar_months": months,
+        },
+    )
+    user = User(id=1, vip_permanent=False)
+    terms.fulfill(SimpleNamespace(add=rows.append), user, order, "online", start)
+    assert user.vip_until == expected == rows[0].ends_at
+    assert rows[0].anchor_day == (start.day if months else None)

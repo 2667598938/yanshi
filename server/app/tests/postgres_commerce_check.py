@@ -856,3 +856,31 @@ def test_partial_history_requires_consistent_original_evidence(postgres_client, 
     from app.tests import test_refund_recovery as cases
 
     cases.test_partial_history_requires_consistent_original_evidence(postgres_client, fault)
+
+
+def test_calendar_renewal(postgres_client, monkeypatch):
+    from app.tests import test_integrated_entitlements as terms
+
+    terms.test_calendar_renewal_crosses_manual_and_online_and_reverses(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize("manual", [False, True])
+def test_permanent_membership(postgres_client, manual):
+    from app.tests import test_integrated_entitlements as terms
+
+    terms.test_permanent_is_not_converted_to_calendar_or_sold_again(postgres_client, manual)
+
+
+def test_grant_lifetimes(postgres_client, monkeypatch):
+    from app.tests import test_integrated_entitlements as terms
+
+    terms.test_purchase_outlives_gift_and_legacy_deadline(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize("swept", [False, True])
+def test_unheld_late_success(postgres_client, monkeypatch, swept):
+    from app.tests import test_refund_wallet
+
+    test_refund_wallet.test_late_success_without_active_hold_cannot_debit_expired_credit(
+        postgres_client, monkeypatch, swept
+    )

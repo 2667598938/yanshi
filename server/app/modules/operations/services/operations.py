@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 
 from app.errors import ApiError
 from app.models import Attachment, CommerceProduct, User
-from app.models.ai import AIWalletEvent
+from app.models.ai import AIWalletBucket, AIWalletEvent
 from app.models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
 from app.modules.commerce.services import coupon, credits, ledger, terms
 from app.modules.commerce.services.billing import is_vip
@@ -251,7 +251,26 @@ def _get_manual_order(db, order_no, *, lock=False):
     return row
 
 
-def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
+def _gift_expiries(db, rows):
+    # Older snapshots contain only the number of days. Look up the actual
+    # grant for this owner, never infer the timestamp from today's product.
+    keys = [
+        f"manual:{row.order_no}"
+        for row in rows
+        if row.source == "gift" and row.product_snapshot.get("kind") == "token"
+    ]
+    deadlines = {}
+    for start in range(0, len(keys), 400):
+        results = db.execute(
+            select(
+                AIWalletBucket.user_id, AIWalletBucket.grant_key, AIWalletBucket.expires_at
+            ).where(AIWalletBucket.grant_key.in_(keys[start : start + 400]))
+        )
+        deadlines.update({(uid, key): iso(stamp) for uid, key, stamp in results})
+    return deadlines
+
+
+def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None, gift_expiries=None):
     data = {
         "id": row.id,
         "order_no": row.order_no,
@@ -275,6 +294,10 @@ def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
+    if row.source == "gift" and row.product_snapshot.get("kind") == "token":
+        if gift_expiries is None:
+            gift_expiries = _gift_expiries(db, [row]) if db is not None else {}
+        data["token_expires_at"] = gift_expiries.get((row.user_id, f"manual:{row.order_no}"))
     if include_admin:
         user = db.get(User, row.user_id) if db is not None else None
         data["user"] = (
@@ -594,7 +617,11 @@ def admin_list_manual_orders(db, status=None):
     query = select(CommerceManualOrder).order_by(CommerceManualOrder.id.desc())
     if status:
         query = query.where(CommerceManualOrder.status == status)
-    return [manual_order_payload(row, db, include_admin=True) for row in db.scalars(query).all()]
+    rows = db.scalars(query).all()
+    deadlines = _gift_expiries(db, rows)
+    return [
+        manual_order_payload(row, db, include_admin=True, gift_expiries=deadlines) for row in rows
+    ]
 
 
 def user_manual_orders(db, user):
@@ -603,7 +630,8 @@ def user_manual_orders(db, user):
         .where(CommerceManualOrder.user_id == user.id)
         .order_by(CommerceManualOrder.id.desc())
     ).all()
-    return [manual_order_payload(row, db) for row in rows]
+    deadlines = _gift_expiries(db, rows)
+    return [manual_order_payload(row, db, gift_expiries=deadlines) for row in rows]
 
 
 def manual_finance_summary(db):

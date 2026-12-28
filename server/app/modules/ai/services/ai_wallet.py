@@ -111,7 +111,7 @@ def stage_grant(db, user_id, admin_id, key, units, expires_at, *, scope="general
         if totals.granted != units or bucket.expires_at != expires_at or bucket.scope != scope:
             raise ApiError(409, 40922, "额度发放键已用于另一笔操作")
     else:
-        if expires_at <= utcnow():
+        if expires_at is None or expires_at <= utcnow():
             raise ApiError(400, 40022, "额度桶必须在未来到期")
         bucket = AIWalletBucket(
             user_id=user_id,
@@ -127,9 +127,9 @@ def stage_grant(db, user_id, admin_id, key, units, expires_at, *, scope="general
     return bucket.id
 
 
-def _refund_pending():
+def refund_pending(*, require_hold=False):
     """Keep the purchased bucket intact while a provider is processing its refund."""
-    return (
+    query = (
         select(CommerceRefund.id)
         .join(CommerceOrder, CommerceOrder.id == CommerceRefund.order_id)
         .where(
@@ -138,14 +138,18 @@ def _refund_pending():
             CommerceOrder.user_id == AIWalletBucket.user_id,
             AIWalletBucket.grant_key == "commerce:" + CommerceOrder.order_no,
         )
-        .exists()
     )
+    # A fresh query after a failure can block spending pending a response.
+    # Only a continuous, pre-expiry hold can block the expiry sweep.
+    if require_hold:
+        query = query.where(CommerceRefund.held_units > 0)
+    return query.exists()
 
 
 def balance(db, user_id):
     now = utcnow()
     rows = db.execute(
-        select(AIWalletBucket, _refund_pending())
+        select(AIWalletBucket, refund_pending())
         .execution_options(populate_existing=True)
         .where(
             AIWalletBucket.user_id == user_id,
@@ -179,7 +183,7 @@ def _reserve(db, user_id, run_id, maximum, at):
             AIWalletBucket.scope == "general",
             AIWalletBucket.valid_at(at),
             AIWalletBucket.available > 0,
-            ~_refund_pending(),
+            ~refund_pending(),
         )
         .order_by(AIWalletBucket.expires_at.asc().nulls_last(), AIWalletBucket.id),
     ).all()
@@ -1079,6 +1083,7 @@ def sweep_expired(sessions):
             .where(
                 AIWalletBucket.expires_at <= now,
                 AIWalletBucket.available > 0,
+                ~refund_pending(require_hold=True),
             )
             .distinct()
             .limit(100)
@@ -1109,6 +1114,7 @@ def sweep_expired(sessions):
                     AIWalletBucket.user_id == user_id,
                     AIWalletBucket.expires_at <= now,
                     AIWalletBucket.available > 0,
+                    ~refund_pending(require_hold=True),
                 )
             ):
                 _event(db, bucket, user_id, "expire", -bucket.available, 0)

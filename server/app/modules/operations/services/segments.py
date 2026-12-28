@@ -9,7 +9,7 @@ from app.errors import ApiError
 from app.models import AIUsageDaily, CommerceManualOrder, SupportTicket, User
 from app.models.ai import AIWalletBucket
 from app.models.segments import UserSegment
-from app.modules.ai.services.ai_wallet import _refund_pending
+from app.modules.ai.services.ai_wallet import refund_pending
 from app.time import utcnow
 
 CODE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
@@ -82,7 +82,7 @@ def _facts(db, user_id=None):
             func.coalesce(func.sum(AIWalletBucket.available), 0),
         )
         .where(
-            AIWalletBucket.valid_at(utcnow()), AIWalletBucket.scope == "general", ~_refund_pending()
+            AIWalletBucket.valid_at(utcnow()), AIWalletBucket.scope == "general", ~refund_pending()
         )
         .group_by(AIWalletBucket.user_id)
     )
