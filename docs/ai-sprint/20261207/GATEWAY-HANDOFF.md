@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-17 · 678 模型身份与账单证据分离
+
+从 [#265](https://github.com/2667598938/yanshi/pull/265) 的 `69ed3dc58e1a5883a5f03d42ad9e2d457dc29b80` 接续，分支 `integration/ai-model-billing-evidence-dec28`，代码 `e7e35ffef18400efe1dcbfe86b09780e86e50d4b`。[证据与限制](../../specification-baseline/evidence/20261228-ai-model-billing-evidence/README.md)。公开报价与上轮账号目录的 44 个 ID 一致，错配型号无等价证明，真实账单未知。保存请求快照，管理端区分未核实与零实扣。新增用量、后缀及错配保护。
+
+继续隔离核验管理端 npm 测试依赖链中危告警。保留供应商实扣和正式独审门禁。 正式依赖、独立签字及发布门禁尚未通过。腾讯未生成，上轮供应商实扣未知。
+
 ## AI-GW-16 · 天翼总输出合同、视觉分流与错误响应
 
 从 [#264](https://github.com/2667598938/yanshi/pull/264) 的 `fb960cd92d69e01b50238b9cf644d03140fd5fab` 接续，分支 `integration/ai-teleai-contract-dec28`，代码 `979cef9b88bef2c7705d10c40df4d0321fe99b9c`。[证据与限制](../../specification-baseline/evidence/20261228-ai-teleai-contract/README.md)。天翼合同已核，三个配置的离线实际发送体均为 256 上限，258/256 仍超限。视觉保留 OpenAI 兼容路径，Anthropic 400 未通过。修复错误体和结束状态漏判，122 项通过。

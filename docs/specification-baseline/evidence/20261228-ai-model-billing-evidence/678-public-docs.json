@@ -1,0 +1,194 @@
+{
+  "checked_at": "2026-12-28T08:40:21.396886+00:00",
+  "source": "https://www.678api.ai/docs/tokenrouter/manual/token-api-config.html",
+  "pages": [
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/aigc.html",
+      "status": 200,
+      "sha256": "d83993349cd03a69acc255fc8d43ac1f66b53cb6006fc431a0b9b85ba436313c",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/aigc/image2.html",
+      "status": 200,
+      "sha256": "f7c9f89eb6ef3240a6c53ad2d61553bcc2b3c02c3e570888cebef2a84e52575b",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/aigc/video.html",
+      "status": 200,
+      "sha256": "1a6e4ef7aab44824f015eb421be2c74d4f2bb733171fcf0a5328fbaacefa0e75",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual.html",
+      "status": 200,
+      "sha256": "8dbeccc6d5a33d97a82c6e37a5c1a14edbc7439e715180973a57e9e5d030ad05",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/ccswitch.html",
+      "status": 200,
+      "sha256": "853cb72d6f062ee1fa1484f6fd620b99d08ba9cecd8b0dd2f3a7efd06e5cc783",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/claude-mac-linux.html",
+      "status": 200,
+      "sha256": "4789cdfe39147a2c179d4a42477062ced181e5c0de76776c0edf3b7c012e90ac",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/claude-windows.html",
+      "status": 200,
+      "sha256": "804d2cfca33508ac2f06064e32b149a92edb60f0691f454d84729849edd86a9a",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/codex-mac-linux.html",
+      "status": 200,
+      "sha256": "7d49e8bc67a13d31b610c81e6be08a7a49c299eac4d1174dfe45596b5b56d46e",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/codex-oneclick.html",
+      "status": 200,
+      "sha256": "cedb16a2a8394878ed67cb5687c629ba6f3b905c661aa47da0db21d82ca6d178",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/codex-windows-desktop-install.html",
+      "status": 200,
+      "sha256": "b4ff47d73585eace299dcda30e8400e61c974497f6f784a27ad0a647cdd4b5a4",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/codex-windows-manual.html",
+      "status": 200,
+      "sha256": "f57aa198fe3637bca7e595a1db70a795ff542f2437befd157682711923e5b8e2",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/faq-errors.html",
+      "status": 200,
+      "sha256": "3c8501938df0ca2733af5260a4b2e4ebf544c83a5da30d67832c4402d6bb6c81",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/image-api.html",
+      "status": 200,
+      "sha256": "bedcf4f435e5face0a38f50ba7aa064ef7f800f456d5554249db05172db021e3",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/image2.html",
+      "status": 200,
+      "sha256": "2b8770dd555d00d6e203c21667d70b4e587b6b4ce7178606307eb250a82b66fc",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/node-npm-mirror.html",
+      "status": 200,
+      "sha256": "088c198c987b1cecb3176c911cff94148edd041f91dbb1e10147be0ee7ea5f28",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/openclaw.html",
+      "status": 200,
+      "sha256": "d52c419814763e044f9edc5a2aa22e2fdcf3484516441ae53123fe7a85b1fb57",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/opencode-omo.html",
+      "status": 200,
+      "sha256": "5f9b8fd69f928580b221bfc86ff30030e8cf31279ecafe6d05801bf21351d505",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/redeem-code.html",
+      "status": 404
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/token-api-config.html",
+      "status": 200,
+      "sha256": "ac1c81a0ca96e69acfafe7a303cb6614cd3faed9f755ce930f28186459a1f844",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/trae.html",
+      "status": 200,
+      "sha256": "4f2bceb9fecb51a3e378d1134cbfbb7adb05ecffb781e75603e92732d496640f",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/transfer-chat-history.html",
+      "status": 200,
+      "sha256": "ed292b6db7b1a8876bfdfffc07a4f1e240bc9892ab6126e35366d0bb1c205ec9",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/video-api.html",
+      "status": 200,
+      "sha256": "9b09254c035abc53064de619e1bfa53c74f17d2ec126808075e93f8da0831b75",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/vscode-codex-claude.html",
+      "status": 200,
+      "sha256": "ba0d7a6e0a5885735c6142ed4a7dedb84f0bb7f988e6976863872f88a72fd611",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    },
+    {
+      "url": "https://www.678api.ai/docs/tokenrouter/manual/windows-powershell-policy.html",
+      "status": 200,
+      "sha256": "903e01cf9fd7c6385b7f06e6ad3ebf1abcd8e3d28991194eca7dd3e26c7b4844",
+      "requested_exact": false,
+      "reported_exact": false,
+      "billing_terms": []
+    }
+  ]
+}

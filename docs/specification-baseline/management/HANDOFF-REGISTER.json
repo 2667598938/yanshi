@@ -693,6 +693,33 @@
       "audit_status": "bounded_read_only_review_formal_audit_pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "核对678官方价目目录、模型映射、账单和未知支出预留。"
+    },
+    {
+      "id": "H-AI-GW-17",
+      "task_id": "AI-GW-17",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "678 模型身份与账单证据分离",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-model-billing-evidence-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "69ed3dc58e1a5883a5f03d42ad9e2d457dc29b80",
+      "code_candidate_sha": "e7e35ffef18400efe1dcbfe86b09780e86e50d4b",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-model-billing-evidence/678-public-docs.json",
+        "docs/specification-baseline/evidence/20261228-ai-model-billing-evidence/INDEPENDENT-AUDIT.md",
+        "docs/specification-baseline/evidence/20261228-ai-model-billing-evidence/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-model-billing-evidence/catalog.json",
+        "docs/specification-baseline/evidence/20261228-ai-model-billing-evidence/check_catalog.py",
+        "docs/specification-baseline/evidence/20261228-ai-model-billing-evidence/parent-status.json",
+        "docs/specification-baseline/evidence/20261228-ai-model-billing-evidence/test-results.json",
+        "docs/specification-baseline/evidence/20261228-ai-model-billing-evidence/SHA256SUMS.txt"
+      ],
+      "evidence_sha256": "3066c6010929f0a918edf98696b34cf58897406504acbb8b030510f95b2d3c9b",
+      "local_status": "公开报价与上轮账号目录的 44 个 ID 一致，错配型号无等价证明，真实账单未知。保存请求快照，管理端区分未核实与零实扣。新增用量、后缀及错配保护。",
+      "audit_status": "bounded_read_only_review_formal_audit_pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "继续隔离核验管理端 npm 测试依赖链中危告警。保留供应商实扣和正式独审门禁。"
     }
   ],
   "required_fields": [
