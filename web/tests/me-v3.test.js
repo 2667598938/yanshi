@@ -457,3 +457,42 @@ it('模板丢回执后刷新沿用原操作，确认后新采纳更换编号', a
   expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('原申请已确认'))
   expect(await apply()).not.toBe(first)
 })
+
+it('浏览器只有 getRandomValues 时也能按本人预览生成重试编号', async () => {
+  const snapshot = 'd'.repeat(64)
+  const template = { ...templatesFixture[0], version: 1, preview: { dates: [], snapshot } }
+  http.get.mockResolvedValueOnce([template])
+  http.post.mockResolvedValueOnce({ created: 1, skipped: 0 })
+  vi.stubGlobal('crypto', { getRandomValues: (values) => values.fill(13) })
+  const wrapper = mount(TimeNodesView)
+  try {
+    await flushPromises()
+    await findButton(wrapper, '应用模板').trigger('click')
+    await flushPromises()
+    expect(http.post).toHaveBeenCalledWith('/v3/schedule-templates/foundation/apply', {
+      version: 1,
+      snapshot,
+      operation_id: '0d'.repeat(16),
+    })
+  } finally {
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('缺少安全随机数时明确提示并且不提交模板', async () => {
+  const preview = { dates: [], snapshot: 'e'.repeat(64) }
+  http.get.mockResolvedValueOnce([{ ...templatesFixture[0], version: 1, preview }])
+  vi.stubGlobal('crypto', undefined)
+  const wrapper = mount(TimeNodesView)
+  try {
+    await flushPromises()
+    await findButton(wrapper, '应用模板').trigger('click')
+    await flushPromises()
+    expect(http.post).not.toHaveBeenCalled()
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('支持安全随机数'))
+  } finally {
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  }
+})

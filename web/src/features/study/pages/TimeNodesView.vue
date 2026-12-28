@@ -66,7 +66,13 @@ function operationFor(key) {
   } catch {
     // 浏览器禁止存储时，当前页面内仍可按原编号重试。
   }
-  if (!/^[a-zA-Z0-9_-]{12,64}$/.test(id || '')) id = crypto.randomUUID()
+  if (!/^[a-zA-Z0-9_-]{12,64}$/.test(id || '')) {
+    if (globalThis.crypto?.randomUUID) id = crypto.randomUUID()
+    else if (globalThis.crypto?.getRandomValues) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16))
+      id = Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('')
+    } else return null
+  }
   unconfirmed.set(key, id)
   try {
     sessionStorage.setItem(key, id)
@@ -94,6 +100,8 @@ async function applyTemplate(tpl) {
     if (tpl.preview) {
       choice.snapshot = tpl.preview.snapshot
       choice.operation_id = operationFor(key)
+      if (!choice.operation_id)
+        return toast('当前浏览器无法生成操作编号，请换用支持安全随机数的浏览器')
     }
     const res = await http.post(`/v3/schedule-templates/${tpl.key}/apply`, choice)
     if (!current()) return
