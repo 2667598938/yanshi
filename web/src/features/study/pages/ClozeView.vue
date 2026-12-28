@@ -92,7 +92,13 @@
             <button v-if="card.version" class="btn-ghost" :disabled="busy" @click="showVersion(card)">查看版本 · {{ card.version }}</button>
             <button class="btn-danger" :disabled="busy" @click="removeCard(card)">删除</button>
           </div>
-          <CardPractice v-if="practicing === card.id" :key="card.id + ':' + card.version" :card="card" :seen="seen.has(card.id)" />
+          <CardPractice
+            v-if="practicing === card.id"
+            :key="card.id + ':' + card.version"
+            :card="card"
+            :seen="seen.has(card.id)"
+            @occurrence="syncOccurrence(card, $event)"
+          />
         </li>
       </ul>
     </section>
@@ -190,21 +196,38 @@ async function removeCard(card) {
   }
 }
 
+function syncOccurrence(card, occurrence) {
+  if ((card.practice_occurrence ?? null) === occurrence) return
+  card.practice_occurrence = occurrence
+  seen.value.delete(card.id)
+  revealed.value.delete(card.id)
+}
+
 const revealError = ref('')
 async function expose(rows, viewVersion = false) {
   if (busy.value || !live || !scope.isCurrent() || !rows.length) return
   busy.value = true
   revealError.value = ''
   try {
-    const stamped = rows.filter((card) => card.version).map(({ id, version, created_at }) => ({
-      id, version, created_at,
-    }))
+    const stamped = rows
+      .filter((card) => card.version)
+      .map(({ id, version, created_at, practice_occurrence }) => ({
+        id,
+        version,
+        created_at,
+        practice_occurrence,
+      }))
     if (stamped.length) {
       const response = await http.post('/v3/cloze-cards/reveal', { cards: stamped })
       if (!live || !scope.isCurrent()) return
+      const currentRows = new Map(rows.map((row) => [row.id, row]))
       if (
         response?.confirmed?.length !== stamped.length ||
-        stamped.some(({ id }, index) => response.confirmed[index] !== id) ||
+        stamped.some(
+          ({ id, practice_occurrence }, index) =>
+            response.confirmed[index] !== id ||
+            currentRows.get(id)?.practice_occurrence !== practice_occurrence,
+        ) ||
         rows.some((row) => !cards.value.includes(row))
       ) throw new Error('卡片已变化或确认不完整')
     }

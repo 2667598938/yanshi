@@ -2,6 +2,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { http } from '../src/platform/http/client'
+import ClozeView from '../src/features/study/pages/ClozeView.vue'
 import CardPractice from '../src/features/study/components/CardPractice.vue'
 
 vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: async () => true }))
@@ -212,4 +213,93 @@ it('暂停期间仍能看到原轮次已揭示的提示，不能提交到期复�
   await open()
   expect(view.text()).toContain('本轮已揭示')
   expect(view.text()).not.toContain('提交到期复习')
+})
+
+const completed = {
+  ...viewState,
+  schedule: {
+    occurrence: null,
+    complete: true,
+    policy: { kind: 'custom', version: 1, cycle: 2, minutes: [1] },
+  },
+  presets: { fixed: { kind: 'fixed', version: 1, minutes: [5, 30] } },
+}
+
+it('按完成的周期确认重开，丢回执重试后自由练习绑定新轮次', async () => {
+  http.get.mockResolvedValueOnce(structuredClone(completed))
+  await open()
+  expect(view.text()).toContain('重新加入固定间隔复习')
+  const policy = completed.presets.fixed
+  http.post.mockRejectedValueOnce(new Error('未收到回执'))
+  await click('重新加入固定间隔复习')
+  await flushPromises()
+  expect(view.get('[role=alert]').text()).toContain('请回查')
+  http.post.mockResolvedValueOnce({
+    ...viewState.schedule,
+    policy: { ...policy, cycle: 3 },
+  })
+  await click('重新加入固定间隔复习')
+  await flushPromises()
+  expect(http.post).toHaveBeenCalledWith('/v3/cloze-cards/99/practice/enroll', {
+    version: 2,
+    created_at: card.created_at,
+    confirmed: true,
+    rule: 'all_independent',
+    completed_cycle: 2,
+    policy,
+  })
+  expect(http.post.mock.calls[0]).toEqual(http.post.mock.calls[1])
+  expect(view.text()).toContain('第 3 个周期')
+  expect(view.text()).not.toContain('重新加入')
+  for (const f of view.findAll('fieldset')) {
+    await f.get('textarea').setValue('自评')
+    await f.get('select').setValue('remembered')
+  }
+  http.post.mockRejectedValueOnce(new Error('未确认'))
+  await click('记录自由练习')
+  await flushPromises()
+  expect(http.post.mock.calls.at(-1)[1].practice_occurrence).toBe(viewState.schedule.occurrence)
+})
+
+it('已有自由练习草稿时禁止直接带入新周期', async () => {
+  http.get.mockResolvedValueOnce(structuredClone(completed))
+  await open()
+  await view.get('textarea').setValue('上一周期未提交')
+  await click('重新加入固定间隔复习')
+  expect(http.post).not.toHaveBeenCalled()
+  expect(view.get('textarea').element.value).toBe('上一周期未提交')
+  expect(view.text()).toContain('请先记录自由练习')
+})
+
+it('重开隐藏整卡旧答案，迟到的揭示回执不能跨入新周期', async () => {
+  const item = { ...card, front: '题面', answer: '整卡答案', practice_occurrence: null }
+  http.get.mockResolvedValueOnce([item]).mockResolvedValueOnce(structuredClone(completed))
+  view = mount(ClozeView)
+  await flushPromises()
+  await click('逐项作答')
+  await flushPromises()
+  http.post.mockResolvedValueOnce({ confirmed: [item.id] })
+  await click('揭示答案')
+  await flushPromises()
+  expect(view.text()).toContain('第一空参考')
+  await click('隐藏答案')
+  let finish
+  http.post.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+  await click('揭示答案')
+  await flushPromises()
+  const renewed = { ...viewState.schedule, policy: { ...completed.presets.fixed, cycle: 3 } }
+  http.post.mockResolvedValueOnce(renewed)
+  await click('重新加入固定间隔复习')
+  await flushPromises()
+  finish({ confirmed: [item.id] })
+  await flushPromises()
+  expect(view.text()).not.toContain('整卡答案')
+  expect(view.text()).not.toContain('第一空参考')
+  http.post.mockResolvedValueOnce({ confirmed: [item.id] })
+  await click('揭示答案')
+  await flushPromises()
+  expect(http.post).toHaveBeenLastCalledWith('/v3/cloze-cards/reveal', {
+    cards: [{ ...card, practice_occurrence: renewed.occurrence }],
+  })
+  expect(view.text()).toContain('整卡答案')
 })

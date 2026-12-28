@@ -28,6 +28,7 @@ class PolicySelection(BaseModel):
 
 
 class Enrollment(Stamp):
+    completed_cycle: int | None = Field(default=None, ge=1, le=2147483646)
     policy: PolicySelection | None = None
     confirmed: bool
     rule: Literal["all_independent"]
@@ -48,7 +49,12 @@ class Part(BaseModel):
     aid: Literal["none", "hint", "revealed"]
 
 
-class VisibleCard(Stamp):
+class PracticeStamp(Stamp):
+    # 自由练习和整卡揭示只核对轮次，不占用正式结算的唯一键。
+    practice_occurrence: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+
+
+class VisibleCard(PracticeStamp):
     id: int = Field(ge=1, le=2147483647)
 
 
@@ -64,7 +70,7 @@ class Aid(Stamp):
     aid: Literal["hint", "revealed"]
 
 
-class Submission(Stamp):
+class Submission(PracticeStamp):
     command_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{12,64}$")
     mode: Literal["practice", "scheduled"]
     occurrence: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
@@ -86,7 +92,7 @@ def _aid_start(state):
     due = repetition.scheduled_ms(state)
     ordinal = len(state.get("history", [])) + 1
     for change in reversed(state.get("scheduleHistory", [])):
-        if change["ordinal"] != ordinal:
+        if change["ordinal"] != ordinal or change["action"] == "restart":
             break
         if change["at"] >= change["previousDueAt"]:
             due = change["previousDueAt"]
@@ -159,7 +165,7 @@ def require_version(db, card, body):
 
 
 def enroll(db, card, body):
-    if not body.confirmed:
+    if not body.confirmed or (body.completed_cycle is not None and body.policy is None):
         raise ApiError(400, 40004, "请确认加入复习的版本和推进规则")
     require_version(db, card, body)
     cycle = db.get(ClozeCycle, (card.id, body.version))
@@ -171,11 +177,27 @@ def enroll(db, card, body):
         repetition.policy_minutes("custom", policy["minutes"])
     elif policy != _preset(policy["kind"]):
         raise ApiError(409, 40902, "复习间隔已变化，请重新核对")
-    policy["cycle"] = 1
+    policy["cycle"] = (body.completed_cycle or 0) + 1
     if cycle is not None:
-        if json.loads(cycle.state)["reviewPolicy"] != policy:
+        saved = json.loads(cycle.state)
+        previous = saved["reviewPolicy"]
+        # 同一周期、同一策略的重复确认只返回当前排期，哪怕该周期也已结束。
+        if previous == policy:
+            return schedule(cycle)
+        if (
+            body.completed_cycle != previous["cycle"]
+            or cycle.occurrence is not None
+            or not saved["mastered"]
+        ):
             raise ApiError(409, 40902, "本版已有其他复习安排，请回查")
+        custom = policy["minutes"] if policy["kind"] == "custom" else None
+        renewed = repetition.restart(saved, policy["kind"], custom, repetition.now_ms())
+        renewed.pop("aids", None)
+        cycle.occurrence = uuid4().hex
+        cycle.state = json.dumps(renewed)
     else:
+        if body.completed_cycle is not None:
+            raise ApiError(409, 40902, "未找到本版已完成的周期，请回查")
         seed = {
             "stage": 0,
             "mastered": 0,
@@ -219,6 +241,16 @@ def _remember_aid(state, key, aid):
             aids[key] = aid
 
 
+def _check_practice(stamp, occurrence, state):
+    # 旧端没有轮次字段，仍兼容首周期。重开后必须核对，防止迟到的旧揭示污染新周期。
+    if "practice_occurrence" in stamp.model_fields_set:
+        if stamp.practice_occurrence == occurrence:
+            return
+    elif not occurrence or state["reviewPolicy"]["cycle"] == 1:
+        return
+    raise ApiError(409, 40902, "复习轮次已变化，请刷新后重试")
+
+
 def reveal_cards(db, uid, body):
     """显示整卡或查看当前版本。锁内核对整个选择，只标记本轮曾到期的当前版本。"""
     ids = [row.id for row in body.cards]
@@ -240,6 +272,7 @@ def reveal_cards(db, uid, body):
             raise ApiError(409, 40902, "卡片版本已变化，请刷新列表")
     # 一次合读每张卡的当前周期，避免逐卡查库和误写历史版本。
     pairs = [(cid, versions.get(cid, 1)) for cid in ids]
+    stamps = {stamp.id: stamp for stamp in body.cards}
     cycles = db.execute(
         select(ClozeCycle, ClozeVersion.payload)
         .join(
@@ -255,11 +288,14 @@ def reveal_cards(db, uid, body):
     now = repetition.now_ms()
     for cycle, payload in cycles:
         state = json.loads(cycle.state)
+        _check_practice(stamps.pop(cycle.card_id), cycle.occurrence, state)
         due = _aid_start(state)
         if due is not None and due <= now:
             for part in parts(json.loads(payload)):
                 _remember_aid(state, part["id"], "revealed")
             cycle.state = json.dumps(state)
+    for stamp in stamps.values():
+        _check_practice(stamp, None, {})
     return {"confirmed": ids}
 
 
@@ -283,7 +319,9 @@ def record_aid(db, card, body):
 
 
 def submit(db, card, body):
-    signature = digest(f"{card.id}:" + body.model_dump_json())
+    # 未发送新字段时生成与升级前相同的签名，保留已有命令回放能力。
+    exclude = set() if "practice_occurrence" in body.model_fields_set else {"practice_occurrence"}
+    signature = digest(f"{card.id}:" + body.model_dump_json(exclude=exclude))
     old = db.scalar(
         select(ClozeAttempt).where(
             ClozeAttempt.user_id == card.user_id, ClozeAttempt.command_id == body.command_id
@@ -307,14 +345,18 @@ def submit(db, card, body):
     previous = json.loads(cycle.state) if cycle else {}
     due = repetition.due_ms(previous)
     formal = body.mode == "scheduled"
-    if formal:
+    if not formal:
+        _check_practice(body, cycle.occurrence if cycle else None, previous)
+    else:
+        if "practice_occurrence" in body.model_fields_set:
+            raise ApiError(400, 40004, "到期复习不能指定自由练习轮次")
         if not cycle or body.occurrence != cycle.occurrence:
             raise ApiError(409, 40902, "复习轮次已变化，请回查")
         if due is None or due > now:
             raise ApiError(409, 40902, "尚未到期，可先做自由练习")
     # 本轮到期后的提示不能因刷新、换端、重复练习或客户端改报而消失。
     # 签名仍按原请求计算，回执只写入本次结算实际采用的证据。
-    result = body.model_dump()
+    result = body.model_dump(exclude=exclude)
     started = _aid_start(previous)
     if cycle and cycle.occurrence and started is not None and started <= now:
         for part in result["parts"]:

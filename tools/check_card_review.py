@@ -168,9 +168,41 @@ def main():
         open_custom()
         expect(box).to_contain_text("本轮原定")
         expect(box).to_contain_text("2、9 分钟")
+        # 按延期后的两次到期时间结算，确认从完成状态重开时不会带入此前的揭示。
+        base = repetition.now_ms() + 86400000
+        for minutes in (3, 13):
+            with patch.object(
+                repetition, "now_ms", return_value=base + minutes * 60000
+            ):
+                p.reload()
+                open_custom()
+                expect(box).to_contain_text("本轮已到期")
+                box.get_by_label("第 1 项作答", exact=True).fill("合成答案")
+                box.get_by_label("第 1 项自评", exact=True).select_option("remembered")
+                click("提交到期复习")
+                expect(box).to_contain_text(
+                    "下次复习" if minutes == 3 else "本周期已结束"
+                )
+        with patch.object(repetition, "now_ms", return_value=base + 14 * 60000):
+            box.get_by_role("button", name="揭示本项").click()
+            expect(box).to_contain_text("参考答案 · 合成答案")
+            click("重新加入固定间隔复习")
+            click("确认重新加入")
+            expect(box).to_contain_text("第 2 个周期")
+            expect(box).not_to_contain_text("参考答案 · 合成答案")
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        with patch.object(repetition, "now_ms", return_value=base + 20 * 60000):
+            p.reload()
+            open_custom()
+            expect(box).to_contain_text("第 2 个周期")
+            expect(box).to_contain_text("本轮已到期")
+            expect(box).to_contain_text("上次到期复习 · 未用辅助且自评记得 1 / 1 项")
+            expect(box).not_to_contain_text("本轮已揭示")
         browser.close()
         print(
-            "320×568 自定义间隔暂停、恢复、延期及刷新回读、逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、逐空提示与整卡揭示刷新后分别按 1 / 2 和 0 / 2 结算。"
+            "320×568 自定义间隔暂停、恢复、延期、完成后重新加入固定周期及刷新回读，"
+            "逐项作答、提示、自由练习丢回执回查，1366 受控时钟到期结算、"
+            "逐空提示与整卡揭示刷新后分别按 1 / 2 和 0 / 2 结算。"
         )
 
 

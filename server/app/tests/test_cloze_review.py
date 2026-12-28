@@ -349,3 +349,89 @@ def test_card_adjustments_cannot_forget_aids_after_original_due(client, monkeypa
     assert receipt["independent"] == 0 and not receipt["advanced"]
     assert [part["aid"] for part in receipt["parts"]] == ["revealed", "revealed"]
     assert client.get(url, headers=h).json()["data"]["occurrence_aids"] == {}
+
+
+def test_card_restart_keeps_old_receipts_and_rejects_late_aids(client, monkeypatch):
+    import json
+
+    from app.models.v3 import ClozeCycle
+
+    now = 1780000000000
+    monkeypatch.setattr(repetition, "now_ms", lambda: now)
+    h, other, url, stamp, body = setup_card(client)
+    item = stamp | {"id": int(url.split("/")[-2])}
+    policy = {"version": 1, "kind": "custom", "minutes": [1]}
+    initial = stamp | {"confirmed": True, "rule": "all_independent", "policy": policy}
+    restart = initial | {"completed_cycle": 1}
+
+    def enroll(request, headers=h):
+        return client.post(url + "/enroll", headers=headers, json=request)
+
+    def reveal(card):
+        return client.post(BASE + "/reveal", headers=h, json={"cards": [card]})
+
+    def answer(schedule):
+        return body | dict(
+            mode="scheduled", occurrence=schedule["occurrence"], command_id=uuid4().hex
+        )
+
+    assert enroll(restart).status_code == 409
+    first = enroll(initial).json()["data"]
+    assert enroll(restart).status_code == 409
+    now = first["due_at"]
+    old_view = item | {"practice_occurrence": first["occurrence"]}
+    assert reveal(old_view).is_success
+    assisted = answer(first)
+    receipt = client.post(url, headers=h, json=assisted).json()["data"]
+    assert receipt["independent"] == 0
+    final = receipt["schedule"]
+    now = final["due_at"]
+    finished = client.post(url, headers=h, json=answer(final)).json()["data"]
+    assert finished["schedule"]["complete"]
+    assert enroll(restart, other).status_code == 404
+    assert enroll(restart | {"confirmed": False}).status_code == 400
+    assert enroll(restart | {"policy": None}).status_code == 400
+    assert enroll(restart | {"created_at": "同号旧卡"}).status_code == 409
+    assert enroll(restart | {"version": 2}).status_code == 409
+    assert enroll(restart | {"completed_cycle": 2}).status_code == 409
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(enroll, [restart, restart]))
+    new, retry = [r.json()["data"] for r in results]
+    assert new == retry and new["policy"] == policy | {"cycle": 2}
+    assert new["occurrence"] not in (None, final["occurrence"], first["occurrence"])
+    assert new["due_at"] == new["aids_from"] == now + 60000
+    assert new["stage"] == 0 and new["revision"] == 1
+    assert client.get(url, headers=h).json()["data"]["last"] == finished
+    assert client.post(url, headers=h, json=assisted).json()["data"] == receipt
+    assert enroll(initial).status_code == 409
+    assert enroll(restart | {"policy": policy | {"minutes": [2]}}).status_code == 409
+    now = new["due_at"]
+    for old in (item, old_view, item | {"practice_occurrence": None}):
+        assert reveal(old).status_code == 409
+    practice = body | {"parts": [p | {"aid": "hint"} for p in body["parts"]]}
+    assert client.post(url, headers=h, json=practice).status_code == 409
+    late = practice | {"practice_occurrence": first["occurrence"]}
+    assert client.post(url, headers=h, json=late).status_code == 409
+    assert client.post(url, headers=h, json=answer(first)).status_code == 409
+    assert client.get(url, headers=h).json()["data"]["occurrence_aids"] == {}
+    assert client.post(url, headers=h, json=answer(new)).json()["data"]["advanced"]
+    # 首次重开请求的迟到重试不能再开第三个周期。
+    assert enroll(restart).json()["data"]["complete"]
+    third = enroll(restart | {"completed_cycle": 2}).json()["data"]
+    assert third["policy"]["cycle"] == 3 and enroll(restart).status_code == 409
+    now = third["due_at"]
+    listed = client.get(BASE, headers=h).json()["data"][0]
+    assert listed["practice_occurrence"] == third["occurrence"]
+    current = practice | {"practice_occurrence": third["occurrence"]}
+    assert client.post(url, headers=h, json=current).is_success
+    assert client.get(url, headers=h).json()["data"]["occurrence_aids"] == {
+        p["id"]: "hint" for p in body["parts"]
+    }
+    assert reveal(item | {"practice_occurrence": third["occurrence"]}).is_success
+    assert client.get(url, headers=h).json()["data"]["occurrence_aids"] == {
+        p["id"]: "revealed" for p in body["parts"]
+    }
+    with client.app.state.session_factory() as db:
+        state = json.loads(db.get(ClozeCycle, (item["id"], stamp["version"])).state)
+        assert [r["cycle"] for r in state["history"]] == [1, 1, 2]
+        assert [r["previousPolicy"]["cycle"] for r in state["scheduleHistory"]] == [1, 2]

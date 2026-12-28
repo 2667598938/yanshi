@@ -1,11 +1,12 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { http } from '../../../platform/http/client'
 import { askConfirm } from '../../../shared/composables/useConfirm'
 import { parseReviewMinutes } from '../utils/reviewPolicy'
 import { localAccountScope } from '../../../platform/db'
 
 const props = defineProps({ card: { type: Object, required: true }, seen: Boolean })
+const emit = defineEmits(['occurrence'])
 const api = '/v3/cloze-cards/' + props.card.id + '/practice'
 const stamp = { version: props.card.version, created_at: props.card.created_at }
 const scope = localAccountScope()
@@ -21,6 +22,7 @@ const state = ref(null),
   pending = ref(null)
 const staleDraft = ref(false)
 const schedule = computed(() => state.value?.schedule)
+const hasDraft = computed(() => parts.value.some((p) => p.answer || p.grade))
 const due = computed(
   () =>
     !staleDraft.value &&
@@ -115,13 +117,17 @@ async function load() {
     if (
       !confirmed &&
       state.value &&
-      schedule.value?.occurrence !== value.schedule?.occurrence &&
+      (schedule.value?.occurrence !== value.schedule?.occurrence ||
+        schedule.value?.policy?.cycle !== value.schedule?.policy?.cycle) &&
       parts.value.some((p) => p.answer || p.grade || p.aid !== 'none')
     ) {
       staleDraft.value = true
       error.value = '复习轮次已变化，旧作答仅保留在本页，请先复制需要的内容。'
     }
     state.value = value
+    emit('occurrence', value.schedule?.occurrence ?? null)
+    await nextTick()
+    if (!current()) return
     if (confirmed) {
       pending.value = null
       reset()
@@ -138,7 +144,8 @@ const selected = ref('fixed')
 const customMinutes = ref('')
 async function enroll() {
   if (locked.value || !current()) return
-  if (schedule.value) return
+  const completed = schedule.value?.complete ? schedule.value.policy?.cycle : null
+  if (schedule.value && (!completed || hasDraft.value)) return
   const kind = selected.value
   let policy = state.value.presets?.[kind]
   if (kind === 'custom') {
@@ -156,8 +163,12 @@ async function enroll() {
   error.value = ''
   try {
     const allowed = await askConfirm(
-      timing + '所有空位都自评记得且未使用提示或揭示才前进一级，其他结果回退一级，最低为起始级。',
-      { confirmLabel: '确认加入复习' },
+      (completed
+        ? `保留第 ${completed} 个周期的记录，从第 ${completed + 1} 个周期的第一轮开始。`
+        : '') +
+        timing +
+        '所有空位都自评记得且未使用提示或揭示才前进一级，其他结果回退一级，最低为起始级。',
+      { confirmLabel: completed ? '确认重新加入' : '确认加入复习' },
     )
     if (!allowed || !current()) return
     const data = await http.post(api + '/enroll', {
@@ -165,8 +176,17 @@ async function enroll() {
       rule: 'all_independent',
       confirmed: true,
       ...(policy ? { policy } : {}),
+      ...(completed ? { completed_cycle: completed } : {}),
     })
-    if (current()) state.value.schedule = data
+    if (!current()) return
+    if (completed && data?.policy?.cycle !== completed + 1) throw new Error('周期已变化')
+    state.value.schedule = data
+    emit('occurrence', data.occurrence)
+    if (completed) {
+      state.value.occurrence_aids = {}
+      await nextTick()
+      if (current()) reset()
+    }
   } catch (e) {
     if (current()) error.value = (e.message || '响应未确认') + '，请回查复习安排。'
   } finally {
@@ -218,6 +238,7 @@ async function submit(mode) {
       command_id: crypto.randomUUID(),
       mode,
       occurrence: mode === 'scheduled' ? schedule.value.occurrence : null,
+      ...(mode === 'practice' ? { practice_occurrence: schedule.value?.occurrence ?? null } : {}),
       parts: parts.value.map((p) => ({ ...p })),
     }
   }
@@ -228,7 +249,12 @@ async function submit(mode) {
     if (!current()) return
     state.value.last = result
     state.value.schedule = result.schedule
-    if (result.mode === 'scheduled') state.value.occurrence_aids = {}
+    if (result.mode === 'scheduled') {
+      state.value.occurrence_aids = {}
+      emit('occurrence', result.schedule.occurrence)
+      await nextTick()
+      if (!current()) return
+    }
     pending.value = null
     reset()
     busy.value = false
@@ -294,8 +320,10 @@ async function submit(mode) {
           </div>
         </template>
       </div>
-      <fieldset v-else :disabled="locked">
-        <legend>加入本版复习</legend>
+      <fieldset v-if="!schedule || schedule.complete" :disabled="locked">
+        <legend>{{ schedule ? '重新加入本版复习' : '加入本版复习' }}</legend>
+        <p v-if="schedule">新周期从第一轮开始，保留此前的作答与辅助记录。</p>
+        <p v-if="schedule && hasDraft">请先记录自由练习，或清空当前作答后再开始新周期。</p>
         <template v-if="state.presets">
           <label
             >策略
@@ -316,8 +344,12 @@ async function submit(mode) {
           </label>
           <p v-else>各轮间隔 {{ state.presets[selected].minutes.join('、') }} 分钟</p>
         </template>
-        <button class="btn btn-outline" :disabled="locked" @click="enroll">
-          加入{{ names[selected] }}复习
+        <button
+          class="btn btn-outline"
+          :disabled="locked || (!!schedule && hasDraft)"
+          @click="enroll"
+        >
+          {{ schedule ? '重新加入' : '加入' }}{{ names[selected] }}复习
         </button>
       </fieldset>
       <p v-if="schedule?.policy">

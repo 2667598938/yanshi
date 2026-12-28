@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import JSON, Numeric, case, cast, delete, func, select
+from sqlalchemy import JSON, Numeric, case, cast, delete, func, select, tuple_
 
 from app.deps import get_current_user, get_db
 from app.errors import ApiError, ok
@@ -11,6 +11,7 @@ from app.infra.services.write_guard import account_write
 from app.models import LearningRecord
 from app.models.v3 import (
     ClozeCard,
+    ClozeCycle,
     ClozeVersion,
     PaperScore,
 )
@@ -35,9 +36,7 @@ class ClozeInput(BaseModel):
 
 
 @router.post("/cloze-cards/reveal")
-def reveal_cards(
-    body: card_review.Reveal, user=Depends(get_current_user), db=Depends(get_db)
-):
+def reveal_cards(body: card_review.Reveal, user=Depends(get_current_user), db=Depends(get_db)):
     with account_write(db, user.id):
         result = card_review.reveal_cards(db, user.id, body)
         db.commit()
@@ -75,7 +74,21 @@ def list_cloze(subject: str | None = None, user=Depends(get_current_user), db=De
         query = query.where(ClozeCard.subject == subject)
     rows = db.scalars(query.order_by(ClozeCard.id.desc()).limit(200)).all()
     versions = cloze.versions(db, rows)
-    return ok([cloze.payload(r, versions.get(r.id, 1)) for r in rows])
+    # 只取当前版本的轮次标识，不读取整段复习历史。
+    pairs = [(r.id, versions.get(r.id, 1)) for r in rows]
+    occurrences = dict(
+        db.execute(
+            select(ClozeCycle.card_id, ClozeCycle.occurrence).where(
+                tuple_(ClozeCycle.card_id, ClozeCycle.version).in_(pairs)
+            )
+        ).all()
+    )
+    return ok(
+        [
+            cloze.payload(r, versions.get(r.id, 1)) | {"practice_occurrence": occurrences.get(r.id)}
+            for r in rows
+        ]
+    )
 
 
 @router.post("/cloze-cards")
