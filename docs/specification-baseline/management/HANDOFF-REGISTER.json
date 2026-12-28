@@ -720,6 +720,32 @@
       "audit_status": "bounded_read_only_review_formal_audit_pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "继续隔离核验管理端 npm 测试依赖链中危告警。保留供应商实扣和正式独审门禁。"
+    },
+    {
+      "id": "H-AI-GW-18",
+      "task_id": "AI-GW-18",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "管理端测试依赖安全整改与网关复测",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-admin-test-security-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "2618eca89a811abe096a4a821a78b44097211656",
+      "code_candidate_sha": "21c8bae4278ccacc0567a6b07ea7f6251fb1fb09",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-admin-test-security/INDEPENDENT-AUDIT.md",
+        "docs/specification-baseline/evidence/20261228-ai-admin-test-security/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-admin-test-security/check-toolchain.mjs",
+        "docs/specification-baseline/evidence/20261228-ai-admin-test-security/npm-audit-before.txt",
+        "docs/specification-baseline/evidence/20261228-ai-admin-test-security/parent-status.json",
+        "docs/specification-baseline/evidence/20261228-ai-admin-test-security/test-results.json",
+        "docs/specification-baseline/evidence/20261228-ai-admin-test-security/SHA256SUMS.txt"
+      ],
+      "evidence_sha256": "c8d2e452c3e7b60caeb72cd663b0e6323f17eb86215b8ae69cecc6c4be8a243a",
+      "local_status": "开发依赖原有 6 项中危，更新后 npm 全量和生产依赖审计均为 0 项。Node 5 和 Vitest 834 通过，1 项浏览器条件跳过后单独通过，构建成功。最终 PostgreSQL 84 通过，清理退出 0。",
+      "audit_status": "bounded_read_only_review_formal_audit_pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "回读最新草稿与手动工作流，先核对正式审查和 Pillow 严格审计，继续收集已授权的模型与实扣凭据。"
     }
   ],
   "required_fields": [
