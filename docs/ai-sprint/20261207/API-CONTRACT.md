@@ -187,3 +187,7 @@ Provider 内部异常可携带过滤后的 request_id、served_model、实际 ht
 在 message_start 与 message_delta 都出现的 input_tokens、output_tokens、cache_read_input_tokens 和 cache_creation_input_tokens 必须是非负整数，后值不得小于前值。沿用已有协议对结束事件和必填字段的检查。合法的最终累计值覆盖首帧值，只计算一次。尾帧省略的可选计数沿用首帧值。
 
 重复字段矛盾时，免费原生流式返回 usage_unverified 并要求客户端丢弃临时内容。保留实际发送渠道和待核的 Token 预留。同键重放不再次发送。匹配供应商金额只解决该笔实付的对账，不能补全未知用量。
+
+### AI-GW-24 阻止冲突请求 ID 关联供应商账单
+
+普通 JSON 和原生 SSE 在响应头回调前共同核对 request-id 与 x-request-id。只提供一项时按既有规则过滤。两项同时提供时须逐字符一致，区分大小写。若不一致，成功和失败响应都不记录供应商请求 ID，不从正文补取。账单保持未匹配，已发送的成本仍待核实。用量核验、用户收据与原有扣减规则不变。

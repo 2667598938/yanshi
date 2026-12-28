@@ -1,0 +1,22 @@
+{
+  "pr": 272,
+  "head": "integration/ai-stream-cumulative-usage-dec28",
+  "head_sha": "1e14fd5696601bee0381fb7588a3e7a28900f885",
+  "tree": "d7c242aa578968e9a5caf12eb85fd33df0da00da",
+  "code_candidate": "0ecde845f7e9d8d60aaad9775bbcceacf3e2bc6e",
+  "base": "integration/ai-usage-consistency-dec28",
+  "base_sha": "4c7407b1d85fb1656261d9cb819e4c9c520722a7",
+  "draft": true,
+  "manifest_sha256": "f7e8a4ba06dc318a93d417ac59e74e0e6c2683181ac4a782217beb76ce2ce2e0",
+  "formal_reviews": 0,
+  "comments": 0,
+  "workflows": [
+    {
+      "name": "Codex task status",
+      "run_number": 1957,
+      "id": 52272868441,
+      "event": "pull_request",
+      "conclusion": "success"
+    }
+  ]
+}

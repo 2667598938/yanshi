@@ -1,0 +1,26 @@
+[refs24-red] exit=1
+E   AssertionError: assert ('case-A' is None)
+/workspace/gateway/server/app/tests/test_ai_request_references.py:55: AssertionError: assert ('case-A' is None)
+E   AssertionError: assert 'matched_no_estimate' == 'unmatched'
+/workspace/gateway/server/app/tests/test_ai_request_references.py:33: AssertionError: assert 'matched_no_estimate' == 'unmatched'
+E   AssertionError: assert ('case-A' is None)
+/workspace/gateway/server/app/tests/test_ai_request_references.py:55: AssertionError: assert ('case-A' is None)
+E   AssertionError: assert 'matched_no_estimate' == 'unmatched'
+/workspace/gateway/server/app/tests/test_ai_request_references.py:33: AssertionError: assert 'matched_no_estimate' == 'unmatched'
+E   AssertionError: assert 'one' == None
+/workspace/gateway/server/app/tests/test_ai_request_references.py:72: AssertionError: assert 'one' == None
+FAILED app/tests/test_ai_request_references.py::test_error_responses_do_not_publish_conflicting_ids[text]
+FAILED app/tests/test_ai_request_references.py::test_conflicting_references_cannot_release_a_supplier_hold[False]
+FAILED app/tests/test_ai_request_references.py::test_error_responses_do_not_publish_conflicting_ids[stream_text]
+FAILED app/tests/test_ai_request_references.py::test_conflicting_references_cannot_release_a_supplier_hold[True]
+FAILED app/tests/test_ai_request_references.py::test_only_one_exact_reference_is_usable[headers3-None]
+5 failed, 4 passed, 4 warnings in 25.85s
+
+[refs24-sqlite] exit=0
+84 passed, 2 skipped, 8 warnings in 65.88s (0:01:05)
+
+[refs24-pg] exit=0
+17 passed, 5 warnings in 91.19s (0:01:31)
+
+[strict24] exit=1
+Found 1 known vulnerability in 1 package

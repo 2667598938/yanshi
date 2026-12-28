@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-24 · 阻止冲突请求 ID 关联供应商账单
+
+从 [#272](https://github.com/2667598938/yanshi/pull/272) 的 `1e14fd5696601bee0381fb7588a3e7a28900f885` 接续，分支 `integration/ai-request-id-consistency-dec28`，代码候选 `6dba9d3d6741ea2262d3fdeca1e5016353821332`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-request-id-consistency/README.md)。原版 5 项失败、4 项通过。修复后 SQLite 84 项通过、2 项 PostgreSQL 条件跳过、8 条警告。PostgreSQL 17 项通过、5 条警告，覆盖上述两项。
+
+检查上游返回重复字段时，用量、模型和账单能否被后出现的值覆盖。继续核查独审、完整手动 CI 和 Pillow 官方修复版。 正式审查需绑定候选 SHA。未取得独审签字或发布放行，禁止重发历史失败、腾讯生成、变更收费、合并或部署。
+
 ## AI-GW-23 · 核验 Anthropic 流式累计用量
 
 从 [#271](https://github.com/2667598938/yanshi/pull/271) 的 `4c7407b1d85fb1656261d9cb819e4c9c520722a7` 接续，分支 `integration/ai-stream-cumulative-usage-dec28`，代码候选 `0ecde845f7e9d8d60aaad9775bbcceacf3e2bc6e`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-stream-cumulative-usage/README.md)。原版 9 项反例失败。修正后 SQLite 97 项、PostgreSQL 29 项通过。合成备用渠道累计用量倒退时丢弃临时内容，保留待核 Token。后端 32 个 test_ai*.py 文件中 443 项通过、4 项按 PostgreSQL 条件跳过、15 条警告。跳过的四项在同一候选上分组使用 PostgreSQL 复测通过。

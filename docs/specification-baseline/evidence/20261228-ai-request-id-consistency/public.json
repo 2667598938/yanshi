@@ -1,0 +1,78 @@
+{
+  "utc": "2026-12-28T10:21:28.410229+00:00",
+  "lock_sha256": "ccdd296cade5569ccb6935dac47f18f787e6ad7a9c4b7e08e3a2265aeb51c122",
+  "https://pypi.org/pypi/pillow/json": "13.0.0",
+  "https://api.osv.dev/v1/vulns/GHSA-rr9w-vmjp-9cg9": [
+    [
+      "CVE-2026-137940"
+    ],
+    [
+      [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "last_affected": "13.0.0"
+            }
+          ]
+        }
+      ]
+    ]
+  ],
+  "audit": {
+    "exit": 1,
+    "total": 83,
+    "packages": [
+      {
+        "name": "pillow",
+        "version": "13.0.0",
+        "vulns": [
+          {
+            "id": "CVE-2026-137940",
+            "fix_versions": [],
+            "aliases": [
+              "GHSA-rr9w-vmjp-9cg9"
+            ]
+          }
+        ]
+      }
+    ],
+    "sha256": "3ea41c63afdec360cd8e1d1904fb4ced21d88227dd3bb93d1f7b5685e9d90e12"
+  },
+  "github_release": {
+    "tag": "13.0.0",
+    "via": "GitHub connector",
+    "direct_http": 403
+  },
+  "public": {
+    "chat": {
+      "url": "https://www.teleai.com.cn/doc/cQo5DXMRNoHECdaPasOv/hjQ3zhABy0YZFlT3o42b",
+      "sha256": "a9f7ac411f50b8c92ba78dbf3d4187c18f521598019f205f546c8342353cc48c",
+      "same_as_gw20": false,
+      "visible_sha256": "09cec8a1b6d99bbf252b6f02017c692f4a79d2fdbd5c3510a8ad00c47e3c8d81",
+      "same_visible_as_gw20": false
+    },
+    "anthro": {
+      "url": "https://www.teleai.com.cn/doc/AKxJsPoX7N11msPFN7UM/R5HZSEjwFqL7M0XismLR",
+      "sha256": "1abed91fcad1c58a32eb7b30f3592afa05c387646a7a9f2618df5557cf70c98e",
+      "same_as_gw20": false,
+      "visible_sha256": "13f16aff87abd4d5538567fad51822cb37660565c170427a8c6eb7eeff4069f1",
+      "same_visible_as_gw20": false
+    },
+    "vision": {
+      "url": "https://www.teleai.com.cn/doc/V8kLnfmnH1DhV1X4lhpK/vo495VKWgXyTR4WoeD5q",
+      "sha256": "4253fbcf680a888e06723ed190e27e81fd7d982fbebe082b211184f7f3ae3503",
+      "same_as_gw20": false,
+      "visible_sha256": "565bc6d31312608ef599a5ded0322d0d681c9f8b1f84801675be81aad357111c",
+      "same_visible_as_gw20": true
+    },
+    "public_catalog": {
+      "url": "https://www.678api.ai/api/pricing",
+      "sha256": "7cdea0ad37969a6a5c867eaa796c2a58a85d13aa80eac4db87edd933e154f4bd",
+      "same_as_gw20": false
+    }
+  }
+}

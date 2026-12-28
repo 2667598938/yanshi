@@ -1,0 +1,378 @@
+{
+  "utc": "2026-12-28 10:20 UTC",
+  "main": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+  "reviewed_heads": [
+    {
+      "pr": 255,
+      "head": "15208faf57cd75081374c2688f5dc44a19050f42",
+      "base": "f762c33a8197104588ac448e37f9eb3cd71533a4",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1935,
+          "success",
+          52232813838
+        ]
+      ]
+    },
+    {
+      "pr": 256,
+      "head": "d822198403a4b2531c37f4083d250714b253c530",
+      "base": "15208faf57cd75081374c2688f5dc44a19050f42",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1936,
+          "success",
+          52235524889
+        ]
+      ]
+    },
+    {
+      "pr": 257,
+      "head": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
+      "base": "d822198403a4b2531c37f4083d250714b253c530",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1937,
+          "success",
+          52238096052
+        ]
+      ]
+    },
+    {
+      "pr": 258,
+      "head": "0528c2eb631162bb5f2483c58657a2b2560604c5",
+      "base": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1938,
+          "success",
+          52239183588
+        ]
+      ]
+    },
+    {
+      "pr": 259,
+      "head": "1a0db557f79f4d9123319dd027653060405f45b6",
+      "base": "0528c2eb631162bb5f2483c58657a2b2560604c5",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1939,
+          "success",
+          52239581956
+        ]
+      ]
+    },
+    {
+      "pr": 260,
+      "head": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+      "base": "1a0db557f79f4d9123319dd027653060405f45b6",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1940,
+          "success",
+          52241224663
+        ]
+      ]
+    },
+    {
+      "pr": 261,
+      "head": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+      "base": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1941,
+          "success",
+          52243270618
+        ]
+      ]
+    },
+    {
+      "pr": 262,
+      "head": "c8853c9967f99ce832248a471361ae149b49a7e6",
+      "base": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1943,
+          "success",
+          52244976024
+        ]
+      ]
+    },
+    {
+      "pr": 263,
+      "head": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+      "base": "c8853c9967f99ce832248a471361ae149b49a7e6",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1944,
+          "success",
+          52255090989
+        ]
+      ]
+    },
+    {
+      "pr": 264,
+      "head": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+      "base": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1945,
+          "success",
+          52257613501
+        ]
+      ]
+    },
+    {
+      "pr": 265,
+      "head": "69ed3dc58e1a5883a5f03d42ad9e2d457dc29b80",
+      "base": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1946,
+          "success",
+          52258343170
+        ]
+      ]
+    },
+    {
+      "pr": 266,
+      "head": "2618eca89a811abe096a4a821a78b44097211656",
+      "base": "69ed3dc58e1a5883a5f03d42ad9e2d457dc29b80",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1947,
+          "success",
+          52259941540
+        ]
+      ]
+    },
+    {
+      "pr": 267,
+      "head": "3846e60bda9c5cdeec38caf156f8a9fa318bef42",
+      "base": "2618eca89a811abe096a4a821a78b44097211656",
+      "draft": true,
+      "state": "open",
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1948,
+          "success",
+          52260852926
+        ],
+        [
+          "workflow_dispatch",
+          "PostgreSQL migrations",
+          85,
+          "success",
+          52260879201
+        ],
+        [
+          "workflow_dispatch",
+          "CI",
+          724,
+          "cancelled",
+          52260871718
+        ]
+      ],
+      "reviews": 0
+    },
+    {
+      "pr": 268,
+      "head": "e22d8f5fec0304ea18e7c79c86e4f8160b5fa8be",
+      "base": "3846e60bda9c5cdeec38caf156f8a9fa318bef42",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1951,
+          "success",
+          52264340295
+        ],
+        [
+          "workflow_dispatch",
+          "CI",
+          725,
+          "failure",
+          52264363602
+        ]
+      ]
+    },
+    {
+      "pr": 269,
+      "head": "3730c2647677fde653e6c0a01f47e26bda8b5067",
+      "base": "e22d8f5fec0304ea18e7c79c86e4f8160b5fa8be",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1954,
+          "success",
+          52269841324
+        ]
+      ]
+    },
+    {
+      "pr": 270,
+      "head": "97a209ccaad6bb9e665ced26146963647ec7b3af",
+      "base": "3730c2647677fde653e6c0a01f47e26bda8b5067",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1955,
+          "success",
+          52270669506
+        ]
+      ]
+    },
+    {
+      "pr": 271,
+      "head": "4c7407b1d85fb1656261d9cb819e4c9c520722a7",
+      "base": "97a209ccaad6bb9e665ced26146963647ec7b3af",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1956,
+          "success",
+          52271371122
+        ]
+      ]
+    },
+    {
+      "pr": 272,
+      "head": "1e14fd5696601bee0381fb7588a3e7a28900f885",
+      "base": "4c7407b1d85fb1656261d9cb819e4c9c520722a7",
+      "draft": true,
+      "state": "open",
+      "reviews": 0,
+      "comments": 0,
+      "runs": [
+        [
+          "pull_request",
+          "Codex task status",
+          1957,
+          "success",
+          52272868441
+        ]
+      ]
+    }
+  ],
+  "ci725": [
+    {
+      "id": 161625702087,
+      "name": "后端依赖安全审计",
+      "conclusion": "failure"
+    },
+    {
+      "id": 161625702369,
+      "name": "Linux容器部署验收",
+      "conclusion": "success"
+    },
+    {
+      "id": 161625702409,
+      "name": "后端测试",
+      "conclusion": "success"
+    },
+    {
+      "id": 161625702479,
+      "name": "四人任务队列与审查规则",
+      "conclusion": "success"
+    },
+    {
+      "id": 161625702504,
+      "name": "前端构建",
+      "conclusion": "success"
+    }
+  ]
+}
