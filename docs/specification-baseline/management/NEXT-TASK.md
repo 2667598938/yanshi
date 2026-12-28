@@ -1,5 +1,7 @@
 # 研时当前任务
 
+**2026-12-28 额度中断补录：** [恢复记录及可复制接续指令](../../development/handoff-20261228-credit-recovery.md)。已重新核对 c562aa6 的四流七作业与两份 JUnit，并按作业及制品编号补录。之后的模考、AI 任务、F5 与许可改动仅为中断会话报告，先恢复原工作树并复核真实差异；未增加正式验收，未放行。原记录保留如下。
+
 ## 当前任务
 
 主代理接续 [PR #244](https://github.com/2667598938/yanshi/pull/244) 的 `refactor/yanshi-modules-20261226`。先回读远端和工作树，按[授权记录](AUTHORIZATION-LEDGER.json) AUTH-OWNER-PR244-FULL 与[队列](FOUR-CODEX-QUEUE.json) single_writer 统一写入正式分支。前端已解冻。接手基准 `4fbed552df086b4652442a9057bb7e6bd539ef80`。查[当前状态及顺序](PROJECT-STATUS.md)、[交接分册](HANDOFF-REGISTER-RELEASE-CHECK-20261226.json)。不合并、不部署、不启用真实渠道。
