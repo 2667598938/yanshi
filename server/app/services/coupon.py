@@ -17,19 +17,49 @@ ONLINE_LOCK_MINUTES = 30
 MANUAL_LOCK_MINUTES = 60 * 24 * 7
 
 
-def _coupon_value(row):
-    value = dict(row.value or {})
-    try:
-        percent = int(value.get("percent_off") or 0)
-        minimum = int(value.get("min_amount_cents") or 0)
-        maximum = int(value.get("max_discount_cents") or 0)
-    except (TypeError, ValueError) as exc:
-        raise ApiError(500, 50001, "折扣券配置无效") from exc
-    if percent <= 0 or percent > 90:
-        raise ApiError(500, 50001, "折扣券减免比例必须在 1%-90% 之间")
-    if minimum < 0 or maximum < 0:
-        raise ApiError(500, 50001, "折扣券金额配置无效")
+INVALID_DISCOUNT_MESSAGE = "折扣券配置不完整或无效，请联系管理员处理"
+
+
+def _integer_field(value, key, default=None):
+    raw = value.get(key, default)
+    if default is not None and (raw is None or raw == ""):
+        raw = default
+    # Never infer a missing or fractional discount, or treat a boolean as money.
+    if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
+        raise ValueError(key)
+    parsed = int(raw)
+    if isinstance(raw, float) and raw != parsed:
+        raise ValueError(key)
+    return parsed
+
+
+def discount_terms(value):
+    """Parse explicit integer discount terms without guessing legacy values."""
+    if not isinstance(value, dict):
+        raise ValueError("discount configuration")
+    percent = _integer_field(value, "percent_off")
+    minimum = _integer_field(value, "min_amount_cents", 0)
+    maximum = _integer_field(value, "max_discount_cents", 0)
+    if not 1 <= percent <= 90 or minimum < 0 or maximum < 0:
+        raise ValueError("discount configuration")
     return percent, minimum, maximum
+
+
+def unavailable_reason(row):
+    """Expose a derived availability state, leaving persisted lifecycle intact."""
+    if row.kind == "discount" and row.status == "active":
+        try:
+            discount_terms(row.value)
+        except (ValueError, TypeError, OverflowError):
+            return INVALID_DISCOUNT_MESSAGE
+    return ""
+
+
+def _coupon_value(row):
+    try:
+        return discount_terms(row.value)
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ApiError(409, 40908, INVALID_DISCOUNT_MESSAGE) from exc
 
 
 def release_expired(db: Session, now=None):

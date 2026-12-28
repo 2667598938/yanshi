@@ -37,6 +37,10 @@ const activeDiscountCoupons = computed(() =>
   coupons.value.filter((item) => item.kind === 'discount' && item.status === 'active'),
 )
 
+const unavailableDiscountCoupons = computed(() =>
+  coupons.value.filter((item) => item.kind === 'discount' && item.status === 'unavailable'),
+)
+
 function couponDiscountText(coupon) {
   const value = coupon.value || {}
   return `减免 ${Number(value.percent_off || 0)}%${
@@ -186,6 +190,9 @@ onMounted(load)
           </button>
         </div>
         <p v-else class="coupon-empty">暂无可用折扣券，可在活动中心领取。</p>
+        <p v-for="coupon in unavailableDiscountCoupons" :key="coupon.code" class="coupon-empty">
+          {{ coupon.code }} · {{ coupon.unavailable_reason || '暂不可用，请联系管理员' }}
+        </p>
       </div>
 
       <!-- 套餐：月/季/年三档，默认定价；暂未接支付网关，只展示 -->

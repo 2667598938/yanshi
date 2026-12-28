@@ -181,7 +181,7 @@ def admin_coupons(db=Depends(get_db), admin=Depends(get_admin)):
     coupon.release_expired(db)
     db.commit()
     rows = db.scalars(select(MarketingCoupon).order_by(MarketingCoupon.id.desc()).limit(200)).all()
-    return ok([marketing.coupon_payload(row) for row in rows])
+    return ok([marketing.coupon_payload(row, admin=True) for row in rows])
 
 
 @router.post("/admin/marketing/coupons/{coupon_id}/revoke")
@@ -199,4 +199,4 @@ def admin_revoke_coupon(
     row.status = "revoked"
     db.commit()
     audit(db, request, "admin.marketing.coupon.revoke", admin.id, detail=str(coupon_id))
-    return ok(marketing.coupon_payload(row))
+    return ok(marketing.coupon_payload(row, admin=True))

@@ -2,9 +2,11 @@
 
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import select
 
 from app.models import MarketingCoupon
+from app.services.coupon import discount_terms
 from app.tests.conftest import login
 from app.time import utcnow
 
@@ -217,3 +219,77 @@ def test_expired_coupon_lock_is_released(client):
     assert again.status_code == 200, again.text
     assert again.json()["data"]["amount_cents"] == created["amount_cents"]
     assert coupon_status(client, uh, code)["status"] == "locked"
+
+
+def test_legacy_discount_unavailable_without_changing_lifecycle(client):
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    user = member(client, ah, "legacy-discount@test.com")
+    uh = h(user["access_token"])
+    other = member(client, ah, "other-discount@test.com")
+    oh = h(other["access_token"])
+    code = discount_coupon(client, ah, uh, "legacy_discount_20")
+    with client.app.state.session_factory() as db:
+        row = db.scalar(select(MarketingCoupon).where(MarketingCoupon.code == code))
+        row.value = {"kind": "discount", "days": 1, "units": 1}
+        coupon_id, owner_id = row.id, row.user_id
+        db.commit()
+
+    public = coupon_status(client, uh, code)
+    assert public["status"] == "unavailable"
+    assert public["unavailable_reason"]
+    assert "user_id" not in public
+    admin_rows = client.get("/api/v1/admin/marketing/coupons", headers=ah).json()["data"]
+    item = next(row for row in admin_rows if row["code"] == code)
+    assert item["user_id"] == owner_id
+    assert item["status"] == "unavailable"
+    assert client.get("/api/v1/admin/marketing/coupons", headers=uh).status_code == 403
+
+    for mode, endpoint in (("manual", "manual-orders"), ("sandbox", "orders")):
+        settings = client.put(
+            "/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": mode}
+        )
+        assert settings.status_code == 200
+        for _ in range(2):
+            result = client.post(
+                f"/api/v1/commerce/{endpoint}",
+                headers=uh,
+                json={"sku": "vip_monthly", "idempotency_key": "legacy-test", "coupon_code": code},
+            )
+            assert result.status_code == 409, result.text
+            assert result.json()["code"] == 40908
+        denied = client.post(
+            f"/api/v1/commerce/{endpoint}",
+            headers=oh,
+            json={"sku": "vip_monthly", "idempotency_key": "legacy-other", "coupon_code": code},
+        )
+        assert denied.status_code == 404, denied.text
+
+    with client.app.state.session_factory() as db:
+        row = db.get(MarketingCoupon, coupon_id)
+        assert row.status == "active"
+        assert row.locked_ref is None
+        assert row.used_at is None
+        assert row.value == {"kind": "discount", "days": 1, "units": 1}
+    revoked = client.post(f"/api/v1/admin/marketing/coupons/{coupon_id}/revoke", headers=ah)
+    assert revoked.status_code == 200, revoked.text
+    assert revoked.json()["data"]["status"] == "revoked"
+    assert coupon_status(client, uh, code)["status"] == "revoked"
+
+
+def test_invalid_discount_values_are_not_rounded_or_defaulted():
+    for value in (
+        {},
+        {"percent_off": True},
+        {"percent_off": 20.5},
+        {"percent_off": "bad"},
+        {"percent_off": 20, "min_amount_cents": -1},
+        {"percent_off": 20, "max_discount_cents": 1.5},
+        [],
+        None,
+    ):
+        with pytest.raises((ValueError, TypeError, OverflowError)):
+            discount_terms(value)
+    assert discount_terms({"percent_off": 20}) == (20, 0, 0)
+    assert discount_terms({"percent_off": 20, "min_amount_cents": None}) == (20, 0, 0)
+    assert discount_terms({"percent_off": "20", "min_amount_cents": "100"}) == (20, 100, 0)

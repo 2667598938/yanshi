@@ -21,6 +21,7 @@ from ..models import (
 )
 from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..time import utcnow
+from . import coupon as coupon_service
 from . import segments as segment_service
 
 STATUSES = {"draft", "published", "paused", "ended", "archived"}
@@ -133,14 +134,16 @@ def claim_payload(row, db=None):
     return data
 
 
-def coupon_payload(row):
-    return {
+def coupon_payload(row, *, admin=False):
+    reason = coupon_service.unavailable_reason(row)
+    data = {
         "id": row.id,
         "campaign_id": row.campaign_id,
         "code": row.code,
         "kind": row.kind,
-        "value": dict(row.value or {}),
-        "status": row.status,
+        "value": row.value if isinstance(row.value, dict) else {},
+        "status": "unavailable" if reason else row.status,
+        "unavailable_reason": reason or None,
         "expires_at": row.expires_at.isoformat() if row.expires_at else None,
         "used_at": row.used_at.isoformat() if row.used_at else None,
         "locked_at": row.locked_at.isoformat() if row.locked_at else None,
@@ -148,6 +151,9 @@ def coupon_payload(row):
         "locked_ref": row.locked_ref,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
+    if admin:
+        data["user_id"] = row.user_id
+    return data
 
 
 def _active_window(row, at=None):
@@ -297,13 +303,10 @@ def _validate_reward(reward_type, reward_value):
         if kind == "token_units" and int(value.get("units") or 0) <= 0:
             raise ApiError(400, 40004, "Token 优惠券必须填写正的数量")
         if kind == "discount":
-            percent = int(value.get("percent_off") or 0)
-            if percent <= 0 or percent > 90:
-                raise ApiError(400, 40004, "折扣券减免比例必须在 1%-90% 之间")
-            if int(value.get("min_amount_cents") or 0) < 0:
-                raise ApiError(400, 40004, "折扣券最低消费不能为负")
-            if int(value.get("max_discount_cents") or 0) < 0:
-                raise ApiError(400, 40004, "折扣券最高抵扣不能为负")
+            try:
+                coupon_service.discount_terms(value)
+            except (ValueError, TypeError, OverflowError) as exc:
+                raise ApiError(400, 40004, "折扣券减免比例或金额配置无效") from exc
     if reward_type == "feature" and not str(value.get("feature") or "").strip():
         raise ApiError(400, 40006, "功能权益必须填写标识")
 

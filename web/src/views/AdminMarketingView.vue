@@ -131,7 +131,7 @@ function setForm(item) {
   form.reward_days = Number((item.reward_value || {}).days || 0)
   form.reward_units = Number((item.reward_value || {}).units || 0)
   form.coupon_kind = (item.reward_value || {}).kind || 'membership_days'
-  form.discount_percent = Number((item.reward_value || {}).percent_off || 20)
+  form.discount_percent = item.reward_value?.percent_off ?? ''
   form.discount_max_yuan = Number((item.reward_value || {}).max_discount_cents || 0) / 100
   form.discount_min_yuan = Number((item.reward_value || {}).min_amount_cents || 0) / 100
   form.reward_feature = (item.reward_value || {}).feature || ''
@@ -167,7 +167,11 @@ function buildBody() {
   } else if (form.reward_type === 'coupon') {
     reward_value.kind = form.coupon_kind
     if (form.coupon_kind === 'discount') {
-      reward_value.percent_off = Number(form.discount_percent || 0)
+      const percent = Number(form.discount_percent)
+      if (!Number.isInteger(percent) || percent < 1 || percent > 90) {
+        throw new Error('请明确填写 1–90 的整数减免比例，不自动推定历史券比例')
+      }
+      reward_value.percent_off = percent
       reward_value.max_discount_cents = Math.round(Number(form.discount_max_yuan || 0) * 100)
       reward_value.min_amount_cents = Math.round(Number(form.discount_min_yuan || 0) * 100)
     } else {
@@ -388,11 +392,22 @@ onMounted(load)
           <div>
             <strong>{{ item.code }}</strong>
             <small
-              >{{ item.kind }} · {{ item.status }} ·
-              {{ item.user_id ? `用户 #${item.user_id}` : '通用' }}</small
+              >{{ item.kind }} · {{ item.status === 'unavailable' ? '待处理' : item.status }} ·
+              {{
+                item.user_id == null
+                  ? item.user_id === null
+                    ? '未绑定'
+                    : '归属未知'
+                  : `用户 #${item.user_id}`
+              }}</small
             >
           </div>
-          <button v-if="item.status === 'active'" class="ghost" @click="revokeCoupon(item)">
+          <small v-if="item.unavailable_reason">{{ item.unavailable_reason }}</small>
+          <button
+            v-if="['active', 'unavailable'].includes(item.status)"
+            class="ghost"
+            @click="revokeCoupon(item)"
+          >
             撤销
           </button>
         </div>
