@@ -804,7 +804,41 @@
       "local_status": "原版 8 个策略收紧场景仍发送。修复后 SQLite 定向 9 项、相关回归 39 项通过，PostgreSQL 钱包及预算 141 项、独立额度并发 1 项通过。#268 严格扫描仅命中 Pillow，发布阻塞。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "检查配置锁等待期间跨 UTC 日与过期时刻的派发行为。保留 Pillow 告警和供应商异名、超限、图片支持及实际成本阻塞。"
+      "next_action": "检查配置锁等待期间跨 UTC 日与过期时刻的派发行为。保留 Pillow 告警和供应商异名、超限、图片支持及实际成本阻塞。",
+      "pr": 269,
+      "delivery_head_sha": "3730c2647677fde653e6c0a01f47e26bda8b5067"
+    },
+    {
+      "id": "H-AI-GW-21",
+      "task_id": "AI-GW-21",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "在配置锁内判定报价、排队期限和预算日",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-dispatch-clock-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "3730c2647677fde653e6c0a01f47e26bda8b5067",
+      "code_candidate_sha": "f5b53a0b8cda49cd56a3eaffa2cb23651664f9f6",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "server/app/services/ai_free_budget.py",
+        "server/app/services/ai_routing.py",
+        "server/app/services/ai_supplier_budget.py",
+        "server/app/services/ai_wallet.py",
+        "server/app/tests/test_ai_dispatch_clock.py",
+        "docs/specification-baseline/evidence/20261228-ai-dispatch-clock/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-dispatch-clock/parent.json",
+        "docs/specification-baseline/evidence/20261228-ai-dispatch-clock/test-results.txt",
+        "docs/specification-baseline/evidence/20261228-ai-dispatch-clock/SHA256SUMS.txt",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "102aba9a4bd0a7972a1a73561608f55ef2d5991647f84dd040dc9f51ec5e7b13",
+      "local_status": "原版跨日、排队过期和报价过期等 6 项失败，修正后定向 6 项通过。最终 PostgreSQL 73 项通过，SQLite 28 项通过、1 项 PostgreSQL 专用条件跳过。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "核对普通文本和流式的总用量与分项矛盾时能否误结算或释放预留。继续保留 Pillow 和供应商实扣等外部门禁。"
     }
   ],
   "required_fields": [

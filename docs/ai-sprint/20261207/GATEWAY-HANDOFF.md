@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-21 · 在配置锁内判定报价、排队期限和预算日
+
+从 [#269](https://github.com/2667598938/yanshi/pull/269) 的 `3730c2647677fde653e6c0a01f47e26bda8b5067` 接续，分支 `integration/ai-dispatch-clock-dec28`，代码候选 `f5b53a0b8cda49cd56a3eaffa2cb23651664f9f6`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-dispatch-clock/README.md)。原版跨日、排队过期和报价过期等 6 项失败，修正后定向 6 项通过。最终 PostgreSQL 73 项通过，SQLite 28 项通过、1 项 PostgreSQL 专用条件跳过。
+
+核对普通文本和流式的总用量与分项矛盾时能否误结算或释放预留。继续保留 Pillow 和供应商实扣等外部门禁。 正式审查需绑定候选 SHA。未取得独审签字或发布放行，禁止重发历史失败、腾讯生成、变更收费、合并或部署。
+
 ## AI-GW-20 · 免费请求派发前复核当日限额
 
 从 [#268](https://github.com/2667598938/yanshi/pull/268) 的 `e22d8f5fec0304ea18e7c79c86e4f8160b5fa8be` 接续，分支 `integration/ai-free-dispatch-limits-dec28`，代码候选 `b545bdf2d03a0dbb88b2f1e8cd3344be792a1979`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-free-dispatch-limits/README.md)。原版 8 个策略收紧场景仍发送。修复后 SQLite 定向 9 项、相关回归 39 项通过，PostgreSQL 钱包及预算 141 项、独立额度并发 1 项通过。#268 严格扫描仅命中 Pillow，发布阻塞。
