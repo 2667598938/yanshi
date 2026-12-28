@@ -30,6 +30,12 @@ const dateLabel = computed(() => {
   }
 })
 const motto = ref(auth.user?.custom_motto || '')
+const nodeStates = {
+  new: '待添加',
+  saved: '已保存',
+  different: '保留原安排',
+  deleted: '已删除，不会恢复',
+}
 const templates = ref([])
 const templatesFailed = ref(false)
 const applyingKey = ref(null)
@@ -111,7 +117,7 @@ async function applyTemplate(tpl) {
         ? `原申请已确认，首次生成 ${res.created} 个节点，当前安排以列表为准`
         : `已按考研日期生成 ${res.created} 个节点${res.skipped ? `，跳过 ${res.skipped} 个已建节点` : ''}`,
     )
-    await nodes.load(true)
+    await Promise.all([nodes.load(true), loadTemplates()])
   } catch (e) {
     if (!current()) return
     if (e.status === 409) {
@@ -252,7 +258,7 @@ async function saveMotto() {
           <div>
             <div class="tn-card-title">官方节点模板</div>
             <div class="tn-card-sub">
-              按考研日期换算生成真实时间节点；重复应用会跳过已建节点，不会重复生成。
+              以下为本次从服务器读取的安排。重复应用只添加缺少的节点，保留已改动的安排。
             </div>
           </div>
         </div>
@@ -270,6 +276,9 @@ async function saveMotto() {
               <ul v-if="tpl.items?.length">
                 <li v-for="(item, i) in tpl.items" :key="item.title">
                   <time v-if="tpl.preview">{{ tpl.preview.dates[i] }} · </time>{{ item.title }}
+                  <span v-if="nodeStates[tpl.preview?.states?.[i]]"
+                    >（{{ nodeStates[tpl.preview.states[i]] }}）</span
+                  >
                 </li>
               </ul>
             </div>

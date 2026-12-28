@@ -3,11 +3,12 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 
 from app.deps import get_current_user, get_db
 from app.errors import ApiError, ok
 from app.infra.services.write_guard import account_write
-from app.models import LearningOperation
+from app.models import LearningOperation, LearningRecord
 from app.modules.study.routes.study_records import _create_time_node, _exam_date
 from app.modules.study.services import recurring, repetition, weekly
 from app.modules.sync.services.sync import canonical_signature
@@ -148,9 +149,44 @@ def _preview_template(user, exam, template):
     }
 
 
+def _node_id(key, version, index):
+    return f"tpl-{key}-{index}" if version == 1 else f"tpl-{key}-v{version}-{index}"
+
+
+def _node_state(row, title, target):
+    if row is None:
+        return "new"
+    if row.deleted:
+        return "deleted"
+    record = json.loads(row.body)
+    if isinstance(record, dict) and record.get("type") == "timeNode":
+        value = record.get("value")
+        if (
+            isinstance(value, dict)
+            and value.get("node_name") == title
+            and value.get("target_date") == target
+        ):
+            return "saved"
+    return "different"
+
+
 @router.get("/schedule-templates")
 def list_templates(response: Response, user=Depends(get_current_user), db=Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
+    # 另一设备无需原操作号即可核对当前节点。只查本人的本版编号，不回传历史正文。
+    ids = [
+        _node_id(t["key"], t["version"], i)
+        for t in SCHEDULE_TEMPLATES
+        for i in range(len(t["items"]))
+    ]
+    existing = {
+        row.id: row
+        for row in db.execute(
+            select(LearningRecord.id, LearningRecord.deleted, LearningRecord.body).where(
+                LearningRecord.user_id == user.id, LearningRecord.id.in_(ids)
+            )
+        )
+    }
     result = []
     for template in SCHEDULE_TEMPLATES:
         try:
@@ -159,6 +195,16 @@ def list_templates(response: Response, user=Depends(get_current_user), db=Depend
             if exc.code != 42201:
                 raise
             preview = None
+        if preview:
+            # 已存状态独立于排期签名。同步或删除不会破坏原操作的幂等重试。
+            preview["states"] = [
+                _node_state(
+                    existing.get(_node_id(template["key"], template["version"], i)),
+                    item["title"],
+                    preview["dates"][i],
+                )
+                for i, item in enumerate(template["items"])
+            ]
         result.append({**template, "preview": preview})
     return ok(result)
 
@@ -211,7 +257,7 @@ def apply_template(
             raise ApiError(409, 40902, "排期已变化，请核对最新日期和模板后重新应用")
         for idx, item in enumerate(template["items"]):
             target = preview["dates"][idx]
-            record_id = f"tpl-{key}-{idx}" if version == 1 else f"tpl-{key}-v{version}-{idx}"
+            record_id = _node_id(key, version, idx)
             source = {
                 "key": key,
                 "version": version,

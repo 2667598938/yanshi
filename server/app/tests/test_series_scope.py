@@ -294,3 +294,42 @@ def test_template_replay_returns_counts_not_deleted_data(client):
     assert client.post(url, headers=admin, json=body | {"operation_id": op_id()}).status_code == 409
     with factory() as db:
         assert db.get(LearningRecord, (1, original["nodes"][0]["id"])).deleted
+
+
+def test_template_preview_reports_current_saved_nodes_across_devices(client):
+    from app.models import LearningRecord, User
+    from app.tests.conftest import login
+
+    admin = headers(client)
+    other = register_friend(client, admin, "nodes@test.invalid", "另一账号")
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        db.query(User).update({"exam_date": "2028-12-23"})
+    path = "/api/v1/v3/schedule-templates"
+
+    def preview(actor):
+        return client.get(path, headers=actor).json()["data"][0]["preview"]
+
+    first = preview(admin)
+    assert first["states"] == ["new"] * 5
+    choice = {"version": 1, "snapshot": first["snapshot"], "operation_id": op_id()}
+    url = path + "/foundation/apply"
+    client.post(url, headers=admin, json=choice).raise_for_status()
+    # 首端没有收到保存结果。另一会话没有操作号，直接查看服务端的现状。
+    fresh = login(client, "admin@test.com", "Admin2028")
+    device = {"Authorization": "Bearer " + fresh["access_token"]}
+    assert preview(device)["states"] == ["saved"] * 5
+    assert preview(other)["states"] == ["new"] * 5
+    with factory.begin() as db:
+        row = db.get(LearningRecord, (1, "tpl-foundation-0"))
+        row.deleted, row.body = 1, "null"
+        row = db.get(LearningRecord, (1, "tpl-foundation-1"))
+        row.body = '{"type":"timeNode","value":{"node_name":"私人改名"}}'
+    current = preview(device)
+    assert current["states"] == ["deleted", "different", "saved", "saved", "saved"]
+    assert current["snapshot"] == first["snapshot"] and "私人改名" not in str(current)
+    assert client.post(url, headers=device, json=choice).json()["data"]["replayed"]
+    assert preview(device) == current
+    with factory.begin() as db:
+        db.get(User, 1).exam_date = "2029-12-22"
+    assert preview(device)["states"] == ["deleted"] + ["different"] * 4

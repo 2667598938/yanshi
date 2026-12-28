@@ -496,3 +496,28 @@ it('缺少安全随机数时明确提示并且不提交模板', async () => {
     vi.unstubAllGlobals()
   }
 })
+
+it('在另一台设备按本人服务端现状区分已有、已改和已删除的模板节点', async () => {
+  const template = {
+    ...templatesFixture[0],
+    version: 1,
+    items: ['甲', '乙', '丙', '丁'].map((title) => ({ title })),
+    preview: {
+      dates: ['2028-01-01', '2028-01-02', '2028-01-03', '2028-01-04'],
+      exam_date: '2028-12-23',
+      snapshot: 'b'.repeat(64),
+      states: ['saved', 'different', 'deleted', 'new'],
+    },
+  }
+  http.get.mockResolvedValueOnce([template])
+  const wrapper = mount(TimeNodesView)
+  await flushPromises()
+  expect(wrapper.findAll('.tn-tpl li').map((li) => li.text())).toEqual([
+    expect.stringContaining('已保存'),
+    expect.stringContaining('保留原安排'),
+    expect.stringContaining('已删除，不会恢复'),
+    expect.stringContaining('待添加'),
+  ])
+  expect(http.post).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
