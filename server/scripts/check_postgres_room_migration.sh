@@ -54,5 +54,11 @@ export YANSHI_TEST_POSTGRES_CONTAINER="$container"
 docker exec "$container" createdb -h /fixture-socket -U fixture yanshi_ai_quotas_synthetic
 export YANSHI_TEST_POSTGRES_URL="postgresql+psycopg://fixture@/yanshi_ai_quotas_synthetic?host=$socket_dir"
 DATABASE_URL="$YANSHI_TEST_POSTGRES_URL" python -m alembic upgrade head
+# 钱包夹具自行创建和清理独立 schema，仅连接本批可丢弃的本机套接字。
+export AI_WALLET_TEST_DATABASE_URL="$YANSHI_TEST_COMMERCE_URL"
 python -m pytest -q app/tests/postgres_room_migration_check.py app/tests/postgres_commerce_check.py \
-    app/tests/postgres_operations_check.py app/tests/test_ai_free_quota_postgres.py "$@"
+    app/tests/postgres_operations_check.py app/tests/test_ai_free_quota_postgres.py \
+    app/tests/test_ai_isolated_wallet.py::test_wallet_reconciles_each_run_against_each_bucket \
+    app/tests/test_ai_isolated_wallet.py::test_wallet_admin_reconciles_snapshots_against_events \
+    app/tests/test_ai_isolated_wallet.py::test_wallet_sweeper_recovers_expired_reservation_and_bucket \
+    app/tests/test_ai_isolated_wallet.py::test_wallet_provider_failure_releases_without_delivering "$@"

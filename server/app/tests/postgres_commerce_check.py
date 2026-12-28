@@ -760,3 +760,9 @@ def test_template_replay_returns_counts_not_deleted_data(postgres_client):
     from app.tests import test_series_scope as cases
 
     cases.test_template_replay_returns_counts_not_deleted_data(postgres_client)
+
+
+def test_score_history_pages_stay_bound_to_sealed_exam(postgres_client):
+    from app.tests import test_exam_scores as cases
+
+    cases.test_score_history_pages_stay_bound_to_sealed_exam(postgres_client)
