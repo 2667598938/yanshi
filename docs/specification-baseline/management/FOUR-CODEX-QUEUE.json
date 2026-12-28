@@ -10,13 +10,13 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-GW-30",
-    "scope": "修复学习摘要最终字节预算与跨库记录查询",
+    "task_id": "HELP-01",
+    "scope": "帮助中心分类可见性与全文检索排序",
     "workspace": "/workspace/gateway",
-    "target_branch": "integration/ai-summary-wire-budget-dec28",
+    "target_branch": "integration/help-search-visibility-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "4220b27b4f20427b2bd6cd5a0aa74b2e224162bf",
-    "current_action": "四项超预算反例与 PostgreSQL 查询失败均已复现。最终七文件回归 45 通过、隔离 PostgreSQL 18 通过。前端构建与双宽度 Chromium 通过。",
+    "code_base_ref": "dfaf0cd1b073528a8efffa6b9176e07b5bc1fed6",
+    "current_action": "原版 2 项失败。修正后后端定向 17 通过，前端 3 通过，PostgreSQL 隔离查询验证通过。",
     "next_action": "按用户最新指示先推进整体开发，余下模型兼容问题后置。保留独审、CI、Pillow 和账单门禁。"
   },
   "branch_evidence": {
@@ -5317,7 +5317,7 @@
       ],
       "status": "blocked",
       "audit_status": "pending",
-      "draft_status": "local_candidate",
+      "draft_status": "draft_verified",
       "base_branch": "integration/ai-bounded-reasoning-dec28",
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
@@ -5333,6 +5333,38 @@
         "docs/specification-baseline/evidence/20261228-ai-summary-wire-budget/",
         "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
         "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "pr": 279,
+      "delivery_head_sha": "dfaf0cd1b073528a8efffa6b9176e07b5bc1fed6"
+    },
+    {
+      "id": "HELP-01",
+      "scope": "帮助中心分类可见性与全文检索排序",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/help-search-visibility-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "dfaf0cd1b073528a8efffa6b9176e07b5bc1fed6",
+      "code_candidate_sha": "355f4ee7b7ec542875b8e4cc14e53596fc740942",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "AI-GW-30"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "draft_status": "local_candidate",
+      "base_branch": "integration/ai-summary-wire-budget-dec28",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "server/app/services/help.py",
+        "server/app/routers/help.py",
+        "server/app/tests/test_help.py",
+        "docs/specification-baseline/evidence/20261228-help-visibility/",
+        "docs/help-center-operation.md",
+        "docs/release-readiness-2026-12-09.md",
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ]

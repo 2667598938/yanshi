@@ -1141,6 +1141,36 @@
       "local_status": "四项超预算反例与 PostgreSQL 查询失败均已复现。最终七文件回归 45 通过、隔离 PostgreSQL 18 通过。前端构建与双宽度 Chromium 通过。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "按用户最新指示先推进整体开发，余下模型兼容问题后置。保留独审、CI、Pillow 和账单门禁。",
+      "pr": 279,
+      "delivery_head_sha": "dfaf0cd1b073528a8efffa6b9176e07b5bc1fed6"
+    },
+    {
+      "id": "H-HELP-01",
+      "task_id": "HELP-01",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "帮助中心分类可见性与全文检索排序",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/help-search-visibility-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "dfaf0cd1b073528a8efffa6b9176e07b5bc1fed6",
+      "code_candidate_sha": "355f4ee7b7ec542875b8e4cc14e53596fc740942",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "server/app/services/help.py",
+        "server/app/routers/help.py",
+        "server/app/tests/test_help.py",
+        "docs/specification-baseline/evidence/20261228-help-visibility/README.md",
+        "docs/specification-baseline/evidence/20261228-help-visibility/SHA256SUMS.txt",
+        "docs/help-center-operation.md",
+        "docs/release-readiness-2026-12-09.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "234c35e99721e5d10b6806cb4a68bb6a5c6fb9e6fb6aa7e068ec295f41e0110d",
+      "local_status": "原版 2 项失败。修正后后端定向 17 通过，前端 3 通过，PostgreSQL 隔离查询验证通过。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "按用户最新指示先推进整体开发，余下模型兼容问题后置。保留独审、CI、Pillow 和账单门禁。"
     }
   ],
