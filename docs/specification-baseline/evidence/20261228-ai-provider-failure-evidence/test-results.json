@@ -1,0 +1,70 @@
+{
+  "code_base_ref": "c8853c9967f99ce832248a471361ae149b49a7e6",
+  "code_candidate": "73bb76c1febd5fe4b5f3bb28e37b392b59ae4a2e",
+  "records": [
+    {
+      "log": "/workspace/scratch/ai-gw-14/before-fix.log",
+      "sha256": "7b5540dfab45dd68e5847d12cd14e951d2c03a2a4d6e4bc7912f4e8ba6eec826",
+      "exit_code": 1,
+      "scope": "Initial 19 regressions against parent",
+      "summary": [
+        "16 failed, 3 passed, 5 warnings in 14.21s"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-14/targeted.log",
+      "sha256": "99efcc80f0a89f8b80fc2aeafcd3c403d1673679d613aa5ec4a2ded813ece191",
+      "exit_code": 0,
+      "scope": "Intermediate 92 targeted provider/control/failover checks",
+      "summary": [
+        "92 passed, 11 warnings in 44.70s"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-14/backend-full.log",
+      "sha256": "9fecd25405609b54095c03e07cffec3f41ad6897160d49def65ee5a91e38ee6c",
+      "exit_code": 0,
+      "scope": "AI extension and migration suite; before four additional CLI negative cases",
+      "summary": [
+        "352 passed, 3 skipped, 27 warnings in 179.21s (0:02:59)"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-14/final-new-tests.log",
+      "sha256": "9cee335a0c480ef93b76d1169e016bf16870972f842e509553c8b9615268e715",
+      "exit_code": 1,
+      "scope": "Test assembly error: misplaced variable assertion; retained",
+      "summary": [
+        "1 failed, 30 passed, 5 warnings in 23.19s"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-14/verified-new-tests.log",
+      "sha256": "126b40345f383d5c043cfc76e44aa1965143ad2076c34a722b3a6ba977256596",
+      "exit_code": 0,
+      "scope": "Final 31 focused tests, overlaps broad suite",
+      "summary": [
+        "31 passed, 5 warnings in 21.73s"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-14/final-cli.log",
+      "sha256": "bbbf07ddce7ef164a5af5b286301700c0f4cf09bf0ab0aa473ece4a8a07f0071",
+      "exit_code": 0,
+      "scope": "Final 9 CLI tests after inherited proxy wiring",
+      "summary": [
+        "9 passed, 1 warning in 2.69s"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-14/postgres.log",
+      "sha256": "89319d1748ad2dfd0a0cd3e79f35550f6aa43df29265b94a4274ac49caba6f9c",
+      "exit_code": 0,
+      "scope": "43 PostgreSQL failover/supplier-budget/failed-wallet checks",
+      "summary": [
+        "43 passed, 5 warnings in 44.59s"
+      ]
+    }
+  ],
+  "note": "Overlapping collections and intermediate failures are listed separately. No frontend source change."
+}

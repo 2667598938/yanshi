@@ -1,0 +1,74 @@
+{
+  "scope": "Provider layer only; no real wallet HTTP billing or actual supplier charges verified",
+  "code_revision": "73bb76c1febd5fe4b5f3bb28e37b392b59ae4a2e",
+  "source_files_sha256": {
+    "server/scripts/verify_ai_provider.py": "120f471d6cceeddd6a5ba10ae9cd6178e9b137e7e7eabd70fe08f7468ff540d3",
+    "server/app/services/ai_providers.py": "7cc33c2941c81cd68d802498aa7bd63441f6e86f009af649e5e337631920c4f0",
+    "server/app/services/ai_litellm.py": "9948c84f5cee9278606aab12591490c0c2211b4bc664e52b37f0e916f0183659",
+    "server/app/services/ai_provider_sse.py": "6ede1f5042f0c7feac2cbd798ac76aebcc65a4bedb01e430d38f9dd9eee1711f"
+  },
+  "source_worktree_dirty": false,
+  "actual_supplier_charges": null,
+  "records": [
+    {
+      "kind": "probe",
+      "model": "xing4.1-preview",
+      "protocol": "openai_compatible",
+      "capability": "reasoning",
+      "status": "failed",
+      "provider_outcome": "truncated",
+      "input_tokens": 30,
+      "output_tokens": 258,
+      "usage_details": {
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 256
+      },
+      "usage_confirmed": false,
+      "effective_output_limit": 256,
+      "served_model": "xing4.1-preview",
+      "request_id_sha256": "9147bdd5b84927bf939e1ab4f1e5f36b83c3bc1f82cad5befc4251a299869910",
+      "elapsed_ms": 8785,
+      "provider": "tianyi",
+      "observed_at": "2026-12-28T08:11:54.468794+00:00"
+    },
+    {
+      "kind": "probe",
+      "model": "xing-vl2.0",
+      "protocol": "anthropic",
+      "capability": "vision",
+      "status": "failed",
+      "error": "upstream_http_error",
+      "failure_phase": "sent_or_unknown",
+      "http_status": 400,
+      "diagnostic_terms": [],
+      "served_model": null,
+      "request_id_sha256": null,
+      "elapsed_ms": 1511,
+      "provider": "tianyi",
+      "observed_at": "2026-12-28T08:11:55.983213+00:00"
+    },
+    {
+      "kind": "context",
+      "model": "deepseek-v4.1-flash",
+      "protocol": "openai_compatible",
+      "capability": null,
+      "status": "failed",
+      "error": "upstream_model_mismatch",
+      "failure_phase": "sent_or_unknown",
+      "http_status": 200,
+      "diagnostic_terms": [],
+      "served_model": "deepseek-v4-1-flash-1017",
+      "request_id_sha256": null,
+      "reported_input_tokens": 6868,
+      "reported_output_tokens": 13,
+      "reported_usage_details": {
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "usage_confirmed": false,
+      "elapsed_ms": 3324,
+      "provider": "678",
+      "observed_at": "2026-12-28T08:11:59.308161+00:00"
+    }
+  ]
+}

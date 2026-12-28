@@ -622,6 +622,29 @@
       "pr": 262,
       "evidence_candidate_sha": "95f55527c7eec420574d37881ecf3f130210ca56",
       "remote_readback": "Git HTTPS and GitHub PR #262 both returned 95f55527c7eec420574d37881ecf3f130210ca56; draft base integration/ai-supplier-budgets-dec28"
+    },
+    {
+      "id": "H-AI-GW-14",
+      "task_id": "AI-GW-14",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "Provider失败证据、所有探测上限及有界复核",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-provider-failure-evidence-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "c8853c9967f99ce832248a471361ae149b49a7e6",
+      "code_candidate_sha": "73bb76c1febd5fe4b5f3bb28e37b392b59ae4a2e",
+      "authorization": "AUTH-AI-REMEDIATION-20261228",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-provider-failure-evidence/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-provider-failure-evidence/test-results.json",
+        "docs/specification-baseline/evidence/20261228-ai-provider-failure-evidence/live-results.json",
+        "docs/specification-baseline/evidence/20261228-ai-provider-failure-evidence/INDEPENDENT-AUDIT.md"
+      ],
+      "evidence_sha256": "0916b965fb9a7fd300750c78fd057ad5129a835fc062beed8bfe76aabe1cfe9e",
+      "local_status": "原19项16失败/3通过；定向92、AI扩展352+skip3、最终专项31、最终CLI9、PG43通过（有重叠）；3真实诊断均失败并保留实况，无腾讯生成。",
+      "audit_status": "bounded_code_and_provider_evidence_reviewed_by_read_only_subagent",
+      "formal_delivery_gate": "Parent dependency not done with registered candidate-bound project audit; no main merge or deploy readiness claimed",
+      "next_action": "继续Pillow精确13.0.0源码+官方最小修复、native回归和严格审计，不放宽模型核对/用量上限"
     }
   ],
   "required_fields": [

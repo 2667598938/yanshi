@@ -1,6 +1,6 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
-最新草稿为 [#262](https://github.com/2667598938/yanshi/pull/262)。当前接续 `integration/ai-sdk-live-validation-dec28`，代码父提交为 #261 的 `c8df9215cb5452c1c0056f9a47a7e66590ca42eb`。先看 [AI-GW-13 当前 SDK 真实联调](../../specification-baseline/evidence/20261228-ai-sdk-live-validation/README.md)、[AI-GW-12 预算与回归](../../specification-baseline/evidence/20261228-ai-supplier-budgets/README.md)及[本地锁序整改](../../specification-baseline/evidence/20261228-ai-wallet-regression/README.md)。
+当前整改分支 `integration/ai-provider-failure-evidence-dec28` 从 #262 的 `c8853c9967f99ce832248a471361ae149b49a7e6` 继续。先看 [AI-GW-14 失败诊断与用量边界](../../specification-baseline/evidence/20261228-ai-provider-failure-evidence/README.md)，再读 [AI-GW-13 原始联调](../../specification-baseline/evidence/20261228-ai-sdk-live-validation/README.md)和 [AI-GW-12 预算与回归](../../specification-baseline/evidence/20261228-ai-supplier-budgets/README.md)。
 
 ## 可直接交给下一位执行者
 
@@ -54,3 +54,9 @@
 下一位先核对目标分支对应草稿 PR 的实际 head/CI、独立审计与本轮证据摘要；不回退 main，不自行合并或部署。
 
 正式队列依赖与本地候选交付分开登记：AI-GW-11/12/13 的实现、测试和草稿已保留，有限子任务审查不冒充注册项目 reviewer。父卡尚未 done 且审计绑定当前候选，正式状态为 blocked；不得据此伪造依赖通过。原管理校验器与 28 项管理测试已通过，未削弱门禁。
+
+## AI-GW-14 当前增量
+
+已修非文本探测在正常 stop 下漏查输出超限，以及模型不一致异常丢诊断的缺口。352 项 AI 扩展、31 项最终专项、43 项 PostgreSQL 集合等各次实际结果见证据，不叠加。当前三个供应商检查各另做一次有界诊断，仍失败：推理258>256；Anthropic视觉HTTP400未明原因；678返回deepseek-v4-1-flash-1017，与请求deepseek-v4.1-flash未获得官方等价证明，严格拦截，供应商报告6868/13但不是成功确认用量。无腾讯生成、实际实扣未知，旧记录未知不回填。
+
+Pillow最新正式版仍13.0.0，但官方修复f1d7ae17507a9131ee5f7599dd045a6ef4d40e08的最小补丁可在13.0.0应用。下一批采用可复现回补，不整份替换main源码、不伪造13.0.1、不裸ignore。保持公开基线扫描、来源/补丁/制品哈希、实际native扩展和图片处理回归。

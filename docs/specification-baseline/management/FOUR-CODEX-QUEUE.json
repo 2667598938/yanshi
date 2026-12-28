@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-GW-13",
-    "scope": "当前SDK供应商真实矩阵、腾讯权益与依赖告警核验",
+    "task_id": "AI-GW-14",
+    "scope": "失败诊断证据与所有探测能力输出上限整改",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/ai-sdk-live-validation-dec28",
+    "target_branch": "integration/ai-provider-failure-evidence-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
-    "current_action": "草稿 #262 已交付，等待正式父门禁及外部证据",
-    "next_action": "保留父候选正式交付/审计依赖；等待腾讯账号权益、真实账单及正式产品计费/生产门禁，不自动改费率或部署"
+    "code_base_ref": "c8853c9967f99ce832248a471361ae149b49a7e6",
+    "current_action": "Owner已授权的整改候选回归和草稿交付；不宣称正式父门禁完成",
+    "next_action": "立即继续Pillow13.0.0官方最小补丁的可复现构建与严格审计，腾讯不生成"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4745,6 +4745,46 @@
         "base_branch": "integration/ai-supplier-budgets-dec28",
         "draft": true,
         "scope": "fixed evidence payload; subsequent checkpoint metadata is not a new production-code candidate"
+      }
+    },
+    {
+      "id": "AI-GW-14",
+      "scope": "失败诊断证据与所有探测能力输出上限整改",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-provider-failure-evidence-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "c8853c9967f99ce832248a471361ae149b49a7e6",
+      "code_candidate_sha": "73bb76c1febd5fe4b5f3bb28e37b392b59ae4a2e",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "AI-GW-13"
+      ],
+      "status": "blocked",
+      "audit_status": "bounded_code_and_live_evidence_reviewed",
+      "draft_status": "implementation_and_local_regression_complete",
+      "base_branch": "integration/ai-sdk-live-validation-dec28",
+      "execution_authorization": "AUTH-AI-REMEDIATION-20261228",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "server/app/services/ai_providers.py",
+        "server/scripts/verify_ai_provider.py",
+        "server/app/tests/test_ai_provider_failure_evidence.py",
+        "server/app/tests/test_ai_provider_verifier.py",
+        "docs/specification-baseline/evidence/20261228-ai-provider-failure-evidence/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/AUTHORIZATION-LEDGER.json",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/ai-sprint/20261207/API-CONTRACT.md"
+      ],
+      "subagent_read_only_review": {
+        "agent_alias": "pr259_review",
+        "reviewed_code_sha": "73bb76c1febd5fe4b5f3bb28e37b392b59ae4a2e",
+        "conclusion": "bounded_scope_only",
+        "evidence_path": "docs/specification-baseline/evidence/20261228-ai-provider-failure-evidence/INDEPENDENT-AUDIT.md",
+        "evidence_sha256": "020157029763c0d8a44250ea0b10e2fb36e4a1300e546f6b6ae56ed5b89bb780",
+        "registered_project_reviewer_assigned": false
       }
     }
   ],

@@ -111,6 +111,20 @@
         "不泄露密钥、不伪造结果；用量估算与真实账单分开记录",
         "无 main 合并或生产部署授权"
       ]
+    },
+    {
+      "id": "AUTH-AI-REMEDIATION-20261228",
+      "state": "approved",
+      "source": "Owner current chat: continue next batches, prioritize remaining provider failures and Pillow advisory",
+      "scope": [
+        "Local implementation and regression of provider failure handling and Pillow remediation",
+        "Independent branches, push and draft PR; continue the next authorized batch without per-batch questions"
+      ],
+      "conditions": [
+        "No Tencent generation until account free entitlement verified",
+        "No main merge or production deploy",
+        "Retain existing permissions, wallet/credit idempotency, safe egress and truthful evidence"
+      ]
     }
   ],
   "future_research_push": "authorized by AUTH-OWNER-FULL-20261206 within project scope"
