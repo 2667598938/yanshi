@@ -2,7 +2,15 @@
 
 ## 当前任务
 
-单执行者接续 [PR #244](https://github.com/2667598938/yanshi/pull/244) 的 `refactor/yanshi-modules-20261226`。先回读远端和工作树，按[授权记录](AUTHORIZATION-LEDGER.json) AUTH-OWNER-PR244-FULL 与[队列](FOUR-CODEX-QUEUE.json) single_writer 串行工作。前端已解冻。接手基准 `4fbed552df086b4652442a9057bb7e6bd539ef80`。查[当前状态及顺序](PROJECT-STATUS.md)、[交接分册](HANDOFF-REGISTER-RELEASE-CHECK-20261226.json)。不合并、不部署、不启用真实渠道。
+主代理接续 [PR #244](https://github.com/2667598938/yanshi/pull/244) 的 `refactor/yanshi-modules-20261226`。先回读远端和工作树，按[授权记录](AUTHORIZATION-LEDGER.json) AUTH-OWNER-PR244-FULL 与[队列](FOUR-CODEX-QUEUE.json) single_writer 统一写入正式分支。前端已解冻。接手基准 `4fbed552df086b4652442a9057bb7e6bd539ef80`。查[当前状态及顺序](PROJECT-STATUS.md)、[交接分册](HANDOFF-REGISTER-RELEASE-CHECK-20261226.json)。不合并、不部署、不启用真实渠道。
+
+本轮业务候选 55d1c22cc24ffba4773011cc3b68a5ea2c5c1a40。已补录 a9626040 四流七作业及两制品，集成身份撤权、附件恢复、赠额退款、模板、卡片、模考自评与 PDF。独立专项提出七项问题，主代理已修改并定向回归，尚待复审。负责人要求额度紧张提前交接，完整回归未完成，未签字、未放行。 [本轮证据](../../development/backend-readiness.md)
+
+按负责人本轮新指示，主代理设计拆分，子代理只在隔离工作树并行实现、测试及本地提交，主代理统一集成、全测、修复，另派独立专项审查。仅主代理写入和快进推送指定正式分支。此指示仅更新旧记录的并行限制，其他授权边界不变。
+
+先核 PR #244 实时头、合成父树和审查，按作业及制品编号补录 a9626040 之后四流的终态与真实 JUnit。先修失败，主代理跑完整双库、前端、浏览器及交接门禁，另派独立复审最终差异。续核账号换代和在途撤权、旧赠额和退款未知状态、跨账号隔离及无参照附件、模板复习、长时实机模考、判分依据、PDF 和 L1 至 L8 剩余矩阵。
+
+### 前次记录（b1a4e6ea）
 
 最新集成候选 b1a4e6ea152c6a6fb8ae4a058d446578c6b7e9d1。上轮四流与取消作业已补录。验证码回执、外部附件残留、原单退款核验、卡片排期和模板重试已实测。合入钱包分桶核账、封卷自评历史及本人 PDF 原件核对，测试、审查和未完成项见 backend-readiness.md。原始估算 748 / 1411（53.0%），剩余 663 点，正式验收新增 0，独立审查未签。
 
