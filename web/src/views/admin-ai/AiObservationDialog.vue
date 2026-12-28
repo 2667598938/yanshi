@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import AiDialog from './AiDialog.vue'
-import { labelFor, money, number, observationStatuses, probeFailure } from './state'
+import { labelFor, money, number, observationStatuses, probeFailure, probeIdentity } from './state'
 
 const props = defineProps({ observation: { type: Object, required: true } })
 const emit = defineEmits(['dismiss'])
@@ -26,6 +26,8 @@ const detailCounts = computed(() =>
       <dd>{{ observation.id }}</dd>
       <dt>模型 ID</dt>
       <dd>{{ observation.model_id }}</dd>
+      <dt>模型核对</dt>
+      <dd class="ai-break">{{ probeIdentity(observation) }}</dd>
       <dt>供应商请求 ID</dt>
       <dd>{{ observation.provider_request_id ?? '未提供' }}</dd>
       <dt>请求状态</dt>

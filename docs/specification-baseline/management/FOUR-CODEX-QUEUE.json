@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-GW-08",
-    "scope": "按报价锁定自动备用模型与渠道版本，切换前复核主备授权",
+    "task_id": "AI-GW-09",
+    "scope": "核查网关缺口，补齐失败探测的对账标识和管理员模型核对",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/ai-gateway-route-safety-dec28",
+    "target_branch": "integration/ai-gateway-probe-audit-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "d822198403a4b2531c37f4083d250714b253c530",
+    "code_base_ref": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
     "current_action": "独立分支回归与候选回读",
-    "next_action": "候选待独立审计，待核生产网络、实际账单、腾讯免费权限和既有 Pillow 告警。未授权合并或部署。"
+    "next_action": "接续额度扣减请求的供应商账单关联和独立审计，保持用户计费与安全出口。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4543,6 +4543,38 @@
         "server/app/services/ai_routing.py",
         "server/app/services/ai_wallet.py",
         "server/app/tests/test_ai_gateway_failover.py"
+      ],
+      "candidate_sha": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
+      "pr": 257,
+      "base_branch": "integration/ai-gateway-failover-dec28"
+    },
+    {
+      "scope": "核查网关缺口，补齐失败探测的对账标识和管理员模型核对",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-gateway-probe-audit-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
+      "id": "AI-GW-09",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [],
+      "status": "review",
+      "audit_status": "pending",
+      "write_paths": [
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/specification-baseline/evidence/20261228-ai-gateway-probe-audit/README.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "server/app/routers/ai_admin.py",
+        "server/app/services/ai_providers.py",
+        "server/app/services/ai_usage.py",
+        "server/app/tests/test_ai_gateway_controls.py",
+        "server/app/tests/test_ai_platform_gateway.py",
+        "web/src/views/admin-ai/AiObservationDialog.vue",
+        "web/src/views/admin-ai/ModelsPanel.vue",
+        "web/src/views/admin-ai/state.js",
+        "web/tests/ai-admin-workflow.test.js"
       ]
     }
   ],

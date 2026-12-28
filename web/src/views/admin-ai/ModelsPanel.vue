@@ -15,6 +15,7 @@ import {
   number,
   observationStatuses,
   probeFailure,
+  probeIdentity,
   useLocalPage,
   useRequest,
 } from './state'
@@ -765,6 +766,7 @@ async function transition(item, nextStatus) {
               <strong>{{ labelFor(observationStatuses, observation.status) }}</strong></span
             >
             <span v-if="failure">{{ failure }}</span>
+            <span class="ai-break">{{ probeIdentity(observation) }}</span>
             <span
               >延迟
               {{

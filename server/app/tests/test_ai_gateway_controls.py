@@ -129,3 +129,50 @@ def test_probe_limit_is_bounded_and_never_overrides_cost_budget(platform, upstre
     assert upstream[0][-1][2]["max_tokens"] == 256
     assert client.post(path + "/probe", headers=admin, json=payload).status_code == 429
     assert len(upstream[0]) == 1
+
+
+@pytest.mark.parametrize(
+    ("protocol", "capability", "status", "reason"),
+    [
+        ("openai_compatible", "text", 429, "upstream_rate_limited"),
+        ("anthropic", "tools", 403, "upstream_access_denied"),
+        ("openai_compatible", "stream_text", 503, "upstream_unavailable"),
+    ],
+)
+def test_failed_probe_keeps_only_safe_reference_for_reconciliation(
+    platform, upstream, protocol, capability, status, reason
+):
+    client, admin, member, _ = platform
+    cfg = connection(client, admin, protocol, "/anthropic" if protocol == "anthropic" else "/v1")
+    path = f"{ADMIN}/connections/{cfg['id']}"
+    model = data(client.post(path + "/discover", headers=admin))["items"][0]
+    enable_probes(client, admin, model["id"], [capability])
+    probe = f"{ADMIN}/models/{model['id']}/probe"
+    upstream[0].clear()
+    upstream[2].update(http_failure=(status, "fixture"), request_id="safe-reference")
+    result = data(client.post(probe, headers=admin, json={"capability": capability}))
+    assert result["error"] == reason and result["provider_request_id"] == "safe-reference"
+    assert result["status"] == ("failed" if status == 403 else "unknown")
+    assert result["requested_model"] == model["provider_model_id"]
+    assert result["served_model"] is None and result["model_matches"] is None
+    assert result["estimated_cost_minor"] is None and result["cost_minor"] is None
+    assert len(upstream[0]) == 1 and KEY not in json.dumps(result)
+    entry = {
+        "statement_ref": "invoice",
+        "line_ref": "row-1",
+        "provider_request_id": "safe-reference",
+        "currency": "USD",
+        "amount_minor": 0,
+    }
+    first = data(client.post(path + "/statement-entries", headers=admin, json=entry))
+    assert first["status"] == "matched_no_estimate" and first["attempt_id"] == result["id"]
+    assert data(client.post(path + "/statement-entries", headers=admin, json=entry)) == first
+    for resource in ("/logs", "/usage"):
+        assert client.get(ADMIN + resource, headers=member).status_code == 403
+        row = data(client.get(ADMIN + resource, headers=admin))["items"][0]
+        assert row["cost_minor"] == 0 and row["model_matches"] is None
+        assert row["provider_request_id"] == result["provider_request_id"]
+    for invalid in (KEY, "bad id", "a" * 129):
+        upstream[2]["request_id"] = invalid
+        result = data(client.post(probe, headers=admin, json={"capability": capability}))
+        assert result["provider_request_id"] is None and KEY not in json.dumps(result)

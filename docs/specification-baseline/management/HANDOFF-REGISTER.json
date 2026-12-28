@@ -517,6 +517,24 @@
       "local_status": "后端定向 188+3 通过，PostgreSQL 重跑 18+3 通过。Node 5、Vitest 832 通过，默认跳过的 1 项 Chromium 单跑通过。桌面与手机宽度用户收据、前端构建、双库迁移回滚和 Ruff 通过。本批无真实供应商请求。",
       "audit_status": "pending",
       "next_action": "候选待独立审计，待核生产网络、实际账单、腾讯免费权限和既有 Pillow 告警。未授权合并或部署。"
+    },
+    {
+      "id": "H-AI-GW-09",
+      "state": "candidate_pending_independent_audit",
+      "task_id": "AI-GW-09",
+      "scope": "核查网关缺口，补齐失败探测的对账标识和管理员模型核对",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-gateway-probe-audit-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
+      "authorization": "Owner 2026-12-28 gateway integration, draft PR only, no merge or production deployment",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-gateway-probe-audit/README.md"
+      ],
+      "evidence_sha256": "8af257163aab564f62256a8104cdc2c7aa5ae65ec930b0336c8235e6b1351583",
+      "local_status": "后端定向 99 项通过，Node 5、Vitest 832 通过，默认跳过的 1 项浏览器单跑通过。构建、变更文件 Ruff 和 Prettier 通过。本批无真实供应商请求。",
+      "audit_status": "pending",
+      "next_action": "接续额度扣减请求的供应商账单关联和独立审计，保持用户计费与安全出口。"
     }
   ],
   "required_fields": [

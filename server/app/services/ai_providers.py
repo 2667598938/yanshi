@@ -475,15 +475,22 @@ class Provider:
             )
         payload = self._probe_payload(model_id, capability, max_output_tokens=max_output_tokens)
         endpoint = "/messages" if self.anthropic else "/chat/completions"
-        response, request_id = request_json(
-            self.base_url,
-            "POST",
-            endpoint,
-            self.headers,
-            payload,
-            timeout=min(60, self.generation_timeout),
-            proxy_url=self.proxy_url,
-        )
+        # An HTTP error or unreadable body can still have a billable request ID.
+        references = []
+        try:
+            response, request_id = request_json(
+                self.base_url,
+                "POST",
+                endpoint,
+                self.headers,
+                payload,
+                timeout=min(60, self.generation_timeout),
+                proxy_url=self.proxy_url,
+                on_request_id=lambda value: references.append(self._safe_request_id(value)),
+            )
+        except ProviderError as exc:
+            exc.request_id = references[0] if references else None
+            raise
         request_id = self._safe_request_id(request_id)
         served_model = self._served_model(model_id, response)
         if self.anthropic:

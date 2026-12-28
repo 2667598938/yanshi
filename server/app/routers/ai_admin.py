@@ -476,7 +476,8 @@ def probe_model(
     row = ai_capability_probe.probe(
         db, request.app.state.settings, actor.id, model_id, body.capability, body.max_output_tokens
     )
-    return ok(ai_usage.platform_attempt_view(row))
+    requested = db.get(AIPlatformModel, row.model_id).provider_model_id
+    return ok(ai_usage.platform_attempt_view(row, requested_model=requested))
 
 
 @router.put("/routing")
@@ -504,9 +505,13 @@ def attempts(
     before_id: BeforeID = None,
     db=Depends(get_db),
 ):
-    query = select(AIPlatformAttempt, AIPlatformStatementEntry).outerjoin(
-        AIPlatformStatementEntry,
-        AIPlatformStatementEntry.attempt_id == AIPlatformAttempt.id,
+    # The upstream ID is immutable, including after a connection is retired.
+    query = (
+        select(AIPlatformAttempt, AIPlatformStatementEntry, AIPlatformModel.provider_model_id)
+        .outerjoin(
+            AIPlatformStatementEntry, AIPlatformStatementEntry.attempt_id == AIPlatformAttempt.id
+        )
+        .outerjoin(AIPlatformModel, AIPlatformModel.id == AIPlatformAttempt.model_id)
     )
     if model_id is not None:
         query = query.where(AIPlatformAttempt.model_id == model_id)

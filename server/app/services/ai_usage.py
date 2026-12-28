@@ -17,6 +17,7 @@ from ..serializers import iso
 from ..time import utcnow
 from .ai_model_governance import lock_configuration, record_change
 from .ai_platform_connections import get_connection
+from .ai_providers import _model_matches
 
 PLATFORM_ATTEMPT_TIMEOUT = timedelta(minutes=2)
 
@@ -195,7 +196,7 @@ def platform_probe_metrics(db, now):
     }
 
 
-def platform_attempt_view(row, statement=None):
+def platform_attempt_view(row, statement=None, requested_model=None):
     status = row.status
     error = row.error
     if status == "dispatching" and utcnow() - row.created_at >= PLATFORM_ATTEMPT_TIMEOUT:
@@ -213,7 +214,13 @@ def platform_attempt_view(row, statement=None):
         "output_tokens": row.output_tokens,
         "usage_details": row.usage_details,
         "provider_request_id": row.provider_request_id,
+        "requested_model": requested_model,
         "served_model": row.served_model,
+        "model_matches": (
+            _model_matches(requested_model, row.served_model)
+            if requested_model and row.served_model
+            else None
+        ),
         "latency_ms": row.latency_ms,
         "cost_minor": statement.amount_minor if statement else row.cost_minor,
         "estimated_cost_minor": row.estimated_cost_minor,

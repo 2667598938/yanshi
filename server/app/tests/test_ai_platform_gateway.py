@@ -666,6 +666,10 @@ def test_probe_records_the_model_the_reply_names_without_refusing(
     # The name in the reply is recorded; it does not decide whether the model may be used.
     assert attempt["status"] == "succeeded" and attempt["error"] is None
     assert attempt["served_model"] == named
+    assert attempt["requested_model"] == provider_model_id
+    assert attempt["model_matches"] is named.endswith("-20250101")
+    logged = data(client.get(ADMIN + "/logs", headers=admin))["items"][0]
+    assert logged == attempt
     assert attempt["provider_request_id"] == "vendor-test-1" and attempt["usage_quality"] == "exact"
     assert (
         client.patch(

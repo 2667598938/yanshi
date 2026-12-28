@@ -39,6 +39,9 @@ const observation = {
   input_tokens: 12,
   output_tokens: 7,
   provider_request_id: 'trace-safe',
+  requested_model: draft.provider_model_id,
+  served_model: 'other-model',
+  model_matches: false,
   latency_ms: 150,
   cost_minor: null,
   currency: 'CNY',
@@ -411,6 +414,8 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('dialog').text()).toContain('单次预算预留 CNY 3')
     await click('开始探测')
     expect(wrapper.get('dialog').text()).toContain('探测结果 成功')
+    expect(wrapper.get('dialog').text()).toContain('请求模型 example-model · 返回模型 other-model')
+    expect(wrapper.get('dialog').text()).toContain('标识不一致')
     await wrapper.get('dialog .ai-dialog-actions button').trigger('click')
     await click('发布')
     expect(model.status).toBe('draft')
@@ -423,6 +428,7 @@ describe('AI 管理合同', () => {
     await click('请求日志')
     await click('详情')
     expect(wrapper.get('dialog').text()).toContain('trace-safe')
+    expect(wrapper.get('dialog').text()).toContain('标识不一致')
     expect(wrapper.get('dialog').text()).toContain('供应商成本待核')
     expect(wrapper.get('dialog').text()).toContain('估算成本CNY 1')
     expect(wrapper.get('dialog').text()).toContain('预算预留CNY 3')
@@ -509,7 +515,14 @@ describe('AI 管理合同', () => {
   })
 
   it('显示脱敏故障归因并忽略未识别的上游错误正文', async () => {
-    const rejected = { ...observation, id: 42, status: 'failed', error: 'upstream_http_error' }
+    const rejected = {
+      ...observation,
+      id: 42,
+      served_model: null,
+      model_matches: null,
+      status: 'failed',
+      error: 'upstream_access_denied',
+    }
     const rawError = { ...observation, id: 43, status: 'failed', error: 'sensitive-upstream-text' }
     await render((url) => {
       const [path] = url.split('?')
@@ -523,7 +536,9 @@ describe('AI 管理合同', () => {
     await click('用量与日志')
     const details = wrapper.findAll('tbody button')
     await details[0].trigger('click')
-    expect(wrapper.get('dialog').text()).toContain('供应商拒绝请求')
+    expect(wrapper.get('dialog').text()).toContain('供应商拒绝访问')
+    expect(wrapper.get('dialog').text()).toContain('无法确认模型身份')
+    expect(wrapper.get('dialog').text()).not.toContain('标识不一致')
     await wrapper.get('dialog button[aria-label="关闭"]').trigger('click')
     await details[1].trigger('click')
     expect(wrapper.get('dialog').text()).toContain('未识别的错误类型')
