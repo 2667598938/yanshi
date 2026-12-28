@@ -1948,7 +1948,47 @@
       "local_status": "核对赠额到期取消与供应商成本释放，补充迟到回执、账单和请求重放的两库回归。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "继续核对供应商预算与用户钱包在实际渠道切换、取消及跨日对账时的一致性，限合成回归。保留独审、完整 CI、严格依赖与发布门禁。"
+      "next_action": "继续核对供应商预算与用户钱包在实际渠道切换、取消及跨日对账时的一致性，限合成回归。保留独审、完整 CI、严格依赖与发布门禁。",
+      "pr": 299,
+      "delivery_head_sha": "4a2ab070df57eddc8c19d933959fa135512a13c6"
+    },
+    {
+      "id": "H-PAY-12",
+      "task_id": "PAY-12",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "确认页恢复原提交、原渠道查单与已付待开通恢复",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/payment-sync-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "4a2ab070df57eddc8c19d933959fa135512a13c6",
+      "code_candidate_sha": "3074bb6287c54f04e3b89c68edb26d2ece829caa",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "docs/coupon-settlement-operation.md",
+        "docs/payment-operation.md",
+        "server/app/routers/commerce.py",
+        "server/app/services/commerce.py",
+        "server/app/services/payment_adapters.py",
+        "server/app/tests/test_payment_sync.py",
+        "web/src/api/http.js",
+        "web/src/api/index.js",
+        "web/src/views/OrdersView.vue",
+        "web/src/views/VipView.vue",
+        "web/tests/checkout-timeout.test.js",
+        "web/tests/checkout.test.js",
+        "web/tests/orders-payment-availability.test.js",
+        "docs/specification-baseline/evidence/20261229-payment-sync/README.md",
+        "docs/specification-baseline/evidence/20261229-payment-sync/SHA256SUMS.txt",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "61cc893c4ad0006db1d9471efeca990b380ecca7317209d332b618fa38e3a40a",
+      "local_status": "同一浏览记录重试原确认单。按原流水验签查单并复用回调履约。SQLite 86 项、PostgreSQL 两组 19 和 8 项、前端 58 项及两种宽度的浏览器验证通过。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "核对迟到的不同交易及关单后到账的异常处置，保留原单与账单证据。独立审计、完整 CI、严格依赖和发布门禁仍待通过。",
+      "pr": 300
     }
   ],
   "required_fields": [
