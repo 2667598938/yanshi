@@ -96,7 +96,7 @@ Owner 已确认，普通用户的余额、报价、预占、扣减、释放和�
 - 已出站但用量未知的免费请求继续占用保守 Token 额度；供应商成本预留待真实账单核对后替换，不能以账单反推 Token；未出站才全额释放。供应商响应头的安全请求 ID 由后台持久记录，不能泄露给普通用户。不会为流式模式放宽日额度、单次成本或钱包结算规则。
 - 本候选仅文本。真实外部供应商、PostgreSQL 并发、付费流式结算协议、可恢复流式及生产安全门禁尚未通过最终验收。不是生产部署或独立审计结论。
 
-协议参考：[OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)、[Anthropic Streaming Messages](https://platform.claude.com/docs/en/build-with-claude/streaming)、[LiteLLM 开源网关文档](https://docs.litellm.ai/docs/)。保持仓库已有认证、预算与网络安全边界，未引入第三方网关或复制其代码。
+协议参考：[OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)、[Anthropic Streaming Messages](https://platform.claude.com/docs/en/build-with-claude/streaming)、[LiteLLM 开源网关文档](https://docs.litellm.ai/docs/)。沿用研时认证、预算与网络安全边界。LiteLLM 的使用范围见下文「协议适配」。
 
 ## 2026-12-28 真实供应商兼容增量候选
 
@@ -130,3 +130,9 @@ Owner 已确认，普通用户的余额、报价、预占、扣减、释放和�
 - 自动选择会跳过已限流或熔断的主渠道。无可用候选时返回 HTTP 429 / 42927，报价后选中模型变化会使报价失效（40923）。排队期间渠道限制发生变化时，派发前再检查，禁止超发。用户手动指定的模型不参与故障切换。供应商明确返回其他模型时停止交付，无钱包扣款，收据记录 `provider_model_mismatch`。仍兼容同名日期快照，供应商不返回模型标识时不能确认实际模型。
 - 对原连接明确发生在 HTTP 请求发送前的 DNS 或建连失败，自动请求最多转移一次。必须仍是原主备路由、原运行和对话，备用模型在不同连接、已验证且仍有权限；原生流式需备用也已验证流式。用户单位费率一致、输出上限容纳原报价才可切换。付费沿用同一预占；免费在同一事务重算当前策略、供应商和模型预算，转移唯一预留。无需额外扣费或重复写消息。
 - 供应商已收到或可能收到请求时，包括 HTTP 429/5xx、超时、断流、用量未知和取消，均不自动重发。已出站的免费用量继续待核。无法安全切换的确定未发送请求释放预占。生产开关和 40920 门禁保持原状。
+
+### 自动报价与备用配置变更
+
+- 明确选择 `model_id="auto"` 且报价选中主模型时，报价策略在服务端保存当时的主备 ID，并在有授权备用时记录其模型和渠道版本。带报价发起运行时仍检查当前选择，选中 ID 变化沿用 40923。备用信息沿用原报价，客户端参数和响应字段不变。
+- 主模型仍可用时，移除或改动备用不影响正常派发。主模型确认未发出请求时，切换前从同一份最新授权目录核对两个模型，再核对主备路由、版本、价格、额度和限流条件。新增、替换或改版的备用都需要重新报价。升级前缺少备用版本记录的报价也不能在运行中切换。
+- 若无法安全切换，按确认未发送处理，释放预占。已发送或发送状态不明时仍禁止重发。无报价请求在创建运行时记录路由。指定模型继续锁定原选择。

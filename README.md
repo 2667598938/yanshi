@@ -26,7 +26,7 @@
 - **个人梦校与时间节点**：不限7所，自定义多图/排序；多个个人倒计时、节点寄语及随机文案
 - **资料库**：VIP 发布、非 VIP 链接脱敏、点赞与收藏
 - **社区**：动态与二级评论、励志区投稿审核、梦校墙
-- **AI 助教**：考研答疑 / 作文批改 / 计划 / 复盘；VIP或审批授权可用BYOK；图片输入、SSE、日预算、上下文设置、模型目录缓存、本人学习摘要、预览确认后批量导入任务；明确排除DOM/通用工具
+- **AI 助教** 支持考研答疑、作文批改、计划和复盘。管理员统一管理凭据，用户从授权目录选择文本模型或使用自动路由。平台保留额度、钱包、流式回复和用量核对。详见[网关运行说明](server/README.md#平台-ai-网关)。
 - **账号与会话**：公开登录开放 QQ 邮箱验证码、账号密码和 QQ 邮箱注册；微信/QQ/手机号/GitHub 登录代码保留，默认关闭，待凭证齐全并联调后再启用。access token 仅驻内存，refresh token 只放 httpOnly Cookie；登录默认“保持登录”30 天滑动续期，关闭浏览器再打开仍可恢复，取消勾选则改为浏览器会话 Cookie；每个账号使用独立本地库，换号不串数据
 - **账号与后台**：忘记密码、站内消息、VIP / 邀请码、功能申请、内容审核、审计日志
 - **营销活动**：后台活动规则、定向资格、自动/人工奖励、Token/会员/优惠券/功能权益、预算与真实统计；用户活动中心与站内通知
@@ -117,10 +117,12 @@ npm run dev
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | 初始管理员，仅在首次 seed 时生效 |
 | `MAIL_CONSOLE` / `SMTP_*` | 开发打印验证码；生产配置 QQ 邮箱 SMTP |
 | `IMAGE_STORAGE` / `QINIU_*` | `local` 或 `qiniu`（七牛 Kodo） |
-| `VOLC_*`（旧配置） | 已停用，不参与AI调用；每个用户必须配置本人Key |
-| `AI_KEY_ENC_SECRET` | VIP 自填 Key 的 AES-256-GCM 主密钥；留空回退 JWT_SECRET 派生 |
-| `AI_DAILY_LIMIT` | 每日请求预算；生产支持任意公网 HTTPS AI 服务商，自动拒绝本机/内网地址 |
-| `AI_VISION_ENABLED` | 图片站点开关；固定拒绝通用工具和搜索调用 |
+| `VOLC_*`（旧配置） | 平台网关的供应商连接和凭据由管理员在后台维护 |
+| `AI_KEY_ENC_SECRET` | 平台凭据的 AES-256-GCM 主密钥。生产环境至少 32 字符，必须与 JWT 密钥不同 |
+| `AI_ISOLATED_WALLET_ENABLED` / `AI_ISOLATED_FREE_ENABLED` | 控制平台钱包调用及免费模式，默认关闭。限额、预算与费率由平台核验 |
+| `AI_EGRESS_PROXY_URL` | 可选的受管 HTTP CONNECT 代理。网关仍校验公网目标、固定连接 IP 并验证 TLS |
+| `AI_PROBE_DAILY_LIMIT` / `AI_PROBE_DAILY_BUDGET_MINOR` / `AI_PROBE_CURRENCY` | 管理员生成型探测的每日次数、最小货币单位预算和币种 |
+| `AI_VISION_ENABLED` | 图片站点开关。当前钱包聊天仅允许文本 |
 
 ## 数据库与迁移
 

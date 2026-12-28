@@ -475,10 +475,12 @@ def begin_run(db, user, body, request_key, quote_id=None):
         convo = AIConversation(user_id=user.id, scene=body.scene, title=body.content[:20])
         db.add(convo)
         db.flush()
+    # A fresh catalog may remove a quoted fallback, but it cannot add or replace one.
     policy = (
-        {**quote.policy, "quote_id": quote.id} if quote else _policy_for_model(model, size, free)
+        {**quote.policy, "quote_id": quote.id}
+        if quote
+        else {**_policy_for_model(model, size, free), **route}
     )
-    policy.update(route)
     policy["supplier_rates"] = model.supplier_rates
     # Pin the provider configuration across reservation/dispatch for every new
     # request; changing a compatibility profile or rotating a key invalidates
@@ -577,7 +579,7 @@ def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERAT
             db.commit()
             return None
         try:
-            ai_routing.authorized(db, user_id, run.model_id)
+            ai_routing.require_text_access(db, user_id, run.model_id)
         except ApiError:
             db.commit()
             return None
@@ -628,12 +630,15 @@ def switch_before_send(db, settings, user_id, run_id):
     convo = db.get(AIConversation, message.conversation_id) if message else None
     if convo is None or convo.request_token != run.id:
         return None
-    original = ai_routing.authorized(db, user_id, run.model_id)
+    ai_routing.require_text_access(db, user_id, run.model_id, backup_id)
+    original = db.get(AIPlatformModel, run.model_id)
+    model = db.get(AIPlatformModel, backup_id)
     source = ai_platform_connections.get_connection(db, original.connection_id)
-    model = ai_routing.authorized(db, user_id, backup_id)
     target = ai_platform_connections.get_connection(db, model.connection_id)
     if (
         source.id == target.id
+        or target.revision != policy.get("backup_connection_revision")
+        or model.revision != policy.get("backup_model_revision")
         or source.revision != policy["provider_connection_revision"]
         or original.revision != policy["provider_model_revision"]
         or (policy.get("native_stream") and "stream_text" not in model.verified_capabilities)

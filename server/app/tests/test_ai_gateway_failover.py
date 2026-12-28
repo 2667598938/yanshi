@@ -16,7 +16,13 @@ from test_ai_isolated_wallet import (
 from test_ai_platform_gateway import ADMIN, AI, connection, data, upstream
 
 from app.errors import ApiError
-from app.models.ai import AIFreeReservation, AIPlatformConnection, AIPlatformModel, AIWalletRun
+from app.models.ai import (
+    AIFreeReservation,
+    AIPlatformConnection,
+    AIPlatformModel,
+    AIWalletQuote,
+    AIWalletRun,
+)
 from app.services import ai_model_governance, ai_providers, ai_traffic
 from app.time import utcnow
 
@@ -347,3 +353,138 @@ def test_auto_quote_cannot_be_used_to_replace_a_manual_selection(wallet, upstrea
     denied = send(wallet, "switch-mode", model_id="auto", quote_id=manual["quote_id"])
     assert denied.status_code == 409 and denied.json()["code"] == 40923
     assert not upstream[0] and balance(wallet)["reserved"] == 0
+
+
+@pytest.mark.parametrize(
+    "change", ["replace", "add", "rotate", "model_only", "channel_only", "legacy"]
+)
+def test_quote_cannot_acquire_a_new_fallback_after_issue(wallet, upstream, monkeypatch, change):
+    client, admin, member, _, _, primary, sessions = wallet
+    _, target, backup = setup_routes(wallet, failures=0)
+
+    def set_backup(identifier):
+        data(
+            client.put(
+                ADMIN + "/routing",
+                headers=admin,
+                json={
+                    "default_model_id": primary,
+                    "fallback_model_id": identifier,
+                },
+            )
+        )
+
+    if change == "add":
+        set_backup(None)
+    request = {"model_id": "auto", "content": "ok"}
+    quote = data(client.post(AI + "/quotes", headers=member, json=request))
+    if change == "replace":
+        backup = str(uuid4())
+        with sessions.begin() as db:
+            db.add(
+                AIPlatformModel(
+                    id=backup,
+                    connection_id=target,
+                    provider_model_id="changed-model",
+                    name="Changed",
+                    status="published",
+                    access="all",
+                    capabilities=["text"],
+                    verified_capabilities=["text"],
+                )
+            )
+        set_backup(backup)
+    elif change == "add":
+        set_backup(backup)
+    elif change == "model_only":
+        data(client.patch(f"{ADMIN}/models/{backup}", headers=admin, json={"name": "Updated"}))
+    elif change == "channel_only":
+        data(
+            client.patch(
+                f"{ADMIN}/connections/{target}",
+                headers=admin,
+                json={"traffic_policy": {"requests_per_minute": 10}},
+            )
+        )
+    elif change == "legacy":
+        with sessions.begin() as db:
+            previous = db.get(AIWalletQuote, quote["quote_id"])
+            previous.policy = {
+                key: value
+                for key, value in previous.policy.items()
+                if key not in {"backup_model_revision", "backup_connection_revision"}
+            }
+    else:
+        # Same model and channel IDs but credentials have been rotated and reverified.
+        data(
+            client.patch(
+                f"{ADMIN}/connections/{target}", headers=admin, json={"api_key": str(uuid4())}
+            )
+        )
+        with sessions.begin() as db:
+            model = db.get(AIPlatformModel, backup)
+            model.status, model.verified_capabilities = "published", ["text"]
+        set_backup(backup)
+
+    with monkeypatch.context() as patch:
+        calls = fail_first_dns(patch)
+        result = events(send(wallet, "old-quote", quote_id=quote["quote_id"], **request))[-1]
+        assert result["type"] == "error" and result["receipt"]["debited_units"] == 0
+        assert len(calls) == 1 and not upstream[0]
+        assert balance(wallet)["reserved"] == 0
+    refreshed = data(client.post(AI + "/quotes", headers=member, json=request))
+    calls = fail_first_dns(monkeypatch)
+    receipt = events(send(wallet, "new-quote", quote_id=refreshed["quote_id"], **request))[-1][
+        "receipt"
+    ]
+    assert receipt["model_id"] == backup and receipt["fallback_used"]
+    assert len(calls) == 2 and len(upstream[0]) == 1
+
+
+def test_backup_removal_does_not_invalidate_a_healthy_primary_quote(wallet, upstream):
+    client, admin, member, _, _, primary, _ = wallet
+    setup_routes(wallet)
+    request = {"model_id": "auto", "content": "ok"}
+    quote = data(client.post(AI + "/quotes", headers=member, json=request))
+    data(
+        client.put(
+            ADMIN + "/routing",
+            headers=admin,
+            json={"default_model_id": primary, "fallback_model_id": None},
+        )
+    )
+    result = events(send(wallet, "same-primary", quote_id=quote["quote_id"], **request))[-1]
+    assert result["type"] == "done"
+    receipt = result["receipt"]
+    assert receipt["model_id"] == primary and not receipt["fallback_used"]
+    assert receipt["debited_units"] == 13 and len(upstream[0]) == 1
+
+
+@pytest.mark.parametrize("revoke", ["primary", "backup"])
+def test_unsent_retry_checks_both_grants_again(wallet, upstream, monkeypatch, revoke):
+    client, admin, _, _, uid, primary, _ = wallet
+    _, _, backup = setup_routes(wallet, failures=0)
+
+    lookups = []
+
+    def revoke_during_lookup(host):
+        lookups.append(host)
+        if revoke == "primary":
+            data(
+                client.put(
+                    f"{ADMIN}/models/{primary}/grants/{uid}", headers=admin, json={"allowed": False}
+                )
+            )
+        else:
+            data(
+                client.patch(
+                    f"{ADMIN}/models/{backup}", headers=admin, json={"access": "restricted"}
+                )
+            )
+        raise ai_providers.socket.gaierror()
+
+    monkeypatch.setattr(ai_providers, "public_addresses", revoke_during_lookup)
+    result = events(send(wallet, "revoke-at-connect", model_id="auto"))[-1]
+    assert result["type"] == "error" and result["receipt"]["model_id"] == primary
+    assert not result["receipt"]["fallback_used"] and not upstream[0] and len(lookups) == 1
+    assert balance(wallet)["available"] == 2000 and balance(wallet)["reserved"] == 0

@@ -5,18 +5,19 @@ from ..models.ai import AIPlatformConnection, AIPlatformModel
 from . import ai_gateway, ai_model_governance, ai_traffic
 
 
-def authorized(db, user_id, model_id):
+def require_text_access(db, user_id, *model_ids):
     models = ai_model_governance.catalog(db, user_id)["models"]
-    if not any(item["id"] == model_id and "text" in item["capabilities"] for item in models):
+    eligible = {item["id"] for item in models if "text" in item["capabilities"]}
+    if not eligible.issuperset(model_ids):
         raise ApiError(403, 40321, "该模型当前未发布或未授权")
-    return db.get(AIPlatformModel, model_id)
 
 
 def select_model(db, user_id, selection, at):
     # Shared with dispatch and administration. Checking a quote consumes no traffic slot.
     ai_model_governance.lock_configuration(db)
     if selection != "auto":
-        model = authorized(db, user_id, str(selection))
+        require_text_access(db, user_id, str(selection))
+        model = db.get(AIPlatformModel, str(selection))
         connection = db.get(AIPlatformConnection, model.connection_id)
         if ai_traffic.blocked(connection, at):
             raise ApiError(429, 42927, "所选模型正在冷却或限流，请稍后重试")
@@ -33,13 +34,19 @@ def select_model(db, user_id, selection, at):
         connection = db.get(AIPlatformConnection, model.connection_id)
         blocked = ai_traffic.blocked(connection, at)
         if not blocked:
-            return model, {
+            route = {
                 "automatic": True,
                 "primary_id": primary,
                 "backup_id": backup,
                 "route_reason": reason,
                 "model_name": model.name,
             }
+            if backup and candidate == primary:
+                standby = db.get(AIPlatformModel, backup)
+                channel = db.get(AIPlatformConnection, standby.connection_id)
+                route["backup_model_revision"] = standby.revision
+                route["backup_connection_revision"] = channel.revision
+            return model, route
         reason = blocked
     raise ApiError(429, 42927, "可用渠道正在冷却或限流，请稍后重试")
 

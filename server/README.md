@@ -20,7 +20,7 @@ FastAPI + SQLAlchemy 2 + Alembic + Pydantic v2 + PyJWT + bcrypt + httpx + Pillow
 | 资料库 | VIP 发布、非 VIP 链接脱敏、点赞、收藏（支持离线同步） |
 | 社区 | 动态、二级评论、管理员删除并通知、励志区投稿 / 审核、梦校墙数据 |
 | 站内消息 | 列表 / 未读数 / 已读；审批与审核结果站内信 + 邮件双通道 |
-| AI | VIP 自填 Key（AES-256-GCM 加密）为唯一主路径；旧平台 Key 配置仅兼容读取，不参与聊天；OpenAI 兼容适配、模型列表拉取、SSE 流式对话、用量记录 |
+| AI | 管理员配置凭据和授权模型。LiteLLM 转换 OpenAI 兼容和 Anthropic 请求。研时负责路由、限流、熔断、安全出站、钱包结算、原生 SSE 和审计 |
 | 后台 | 概览、成员与封禁、邀请码、功能申请审核、公告、内容审核、审计日志、站点配置、数据导出 |
 
 ## 目录结构
@@ -71,10 +71,26 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 - 资料：`/resources` CRUD、点赞、收藏（`PUT` 为幂等收藏）
 - 社区：`/posts`、`/posts/{id}/comments`、`/inspirations`、`/admin/inspirations`
 - 消息：`GET /messages`、`/messages/unread-count`、已读操作
-- AI：`POST /ai/chat`、`POST /ai/chat/stream`（SSE）、`/ai/scenes`、`/ai/enabled`、`/ai/key`、`/ai/models`、`/ai/conversations` CRUD
+- AI 用户入口包括 `GET /ai/catalog`、`POST /ai/quotes`、`POST /ai/runs`（SSE）、`GET /ai/runs/{run_id}/receipt` 和 `GET /ai/wallet`
 - 后台：`/admin/overview|members|requests|invites|announcements|audit-logs|config|export`
 
 除公共接口外，请求头需带 `Authorization: Bearer <access_token>`。
+
+## 平台 AI 网关
+
+通过后台的“渠道与密钥”管理连接，发现模型后先核对能力、预算与费率，再按授权探测和发布。生成型探测可能产生费用。普通用户不能写入平台凭据。旧的个人凭据写入和旧聊天入口均有服务端拦截。
+
+平台使用锁定的 LiteLLM Python 包。SDK 离线执行请求转换，无需启动 LiteLLM Proxy 或单独配置 Redis。限流计数和熔断状态沿用研时数据库的共享事务。管理员按渠道设置每分钟上限、连续异常阈值和冷却秒数。每分钟上限或异常阈值为 0 时关闭相应策略。
+
+指定模型 UUID 时锁定选择。选择自动模式时，已限流或正在冷却的主渠道可由已授权的备用模型承接。只有确认请求尚未发出并通过费用与权限复核时，运行中才可切换一次。已发送或状态不明的请求不会自动重发。
+
+自动报价会记录当时可用的备用模型及其模型和渠道版本。修改备用配置后，原主模型仍可正常使用时，旧报价可继续走主模型。用户需要重新报价才能使用新的备用配置。升级前缺少版本记录的报价也遵循这一限制。
+
+更换平台或升级依赖后，在 server 目录运行以下离线回归，核对 [AI 接口合同](../docs/ai-sprint/20261207/API-CONTRACT.md) 和 [路由取舍与回归记录](../docs/specification-baseline/evidence/20261228-ai-gateway-route-safety/README.md)。
+
+```sh
+python -m pytest -q app/tests/test_ai_litellm.py app/tests/test_ai_gateway_failover.py
+```
 
 ## 常用命令
 

@@ -499,6 +499,24 @@
       "local_status": "后端全量 647 通过，新增跨协议用例另测通过。PostgreSQL 12 项切换和并发用例通过。前端 832 通过，1 默认跳过，Chromium 单跑通过。双库迁移回滚通过。天翼 Anthropic 文本与 SSE 通过。Pillow 既有告警待处置。",
       "audit_status": "pending",
       "next_action": "固定候选供独立审计，复核依赖告警、生产网络和实际账单。禁止未授权付费调用、主干合并与上线。"
+    },
+    {
+      "id": "H-AI-GW-08",
+      "state": "candidate_pending_independent_audit",
+      "task_id": "AI-GW-08",
+      "scope": "按报价锁定自动备用模型与渠道版本，切换前复核主备授权",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-gateway-route-safety-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "d822198403a4b2531c37f4083d250714b253c530",
+      "authorization": "Owner 2026-12-28 gateway integration, draft PR only, no merge or production deployment",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-gateway-route-safety/README.md"
+      ],
+      "evidence_sha256": "2ff883ac30516c0bb83f2d28808a556129603678bd2394ef61579a2236c4401a",
+      "local_status": "后端定向 188+3 通过，PostgreSQL 重跑 18+3 通过。Node 5、Vitest 832 通过，默认跳过的 1 项 Chromium 单跑通过。桌面与手机宽度用户收据、前端构建、双库迁移回滚和 Ruff 通过。本批无真实供应商请求。",
+      "audit_status": "pending",
+      "next_action": "候选待独立审计，待核生产网络、实际账单、腾讯免费权限和既有 Pillow 告警。未授权合并或部署。"
     }
   ],
   "required_fields": [
