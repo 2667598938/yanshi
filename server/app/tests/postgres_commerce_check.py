@@ -779,3 +779,27 @@ def test_rejected_refund_with_success_evidence_requires_review(postgres_client, 
     from app.tests import test_refund_quote as cases
 
     cases.test_rejected_refund_with_success_evidence_requires_review(postgres_client, evidence)
+
+
+def test_failed_query_cannot_reopen_inflight_submission(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority
+
+    test_refund_authority.test_failed_query_cannot_reopen_inflight_submission(
+        postgres_client, monkeypatch
+    )
+
+
+def test_failed_submission_cannot_discard_inflight_success(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority
+
+    test_refund_authority.test_failed_submission_cannot_discard_inflight_success(
+        postgres_client, monkeypatch
+    )
+
+
+def test_completed_refund_cannot_be_retried_or_overwritten(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority
+
+    test_refund_authority.test_completed_refund_cannot_be_retried_or_overwritten(
+        postgres_client, monkeypatch
+    )

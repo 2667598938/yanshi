@@ -1,6 +1,7 @@
 """商业化接口：商品、订单、沙箱支付、退款、财务与后台商品管理。"""
 
 import secrets
+from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -306,18 +307,23 @@ def admin_refunds(
     )
 
 
-@router.post("/admin/commerce/refunds/{refund_no}/review")
-def admin_review_refund(
-    refund_no: str,
-    body: RefundReviewInput,
-    request: Request,
-    db=Depends(get_db),
-    admin=Depends(get_admin),
-):
-    row, dispatched = commerce.review_refund(
-        db, request, admin, refund_no, body.decision, body.note
-    )
-    audit(db, request, "commerce.refund.review", admin.id, detail=f"{refund_no}:{body.decision}")
+@contextmanager
+def _refund_operation(db, request, key):
+    # 审核与查询各自互斥。允许查询在途退款的成功回执，直到提交后才释放本次占用。
+    store = request.app.state.transient
+    owner = secrets.token_hex(16)
+    if not store.set_once(key, owner, 120):
+        raise ApiError(409, 40901, "正在核对原退款单，请稍后刷新")
+    try:
+        yield
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        store.release_if_owned(key, owner)
+
+
+def _finish_refund(db, request, row, dispatched):
     if dispatched:
         # 渠道回执是已发生的事实，不能因操作员随后退出而丢弃。
         db.commit()
@@ -326,29 +332,32 @@ def admin_review_refund(
     return ok(commerce.refund_payload(row, db))
 
 
+@router.post("/admin/commerce/refunds/{refund_no}/review")
+def admin_review_refund(
+    refund_no: str,
+    body: RefundReviewInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    with _refund_operation(db, request, commerce.review_key(refund_no)):
+        row, dispatched = commerce.review_refund(
+            db, request, admin, refund_no, body.decision, body.note
+        )
+        audit(
+            db, request, "commerce.refund.review", admin.id, detail=f"{refund_no}:{body.decision}"
+        )
+        return _finish_refund(db, request, row, dispatched)
+
+
 @router.post("/admin/commerce/refunds/{refund_no}/sync")
 def admin_sync_refund(
     refund_no: str, request: Request, db=Depends(get_db), admin=Depends(get_admin)
 ):
-    # 按原退款单跨进程互斥，渠道等待期间不持有数据库写锁。进程中断后允许重新查单。
-    store = request.app.state.transient
-    key, owner = commerce.query_key(refund_no), secrets.token_hex(16)
-    if not store.set_once(key, owner, 120):
-        raise ApiError(409, 40901, "正在核对原退款单，请稍后刷新")
-    try:
+    with _refund_operation(db, request, commerce.query_key(refund_no)):
         row, dispatched = commerce.sync_refund(db, request, refund_no)
         audit(db, request, "commerce.refund.sync", admin.id, detail=refund_no)
-        if dispatched:
-            # 渠道回执是已发生的事实，不能因操作员随后退出而丢弃。
-            db.commit()
-        else:
-            commit_workspace(db, request)
-        return ok(commerce.refund_payload(row, db))
-    except Exception:
-        db.rollback()
-        raise
-    finally:
-        store.release_if_owned(key, owner)
+        return _finish_refund(db, request, row, dispatched)
 
 
 @router.get("/admin/commerce/finance")

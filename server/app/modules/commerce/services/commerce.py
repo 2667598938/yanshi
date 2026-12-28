@@ -759,10 +759,12 @@ def _refund_quote(order, refunds, payments):
     settled = 0
     pending = False
     for row, difference in refunds:
-        if row.user_id != order.user_id:
+        if row.user_id != order.user_id or (
+            row.status != "success" and row.completed_at is not None
+        ):
             return review
         if row.status == "rejected":
-            if row.completed_at is not None or difference:
+            if difference:
                 return review
             continue
         if row.status != "success":
@@ -898,6 +900,7 @@ def _paid_for_refund(db, order, refund, *, pin=False):
     # There is no partial benefit reversal rule. Keep the application for review.
     if (
         order.user_id != refund.user_id
+        or refund.completed_at is not None
         or order.status != "fulfilled"
         or order.payment_status != "paid"
         or order.fulfillment_status != "done"
@@ -1044,7 +1047,7 @@ def _record_difference(db, order, refund, original, provider_refund_no):
     return refund
 
 
-def _apply_refund_result(db, order, refund, original, result):
+def _apply_refund_result(db, order, refund, original, result, store, other_key):
     raw = result.raw
     if (
         not isinstance(raw, dict)
@@ -1062,6 +1065,10 @@ def _apply_refund_result(db, order, refund, original, result):
         or raw.get("trade_no", original["trade_no"]) != original["trade_no"]
     ):
         raise ApiError(502, 50201, "渠道退款信息与原申请不一致，请人工核对")
+    # 发送和查单可能同时等待渠道。失败不能提前解冻权益或开放驳回重发，
+    # processing 也不能用暂时的渠道号遮蔽另一端随后到达的成功回执。
+    if result.status != "success" and store.read_locked(db, other_key):
+        raise ApiError(409, 40901, "原退款仍在核对中，请稍后同步原单")
     try:
         payment = _paid_for_refund(db, order, refund)
         if _original_trade(order, refund, payment) != original:
@@ -1080,6 +1087,10 @@ def _apply_refund_result(db, order, refund, original, result):
     return refund
 
 
+def review_key(refund_no):
+    return "refund-review:" + digest(refund_no)
+
+
 def query_key(refund_no):
     return "refund-query:" + digest(refund_no)
 
@@ -1088,7 +1099,11 @@ def review_refund(db, request, admin, refund_no, decision, note=""):
     """返回退款单及是否已向外部渠道发出请求。"""
     settings = request.app.state.settings
     order, refund = _locked_refund(db, refund_no)
-    if refund.status not in {"requested", "failed"} or _difference(db, refund) is not None:
+    if (
+        refund.status not in {"requested", "failed"}
+        or refund.completed_at is not None
+        or _difference(db, refund) is not None
+    ):
         raise ApiError(409, 40901, "退款单已处理")
     if request.app.state.transient.read_locked(db, query_key(refund_no)):
         raise ApiError(409, 40901, "正在核对原退款单，请稍后刷新")
@@ -1128,7 +1143,10 @@ def review_refund(db, request, admin, refund_no, decision, note=""):
     # 发送期间另一连接可能已查到成功，权益待核对的单据仍会显示 processing。
     if refund.status != "processing" or _difference(db, refund) is not None:
         raise ApiError(409, 40901, "退款状态已变化，请刷新")
-    return _apply_refund_result(db, order, refund, original, result), True
+    row = _apply_refund_result(
+        db, order, refund, original, result, request.app.state.transient, query_key(refund_no)
+    )
+    return row, True
 
 
 def sync_refund(db, request, refund_no):
@@ -1164,7 +1182,10 @@ def sync_refund(db, request, refund_no):
         or _difference(db, refund) is not None
     ):
         raise ApiError(409, 40901, "退款状态已变化，请刷新")
-    return _apply_refund_result(db, order, refund, original, result), True
+    row = _apply_refund_result(
+        db, order, refund, original, result, request.app.state.transient, review_key(refund_no)
+    )
+    return row, True
 
 
 def _membership_evidence(row, order, term, permanent, until):

@@ -315,3 +315,129 @@ def test_receipt_during_payment_replacement_retains_original(client, monkeypatch
         payment(db).provider_trade_no = original
     assert client.post(url, headers=admin).is_success
     assert client.post(url, headers=admin).status_code == 409
+
+
+def test_failed_query_cannot_reopen_inflight_submission(client, monkeypatch):
+    """查单先返回失败，原请求稍后成功。中间不能驳回并用新单重发。"""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from app.tests.test_refund_integrity import REFUNDS
+
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        payment(db).provider = "wechat"
+    sent, finish = Event(), Event()
+    calls = []
+
+    class Stub:
+        def create_refund(self, *args):
+            calls.append("submit")
+            sent.set()
+            assert finish.wait(15)
+            return payment_adapters.RefundResult("wechat", number, "one", "success", 1900, {})
+
+        def query_refund(self, rid):
+            calls.append("query")
+            return payment_adapters.RefundResult("wechat", rid, "one", "failed", 1900, {})
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        submitting = pool.submit(approve, client, admin, number)
+        try:
+            assert sent.wait(15)
+            query = client.post(ADMIN + number + "/sync", headers=admin)
+            reject = client.post(
+                ADMIN + number + "/review", headers=admin, json={"decision": "reject"}
+            )
+            again = client.post(REFUNDS, headers=buyer, json=body)
+        finally:
+            finish.set()
+        receipt = submitting.result(timeout=15)
+    assert [r.status_code for r in (query, reject, again, receipt)] == [409, 409, 409, 200]
+    assert calls == ["submit", "query"]
+    with factory() as db:
+        assert db.query(CommerceRefund).one().status == "success"
+        assert db.query(CommerceOrder).one().refunded_cents == 1900
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 2
+
+
+def test_failed_submission_cannot_discard_inflight_success(client, monkeypatch):
+    """提交先返回失败，已在途的查询随后带回成功。"""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        payment(db).provider = "wechat"
+    sent, queried, finish = Event(), Event(), Event()
+
+    class Stub:
+        def create_refund(self, *args):
+            sent.set()
+            assert queried.wait(15)
+            return payment_adapters.RefundResult("wechat", number, "one", "failed", 1900, {})
+
+        def query_refund(self, rid):
+            queried.set()
+            assert finish.wait(15)
+            return payment_adapters.RefundResult("wechat", rid, "one", "success", 1900, {})
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        submitting = pool.submit(approve, client, admin, number)
+        assert sent.wait(15)
+        query = pool.submit(client.post, ADMIN + number + "/sync", headers=admin)
+        try:
+            response = submitting.result(timeout=15)
+        finally:
+            finish.set()
+        receipt = query.result(timeout=15)
+    assert (response.status_code, receipt.status_code) == (409, 200)
+    with factory() as db:
+        assert db.query(CommerceRefund).one().status == "success"
+        assert db.query(CommerceOrder).one().refunded_cents == 1900
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 2
+
+
+def test_completed_refund_cannot_be_retried_or_overwritten(client, monkeypatch):
+    from app.time import utcnow
+
+    admin, buyer, body = paid_order(client)
+    number = submit(client, buyer, body)
+    factory = client.app.state.session_factory
+    completed = utcnow()
+    with factory.begin() as db:
+        payment(db).provider = "wechat"
+        row = db.query(CommerceRefund).one()
+        row.status, row.completed_at = "failed", completed
+    calls = []
+
+    class Stub:
+        def create_refund(self, *args):
+            calls.append("submit")
+            return payment_adapters.RefundResult("wechat", number, "one", "success", 1900, {})
+
+        def query_refund(self, rid):
+            calls.append("query")
+            return payment_adapters.RefundResult("wechat", rid, "one", "failed", 1900, {})
+
+    monkeypatch.setattr(payment_adapters, "adapter_for", lambda *_: Stub())
+    query = client.post(ADMIN + number + "/sync", headers=admin)
+    result = approve(client, admin, number)
+    assert not calls
+    assert query.status_code == result.status_code == 409
+    assert (
+        client.post(
+            ADMIN + number + "/review", headers=admin, json={"decision": "reject"}
+        ).status_code
+        == 409
+    )
+    with factory() as db:
+        row = db.query(CommerceRefund).one()
+        assert row.status == "failed" and row.completed_at == completed
+    unchanged(client, buyer)
