@@ -31,6 +31,7 @@
 
 | 现有依赖 | 仓库和许可证 | 2026-12-28 读取的 Star / 最近提交（UTC） | 下载统计（全版本） |
 | --- | --- | --- | --- |
+| Dexie 4.4.7 | [GitHub](https://github.com/dexie/Dexie.js) · Apache-2.0 | 14,729 / 2026-12-08 22:21:27Z（`c293506`） | npm 15,504,748 次，2026-11-28 至 2026-12-27。[npm](https://api.npmjs.org/downloads/point/2026-11-28:2026-12-27/dexie) |
 | LiveKit Client SDK 2.26.3 | [GitHub](https://github.com/livekit/client-sdk-js) · Apache-2.0 | 671 / 2026-12-21 14:32:09Z（`e2af19f`） | npm 38,399,536 次，2026-11-28 至 2026-12-27。[npm](https://api.npmjs.org/downloads/point/2026-11-28:2026-12-27/livekit-client) |
 | PyMuPDF 1.28.2 | [GitHub](https://github.com/pymupdf/PyMuPDF) · AGPL v3 或 Artifex 商业许可 | 11,399 / 2026-12-22 22:34:28Z（`cd8be63`） | PyPI Stats 滚动 `last_month` 179,798,860 次，2026-12-28 读取，接口未返回起止日。[PyPI Stats](https://pypistats.org/api/packages/pymupdf/recent?period=month) |
 

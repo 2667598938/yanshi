@@ -8,6 +8,25 @@
     "references": [
       {
         "task_id": "RELEASE-CHECK-20261226",
+        "date": "2026-12-28",
+        "role": "codex-current",
+        "state": "in_progress",
+        "pr": 244,
+        "branch": "refactor/yanshi-modules-20261226",
+        "workspace": "/workspace/yanshi",
+        "spec_ref": "0e45e53738a219c49726c89f35d9193d4c517bb7",
+        "code_base_ref": "09fa9cc08304f16f4c4b28d520e7ccc4a6ee2ae1",
+        "candidate_sha": "9340a0e270da4fcd24aaafeba583e0f0286960bd",
+        "implementation_sha": "9340a0e270da4fcd24aaafeba583e0f0286960bd",
+        "authorization_id": "AUTH-OWNER-PR244-FULL",
+        "evidence": "docs/development/handoff-20261228-pr244-resume.md",
+        "scope": "模考前台回查、AI 任务撤销回执、开源声明和中断恢复证据",
+        "audit_status": "pending",
+        "reviewed_sha": null,
+        "next_action": "回读 PR #244 的最终头、main、合成树与各流日志，按作业和制品编号补缺。取得与最终头绑定的独立签字，继续对照 F5 原子断言并核 PyMuPDF 许可依据、正式发布预检和真正设备。真实核验及生产门禁未过不放行。"
+      },
+      {
+        "task_id": "RELEASE-CHECK-20261226",
         "role": "codex-current",
         "state": "in_progress",
         "pr": 244,
