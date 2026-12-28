@@ -104,8 +104,9 @@ ProviderModelID = Annotated[
     str, StringConstraints(min_length=1, max_length=200, pattern=r"^[^\x00-\x20\x7f]+$")
 ]
 Protocol = Literal["openai_compatible", "anthropic"]
-Capability = Literal["text", "vision", "tools", "reasoning"]
-Capabilities = Annotated[list[Capability], Field(max_length=4)]
+AIRequestProfile = Literal["standard", "completion_tokens", "completion_tokens_no_thinking"]
+Capability = Literal["text", "vision", "tools", "reasoning", "stream_text"]
+Capabilities = Annotated[list[Capability], Field(max_length=5)]
 ModelStatus = Literal["draft", "published", "unlisted", "disabled"]
 ModelAccess = Literal["restricted", "all"]
 CurrencyCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
@@ -129,20 +130,30 @@ class PlatformPatch(PlatformInput):
         return self
 
 
+class AITrafficPolicy(PlatformInput):
+    requests_per_minute: int = Field(default=0, ge=0, le=1_000_000, strict=True)
+    failure_threshold: int = Field(default=0, ge=0, le=100, strict=True)
+    cooldown_seconds: int = Field(default=60, ge=1, le=86400, strict=True)
+
+
 class AIConnectionCreate(PlatformInput):
+    traffic_policy: AITrafficPolicy = Field(default_factory=AITrafficPolicy)
     name: PlatformName
     protocol: Protocol
     base_url: BaseURL
     api_key: Annotated[SecretStr, Field(min_length=1, max_length=4096)]
     enabled: bool = True
+    request_profile: AIRequestProfile = "standard"
 
 
 class AIConnectionPatch(PlatformPatch):
+    traffic_policy: AITrafficPolicy | None = None
     name: PlatformName | None = None
     protocol: Protocol | None = None
     base_url: BaseURL | None = None
     api_key: Annotated[SecretStr, Field(min_length=1, max_length=4096)] | None = None
     enabled: bool | None = None
+    request_profile: AIRequestProfile | None = None
 
 
 class AIKeyRotation(PlatformInput):
@@ -237,6 +248,13 @@ class AIModelGrantInput(PlatformInput):
 
 class AIProbeInput(PlatformInput):
     capability: Capability
+    max_output_tokens: int | None = Field(default=None, strict=True, ge=32, le=256)
+
+    @model_validator(mode="after")
+    def text_limit_only(self):
+        if self.max_output_tokens is not None and self.capability not in {"text", "stream_text"}:
+            raise ValueError("仅文本或流式文本探测允许设置输出上限")
+        return self
 
 
 StatementReference = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,128}$")]
@@ -259,7 +277,7 @@ PLATFORM_MESSAGE_CHARS = 32_000
 
 
 class AIPlatformChatInput(PlatformInput):
-    model_id: UUID4
+    model_id: UUID4 | Literal["auto"]
     request_id: UUID4 | None = None
     scene: Scene = "general"
     content: str | None = Field(default=None, min_length=1, max_length=PLATFORM_MESSAGE_CHARS)

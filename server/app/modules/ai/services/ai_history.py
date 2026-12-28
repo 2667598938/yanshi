@@ -3,9 +3,10 @@ import json
 from sqlalchemy import insert, literal, or_, select
 
 from app.errors import ApiError
-from app.models.ai import AIConversation, AIConversationBranch, AIInheritedMessage, AIMessage
-from .ai_stream import assistant_message_state
 from app.infra.services.write_guard import account_write
+from app.models.ai import AIConversation, AIConversationBranch, AIInheritedMessage, AIMessage
+
+from .ai_stream import assistant_message_state
 
 
 def conversation_messages(cid):
@@ -70,3 +71,48 @@ def create_branch(db, uid, cid, body):
         )
         db.commit()
         return branch
+
+
+HISTORY_SCAN_ROWS = 512
+HISTORY_MAX_TURNS = 4
+
+
+def project_complete_turns(rows, *, byte_budget, more_rows=False):
+    """Project nearest delivered question/answer pairs, newest first.
+
+    Failed, canceled, orphaned and malformed rows aren't usable history.
+    A paid, explicitly succeeded but output-limited response remains eligible
+    for continuation; it is paired with its original question.
+    """
+    pairs = []
+    used = 0
+    reason = None
+    answer = None
+    for row in rows:
+        if row.role == "assistant":
+            answer = row
+            continue
+        previous, answer = answer, None
+        if row.role != "user" or previous is None:
+            continue
+        if any(not item.content or item.image_keys not in ("[]", None) for item in (row, previous)):
+            continue
+        try:
+            trace = json.loads(previous.tool_trace or "{}")
+        except (TypeError, ValueError, RecursionError):
+            continue
+        if not isinstance(trace, dict) or assistant_message_state(trace) != "succeeded":
+            continue
+        turn_bytes = len(row.content.encode()) + len(previous.content.encode()) + 128
+        if len(pairs) >= HISTORY_MAX_TURNS:
+            reason = "turn_limit"
+            break
+        if used + turn_bytes > byte_budget:
+            reason = "byte_limit"
+            break
+        pairs.insert(0, (row, previous))
+        used += turn_bytes
+    if reason is None and more_rows:
+        # The bounded scan cannot establish whether older valid turns exist.
+        reason = "scan_limit"
+    return pairs, used, {"included_turns": len(pairs), "omitted_by": reason}

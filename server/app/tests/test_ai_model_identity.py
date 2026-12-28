@@ -42,3 +42,8 @@ def test_model_identity_accepts_the_requested_model_and_its_snapshots(requested,
 )
 def test_model_identity_rejects_another_model_or_a_sibling_variant(requested, returned):
     assert _model_matches(requested, returned) is False
+
+
+@pytest.mark.parametrize("served", ["glm-5.300", "glm-5.3-١٢", "glm-5.320261228"])
+def test_numeric_sibling_is_not_a_snapshot(served):
+    assert not _model_matches("glm-5.3", served)

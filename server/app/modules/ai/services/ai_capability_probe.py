@@ -2,19 +2,21 @@ import time
 
 from app.errors import ApiError
 from app.modules.account.services.workspace import commit_workspace, require_locked_workspace
-from app.modules.ai.services import ai_probe_budget
-from app.modules.ai.services.ai_model_governance import (
+from app.modules.ai.services.ai_platform_connections import get_connection, open_provider
+from app.modules.ai.services.ai_providers import ProviderError
+from app.time import utcnow
+
+from . import ai_probe_budget, ai_traffic
+from .ai_model_governance import (
     get_model,
     lock_configuration,
     record_change,
     remove_route,
     routing_view,
 )
-from app.modules.ai.services.ai_platform_connections import get_connection, open_provider
-from app.modules.ai.services.ai_providers import ProviderError
 
 
-def probe(db, request, actor_id, model_id, capability):
+def probe(db, request, actor_id, model_id, capability, max_output_tokens=None):
     settings = request.app.state.settings
     lock_configuration(db)
     model = get_model(db, model_id)
@@ -24,8 +26,32 @@ def probe(db, request, actor_id, model_id, capability):
     provider = open_provider(connection, settings)
     model_revision, connection_revision = model.revision, connection.revision
     provider_model_id = model.provider_model_id
-    attempt = ai_probe_budget.reserve(db, settings, actor_id, model, capability)
-    # 探测可能产生费用。提交预算预占时复核，不跨上游调用持有锁。
+    limit = max_output_tokens or 32
+    if limit > 32:
+        rates = model.supplier_rates
+        # Bound the known short synthetic prompt plus message framing. Never enlarge the hold.
+        if (
+            not rates
+            or not model.probe_max_cost_minor
+            or (
+                128 * rates["input_minor_per_million"] + limit * rates["output_minor_per_million"]
+                > model.probe_max_cost_minor * 1_000_000
+            )
+        ):
+            raise ApiError(409, 40921, "文本探测预计费用超过单次上限")
+        record_change(
+            db,
+            actor_id,
+            "model.probe_limit",
+            model_id,
+            {"capability": capability, "max_output_tokens": limit},
+        )
+    # Under the configuration lock, one instant owns both the minute and UTC day.
+    admitted_at = utcnow()
+    epoch = ai_traffic.admit(
+        connection, admitted_at, min(60, settings.ai_generation_timeout_seconds)
+    )
+    attempt = ai_probe_budget.reserve(db, settings, actor_id, model, capability, now=admitted_at)
     commit_workspace(db, request)
     started = time.monotonic()
     outcome, request_id, error = "failed", None, None
@@ -33,10 +59,11 @@ def probe(db, request, actor_id, model_id, capability):
     served_model = None
     try:
         outcome, (input_tokens, output_tokens, usage_details), request_id, served_model = (
-            provider.probe(provider_model_id, capability)
+            provider.probe(provider_model_id, capability, max_output_tokens=limit)
         )
     except ProviderError as exc:
         error = str(exc)
+        request_id = getattr(exc, "request_id", None)
     latency_ms = round((time.monotonic() - started) * 1000)
 
     routing = lock_configuration(db)
@@ -55,9 +82,22 @@ def probe(db, request, actor_id, model_id, capability):
         and model.revision == model_revision
         and connection.revision == connection_revision
     )
+    transient = error in {
+        "upstream_timeout",
+        "upstream_rate_limited",
+        "upstream_unavailable",
+        "connect_failed",
+        "dns_failed",
+        "upstream_protocol_error",
+        "upstream_incomplete",
+        "response_too_large",
+    }
+    if connection.revision == connection_revision:
+        reason = "provider_unavailable" if transient else "probe_failed" if error else None
+        ai_traffic.observe(db, connection, epoch, reason, actor_id, utcnow())
     if not unchanged:
         attempt.status = "superseded"
-    elif error in {"upstream_timeout", "upstream_protocol_error", "response_too_large"}:
+    elif transient or error == "upstream_interrupted":
         attempt.status = "unknown"
     else:
         attempt.status = outcome

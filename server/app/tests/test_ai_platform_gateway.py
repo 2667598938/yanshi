@@ -23,8 +23,8 @@ from app.models.ai import (
     AIPlatformConnection,
     AIPlatformStatementEntry,
 )
-from app.modules.ai.services import ai_providers
 from app.modules.account.services.security import hash_password
+from app.modules.ai.services import ai_providers
 from app.time import utcnow
 
 ADMIN = "/api/v1/admin/ai"
@@ -91,7 +91,7 @@ def upstream(tmp_path, monkeypatch):
         "redirect": False,
         "hold": False,
         "unknown_usage": False,
-        "finish_reason": None,
+        "finish_reason": "stop",
         "reject_catalog": False,
         "hold_catalog": False,
         "empty_catalog": False,
@@ -103,14 +103,22 @@ def upstream(tmp_path, monkeypatch):
         def log_message(self, *_):
             pass
 
+        def reference_headers(self, default):
+            for name, value in controls.get("reference_headers", [("request-id", default)]):
+                self.send_header(name, value)
+
+        def encode_json(self, payload, *, ensure_ascii=True):
+            raw = json.dumps(payload, ensure_ascii=ensure_ascii)
+            if replacement := controls.get("wire_replacement"):
+                raw = raw.replace(*replacement)
+            return raw
+
         def reply(self, payload, code=200, request_id=None):
-            data = json.dumps(payload).encode()
+            data = self.encode_json(payload).encode()
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
-            self.send_header(
-                "request-id", request_id or controls.get("request_id", "vendor-test-1")
-            )
+            self.reference_headers(request_id or controls.get("request_id", "vendor-test-1"))
             if code == 302:
                 self.send_header("Location", f"https://{HOST}/other")
             self.end_headers()
@@ -142,16 +150,160 @@ def upstream(tmp_path, monkeypatch):
             else:
                 self.reply({"data": [{"id": "public-alpha"}, {"id": "public-beta"}]})
 
+        def stream(self, payload):
+            parts = controls.get("stream_parts", ["O", "K"])
+            anthropic = self.path == "/anthropic/messages"
+            model = controls.get("reply_model") or payload["model"]
+            rows = []
+            if anthropic:
+                rows.append(
+                    {
+                        "type": "message_start",
+                        "message": {
+                            "model": model,
+                            "usage": {
+                                "input_tokens": 10,
+                                "output_tokens": 1,
+                                "cache_read_input_tokens": 5,
+                            },
+                        },
+                    }
+                )
+                offset = 0
+                if controls.get("stream_reasoning"):
+                    rows += [
+                        {
+                            "type": "content_block_start",
+                            "index": 0,
+                            "content_block": {"type": "thinking", "thinking": ""},
+                        },
+                        {
+                            "type": "content_block_delta",
+                            "index": 0,
+                            "delta": {
+                                "type": "thinking_delta",
+                                "thinking": "private fixture reasoning",
+                            },
+                        },
+                        {"type": "content_block_stop", "index": 0},
+                    ]
+                    offset = 1
+                rows.append(
+                    {
+                        "type": "content_block_start",
+                        "index": offset,
+                        "content_block": {"type": "text", "text": ""},
+                    }
+                )
+                rows.extend(
+                    {
+                        "type": "content_block_delta",
+                        "index": offset,
+                        "delta": {"type": "text_delta", "text": part},
+                    }
+                    for part in parts
+                )
+                rows += [
+                    {"type": "content_block_stop", "index": offset},
+                    {
+                        "type": "message_delta",
+                        "delta": {"stop_reason": controls.get("stream_stop", "end_turn")},
+                        "usage": {
+                            "output_tokens": controls.get("completion_tokens", 3),
+                            **controls.get("anthropic_final_usage", {}),
+                        },
+                    },
+                    {"type": "message_stop"},
+                ]
+                if controls["unknown_usage"]:
+                    rows[0]["message"]["usage"].pop("input_tokens")
+                first_text = 2 + offset * 3
+            else:
+                rows = [
+                    {
+                        "model": model,
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {
+                                    "content": part,
+                                    **(
+                                        {"reasoning_content": "private fixture reasoning"}
+                                        if controls.get("stream_reasoning")
+                                        else {}
+                                    ),
+                                },
+                                "finish_reason": None,
+                            }
+                        ],
+                    }
+                    for part in parts
+                ]
+                rows.append(
+                    {
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {},
+                                "finish_reason": controls.get("stream_stop", "stop"),
+                            }
+                        ]
+                    }
+                )
+                if not controls["unknown_usage"]:
+                    rows.append(
+                        {
+                            "choices": [],
+                            "usage": {
+                                "prompt_tokens": 10,
+                                "completion_tokens": controls.get("completion_tokens", 3),
+                                **controls.get("usage_fields", {}),
+                            },
+                        }
+                    )
+                rows.append("[DONE]")
+                first_text = 0
+            if controls.get("stream_incomplete"):
+                rows.pop()
+            if controls.get("stream_json"):
+                self.reply({"choices": []})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.reference_headers(controls.get("request_id", "native-test-1"))
+            self.end_headers()
+            try:
+                for index, row in enumerate(rows):
+                    raw = row if isinstance(row, str) else self.encode_json(row, ensure_ascii=False)
+                    frame = ("data: " + raw + "\r\n\r\n").encode()
+                    if controls.get("stream_split_bytes"):
+                        for byte in frame:
+                            self.wfile.write(bytes([byte]))
+                        self.wfile.flush()
+                    else:
+                        self.wfile.write(frame)
+                        self.wfile.flush()
+                    if index == first_text and controls.get("stream_hold"):
+                        arrived.set()
+                        resume.wait(timeout=10)
+            except (BrokenPipeError, ConnectionResetError, ssl.SSLError):
+                pass
+
         def do_POST(self):
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             seen.append((self.path, dict(self.headers), payload))
             if controls["hold"]:
                 arrived.set()
                 resume.wait(timeout=10)
-            if controls["reject"]:
+            if failure := controls.get("http_failure"):
+                status, code = failure
+                self.reply({"error": {"code": code, "message": KEY}}, status)
+            elif controls["reject"]:
                 self.reply(
                     {"error": {"message": self.headers.get("authorization")}}, 400, request_id=KEY
                 )
+            elif payload.get("stream"):
+                self.stream(payload)
             elif self.path == "/anthropic/messages":
                 self.reply(
                     {
@@ -170,7 +322,11 @@ def upstream(tmp_path, monkeypatch):
                 )
             else:
                 content = payload["messages"][0]["content"]
-                message = {"content": "red" if isinstance(content, list) else "OK"}
+                message = {
+                    "content": controls.get(
+                        "reply_content", "red" if isinstance(content, list) else "OK"
+                    )
+                }
                 if "tools" in payload:
                     message = {
                         "tool_calls": [
@@ -189,9 +345,10 @@ def upstream(tmp_path, monkeypatch):
                     if controls["unknown_usage"]
                     else {
                         "prompt_tokens": 10,
-                        "completion_tokens": 3,
+                        "completion_tokens": controls.get("completion_tokens", 3),
                         "prompt_tokens_details": {"cached_tokens": 2},
                         "completion_tokens_details": {"reasoning_tokens": 1},
+                        **controls.get("usage_fields", {}),
                     }
                 )
                 self.reply(
@@ -522,6 +679,10 @@ def test_probe_records_the_model_the_reply_names_without_refusing(
     # The name in the reply is recorded; it does not decide whether the model may be used.
     assert attempt["status"] == "succeeded" and attempt["error"] is None
     assert attempt["served_model"] == named
+    assert attempt["requested_model"] == provider_model_id
+    assert attempt["model_matches"] is named.endswith("-20250101")
+    logged = data(client.get(ADMIN + "/logs", headers=admin))["items"][0]
+    assert logged == attempt
     assert attempt["provider_request_id"] == "vendor-test-1" and attempt["usage_quality"] == "exact"
     assert (
         client.patch(
@@ -755,6 +916,13 @@ def test_access_lifecycle_discovery_rotation_and_audit(platform, upstream):
     data(client.patch(cfg_path, headers=admin, json={"enabled": False}))
     assert client.post(cfg_path + "/discover", headers=admin).status_code == 409
     overview = data(client.get(ADMIN + "/overview", headers=admin))
+    assert overview.pop("wallet_configuration") == {
+        "wallet_enabled": False,
+        "billing_mode": "credits",
+        "supplier_limits_configured": False,
+        "published_text_models": 0,
+        "models_with_gaps": [],
+    }
     budget = overview.pop("probe_budget")
     metrics = overview.pop("probe_metrics")
     assert budget["attempts"] == 5 and budget["reserved_minor"] == 50
@@ -896,6 +1064,9 @@ def test_invalid_dns_redirect_and_unknown_usage(platform, upstream):
     assert result["status"] == "failed"
     assert result["provider_request_id"] is None
     assert KEY not in json.dumps(result)
+    controls["http_failure"] = (429, "rate_limit")
+    limited = data(client.post(path, headers=admin, json={"capability": "text"}))
+    assert limited["status"] == "unknown" and limited["error"] == "upstream_rate_limited"
 
 
 @pytest.mark.parametrize(
@@ -1193,3 +1364,220 @@ def test_overview_aggregates_utc_probe_metrics_and_verified_costs(platform, monk
             {"currency": "USD", "amount_minor": 0},
         ],
     }
+
+
+@pytest.mark.parametrize(
+    ("protocol", "suffix", "input_tokens"),
+    [
+        ("openai_compatible", "/v1", 10),
+        ("anthropic", "/anthropic", 15),
+    ],
+)
+def test_native_text_probe_requires_real_stream_and_usage(
+    platform, upstream, protocol, suffix, input_tokens
+):
+    client, admin, member, _ = platform
+    cfg = connection(client, admin, protocol, suffix)
+    model = data(
+        client.post(
+            ADMIN + "/models",
+            headers=admin,
+            json={
+                "connection_id": cfg["id"],
+                "provider_model_id": "fixture-chat",
+                "name": "Native fixture",
+            },
+        )
+    )
+    route = f"{ADMIN}/models/{model['id']}/probe"
+    enable_probes(client, admin, model["id"], ["text", "stream_text"])
+    assert client.post(route, headers=member, json={"capability": "stream_text"}).status_code == 403
+    assert not upstream[0]
+    attempt = data(client.post(route, headers=admin, json={"capability": "stream_text"}))
+    assert attempt["status"] == "succeeded"
+    assert attempt["input_tokens"] == input_tokens and attempt["output_tokens"] == 3
+    assert attempt["provider_request_id"] == "native-test-1"
+    assert upstream[0][-1][2]["stream"] is True
+    if protocol == "openai_compatible":
+        assert upstream[0][-1][2]["stream_options"] == {"include_usage": True}
+    models = data(client.get(ADMIN + "/models", headers=admin))["items"]
+    assert models[0]["verified_capabilities"] == ["stream_text"]
+    upstream[2]["unknown_usage"] = True
+    second = data(client.post(route, headers=admin, json={"capability": "stream_text"}))
+    assert second["status"] == "failed" and second["usage_quality"] == "unknown"
+    assert (
+        data(client.get(ADMIN + "/models", headers=admin))["items"][0]["verified_capabilities"]
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    ("protocol", "suffix"),
+    [
+        ("openai_compatible", "/v1"),
+        ("anthropic", "/anthropic"),
+    ],
+)
+def test_provider_native_stream_reassembles_split_utf8_and_omits_hidden_reasoning(
+    upstream, protocol, suffix
+):
+    upstream[2].update(
+        stream_parts=["你好", "😀", "世界"], stream_split_bytes=True, stream_reasoning=True
+    )
+    provider = ai_providers.Provider(protocol, f"https://{HOST}{suffix}", KEY)
+    chunks, refs = [], []
+    result = provider.stream_text(
+        "fixture-chat",
+        [{"role": "user", "content": "问"}],
+        32,
+        on_delta=chunks.append,
+        on_request_id=refs.append,
+    )
+    assert "".join(chunks) == result[0] == "你好😀世界"
+    assert refs == ["native-test-1"]
+    assert result[1] == (15 if protocol == "anthropic" else 10)
+    assert result[2:5] == (3, False, "fixture-chat")
+    assert upstream[1] == [HOST]
+
+
+@pytest.mark.parametrize("control", ["stream_incomplete", "stream_json", "secret"])
+def test_provider_native_fails_closed_on_incomplete_protocol_or_split_secret(upstream, control):
+    if control == "secret":
+        upstream[2]["stream_parts"] = ["safe " + KEY[:11], KEY[11:]]
+    else:
+        upstream[2][control] = True
+    provider = ai_providers.Provider("openai_compatible", f"https://{HOST}/v1", KEY)
+    chunks = []
+    with pytest.raises(ai_providers.ProviderError):
+        provider.stream_text(
+            "fixture-chat", [{"role": "user", "content": "test"}], 32, on_delta=chunks.append
+        )
+    assert KEY not in "".join(chunks)
+    if control == "secret":
+        assert chunks == ["safe "]
+    assert len(upstream[0]) == 1
+
+
+def test_connection_request_profile_is_configurable_and_revokes_old_model_verification(
+    platform, upstream
+):
+    client, admin, member, _ = platform
+    cfg = connection(client, admin)
+    assert cfg["request_profile"] == "standard"
+    model = data(
+        client.post(
+            ADMIN + "/models",
+            headers=admin,
+            json={
+                "name": "Profile fixture",
+                "connection_id": cfg["id"],
+                "provider_model_id": "any-model",
+            },
+        )
+    )
+    enable_probes(client, admin, model["id"], ["text"])
+    data(
+        client.post(
+            f"{ADMIN}/models/{model['id']}/probe", headers=admin, json={"capability": "text"}
+        )
+    )
+    data(
+        client.patch(
+            f"{ADMIN}/models/{model['id']}",
+            headers=admin,
+            json={"status": "published", "access": "all"},
+        )
+    )
+    path = f"{ADMIN}/connections/{cfg['id']}"
+    assert (
+        client.patch(
+            path, headers=member, json={"request_profile": "completion_tokens"}
+        ).status_code
+        == 403
+    )
+    updated = data(
+        client.patch(path, headers=admin, json={"request_profile": "completion_tokens_no_thinking"})
+    )
+    assert updated["request_profile"] == "completion_tokens_no_thinking"
+    assert KEY not in json.dumps(updated)
+    models = data(client.get(ADMIN + "/models", headers=admin))["items"]
+    assert models[0]["verified_capabilities"] == [] and models[0]["status"] == "draft"
+    with client.app.state.session_factory() as db:
+        connection_row = db.get(AIPlatformConnection, cfg["id"])
+        from app.modules.ai.services.ai_platform_connections import open_provider
+
+        adapter = open_provider(connection_row, client.app.state.settings)
+        payload = adapter._completion_payload(
+            "arbitrary-model", [{"role": "user", "content": "OK"}], 32, stream=True
+        )
+        assert payload["max_completion_tokens"] == 32
+        assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+        assert "max_tokens" not in payload
+        assert adapter._probe_payload("arbitrary-model", "reasoning")["chat_template_kwargs"] == {
+            "enable_thinking": True
+        }
+    assert (
+        client.patch(path, headers=admin, json={"request_profile": "invented"}).status_code == 400
+    )
+    anthropic = connection(client, admin, "anthropic", "/anthropic")
+    assert (
+        client.patch(
+            f"{ADMIN}/connections/{anthropic['id']}",
+            headers=admin,
+            json={"request_profile": "completion_tokens"},
+        ).status_code
+        == 400
+    )
+
+
+@pytest.mark.parametrize(
+    "profile", ["standard", "completion_tokens", "completion_tokens_no_thinking"]
+)
+def test_request_profile_applies_without_provider_hostname_or_model_name(profile):
+    p = ai_providers.Provider(
+        "openai_compatible", "https://any.example.com/v1", KEY, request_profile=profile
+    )
+    payload = p._completion_payload(
+        "arbitrary-model", [{"role": "user", "content": "test"}], 55, stream=True
+    )
+    cap_name = "max_tokens" if profile == "standard" else "max_completion_tokens"
+    assert payload[cap_name] == 55
+    assert ("chat_template_kwargs" in payload) == (profile == "completion_tokens_no_thinking")
+    assert payload["stream_options"] == {"include_usage": True}
+    for capability in ["text", "vision", "tools", "reasoning"]:
+        probe = p._probe_payload("other-model", capability)
+        if profile == "completion_tokens_no_thinking":
+            assert probe["chat_template_kwargs"]["enable_thinking"] == (capability == "reasoning")
+
+
+@pytest.mark.parametrize(
+    "shape", ["final_choice", "empty_choice", "early_usage", "duplicate_usage"]
+)
+def test_openai_sse_usage_in_terminal_choice_or_separate_frame(shape):
+    from app.modules.ai.services.ai_provider_sse import openai_text
+
+    p = ai_providers.Provider("openai_compatible", "https://provider.example.com/v1", KEY)
+    usage = {"prompt_tokens": 161, "completion_tokens": 5, "total_tokens": 166}
+    first = {
+        "model": "test-model",
+        "choices": [
+            {"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": None}
+        ],
+    }
+    text = {"choices": [{"index": 0, "delta": {"content": "OK"}, "finish_reason": None}]}
+    last = {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+    trailer = {"choices": [], "usage": usage}
+    rows = [first, text, last, trailer]
+    if shape == "final_choice":
+        last["usage"] = usage
+        rows.pop()
+    if shape == "early_usage":
+        text["usage"] = usage
+    if shape == "duplicate_usage":
+        last["usage"] = usage
+    rows = [json.dumps(r) for r in rows] + ["[DONE]"]
+    if shape in {"early_usage", "duplicate_usage"}:
+        with pytest.raises(ai_providers.ProviderError, match="upstream_protocol_error"):
+            openai_text(iter(rows), p, "test-model", None)
+    else:
+        assert openai_text(iter(rows), p, "test-model", None)[:4] == ("OK", 161, 5, False)

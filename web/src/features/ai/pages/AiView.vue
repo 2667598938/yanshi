@@ -2,6 +2,7 @@
 import { useModelCapabilities } from '../composables/useModelCapabilities'
 import { ref, reactive, onMounted, onBeforeUnmount, nextTick, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { fmtDateTime } from '../../../shared/utils/time'
 import {
   Sparkles,
   MessageCircle,
@@ -159,6 +160,23 @@ const walletRecoveryError = ref('')
 const recoveredQuoteRetry = ref(null)
 let walletRecoveryController
 let walletGeneration = 0
+let walletExpiryTimer
+function scheduleWalletExpiry(expiry) {
+  clearTimeout(walletExpiryTimer)
+  if (!expiry) return
+  const delay = Date.parse(expiry) - Date.now()
+  if (!Number.isFinite(delay) || delay <= 0) return
+  // Recheck far-away dates without overflowing the browser timer.
+  walletExpiryTimer = setTimeout(
+    () => {
+      if (!alive || !account.isCurrent() || !platform.value) return
+      if (Date.parse(expiry) > Date.now()) scheduleWalletExpiry(expiry)
+      else refreshWallet()
+    },
+    Math.min(delay + 250, 2147483647),
+  )
+}
+watch(wallet, (summary) => scheduleWalletExpiry(summary?.next_expiry?.expires_at))
 const isolatedText = computed(
   () =>
     platform.value && (wallet.value?.policy_version === 'isolated-text-v1' || walletError.value),
@@ -440,6 +458,7 @@ onBeforeUnmount(() => {
   persistDraft()
   document.documentElement.classList.remove('ai-neural-dark')
   alive = false
+  clearTimeout(walletExpiryTimer)
   conversationGeneration++
   clearTimeout(draftTimer)
   window.removeEventListener('resize', viewportChanged)
@@ -522,8 +541,9 @@ async function readDocument(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file || readingFile.value || sending.value || !account.isCurrent()) return
-  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > 16000) {
-    toast('请选择 16 KB 以内的 TXT、Markdown 或 CSV 文件')
+  const maxBytes = maxMessageChars.value * 4
+  if (!/\.(txt|md|csv)$/i.test(file.name) || file.size > maxBytes) {
+    toast(`请选择 ${maxBytes / 1000} KB 以内的 TXT、Markdown 或 CSV 文件`)
     return
   }
   const generation = conversationGeneration
@@ -910,13 +930,14 @@ function reconcilePendingWallet() {
 }
 
 const walletRejection = {
+  42927: '该模型渠道正在限流或冷却，请稍后重试。',
   40220: '研时额度不足，当前请求没有生成回答。',
   40421: '研时额度报价不存在，请重新发送原问题。',
   40923: '研时额度报价已失效（有效期两分钟，或会话上下文已变化），请重新获取报价后重试。',
 }
 
 const freeAIRejection = {
-  40925: '免费 AI 暂不可用，请稍后重试。',
+  40925: '免费 AI 暂不可用，请联系管理员检查免费额度配置和暂停状态。',
   42925: '今日免费 AI 用量已达上限。',
   42926: '免费 AI 服务暂时达到用量上限，请稍后再试。',
 }
@@ -1006,6 +1027,7 @@ async function send(attempt) {
   if (messageTooLong(content)) return toast(messageLimitText())
   if (walletRecovering.value || (pendingWalletBlocksSend.value && !attempt?.walletRequest))
     return toast('请先恢复当前会话的上一条请求')
+  if (messageTooLong(content)) return toast(messageLimitText())
   if (files.length && !canUseDocuments.value)
     return toast('当前文档问答不可用，请移除文档或稍后再试')
   if (walletError.value) return toast('暂时无法确认研时额度，请刷新模型目录')
@@ -1022,8 +1044,11 @@ async function send(attempt) {
   const useWallet = isolatedText.value
   const learningRecords = !useWallet && !files.length && useLearningRecords.value
   const useLearningOptOut = supportsLearningOptOut.value
-  const selectedModelId = currentModel.value?.id
   const manualModelId = modelId.value
+  const selectedModelId =
+    useWallet && !manualModelId && catalog.value?.automatic_routing
+      ? 'auto'
+      : currentModel.value?.id
   const sendTools = learningRecords && canUseTools.value && useTools.value
   const independentSearch = publicSearch.value
   const sendSearch = (independentSearch || learningRecords) && canUseSearch.value && useSearch.value
@@ -1053,8 +1078,11 @@ async function send(attempt) {
   documentPending.value = !!files.length
   const reply =
     attempt?.replayReply || reactive({ role: 'assistant', content: '', tools: [], sources: [] })
+  const previousReply = attempt?.replayReply ? { ...reply } : null
+  let declinedCoverage = false
   Object.assign(reply, {
     streaming: true,
+    provisional: false,
     failed: false,
     aborted: false,
     error: '',
@@ -1111,10 +1139,15 @@ async function send(attempt) {
         visualState.value = 'delivering'
         if (attempt?.replayReply && !replayedText) reply.content = ''
         replayedText = true
+        if (evt.provisional === true) reply.provisional = true
         reply.content += evt.text
         if (atBottom.value) scrollBottom()
       } else if (evt.type === 'error') {
         walletTerminal = true
+        if (evt.discard_provisional || reply.provisional) {
+          reply.content = ''
+          reply.provisional = false
+        }
         reply.truncated = wasTruncated(evt)
         reply.aborted = evt.state === 'canceled'
         reply.failed = !reply.truncated && !reply.aborted
@@ -1123,6 +1156,8 @@ async function send(attempt) {
       } else if (evt.type === 'done') {
         walletTerminal = true
         completed = true
+        if (reply.provisional && typeof evt.reply === 'string') reply.content = evt.reply
+        reply.provisional = false
         reply.streaming = false
         Object.assign(reply, {
           id: evt.message_id,
@@ -1165,6 +1200,30 @@ async function send(attempt) {
           signal.throwIfAborted()
           if (!alive || !account.isCurrent()) return
           if (quote) {
+            const coverage = quote.history_coverage
+            if (
+              ['byte_limit', 'turn_limit', 'scan_limit'].includes(coverage?.omitted_by) &&
+              Number.isInteger(coverage.included_turns) &&
+              coverage.included_turns >= 0
+            ) {
+              const kept = coverage.included_turns
+              const notice =
+                coverage.omitted_by === 'scan_limit'
+                  ? `本次带入 ${kept} 轮问答，历史扫描达到上限，可能有更早的问答未带入。`
+                  : kept
+                    ? `报价检查时，本次仅带入最近 ${kept} 轮完整问答，部分旧问答未带入。`
+                    : '报价检查时，本次未带入之前的问答。'
+              const proceed = await askConfirm(notice + ' 可以返回补充需要沿用的条件。', {
+                confirmLabel: '继续发送',
+                cancelLabel: '返回补充',
+              })
+              signal.throwIfAborted()
+              if (!alive || !account.isCurrent()) return
+              if (!proceed) {
+                declinedCoverage = true
+                return
+              }
+            }
             if (Date.parse(quote.expires_at) <= Date.now()) {
               throw Object.assign(new Error(walletRejection[40923]), { status: 409, code: 40923 })
             }
@@ -1250,6 +1309,15 @@ async function send(attempt) {
     }
   } finally {
     if (walletRequest && walletTerminal) await clearPendingWallet(walletRequest).catch(() => {})
+    if (reply.provisional && !completed) {
+      reply.content = ''
+      reply.provisional = false
+      if (reply.aborted) reply.error = '未确认的回复未保存，免费用量与供应商费用待核对'
+      if (!reply.failed && !reply.aborted) {
+        reply.failed = true
+        reply.error = '未收到完整回复与用量确认，请重试'
+      }
+    }
     reply.streaming = false
     controller = null
     activeRun = null
@@ -1267,7 +1335,14 @@ async function send(attempt) {
           await db.kv.put({ key, value: [...new Set([...saved, reply.id])] })
         }).catch(() => {})
       }
-      const stoppedBeforeDispatch = reply.aborted && !requestDispatched
+      if (declinedCoverage) {
+        if (previousReply) Object.assign(reply, previousReply)
+        else
+          messages.value = messages.value.filter(
+            (message) => message !== question && message !== reply,
+          )
+      }
+      const stoppedBeforeDispatch = (declinedCoverage || reply.aborted) && !requestDispatched
       if (
         draftSend &&
         (reply.failed || stoppedBeforeDispatch) &&
@@ -1349,7 +1424,9 @@ function onHistoryKeydown(event) {
     closeHistory()
   }
   if (event.key !== 'Tab') return
-  const buttons = event.currentTarget.querySelectorAll('button:not([disabled])')
+  const buttons = event.currentTarget.querySelectorAll(
+    'button:not([disabled]), input:not([disabled])',
+  )
   const first = buttons[0]
   const last = buttons[buttons.length - 1]
   if (event.shiftKey ? event.target !== first : event.target !== last) return
@@ -1582,7 +1659,7 @@ async function removeConversation(id) {
   historyRemovalConfirm.value = true
   let confirmed
   try {
-    confirmed = await askConfirm('删除这条对话记录？删除后无法恢复。')
+    confirmed = await askConfirm('删除这条对话？分支中引用的本对话消息也会移除，此操作无法撤销。')
   } finally {
     historyRemovalConfirm.value = false
   }
@@ -2054,7 +2131,9 @@ async function importTasks() {
         </div>
 
         <div v-if="!messages.length && !blocked && !loadingConversation" class="chat-empty">
-          <UnboundFluidVisual :mode="attachments.some(row => row.uploading) ? 6 : transcribing ? 11 : 0" />
+          <UnboundFluidVisual
+            :mode="attachments.some((row) => row.uploading) ? 6 : transcribing ? 11 : 0"
+          />
           <h2 class="empty-title">今天想先解决什么？</h2>
           <p class="empty-desc">{{ welcome }}</p>
           <div v-if="platform" class="empty-capabilities" aria-label="当前可用能力">
@@ -2107,6 +2186,9 @@ async function importTasks() {
               <div v-else-if="m.content" class="md" v-html="renderMarkdown(m.content)"></div>
               <span v-if="m.streaming" class="caret">▍</span>
             </div>
+            <span v-if="m.provisional" class="msg-usage" role="status"
+              >实时生成中 · 尚未确认完整用量</span
+            >
             <span v-if="m.inherited" class="msg-usage">来自原对话</span>
             <button
               v-if="
@@ -2171,7 +2253,7 @@ async function importTasks() {
                   继续回答
                 </button>
                 <button
-                  v-else-if="m.aborted && i === messages.length - 1"
+                  v-else-if="m.aborted && (!isolatedText || m.content) && i === messages.length - 1"
                   class="btn btn-outline btn-sm retry-continue-btn"
                   :disabled="
                     sending ||
@@ -2267,6 +2349,7 @@ async function importTasks() {
             <div
               v-if="
                 !blocked &&
+                !m.inherited &&
                 m.id &&
                 m.role === 'assistant' &&
                 !m.streaming &&
@@ -2290,6 +2373,10 @@ async function importTasks() {
                     ? '研时额度待结算'
                     : '研时额度消耗 ' + m.receipt.debited_units
                 }}</span>
+              </span>
+              <span v-if="m.receipt.routing_mode === 'auto' && m.receipt.model_name">
+                {{ m.receipt.fallback_used ? '已切换至备用模型' : '自动选择' }} ·
+                {{ m.receipt.model_name }}
               </span>
               <details class="ai-receipt-details">
                 <summary>供应商明细</summary>
@@ -2394,8 +2481,13 @@ async function importTasks() {
           <span v-if="walletError">研时额度暂不可读</span>
           <span v-else-if="isolatedFree">隔离免费验收</span>
           <span v-else
-            >隔离文本验收 · 研时额度可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span
-          >
+            >隔离文本验收 · 研时额度可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}
+            <span v-if="wallet.next_expiry">
+              · 其中 {{ wallet.next_expiry.available }} 点将于
+              {{ fmtDateTime(wallet.next_expiry.expires_at) }} 到期（本地时间）</span
+            >
+            <span v-if="wallet.reserved"> · 已过期的预占余额不会退回</span>
+          </span>
           <button v-if="walletError" class="act-btn" type="button" @click="refreshWallet">
             刷新额度
           </button>
@@ -2714,6 +2806,9 @@ async function importTasks() {
                 <span class="popover-icon-tile is-auto"><Sparkles :size="16" /></span>
                 <span class="popover-copy">
                   <strong>自动选择</strong>
+                  <small v-if="catalog?.automatic_routing && catalog?.fallback_model_id"
+                    >主渠道不可用时可切换到授权的备用模型</small
+                  >
                   <small>{{
                     platform
                       ? automaticModel?.name || '平台暂无可用的默认或备用模型'
@@ -2747,6 +2842,11 @@ async function importTasks() {
                         .map((capability) => capabilityLabels[capability])
                         .filter(Boolean)
                         .join(' · ')
+                    }}{{
+                      platform && Number.isInteger(model.max_output_tokens)
+                        ? ` · 单次最多 ${model.max_output_tokens.toLocaleString('zh-CN')} Token`
+                        : ''
+                    }}{{ model.native_stream ? ' · 实时流式' : ''
                     }}{{
                       !platform || model.available === false
                         ? ` · ${model.unavailable_reason || '暂不可用'}`

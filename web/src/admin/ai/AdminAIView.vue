@@ -13,6 +13,7 @@ const panels = {
   connections: { label: '渠道与密钥', icon: Cable, component: ConnectionsPanel },
   models: { label: '模型与发布', icon: Boxes, component: ModelsPanel },
   freePolicy: { label: '免费额度与预算', icon: Activity, component: FreeAIPolicyPanel },
+  supplierPolicy: { label: '供应商支出预算', icon: Activity, component: FreeAIPolicyPanel },
   usage: { label: '用量与日志', icon: ScrollText, component: UsagePanel },
 }
 const active = ref('overview')
@@ -48,6 +49,7 @@ function navigate(panel, connection = '') {
       <component
         :is="selected.component"
         :key="active"
+        :budget-mode="active === 'supplierPolicy' ? 'supplier' : 'free'"
         :connection-id="connectionId"
         :initial-statement-connection="initialStatementConnection"
         @navigate="navigate"

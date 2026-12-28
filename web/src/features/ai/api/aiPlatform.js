@@ -52,7 +52,11 @@ export const aiPlatform = {
         return null
       throw error
     }
-    if (!quote?.quote_id || quote.model_id !== modelId) throw new Error('研时额度报价无效，请重试')
+    const matches =
+      modelId === 'auto'
+        ? quote?.routing_mode === 'auto' && Boolean(quote.model_id)
+        : quote?.model_id === modelId
+    if (!quote?.quote_id || !matches) throw new Error('研时额度报价无效，请重试')
     return quote
   },
   receipt: (runId) => http.get(`/ai/runs/${runId}/receipt`),

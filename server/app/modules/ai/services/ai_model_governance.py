@@ -41,7 +41,7 @@ def remove_route(routing, model_id):
 
 def get_model(db, model_id):
     model = db.get(AIPlatformModel, model_id)
-    if model is None:
+    if model is None or db.get(AIPlatformConnection, model.connection_id).deleted_at:
         raise ApiError(404, 40421, "模型不存在")
     return model
 
@@ -74,6 +74,7 @@ def catalog(db, user_id):
         .join(AIPlatformConnection)
         .where(
             AIPlatformConnection.enabled.is_(True),
+            AIPlatformConnection.deleted_at.is_(None),
             AIPlatformModel.status == "published",
             (AIPlatformModel.access == "all") | grant,
         )

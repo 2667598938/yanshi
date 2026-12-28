@@ -82,6 +82,13 @@ const probeIncidents = computed(() => {
 })
 
 const probeBudget = computed(() => summary.value?.probe_budget)
+const walletConfiguration = computed(() => summary.value?.wallet_configuration)
+const walletGapLabels = {
+  fixed_credit_fallback: '未发布用户价目，沿用固定费率',
+  supplier_rates_missing: '供应商费率待核，无法按费率估算',
+  supplier_budget_not_configured: '未配置供应商支出上限',
+  supplier_budget_incomplete_or_paused: '供应商三级预算缺失、币种不一致或已暂停',
+}
 const probeMetrics = computed(() => summary.value?.probe_metrics)
 const probeSuccessLabel = computed(() => {
   const rate = probeMetrics.value?.success_rate
@@ -156,6 +163,33 @@ const rates = computed(() => {
         <dd>{{ summary ? (summary.billing_ready ? '已就绪' : '尚未开放') : '未提供' }}</dd>
       </div>
     </dl>
+
+    <section v-if="walletConfiguration" aria-label="钱包配置检查" class="ai-glass-card">
+      <div class="ai-section-head">
+        <h3>钱包配置检查</h3>
+        <button class="btn btn-outline btn-sm" @click="emit('navigate', 'models')">
+          核对模型价目
+        </button>
+      </div>
+      <p>
+        {{ walletConfiguration.wallet_enabled ? '钱包已开启' : '钱包未开启' }} ·
+        {{ walletConfiguration.billing_mode === 'free' ? '免费模式' : '额度扣减模式' }}
+      </p>
+      <p>
+        {{
+          walletConfiguration.supplier_limits_configured
+            ? '已配置供应商预算，请逐模型核对完整性'
+            : '额度扣减模式尚无供应商支出上限'
+        }}
+      </p>
+      <ul v-if="walletConfiguration.models_with_gaps?.length" class="ai-list">
+        <li v-for="model in walletConfiguration.models_with_gaps" :key="model.model_id">
+          {{ model.name }}：{{
+            model.issues.map((issue) => walletGapLabels[issue] ?? issue).join('；')
+          }}
+        </li>
+      </ul>
+    </section>
 
     <div class="ai-section-head ai-subsection"><h3>管理员探测预算（UTC 当日）</h3></div>
     <dl v-if="probeBudget" class="ai-metrics">

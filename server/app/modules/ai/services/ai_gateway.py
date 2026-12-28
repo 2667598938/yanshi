@@ -1,9 +1,12 @@
 from fastapi import Depends, Request
 
-from app.modules.ai.schemas.ai import PLATFORM_MESSAGE_CHARS
 from app.deps import get_current_user, get_db
 from app.errors import ApiError
-from app.modules.ai.services import ai_model_governance
+from app.models.ai import AIPlatformModel
+from app.modules.ai.schemas.ai import PLATFORM_MESSAGE_CHARS
+
+from . import ai_model_governance
+from .ai_output_limits import model_output_limit
 
 BILLING_BLOCKED_CODE = 40920
 BILLING_READY = False
@@ -40,7 +43,16 @@ def user_catalog(db, user_id):
         # The wallet carries plain text only. Every model the administrator has published and the user may use
         # is listed, and the user picks one. An unpublished or unauthorised model never reaches this list.
         models = [
-            {**item, "capabilities": ["text"]}
+            {
+                **item,
+                "capabilities": ["text"],
+                **(
+                    {"native_stream": True}
+                    if settings.ai_isolated_free_enabled and "stream_text" in item["capabilities"]
+                    else {}
+                ),
+                "max_output_tokens": model_output_limit(db.get(AIPlatformModel, item["id"])),
+            }
             for item in result["models"]
             if "text" in item["capabilities"]
         ]
@@ -48,17 +60,32 @@ def user_catalog(db, user_id):
         default = next(
             (
                 value
-                for value in (result["default_model_id"], settings.ai_isolated_wallet_model_id)
+                for value in (
+                    result["default_model_id"],
+                    result["fallback_model_id"],
+                    settings.ai_isolated_wallet_model_id,
+                )
                 if value in ids
             ),
             ids[0] if ids else None,
         )
-        result.update(models=models, default_model_id=default, fallback_model_id=None)
+        fallback = result["fallback_model_id"]
+        result.update(
+            models=models,
+            default_model_id=default,
+            fallback_model_id=fallback if fallback in ids and fallback != default else None,
+            automatic_routing=True,
+        )
+    blocked_code = None
+    if not ready:
+        blocked_code = BILLING_BLOCKED_CODE
+    elif not result["models"]:
+        blocked_code = 40321
     return {
         **result,
-        "chat_available": ready and bool(result["models"]),
         "max_message_chars": PLATFORM_MESSAGE_CHARS,
-        "blocked_code": None if ready and result["models"] else (40321 if ready else BILLING_BLOCKED_CODE),
+        "chat_available": ready and bool(result["models"]),
+        "blocked_code": blocked_code,
         "learning_records_opt_out": ready,
         "personal_api_enabled": False,
     }

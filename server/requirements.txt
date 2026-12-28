@@ -16,3 +16,4 @@ boto3==1.44.19
 cryptography==50.0.2
 pytest==9.2.0
 websockets==17.4
+litellm==1.115.1

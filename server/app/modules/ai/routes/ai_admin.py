@@ -42,6 +42,7 @@ from app.modules.ai.services import (
     ai_model_registry,
     ai_platform_connections,
     ai_probe_budget,
+    ai_supplier_budget,
     ai_usage,
     ai_wallet,
     ai_wallet_stream,
@@ -121,7 +122,9 @@ def create_platform_run(
     except Exception:
         db.rollback()
         raise
-    return ai_wallet_stream.stream_run(request.app.state.session_factory, run, provider, call)
+    return ai_wallet_stream.stream_run(
+        request.app.state.session_factory, run, provider, call, settings=request.app.state.settings
+    )
 
 
 @catalog_router.get("/wallet")
@@ -306,15 +309,80 @@ def put_free_ai_budget(
     return save_free_ai_policy(db, actor.id, scope, target, body)
 
 
+def supplier_policy_key(db, scope, target):
+    # Reuse existing target validation; the namespace and cost holds stay independent.
+    return free_ai_policy_key(db, scope, target).replace(
+        "ai_free_limits:", ai_supplier_budget.PREFIX, 1
+    )
+
+
+@router.get("/supplier-budgets/policies/{scope}/{target}")
+def get_supplier_budget(
+    scope: Literal["platform", "providers", "models"], target: str, db=Depends(get_db)
+):
+    return ok(ai_free_budget.read_policy(db, supplier_policy_key(db, scope, target)))
+
+
+@router.put("/supplier-budgets/policies/{scope}/{target}")
+def put_supplier_budget(
+    scope: Literal["platform", "providers", "models"],
+    target: str,
+    body: FreeAIBudget,
+    actor=Depends(get_admin),
+    db=Depends(workspace_write, scope="function"),
+):
+    if (scope != "models" and body.max_request_minor is not None) or (
+        scope == "models" and body.max_request_minor is None
+    ):
+        raise ApiError(400, 40022, "单次成本上限必须且只能设置在模型策略")
+    ai_model_governance.lock_configuration(db)
+    key = supplier_policy_key(db, scope, target)
+    before = ai_free_budget.read_policy(db, key)
+    after = body.model_dump(exclude_none=True)
+    db.merge(
+        Config(
+            config_key=key, config_value=json.dumps(after), updated_at=utcnow(), updated_by=actor.id
+        )
+    )
+    ai_model_governance.record_change(
+        db,
+        actor.id,
+        "supplier_budget.policy.update",
+        target,
+        {"scope": scope, "before": before, "after": after},
+    )
+    return ok(after)
+
+
+@router.get("/supplier-budgets/usage/{scope}/{target}")
+def supplier_budget_usage(
+    scope: Literal["platform", "providers", "models"], target: str, db=Depends(get_db)
+):
+    policy = ai_free_budget.read_policy(db, supplier_policy_key(db, scope, target))
+    return ok(ai_supplier_budget.summary(db, scope, target, policy, utcnow()))
+
+
 @router.get("/overview")
 def overview(request: Request, db=Depends(get_db)):
     now = utcnow()
     return ok(
         {
-            "connections": db.scalar(select(func.count()).select_from(AIPlatformConnection)),
-            "models": db.scalar(select(func.count()).select_from(AIPlatformModel)),
+            "connections": db.scalar(
+                select(func.count())
+                .select_from(AIPlatformConnection)
+                .where(AIPlatformConnection.deleted_at.is_(None))
+            ),
+            "models": db.scalar(
+                select(func.count())
+                .select_from(AIPlatformModel)
+                .join(AIPlatformConnection)
+                .where(AIPlatformConnection.deleted_at.is_(None))
+            ),
             "routing": ai_model_governance.routing_view(db.get(AIPlatformRouting, 1)),
             "billing_ready": ai_gateway.BILLING_READY,
+            "wallet_configuration": ai_supplier_budget.configuration(
+                db, request.app.state.settings
+            ),
             "probe_budget": ai_probe_budget.daily_budget(db, request.app.state.settings, now),
             "probe_metrics": ai_usage.platform_probe_metrics(db, now),
         }
@@ -324,7 +392,9 @@ def overview(request: Request, db=Depends(get_db)):
 @router.get("/connections")
 def connections(db=Depends(get_db)):
     rows = db.scalars(
-        select(AIPlatformConnection).order_by(AIPlatformConnection.name, AIPlatformConnection.id)
+        select(AIPlatformConnection)
+        .where(AIPlatformConnection.deleted_at.is_(None))
+        .order_by(AIPlatformConnection.name, AIPlatformConnection.id)
     )
     return ok({"items": [ai_platform_connections.connection_view(row) for row in rows]})
 
@@ -337,6 +407,13 @@ def create_connection(
     db=Depends(workspace_write, scope="function"),
 ):
     return ok(ai_platform_connections.create(db, request.app.state.settings, actor.id, body))
+
+
+@router.delete("/connections/{connection_id}")
+def delete_connection(
+    connection_id: str, actor=Depends(get_admin), db=Depends(workspace_write, scope="function")
+):
+    return ok(ai_platform_connections.retire(db, actor.id, connection_id))
 
 
 @router.patch("/connections/{connection_id}")
@@ -403,7 +480,12 @@ def discover_models(
 
 @router.get("/models")
 def models(connection_id: str | None = None, db=Depends(get_db)):
-    query = select(AIPlatformModel).order_by(AIPlatformModel.name, AIPlatformModel.id)
+    query = (
+        select(AIPlatformModel)
+        .join(AIPlatformConnection)
+        .where(AIPlatformConnection.deleted_at.is_(None))
+        .order_by(AIPlatformModel.name, AIPlatformModel.id)
+    )
     if connection_id is not None:
         query = query.where(AIPlatformModel.connection_id == connection_id)
     return ok({"items": [ai_model_registry.model_view(row) for row in db.scalars(query)]})
@@ -485,8 +567,11 @@ def probe_model(
     actor=Depends(get_admin),
     db=Depends(get_db),
 ):
-    row = ai_capability_probe.probe(db, request, actor.id, model_id, body.capability)
-    return ok(ai_usage.platform_attempt_view(row))
+    row = ai_capability_probe.probe(
+        db, request, actor.id, model_id, body.capability, body.max_output_tokens
+    )
+    requested = db.get(AIPlatformModel, row.model_id).provider_model_id
+    return ok(ai_usage.platform_attempt_view(row, requested_model=requested))
 
 
 @router.put("/routing")
@@ -516,9 +601,13 @@ def attempts(
     before_id: BeforeID = None,
     db=Depends(get_db),
 ):
-    query = select(AIPlatformAttempt, AIPlatformStatementEntry).outerjoin(
-        AIPlatformStatementEntry,
-        AIPlatformStatementEntry.attempt_id == AIPlatformAttempt.id,
+    # The upstream ID is immutable, including after a connection is retired.
+    query = (
+        select(AIPlatformAttempt, AIPlatformStatementEntry, AIPlatformModel.provider_model_id)
+        .outerjoin(
+            AIPlatformStatementEntry, AIPlatformStatementEntry.attempt_id == AIPlatformAttempt.id
+        )
+        .outerjoin(AIPlatformModel, AIPlatformModel.id == AIPlatformAttempt.model_id)
     )
     if model_id is not None:
         query = query.where(AIPlatformAttempt.model_id == model_id)
@@ -539,7 +628,7 @@ def record_statement_entry(
 def statement_entries(
     connection_id: str, limit: PageSize = 50, before_id: BeforeID = None, db=Depends(get_db)
 ):
-    ai_platform_connections.get_connection(db, connection_id)
+    ai_platform_connections.get_connection(db, connection_id, include_deleted=True)
     query = select(AIPlatformStatementEntry).where(
         AIPlatformStatementEntry.connection_id == connection_id
     )

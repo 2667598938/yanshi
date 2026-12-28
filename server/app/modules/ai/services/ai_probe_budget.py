@@ -4,24 +4,25 @@ from sqlalchemy import func, select, update
 
 from app.errors import ApiError
 from app.models.ai import AIPlatformAttempt, AIPlatformAudit, AIPlatformStatementEntry
-from app.time import utcnow
 
 
 def daily_budget(db, settings, now):
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    end = start + timedelta(days=1)
+    today = (AIPlatformAttempt.created_at >= start, AIPlatformAttempt.created_at < end)
     currency = settings.ai_probe_currency
     attempts, reserved, mismatches = db.execute(
         select(
             func.count(),
             func.coalesce(func.sum(AIPlatformAttempt.reserved_cost_minor), 0),
             func.count().filter(AIPlatformAttempt.reserved_currency != currency),
-        ).where(AIPlatformAttempt.created_at >= start)
+        ).where(*today)
     ).one()
     exceeded = bool(
         db.scalar(
             select(AIPlatformAttempt.id)
             .where(
-                AIPlatformAttempt.created_at >= start,
+                *today,
                 AIPlatformAttempt.estimated_cost_minor > AIPlatformAttempt.reserved_cost_minor,
             )
             .limit(1)
@@ -43,7 +44,7 @@ def daily_budget(db, settings, now):
             .where(
                 AIPlatformAudit.action == "supplier.statement",
                 AIPlatformAudit.created_at >= start,
-                AIPlatformAudit.created_at < start + timedelta(days=1),
+                AIPlatformAudit.created_at < end,
                 AIPlatformAudit.changes["attempt_id"].as_integer() == AIPlatformAttempt.id,
                 AIPlatformStatementEntry.amount_minor > AIPlatformAttempt.reserved_cost_minor,
             )
@@ -65,9 +66,8 @@ def daily_budget(db, settings, now):
     }
 
 
-def reserve(db, settings, actor_id, model, capability):
+def reserve(db, settings, actor_id, model, capability, *, now):
     """The caller holds the configuration lock through this reservation's commit."""
-    now = utcnow()
     budget = daily_budget(db, settings, now)
     if budget["attempts"] >= budget["daily_limit"]:
         raise ApiError(429, 42921, "管理员探测日限额已停用或用尽")
@@ -109,6 +109,7 @@ def reserve(db, settings, actor_id, model, capability):
         .values(status="unknown", error="attempt_expired")
     )
     attempt = AIPlatformAttempt(
+        created_at=now,
         actor_id=actor_id,
         connection_id=model.connection_id,
         model_id=model.id,

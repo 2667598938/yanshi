@@ -18,8 +18,8 @@ from sqlalchemy import select
 from app.config import Settings
 from app.models import LearningRecord, User
 from app.modules.account.schemas import session as session_schema
-from app.modules.ai.services import ai_agent, ai_context, ai_usage
 from app.modules.account.services.session_records import refresh_facts
+from app.modules.ai.services import ai_agent, ai_context, ai_usage
 from app.tests.conftest import login
 from app.tests.test_ai import authorize_test_model, fake_ark, friend
 from app.tests.test_ai_tools_p3a import fake_model_step, tool_call
@@ -533,3 +533,43 @@ def test_today_summary_invalid_args_recorded_as_failed_tool_call(client, friend,
         {"name": "today_summary", "arguments": {"days": 7}, "status": "failed"}
     ]
     assert data["reply"] == "参数不对，请重试。"
+
+
+@pytest.mark.parametrize("budget", [600, 850, 1200, 1800])
+def test_final_summary_including_subjects_respects_utf8_budget(
+    client, friend, fake_ark, monkeypatch, budget
+):
+    authorize_test_model(monkeypatch)
+    uid = friend_id(client)
+    seed_today(client, uid)
+    client.app.state.settings.ai_context_budget = budget
+    with client.app.state.session_factory() as db:
+        for n in range(35):
+            key = f"subject-{n}"
+            db.add(
+                LearningRecord(
+                    user_id=uid,
+                    id=key,
+                    body=json.dumps({"id": key, "type": "subject", "name": "复习📚" * 10}),
+                )
+            )
+        db.commit()
+        summary = ai_context.account_context(db, uid, budget)
+    result = client.post(
+        "/api/v1/ai/chat",
+        headers=friend,
+        json={"content": "复盘", "scene": "review", "use_learning_records": True},
+    )
+    assert result.status_code == 200
+    (wire,) = [m["content"] for m in fake_ark["messages"] if "本人账号数据摘要" in m["content"]]
+    assert len(wire.encode()) <= budget
+    assert (
+        len(json.dumps(summary, ensure_ascii=False, separators=(",", ":")).encode()) <= budget - 160
+    )
+    data = json.loads(wire.split("：", 1)[1])
+    assert data["subjects"][0]["id"] == "other"
+    assert "subjects" in data["omitted"]
+    assert data["today_focus_seconds"] == 2700
+    assert data["task_counts"]["today_completed"] == 2
+    if budget >= 1200:
+        assert data["tasks"]["completed"]

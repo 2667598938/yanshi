@@ -36,6 +36,7 @@ const rows = computed(() =>
         entry.provider_request_id,
         entry.attempt_id,
         entry.free_run_id,
+        entry.wallet_run_id,
       ]),
   ),
 )
@@ -151,6 +152,9 @@ async function save() {
       <template v-if="submitted.free_run_id != null">
         · 免费运行 ID {{ submitted.free_run_id }}</template
       >
+      <template v-if="submitted.wallet_run_id != null">
+        · 钱包运行 ID {{ submitted.wallet_run_id }}</template
+      >
     </p>
     <div class="ai-filters">
       <label
@@ -222,6 +226,9 @@ async function save() {
                 <small v-if="entry.free_run_id != null" class="ai-break"
                   >免费运行 ID {{ entry.free_run_id }}</small
                 >
+                <small v-if="entry.wallet_run_id != null" class="ai-break"
+                  >钱包运行 ID {{ entry.wallet_run_id }}</small
+                >
               </td>
             </tr>
           </tbody>
@@ -240,7 +247,7 @@ async function save() {
       />
     </template>
     <p class="ai-note ai-footnote">
-      提示：每个供应商请求对应一条合并扣费行，相同编号重试需保持原内容。
+      每个请求合并录入一条供应商扣费明细。重试时请保持编号和内容一致。对账不会修改用户额度。
     </p>
 
     <AiDialog v-if="form" title="录入供应商账单" :busy="busy" :error="error" @dismiss="close">

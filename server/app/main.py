@@ -48,6 +48,11 @@ async def lifespan(app: FastAPI):
 
     await asyncio.to_thread(activate, app.state)
 
+    if app.state.settings.ai_isolated_wallet_ready:
+        from app.modules.ai.services.ai_litellm import adapters
+
+        await asyncio.to_thread(adapters)
+
     async def maintenance_loop():
         from app.infra.services.maintenance import run_maintenance
 
