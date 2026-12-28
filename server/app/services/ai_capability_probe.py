@@ -43,8 +43,12 @@ def probe(db, settings, actor_id, model_id, capability, max_output_tokens=None):
             model_id,
             {"capability": capability, "max_output_tokens": limit},
         )
-    epoch = ai_traffic.admit(connection, utcnow(), min(60, settings.ai_generation_timeout_seconds))
-    attempt = ai_probe_budget.reserve(db, settings, actor_id, model, capability)
+    # Under the configuration lock, one instant owns both the minute and UTC day.
+    admitted_at = utcnow()
+    epoch = ai_traffic.admit(
+        connection, admitted_at, min(60, settings.ai_generation_timeout_seconds)
+    )
+    attempt = ai_probe_budget.reserve(db, settings, actor_id, model, capability, now=admitted_at)
     started = time.monotonic()
     outcome, request_id, error = "failed", None, None
     input_tokens, output_tokens, usage_details = None, None, {}
