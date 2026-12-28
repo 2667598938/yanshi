@@ -36,10 +36,11 @@ jobs:
       - name: 安装依赖
         run: pip install --require-hashes -r requirements.lock
 
-      - name: 后端依赖安全审计
+      - name: Verify pinned Pillow native backport
         run: |
-          pip install pip-audit==2.10.1
-          python -m pip_audit -r requirements.lock --progress-spinner off
+          python -I scripts/pillow_backport.py build --out "$RUNNER_TEMP/wheels"
+          python -I scripts/pillow_backport.py install --out "$RUNNER_TEMP/wheels"
+          python -m pip check
 
       - name: 校验数据库迁移
         env:
@@ -50,6 +51,20 @@ jobs:
 
       - name: 运行测试
         run: python -m pytest -q
+
+      - name: 后端依赖安全审计
+        if: ${{ !cancelled() }}
+        run: |
+          pip install pip-audit==2.10.1
+          python -m pip_audit -r requirements.lock --progress-spinner off --format json -o "$RUNNER_TEMP/pip-audit.json"
+
+      - name: Preserve dependency audit even when blocked
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pip-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pip-audit.json
+          if-no-files-found: error
 
   frontend:
     name: 前端构建
