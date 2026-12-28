@@ -1079,6 +1079,26 @@ describe('AI 管理合同', () => {
     expect(wrapper.text()).toContain('普通文本关闭默认思考')
   })
 
+  it('删除渠道必须先确认，成功后移除该行', async () => {
+    let deleted = 0
+    await render((url, method) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === base + '/connections') return envelope({ items: [item] })
+      if (url === base + '/connections/conn' && method === 'DELETE') {
+        deleted++
+        return envelope({ deleted: true })
+      }
+      throw new Error('Unexpected request')
+    })
+    await click('渠道与密钥')
+    await click('删除渠道')
+    expect(deleted).toBe(0)
+    confirmOk()
+    await flushPromises()
+    expect(deleted).toBe(1)
+    expect(wrapper.text()).toContain('尚未配置服务商')
+  })
+
   it('网关未部署时显示失败状态', async () => {
     await render(() => denied('Not found', 404))
     expect(wrapper.get('[role=alert]').text()).toContain('接口暂不可用')

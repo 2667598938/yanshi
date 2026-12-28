@@ -243,7 +243,7 @@ def statement_entry_view(row):
 
 def record_statement_entry(db, actor_id, connection_id, body):
     lock_configuration(db)
-    get_connection(db, connection_id)
+    get_connection(db, connection_id, include_deleted=True)
     row = db.scalar(
         select(AIPlatformStatementEntry).where(
             AIPlatformStatementEntry.connection_id == connection_id,

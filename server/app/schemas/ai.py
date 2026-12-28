@@ -240,6 +240,13 @@ class AIModelGrantInput(PlatformInput):
 
 class AIProbeInput(PlatformInput):
     capability: Capability
+    max_output_tokens: int | None = Field(default=None, strict=True, ge=32, le=256)
+
+    @model_validator(mode="after")
+    def text_limit_only(self):
+        if self.max_output_tokens is not None and self.capability not in {"text", "stream_text"}:
+            raise ValueError("仅文本或流式文本探测允许设置输出上限")
+        return self
 
 
 StatementReference = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,128}$")]

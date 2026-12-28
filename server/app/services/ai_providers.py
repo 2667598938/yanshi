@@ -315,6 +315,39 @@ def _model_matches(requested, returned):
     )
 
 
+def _directory_hints(item):
+    # Explicit, allowlisted metadata only. Never infer from names or persist raw catalog JSON.
+    aliases = {
+        "text": "text",
+        "tools": "tools",
+        "tool_use": "tools",
+        "function_calling": "tools",
+        "vision": "vision",
+        "image_input": "vision",
+        "reasoning": "reasoning",
+        "thinking": "reasoning",
+        "stream_text": "stream_text",
+        "streaming": "stream_text",
+    }
+    hints = set()
+    caps = item.get("capabilities")
+    if isinstance(caps, dict):
+        for key, value in caps.items():
+            if key in aliases and (
+                value is True or (isinstance(value, dict) and value.get("supported") is True)
+            ):
+                hints.add(aliases[key])
+    elif isinstance(caps, list):
+        hints.update(aliases[key] for key in caps if isinstance(key, str) and key in aliases)
+    inputs = item.get("input_modalities")
+    if isinstance(inputs, list) and "image" in inputs:
+        hints.add("vision")
+    outputs = item.get("output_modalities")
+    if isinstance(outputs, list) and "text" in outputs:
+        hints.add("text")
+    return sorted(hints)
+
+
 class Provider:
     def __init__(
         self,
@@ -345,6 +378,7 @@ class Provider:
             self.headers["Authorization"] = f"Bearer {key}"
 
     def discover(self):
+        self.directory_hints = {}
         models = {}
         cursor = None
         seen = set()
@@ -376,6 +410,7 @@ class Provider:
                 ):
                     continue
                 models[model_id] = model_id[:100]
+                self.directory_hints[model_id] = _directory_hints(item)
             if len(models) > _MAX_CATALOG:
                 raise ProviderError("catalog_too_large")
             if not page.get("has_more"):
@@ -393,7 +428,7 @@ class Provider:
                 raise ProviderError("upstream_protocol_error")
             seen.add(cursor)
 
-    def probe(self, model_id, capability):
+    def probe(self, model_id, capability, *, max_output_tokens=32):
         if self.key in model_id:
             raise ProviderError("invalid_model_id")
         if capability == "stream_text":
@@ -402,7 +437,7 @@ class Provider:
                 content, inputs, outputs, truncated, served_model, details = self.stream_text(
                     model_id,
                     [{"role": "user", "content": "Reply with exactly OK."}],
-                    32,
+                    max_output_tokens,
                     on_request_id=references.append,
                     timeout=min(60, self.generation_timeout),
                 )
@@ -416,7 +451,7 @@ class Provider:
                 and type(inputs) is int
                 and inputs > 0
                 and type(outputs) is int
-                and 0 < outputs <= 32
+                and 0 < outputs <= max_output_tokens
                 and not truncated
             )
             return (
@@ -425,7 +460,7 @@ class Provider:
                 references[0] if references else None,
                 served_model,
             )
-        payload = self._probe_payload(model_id, capability)
+        payload = self._probe_payload(model_id, capability, max_output_tokens=max_output_tokens)
         endpoint = "/messages" if self.anthropic else "/chat/completions"
         response, request_id = request_json(
             self.base_url,
@@ -456,7 +491,10 @@ class Provider:
         outcome = terminal_status.get(reason) if isinstance(reason, str) else None
         if outcome is None:
             outcome = "succeeded" if self._capability_verified(response, capability) else "failed"
-        return outcome, self._usage(response), request_id, served_model
+        usage = self._usage(response)
+        if capability == "text" and usage[1] is not None and usage[1] > max_output_tokens:
+            outcome = "truncated"
+        return outcome, usage, request_id, served_model
 
     def _safe_request_id(self, value):
         return (
@@ -610,9 +648,12 @@ class Provider:
             abort.unbind()
             client.close()
 
-    def _probe_payload(self, model_id, capability):
+    def _probe_payload(self, model_id, capability, *, max_output_tokens=32):
         content = "Reply with exactly OK."
-        payload = {"model": model_id, "max_tokens": 32}
+        payload = {
+            "model": model_id,
+            "max_tokens": max_output_tokens if capability == "text" else 32,
+        }
         if capability == "vision":
             data = _image_data()
             text = (

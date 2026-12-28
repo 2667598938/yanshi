@@ -33,6 +33,7 @@ export const aiAdminApi = {
     http.get(`${base}/connections`).then(({ items }) => ({ items: items.map(safeConnection) })),
   createConnection: (body) => http.post(`${base}/connections`, body).then(safeConnection),
   updateConnection: (id, body) => http.patch(connection(id), body).then(safeConnection),
+  deleteConnection: (id) => http.del(connection(id)),
   rotateKey: (id, apiKey) =>
     http.post(`${connection(id)}/rotate`, { api_key: apiKey }).then(safeConnection),
   testConnection: (id) => http.post(`${connection(id)}/test`),
@@ -48,7 +49,11 @@ export const aiAdminApi = {
     http.post(`${model(id)}/user-credit-pricing/publish`, { version }),
   grant: (id, userId, allowed) =>
     http.put(`${model(id)}/grants/${encodeURIComponent(userId)}`, { allowed }),
-  probe: (id, capability) => http.post(`${model(id)}/probe`, { capability }),
+  probe: (id, capability, limit) =>
+    http.post(model(id) + '/probe', {
+      capability,
+      ...(limit > 32 ? { max_output_tokens: limit } : {}),
+    }),
   updateRouting: (body) => http.put(`${base}/routing`, body),
   usage: ({ model_id, limit, before_id } = {}) =>
     http.get(`${base}/usage`, { query: { model_id, limit, before_id } }),

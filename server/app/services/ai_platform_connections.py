@@ -5,14 +5,15 @@ from sqlalchemy import select
 
 from ..errors import ApiError
 from ..models.ai import AIPlatformConnection, AIPlatformModel
+from ..time import utcnow
 from . import ai_key
 from .ai_model_governance import lock_configuration, record_change, remove_route, routing_view
 from .ai_providers import Provider, ProviderError, normalize_base_url
 
 
-def get_connection(db, connection_id):
+def get_connection(db, connection_id, *, include_deleted=False):
     connection = db.get(AIPlatformConnection, connection_id)
-    if connection is None:
+    if connection is None or (connection.deleted_at and not include_deleted):
         raise ApiError(404, 40421, "供应商连接不存在")
     return connection
 
@@ -25,7 +26,7 @@ def connection_view(row):
         "base_url": row.base_url,
         "enabled": row.enabled,
         "request_profile": row.request_profile or "standard",
-        "key_configured": True,
+        "key_configured": bool(row.key_cipher),
     }
 
 
@@ -41,7 +42,7 @@ def _aad(row):
 
 
 def open_provider(row, settings):
-    if not row.enabled:
+    if not row.enabled or row.deleted_at or not row.key_cipher:
         raise ApiError(409, 40921, "供应商连接已停用")
     secret = ai_key.platform_secret(settings)
     try:
@@ -132,6 +133,8 @@ def update(db, settings, actor_id, connection_id, fields, *, rotate=False):
             if service_key is not None or profile_changed:
                 if model.status == "published":
                     model.status = "draft"
+                if target_changed or service_key is not None:
+                    model.reported_capabilities = []
                 model.verified_capabilities = []
                 model.revision += 1
                 invalidated.append(model.id)
@@ -153,3 +156,35 @@ def update(db, settings, actor_id, connection_id, fields, *, rotate=False):
     )
     db.commit()
     return result
+
+
+def retire(db, actor_id, connection_id):
+    """Permanently remove the credential while retaining billing and run foreign keys."""
+    routing = lock_configuration(db)
+    row = get_connection(db, connection_id, include_deleted=True)
+    if row.deleted_at is None:
+        before = routing_view(routing)
+        row.enabled = False
+        row.deleted_at = utcnow()
+        row.key_cipher = ""
+        row.revision += 1
+        for model in db.scalars(
+            select(AIPlatformModel).where(AIPlatformModel.connection_id == row.id)
+        ):
+            remove_route(routing, model.id)
+            model.status = "disabled"
+            model.verified_capabilities = []
+            model.revision += 1
+        record_change(
+            db,
+            actor_id,
+            "connection.delete",
+            row.id,
+            {
+                "routing_before": before,
+                "routing_after": routing_view(routing),
+                "after": {"enabled": False, "key_configured": False},
+            },
+        )
+    db.commit()
+    return {"id": connection_id, "deleted": True}

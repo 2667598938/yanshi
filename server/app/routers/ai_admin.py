@@ -295,8 +295,17 @@ def overview(request: Request, db=Depends(get_db)):
     now = utcnow()
     return ok(
         {
-            "connections": db.scalar(select(func.count()).select_from(AIPlatformConnection)),
-            "models": db.scalar(select(func.count()).select_from(AIPlatformModel)),
+            "connections": db.scalar(
+                select(func.count())
+                .select_from(AIPlatformConnection)
+                .where(AIPlatformConnection.deleted_at.is_(None))
+            ),
+            "models": db.scalar(
+                select(func.count())
+                .select_from(AIPlatformModel)
+                .join(AIPlatformConnection)
+                .where(AIPlatformConnection.deleted_at.is_(None))
+            ),
             "routing": ai_model_governance.routing_view(db.get(AIPlatformRouting, 1)),
             "billing_ready": ai_gateway.BILLING_READY,
             "probe_budget": ai_probe_budget.daily_budget(db, request.app.state.settings, now),
@@ -308,7 +317,9 @@ def overview(request: Request, db=Depends(get_db)):
 @router.get("/connections")
 def connections(db=Depends(get_db)):
     rows = db.scalars(
-        select(AIPlatformConnection).order_by(AIPlatformConnection.name, AIPlatformConnection.id)
+        select(AIPlatformConnection)
+        .where(AIPlatformConnection.deleted_at.is_(None))
+        .order_by(AIPlatformConnection.name, AIPlatformConnection.id)
     )
     return ok({"items": [ai_platform_connections.connection_view(row) for row in rows]})
 
@@ -318,6 +329,11 @@ def create_connection(
     body: AIConnectionCreate, request: Request, actor=Depends(get_admin), db=Depends(get_db)
 ):
     return ok(ai_platform_connections.create(db, request.app.state.settings, actor.id, body))
+
+
+@router.delete("/connections/{connection_id}")
+def delete_connection(connection_id: str, actor=Depends(get_admin), db=Depends(get_db)):
+    return ok(ai_platform_connections.retire(db, actor.id, connection_id))
 
 
 @router.patch("/connections/{connection_id}")
@@ -381,7 +397,12 @@ def discover_models(
 
 @router.get("/models")
 def models(connection_id: str | None = None, db=Depends(get_db)):
-    query = select(AIPlatformModel).order_by(AIPlatformModel.name, AIPlatformModel.id)
+    query = (
+        select(AIPlatformModel)
+        .join(AIPlatformConnection)
+        .where(AIPlatformConnection.deleted_at.is_(None))
+        .order_by(AIPlatformModel.name, AIPlatformModel.id)
+    )
     if connection_id is not None:
         query = query.where(AIPlatformModel.connection_id == connection_id)
     return ok({"items": [ai_model_registry.model_view(row) for row in db.scalars(query)]})
@@ -451,7 +472,7 @@ def probe_model(
     db=Depends(get_db),
 ):
     row = ai_capability_probe.probe(
-        db, request.app.state.settings, actor.id, model_id, body.capability
+        db, request.app.state.settings, actor.id, model_id, body.capability, body.max_output_tokens
     )
     return ok(ai_usage.platform_attempt_view(row))
 
@@ -501,7 +522,7 @@ def record_statement_entry(
 def statement_entries(
     connection_id: str, limit: PageSize = 50, before_id: BeforeID = None, db=Depends(get_db)
 ):
-    ai_platform_connections.get_connection(db, connection_id)
+    ai_platform_connections.get_connection(db, connection_id, include_deleted=True)
     query = select(AIPlatformStatementEntry).where(
         AIPlatformStatementEntry.connection_id == connection_id
     )

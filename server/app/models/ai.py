@@ -119,6 +119,7 @@ class AIPlatformConnection(Base):
     protocol = Column(String(24), nullable=False)
     base_url = Column(String(350), nullable=False)
     key_cipher = Column(Text, nullable=False)
+    deleted_at = Column(DateTime)
     enabled = Column(Boolean, nullable=False)
     revision = Column(Integer, nullable=False, default=1)
     request_profile = Column(
@@ -135,6 +136,7 @@ class AIPlatformModel(Base):
     provider_model_id = Column(String(200), nullable=False)
     name = Column(String(100), nullable=False)
     capabilities = Column(JSON, nullable=False, default=list)
+    reported_capabilities = Column(JSON, nullable=False, default=list, server_default="[]")
     verified_capabilities = Column(JSON, nullable=False, default=list)
     status = Column(String(16), nullable=False, default="draft")
     access = Column(String(16), nullable=False, default="restricted")

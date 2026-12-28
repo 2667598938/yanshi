@@ -103,3 +103,9 @@ Owner 已确认，普通用户的余额、报价、预占、扣减、释放和�
 管理员渠道配置可选 `request_profile`：`standard`（旧默认），`completion_tokens`（OpenAI兼容输出上限字段），`completion_tokens_no_thinking`（同上，普通文本显式关闭默认思考，推理探测仍可开启）。Anthropic 只允许标准配置；旧渠道迁移默认为 standard。修改兼容配置不需要重新录入现有加密密钥，但清除旧能力验证、发布状态及关联路由，阻止已预占未派发的旧配置运行。字段、Base URL、凭据与模型均由管理员配置/动态发现，不在源码绑定供应商或模型。
 
 兼容流式用量允许两种终止形状：独立空 choices 用量帧，或带合法结束原因的最后一条 choice 同时附用量。依然拒绝中途用量、重复用量、缺少终止标记及超过预留的用量。详见[真实联调证据](../../specification-baseline/evidence/20261228-ai-provider-live/README.md)。
+
+## 渠道删除、目录提示和探测上限
+
+- 管理员可调用 `DELETE /admin/ai/connections/{id}`，返回 `{id, deleted: true}`。事务中清空密文、停用连接和模型、解除路由、更新版本及审计。重复删除幂等。已删除渠道和模型从管理列表及用户目录隐藏，保留账单、审计、运行外键及按原 ID 对账的能力。已出站请求无法撤回。降级时已清空的密钥不会恢复。
+- 管理端模型新增 `reported_capabilities`。仅从目录的显式能力、输入和输出类型提取白名单提示。管理员声明、主动实测、上架和授权各自独立，目录不自动触发生成、授予能力或决定免费权益。
+- 管理员模型探测的 `text` 与 `stream_text` 可选 `max_output_tokens` 整数 32–256，默认 32。超过 32 时以 128 个输入 Token 和所选输出上限按录入费率做额外预检，记录审计。预检为估计，原单次预留、日预算和超支停用仍生效。返回用量超过上限的文本不会新获验证。详见[开源评估及实测结果](../../specification-baseline/evidence/20261228-ai-gateway-controls/README.md)。

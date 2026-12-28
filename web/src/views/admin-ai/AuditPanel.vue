@@ -20,6 +20,8 @@ import {
 const actions = {
   'connection.create': '新增渠道',
   'connection.update': '修改渠道',
+  'connection.delete': '删除渠道',
+  'model.probe_limit': '调整单次探测上限',
   'connection.rotate': '轮换密钥',
   'model.discover': '发现模型',
   'model.create': '添加模型',

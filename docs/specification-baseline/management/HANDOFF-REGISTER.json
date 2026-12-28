@@ -361,7 +361,10 @@
         "candidate_sha": "868cab3ab4351d995baa86da483bf4595a51131d",
         "branch": "fix/four-codex-stats-day-uncategorized-039",
         "workspace": "/workspace/yanshi-stats-day-uncategorized-039",
-        "paths": ["web/src/views/StatsView.vue", "web/tests/stats-subject-share.test.js"],
+        "paths": [
+          "web/src/views/StatsView.vue",
+          "web/tests/stats-subject-share.test.js"
+        ],
         "local_status": "9 targeted passed; 692 frontend passed, 1 skipped; Chromium at two viewport sizes and build passed",
         "audit_status": "pending",
         "evidence": "https://github.com/2667598938/yanshi/pull/167"
@@ -372,7 +375,10 @@
         "candidate_sha": "4ec0e4cf0b5b40915cf464be3ce0999838532027",
         "branch": "fix/stats-heatmap-subject-drilldown-20261207",
         "workspace": "/workspace/yanshi-stats-heatmap-subject",
-        "paths": ["web/src/views/StatsView.vue", "web/tests/stats-csv-classification.test.js"],
+        "paths": [
+          "web/src/views/StatsView.vue",
+          "web/tests/stats-csv-classification.test.js"
+        ],
         "local_status": "9 targeted passed; 692 frontend passed, 1 skipped; build passed",
         "combination_test_tree": "c78a758604d0541dbe341e973df909f1dc24b6ef",
         "combination_resolution": "保留筛选后的 selRows，复用 #167 的 breakdownBySubject(selRows.value)。组合定向 9 项通过。",
@@ -385,7 +391,10 @@
         "candidate_sha": "7cf46c3c44813b41027bfe62657b9a5f1b305a20",
         "branch": "fix/stats-csv-formula-prefix-20261208",
         "workspace": "/workspace/yanshi-stats-csv-formula",
-        "paths": ["web/src/utils/csv.js", "web/tests/csv.test.js"],
+        "paths": [
+          "web/src/utils/csv.js",
+          "web/tests/csv.test.js"
+        ],
         "local_status": "11 targeted passed; 700 frontend passed, 1 skipped; build and Chromium CSV download passed",
         "combination_test_tree": "33a4627dd302e115367ac0139bb6b613a63c0a32",
         "combination_resolution": "#167、#168 和 #169 组合定向 19 项通过。",
@@ -454,6 +463,24 @@
       "local_status": "27 backend targeted passed, 829 frontend passed (1 skipped), SQLite migration roundtrip passed, live source/parser evidence",
       "audit_status": "pending",
       "next_action": "Evaluate open-source provider gateway reuse and authorized cost-safe routing; verify production security gates"
+    },
+    {
+      "id": "H-AI-GW-06",
+      "state": "candidate_pending_independent_audit",
+      "task_id": "AI-GW-06",
+      "scope": "网关开源评估、目录能力、渠道删除和有界探测",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-gateway-controls-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "f762c33a8197104588ac448e37f9eb3cd71533a4",
+      "authorization": "Owner 2026-12-28 gateway integration, draft PR only, no merge or production deployment",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-gateway-controls/README.md"
+      ],
+      "evidence_sha256": "ba8cbd14ae349a263401b7ac8c8cd0357b678d5fed1b963465ada1b97aa94695",
+      "local_status": "158 targeted backend, 1 PostgreSQL quota, 830 Vitest plus 1 separate Chromium pass; both migration roundtrips passed",
+      "audit_status": "pending",
+      "next_action": "AI-GW-07 安全路由、供应商限流和熔断"
     }
   ],
   "required_fields": [

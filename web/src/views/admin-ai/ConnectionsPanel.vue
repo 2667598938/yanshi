@@ -149,6 +149,25 @@ async function setEnabled(item) {
   )
 }
 
+async function removeConnection(item) {
+  await run(
+    async () => {
+      await aiAdminApi.deleteConnection(item.id)
+      items.value = items.value.filter((row) => row.id !== item.id)
+      if (connectionTest.value?.id === item.id) connectionTest.value = null
+      if (discovered.value?.id === item.id) discovered.value = null
+    },
+    {
+      danger: true,
+      confirm:
+        '确认删除「' +
+        item.name +
+        '」？将清除密钥、下架所有关联模型并移除路由。此操作无法撤销，历史账单和审计记录会保留。',
+      message: '渠道已删除。',
+    },
+  )
+}
+
 async function checkConnection(item) {
   connectionTest.value = null
   await run(
@@ -269,6 +288,9 @@ async function discover(item) {
                   </button>
                   <button class="ai-link" :disabled="busy" @click="setEnabled(item)">
                     {{ item.enabled ? '停用' : '启用' }}
+                  </button>
+                  <button class="ai-link" :disabled="busy" @click="removeConnection(item)">
+                    删除渠道
                   </button>
                 </div>
               </td>
