@@ -1,7 +1,6 @@
 """帮助中心接口。"""
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from sqlalchemy import select
 
 from ..deps import audit, get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
@@ -48,9 +47,7 @@ def article_feedback(
     db=Depends(get_db),
     user=Depends(get_current_user),
 ):
-    row = db.scalar(select(HelpArticle).where(HelpArticle.slug == slug))
-    if not row or row.status != "published":
-        raise ApiError(404, 40401, "文章不存在")
+    row = help.published_article(db, slug)
     return ok(help.feedback(db, row, user, body.helpful, body.comment))
 
 

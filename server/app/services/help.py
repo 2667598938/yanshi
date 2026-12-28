@@ -4,7 +4,7 @@ import csv
 import io
 import re
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import Float, Integer, func, inspect, or_, select, text
 from sqlalchemy.exc import OperationalError
 
 from ..errors import ApiError
@@ -35,7 +35,7 @@ def _fts_query(keyword):
 def _fts_ids(db, table, id_column, keyword, limit=300):
     """返回 FTS 命中的 id；表不存在或 SQLite 版本不支持时返回 None。"""
     match = _fts_query(keyword)
-    if match is None:
+    if match is None or db.get_bind().dialect.name != "sqlite":
         return None
     try:
         rows = db.execute(
@@ -198,22 +198,50 @@ def patch_category(db, row, body):
     return category_payload(row)
 
 
+def _published_articles():
+    return (
+        select(HelpArticle)
+        .join(HelpCategory)
+        .where(HelpArticle.status == "published", HelpCategory.enabled == 1)
+    )
+
+
+def published_article(db, slug):
+    row = db.scalar(_published_articles().where(HelpArticle.slug == slug))
+    if not row:
+        raise ApiError(404, 40401, "文章不存在")
+    return row
+
+
 def articles(db, *, category=None, q="", featured=None, admin=False):
-    query = select(HelpArticle)
-    if not admin:
-        query = query.where(HelpArticle.status == "published")
+    query = select(HelpArticle) if admin else _published_articles()
     if category:
         cat = db.scalar(select(HelpCategory).where(HelpCategory.slug == category))
         if not cat or (not admin and not cat.enabled):
             return []
         query = query.where(HelpArticle.category_id == cat.id)
     if featured is not None:
-        query = query.where(HelpArticle.featured.is_(bool(featured)))
+        query = query.where(HelpArticle.featured == int(featured))
     q = (q or "").strip()
     if q:
-        ids = _fts_ids(db, "help_articles_fts", "article_id", q)
-        if ids is not None:
-            query = query.where(HelpArticle.id.in_(ids))
+        match = _fts_query(q)
+        if (
+            match
+            and db.get_bind().dialect.name == "sqlite"
+            and inspect(db.connection()).has_table("help_articles_fts")
+        ):
+            # FTS5 rank uses BM25. Apply visibility and category filters
+            # before limiting, so hidden hits cannot crowd out public results.
+            hits = (
+                text(
+                    "SELECT rowid AS article_id, rank FROM help_articles_fts "
+                    "WHERE help_articles_fts MATCH :phrase"
+                )
+                .bindparams(phrase=match)
+                .columns(article_id=Integer, rank=Float)
+                .subquery()
+            )
+            query = query.join(hits, HelpArticle.id == hits.c.article_id).order_by(hits.c.rank)
         else:
             like = f"%{q}%"
             query = query.where(
@@ -234,9 +262,7 @@ def articles(db, *, category=None, q="", featured=None, admin=False):
 
 
 def article(db, slug, *, user=None, count_view=True):
-    row = db.scalar(select(HelpArticle).where(HelpArticle.slug == slug))
-    if not row or row.status != "published":
-        raise ApiError(404, 40401, "文章不存在")
+    row = published_article(db, slug)
     category = db.get(HelpCategory, row.category_id)
     if not category or not category.enabled:
         raise ApiError(404, 40401, "文章分类已停用")
