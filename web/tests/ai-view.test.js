@@ -2601,3 +2601,18 @@ it.each([null, 'turn_limit'])(
     })
   },
 )
+
+it('模型菜单显示后台发布的输出 Token 上限', async () => {
+  isolatedCatalog()
+  aiPlatform.catalog.mockResolvedValue({
+    chat_available: true,
+    personal_api_enabled: false,
+    learning_records_opt_out: true,
+    default_model_id: isolatedModel.id,
+    models: [{ ...isolatedModel, max_output_tokens: 2048 }],
+    max_message_chars: 32000,
+  })
+  await render({ consent: false })
+  await wrapper.get('button[aria-controls="ai-model-menu"]').trigger('click')
+  expect(wrapper.get('#ai-model-menu').text()).toContain('单次最多 2,048 Token')
+})

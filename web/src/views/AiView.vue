@@ -2854,6 +2854,10 @@ async function importTasks() {
                         .filter(Boolean)
                         .join(' · ')
                     }}{{
+                      platform && Number.isInteger(model.max_output_tokens)
+                        ? ` · 单次最多 ${model.max_output_tokens.toLocaleString('zh-CN')} Token`
+                        : ''
+                    }}{{
                       !platform || model.available === false
                         ? ` · ${model.unavailable_reason || '暂不可用'}`
                         : ''

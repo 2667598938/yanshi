@@ -2,8 +2,10 @@ from fastapi import Depends, Request
 
 from ..deps import get_current_user, get_db
 from ..errors import ApiError
+from ..models.ai import AIPlatformModel
 from ..schemas.ai import PLATFORM_MESSAGE_CHARS
 from . import ai_model_governance
+from .ai_output_limits import model_output_limit
 
 BILLING_BLOCKED_CODE = 40920
 BILLING_READY = False
@@ -40,7 +42,11 @@ def user_catalog(db, user_id):
         # The wallet carries plain text only. Every model the administrator has published and the user may use
         # is listed, and the user picks one. An unpublished or unauthorised model never reaches this list.
         models = [
-            {**item, "capabilities": ["text"]}
+            {
+                **item,
+                "capabilities": ["text"],
+                "max_output_tokens": model_output_limit(db.get(AIPlatformModel, item["id"])),
+            }
             for item in result["models"]
             if "text" in item["capabilities"]
         ]

@@ -23,9 +23,15 @@ from ..models.ai import (
 from ..time import utcnow
 from . import ai_free_budget, ai_history, ai_model_governance, ai_platform_connections
 from .ai import SCENES
+from .ai_output_limits import DEFAULT_OUTPUT_TOKENS, model_output_limit
 
 # Default credit policy when a model has no published price.
-POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
+POLICY = {
+    "version": "isolated-text-v1",
+    "input_units": 1,
+    "output_units": 1,
+    "max_output": DEFAULT_OUTPUT_TOKENS,
+}
 QUOTE_LIFETIME = timedelta(minutes=2)
 TERMINAL_REASONS = {
     "provider_failed": "AI 服务异常，请稍后重试",
@@ -346,6 +352,7 @@ def _prepare_context(db, user_id, body, at, *, coverage=None):
 
 
 def _policy_for_model(model, input_max, free=False):
+    output_max = model_output_limit(model)
     if free:
         return {
             **POLICY,
@@ -353,13 +360,14 @@ def _policy_for_model(model, input_max, free=False):
             "input_units": 0,
             "output_units": 0,
             "input_max": input_max,
+            "max_output": output_max,
             "free_ai": True,
         }
     published = (model.user_credit_pricing or {}).get("published")
     if published is None:
         # Existing isolated fixture traffic can continue without a configured model price.
         return {**POLICY, "input_max": input_max}
-    return {**published, "input_max": input_max}
+    return {**published, "input_max": input_max, "max_output": output_max}
 
 
 def _credit_cost(policy, inputs, outputs):
@@ -402,6 +410,7 @@ def create_quote(db, user_id, body):
         "model_id": model.id,
         "expires_at": quote.expires_at.isoformat() + "Z",
         "history_coverage": coverage,
+        "max_output_tokens": quote.policy["max_output"],
         "maximum_units": quote.units,
         "available_units": available,
         "policy_version": policy["version"],
@@ -652,6 +661,7 @@ def receipt(run):
         "debited_units": run.debited,
         "input_tokens": run.input_tokens,
         "output_tokens": run.output_tokens,
+        "max_output_tokens": run.policy["max_output"],
         # The model the upstream names in its reply; it can differ from the requested one.
         "served_model": run.served_model,
         "policy_version": run.policy["version"],

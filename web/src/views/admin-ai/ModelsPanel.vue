@@ -37,7 +37,7 @@ const creditConfirmed = ref(false)
 const creditFields = [
   ['input_units_per_million', '每百万供应商输入 Token 消耗的研时 Token', 0, 1000000000],
   ['output_units_per_million', '每百万供应商输出 Token 消耗的研时 Token', 0, 1000000000],
-  ['max_output', '单次最大输出 Token', 1, 4096],
+  ['max_output', '单次最大输出 Token（免费与计费共用）', 1, 4096],
 ]
 const savedCreditDraft = computed(() => {
   const draft = creditTarget.value?.user_credit_pricing?.draft

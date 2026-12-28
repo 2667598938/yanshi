@@ -15,6 +15,8 @@ from . import ai_free_budget, ai_wallet
 from .ai_providers import ProviderError
 
 KEEPALIVE_SECONDS = 10
+DELIVERY_CHARS = 4096
+MAX_INLINE_REPLY_BYTES = 900_000
 
 
 class WalletStreamResponse(StreamingResponse):
@@ -108,11 +110,23 @@ def stream_run(sessions, run, provider, call):
                 else:
                     content, convo_id = "", None
             if content:
-                yield event("delta", text=content, state="streaming")
+                for start in range(0, len(content), DELIVERY_CHARS):
+                    yield event(
+                        "delta", text=content[start : start + DELIVERY_CHARS], state="streaming"
+                    )
+                # Preserve the original reply field for ordinary API clients.
+                # Larger settled answers already arrived in ordered delta frames;
+                # do not duplicate them in an event that would exceed SSE limits.
+                inline = (
+                    {"reply": content}
+                    if len(json.dumps(content, ensure_ascii=False).encode())
+                    <= MAX_INLINE_REPLY_BYTES
+                    else {"reply_in_deltas": True}
+                )
                 yield event(
                     "done",
                     state="succeeded",
-                    reply=content,
+                    **inline,
                     conversation_id=convo_id,
                     prompt_tokens=outcome.input_tokens,
                     completion_tokens=outcome.output_tokens,

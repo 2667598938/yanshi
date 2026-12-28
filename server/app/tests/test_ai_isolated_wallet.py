@@ -1387,3 +1387,116 @@ def test_quote_scan_bound_distinguishes_uncertainty_from_known_omission(wallet, 
         )
     )
     assert quote["history_coverage"] == {"included_turns": 0, "omitted_by": "scan_limit"}
+
+
+def publish_output_limit(wallet, max_output):
+    client, admin, _, _, _, model_id, _ = wallet
+    path = f"{ADMIN}/models/{model_id}/user-credit-pricing"
+    draft = data(
+        client.put(
+            path + "/draft",
+            headers=admin,
+            json={
+                "input_units_per_million": 0,
+                "output_units_per_million": 0,
+                "max_output": max_output,
+            },
+        )
+    )["draft"]
+    data(client.post(path + "/publish", headers=admin, json={"version": draft["version"]}))
+
+
+def test_free_reply_uses_published_admin_cap_and_quotes_stay_locked(wallet, upstream):
+    client, _, member, _, _, model_id, _ = wallet
+    enable_free_ai(wallet, token_limit=6000, budget_minor=100)
+    quote_body = {"model_id": model_id, "content": "ok"}
+    fallback_quote = data(client.post(AI + "/quotes", headers=member, json=quote_body))
+    assert fallback_quote["max_output_tokens"] == 256
+    publish_output_limit(wallet, 1024)
+    catalog = data(client.get(AI + "/catalog", headers=member))
+    assert catalog["models"][0]["max_output_tokens"] == 1024
+    quote = data(client.post(AI + "/quotes", headers=member, json=quote_body))
+    assert quote["max_output_tokens"] == 1024 and quote["maximum_units"] == 0
+    # Changing the admin cap affects new quotes, not the one already reserved/consented.
+    publish_output_limit(wallet, 2048)
+    assert (
+        data(client.post(AI + "/quotes", headers=member, json=quote_body))["max_output_tokens"]
+        == 2048
+    )
+    text = "长回复😀" * 2000
+    upstream[2]["reply_content"] = text
+    upstream[2]["completion_tokens"] = 600
+    frames = events(send(wallet, "long-free", quote_id=quote["quote_id"]))
+    assert frames[-1]["type"] == "done"
+    assert frames[-1]["reply"] == text
+    assert frames[-1]["receipt"]["debited_units"] == 0
+    assert frames[-1]["receipt"]["max_output_tokens"] == 1024
+    assert frames[-1]["receipt"]["output_tokens"] == 600
+    chunks = [frame["text"] for frame in frames if frame["type"] == "delta"]
+    assert len(chunks) > 1 and "".join(chunks) == text
+    assert upstream[0][0][2]["max_tokens"] == 1024
+    assert (
+        events(send(wallet, "long-free", quote_id=quote["quote_id"]))[-1]["receipt"]
+        == frames[-1]["receipt"]
+    )
+    assert len(upstream[0]) == 1
+
+
+def test_long_free_reply_still_respects_token_and_supplier_budget(wallet, upstream):
+    client, admin, _, _, uid, model_id, sessions = wallet
+    enable_free_ai(wallet, token_limit=400, budget_minor=100)
+    publish_output_limit(wallet, 1024)
+    denied = send(wallet, "too-many-tokens")
+    assert denied.status_code == 429 and denied.json()["code"] == 42925
+    assert not upstream[0]
+    data(
+        client.put(
+            f"{ADMIN}/free-ai/policies/users/{uid}", headers=admin, json={"daily_tokens": 4000}
+        )
+    )
+    with sessions.begin() as db:
+        db.get(AIPlatformModel, model_id).supplier_rates = {
+            "currency": "USD",
+            "input_minor_per_million": 0,
+            "output_minor_per_million": 10_000_000,
+        }
+    denied = send(wallet, "supplier-ceiling")
+    assert denied.status_code == 409 and denied.json()["code"] == 40925
+    assert not upstream[0]
+
+
+def test_large_settled_response_does_not_duplicate_oversized_done_event(wallet, upstream):
+    enable_free_ai(wallet, token_limit=8000, budget_minor=100)
+    publish_output_limit(wallet, 4096)
+    text = "x" * 950_000
+    upstream[2]["reply_content"] = text
+    upstream[2]["completion_tokens"] = 4096
+    frames = events(send(wallet, "oversized-done"))
+    assert frames[-1]["type"] == "done" and frames[-1]["reply_in_deltas"] is True
+    assert "reply" not in frames[-1]
+    assert "".join(frame["text"] for frame in frames if frame["type"] == "delta") == text
+    assert all(len(json.dumps(frame).encode()) < 1_048_576 for frame in frames)
+    assert frames[-1]["receipt"]["debited_units"] == 0
+    assert len(upstream[0]) == 1
+
+
+def test_extended_free_reply_rechecks_cost_before_worker_dispatch(wallet, upstream, monkeypatch):
+    _, _, _, _, _, model_id, sessions = wallet
+    enable_free_ai(wallet, token_limit=5000, budget_minor=100)
+    publish_output_limit(wallet, 1024)
+    original = ai_wallet.claim_dispatch
+
+    def change_rates_then_claim(db, *args, **kwargs):
+        with sessions.begin() as config_db:
+            config_db.get(AIPlatformModel, model_id).supplier_rates = {
+                "currency": "USD",
+                "input_minor_per_million": 0,
+                "output_minor_per_million": 10_000_000,
+            }
+        return original(db, *args, **kwargs)
+
+    monkeypatch.setattr(ai_wallet, "claim_dispatch", change_rates_then_claim)
+    frames = events(send(wallet, "cost-changed-before-dispatch"))
+    assert frames[-1]["type"] == "error"
+    assert frames[-1]["receipt"]["debited_units"] == 0
+    assert not upstream[0]

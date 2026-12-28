@@ -7,8 +7,14 @@ from sqlalchemy import case, func, select
 
 from ..errors import ApiError
 from ..models import Config
-from ..models.ai import AIFreeReservation, AIPlatformAudit, AIPlatformStatementEntry
+from ..models.ai import (
+    AIFreeReservation,
+    AIPlatformAudit,
+    AIPlatformModel,
+    AIPlatformStatementEntry,
+)
 from .ai_model_governance import lock_configuration
+from .ai_output_limits import DEFAULT_OUTPUT_TOKENS
 
 
 def read_policy(db, key):
@@ -68,6 +74,33 @@ def _overrun(db, at, *filters):
     )
 
 
+def _check_extended_ceiling(db, run, currency, ceiling):
+    # A longer admin-published response must still fit the configured supplier
+    # ceiling. Known flat supplier rates allow a conservative preflight; when
+    # rates are unavailable the separately configured, operator-reviewed
+    # ceiling remains the reservation authority, not a guessed zero price.
+    if run.policy["max_output"] > DEFAULT_OUTPUT_TOKENS:
+        model = db.get(AIPlatformModel, run.model_id, populate_existing=True)
+        rates = model.supplier_rates if model else None
+        if rates:
+            if (
+                not isinstance(rates, dict)
+                or rates.get("currency") != currency
+                or any(
+                    type(rates.get(key)) is not int or rates[key] < 0
+                    for key in ("input_minor_per_million", "output_minor_per_million")
+                )
+            ):
+                raise ApiError(409, 40925, "长回复供应商费率无效或与免费预算币种不一致")
+            estimate = (
+                run.policy["input_max"] * rates["input_minor_per_million"]
+                + run.policy["max_output"] * rates["output_minor_per_million"]
+                + 999_999
+            ) // 1_000_000
+            if estimate > ceiling:
+                raise ApiError(409, 40925, "长回复预计成本超过管理员配置的单次预算上限")
+
+
 def reserve(db, run, connection_id, at):
     # Shared configuration lock serializes the platform budget even across users and workers.
     lock_configuration(db)
@@ -77,6 +110,7 @@ def reserve(db, run, connection_id, at):
     if not ceiling or any(row["currency"] != currency for row in budgets):
         raise ApiError(409, 40925, "免费 AI 需要同币种预算和已核对的单次成本上限")
 
+    _check_extended_ceiling(db, run, currency, ceiling)
     day = at.date().isoformat()
     if _overrun(db, at):
         raise ApiError(429, 42926, "免费 AI 账单已超过预留，今日调用暂停")
@@ -135,7 +169,14 @@ def can_dispatch(db, run, at):
     if entry is None or entry.day != at.date().isoformat():
         return False
     try:
-        _policies(db, run.user_id, entry.connection_id, run.model_id)
+        _, budgets = _policies(db, run.user_id, entry.connection_id, run.model_id)
+        if run.policy["max_output"] > DEFAULT_OUTPUT_TOKENS:
+            current_ceiling = budgets[-1].get("max_request_minor")
+            if not current_ceiling or any(row["currency"] != entry.currency for row in budgets):
+                return False
+            _check_extended_ceiling(
+                db, run, entry.currency, min(entry.cost_ceiling_minor, current_ceiling)
+            )
     except ApiError:
         return False
     return not _overrun(db, at)

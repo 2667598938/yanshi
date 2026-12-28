@@ -173,7 +173,11 @@ def upstream(tmp_path, monkeypatch):
                 )
             else:
                 content = payload["messages"][0]["content"]
-                message = {"content": "red" if isinstance(content, list) else "OK"}
+                message = {
+                    "content": controls.get(
+                        "reply_content", "red" if isinstance(content, list) else "OK"
+                    )
+                }
                 if "tools" in payload:
                     message = {
                         "tool_calls": [
@@ -192,7 +196,7 @@ def upstream(tmp_path, monkeypatch):
                     if controls["unknown_usage"]
                     else {
                         "prompt_tokens": 10,
-                        "completion_tokens": 3,
+                        "completion_tokens": controls.get("completion_tokens", 3),
                         "prompt_tokens_details": {"cached_tokens": 2},
                         "completion_tokens_details": {"reasoning_tokens": 1},
                     }
