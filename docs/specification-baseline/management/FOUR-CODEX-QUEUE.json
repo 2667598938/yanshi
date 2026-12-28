@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-GW-11",
-    "scope": "AI-GW-10 扩展回归和取消/迟到响应头锁序整改",
+    "task_id": "AI-GW-12",
+    "scope": "额度扣减模式供应商支出预算及管理员配置诊断",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/ai-wallet-regression-dec28",
+    "target_branch": "integration/ai-supplier-budgets-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "1a0db557f79f4d9123319dd027653060405f45b6",
-    "current_action": "双库回归、独立审查及草稿 PR 交付",
-    "next_action": "复核管理员默认价目与供应商成本配置缺口，然后执行授权模型联调"
+    "code_base_ref": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+    "current_action": "双库预算、扩展全量、前端及独立审查",
+    "next_action": "固定候选并交付草稿 PR 后执行授权供应商联调；腾讯先核账号免费权益"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4640,7 +4640,46 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "code_candidate_sha": "e089fd417baec5f3a473a96d6ce08d1e1b40c365"
+      "code_candidate_sha": "e089fd417baec5f3a473a96d6ce08d1e1b40c365",
+      "candidate_sha": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+      "pr": 260
+    },
+    {
+      "id": "AI-GW-12",
+      "scope": "额度扣减模式供应商支出预算及管理员配置诊断",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-supplier-budgets-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+      "code_candidate_sha": "890bf597c513f060994502806230e9852e39b7b3",
+      "owner": "codex-current",
+      "reviewer": "next_slice_review (read-only)",
+      "depends_on": [
+        "AI-GW-11"
+      ],
+      "status": "review",
+      "audit_status": "code_candidate_reviewed",
+      "base_branch": "integration/ai-wallet-regression-dec28",
+      "write_paths": [
+        "server/app/services/ai_supplier_budget.py",
+        "server/app/services/ai_wallet.py",
+        "server/app/services/ai_usage.py",
+        "server/app/routers/ai_admin.py",
+        "server/app/tests/test_ai_supplier_budget.py",
+        "server/app/tests/test_ai_wallet_statement_regression.py",
+        "web/src/api/aiAdmin.js",
+        "web/src/views/AdminAIView.vue",
+        "web/src/views/admin-ai/FreeAIPolicyPanel.vue",
+        "web/src/views/admin-ai/OverviewPanel.vue",
+        "web/tests/ai-admin-workflow.test.js",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/specification-baseline/evidence/20261228-ai-supplier-budgets/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "server/app/tests/test_ai_platform_gateway.py",
+        "web/tests/ai-admin-browser.test.js"
+      ]
     }
   ],
   "required_workflows_by_pr": {

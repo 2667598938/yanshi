@@ -1,0 +1,127 @@
+{
+  "code_base_ref": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+  "feature_candidate": "1061b7b978eab36d187cd06d2407cd9de5e5d225",
+  "final_code_candidate": "890bf597c513f060994502806230e9852e39b7b3",
+  "status": "passed_bounded_local_regression",
+  "notes": [
+    "Results overlap and must not be added together.",
+    "Three default skips are the opt-in PostgreSQL quota and two lock-order cases; each executed successfully on PostgreSQL.",
+    "Initial failures retained: missing test session settings, additive overview response assertion, nested selector label ambiguity."
+  ],
+  "records": [
+    {
+      "log": "/workspace/scratch/ai-gw-12/first-sqlite.log",
+      "sha256": "5d316eea3ac03e646c34a4e62be01d550d26329b25b86d0cf572430a3adc523e",
+      "command": "Initial budget fixture run",
+      "exit_code": 1,
+      "summary": [
+        "5 failed, 10 passed, 5 warnings in 20.57s"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/sqlite-budget.log",
+      "sha256": "1979f7e50446f79b73ed0ba28699b84ad2c2436221c229285e4a3e32429fa6bc",
+      "command": "python -m pytest -q -n 4 app/tests/test_ai_supplier_budget.py (18-case intermediate set)",
+      "exit_code": 0,
+      "summary": [
+        "18 passed, 5 warnings in 39.61s"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/pg-budget.log",
+      "sha256": "490f597436738c01174bf99bdb99ab011485ed705f120fd1bed779a9da2254a7",
+      "command": "AI_WALLET_TEST_DATABASE_URL=<disposable> python -m pytest -q -n 4 app/tests/test_ai_supplier_budget.py app/tests/test_ai_wallet_statement_regression.py (intermediate set)",
+      "exit_code": 0,
+      "summary": [
+        "26 passed, 9 warnings in 57.04s"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/pg-budget-final.log",
+      "sha256": "ab38be1262a4c463500d992f900a2817c714af940326bf4f53dc041054aea725",
+      "command": "AI_WALLET_TEST_DATABASE_URL=<disposable> python -m pytest -q -n 4 app/tests/test_ai_supplier_budget.py (final 21 cases)",
+      "exit_code": 0,
+      "summary": [
+        "21 passed, 5 warnings in 68.26s (0:01:08)"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/backend-full.log",
+      "sha256": "0c6233e216fb1bd79890669510794923b045e7d3d3d317a84623b3f81098bcf0",
+      "command": "python -m pytest -q -n 4 --tb=short app/tests/test_ai*.py app/tests/test_migration_consistency.py (first run)",
+      "exit_code": 1,
+      "summary": [
+        "1 failed, 324 passed, 3 skipped, 27 warnings in 220.79s (0:03:40)"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/backend-final.log",
+      "sha256": "5330b28e265fca702a4b1df36bc829677c2f88bbdda7ecae19a94c367acfe535",
+      "command": "python -m pytest -q -n 4 --tb=short app/tests/test_ai*.py app/tests/test_migration_consistency.py (final)",
+      "exit_code": 0,
+      "summary": [
+        "325 passed, 3 skipped, 27 warnings in 177.81s (0:02:57)"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/pg-quota.log",
+      "sha256": "fb6f21df986c6ed400207c28ce84ff59ed8410054362b9c70c13bc8b2ac5d91a",
+      "command": "YANSHI_TEST_POSTGRES_URL=<fresh migrated schema> python -m pytest -q app/tests/test_ai_free_quota_postgres.py",
+      "exit_code": 0,
+      "summary": [
+        "1 passed, 1 warning in 0.20s"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/admin-workflow.log",
+      "sha256": "e92cd17082de771277efb2031bd1c51de3054bc85762c7e10e6df138ecf48471",
+      "command": "npx vitest run tests/ai-admin-workflow.test.js --maxWorkers=2",
+      "exit_code": 0,
+      "summary": [
+        "Test Files  1 passed (1)",
+        "Tests  25 passed (25)"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/frontend-full.log",
+      "sha256": "6aedd84fd27fbe23a2e1e9e56a05e7ed865ab4a53dfebf2093926eb257a4a9fb",
+      "command": "npm test -- --maxWorkers=2",
+      "exit_code": 0,
+      "summary": [
+        "ℹ skipped 0",
+        "Test Files  139 passed | 1 skipped (140)",
+        "Tests  834 passed | 1 skipped (835)"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/build-final.log",
+      "sha256": "9816a8e26562cf698f6d5c1c963c0b2278956809c0eb25a45ffc44a38c632120",
+      "command": "npm run build (after explicit scope accessibility label)",
+      "exit_code": 0,
+      "summary": [
+        "✓ built in 3.51s"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/browser-final.log",
+      "sha256": "476c6e425e114c06347804e3134ec24774ef86defc742bacdc0f6ff8aa0cd1d8",
+      "command": "AI_ADMIN_BROWSER=1 npx vitest run tests/ai-admin-browser.test.js (first added budget UI check)",
+      "exit_code": 1,
+      "summary": [
+        "❯ tests/ai-admin-browser.test.js (1 test | 1 failed) 21600ms",
+        "Test Files  1 failed (1)",
+        "Tests  1 failed (1)"
+      ]
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-12/browser-verified.log",
+      "sha256": "2da931e0c0be6bd867ebe26ca8e74ef4038ad05274afcf584011bc981b86be71",
+      "command": "AI_ADMIN_BROWSER=1 AI_ADMIN_CHROMIUM=/usr/bin/chromium AI_ADMIN_PYTHON=<venv> npx vitest run tests/ai-admin-browser.test.js --maxWorkers=1",
+      "exit_code": 0,
+      "summary": [
+        "Test Files  1 passed (1)",
+        "Tests  1 passed (1)"
+      ]
+    }
+  ]
+}

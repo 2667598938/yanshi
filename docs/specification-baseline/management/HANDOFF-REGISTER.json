@@ -574,6 +574,27 @@
       "local_status": "原298+skip1；修复后304+skip1，配额残留失败1在干净schema重跑1通过；SQLite13+skip1、PG35、锁序单跑1；Node5、Vitest832、Chromium1、构建及Ruff通过",
       "audit_status": "code_candidate_reviewed_by_read_only_subagent",
       "next_action": "补钱包配置诊断与供应商成本上限；本地验收后做授权模型联调"
+    },
+    {
+      "id": "H-AI-GW-12",
+      "state": "candidate_independently_reviewed",
+      "task_id": "AI-GW-12",
+      "scope": "钱包供应商支出预算和管理员配置诊断",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-supplier-budgets-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+      "code_candidate_sha": "890bf597c513f060994502806230e9852e39b7b3",
+      "authorization": "Owner current chat continuous gateway implementation, draft PR only; no merge/deploy",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-supplier-budgets/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-supplier-budgets/results.json",
+        "docs/specification-baseline/evidence/20261228-ai-supplier-budgets/INDEPENDENT-AUDIT.md"
+      ],
+      "evidence_sha256": "87f4ce692274865a611f75990ee82e0c936c102454b72777ee3b141695878de2",
+      "local_status": "后端AI扩展325+条件跳过3；PG预算21、PG取消2及配额1另跑通过；Node5、Vitest834+skip1、双宽度Chromium1、构建及格式通过。初轮装配/断言/定位失败保留。",
+      "audit_status": "code_candidate_reviewed_by_read_only_subagent",
+      "next_action": "执行授权天翼及678当前SDK矩阵；腾讯账号免费权益未核实，保持不生成"
     }
   ],
   "required_fields": [
