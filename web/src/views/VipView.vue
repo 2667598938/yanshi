@@ -2,7 +2,7 @@
 import { productBenefit } from '../utils/productBenefit'
 import ProductCard from '../components/ProductCard.vue'
 import CampaignStrip from '../components/CampaignStrip.vue'
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft,
@@ -34,6 +34,10 @@ const commerce = ref({
 })
 const loading = ref(true)
 const buying = ref('')
+let active = true
+onUnmounted(() => {
+  active = false
+})
 const couponCode = ref('')
 const coupons = ref([])
 const activeDiscountCoupons = computed(() =>
@@ -45,6 +49,7 @@ const unavailableDiscountCoupons = computed(() =>
 )
 
 const checkout = ref(null)
+const unresolvedOrderPath = ref('')
 const uncertain = ref(false)
 const unavailable = ref(false)
 const canBuy = computed(
@@ -72,12 +77,61 @@ const channels = {
   wechat: '提交后使用微信支付',
   alipay: '提交后使用支付宝付款',
 }
+
+// 只在当前浏览记录保留已提交的确认单。券码由当前账号的券列表恢复。
+function saveAttempt(attempt) {
+  if (!active) return
+  try {
+    window.history.replaceState({ ...window.history.state, pendingCheckout: attempt }, '')
+  } catch {
+    // 浏览器可能拒绝写入历史记录，本页仍可用同一编号重试。
+  }
+}
+
+function rememberCheckout() {
+  const { owner, key, product, confirmation } = checkout.value
+  const { coupon_code: code, ...terms } = confirmation
+  const couponId = code ? (coupons.value.find((item) => item.code === code)?.id ?? -1) : null
+  const { sku, title, kind, days, token_units, token_valid_days } = product
+  saveAttempt({
+    owner,
+    key,
+    couponId,
+    terms,
+    product: { sku, title, kind, days, token_units, token_valid_days },
+  })
+}
+
+function restoreCheckout() {
+  const attempt = window.history.state?.pendingCheckout
+  if (!active || !attempt) return
+  const { owner, key, couponId, terms, product } = attempt
+  if (!auth.user || auth.user.id !== owner || !terms || !product?.sku || !key) {
+    saveAttempt(null)
+    return
+  }
+  const ticket = coupons.value.find((item) => item.id === couponId)
+  if (couponId !== null && !ticket) {
+    unresolvedOrderPath.value = terms.payment_mode === 'manual' ? '/manual-orders' : '/orders'
+    return
+  }
+  unresolvedOrderPath.value = ''
+  checkout.value = {
+    owner,
+    key,
+    product,
+    confirmation: { ...terms, coupon_code: ticket?.code || '' },
+  }
+  uncertain.value = true
+}
+
 async function preview(plan) {
-  if (!canBuy.value || buying.value || checkout.value) return
+  if (loading.value || !canBuy.value || buying.value || checkout.value) return
   buying.value = plan.sku
   const owner = auth.user.id
   try {
     const quote = await commerceApi.quote(plan.sku, couponCode.value.trim())
+    if (auth.user?.id !== owner) return toast('账号已切换，请重新选择')
     checkout.value = {
       ...quote,
       owner,
@@ -103,18 +157,25 @@ async function submit() {
     confirmation,
   } = checkout.value
   if (auth.user?.id !== owner) {
+    saveAttempt(null)
     checkout.value = null
+    uncertain.value = false
     return toast('账号已切换，请重新选择')
   }
   const manual = confirmation.payment_mode === 'manual'
   buying.value = sku
+  rememberCheckout()
   try {
     const order = manual
       ? await commerceApi.createManualOrder(sku, key, '', confirmation.coupon_code, confirmation)
       : await commerceApi.createOrder(sku, key, confirmation.coupon_code, confirmation)
+    if (!active || auth.user?.id !== owner) return
+    saveAttempt(null)
     await router.push(`/${manual ? 'manual-orders' : 'orders'}/${order.order_no}`)
   } catch (e) {
-    if (e.status >= 400 && e.status < 500 && e.status !== 408) {
+    if (!active) return
+    if (e.status >= 400 && e.status < 500 && ![408, 429].includes(e.status)) {
+      saveAttempt(null)
       checkout.value = null
       uncertain.value = false
       toast(e.message)
@@ -181,6 +242,7 @@ async function load() {
   } catch (e) {
     toast(e.message)
   } finally {
+    restoreCheckout()
     loading.value = false
   }
 }
@@ -230,7 +292,7 @@ onMounted(load)
         </div>
       </div>
 
-      <div v-if="canBuy && !checkout" class="card coupon-box">
+      <div v-if="canBuy && !checkout && !unresolvedOrderPath" class="card coupon-box">
         <div class="coupon-head">
           <span><Ticket :size="17" /> 折扣券</span>
           <small>下单时才占用，取消后可再次使用</small>
@@ -270,8 +332,18 @@ onMounted(load)
         </p>
       </div>
 
+      <div v-if="unresolvedOrderPath" class="card review" role="alert">
+        <h3>上次提交结果待核实</h3>
+        <p>暂时无法核对原折扣券。请先查看订单，避免重复下单。</p>
+        <div class="review-actions">
+          <button class="btn btn-ghost" :disabled="loading" @click="load">重新核对</button>
+          <button class="btn btn-primary" @click="router.push(unresolvedOrderPath)">
+            查看订单
+          </button>
+        </div>
+      </div>
       <section
-        v-if="checkout"
+        v-else-if="checkout"
         id="order-review"
         tabindex="-1"
         class="card review"
@@ -291,14 +363,21 @@ onMounted(load)
           ><span>需支付</span>{{ money(checkout.confirmation.amount_cents) }}</strong
         >
         <p>{{ channels[checkout.confirmation.payment_mode] }}</p>
-        <p v-if="uncertain" role="alert">还没收到提交结果。可用原订单重试，或从上方查看订单。</p>
+        <p v-if="uncertain" role="alert">还没收到提交结果。请查看订单，或用原编号重试。</p>
         <div class="review-actions">
           <button
-            v-if="!uncertain"
+            v-if="uncertain"
             class="btn btn-ghost"
             :disabled="!!buying"
-            @click="checkout = null"
+            @click="
+              router.push(
+                checkout.confirmation.payment_mode === 'manual' ? '/manual-orders' : '/orders',
+              )
+            "
           >
+            查看订单
+          </button>
+          <button v-else class="btn btn-ghost" :disabled="!!buying" @click="checkout = null">
             返回修改
           </button>
           <button class="btn btn-primary" :disabled="!!buying" @click="submit">
@@ -312,7 +391,12 @@ onMounted(load)
           <p v-if="!products.length && !loading" class="plan-note">暂无在售商品</p>
           <ProductCard v-for="p in products" :key="p.sku" :p="p">
             <span v-if="p.limit_reached" class="plan-closed">已达限购</span>
-            <button v-else-if="canBuy" class="buy-btn" :disabled="!!buying" @click="preview(p)">
+            <button
+              v-else-if="canBuy"
+              class="buy-btn"
+              :disabled="loading || !!buying"
+              @click="preview(p)"
+            >
               {{ buying === p.sku ? '计算中…' : '看实付' }}
             </button>
             <span v-else class="plan-closed">暂未开放</span>
@@ -355,6 +439,7 @@ onMounted(load)
 <style scoped>
 .review {
   display: grid;
+  margin-top: 14px;
   gap: 12px;
   line-height: 1.55;
   padding: 18px;

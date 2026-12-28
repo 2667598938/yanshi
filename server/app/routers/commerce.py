@@ -126,6 +126,20 @@ def pay(
     )
 
 
+@router.post("/commerce/orders/{order_no}/sync-payment")
+def sync_payment(
+    order_no: str,
+    request: Request,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    request.app.state.transient.limit(f"payment-sync:{user.id}", 12, 60)
+    row = commerce.sync_payment(db, request.app.state.settings, user.id, order_no)
+    audit(db, request, "commerce.payment.sync", user.id, detail=f"{order_no}:{row.payment_status}")
+    db.commit()
+    return ok(commerce.order_payload(row, include_payments=True, db=db))
+
+
 @router.post("/commerce/orders/{order_no}/sandbox-pay")
 def sandbox_pay(
     order_no: str,

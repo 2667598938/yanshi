@@ -191,18 +191,27 @@ export const operationApi = {
   contacts: (placement = 'me') => http.get('/operation/contacts', { query: { placement } }),
 }
 
+// 渠道请求在服务端有 10 秒超时。客户端超时后由订单页核对原单。
+const checkoutOptions = { timeoutMs: 15000 }
 export const commerceApi = {
   products: (personal = false) =>
-    personal ? http.get('/commerce/my-products') : http.get('/commerce/products', { auth: false }),
-  quote: (sku, couponCode = '') => http.post('/commerce/quotes', { sku, coupon_code: couponCode }),
+    personal
+      ? http.get('/commerce/my-products', checkoutOptions)
+      : http.get('/commerce/products', { auth: false, ...checkoutOptions }),
+  quote: (sku, couponCode = '') =>
+    http.post('/commerce/quotes', { sku, coupon_code: couponCode }, checkoutOptions),
   createManualOrder: (sku, idempotencyKey, note = '', couponCode = '', confirmation) =>
-    http.post('/commerce/manual-orders', {
-      sku,
-      idempotency_key: idempotencyKey,
-      note,
-      coupon_code: couponCode,
-      ...(confirmation && { confirmation }),
-    }),
+    http.post(
+      '/commerce/manual-orders',
+      {
+        sku,
+        idempotency_key: idempotencyKey,
+        note,
+        coupon_code: couponCode,
+        ...(confirmation && { confirmation }),
+      },
+      checkoutOptions,
+    ),
   manualOrders: () => http.get('/commerce/manual-orders'),
   manualOrder: (orderNo) => http.get(`/commerce/manual-orders/${orderNo}`),
   markManualContacted: (orderNo) => http.post(`/commerce/manual-orders/${orderNo}/contacted`, {}),
@@ -210,17 +219,23 @@ export const commerceApi = {
     http.post(`/commerce/manual-orders/${orderNo}/proof`, { proof_keys: proofKeys, note }),
   cancelManualOrder: (orderNo) => http.post(`/commerce/manual-orders/${orderNo}/cancel`, {}),
   createOrder: (sku, idempotencyKey, couponCode = '', confirmation) =>
-    http.post('/commerce/orders', {
-      sku,
-      idempotency_key: idempotencyKey,
-      coupon_code: couponCode,
-      ...(confirmation && { confirmation }),
-    }),
+    http.post(
+      '/commerce/orders',
+      {
+        sku,
+        idempotency_key: idempotencyKey,
+        coupon_code: couponCode,
+        ...(confirmation && { confirmation }),
+      },
+      checkoutOptions,
+    ),
   cancelOrder: (orderNo) => http.post(`/commerce/orders/${orderNo}/cancel`, {}),
   orders: () => http.get('/commerce/orders'),
-  order: (orderNo) => http.get(`/commerce/orders/${orderNo}`),
+  order: (orderNo) => http.get(`/commerce/orders/${encodeURIComponent(orderNo)}`, checkoutOptions),
   pay: (orderNo, provider = 'sandbox') =>
-    http.post(`/commerce/orders/${orderNo}/pay`, { provider }),
+    http.post(`/commerce/orders/${encodeURIComponent(orderNo)}/pay`, { provider }, checkoutOptions),
+  syncPayment: (orderNo) =>
+    http.post(`/commerce/orders/${encodeURIComponent(orderNo)}/sync-payment`, {}, checkoutOptions),
   sandboxPay: (orderNo) => http.post(`/commerce/orders/${orderNo}/sandbox-pay`, {}),
   refundPreview: (orderNo) =>
     http.get('/commerce/orders/' + encodeURIComponent(orderNo) + '/refund-preview'),

@@ -420,17 +420,22 @@ class WechatPayAdapter:
             or data.get("out_trade_no") != order_no
             or not isinstance(data.get("amount"), dict)
             or not data["amount"].get("currency")
-            or (data.get("trade_state") == "SUCCESS" and not data.get("transaction_id"))
         ):
             raise PaymentError("微信查单商户号不一致")
         amount = data.get("amount") or {}
+        paid = data.get("trade_state") == "SUCCESS"
+        trade_no = (
+            _identifier(data.get("transaction_id"))
+            if paid or data.get("transaction_id")
+            else order_no
+        )
         return WebhookEvent(
-            event_id="wechat:query:" + str(data.get("transaction_id") or order_no),
-            order_no=str(data.get("out_trade_no") or order_no),
-            provider_trade_no=str(data.get("transaction_id") or order_no),
+            event_id="wechat:query:" + trade_no,
+            order_no=order_no,
+            provider_trade_no=trade_no,
             amount_cents=_cents(amount.get("total")),
             currency=str(amount.get("currency") or "CNY"),
-            paid=data.get("trade_state") == "SUCCESS",
+            paid=paid,
             payload={"source": "query", "trade_state": data.get("trade_state")},
         )
 

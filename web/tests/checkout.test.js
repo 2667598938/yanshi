@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import VipView from '../src/views/VipView.vue'
-import { commerceApi, vipApi } from '../src/api'
+import { commerceApi, marketingApi, vipApi } from '../src/api'
 
 const { push, toast } = vi.hoisted(() => ({ push: vi.fn(), toast: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
@@ -107,4 +107,65 @@ it('购买额度包在商品和确认单均说明不随会员到期', async () =
   await flushPromises()
   expect(w.get('.review').text()).toContain('会员到期后仍可用')
   expect(w.text()).not.toContain('null 天')
+})
+
+it.each(['manual', 'wechat'])(
+  '确认 %s 后刷新仍用原提交编号和原报价，未自动再次下单',
+  async (mode) => {
+    const terms = { ...confirmation, payment_mode: mode }
+    commerceApi.quote.mockResolvedValue({ product, confirmation: terms })
+    const submit = mode === 'manual' ? commerceApi.createManualOrder : commerceApi.createOrder
+    submit.mockRejectedValueOnce({ status: 408 }).mockResolvedValueOnce({ order_no: 'SAME' })
+    const first = await open()
+    await first.get('.buy-btn').trigger('click')
+    await flushPromises()
+    await first.get('.review-actions .btn-primary').trigger('click')
+    await flushPromises()
+    first.unmount()
+    expect(JSON.stringify(window.history.state)).not.toContain('OURS')
+    marketingApi.coupons.mockResolvedValueOnce([
+      { id: 5, kind: 'discount', code: 'OURS', status: 'locked' },
+    ])
+    const restored = await open()
+    expect(restored.get('.review').text()).toContain('重试原订单')
+    expect(restored.get('.review').text()).toContain('¥9.60')
+    expect(submit).toHaveBeenCalledOnce()
+    await restored.get('.review-actions .btn-primary').trigger('click')
+    await flushPromises()
+    expect(submit.mock.calls[1]).toEqual(submit.mock.calls[0])
+    expect(push).toHaveBeenCalledWith(mode === 'manual' ? '/manual-orders/SAME' : '/orders/SAME')
+    expect(window.history.state.pendingCheckout).toBeNull()
+    restored.unmount()
+  },
+)
+
+it('切换账号后不恢复其他用户的确认单', async () => {
+  window.history.replaceState(
+    {
+      pendingCheckout: { owner: 2, key: 'secret-key', terms: confirmation, product },
+    },
+    '',
+  )
+  const w = await open()
+  expect(w.find('.review').exists()).toBe(false)
+  expect(window.history.state.pendingCheckout).toBeNull()
+  w.unmount()
+})
+
+it('券列表中断时不能将原单改成无券新单', async () => {
+  window.history.replaceState(
+    {
+      pendingCheckout: { owner: 1, key: 'previous', terms: confirmation, product, couponId: 5 },
+    },
+    '',
+  )
+  marketingApi.coupons.mockRejectedValueOnce(new Error('offline'))
+  const w = await open()
+  expect(w.get('.review').text()).toContain('上次提交结果待核实')
+  expect(w.find('.buy-btn').exists()).toBe(false)
+  await w.get('.review-actions .btn-ghost').trigger('click')
+  await flushPromises()
+  expect(w.get('.review').text()).toContain('重试原订单')
+  expect(commerceApi.createOrder).not.toHaveBeenCalled()
+  w.unmount()
 })

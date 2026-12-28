@@ -13,15 +13,22 @@ function accountGuard(store, owner, generation) {
   }
 }
 
-async function perform(url, options) {
-  const res = await fetch(url, options)
-  let data = null
+async function perform(url, options, timeoutMs) {
+  const controller = timeoutMs && new AbortController()
+  const timer = controller && setTimeout(() => controller.abort(), timeoutMs)
   try {
-    data = await res.json()
-  } catch {
-    /* 非 JSON（如图片流）由调用方用 raw 处理 */
+    const res = await fetch(url, controller ? { ...options, signal: controller.signal } : options)
+    let data = null
+    try {
+      data = await res.json()
+    } catch {
+      /* 非 JSON（如图片流）由调用方用 raw 处理 */
+    }
+    if (controller?.signal.aborted) throw new Error('请求超时')
+    return { res, data }
+  } finally {
+    if (timer) clearTimeout(timer)
   }
-  return { res, data }
 }
 
 function buildOptions(method, body, headers) {
@@ -37,7 +44,7 @@ function buildOptions(method, body, headers) {
   return options
 }
 
-async function request(method, path, { body, query, auth = true, raw = false } = {}) {
+async function request(method, path, { body, query, auth = true, raw = false, timeoutMs } = {}) {
   const authStore = useAuthStore()
   const owner = authStore.user?.id
   const generation = authStore.sessionGeneration
@@ -60,7 +67,7 @@ async function request(method, path, { body, query, auth = true, raw = false } =
   }
 
   let options = buildOptions(method, body, headers)
-  let { res, data } = await perform(url, options)
+  let { res, data } = await perform(url, options, timeoutMs)
   if (auth) accountGuard(authStore, owner, generation)
 
   // access 过期：用 refresh 换一次，重试原请求（只重试一次）
@@ -75,7 +82,7 @@ async function request(method, path, { body, query, auth = true, raw = false } =
     if (ok) {
       headers['Authorization'] = 'Bearer ' + authStore.accessToken
       options = buildOptions(method, body, headers)
-      const retried = await perform(url, options)
+      const retried = await perform(url, options, timeoutMs)
       res = retried.res
       data = retried.data
       if (auth) accountGuard(authStore, owner, generation)

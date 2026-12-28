@@ -270,15 +270,7 @@ def _assert_provider(db, settings, provider, mode):
             raise ApiError(403, 40301, "沙箱支付未开放")
         return
     if provider == "wechat":
-        configured = all(
-            [
-                settings.wechat_pay_mch_id,
-                settings.wechat_pay_app_id,
-                settings.wechat_pay_api_v3_key,
-                settings.wechat_pay_cert_serial,
-                settings.wechat_pay_private_key,
-            ]
-        )
+        configured = payment_adapters.WechatPayAdapter(settings).configured()
     elif provider == "alipay":
         configured = all(
             [settings.alipay_app_id, settings.alipay_private_key, settings.alipay_public_key]
@@ -554,7 +546,12 @@ def _fulfill(db, order):
         )
     ):
         raise ApiError(409, 40901, "该订单正在退款或已退款，不能重复履约")
-    user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
+    user = db.scalar(
+        select(User)
+        .where(User.id == order.user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
     snapshot = order.product_snapshot or {}
@@ -755,6 +752,93 @@ def pay_sandbox(db, settings, user, order_no):
     )
 
 
+def _pending_online_payment(db, order):
+    rows = db.scalars(
+        select(CommercePayment)
+        .where(CommercePayment.order_id == order.id)
+        .execution_options(populate_existing=True)
+    ).all()
+    if len(rows) != 1:
+        raise ApiError(409, 40901, "原支付流水不唯一，请联系客服核对")
+    payment = rows[0]
+    if (
+        payment.status != "pending"
+        or payment.provider not in REAL_PROVIDERS
+        or payment.provider_trade_no != order.order_no
+        or payment.amount_cents != order.amount_cents
+        or payment.currency != order.currency
+    ):
+        raise ApiError(409, 40901, "原支付流水与订单不一致，请联系客服核对")
+    return payment
+
+
+def sync_payment(db, settings, user_id, order_no):
+    """只查本人原渠道的未决交易。暂停新收款不阻断历史查单。"""
+    _write(db)
+    order = _get_order(db, order_no, lock=True)
+    if order.user_id != user_id:
+        raise ApiError(404, 40401, "订单不存在")
+    if order.payment_status == "paid":
+        if order.status == "paid" and order.fulfillment_status != "done":
+            if not db.scalar(
+                select(CommercePayment.id).where(
+                    CommercePayment.order_id == order.id,
+                    CommercePayment.status == "paid",
+                    CommercePayment.verified_at.is_not(None),
+                    CommercePayment.amount_cents == order.amount_cents,
+                    CommercePayment.currency == order.currency,
+                )
+            ):
+                raise ApiError(409, 40901, "缺少已核实的支付流水，请联系客服核对")
+            _fulfill(db, order)
+        return order
+    if order.status != "pending" or order.payment_status != "processing":
+        raise ApiError(409, 40901, "没有待核实的支付，请刷新订单")
+    payment = _pending_online_payment(db, order)
+    payment_id, provider = payment.id, payment.provider
+    # 跨网络等待期间释放订单锁，让回调可以先落库。
+    db.commit()
+    db.expire(payment)
+    try:
+        event = payment_adapters.adapter_for(settings, provider).query(order_no)
+    except payment_adapters.PaymentError as exc:
+        raise ApiError(503, 50302, "暂时无法核实支付结果，请稍后刷新，切勿重复付款") from exc
+
+    _write(db)
+    order = _get_order(db, order_no, lock=True)
+    if order.user_id != user_id:
+        raise ApiError(404, 40401, "订单不存在")
+    if order.payment_status != "processing" or order.status != "pending":
+        # 并发回调或退款已经推进了状态，不用较旧的查单结果覆盖它。
+        return order
+    current = _pending_online_payment(db, order)
+    if (
+        current.id != payment_id
+        or current.provider != provider
+        or event.order_no != order_no
+        or event.amount_cents != order.amount_cents
+        or event.currency != order.currency
+    ):
+        raise ApiError(409, 40901, "渠道查单结果与原订单不一致，请联系客服核对")
+    if not event.paid:
+        return order
+    return _apply_payment_event(db, settings, provider, event)
+
+
+def _apply_payment_event(db, settings, provider, event):
+    return mark_paid(
+        db,
+        settings,
+        provider=provider,
+        order_no=event.order_no,
+        provider_trade_no=event.provider_trade_no,
+        event_id=event.event_id,
+        amount_cents=event.amount_cents,
+        currency=event.currency,
+        payload=event.payload,
+    )
+
+
 def handle_webhook(db, settings, provider, *, headers=None, raw_body="", params=None):
     """真实支付回调入口：验签、解密、金额核验后统一走 mark_paid。"""
     mode = payment_mode(db, settings)
@@ -776,17 +860,7 @@ def handle_webhook(db, settings, provider, *, headers=None, raw_body="", params=
         return {"received": True, "paid": False, "order_no": event.order_no}
     if not event.order_no:
         raise ApiError(400, 40001, "支付回调缺少订单号")
-    order = mark_paid(
-        db,
-        settings,
-        provider=provider,
-        order_no=event.order_no,
-        provider_trade_no=event.provider_trade_no,
-        event_id=event.event_id,
-        amount_cents=event.amount_cents,
-        currency=event.currency,
-        payload=event.payload,
-    )
+    order = _apply_payment_event(db, settings, provider, event)
     return {"received": True, "paid": True, "order_no": order.order_no}
 
 
