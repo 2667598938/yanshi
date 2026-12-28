@@ -1,0 +1,22 @@
+{
+  "pr": 271,
+  "head": "integration/ai-usage-consistency-dec28",
+  "head_sha": "4c7407b1d85fb1656261d9cb819e4c9c520722a7",
+  "tree": "6617fffc9cff8e4b82c7d8c80e3d0fe78321bf35",
+  "code_candidate": "55027129fb70799c99a545d00c29c648da509e6a",
+  "base": "integration/ai-dispatch-clock-dec28",
+  "base_sha": "97a209ccaad6bb9e665ced26146963647ec7b3af",
+  "draft": true,
+  "manifest_sha256": "26720ef8d0f9081be6a111242d58b5974e209f430189c3228dd4156dcc96f0c1",
+  "formal_reviews": 0,
+  "comments": 0,
+  "workflows": [
+    {
+      "name": "Codex task status",
+      "run_number": 1956,
+      "id": 52271371122,
+      "event": "pull_request",
+      "conclusion": "success"
+    }
+  ]
+}

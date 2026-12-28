@@ -181,3 +181,9 @@ Provider 内部异常可携带过滤后的 request_id、served_model、实际 ht
 普通文本和原生 SSE 共用一致性规则。若提供 total_tokens，必须是与 prompt_tokens 加 completion_tokens 相等的整数。明确给出的 cached_tokens 和 reasoning_tokens 分别是输入和输出的一部分，须为非负整数且不超过对应总量，不重复计入。总计及分项可省略，不从正文或其他分项补算。矛盾的计数按 usage_unverified 处理，不交付已确认消息或扣减用户额度。已出站成本仍待账单，免费 Token 持续预留。账单不能替代用量确认。
 
 非流式管理员探测已知超限优先保留 truncated 和原始计数。其他矛盾响应不授予新能力。Anthropic 沿用独立缓存和累计用量语义。该变化不新增用户价目、计费类别或模型别名。
+
+### AI-GW-23 Anthropic Messages 流式累计计数
+
+在 message_start 与 message_delta 都出现的 input_tokens、output_tokens、cache_read_input_tokens 和 cache_creation_input_tokens 必须是非负整数，后值不得小于前值。沿用已有协议对结束事件和必填字段的检查。合法的最终累计值覆盖首帧值，只计算一次。尾帧省略的可选计数沿用首帧值。
+
+重复字段矛盾时，免费原生流式返回 usage_unverified 并要求客户端丢弃临时内容。保留实际发送渠道和待核的 Token 预留。同键重放不再次发送。匹配供应商金额只解决该笔实付的对账，不能补全未知用量。
