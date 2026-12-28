@@ -5,6 +5,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[1]
+DEFAULT_AI_GENERATION_TIMEOUT = 180
 
 
 class Settings(BaseSettings):
@@ -136,6 +137,8 @@ class Settings(BaseSettings):
     # AI Key 加密主密钥。生产启动时必须独立配置。
     ai_key_enc_secret: str = ""
     ai_egress_proxy_url: str = ""  # Optional deployment-managed HTTP CONNECT proxy
+    ai_generation_timeout_seconds: int = Field(default=DEFAULT_AI_GENERATION_TIMEOUT, ge=1, le=600)
+    ai_history_budget_bytes: int = Field(default=65_536, ge=1024, le=1_048_576)
     # 对话计量开关。开启后，后台已上架并授权的文本模型都可以由用户选择；未上架或未授权的模型不能使用。
     ai_isolated_wallet_enabled: bool = False
     # 可选。用户目录的默认模型；未配置或该模型不可用时，依次取后台设置的默认模型、目录中的第一个模型。

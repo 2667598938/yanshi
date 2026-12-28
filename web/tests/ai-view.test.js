@@ -1867,13 +1867,14 @@ const isolatedModel = {
   name: '隔离测试模型',
   capabilities: ['text'],
 }
-function isolatedCatalog() {
+function isolatedCatalog(options = {}) {
   aiPlatform.catalog.mockResolvedValue({
     chat_available: true,
     personal_api_enabled: false,
     learning_records_opt_out: true,
     default_model_id: isolatedModel.id,
     models: [isolatedModel],
+    ...options,
   })
   aiPlatform.wallet.mockResolvedValue({
     policy_version: 'isolated-text-v1',
@@ -1882,6 +1883,26 @@ function isolatedCatalog() {
   })
   aiPlatform.quote.mockResolvedValue({ quote_id: 'wallet-quote', model_id: isolatedModel.id })
 }
+
+it('按网关公布的字符上限发送长消息，超限时原稿仍可编辑', async () => {
+  isolatedCatalog({ max_message_chars: 32000 })
+  aiPlatform.chatStream.mockImplementationOnce(async (_body, onEvent) =>
+    onEvent({ type: 'done', message_id: 41, run_id: 'long-question' }),
+  )
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  const allowed = '📖'.repeat(32000)
+  await draft.setValue(allowed + '尾')
+  await wrapper.get('.send-btn').trigger('click')
+  expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('32,000'))
+  expect(draft.element.value).toBe(allowed + '尾')
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  await draft.setValue(allowed)
+  await wrapper.get('.send-btn').trigger('click')
+  await vi.waitFor(() => expect(aiPlatform.chatStream).toHaveBeenCalledTimes(1))
+  expect(aiPlatform.quote.mock.calls[0][0].content).toBe(allowed)
+  expect(aiPlatform.chatStream.mock.calls[0][0].content).toBe(allowed)
+})
 
 it('已确认开启的钱包失去访问时，保留隔离状态并阻止下一次发送', async () => {
   isolatedCatalog()

@@ -148,7 +148,10 @@ def upstream(tmp_path, monkeypatch):
             if controls["hold"]:
                 arrived.set()
                 resume.wait(timeout=10)
-            if controls["reject"]:
+            if failure := controls.get("http_failure"):
+                status, code = failure
+                self.reply({"error": {"code": code, "message": KEY}}, status)
+            elif controls["reject"]:
                 self.reply(
                     {"error": {"message": self.headers.get("authorization")}}, 400, request_id=KEY
                 )
@@ -896,6 +899,9 @@ def test_invalid_dns_redirect_and_unknown_usage(platform, upstream):
     assert result["status"] == "failed"
     assert result["provider_request_id"] is None
     assert KEY not in json.dumps(result)
+    controls["http_failure"] = (429, "rate_limit")
+    limited = data(client.post(path, headers=admin, json={"capability": "text"}))
+    assert limited["status"] == "unknown" and limited["error"] == "upstream_rate_limited"
 
 
 @pytest.mark.parametrize(

@@ -15,6 +15,7 @@ from urllib.parse import urlencode, urlsplit
 
 from PIL import Image
 
+from ..config import DEFAULT_AI_GENERATION_TIMEOUT
 from ..errors import ApiError
 
 _LOGGER = logging.getLogger("yanshi.ai")
@@ -136,7 +137,9 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
         for family, address in addresses:
             sock = None
             try:
-                remaining = max(0.001, deadline - time.monotonic())
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError
                 if self.proxy:
                     sock = self._proxy_socket(address[0], remaining, deadline)
                 else:
@@ -150,7 +153,7 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
                 if sock is not None:
                     sock.close()
                 if time.monotonic() >= deadline:
-                    break
+                    raise TimeoutError from None
         raise ProviderError("connect_failed")
 
 
@@ -189,6 +192,45 @@ def _deadline_response(sock, *, deadline, **kwargs):
     return http.client.HTTPResponse(_ResponseSocket(sock, deadline), **kwargs)
 
 
+def _http_error(response):
+    status = response.status
+    if status in (401, 403):
+        return "upstream_access_denied"
+    if status == 404:
+        return "upstream_not_found"
+    if status == 429:
+        return "upstream_rate_limited"
+    if status in (408, 504):
+        return "upstream_timeout"
+    if status >= 500:
+        return "upstream_unavailable"
+    if status == 413:
+        return "upstream_input_limit"
+    if status in (400, 422):
+        # Some compatible APIs only describe context overflow in the message.
+        # Inspect a bounded body and return only our own fixed error codes.
+        try:
+            body = json.loads(response.read(8192))
+        except (ValueError, RecursionError):
+            return "upstream_http_error"
+        error = body.get("error") if isinstance(body, dict) else None
+        if isinstance(error, dict):
+            markers = ("context_length_exceeded", "context_window_exceeded", "prompt_too_long")
+            message = error.get("message")
+            if error.get("code") in markers or error.get("type") in markers:
+                return "upstream_input_limit"
+            if isinstance(message, str) and any(
+                marker in message.lower()
+                for marker in (
+                    "maximum context length",
+                    "prompt is too long",
+                    "exceeds the context window",
+                )
+            ):
+                return "upstream_input_limit"
+    return "upstream_http_error"
+
+
 def request_json(
     base_url,
     method,
@@ -204,7 +246,7 @@ def request_json(
     deadline = time.monotonic() + timeout
     client = PinnedHTTPSConnection(
         url.hostname,
-        timeout=timeout,
+        timeout=min(_TIMEOUT, timeout),
         context=ssl.create_default_context(),
         proxy=_proxy_address(proxy_url),
     )
@@ -217,7 +259,7 @@ def request_json(
             if request_id and on_request_id is not None:
                 on_request_id(request_id)
             if response.status != 200:
-                raise ProviderError("upstream_http_error")
+                raise ProviderError(_http_error(response))
             buffer = bytearray()
             while not response.isclosed() and len(buffer) <= _MAX_RESPONSE:
                 chunk = response.read1(min(65536, _MAX_RESPONSE + 1 - len(buffer)))
@@ -274,10 +316,19 @@ def _model_matches(requested, returned):
 
 
 class Provider:
-    def __init__(self, protocol, base_url, key, *, proxy_url=""):
+    def __init__(
+        self,
+        protocol,
+        base_url,
+        key,
+        *,
+        generation_timeout=DEFAULT_AI_GENERATION_TIMEOUT,
+        proxy_url="",
+    ):
         self.base_url = base_url
         self.key = key
         self.proxy_url = proxy_url
+        self.generation_timeout = generation_timeout
         self.anthropic = protocol == "anthropic"
         self.headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if self.anthropic:
@@ -340,7 +391,13 @@ class Provider:
         payload = self._probe_payload(model_id, capability)
         endpoint = "/messages" if self.anthropic else "/chat/completions"
         response, request_id = request_json(
-            self.base_url, "POST", endpoint, self.headers, payload, proxy_url=self.proxy_url
+            self.base_url,
+            "POST",
+            endpoint,
+            self.headers,
+            payload,
+            timeout=min(60, self.generation_timeout),
+            proxy_url=self.proxy_url,
         )
         request_id = self._safe_request_id(request_id)
         served_model = self._served_model(model_id, response)
@@ -405,6 +462,7 @@ class Provider:
             endpoint,
             self.headers,
             payload,
+            timeout=self.generation_timeout,
             proxy_url=self.proxy_url,
             on_request_id=save_reference if on_request_id is not None else None,
         )
@@ -421,6 +479,8 @@ class Provider:
                 if finish_reason not in {"stop", "length"}:
                     raise ProviderError("upstream_incomplete")
                 content = choice["message"]["content"]
+            if finish_reason in {"length", "max_tokens"} and content in ("", None):
+                raise ProviderError("upstream_output_limit")
             if not isinstance(content, str) or not content.strip() or self.key in content:
                 raise ProviderError("upstream_protocol_error")
             inputs, outputs, _ = self._usage(raw)
