@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "ROOM-03",
-    "scope": "按 SOC-D05 拆分房间状态、任务、历史和排行授权",
+    "task_id": "ROOM-04",
+    "scope": "同账号多端切换后统一房间位置、成员状态与在线人数的可见范围",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/room-sharing-scopes-dec29",
+    "target_branch": "integration/room-position-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "68bfa2f9e8b1f02c9179b01c3500b035f55c8ee0",
-    "current_action": "已处理设备切换、短暂隐私、移出重入、过期旧表单和后台迟到响应。SQLite 89 项、PostgreSQL 17.12 接口 15 项与 106 条成员迁移往返、双账号 Chromium、前端 Node 5 项和 Vitest 955 项、构建通过。",
-    "next_action": "保持真实扣费关闭。#309 需要按准确候选独立审计，真机长时弱网另验。继续按批准清单复现下一项，不代签或合并。"
+    "code_base_ref": "762277b33d5249b07ba6793960dcaae1aaacce92",
+    "current_action": "成员卡、房间列表和管理员概览按当前共同房间核对。四项问题已复现并修复，SQLite 98 项、隔离 PostgreSQL 17.12 上 13 项通过。",
+    "next_action": "核验显式位置切换和旧请求乱序。#310 及父级仍待独立审计和集成，保持真实扣费关闭。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6560,6 +6560,39 @@
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
       "pr": 309
+    },
+    {
+      "scope": "同账号多端切换后统一房间位置、成员状态与在线人数的可见范围",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/room-position-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "762277b33d5249b07ba6793960dcaae1aaacce92",
+      "id": "ROOM-04",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "ROOM-03"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "base_branch": "integration/room-sharing-scopes-dec29",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "正式交付依赖父级验收和独立审计。当前仅对已批准的单位置与隐私边界开展整改和草稿验证。",
+      "write_paths": [
+        "server/app/routers/admin.py",
+        "server/app/services/presence.py",
+        "server/app/services/room.py",
+        "server/app/tests/test_admin_overview_scope.py",
+        "server/app/tests/test_room_device_presence_projection.py",
+        "docs/specification-baseline/evidence/20261229-room-position/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "code_candidate_sha": "761949a0b19f6b9d714967e016c4a8adb4abeff4",
+      "pr": 310,
+      "draft_status": "draft_verified"
     }
   ],
   "required_workflows_by_pr": {
