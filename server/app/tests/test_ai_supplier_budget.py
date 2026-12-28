@@ -395,3 +395,49 @@ def test_legacy_model_snapshot_is_unknown_not_backfilled(wallet, upstream):
         record.policy = {k: v for k, v in record.policy.items() if k != "provider_model_id"}
     old = report(wallet, run)
     assert old["requested_model"] is None and old["model_matches"] is None
+
+
+def test_oversized_response_cannot_look_like_exact_model_in_reconciliation(wallet, upstream):
+    budgets(wallet)
+    requested = "a" * 200
+    with wallet[6].begin() as db:
+        db.get(AIPlatformModel, wallet[5]).provider_model_id = requested
+    upstream[2].update(reply_model=requested + "-other")
+    receipt = events(send(wallet, "long-identity"))[-1]["receipt"]
+    assert receipt["reason"] == "provider_model_mismatch" and receipt["debited_units"] == 0
+    view = report(wallet, receipt["run_id"])
+    assert view["model_matches"] is False and view["served_model"] is None
+    assert (
+        wallet[0]
+        .get(f"{ADMIN}/wallet/reconciliation/runs/{receipt['run_id']}", headers=wallet[2])
+        .status_code
+        == 403
+    )
+
+
+def test_nonempty_answer_without_output_usage_cannot_settle(wallet, upstream):
+    channel = budgets(wallet)
+    upstream[2].update(completion_tokens=0, request_id="zero-usage")
+    before = balance(wallet)
+    result = events(send(wallet, "zero-usage"))[-1]["receipt"]
+    assert result["reason"] == "usage_unverified" and result["debited_units"] == 0
+    run = result["run_id"]
+    view = report(wallet, run)
+    assert view["provider_usage_quality"] == "unknown" and view["supplier_cost_minor"] is None
+    assert usage(wallet)["held_minor"] == 4
+    assert (
+        data(statement(wallet, channel, "zero-usage", amount=0))["status"] == "matched_no_estimate"
+    )
+    assert usage(wallet)["held_minor"] == 0 and balance(wallet) == before
+
+
+def test_free_empty_usage_keeps_token_hold_after_dispatch(wallet, upstream):
+    from app.models.ai import AIFreeReservation
+
+    enable_free_ai(wallet, token_limit=2000, budget_minor=20)
+    upstream[2].update(completion_tokens=0)
+    receipt = events(send(wallet, "free-zero"))[-1]["receipt"]
+    assert receipt["reason"] == "usage_unverified" and receipt["debited_units"] == 0
+    with wallet[6]() as db:
+        reservation = db.get(AIFreeReservation, receipt["run_id"])
+        assert reservation.actual_tokens is None and reservation.state == "awaiting_statement"

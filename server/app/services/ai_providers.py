@@ -361,7 +361,7 @@ _TOOL_SCHEMA = {
     "required": ["result"],
     "additionalProperties": False,
 }
-_SNAPSHOT_SUFFIX = re.compile(r"[-:.@]?\d{2,8}(?:[-_.]\d{1,6})*")
+_SNAPSHOT_SUFFIX = re.compile(r"[-:.@][0-9]{2,8}(?:[-_.][0-9]{1,6})*")
 
 
 def _model_matches(requested, returned):
@@ -656,13 +656,19 @@ class Provider:
         served = response.get("model")
         if not isinstance(served, str) or not served.strip() or self.key in served:
             return None
+        served = served.strip()
+        # Never persist a truncated prefix: it could look like the exact requested ID.
+        if not re.fullmatch(r"[^\x00-\x20\x7f]{1,200}", served):
+            raise ProviderError(
+                "upstream_model_mismatch" if self.require_model_match else "upstream_protocol_error"
+            )
         if not _model_matches(requested, served):
             if self.require_model_match:
                 error = ProviderError("upstream_model_mismatch")
-                error.served_model = served.strip()[:200]
+                error.served_model = served
                 raise error
             _LOGGER.warning("上游返回的模型标识与请求不一致")
-        return served.strip()[:200]
+        return served
 
     def _apply_text_profile(self, payload, *, reasoning=False):
         # Administrator-selected protocol compatibility, independent of vendor,

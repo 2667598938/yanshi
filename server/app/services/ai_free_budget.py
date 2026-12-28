@@ -210,8 +210,8 @@ def finish(db, run):
         if (
             type(inputs) is int
             and type(outputs) is int
-            and 0 <= inputs <= run.policy["input_max"]
-            and 0 <= outputs <= run.policy["max_output"]
+            and 0 < inputs <= run.policy["input_max"]
+            and 0 < outputs <= run.policy["max_output"]
         ):
             entry.actual_tokens = inputs + outputs
         entry.state = "awaiting_statement"

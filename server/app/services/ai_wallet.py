@@ -264,7 +264,9 @@ def reconcile_run(db, run_id):
     return {
         **receipt(run),
         "requested_model": requested,
-        "model_matches": ai_usage.model_match_evidence(requested, run.served_model),
+        "model_matches": False
+        if run.reason == "provider_model_mismatch"
+        else ai_usage.model_match_evidence(requested, run.served_model),
         "supplier_statement_status": statement.status if statement else None,
         "estimated_supplier_cost_minor": estimate,
         "estimated_supplier_currency": rates["currency"] if estimate is not None else None,
@@ -719,8 +721,8 @@ def finish(db, user_id, run_id, *, reason=None, result=None, unsent=False, misma
             or not content
             or type(inputs) is not int
             or type(outputs) is not int
-            or not 0 <= inputs <= run.policy["input_max"]
-            or not 0 <= outputs <= run.policy["max_output"]
+            or not 0 < inputs <= run.policy["input_max"]
+            or not 0 < outputs <= run.policy["max_output"]
         ):
             reason = "usage_unverified"
         else:
