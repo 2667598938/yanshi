@@ -51,7 +51,7 @@ ROOM_SFU_TOKEN_TTL=3600
 
 ## 5. 边界
 
-- 未做服务端录制、屏幕共享 UI、主持人强制静音、按人音量、设备选择器；LiveKit 令牌已允许 `screen_share`，但前端未暴露入口。
+- 已接入屏幕共享、按人音量和设备选择器，尚无服务端录制和主持人强制静音。
 - 未做 LiveKit webhook、房间占用计费、自动扩缩容和多区域容灾。
 - SFU 容量 25 是业务上限，真实 25 人同时推流还取决于 ECS 带宽、LiveKit 资源与 NAT/TURN 配置，必须实机验收。
 - 不宣称端到端加密；LiveKit 的传输加密和 TURN 配置按部署环境单独验收。
@@ -60,4 +60,41 @@ ROOM_SFU_TOKEN_TTL=3600
 
 - 后端 `app/tests/test_13456_features.py`：SFU 房容量、令牌 claims、缺少 key 时拒绝、非成员拒绝；
 - 前端构建包含 `livekit-client`，`RoomSfuMedia` 组件随房间条件挂载；
-- 真实 LiveKit、两台设备双向音视频、断线重连和 25 人压力测试 **尚未执行**。
+- 本机 LiveKit 25 客户端合成媒体与双 Chromium 页面已测。跨设备、真实网络重连及长稳未验收。
+
+## 7. 本地可复验的媒体测试
+
+使用官方 livekit/livekit-server v1.14.1，测试镜像摘要 sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c。仅在独立本机使用下列临时配置。服务端脚本从本机专用文件读取临时值，用内存 SQLite 建立合成 VIP 成员，并通过研时 issue_token 签发。不要提供生产配置。测试额外使用隔离的 livekit 1.4.0 Python SDK、Playwright 和 Chromium，均不进入应用运行依赖。
+
+```bash
+# 已安装 server 的测试依赖，web 已 npm ci，已准备独立 livekit-server 二进制
+umask 077
+export LOCAL_SFU_CONFIG="$(mktemp)"
+cat >"$LOCAL_SFU_CONFIG" <<EOF
+port: 17880
+bind_addresses: ["127.0.0.1"]
+rtc:
+  tcp_port: 17881
+  udp_port: 17882
+  node_ip: 127.0.0.1
+  use_external_ip: false
+  enable_loopback_candidate: true
+  interfaces:
+    includes: ["lo"]
+keys:
+  localtest: $(python -c 'import secrets; print(secrets.token_hex(32))')
+EOF
+livekit-server --config "$LOCAL_SFU_CONFIG" &
+lkpid=$!
+(cd web && exec node scripts/sfu-loopback.mjs) &
+webpid=$!
+trap 'kill "$webpid" "$lkpid"; rm -f "$LOCAL_SFU_CONFIG"' EXIT
+cd server
+export PYTHONPATH=. NO_PROXY=127.0.0.1
+# 仅针对上述回环地址。确保本机 WebSocket 直连回环接口。
+python scripts/check_sfu_browser.py
+python scripts/check_sfu_loopback.py
+LOCAL_SFU_FANOUT=all python scripts/check_sfu_loopback.py
+```
+
+浏览器路径在两个 Chromium 页面挂载实际 Vue 组件，注入本机临时令牌，使用虚拟采集设备。SDK 检查默认每人订阅下一位，all 模式每人订阅其余 24 人。校验至少一帧到达，视频为 160×90 合成色块，音频为 48 kHz 静音帧。这个检查不测清晰度、口型同步、长时间稳定性、移动端功耗或真实网络穿透。摄像头与共享屏幕分轨，屏幕不带系统音频。关闭、切房、卸载均解除媒体关联。
