@@ -76,6 +76,7 @@
           :value="page.text"
           @select="select"
         />
+        <PdfSelectionLayout v-if="page.pdf && range" :pdf="page.pdf" :range="range" />
         <p class="hint">
           选择原文后可添加书签或批注。换版会保留原标注。复制时请核对新版位置。存在多处相同引文时，须重新选中目标文字。
         </p>
@@ -171,8 +172,8 @@
           <summary>从 PDF 导入文字与页码</summary>
           <p class="hint">
             请仅选择有权使用的
-            PDF。仅保存文字层、物理页码和文件摘要。原文件不会保留，纯扫描件暂不支持。最多 8 MiB、80
-            页、50000 字。
+            PDF。仅保存文字层、物理页码、可核对的文字行位置和文件摘要。原文件不会保留，纯扫描件暂不支持。最多
+            8 MiB、80 页、50000 字。版面示意最多记录 3000 行，无法核对行位置的页面保留页码。
           </p>
           <input
             ref="picker"
@@ -203,6 +204,7 @@
 
 <script setup>
 import { ref, nextTick, onBeforeUnmount, watch } from 'vue'
+import PdfSelectionLayout from './PdfSelectionLayout.vue'
 import { activeAccountId, localAccountScope } from '../../../platform/db'
 import { useAuthStore } from '../../account/stores/auth'
 import { http } from '../../../platform/http/client'

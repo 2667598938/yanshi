@@ -199,3 +199,70 @@ it('读取本地原件期间换号，丢弃迟到的字节并关闭私人文本'
     w.unmount()
   }
 })
+
+it('PDF 版面按码点高亮跨页选区所在行，跳过空页，换版和换号不复用坐标', async () => {
+  const auth = reactive({ user: { id: 302 } })
+  useAuthStore.mockReturnValueOnce(auth)
+  const pages = [
+    { page: 1, start: 0, end: 5 },
+    { page: 2, start: 6, end: 6 },
+    { page: 3, start: 7, end: 9 },
+  ]
+  const item = {
+    key: 'p',
+    version: 2,
+    latest: 2,
+    title: '选区',
+    text: '📖甲\n乙丙\n\n乙丙',
+    pdf: {
+      pages,
+      layouts: {
+        1: {
+          aspect: 2,
+          lines: [
+            { start: 0, end: 2, box: [100, 100, 300, 200] },
+            { start: 3, end: 5, box: [300, 400, 900, 600] },
+          ],
+        },
+        3: { aspect: 0.5, lines: [{ start: 7, end: 9, box: [7000, 200, 8000, 900] }] },
+      },
+    },
+    marks: [{ id: 'm', kind: 'bookmark', start: 3, end: 8, quote: '乙丙\n\n乙', pages: [1, 3] }],
+  }
+  const legacy = { ...item, version: 1, pdf: { pages } }
+  http.get.mockResolvedValueOnce([item]).mockResolvedValueOnce(item).mockResolvedValueOnce(legacy)
+  const w = mount(PersonalText)
+  await w.get('button').trigger('click')
+  await flushPromises()
+  await w.get('[aria-label="我的文本"]').setValue('p')
+  await flushPromises()
+  await w.get('li button').trigger('click')
+  const layout = w.get('[aria-label="PDF 选区版面"]')
+  expect(layout.findAll('svg')).toHaveLength(2)
+  expect(layout.findAll('rect.selected')).toHaveLength(2)
+  expect(layout.get('rect.selected').attributes()).toMatchObject({
+    x: '300',
+    y: '400',
+    width: '600',
+    height: '200',
+  })
+  expect(layout.text()).toContain('第 1 页')
+  expect(layout.text()).toContain('第 3 页')
+  expect(layout.text()).not.toContain('第 2 页')
+  await w.get('[aria-label="跳转 PDF 原页"]').setValue('2')
+  expect(w.find('[aria-label="PDF 选区版面"]').exists()).toBe(false)
+  await w.get('[aria-label="跳转 PDF 原页"]').setValue('3')
+  expect(w.findAll('rect.selected')).toHaveLength(1)
+  await w
+    .findAll('button')
+    .find((b) => b.text() === '上一版')
+    .trigger('click')
+  await flushPromises()
+  await w.get('li button').trigger('click')
+  expect(w.find('[aria-label="PDF 选区版面"]').exists()).toBe(false)
+  expect(w.get('[aria-label="资料原文"]').element.selectionStart).toBe(4)
+  auth.user = { id: 303 }
+  await flushPromises()
+  expect(w.text()).toBe('我的私人文本')
+  w.unmount()
+})

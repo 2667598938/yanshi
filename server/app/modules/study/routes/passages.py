@@ -217,6 +217,11 @@ def read(
     row = get(db, user.id, key, version)
     source = db.get(PassagePDF, (user.id, key, version))
     pdf = {"sha256": source.source_hash, "pages": json.loads(source.pages)} if source else None
+    if pdf:
+        # 保持原接口的 pages 结构。旧版没有行框时仍可按页回跳。
+        layouts = {str(p["page"]): p.pop("layout") for p in pdf["pages"] if "layout" in p}
+        if layouts:
+            pdf["layouts"] = layouts
     marks = db.scalars(
         select(PassageMark).where(
             PassageMark.user_id == user.id, PassageMark.key == key, PassageMark.version == version
