@@ -685,7 +685,7 @@ def test_long_answer_exact_cutoff_after_relogin(postgres_client, monkeypatch):
     cases.test_long_answer_exact_cutoff_after_relogin(postgres_client, monkeypatch)
 
 
-@pytest.mark.parametrize("field", ["legal_version", "intent_hash", "expires_at"])
+@pytest.mark.parametrize("field", ["legal_version", "intent_hash", "expires_at", "extended"])
 def test_incomplete_confirmation_cannot_authorize_recovery(postgres_client, monkeypatch, field):
     from app.tests import test_email_binding as cases
 
@@ -834,3 +834,25 @@ def test_expired_transient_leases_cannot_discard_success(postgres_client, monkey
     test_refund_authority.test_expired_transient_leases_cannot_discard_success(
         postgres_client, monkeypatch
     )
+
+
+@pytest.mark.parametrize("conflict,code", [("timeout", 503), ("mismatch", 502)])
+def test_failed_refund_query_cannot_reopen_submission(postgres_client, monkeypatch, conflict, code):
+    from app.tests import test_refund_recovery as cases
+
+    cases.test_failed_refund_query_cannot_reopen_submission(
+        postgres_client, monkeypatch, conflict, code
+    )
+
+
+def test_interrupted_submission_allows_success_query_only(postgres_client, monkeypatch):
+    from app.tests import test_refund_recovery as cases
+
+    cases.test_interrupted_submission_allows_success_query_only(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize("fault", ["missing", "changed_trade", "changed_receipt"])
+def test_partial_history_requires_consistent_original_evidence(postgres_client, fault):
+    from app.tests import test_refund_recovery as cases
+
+    cases.test_partial_history_requires_consistent_original_evidence(postgres_client, fault)

@@ -281,7 +281,17 @@ def test_mail_claim_rechecks_recipient(postgres_client, monkeypatch):
     jobs.test_mail_claim_rechecks_recipient_and_active_account(postgres_client, monkeypatch)
 
 
-@pytest.mark.parametrize("fault", ["new_account", "wrong_terms", "missing_audit", "prior_proof"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "new_account",
+        "reused_id",
+        "provisioned_again",
+        "wrong_terms",
+        "missing_audit",
+        "prior_proof",
+    ],
+)
 def test_registration_evidence(postgres_client, monkeypatch, fault):
     from app.tests import test_email_binding
 
@@ -298,7 +308,9 @@ def test_revoked_eligibility(postgres_client, monkeypatch):
     )
 
 
-@pytest.mark.parametrize("fault", ["actor", "early_expire", "refund", "wrong_owner"])
+@pytest.mark.parametrize(
+    "fault", ["actor", "future_actor", "early_expire", "refund", "wrong_owner"]
+)
 def test_historical_grant_sources(postgres_client, fault):
     from app.tests import test_wallet_source
 
@@ -339,3 +351,9 @@ def test_pdf_selection_layout(postgres_client):
     from app.tests import test_passage_pdf
 
     test_passage_pdf.test_pdf_layout_is_versioned_and_uses_rotated_physical_pages(postgres_client)
+
+
+def test_competing_choice_keys_and_late_receipt(postgres_client):
+    from app.tests import test_exam_scores
+
+    test_exam_scores.test_competing_choice_keys_and_late_receipt(postgres_client)
