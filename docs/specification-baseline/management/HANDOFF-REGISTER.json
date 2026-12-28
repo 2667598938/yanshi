@@ -450,6 +450,16 @@
     "prior_handoffs": "handoffs 中保留原接收时间的状态和授权，当前授权及验收进展以本检查点为准。",
     "references": [
       {
+        "date": "2026-12-10",
+        "task_id": "ai-history-scenes",
+        "branch": "fix/ai-history-branches",
+        "code_base_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+        "spec": "AI-D07 / R0-10",
+        "scope": "会话分支、标题搜索、文本场景指令和模型可用状态",
+        "verification": "test_ai_history_branches.py、test_ai_isolated_wallet.py、ai-view.test.js；合并前复核候选 SHA 的 CI 和独立审查。"
+      },
+      {
         "date": "2026-12-09",
         "task_id": "aliyun-unbound-integration",
         "role": "codex-current",

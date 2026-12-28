@@ -21,10 +21,10 @@ from ..models.ai import (
     AIWalletRun,
 )
 from ..time import utcnow
-from . import ai_free_budget, ai_model_governance, ai_platform_connections
-from .ai_stream import assistant_message_state
+from . import ai_free_budget, ai_history, ai_model_governance, ai_platform_connections
+from .ai import SCENES
 
-# This version uses synthetic credits only. It is unreachable in production.
+# Default credit policy when a model has no published price.
 POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
 QUOTE_LIFETIME = timedelta(minutes=2)
 TERMINAL_REASONS = {
@@ -289,7 +289,7 @@ def _validate_text(body):
     if not body.content or not body.content.strip():
         raise ApiError(400, 40022, "请输入消息")
     if body.image_keys or body.use_tools or body.use_search or body.use_learning_records:
-        raise ApiError(400, 40022, "隔离验收仅支持普通文本")
+        raise ApiError(400, 40022, "当前模型通道仅支持文本对话")
 
 
 def _request_hash(body):
@@ -310,7 +310,7 @@ def _eligible_model(db, user_id, model_id):
     return db.get(AIPlatformModel, model_id)
 
 
-def _prepare_context(db, user_id, body, at):
+def _prepare_context(db, user_id, body, at, *, coverage=None):
     convo, history = None, []
     if body.conversation_id is not None:
         convo = db.get(AIConversation, body.conversation_id)
@@ -320,33 +320,29 @@ def _prepare_context(db, user_id, body, at):
             raise ApiError(409, 40901, "该对话仍在生成回答")
         history = list(
             db.scalars(
-                select(AIMessage)
-                .where(
-                    AIMessage.conversation_id == convo.id,
-                )
+                ai_history.conversation_messages(convo.id)
                 .order_by(AIMessage.id.desc())
-                .limit(8)
+                .limit(ai_history.HISTORY_SCAN_ROWS + 1)
             )
         )
     messages = [{"role": "user", "content": body.content}]
     size = len(body.content.encode()) + 128
-    # Reserve the current question first. Add complete, consecutive turns newest first.
-    # An orphaned assistant reply is invalid input for some providers.
-    for index in range(0, len(history) - 1, 2):
-        answer, question = history[index : index + 2]
-        if (
-            answer.role != "assistant"
-            or question.role != "user"
-            or not all(row.content and row.image_keys in ("[]", None) for row in (question, answer))
-            or assistant_message_state(json.loads(answer.tool_trace or "{}")) != "succeeded"
-        ):
-            break
-        turn_size = len(question.content.encode()) + len(answer.content.encode()) + 128
-        if size + turn_size > db.info["settings"].ai_history_budget_bytes:
-            break
-        messages[:0] = [{"role": row.role, "content": row.content} for row in (question, answer)]
-        size += turn_size
-    return convo, messages, size
+    instruction = SCENES[body.scene] if body.scene != "general" else None
+    if instruction:
+        size += len(instruction.encode()) + 64
+    # The full current message and scene instruction are never silently shortened.
+    # The configurable history budget governs only which prior pairs fit.
+    pairs, history_size, observed = ai_history.project_complete_turns(
+        history[: ai_history.HISTORY_SCAN_ROWS],
+        byte_budget=max(0, db.info["settings"].ai_history_budget_bytes - size),
+        more_rows=len(history) > ai_history.HISTORY_SCAN_ROWS,
+    )
+    messages[:0] = [{"role": item.role, "content": item.content} for pair in pairs for item in pair]
+    if instruction:
+        messages.insert(0, {"role": "system", "content": instruction})
+    if coverage is not None:
+        coverage.update(observed)
+    return convo, messages, size + history_size
 
 
 def _policy_for_model(model, input_max, free=False):
@@ -385,7 +381,8 @@ def create_quote(db, user_id, body):
     lock_wallet(db, user_id)
     at = utcnow()
     model = _eligible_model(db, user_id, str(body.model_id))
-    _, messages, size = _prepare_context(db, user_id, body, at)
+    coverage = {}
+    _, messages, size = _prepare_context(db, user_id, body, at, coverage=coverage)
     policy = _policy_for_model(model, size, db.info["settings"].ai_isolated_free_enabled)
     quote = AIWalletQuote(
         id=str(uuid4()),
@@ -404,6 +401,7 @@ def create_quote(db, user_id, body):
         "quote_id": quote.id,
         "model_id": model.id,
         "expires_at": quote.expires_at.isoformat() + "Z",
+        "history_coverage": coverage,
         "maximum_units": quote.units,
         "available_units": available,
         "policy_version": policy["version"],
@@ -476,6 +474,7 @@ def begin_run(db, user, body, request_key, quote_id=None):
         run.allocation = _reserve(db, user.id, run.id, run.quoted_max, at)
     if quote:
         quote.run_id = run.id
+    convo.scene = body.scene
     convo.request_token = run.id
     convo.busy_until = run.expires_at
     convo.updated_at = at

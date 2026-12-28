@@ -52,6 +52,29 @@ class AIMessage(Base):
     created_at = Column(DateTime, default=now, nullable=False)
 
 
+class AIConversationBranch(Base):
+    __tablename__ = "ai_conversation_branches"
+    __table_args__ = (UniqueConstraint("parent_id", "request_id"),)
+
+    conversation_id = Column(
+        ForeignKey("ai_conversations.id", ondelete="CASCADE"), primary_key=True
+    )
+    parent_id = Column(ForeignKey("ai_conversations.id", ondelete="SET NULL"))
+    message_id = Column(ForeignKey("ai_messages.id", ondelete="SET NULL"))
+    request_id = Column(String(36), nullable=False)
+
+
+class AIInheritedMessage(Base):
+    __tablename__ = "ai_inherited_messages"
+
+    conversation_id = Column(
+        ForeignKey("ai_conversations.id", ondelete="CASCADE"), primary_key=True
+    )
+    message_id = Column(
+        ForeignKey("ai_messages.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
 class UserAIKey(Base):
     """VIP 用户自填的 AI Key：仅存 AES-GCM 密文，不落明文。"""
 
