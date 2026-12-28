@@ -80,7 +80,7 @@ def _task_records(db, user_id):
         select(LearningRecord).where(
             LearningRecord.user_id == user_id,
             LearningRecord.deleted == 0,
-            func.json_extract(LearningRecord.body, "$.type") == "task",
+            LearningRecord.kind_expression(db) == "task",
         )
     ).all()
     return [(r, json.loads(r.body)) for r in rows]
@@ -1220,7 +1220,7 @@ def get_overview(user=Depends(get_current_user), db=Depends(get_db)):
         .where(
             LearningRecord.user_id == user.id,
             LearningRecord.deleted == 0,
-            func.json_extract(LearningRecord.body, "$.type") == "mistake",
+            LearningRecord.kind_expression(db) == "mistake",
         )
     )
     streak, _ = _streak_days(db, user.id, today)

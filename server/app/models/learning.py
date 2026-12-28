@@ -4,7 +4,7 @@
 - learning_operations：已提交命令的指纹与结果，用于 operationId 幂等重放。
 """
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, Text, cast, type_coerce
 
 from ..database import Base
 from ..time import utcnow
@@ -23,6 +23,14 @@ class LearningRecord(Base):
     revision = Column(Integer, nullable=False, default=1, server_default="1")
     deleted = Column(Integer, nullable=False, default=0, server_default="0")  # 0 正常 1 已删
     updated_at = Column(DateTime, default=now, nullable=False, index=True)
+
+    @classmethod
+    def kind_expression(cls, db):
+        """The synced record is stored as text on both supported databases."""
+        # PostgreSQL needs a SQL cast for ->>. SQLite reads JSON text directly:
+        # casting it to JSON there would apply numeric affinity.
+        convert = cast if db.get_bind().dialect.name == "postgresql" else type_coerce
+        return convert(cls.body, JSON)["type"].as_string()
 
 
 class LearningOperation(Base):

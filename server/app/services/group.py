@@ -137,10 +137,10 @@ def shared_records(db, viewer, owner_id, after="", kind=None):
         LearningRecord.user_id == owner_id,
         LearningRecord.deleted == 0,
         LearningRecord.id > after,
-        func.json_extract(LearningRecord.body, "$.type").in_(FIELDS),
+        LearningRecord.kind_expression(db).in_(FIELDS),
     )
     if kind:
-        query = query.where(func.json_extract(LearningRecord.body, "$.type") == kind)
+        query = query.where(LearningRecord.kind_expression(db) == kind)
     cursor = (
         db.scalar(select(func.max(LearningChange.id)).where(LearningChange.user_id == owner_id))
         or 0
