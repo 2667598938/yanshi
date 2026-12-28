@@ -5,12 +5,13 @@
 import { reactive } from 'vue'
 import Dexie from 'dexie'
 import { calibrateClock } from '../utils/clock'
-import { db, uid } from '../db'
+import { db, localAccountScope, uid } from '../db'
 import { syncApi } from '../api'
 import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
 import { useAuthStore } from '../stores/auth'
 import { toPlain as plain } from '../utils/plain'
+import { isProvenMissedLegacyMigration } from '../utils/mistakeMigration'
 
 const TYPE_BY_TABLE = {
   timeNodes: 'timeNode',
@@ -64,10 +65,11 @@ function stripLocal(row, type) {
 }
 
 async function upsertOutbox(recordId, type, expectedRevision, record) {
+  const { outbox, syncMeta } = Dexie.currentTransaction?.db ?? db
   const clean = record ? plain(record) : null
   const held = syncState.pendingConflicts.find((item) => item.id === recordId)
   if (held) {
-    await db.syncMeta.put({
+    await syncMeta.put({
       key: `conflict:${recordId}`,
       value: { ...plain(held), localRecord: clean },
     })
@@ -78,12 +80,12 @@ async function upsertOutbox(recordId, type, expectedRevision, record) {
     else update()
     return
   }
-  const existing = await db.outbox.where('recordId').equals(recordId).first()
+  const existing = await outbox.where('recordId').equals(recordId).first()
   const version = uid('change-')
   if (existing) {
-    await db.outbox.update(existing.id, { record: clean, expectedRevision, version })
+    await outbox.update(existing.id, { record: clean, expectedRevision, version })
   } else {
-    await db.outbox.add({
+    await outbox.add({
       recordId,
       type,
       expectedRevision,
@@ -349,9 +351,55 @@ async function pushOutbox() {
   }
 }
 
+const LEGACY_MISTAKE_RECOVERY = 'legacy:mistake-recovery:v1'
+
+async function repairMissedMistake(scope, { id, record, revision }) {
+  if (record?.type !== 'mistake' || typeof record.nextReviewAt !== 'string' || !revision)
+    return false
+  const { mistakes, outbox, syncMeta } = scope.db
+  return scope.db.transaction('rw', mistakes, outbox, syncMeta, async () => {
+    scope.assertCurrent()
+    if (heldIds.has(id) || (await syncMeta.get(`conflict:${id}`))) return false
+    if (await outbox.where('recordId').equals(id).first()) return false
+    const batch = await syncMeta.get('pendingLearningCommand')
+    if (batch?.value?.items.some((item) => item.recordId === id)) return false
+    const local = await mistakes.get(id)
+    if (!local || local._rev !== revision) return false
+    const clean = stripLocal(local, 'mistake')
+    if (!isProvenMissedLegacyMigration(clean, record)) return false
+    scope.assertCurrent()
+    await upsertOutbox(id, 'mistake', revision, clean)
+    scope.assertCurrent()
+    return true
+  })
+}
+
+// An already-bootstrapped device may have a cursor past the old revision.
+// Inspect one full snapshot without changing the actual incremental cursor.
+async function reconcileLegacyMistakes() {
+  const scope = localAccountScope()
+  const { mistakes, syncMeta } = scope.db
+  if (await syncMeta.get(LEGACY_MISTAKE_RECOVERY)) return
+  const candidates = await mistakes
+    .filter(
+      (row) => row._rev > 0 && (row.nextReviewAt == null || typeof row.nextReviewAt === 'number'),
+    )
+    .count()
+  if (candidates) {
+    const data = await syncApi.records()
+    scope.assertCurrent()
+    if (!Array.isArray(data.records) || data.hasMore) return
+    for (const entry of data.records) await repairMissedMistake(scope, entry)
+  }
+  scope.assertCurrent()
+  await syncMeta.put({ key: LEGACY_MISTAKE_RECOVERY, value: 1 })
+}
+
 async function pullAll() {
+  const scope = localAccountScope()
   const cursor = (await db.syncMeta.get('pullCursor'))?.value
   const data = await syncApi.records(cursor === undefined ? undefined : { since: cursor })
+  scope.assertCurrent()
   const records = data.records || []
   let changed = false
   for (const { id, record, revision } of records) {
@@ -367,6 +415,8 @@ async function pullAll() {
       rest._rev = revision
       await db[table].put(rest)
       changed = true
+    } else if (table === 'mistakes' && local._rev === revision) {
+      if (await repairMissedMistake(scope, { id, record, revision })) queued = true
     }
   }
   // 软删（record 为 null）
@@ -382,6 +432,8 @@ async function pullAll() {
       changed = true
     }
   }
+  if (cursor === undefined && !data.hasMore && Array.isArray(data.records))
+    await db.syncMeta.put({ key: LEGACY_MISTAKE_RECOVERY, value: 1 })
   await db.syncMeta.put({ key: 'lastPullAt', value: Date.now() })
   if (data.cursor !== undefined) await db.syncMeta.put({ key: 'pullCursor', value: data.cursor })
   if (data.hasMore) queued = true
@@ -501,6 +553,7 @@ export async function syncNow() {
   try {
     const bootstrap = await ensureBootstrapped()
     if (!bootstrap.ready) return false
+    await reconcileLegacyMistakes()
     // 先把离线拍的错题图补传为附件 key，再推送记录
     const uploaded = await flushMistakeImages()
     for (const row of uploaded) await enqueueRecord('mistakes', row)
