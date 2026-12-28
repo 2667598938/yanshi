@@ -24,6 +24,7 @@ def connection_view(row):
         "protocol": row.protocol,
         "base_url": row.base_url,
         "enabled": row.enabled,
+        "request_profile": row.request_profile or "standard",
         "key_configured": True,
     }
 
@@ -53,6 +54,7 @@ def open_provider(row, settings):
         key,
         proxy_url=settings.ai_egress_proxy_url,
         generation_timeout=settings.ai_generation_timeout_seconds,
+        request_profile=row.request_profile or "standard",
     )
 
 
@@ -73,14 +75,21 @@ def check_connection(db, settings, connection_id):
     return {"connection_id": connection_id, "status": "reachable", "catalog_count": catalog_count}
 
 
+def _check_profile(protocol, profile):
+    if protocol != "openai_compatible" and profile != "standard":
+        raise ApiError(400, 40021, "此请求兼容选项仅适用于 OpenAI 兼容协议")
+
+
 def create(db, settings, actor_id, body):
     lock_configuration(db)
+    _check_profile(body.protocol, body.request_profile)
     row = AIPlatformConnection(
         id=str(uuid4()),
         name=body.name,
         protocol=body.protocol,
         base_url=normalize_base_url(body.base_url),
         enabled=body.enabled,
+        request_profile=body.request_profile,
     )
     row.key_cipher = _encrypt(settings, body.api_key, row)
     db.add(row)
@@ -99,22 +108,28 @@ def update(db, settings, actor_id, connection_id, fields, *, rotate=False):
     next_url = normalize_base_url(fields["base_url"]) if "base_url" in fields else row.base_url
     next_protocol = fields.get("protocol", row.protocol)
     target_changed = (next_url, next_protocol) != (row.base_url, row.protocol)
+    next_profile = fields.get(
+        "request_profile", "standard" if target_changed else before["request_profile"]
+    )
+    _check_profile(next_protocol, next_profile)
+    profile_changed = next_profile != before["request_profile"]
     if target_changed and service_key is None:
         raise ApiError(400, 40021, "变更供应商地址或协议需要重新提供凭据")
     row.base_url = next_url
     row.protocol = next_protocol
+    row.request_profile = next_profile
     row.name = fields.get("name", row.name)
     row.enabled = fields.get("enabled", row.enabled)
     if service_key is not None:
         row.key_cipher = _encrypt(settings, service_key, row)
-    if service_key is not None or before["enabled"] != row.enabled:
+    if service_key is not None or profile_changed or before["enabled"] != row.enabled:
         row.revision += 1
     invalidated = []
-    if service_key is not None or not row.enabled:
+    if service_key is not None or profile_changed or not row.enabled:
         models = db.scalars(select(AIPlatformModel).where(AIPlatformModel.connection_id == row.id))
         for model in models:
             remove_route(routing, model.id)
-            if service_key is not None:
+            if service_key is not None or profile_changed:
                 if model.status == "published":
                     model.status = "draft"
                 model.verified_capabilities = []
@@ -130,6 +145,7 @@ def update(db, settings, actor_id, connection_id, fields, *, rotate=False):
             "before": before,
             "after": result,
             "key_replaced": service_key is not None,
+            "profile_changed": profile_changed,
             "invalidated_model_ids": invalidated,
             "routing_before": routes_before,
             "routing_after": routing_view(routing),

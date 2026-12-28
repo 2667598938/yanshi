@@ -1048,6 +1048,37 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('dialog').text()).toContain('账单明细 ID18')
   })
 
+  it('管理员动态配置请求兼容项，不需要再次提交已加密的密钥', async () => {
+    let configured = { ...item, request_profile: 'standard' }
+    let updates = 0
+    await render((url, method, body) => {
+      const [path] = url.split('?')
+      if (path === base + '/overview') return envelope(overview)
+      if (path === base + '/connections' && method === 'GET')
+        return envelope({ items: [configured] })
+      if (path === base + '/connections/conn' && method === 'PATCH') {
+        expect(body.request_profile).toBe('completion_tokens_no_thinking')
+        expect(body).not.toHaveProperty('api_key')
+        configured = { ...configured, ...body }
+        updates++
+        return envelope(configured)
+      }
+      throw new Error('Unexpected API request ' + method + ' ' + path)
+    })
+    await click('渠道与密钥')
+    await click('编辑')
+    await wrapper
+      .get('dialog select[name="request-profile"]')
+      .setValue('completion_tokens_no_thinking')
+    expect(wrapper.get('input[type=password]').element.value).toBe('')
+    await submit()
+    expect(updates).toBe(0)
+    confirmOk()
+    await flushPromises()
+    expect(updates).toBe(1)
+    expect(wrapper.text()).toContain('普通文本关闭默认思考')
+  })
+
   it('网关未部署时显示失败状态', async () => {
     await render(() => denied('Not found', 404))
     expect(wrapper.get('[role=alert]').text()).toContain('接口暂不可用')

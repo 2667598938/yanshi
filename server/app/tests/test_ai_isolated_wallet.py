@@ -1732,3 +1732,35 @@ def test_native_output_limit_and_untrusted_usage_do_not_bypass_reservation(
             assert terminal["type"] == "done" and terminal["truncated"]
             assert terminal["receipt"]["reason"] == "output_limit"
             assert entry.actual_tokens == 266 and message.content == "OK"
+
+
+@pytest.mark.parametrize("free", [False, True])
+def test_request_profile_revision_invalidates_queued_provider_for_all_wallet_modes(
+    wallet, upstream, monkeypatch, free
+):
+    from app.models.ai import AIPlatformConnection
+
+    _, _, _, _, _, model_id, sessions = wallet
+    if free:
+        enable_free_ai(wallet, token_limit=2000, budget_minor=20)
+    else:
+        grant(wallet, 2000)
+    original = ai_wallet.claim_dispatch
+
+    def change(db, *args, **kwargs):
+        with sessions.begin() as config_db:
+            model = config_db.get(AIPlatformModel, model_id)
+            provider = config_db.get(AIPlatformConnection, model.connection_id)
+            provider.request_profile = "completion_tokens"
+            provider.revision += 1
+        return original(db, *args, **kwargs)
+
+    monkeypatch.setattr(ai_wallet, "claim_dispatch", change)
+    terminal = events(send(wallet, "changed-profile-before-dispatch"))[-1]
+    assert terminal["type"] == "error" and terminal["receipt"]["state"] == "interrupted"
+    assert terminal["receipt"]["debited_units"] == 0 and not upstream[0]
+    if free:
+        with sessions() as db:
+            assert db.get(AIFreeReservation, terminal["run_id"]).state == "released"
+    else:
+        assert balance(wallet)["available"] == 2000 and balance(wallet)["reserved"] == 0

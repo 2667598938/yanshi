@@ -7,8 +7,8 @@
 | GET `/ai/catalog` | 当前用户会话 | `{models, default_model_id, fallback_model_id, chat_available, blocked_code, personal_api_enabled}`；模型项 `{id, name, capabilities}` |
 | GET `/admin/ai/overview` | 管理员会话 | `{connections, models, routing, billing_ready, probe_budget, probe_metrics}`；连接数与模型数为整数 |
 | GET `/admin/ai/connections` | 管理员会话 | `{items}` |
-| POST `/admin/ai/connections` | `{name, protocol, base_url, api_key, enabled?}` | 连接对象 |
-| PATCH `/admin/ai/connections/{id}` | `{name?, protocol?, base_url?, enabled?, api_key?}` | 连接对象；更换出站目标或协议时须提交对应凭据 |
+| POST `/admin/ai/connections` | `{name, protocol, base_url, api_key, enabled?, request_profile?}` | 连接对象 |
+| PATCH `/admin/ai/connections/{id}` | `{name?, protocol?, base_url?, enabled?, api_key?, request_profile?}` | 连接对象；更换出站目标或协议时须提交对应凭据 |
 | POST `/admin/ai/connections/{id}/rotate` | `{api_key}` | 连接对象 |
 | POST `/admin/ai/connections/{id}/test` | 无请求体 | `{connection_id, status: "reachable", catalog_count}` |
 | POST `/admin/ai/connections/{id}/discover` | 无请求体 | `{items}`；创建草稿，重复发现保留平台 ID 和人工配置 |
@@ -97,3 +97,9 @@ Owner 已确认，普通用户的余额、报价、预占、扣减、释放和�
 - 本候选仅文本。真实外部供应商、PostgreSQL 并发、付费流式结算协议、可恢复流式及生产安全门禁尚未通过最终验收。不是生产部署或独立审计结论。
 
 协议参考：[OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)、[Anthropic Streaming Messages](https://platform.claude.com/docs/en/build-with-claude/streaming)、[LiteLLM 开源网关文档](https://docs.litellm.ai/docs/)。保持仓库已有认证、预算与网络安全边界，未引入第三方网关或复制其代码。
+
+## 2026-12-28 真实供应商兼容增量候选
+
+管理员渠道配置可选 `request_profile`：`standard`（旧默认），`completion_tokens`（OpenAI兼容输出上限字段），`completion_tokens_no_thinking`（同上，普通文本显式关闭默认思考，推理探测仍可开启）。Anthropic 只允许标准配置；旧渠道迁移默认为 standard。修改兼容配置不需要重新录入现有加密密钥，但清除旧能力验证、发布状态及关联路由，阻止已预占未派发的旧配置运行。字段、Base URL、凭据与模型均由管理员配置/动态发现，不在源码绑定供应商或模型。
+
+兼容流式用量允许两种终止形状：独立空 choices 用量帧，或带合法结束原因的最后一条 choice 同时附用量。依然拒绝中途用量、重复用量、缺少终止标记及超过预留的用量。详见[真实联调证据](../../specification-baseline/evidence/20261228-ai-provider-live/README.md)。

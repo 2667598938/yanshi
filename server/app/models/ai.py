@@ -121,6 +121,9 @@ class AIPlatformConnection(Base):
     key_cipher = Column(Text, nullable=False)
     enabled = Column(Boolean, nullable=False)
     revision = Column(Integer, nullable=False, default=1)
+    request_profile = Column(
+        String(40), nullable=False, default="standard", server_default="standard"
+    )
 
 
 class AIPlatformModel(Base):

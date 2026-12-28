@@ -141,11 +141,12 @@ def openai_text(events, provider, model, on_delta):
         choices = obj.get("choices")
         if not isinstance(choices, list) or len(choices) > 1:
             raise ProviderError("upstream_protocol_error")
-        if obj.get("usage") is not None:
-            if choices or reason is None or usage is not None:
-                raise ProviderError("upstream_protocol_error")
-            usage = _dict(obj["usage"])
+        reported_usage = obj.get("usage")
         if not choices:
+            if reported_usage is not None:
+                if reason is None or usage is not None:
+                    raise ProviderError("upstream_protocol_error")
+                usage = _dict(reported_usage)
             continue
         if reason is not None:
             raise ProviderError("upstream_protocol_error")
@@ -161,6 +162,13 @@ def openai_text(events, provider, model, on_delta):
             reason = choice["finish_reason"]
             if reason not in {"stop", "length"}:
                 raise ProviderError("upstream_incomplete")
+        # Some compatible gateways attach the final usage to the terminal
+        # choice itself instead of emitting a separate empty choices frame.
+        # Never accept mid-generation or conflicting usage.
+        if reported_usage is not None:
+            if reason is None or usage is not None:
+                raise ProviderError("upstream_protocol_error")
+            usage = _dict(reported_usage)
     if not ended or reason is None:
         raise ProviderError("upstream_incomplete")
     inputs, outputs, details = provider._usage({"usage": usage})

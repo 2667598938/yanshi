@@ -1432,3 +1432,128 @@ def test_provider_native_fails_closed_on_incomplete_protocol_or_split_secret(ups
     if control == "secret":
         assert chunks == ["safe "]
     assert len(upstream[0]) == 1
+
+
+def test_connection_request_profile_is_configurable_and_revokes_old_model_verification(
+    platform, upstream
+):
+    client, admin, member, _ = platform
+    cfg = connection(client, admin)
+    assert cfg["request_profile"] == "standard"
+    model = data(
+        client.post(
+            ADMIN + "/models",
+            headers=admin,
+            json={
+                "name": "Profile fixture",
+                "connection_id": cfg["id"],
+                "provider_model_id": "any-model",
+            },
+        )
+    )
+    enable_probes(client, admin, model["id"], ["text"])
+    data(
+        client.post(
+            f"{ADMIN}/models/{model['id']}/probe", headers=admin, json={"capability": "text"}
+        )
+    )
+    data(
+        client.patch(
+            f"{ADMIN}/models/{model['id']}",
+            headers=admin,
+            json={"status": "published", "access": "all"},
+        )
+    )
+    path = f"{ADMIN}/connections/{cfg['id']}"
+    assert (
+        client.patch(
+            path, headers=member, json={"request_profile": "completion_tokens"}
+        ).status_code
+        == 403
+    )
+    updated = data(
+        client.patch(path, headers=admin, json={"request_profile": "completion_tokens_no_thinking"})
+    )
+    assert updated["request_profile"] == "completion_tokens_no_thinking"
+    assert KEY not in json.dumps(updated)
+    models = data(client.get(ADMIN + "/models", headers=admin))["items"]
+    assert models[0]["verified_capabilities"] == [] and models[0]["status"] == "draft"
+    with client.app.state.session_factory() as db:
+        connection_row = db.get(AIPlatformConnection, cfg["id"])
+        from app.services.ai_platform_connections import open_provider
+
+        adapter = open_provider(connection_row, client.app.state.settings)
+        payload = adapter._completion_payload(
+            "arbitrary-model", [{"role": "user", "content": "OK"}], 32, stream=True
+        )
+        assert payload["max_completion_tokens"] == 32
+        assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+        assert "max_tokens" not in payload
+        assert adapter._probe_payload("arbitrary-model", "reasoning")["chat_template_kwargs"] == {
+            "enable_thinking": True
+        }
+    assert (
+        client.patch(path, headers=admin, json={"request_profile": "invented"}).status_code == 400
+    )
+    anthropic = connection(client, admin, "anthropic", "/anthropic")
+    assert (
+        client.patch(
+            f"{ADMIN}/connections/{anthropic['id']}",
+            headers=admin,
+            json={"request_profile": "completion_tokens"},
+        ).status_code
+        == 400
+    )
+
+
+@pytest.mark.parametrize(
+    "profile", ["standard", "completion_tokens", "completion_tokens_no_thinking"]
+)
+def test_request_profile_applies_without_provider_hostname_or_model_name(profile):
+    p = ai_providers.Provider(
+        "openai_compatible", "https://any.example.com/v1", KEY, request_profile=profile
+    )
+    payload = p._completion_payload(
+        "arbitrary-model", [{"role": "user", "content": "test"}], 55, stream=True
+    )
+    cap_name = "max_tokens" if profile == "standard" else "max_completion_tokens"
+    assert payload[cap_name] == 55
+    assert ("chat_template_kwargs" in payload) == (profile == "completion_tokens_no_thinking")
+    assert payload["stream_options"] == {"include_usage": True}
+    for capability in ["text", "vision", "tools", "reasoning"]:
+        probe = p._probe_payload("other-model", capability)
+        if profile == "completion_tokens_no_thinking":
+            assert probe["chat_template_kwargs"]["enable_thinking"] == (capability == "reasoning")
+
+
+@pytest.mark.parametrize(
+    "shape", ["final_choice", "empty_choice", "early_usage", "duplicate_usage"]
+)
+def test_openai_sse_usage_in_terminal_choice_or_separate_frame(shape):
+    from app.services.ai_provider_sse import openai_text
+
+    p = ai_providers.Provider("openai_compatible", "https://provider.example.com/v1", KEY)
+    usage = {"prompt_tokens": 161, "completion_tokens": 5, "total_tokens": 166}
+    first = {
+        "model": "test-model",
+        "choices": [
+            {"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": None}
+        ],
+    }
+    text = {"choices": [{"index": 0, "delta": {"content": "OK"}, "finish_reason": None}]}
+    last = {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+    trailer = {"choices": [], "usage": usage}
+    rows = [first, text, last, trailer]
+    if shape == "final_choice":
+        last["usage"] = usage
+        rows.pop()
+    if shape == "early_usage":
+        text["usage"] = usage
+    if shape == "duplicate_usage":
+        last["usage"] = usage
+    rows = [json.dumps(r) for r in rows] + ["[DONE]"]
+    if shape in {"early_usage", "duplicate_usage"}:
+        with pytest.raises(ai_providers.ProviderError, match="upstream_protocol_error"):
+            openai_text(iter(rows), p, "test-model", None)
+    else:
+        assert openai_text(iter(rows), p, "test-model", None)[:4] == ("OK", 161, 5, False)

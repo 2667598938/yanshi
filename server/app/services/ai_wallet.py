@@ -464,6 +464,12 @@ def begin_run(db, user, body, request_key, quote_id=None):
     policy = (
         {**quote.policy, "quote_id": quote.id} if quote else _policy_for_model(model, size, free)
     )
+    # Pin the provider configuration across reservation/dispatch for every new
+    # request; changing a compatibility profile or rotating a key invalidates
+    # any not-yet-dispatched run without exposing the captured credential.
+    policy.update(
+        provider_model_revision=model.revision, provider_connection_revision=connection.revision
+    )
     # Only a model explicitly declared and probed by an administrator may emit
     # provisional upstream text. Free mode keeps its full cost/token hold on
     # ambiguous cancellation; paid mode retains settlement-before-delivery.
@@ -519,7 +525,9 @@ def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERAT
     if run.policy.get("free_ai") and not ai_free_budget.can_dispatch(db, run, at):
         db.commit()
         return None
-    if run.policy.get("native_stream"):
+    if run.policy.get("native_stream") or "provider_connection_revision" in run.policy:
+        if not run.policy.get("free_ai"):
+            ai_model_governance.lock_configuration(db)
         model = db.get(AIPlatformModel, run.model_id, populate_existing=True)
         connection = (
             db.get(AIPlatformConnection, model.connection_id, populate_existing=True)
@@ -531,11 +539,17 @@ def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERAT
         if (
             model is None
             or model.status != "published"
-            or "stream_text" not in model.verified_capabilities
-            or model.revision != run.policy["stream_model_revision"]
+            or (
+                run.policy.get("native_stream") and "stream_text" not in model.verified_capabilities
+            )
+            or model.revision
+            != run.policy.get("provider_model_revision", run.policy.get("stream_model_revision"))
             or connection is None
             or not connection.enabled
-            or connection.revision != run.policy["stream_connection_revision"]
+            or connection.revision
+            != run.policy.get(
+                "provider_connection_revision", run.policy.get("stream_connection_revision")
+            )
         ):
             db.commit()
             return None

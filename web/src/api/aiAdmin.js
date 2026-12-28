@@ -4,8 +4,21 @@ const base = '/admin/ai'
 const connection = (id) => `${base}/connections/${encodeURIComponent(id)}`
 const model = (id) => `${base}/models/${encodeURIComponent(id)}`
 
-function safeConnection({ id, name, protocol, base_url, enabled, key_configured }) {
-  return { id, name, protocol, base_url, enabled, key_configured }
+function safeConnection({
+  id,
+  name,
+  protocol,
+  base_url,
+  enabled,
+  key_configured,
+  request_profile,
+}) {
+  const profile = ['standard', 'completion_tokens', 'completion_tokens_no_thinking'].includes(
+    request_profile,
+  )
+    ? { request_profile }
+    : {}
+  return { id, name, protocol, base_url, enabled, key_configured, ...profile }
 }
 
 export const aiAdminApi = {

@@ -440,6 +440,20 @@
       "local_status": "17 native backend tests; 828 frontend tests (1 skipped); Chromium 390/1440 local fixture passed",
       "audit_status": "pending",
       "next_action": "Review exact PR head, then implement bounded authorized fallback routing"
+    },
+    {
+      "id": "H-AI-LIVE-COMPAT-20261228",
+      "state": "candidate_pending_independent_audit",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "bdf3f24c71a51b906c48cf8d98879141223c6d59",
+      "target_branch": "integration/ai-live-provider-compat-dec28",
+      "authorization": "Owner 2026-12-28 live test authorization and incremental branch push; no production changes",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-provider-live/README.md"
+      ],
+      "local_status": "27 backend targeted passed, 829 frontend passed (1 skipped), SQLite migration roundtrip passed, live source/parser evidence",
+      "audit_status": "pending",
+      "next_action": "Evaluate open-source provider gateway reuse and authorized cost-safe routing; verify production security gates"
     }
   ],
   "required_fields": [

@@ -324,12 +324,20 @@ class Provider:
         *,
         generation_timeout=DEFAULT_AI_GENERATION_TIMEOUT,
         proxy_url="",
+        request_profile="standard",
     ):
         self.base_url = base_url
         self.key = key
         self.proxy_url = proxy_url
         self.generation_timeout = generation_timeout
         self.anthropic = protocol == "anthropic"
+        if request_profile not in {
+            "standard",
+            "completion_tokens",
+            "completion_tokens_no_thinking",
+        } or (self.anthropic and request_profile != "standard"):
+            raise ProviderError("invalid_request_profile")
+        self.request_profile = request_profile
         self.headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if self.anthropic:
             self.headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
@@ -468,9 +476,20 @@ class Provider:
             )
         return served.strip()[:200]
 
-    def complete_text(self, model_id, messages, max_output, *, on_request_id=None):
-        """Return a complete bounded text response and verifiable token counts."""
+    def _apply_text_profile(self, payload, *, reasoning=False):
+        # Administrator-selected protocol compatibility, independent of vendor,
+        # endpoint, credential and model ID. The default preserves legacy clients.
+        if self.request_profile != "standard":
+            if "max_tokens" in payload:
+                payload["max_completion_tokens"] = payload.pop("max_tokens")
+            if self.request_profile == "completion_tokens_no_thinking":
+                payload["chat_template_kwargs"] = {"enable_thinking": reasoning}
+        return payload
+
+    def _completion_payload(self, model_id, messages, max_output, *, stream=False):
         payload = {"model": model_id, "max_tokens": max_output}
+        if stream:
+            payload["stream"] = True
         if self.anthropic:
             payload["system"] = "\n".join(
                 item["content"] for item in messages if item["role"] == "system"
@@ -478,6 +497,13 @@ class Provider:
             payload["messages"] = [item for item in messages if item["role"] != "system"]
         else:
             payload["messages"] = messages
+            if stream:
+                payload["stream_options"] = {"include_usage": True}
+        return self._apply_text_profile(payload)
+
+    def complete_text(self, model_id, messages, max_output, *, on_request_id=None):
+        """Return a complete bounded text response and verifiable token counts."""
+        payload = self._completion_payload(model_id, messages, max_output)
         endpoint = "/messages" if self.anthropic else "/chat/completions"
 
         def save_reference(value):
@@ -533,16 +559,10 @@ class Provider:
 
         abort = abort or StreamAbort()
         timeout = self.generation_timeout if timeout is None else timeout
-        payload = {"model": model_id, "max_tokens": max_output, "stream": True}
+        payload = self._completion_payload(model_id, messages, max_output, stream=True)
         if self.anthropic:
-            payload["system"] = "\n".join(
-                item["content"] for item in messages if item["role"] == "system"
-            )
-            payload["messages"] = [item for item in messages if item["role"] != "system"]
             endpoint, parse = "/messages", anthropic_text
         else:
-            payload["messages"] = messages
-            payload["stream_options"] = {"include_usage": True}
             endpoint, parse = "/chat/completions", openai_text
         abort.check()
         url = urlsplit(normalize_base_url(self.base_url))
@@ -629,7 +649,7 @@ class Provider:
                 payload.pop("max_tokens")
                 payload["max_completion_tokens"] = 256
         payload["messages"] = [{"role": "user", "content": content}]
-        return payload
+        return self._apply_text_profile(payload, reasoning=capability == "reasoning")
 
     def _usage(self, response):
         usage = response.get("usage")

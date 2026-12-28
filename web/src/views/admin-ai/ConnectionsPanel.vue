@@ -9,6 +9,11 @@ import { matches, useLocalPage, useRequest } from './state'
 
 const emit = defineEmits(['navigate'])
 const protocols = { openai_compatible: 'OpenAI 兼容', anthropic: 'Anthropic' }
+const requestProfiles = {
+  standard: '默认（max_tokens）',
+  completion_tokens: 'max_completion_tokens',
+  completion_tokens_no_thinking: 'max_completion_tokens + 普通文本关闭默认思考',
+}
 const items = ref(null)
 const query = ref('')
 const status = ref('')
@@ -48,6 +53,7 @@ function open(mode, item = null) {
     name: item?.name ?? '',
     protocol: item?.protocol ?? 'openai_compatible',
     base_url: item?.base_url ?? '',
+    request_profile: item?.request_profile ?? 'standard',
     api_key: '',
   }
   dialog.value = mode
@@ -104,6 +110,9 @@ async function save() {
       return
     }
   }
+  const profile = input.protocol === 'openai_compatible' ? input.request_profile : 'standard'
+  const profileChanged = profile !== (item?.request_profile ?? 'standard')
+  if (profile !== 'standard' || profileChanged) body.request_profile = profile
   if (key) body.api_key = key
   await run(
     async () => {
@@ -112,7 +121,14 @@ async function save() {
       if (mode === 'rotate') replace(await aiAdminApi.rotateKey(item.id, key))
       close()
     },
-    { secret: Boolean(key), message: mode === 'rotate' ? '密钥已轮换。' : '渠道已保存。' },
+    {
+      secret: Boolean(key),
+      confirm:
+        mode === 'edit' && profileChanged
+          ? '变更请求兼容配置将使此渠道的模型重新探测，已发布模型退回草稿。确认保存？'
+          : undefined,
+      message: mode === 'rotate' ? '密钥已轮换。' : '渠道已保存。',
+    },
   )
   input.api_key = ''
 }
@@ -213,6 +229,9 @@ async function discover(item) {
                 <strong>{{ item.name }}</strong><small>{{
                   protocols[item.protocol] ?? item.protocol
                 }}</small>
+                <small v-if="item.request_profile && item.request_profile !== 'standard'">
+                  {{ requestProfiles[item.request_profile] ?? '未知兼容配置' }}
+                </small>
               </td>
               <td class="ai-break">{{ item.base_url }}</td>
               <td>{{ item.key_configured ? '已配置 · ••••••••' : '未配置' }}</td>
@@ -298,6 +317,17 @@ async function discover(item) {
               aria-describedby="ai-base-url-hint"
               required
           /></label>
+          <label v-if="form.protocol === 'openai_compatible'">
+            请求兼容配置
+            <select v-model="form.request_profile" name="request-profile">
+              <option v-for="(label, value) in requestProfiles" :key="value" :value="value">
+                {{ label }}
+              </option>
+            </select>
+          </label>
+          <p v-if="form.protocol === 'openai_compatible'" class="ai-note">
+            按供应商文档选择，不确定时保留默认。修改后需要重新验证模型；不会提高 Token 限制。
+          </p>
           <p id="ai-base-url-hint" class="ai-note">
             填写供应商公布的 HTTPS API 前缀，通常以 /v1 结尾，网关会自动追加模型目录等接口路径。
           </p>

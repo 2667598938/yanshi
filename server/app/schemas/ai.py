@@ -104,6 +104,7 @@ ProviderModelID = Annotated[
     str, StringConstraints(min_length=1, max_length=200, pattern=r"^[^\x00-\x20\x7f]+$")
 ]
 Protocol = Literal["openai_compatible", "anthropic"]
+AIRequestProfile = Literal["standard", "completion_tokens", "completion_tokens_no_thinking"]
 Capability = Literal["text", "vision", "tools", "reasoning", "stream_text"]
 Capabilities = Annotated[list[Capability], Field(max_length=5)]
 ModelStatus = Literal["draft", "published", "unlisted", "disabled"]
@@ -135,6 +136,7 @@ class AIConnectionCreate(PlatformInput):
     base_url: BaseURL
     api_key: Annotated[SecretStr, Field(min_length=1, max_length=4096)]
     enabled: bool = True
+    request_profile: AIRequestProfile = "standard"
 
 
 class AIConnectionPatch(PlatformPatch):
@@ -143,6 +145,7 @@ class AIConnectionPatch(PlatformPatch):
     base_url: BaseURL | None = None
     api_key: Annotated[SecretStr, Field(min_length=1, max_length=4096)] | None = None
     enabled: bool | None = None
+    request_profile: AIRequestProfile | None = None
 
 
 class AIKeyRotation(PlatformInput):
