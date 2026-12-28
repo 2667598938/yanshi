@@ -200,7 +200,7 @@ def order_payload(row, *, include_payments=False, db=None):
             for r, difference in refunds
             if r.user_id == row.user_id
         ]
-        data["refund_quote"] = _refund_quote(row, refunds, payments)
+        data["refund_quote"] = _refund_quote(db, row, refunds, payments)
     return data
 
 
@@ -740,7 +740,27 @@ def list_user_orders(db, user_id, limit=50):
     return [order_payload(row, include_payments=True, db=db) for row in rows]
 
 
-def _refund_quote(order, refunds, payments):
+def _consistent_partial_history(db, order, refunds, payment):
+    # 旧单可没有申请记录，但已有的原交易或成功凭据必须逐笔一致。
+    rows = {row.refund_no: row for row, _ in refunds if row.status == "success"}
+    missing = {number for number in rows if number.startswith("RFV")}
+    events = db.scalars(
+        select(CommercePaymentEvent).where(
+            CommercePaymentEvent.provider.in_((_REQUEST, _SUBMISSION, _DIFFERENCE)),
+            CommercePaymentEvent.event_id.in_(rows),
+        )
+    )
+    for event in events:
+        row = rows[event.event_id]
+        if event.provider == _REQUEST:
+            missing.discard(row.refund_no)
+        expected = _receipt if event.provider == _DIFFERENCE else _original_trade
+        if event.order_id != order.id or event.payload != expected(order, row, payment):
+            return False
+    return not missing
+
+
+def _refund_quote(db, order, refunds, payments):
     """申请上限只取原单实收与已成功退款。未确认的权益冲正仍须单独审核。"""
     review = {"state": "review", "amount_cents": None}
     if order.status not in {"paid", "fulfilled", "partially_refunded"}:
@@ -780,6 +800,7 @@ def _refund_quote(order, refunds, payments):
         settled != order.refunded_cents
         or settled >= order.amount_cents
         or bool(settled) != (order.status == "partially_refunded")
+        or (settled and not _consistent_partial_history(db, order, refunds, paid[0]))
     ):
         return review
     if pending:
@@ -800,7 +821,7 @@ def request_refund(db, user, order_no, reason, amount_cents=None):
     payments = db.scalars(
         select(CommercePayment).where(CommercePayment.order_id == order.id).with_for_update()
     ).all()
-    quote = _refund_quote(order, refunds, payments)
+    quote = _refund_quote(db, order, refunds, payments)
     if quote["state"] == "pending":
         raise ApiError(409, 40901, "已有退款申请，请核对或重试原申请")
     if quote["state"] == "review":
@@ -1117,6 +1138,11 @@ def _apply_refund_result(db, order, refund, original, result, request, other_key
         or result.status not in {"failed", "processing", "success"}
         or type(result.amount_cents) is not int
         or result.amount_cents != original["amount_cents"]
+        # 自动冲正只支持原单全额。核对渠道原单总额，避免把部分退款当成全退。
+        or (
+            result.order_total_cents is not None
+            and result.order_total_cents != original["amount_cents"]
+        )
         or raw.get("out_trade_no", original["order_no"]) != original["order_no"]
         or raw.get("transaction_id", original["trade_no"]) != original["trade_no"]
         or raw.get("trade_no", original["trade_no"]) != original["trade_no"]
@@ -1233,9 +1259,14 @@ def sync_refund(db, request, refund_no):
         raise ApiError(409, 40901, "该退款单不是在线渠道退款")
     # 不跨渠道调用持锁。返回时只允许消费同一申请、同一交易、同一状态的结果。
     original = _original_trade(order, refund, payment)
-    expected = (refund.status, refund.reviewed_at, refund.provider_refund_no)
     try:
         adapter = payment_adapters.adapter_for(request.app.state.settings, payment.provider)
+        if refund.status == "failed":
+            # 复查旧失败时和重新提交一样先冻结，超时、矛盾回执或进程退出都不能恢复重发资格。
+            # 允许查明已发生的成功事实，原权益若已用则另记差异。
+            db.scalar(select(User.id).where(User.id == order.user_id).with_for_update())
+            refund.status = "processing"
+        expected = (refund.status, refund.reviewed_at, refund.provider_refund_no)
         _dispatch(db, request, refund)
         result = adapter.query_refund(refund_no)
     except payment_adapters.PaymentError as exc:

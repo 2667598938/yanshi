@@ -40,6 +40,7 @@ class RefundResult:
     status: str
     amount_cents: int
     raw: dict
+    order_total_cents: int | None = None
 
 
 @dataclass
@@ -269,7 +270,8 @@ class WechatPayAdapter:
         return {
             "SUCCESS": "success",
             "PROCESSING": "processing",
-            "ABNORMAL": "failed",
+            # 异常退款仍须查单或人工核实，不能解冻后重发。
+            "ABNORMAL": "processing",
             "CLOSED": "failed",
         }.get(str(value or "").upper(), "processing")
 
@@ -320,7 +322,9 @@ class WechatPayAdapter:
             not isinstance(amount, dict)
             or type(amount.get("refund")) is not int
             or amount["refund"] <= 0
-            or amount.get("currency", "CNY") != "CNY"
+            or type(amount.get("total")) is not int
+            or amount["total"] < amount["refund"]
+            or amount.get("currency") != "CNY"
         ):
             raise PaymentError("微信退款金额或币种无效")
         return RefundResult(
@@ -330,6 +334,7 @@ class WechatPayAdapter:
             self._refund_status(data.get("status")),
             amount["refund"],
             data,
+            order_total_cents=amount["total"],
         )
 
     def query_refund(self, refund_no, client=None):
@@ -547,7 +552,10 @@ class AlipayAdapter:
         ):
             raise PaymentError("支付宝退款单号无效")
         amount = _alipay_cents(node.get(amount_field))
-        return RefundResult("alipay", refund_no, trade_no, status, amount, node)
+        total = _alipay_cents(node["total_amount"]) if "total_amount" in node else None
+        return RefundResult(
+            "alipay", refund_no, trade_no, status, amount, node, order_total_cents=total
+        )
 
     def query_refund(self, refund_no, client=None):
         if not self.configured():
