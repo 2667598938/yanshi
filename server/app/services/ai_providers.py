@@ -330,6 +330,12 @@ def request_json(
         client.close()
 
 
+def _check_envelope(response):
+    # As for SSE, a 200 response can still be an error. Never forward its text.
+    if response.get("type") == "error" or response.get("error") is not None:
+        raise ProviderError("upstream_protocol_error")
+
+
 def _image_data():
     buffer = BytesIO()
     Image.new("RGB", (32, 32), "red").save(buffer, format="PNG")
@@ -445,6 +451,7 @@ class Provider:
                 timeout=timeout,
                 proxy_url=self.proxy_url,
             )
+            _check_envelope(page)
             items = page.get("data")
             if not isinstance(items, list):
                 raise ProviderError("upstream_protocol_error")
@@ -528,6 +535,7 @@ class Provider:
             request_id = self._safe_request_id(request_id)
             if request_id and request_id not in references:
                 references.append(request_id)
+            _check_envelope(response)
             served_model = self._served_model(model_id, response)
         except ProviderError as exc:
             self._failure_evidence(exc, references, response)
@@ -554,7 +562,32 @@ class Provider:
         output_limit = payload.get("max_completion_tokens", payload.get("max_tokens"))
         if usage[1] is not None and usage[1] > output_limit:
             outcome = "truncated"
+        elif outcome == "succeeded" and capability == "reasoning":
+            # Reasoning is already included in the total. Never add it a second
+            # time or infer a total from the visible text or a partial breakdown.
+            if reason not in (None, "stop", "end_turn", "stop_sequence"):
+                error = ProviderError("upstream_incomplete")
+                raise self._failure_evidence(error, references, response)
+            if not self._valid_reasoning_usage(response, usage):
+                error = ProviderError("upstream_protocol_error")
+                raise self._failure_evidence(error, references, response)
         return outcome, usage, request_id, served_model
+
+    def _valid_reasoning_usage(self, response, usage):
+        inputs, outputs, details = usage
+        if not inputs or not outputs:
+            return False
+        if self.anthropic:
+            return True
+        breakdown = response["usage"].get("completion_tokens_details")
+        if breakdown is None:
+            return True
+        if not isinstance(breakdown, dict):
+            return False
+        if "reasoning_tokens" not in breakdown:
+            return True
+        count = details.get("reasoning_tokens")
+        return count is not None and count <= outputs
 
     def _safe_request_id(self, value):
         return (
@@ -657,6 +690,7 @@ class Provider:
                 on_request_id=save_reference,
             )
             save_reference(request_id)
+            _check_envelope(raw)
             served_model = self._served_model(model_id, raw)
             if self.anthropic:
                 finish_reason = raw["stop_reason"]
