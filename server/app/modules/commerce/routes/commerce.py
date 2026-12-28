@@ -2,6 +2,7 @@
 
 import secrets
 from contextlib import contextmanager
+from datetime import date
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -10,8 +11,10 @@ from sqlalchemy import select
 from app.deps import audit, get_admin, get_current_user, get_db
 from app.errors import ApiError, ok
 from app.models import CommerceProduct
+from app.models.commerce import CommerceBill
 from app.modules.account.services.workspace import commit_workspace
 from app.modules.commerce.schemas.commerce import (
+    CheckReviewInput,
     CommerceConfigInput,
     CreateOrderInput,
     ProductInput,
@@ -20,7 +23,8 @@ from app.modules.commerce.schemas.commerce import (
     RefundReviewInput,
     StartPaymentInput,
 )
-from app.modules.commerce.services import commerce
+from app.modules.commerce.services import commerce, commerce_checks, merchant_bills
+from app.serializers import iso
 from app.time import utcnow
 
 router = APIRouter(prefix="/api/v1", tags=["commerce"])
@@ -368,3 +372,108 @@ def admin_sync_refund(
 @router.get("/admin/commerce/finance")
 def admin_finance(db=Depends(get_db), admin=Depends(get_admin)):
     return ok(commerce.finance_summary(db))
+
+
+@router.get("/admin/commerce/checks")
+def checks(day: date, offset: int = Query(0, ge=0), db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(dict(enabled=False, **commerce_checks.report(db, day, offset)))
+
+
+@router.post("/admin/commerce/checks/{subject}/review")
+def review_check(
+    subject: str,
+    body: CheckReviewInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    commerce_checks.review(db, subject, admin.id, body.note)
+    audit(db, request, "commerce.check.review", admin.id, detail=subject)
+    commit_workspace(db, request)
+    return ok()
+
+
+def _bill_info(bill):
+    return dict(
+        id=bill.id,
+        provider=bill.provider,
+        day=bill.day,
+        actor_id=bill.actor_id,
+        digest=bill.digest,
+        created_at=iso(bill.created_at),
+        **bill.summary,
+    )
+
+
+async def _statement_bytes(request: Request, admin=Depends(get_admin)):
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > merchant_bills.MAX_BYTES:
+            raise ApiError(413, 40001, "账单超过 2 MiB")
+        raw.extend(chunk)
+    return bytes(raw)
+
+
+@router.post("/admin/commerce/bills/{provider}/{day}")
+def import_bill(
+    provider: str,
+    day: date,
+    request: Request,
+    raw: bytes = Depends(_statement_bytes),
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    bill = merchant_bills.import_bill(
+        db,
+        request.app.state.settings,
+        admin.id,
+        provider,
+        day,
+        raw,
+    )
+    audit(db, request, "commerce.bill.import", admin.id, detail=str(bill.id))
+    commit_workspace(db, request)
+    return ok(_bill_info(bill))
+
+
+@router.get("/admin/commerce/bills")
+def bills(day: date, db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(
+        [
+            _bill_info(b)
+            for b in db.scalars(
+                select(CommerceBill)
+                .where(CommerceBill.day == day.isoformat())
+                .order_by(CommerceBill.id.desc())
+            )
+        ]
+    )
+
+
+def _bill_day(db, bill_id):
+    bill = db.get(CommerceBill, bill_id)
+    if not bill:
+        raise ApiError(404, 40401, "未找到账单")
+    return date.fromisoformat(bill.day)
+
+
+@router.get("/admin/commerce/bills/{bill_id}")
+def bill_report(
+    bill_id: int, offset: int = Query(0, ge=0), db=Depends(get_db), admin=Depends(get_admin)
+):
+    return ok(commerce_checks.report(db, _bill_day(db, bill_id), offset, bill_id))
+
+
+@router.get("/admin/commerce/bills/{bill_id}/export")
+def export_bill(bill_id: int, request: Request, db=Depends(get_db), admin=Depends(get_admin)):
+    day = _bill_day(db, bill_id)
+    audit(db, request, "commerce.bill.export", admin.id, detail=str(bill_id))
+    commit_workspace(db, request)
+    return PlainTextResponse(
+        commerce_checks.export_csv(db, day, bill_id),
+        media_type="text/csv",
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": f'attachment; filename="bill-{bill_id}.csv"',
+        },
+    )

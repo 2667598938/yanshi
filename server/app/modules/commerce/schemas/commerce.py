@@ -71,3 +71,7 @@ class RefundReviewInput(Strict):
 
 class CommerceConfigInput(Strict):
     payment_mode: Literal["disabled", "manual", "sandbox", "wechat", "alipay"]
+
+
+class CheckReviewInput(Strict):
+    note: str = Field(min_length=1, max_length=300)
