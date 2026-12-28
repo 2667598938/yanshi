@@ -238,3 +238,59 @@ def test_template_preview_binds_owner_date_and_content(client, monkeypatch):
         assert preview() is None
         assert client.post(apply, headers=admin, json=choice).status_code == 409
         assert client.post(apply, headers=admin, json={}).status_code == 422
+
+
+def test_template_replay_returns_counts_not_deleted_data(client):
+    from app.models import LearningOperation, LearningRecord, User
+
+    admin = headers(client)
+    other = register_friend(client, admin, "retry@test.invalid", "同伴")
+    factory = client.app.state.session_factory
+    with factory.begin() as db:
+        db.query(User).update({"exam_date": "2028-12-23"})
+    path = "/api/v1/v3/schedule-templates"
+    url = path + "/foundation/apply"
+    template = client.get(path, headers=admin).json()["data"][0]
+    snapshot = template["preview"]["snapshot"]
+    body = {"version": 1, "operation_id": op_id(), "snapshot": snapshot}
+
+    def apply(_):
+        return client.post(url, headers=admin, json=body)
+
+    denied = send(
+        client,
+        admin,
+        "template:" + body["operation_id"],
+        [
+            {
+                "id": "stale",
+                "expectedRevision": 0,
+                "record": {"id": "stale", "type": "task", "title": "旧操作"},
+            }
+        ],
+    )
+    assert denied.status_code == 400 and denied.json()["code"] == 40004
+    with ThreadPoolExecutor(2) as pool:
+        replies = list(pool.map(apply, range(2)))
+    assert all(r.is_success for r in replies)
+    original, replay = sorted([r.json()["data"] for r in replies], key=lambda x: x["replayed"])
+    assert original["created"] == replay["created"] == 5
+    assert not original["replayed"] and replay["replayed"]
+    assert replay["nodes"] == [] and "exam_date" not in replay
+    assert client.post(url, headers=other, json=body).status_code == 409
+    assert client.post(url, headers=admin, json=body | {"snapshot": "a" * 64}).status_code == 409
+    assert client.post(url, headers=admin, json={"operation_id": op_id()}).status_code == 400
+    with factory.begin() as db:
+        row = db.get(LearningRecord, (1, original["nodes"][0]["id"]))
+        row.deleted = 1
+        row.body = "null"
+        db.get(User, 1).exam_date = "2029-12-22"
+        receipt = db.get(LearningOperation, (1, "template:" + body["operation_id"]))
+        assert (
+            "2028-12-23" not in receipt.result
+            and original["nodes"][0]["title"] not in receipt.result
+        )
+    assert apply(None).json()["data"] == replay
+    assert client.post(url, headers=admin, json=body | {"operation_id": op_id()}).status_code == 409
+    with factory() as db:
+        assert db.get(LearningRecord, (1, original["nodes"][0]["id"])).deleted

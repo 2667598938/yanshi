@@ -268,6 +268,8 @@ def execute_commands(
     db, user_id: int, command_dict: dict, before_commit=None, *, build_changes=None
 ) -> dict:
     """Lock and check the original request before deriving any time-sensitive changes."""
+    if build_changes is None and command_dict["operationId"].startswith("template:"):
+        raise ApiError(400, 40004, "请使用排期模板入口")
     if build_changes is None and command_dict["operationId"].startswith("task-series:"):
         raise ApiError(400, 40004, "请使用重复任务入口")
     signature = canonical_signature(command_dict)

@@ -104,9 +104,24 @@ def main():
             db.query(User).filter_by(email=LEARNER[0]).one().exam_date = "2029-12-22"
         assert apply().status == 409
         expect(card).to_contain_text("2028-12-22")
-        first = apply()
-        assert first.json()["data"]["nodes"][0]["target_date"] == "2028-12-22"
-        assert first.ok and first.json()["data"]["created"] == 5
+        lost = []
+
+        def lose_response(route):
+            first = route.fetch()
+            assert first.ok and first.json()["data"]["created"] == 5
+            assert first.json()["data"]["nodes"][0]["target_date"] == "2028-12-22"
+            lost.append(route.request.post_data_json["operation_id"])
+            route.abort("connectionreset")
+
+        page.route("**/schedule-templates/foundation/apply", lose_response, times=1)
+        card.get_by_role("button", name="应用模板").click()
+        expect(page.get_by_text("结果未确认", exact=False)).to_be_visible()
+        page.reload()
+        expect(card).to_contain_text("2028-12-22")
+        replay = apply()
+        assert replay.ok and replay.request.post_data_json["operation_id"] == lost[0]
+        assert replay.json()["data"]["replayed"] and replay.json()["data"]["nodes"] == []
+        assert replay.json()["data"]["created"] == 5
         old = copies[0]["items"][0]["title"]
         copies[0]["version"] = 2
         copies[0]["items"][0]["title"] = "新版节点"
@@ -118,7 +133,7 @@ def main():
         assert apply().json()["data"]["created"] == 0
         browser.close()
         print(
-            "后台概览只读，撤权刷新回到验证页。考试日期变化 409、模板 V1、旧请求 409、V2 新旧并存，重复采纳无新增。"
+            "后台概览只读，撤权刷新回到验证页。考试日期变化 409、模板 V1 丢回执刷新重试、旧请求 409、V2 新旧并存，重复采纳无新增。"
         )
 
 

@@ -10,13 +10,19 @@ import { askConfirm } from '../src/shared/composables/useConfirm'
 const mocks = vi.hoisted(() => ({ toast: vi.fn(), back: vi.fn(), push: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ back: mocks.back, push: mocks.push }) }))
 vi.mock('../src/shared/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
-vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: vi.fn(() => Promise.resolve(true)) }))
+vi.mock('../src/shared/composables/useConfirm', () => ({
+  askConfirm: vi.fn(() => Promise.resolve(true)),
+}))
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() }))
 vi.mock('../src/platform/http/client', () => ({ http }))
 const nodes = vi.hoisted(() => ({ list: [], load: vi.fn(), save: vi.fn(), remove: vi.fn() }))
 vi.mock('../src/features/study/stores/timeNodes', () => ({ useTimeNodesStore: () => nodes }))
-vi.mock('../src/features/account/stores/profile', () => ({ useProfileStore: () => ({ save: vi.fn() }) }))
-vi.mock('../src/features/account/stores/auth', () => ({ useAuthStore: () => ({ user: { custom_motto: '' } }) }))
+vi.mock('../src/features/account/stores/profile', () => ({
+  useProfileStore: () => ({ save: vi.fn() }),
+}))
+vi.mock('../src/features/account/stores/auth', () => ({
+  useAuthStore: () => ({ user: { custom_motto: '' } }),
+}))
 
 let rewardsFixture
 let choicesFixture
@@ -387,6 +393,7 @@ it('考试日期变化时展示最新排期，重新点击前不创建节点', a
   expect(http.post).toHaveBeenCalledWith('/v3/schedule-templates/foundation/apply', {
     version: 1,
     snapshot: 'first',
+    operation_id: expect.any(String),
   })
   expect(http.post).toHaveBeenCalledTimes(1)
   expect(wrapper.text()).toContain('2029-12-22')
@@ -423,4 +430,30 @@ it('排期失效且刷新失败时清除过期预览', async () => {
   expect(wrapper.text()).toContain('官方模板暂不可用')
   expect(wrapper.find('.tn-tpl-apply').exists()).toBe(false)
   wrapper.unmount()
+})
+
+it('模板丢回执后刷新沿用原操作，确认后新采纳更换编号', async () => {
+  const template = {
+    ...templatesFixture[0],
+    version: 1,
+    preview: { exam_date: '2028-12-23', dates: ['2027-12-24'], snapshot: 'a'.repeat(64) },
+  }
+  http.get.mockResolvedValue([template])
+  http.post
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ replayed: true, created: 5, skipped: 0 })
+    .mockResolvedValueOnce({ created: 0, skipped: 5 })
+  async function apply() {
+    const wrapper = mount(TimeNodesView)
+    await flushPromises()
+    await findButton(wrapper, '应用模板').trigger('click')
+    await flushPromises()
+    wrapper.unmount()
+    return http.post.mock.calls.at(-1)[1].operation_id
+  }
+  const first = await apply()
+  expect(first).toBeTruthy()
+  expect(await apply()).toBe(first)
+  expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('原申请已确认'))
+  expect(await apply()).not.toBe(first)
 })

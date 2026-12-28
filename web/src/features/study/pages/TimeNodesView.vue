@@ -57,21 +57,61 @@ async function loadTemplates() {
   }
 }
 
+// 仅保存与本人预览摘要绑定的随机操作号，重试须由本人再次点击。
+const unconfirmed = new Map()
+function operationFor(key) {
+  let id = unconfirmed.get(key)
+  try {
+    id ||= sessionStorage.getItem(key)
+  } catch {
+    // 浏览器禁止存储时，当前页面内仍可按原编号重试。
+  }
+  if (!/^[a-zA-Z0-9_-]{12,64}$/.test(id || '')) id = crypto.randomUUID()
+  unconfirmed.set(key, id)
+  try {
+    sessionStorage.setItem(key, id)
+  } catch {
+    // 仅使用内存。
+  }
+  return id
+}
+function forgetOperation(key) {
+  if (!key) return
+  unconfirmed.delete(key)
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    // 存储不可用。
+  }
+}
+
 async function applyTemplate(tpl) {
   if (!current() || applyingKey.value || tpl.preview === null) return
   applyingKey.value = tpl.key
+  const key = tpl.preview && 'yanshi:template:' + tpl.preview.snapshot
   try {
     const choice = tpl.version ? { version: tpl.version } : {}
-    if (tpl.preview) choice.snapshot = tpl.preview.snapshot
+    if (tpl.preview) {
+      choice.snapshot = tpl.preview.snapshot
+      choice.operation_id = operationFor(key)
+    }
     const res = await http.post(`/v3/schedule-templates/${tpl.key}/apply`, choice)
     if (!current()) return
+    forgetOperation(key)
     toast(
-      `已按考研日期生成 ${res.created} 个节点${res.skipped ? `，跳过 ${res.skipped} 个已建节点` : ''}`,
+      res.replayed
+        ? `原申请已确认，首次生成 ${res.created} 个节点，当前安排以列表为准`
+        : `已按考研日期生成 ${res.created} 个节点${res.skipped ? `，跳过 ${res.skipped} 个已建节点` : ''}`,
     )
     await nodes.load(true)
   } catch (e) {
-    if (e.status === 409) await loadTemplates()
-    if (current()) toast(e.message || '应用模板失败')
+    if (!current()) return
+    if (e.status === 409) {
+      forgetOperation(key)
+      await loadTemplates()
+    }
+    if (current())
+      toast(e.status ? e.message || '应用模板失败' : '结果未确认，请联网后重新点击原模板核对')
   } finally {
     applyingKey.value = null
   }
@@ -131,7 +171,9 @@ async function saveMotto() {
 <template>
   <div class="tn-shell">
     <div class="nav tn-nav">
-      <button aria-label="返回" class="back" @click="router.back()"><ArrowLeft :size="20" /></button>
+      <button aria-label="返回" class="back" @click="router.back()">
+        <ArrowLeft :size="20" />
+      </button>
       <div>
         <div class="nav-title">我的时间节点</div>
         <div class="nav-sub">仅本人可见，不参与小组共享</div>
@@ -210,7 +252,10 @@ async function saveMotto() {
           <div v-for="tpl in templates" :key="tpl.key" class="tn-tpl">
             <span class="tn-tpl-ic"><LayoutTemplate :size="17" /></span>
             <div class="tn-tpl-main">
-              <strong>{{ tpl.name }} <span v-if="tpl.version">· 版本 {{ tpl.version }}</span> · {{ tpl.items?.length || 0 }} 个节点</strong>
+              <strong
+                >{{ tpl.name }} <span v-if="tpl.version">· 版本 {{ tpl.version }}</span> ·
+                {{ tpl.items?.length || 0 }} 个节点</strong
+              >
               <p>{{ tpl.description }}</p>
               <p v-if="tpl.preview">考试日期 {{ tpl.preview.exam_date }}</p>
               <p v-else-if="tpl.preview === null">请先在个人资料设置有效的考试日期。</p>

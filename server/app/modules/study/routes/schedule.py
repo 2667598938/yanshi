@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Response
@@ -6,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.deps import get_current_user, get_db
 from app.errors import ApiError, ok
 from app.infra.services.write_guard import account_write
+from app.models import LearningOperation
 from app.modules.study.routes.study_records import _create_time_node, _exam_date
 from app.modules.study.services import recurring, repetition, weekly
 from app.modules.sync.services.sync import canonical_signature
@@ -165,6 +167,7 @@ class TemplateSelection(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     version: int = Field(default=1, ge=1)
     snapshot: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    operation_id: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{12,64}$")
 
 
 @router.post("/schedule-templates/{key}/apply")
@@ -180,12 +183,24 @@ def apply_template(
     if template is None:
         raise ApiError(404, 40401, "模板不存在")
     version = template["version"]
-    # 未携带版本的旧端仅能采纳原始 V1，不允许默默采纳新内容。
-    if (body.version if body else 1) != version:
-        raise ApiError(409, 40902, "模板已更新，请刷新后核对新版本")
     created, skipped = [], 0
     with account_write(db, user.id):
         db.refresh(user)
+        operation = body.operation_id if body else None
+        if operation:
+            if not body.snapshot:
+                raise ApiError(400, 40004, "请先核对模板排期")
+            operation = "template:" + operation
+            signature = canonical_signature({"template": key, "choice": body.model_dump()})
+            previous = db.get(LearningOperation, (user.id, operation))
+            if previous:
+                if previous.signature != signature:
+                    raise ApiError(409, 40903, "同一操作编号不能用于不同模板或排期")
+                summary = json.loads(previous.result)["template"]
+                return ok({**summary, "replayed": True, "nodes": []})
+        # 未携带版本的旧端仅能采纳原始 V1，不允许默默采纳新内容。
+        if (body.version if body else 1) != version:
+            raise ApiError(409, 40902, "模板已更新，请刷新后核对新版本")
         try:
             preview = _preview_template(user, _exam_date(db, user), template)
         except ApiError as exc:
@@ -208,16 +223,21 @@ def apply_template(
                 created.append({"id": record_id, "title": item["title"], "target_date": target})
             else:
                 skipped += 1
+        summary = {"template": key, "version": version, "created": len(created), "skipped": skipped}
+        if operation:
+            # 只回查原操作数量，不缓存日期、节点正文或删除前的内容。
+            db.add(
+                LearningOperation(
+                    user_id=user.id,
+                    operation_id=operation,
+                    signature=signature,
+                    refs_indexed=1,
+                    result=json.dumps({"changed": [], "template": summary}),
+                )
+            )
         db.commit()
         return ok(
-            {
-                "template": key,
-                "version": version,
-                "exam_date": preview["exam_date"],
-                "created": len(created),
-                "skipped": skipped,
-                "nodes": created,
-            }
+            {**summary, "exam_date": preview["exam_date"], "nodes": created, "replayed": False}
         )
 
 

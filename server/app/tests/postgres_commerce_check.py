@@ -754,3 +754,9 @@ def test_card_pause_resume_defer_keeps_occurrence_and_aids(postgres_client, monk
     from app.tests import test_cloze_review as cases
 
     cases.test_card_pause_resume_defer_keeps_occurrence_and_aids(postgres_client, monkeypatch)
+
+
+def test_template_replay_returns_counts_not_deleted_data(postgres_client):
+    from app.tests import test_series_scope as cases
+
+    cases.test_template_replay_returns_counts_not_deleted_data(postgres_client)
