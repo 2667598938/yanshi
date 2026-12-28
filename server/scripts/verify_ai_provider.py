@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import logging
+import os
 import subprocess
 import sys
 import time
@@ -55,7 +56,9 @@ def run_job(config, job):
         config["base_url"],
         config["key"],
         generation_timeout=60,
-        proxy_url=config.get("proxy_url", ""),
+        proxy_url=config.get(
+            "proxy_url", os.environ.get("HTTPS_PROXY", os.environ.get("https_proxy", ""))
+        ),
         request_profile=job.get("profile", config.get("profile", "standard")),
     )
     provider.require_model_match = True
