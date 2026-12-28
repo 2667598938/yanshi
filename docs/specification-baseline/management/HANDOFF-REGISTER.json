@@ -2125,7 +2125,37 @@
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "按项目验收路线检查 T65 离线冷启动、T68 备份与隔离恢复，补齐全量前端与后台浏览器运行证据，核对 T11 和 T13。保持真实扣费关闭。",
-      "pr": 304
+      "pr": 304,
+      "delivery_head_sha": "09b28003ba14f2533a9d69da40d3dc2e09565802"
+    },
+    {
+      "id": "H-OPS-06",
+      "task_id": "OPS-06",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "保护离线启动时的应用页面并校验备份恢复",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/offline-recovery-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "09b28003ba14f2533a9d69da40d3dc2e09565802",
+      "code_candidate_sha": "f29032335029114e738d7849249167785a547eaa",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "docs/acceptance-checklist.md",
+        "docs/specification-baseline/management/PROJECT-STATUS.md",
+        "web/build/offline.js",
+        "web/tests/offline-pages.test.js",
+        "docs/specification-baseline/evidence/20261229-offline-recovery/README.md",
+        "docs/specification-baseline/evidence/20261229-offline-recovery/SHA256SUMS.txt",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "6bb749455230f153960e47bd625c5ddf4520f75a28eefcb43f61fc8e75bb812c",
+      "local_status": "修复直接访问资源后离线首页被覆盖。离线专项 29 项通过。T65 临时 HTTPS 断网重开、T68 新目录恢复、独立端口就绪与登录通过。#304 前端全量默认跳过的 AI 管理用例已独立通过。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "按 T11 修复无法设置 2 分钟长休息的问题，核验两轮专注、浏览器通知与 T13 统计。真实扣费保持关闭。",
+      "pr": 305
     }
   ],
   "required_fields": [
