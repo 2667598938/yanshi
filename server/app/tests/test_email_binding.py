@@ -188,3 +188,74 @@ def test_bound_codes_reject_changed_legal_record(client):
         ).status_code
         == 400
     )
+
+
+@pytest.mark.parametrize("scene", ["register", "login", "reset"])
+def test_failed_delivery_never_activates_code(client, monkeypatch, scene):
+    from app.errors import ApiError
+
+    if scene == "reset":
+        assert client.post(REGISTER, json=pending(client)).is_success
+        clear_limit(client)
+    store = client.app.state.transient
+    key = f"{scene}-code:" + digest(EMAIL)
+    during = []
+
+    def failure(*_):
+        during.append(store.get(key))
+        raise ApiError(502, 50201, "合成投递失败")
+
+    monkeypatch.setattr(auth, "deliver", failure)
+    result = client.post(CODE, json={"email": EMAIL, "scene": scene})
+    assert result.status_code == 502
+    assert store.get(key) is None
+    assert len(during) == 1 and during[0].startswith("pending:")
+
+
+def test_binding_revoked_in_flight_cannot_reactivate(client, monkeypatch):
+    uid = client.post(REGISTER, json=pending(client)).json()["data"]["user_id"]
+    clear_limit(client)
+    factory = client.app.state.session_factory
+
+    def revoke(*args):
+        with factory.begin() as db:
+            db.get(User, uid).status = "disabled"
+
+    monkeypatch.setattr(auth, "deliver", revoke)
+    response = client.post(CODE, json={"email": EMAIL, "scene": "login"})
+    assert response.json()["data"] == {"sent": True}
+    assert client.app.state.transient.get("login-code:" + digest(EMAIL)) is None
+
+
+def test_late_delivery_cannot_replace_newer_login_code(client, monkeypatch):
+    import re
+
+    sent = []
+
+    def delayed(*args):
+        sent.append(re.search(r"[0-9]{6}", args[-1])[0])
+        if len(sent) == 1:
+            clear_limit(client)
+            assert client.post(CODE, json={"email": EMAIL, "scene": "login"}).is_success
+
+    monkeypatch.setattr(auth, "deliver", delayed)
+    assert client.post(CODE, json={"email": EMAIL, "scene": "login"}).is_success
+    response = client.post(LOGIN, json={"email": EMAIL, "accepted_terms": True, "code": sent[1]})
+    assert response.json()["data"]["registration_required"]
+
+
+def test_login_code_only_usable_after_delivery_returns(client, monkeypatch):
+    import re
+
+    payload = {"email": EMAIL, "accepted_terms": True}
+    attempts = []
+
+    def delayed(*args):
+        payload["code"] = re.search(r"[0-9]{6}", args[-1])[0]
+        attempts.append(client.post(LOGIN, json=payload))
+
+    monkeypatch.setattr(auth, "deliver", delayed)
+    assert client.post(CODE, json={"email": EMAIL, "scene": "login"}).is_success
+    assert attempts[0].status_code == 400 and "set-cookie" not in attempts[0].headers
+    assert client.post(LOGIN, json=payload).json()["data"]["registration_required"]
+    assert client.post(LOGIN, json=payload).status_code == 400

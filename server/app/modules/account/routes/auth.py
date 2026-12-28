@@ -81,24 +81,41 @@ def email_code(body: EmailCodeInput, request: Request):
     # 对外保留相同回执。注册仍在验码后核对占用情况。
     value = f"{secrets.randbelow(1000000):06}"
     value_hash = digest(value)
+    stamp = None
     if body.scene in ("login", "reset"):
         with request.app.state.session_factory() as db:
             _, stamp = binding(db, settings, email, body.scene)
         if not stamp:
             return ok({"sent": True})
         value_hash = digest(f"{stamp}:{value}")
-    store.set(f"{body.scene}-code:" + digest(email), value_hash, CODE_TTL)
+    # 投递期间只占用这一代，不能验码。新请求覆盖旧占用，迟到的回执无权覆盖新码。
+    key = f"{body.scene}-code:" + digest(email)
+    pending = "pending:" + secrets.token_hex(16)
+    store.set(key, pending, CODE_TTL)
     title = {
         "register": "注册验证码",
         "reset": "重置密码验证码",
         "login": "登录验证码",
     }[body.scene]
-    deliver(
-        settings,
-        email,
-        f"研时 · {title}",
-        f"你的验证码是 {value}，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。",
-    )
+    try:
+        deliver(
+            settings,
+            email,
+            f"研时 · {title}",
+            f"你的验证码是 {value}，5 分钟内有效，最多可输错 5 次。如非本人操作请忽略。",
+        )
+    except Exception:
+        store.release_if_owned(key, pending)
+        raise
+
+    # 外发期间不持有数据库锁。返回后在同一事务核对原绑定与占用，保留原过期时间。
+    with request.app.state.session_factory.begin() as db:
+        begin_development_transaction(db)
+        if stamp is not None:
+            _, current = binding(db, settings, email, body.scene, lock=True)
+            if current != stamp:
+                value_hash = None
+        store.finish_delivery(db, key, pending, value_hash)
     return ok({"sent": True})
 
 

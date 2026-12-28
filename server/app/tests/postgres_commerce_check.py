@@ -710,3 +710,28 @@ def test_pdf_import_rechecks_current_login_after_extraction(postgres_client, mon
     from app.tests import test_passage_pdf as cases
 
     cases.test_pdf_import_rechecks_current_login_after_extraction(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize("scene", ["register", "login", "reset"])
+def test_failed_delivery_never_activates_code(postgres_client, monkeypatch, scene):
+    from app.tests import test_email_binding as cases
+
+    cases.test_failed_delivery_never_activates_code(postgres_client, monkeypatch, scene)
+
+
+def test_binding_revoked_in_flight_cannot_reactivate(postgres_client, monkeypatch):
+    from app.tests import test_email_binding as cases
+
+    cases.test_binding_revoked_in_flight_cannot_reactivate(postgres_client, monkeypatch)
+
+
+def test_late_delivery_cannot_replace_newer_login_code(postgres_client, monkeypatch):
+    from app.tests import test_email_binding as cases
+
+    cases.test_late_delivery_cannot_replace_newer_login_code(postgres_client, monkeypatch)
+
+
+def test_login_code_only_usable_after_delivery_returns(postgres_client, monkeypatch):
+    from app.tests import test_email_binding as cases
+
+    cases.test_login_code_only_usable_after_delivery_returns(postgres_client, monkeypatch)

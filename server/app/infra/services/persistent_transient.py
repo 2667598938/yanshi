@@ -91,6 +91,16 @@ class PersistentTransientStore:
             if self._get(db, key) == owner:
                 db.delete(self._row(db, key))
 
+    def finish_delivery(self, db, key, pending, value_digest):
+        """仅激活本次仍在有效期内的占用，绑定失效时撤销。"""
+        row = self._row(db, key)
+        if not row or ai_key.decrypt(self.secret, row.value_cipher, key) != pending:
+            return
+        if value_digest is None or row.expires_at <= time.time():
+            db.delete(row)
+        else:
+            row.value_cipher = ai_key.encrypt(self.secret, value_digest, key)
+
     def count(self, key, ttl):
         with self.transaction() as db:
             row = self._row(db, key)
@@ -108,7 +118,7 @@ class PersistentTransientStore:
     def verify(self, key, value_digest, max_attempts=5):
         with self.transaction() as db:
             stored = self._get(db, key)
-            if not stored:
+            if not stored or stored.startswith("pending:"):
                 return False
             attempts_key = key + ":attempts"
             valid = secrets.compare_digest(stored, value_digest)
