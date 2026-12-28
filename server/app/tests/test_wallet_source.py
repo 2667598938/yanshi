@@ -159,3 +159,42 @@ def test_grant_retry_requires_consistent_original_entry(client, fault):
     assert snapshot() == before
     check = client.get("/api/v1/admin/ai/wallet/reconciliation?user_id=1", headers=admin)
     assert check.json()["data"]["items"][0]["consistent"] is False
+
+
+@pytest.mark.parametrize("fault", ["actor", "early_expire", "refund", "wrong_owner"])
+def test_grant_retry_rejects_balanced_but_unattributed_events(client, fault):
+    admin = headers(client)
+    uid = member(client, admin)["user"]["id"]
+    state = client.app.state
+    state.settings.ai_isolated_wallet_enabled = True
+    body = dict(
+        grant_key="bonus:original",
+        user_id=uid,
+        units=100,
+        expires_at=(utcnow() + timedelta(days=2)).isoformat() + "Z",
+    )
+    bucket_id = client.post(GRANTS, headers=admin, json=body).json()["data"]["bucket_id"]
+    with state.session_factory.begin() as db:
+        bucket = db.get(AIWalletBucket, bucket_id)
+        original = db.query(AIWalletEvent).filter_by(bucket_id=bucket_id).one()
+        if fault == "actor":
+            original.actor_id = uid
+        else:
+            bucket.available = 0
+            db.add(
+                AIWalletEvent(
+                    bucket_id=bucket_id,
+                    actor_id=1 if fault == "wrong_owner" else uid,
+                    kind="refund" if fault == "refund" else "expire",
+                    available_delta=-100,
+                    reserved_delta=0,
+                    created_at=bucket.expires_at if fault == "wrong_owner" else utcnow(),
+                )
+            )
+    assert client.post(GRANTS, headers=admin, json=body).status_code == 409
+    result = client.get(f"/api/v1/admin/ai/wallet/reconciliation?user_id={uid}", headers=admin)
+    row = result.json()["data"]["items"][0]
+    assert row["available"] == row["ledger_available"]
+    assert not row["consistent"]
+    with state.session_factory() as db:
+        assert db.query(AIWalletEvent).count() == (1 if fault == "actor" else 2)

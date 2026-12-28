@@ -296,3 +296,12 @@ def test_revoked_eligibility(postgres_client, monkeypatch):
     test_email_binding.test_recovery_eligibility_rechecks_owner_before_disclosure(
         postgres_client, monkeypatch
     )
+
+
+@pytest.mark.parametrize("fault", ["actor", "early_expire", "refund", "wrong_owner"])
+def test_historical_grant_sources(postgres_client, fault):
+    from app.tests import test_wallet_source
+
+    test_wallet_source.test_grant_retry_rejects_balanced_but_unattributed_events(
+        postgres_client, fault
+    )

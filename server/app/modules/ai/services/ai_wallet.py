@@ -253,11 +253,20 @@ def _invalid_reservations(condition):
     valid = (
         (event.actor_id == bucket.user_id) & (run.user_id == bucket.user_id) & (reserve | closing)
     )
-    # 普通发放、退款及未冻结余额过期没有运行编号。
+    # 订单与活动由受益人入账，独立赠额与人工退款由管理员经办。历史经办权限
+    # 无法再核实时标记待核，不凭对平的净额重发，也不自动调整余额。
+    owner = event.actor_id == bucket.user_id
+    operator = event.actor_id.in_(select(User.id).where(User.role == "admin"))
+    online = func.substr(bucket.grant_key, 1, 9) == "commerce:"
+    manual = func.substr(bucket.grant_key, 1, 7) == "manual:"
+    marketing = (func.substr(bucket.grant_key, 1, 9) == "campaign:") | (
+        func.substr(bucket.grant_key, 1, 7) == "coupon:"
+    )
+    grant = (event.kind == "grant") & case((online | manual | marketing, owner), else_=operator)
+    refund = (event.kind == "refund") & ((online & owner) | (manual & operator))
+    expired = (event.kind == "expire") & owner & (event.created_at >= bucket.expires_at)
     standalone = (
-        event.run_id.is_(None)
-        & (reserved == 0)
-        & ((event.kind == "grant") | (event.kind.in_(("refund", "expire")) & (available < 0)))
+        event.run_id.is_(None) & (reserved == 0) & (grant | ((refund | expired) & (available < 0)))
     )
     return (
         select(event.bucket_id)
