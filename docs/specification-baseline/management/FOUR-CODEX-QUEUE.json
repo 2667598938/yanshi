@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "PAY-03",
-    "scope": "退款试算、权益确认与原购买包冻结",
+    "task_id": "PAY-04",
+    "scope": "商户账单双向核对和手续费差异复核",
     "workspace": "/workspace/gateway",
-    "target_branch": "integration/refund-benefit-reservations-dec28",
+    "target_branch": "integration/merchant-bills-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "e9d96a2aeef2c61e726c2ed61c7c22df6295855e",
-    "current_action": "退款前展示原单上限，部分退款双向确认权益，原购买包冻结、失败解冻、成功冲正。PostgreSQL 23 项、SQLite 退款专项 6 项通过，前端 840 通过、1 条件跳过，构建成功。",
-    "next_action": "按用户最新指示先推进整体开发，模型兼容后置。保留正式独审、CI、Pillow 和商用门禁。"
+    "code_base_ref": "74fcfa82e63bd88487cb27bd99929709464a29b6",
+    "current_action": "新增微信直连及支付宝整理账单导入，批次去重、差异复核、费用汇总和下载。隔离 PostgreSQL 26 项通过，补手续费汇总核验后双库专项各 3 项通过，前端 3 项通过、构建成功。",
+    "next_action": "按用户指示优先推进非模型功能。保留正式独审、完整 CI、Pillow 和商用门禁。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -5540,7 +5540,7 @@
       ],
       "status": "blocked",
       "audit_status": "pending",
-      "draft_status": "local_candidate",
+      "draft_status": "draft_verified",
       "base_branch": "integration/sfu-livekit-media-dec28",
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
@@ -5559,6 +5559,48 @@
         "docs/specification-baseline/evidence/20261228-refund-benefit-reservations/",
         "docs/payment-operation.md",
         "docs/release-readiness-2026-12-09.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "pr": 285,
+      "delivery_head_sha": "74fcfa82e63bd88487cb27bd99929709464a29b6"
+    },
+    {
+      "id": "PAY-04",
+      "scope": "商户账单双向核对和手续费差异复核",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/merchant-bills-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "74fcfa82e63bd88487cb27bd99929709464a29b6",
+      "code_candidate_sha": "4d4114c9d17ac52eb39537b7e9bbf9c2ab3ab0af",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "PAY-03"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "draft_status": "local_candidate",
+      "base_branch": "integration/refund-benefit-reservations-dec28",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "server/alembic/versions/f7834a9c60bd_merchant_bills.py",
+        "server/app/config.py",
+        "server/app/models/commerce.py",
+        "server/app/routers/commerce.py",
+        "server/app/services/commerce_checks.py",
+        "server/app/services/merchant_bills.py",
+        "server/app/tests/test_merchant_bills.py",
+        "web/src/api/http.js",
+        "web/src/api/index.js",
+        "web/src/components/CommerceChecks.vue",
+        "web/src/components/RefundRequest.vue",
+        "web/tests/commerce-checks.test.js",
+        "docs/specification-baseline/evidence/20261228-merchant-bills/",
+        "docs/payment-operation.md",
+        "docs/release-readiness-2026-12-09.md",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ]

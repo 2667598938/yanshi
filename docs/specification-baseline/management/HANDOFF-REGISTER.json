@@ -1355,7 +1355,47 @@
       "local_status": "退款前展示原单上限，部分退款双向确认权益，原购买包冻结、失败解冻、成功冲正。PostgreSQL 23 项、SQLite 退款专项 6 项通过，前端 840 通过、1 条件跳过，构建成功。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "按用户最新指示先推进整体开发，模型兼容后置。保留正式独审、CI、Pillow 和商用门禁。"
+      "next_action": "按用户最新指示先推进整体开发，模型兼容后置。保留正式独审、CI、Pillow 和商用门禁。",
+      "pr": 285,
+      "delivery_head_sha": "74fcfa82e63bd88487cb27bd99929709464a29b6"
+    },
+    {
+      "id": "H-PAY-04",
+      "task_id": "PAY-04",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "商户账单双向核对和手续费差异复核",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/merchant-bills-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "74fcfa82e63bd88487cb27bd99929709464a29b6",
+      "code_candidate_sha": "4d4114c9d17ac52eb39537b7e9bbf9c2ab3ab0af",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "server/alembic/versions/f7834a9c60bd_merchant_bills.py",
+        "server/app/config.py",
+        "server/app/models/commerce.py",
+        "server/app/routers/commerce.py",
+        "server/app/services/commerce_checks.py",
+        "server/app/services/merchant_bills.py",
+        "server/app/tests/test_merchant_bills.py",
+        "web/src/api/http.js",
+        "web/src/api/index.js",
+        "web/src/components/CommerceChecks.vue",
+        "web/src/components/RefundRequest.vue",
+        "web/tests/commerce-checks.test.js",
+        "docs/specification-baseline/evidence/20261228-merchant-bills/README.md",
+        "docs/specification-baseline/evidence/20261228-merchant-bills/SHA256SUMS.txt",
+        "docs/payment-operation.md",
+        "docs/release-readiness-2026-12-09.md",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "4bafee037dff660099edfa636091a47e68d92f0d26870975afb63c3fa4f9247a",
+      "local_status": "新增微信直连及支付宝整理账单导入，批次去重、差异复核、费用汇总和下载。隔离 PostgreSQL 26 项通过，补手续费汇总核验后双库专项各 3 项通过，前端 3 项通过、构建成功。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "按用户指示优先推进非模型功能。保留正式独审、完整 CI、Pillow 和商用门禁。"
     }
   ],
   "required_fields": [
