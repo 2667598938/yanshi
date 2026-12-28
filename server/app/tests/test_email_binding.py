@@ -261,7 +261,7 @@ def test_login_code_only_usable_after_delivery_returns(client, monkeypatch):
     assert client.post(LOGIN, json=payload).status_code == 400
 
 
-@pytest.mark.parametrize("fault", ["new_account", "wrong_terms", "missing_audit"])
+@pytest.mark.parametrize("fault", ["new_account", "wrong_terms", "missing_audit", "prior_proof"])
 def test_registration_requires_original_account_and_audit(client, monkeypatch, fault):
     from datetime import timedelta
 
@@ -273,6 +273,10 @@ def test_registration_requires_original_account_and_audit(client, monkeypatch, f
         log = db.query(Audit).filter_by(user_id=uid, action="auth.register").one()
         if fault == "new_account":
             db.get(User, uid).created_at = log.created_at + timedelta(seconds=1)
+        elif fault == "prior_proof":
+            proof = db.query(RegistrationProof).filter_by(user_id=uid).one()
+            proof.confirmed_at -= timedelta(days=365)
+            proof.expires_at -= timedelta(days=365)
         elif fault == "wrong_terms":
             log.detail = "legal_version=unrelated"
         else:

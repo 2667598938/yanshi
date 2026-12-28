@@ -320,7 +320,10 @@ def _refund_operation(db, request, key):
         db.rollback()
         raise
     finally:
-        store.release_if_owned(key, owner)
+        try:
+            commerce.finish_call(db, request)
+        finally:
+            store.release_if_owned(key, owner)
 
 
 def _finish_refund(db, request, row, dispatched):

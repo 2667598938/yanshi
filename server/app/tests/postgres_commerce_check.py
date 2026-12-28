@@ -805,7 +805,7 @@ def test_completed_refund_cannot_be_retried_or_overwritten(postgres_client, monk
     )
 
 
-@pytest.mark.parametrize("drift", ["missing", "pair", "other"])
+@pytest.mark.parametrize("drift", ["missing", "pair", "other", "zero", "string"])
 def test_refund_checks_original_run_allocation(postgres_client, monkeypatch, drift):
     from app.tests import test_refund_wallet
 
@@ -826,3 +826,11 @@ def test_existing_refund_does_not_invent_request_event(postgres_client):
     from app.tests import test_refund_authority
 
     test_refund_authority.test_existing_refund_does_not_invent_request_event(postgres_client)
+
+
+def test_expired_transient_leases_cannot_discard_success(postgres_client, monkeypatch):
+    from app.tests import test_refund_authority
+
+    test_refund_authority.test_expired_transient_leases_cannot_discard_success(
+        postgres_client, monkeypatch
+    )

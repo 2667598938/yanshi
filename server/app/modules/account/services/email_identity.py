@@ -1,12 +1,15 @@
 """给短期验证码绑定用途、账号和邮箱来源，资料字段本身不能证明归属。"""
 
 import re
+from datetime import timedelta
 
 from sqlalchemy import select
 
 from app.infra.services.transient import digest
 from app.models import Audit, User
 from app.models.account import RegistrationProof
+
+CODE_TTL = 300
 
 
 def confirmation(db, uid, *, lock=False):
@@ -28,6 +31,8 @@ def valid_confirmation(db, user, proof, *, lock=False):
         and proof.confirmed_at
         and proof.expires_at
         and proof.confirmed_at < proof.expires_at
+        # 旧版创建时刻晚于确认（先做密码哈希），但不能沿用上一个账号的确认。
+        and proof.confirmed_at <= user.created_at <= proof.confirmed_at + timedelta(seconds=CODE_TTL)
         and (proof.legal_version or "").strip()
         and re.fullmatch("[0-9a-f]{64}", proof.intent_hash or "")
     ):

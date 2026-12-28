@@ -164,7 +164,7 @@ def test_other_actor_cannot_balance_wallet_history(client, monkeypatch):
         assert db.query(AIWalletBucket).filter_by(user_id=uid).one().available == 100000
 
 
-@pytest.mark.parametrize("drift", ["missing", "pair", "other"])
+@pytest.mark.parametrize("drift", ["missing", "pair", "other", "zero", "string"])
 def test_refund_checks_original_run_allocation(client, monkeypatch, drift):
     """订单桶有过配额分配时，即使余额和净流水相等也要能逐笔还原。"""
     from app.models.ai import AIPlatformConnection, AIPlatformModel, AIWalletRun
@@ -197,7 +197,9 @@ def test_refund_checks_original_run_allocation(client, monkeypatch, drift):
                 request_key="test",
                 request_hash="0" * 64,
                 policy={},
-                allocation=[{"bucket_id": target, "units": 10}],
+                allocation=[
+                    {"bucket_id": target, "units": {"zero": 0, "string": "10"}.get(drift, 10)}
+                ],
                 quoted_max=10,
                 state="failed",
                 expires_at=utcnow(),

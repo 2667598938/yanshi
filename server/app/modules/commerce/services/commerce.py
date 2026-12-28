@@ -87,7 +87,8 @@ def _order_no():
 
 
 def _refund_no():
-    return "RF" + utcnow().strftime("%Y%m%d") + secrets.token_hex(4).upper()
+    # RF 后原为八位日期。V 标识本版申请必须有原交易凭据。
+    return "RFV" + utcnow().strftime("%Y%m%d") + secrets.token_hex(4).upper()
 
 
 def seed_products(db, settings):
@@ -957,6 +958,8 @@ def _paid_for_refund(db, order, refund, *, pin=False):
         .execution_options(populate_existing=True)
     ).all()
     original = _original_trade(order, refund, payments[0])
+    if refund.refund_no.startswith("RFV") and not any(e.provider == _REQUEST for e in events):
+        raise ApiError(409, 40901, "未找到原退款申请凭据，请人工核对")
     if any(event.order_id != order.id or event.payload != original for event in events):
         raise ApiError(409, 40901, "原退款交易已变化，请人工对账")
     submitted = any(event.provider == _SUBMISSION for event in events)
@@ -1061,7 +1064,47 @@ def _record_difference(db, order, refund, original, provider_refund_no):
     return refund
 
 
-def _apply_refund_result(db, order, refund, original, result, store, other_key):
+def _wait_record(db, number):
+    return db.scalar(
+        select(CommercePaymentEvent)
+        .where(
+            CommercePaymentEvent.provider == "refund_wait", CommercePaymentEvent.event_id == number
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
+def _dispatch(db, request, refund):
+    # 和渠道前的授权复核、冻结一并提交。仅记录随机代次，不依赖短租约判断调用已结束。
+    record = _wait_record(db, refund.refund_no)
+    if record is None:
+        record = CommercePaymentEvent(
+            provider="refund_wait", event_id=refund.refund_no, order_id=refund.order_id, payload=[]
+        )
+        db.add(record)
+    token = secrets.token_hex(16)
+    record.payload = [*record.payload, token]
+    number = refund.refund_no
+    commit_workspace(db, request)
+    request.state.refund_call = number, token
+
+
+def finish_call(db, request):
+    # 成功、失败或异常返回都只撤下本代。进程中断留下的未知调用仍可查单核实成功，
+    # 不能仅凭超时自动解除冻结或开放重发。
+    call = getattr(request.state, "refund_call", None)
+    if call:
+        number, token = call
+        db.rollback()
+        _write(db)
+        record = _wait_record(db, number)
+        if record and token in record.payload:
+            record.payload = [item for item in record.payload if item != token]
+        db.commit()
+
+
+def _apply_refund_result(db, order, refund, original, result, request, other_key):
     raw = result.raw
     if (
         not isinstance(raw, dict)
@@ -1081,8 +1124,14 @@ def _apply_refund_result(db, order, refund, original, result, store, other_key):
         raise ApiError(502, 50201, "渠道退款信息与原申请不一致，请人工核对")
     # 发送和查单可能同时等待渠道。失败不能提前解冻权益或开放驳回重发，
     # processing 也不能用暂时的渠道号遮蔽另一端随后到达的成功回执。
-    if result.status != "success" and store.read_locked(db, other_key):
-        raise ApiError(409, 40901, "原退款仍在核对中，请稍后同步原单")
+    if result.status != "success":
+        record = _wait_record(db, refund.refund_no)
+        if (
+            not record
+            or record.payload != [request.state.refund_call[1]]
+            or request.app.state.transient.read_locked(db, other_key)
+        ):
+            raise ApiError(409, 40901, "原退款仍在核对中，请稍后同步原单")
     try:
         payment = _paid_for_refund(db, order, refund)
         if _original_trade(order, refund, payment) != original:
@@ -1119,7 +1168,10 @@ def review_refund(db, request, admin, refund_no, decision, note=""):
         or _difference(db, refund) is not None
     ):
         raise ApiError(409, 40901, "退款单已处理")
-    if request.app.state.transient.read_locked(db, query_key(refund_no)):
+    record = _wait_record(db, refund_no)
+    if (record and record.payload) or request.app.state.transient.read_locked(
+        db, query_key(refund_no)
+    ):
         raise ApiError(409, 40901, "正在核对原退款单，请稍后刷新")
     refund.reviewer_id = admin.id
     refund.review_note = note
@@ -1148,7 +1200,7 @@ def review_refund(db, request, admin, refund_no, decision, note=""):
     )
     original = _original_trade(order, refund, payment)
     refund.status = "processing"
-    commit_workspace(db, request)
+    _dispatch(db, request, refund)
     try:
         result = adapter.create_refund(*args)
     except payment_adapters.PaymentError as exc:
@@ -1157,9 +1209,7 @@ def review_refund(db, request, admin, refund_no, decision, note=""):
     # 发送期间另一连接可能已查到成功，权益待核对的单据仍会显示 processing。
     if refund.status != "processing" or _difference(db, refund) is not None:
         raise ApiError(409, 40901, "退款状态已变化，请刷新")
-    row = _apply_refund_result(
-        db, order, refund, original, result, request.app.state.transient, query_key(refund_no)
-    )
+    row = _apply_refund_result(db, order, refund, original, result, request, query_key(refund_no))
     return row, True
 
 
@@ -1186,7 +1236,7 @@ def sync_refund(db, request, refund_no):
     expected = (refund.status, refund.reviewed_at, refund.provider_refund_no)
     try:
         adapter = payment_adapters.adapter_for(request.app.state.settings, payment.provider)
-        commit_workspace(db, request)
+        _dispatch(db, request, refund)
         result = adapter.query_refund(refund_no)
     except payment_adapters.PaymentError as exc:
         raise ApiError(503, 50302, str(exc)) from exc
@@ -1196,9 +1246,7 @@ def sync_refund(db, request, refund_no):
         or _difference(db, refund) is not None
     ):
         raise ApiError(409, 40901, "退款状态已变化，请刷新")
-    row = _apply_refund_result(
-        db, order, refund, original, result, request.app.state.transient, review_key(refund_no)
-    )
+    row = _apply_refund_result(db, order, refund, original, result, request, review_key(refund_no))
     return row, True
 
 

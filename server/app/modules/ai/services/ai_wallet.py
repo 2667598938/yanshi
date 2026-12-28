@@ -173,6 +173,7 @@ def _allocation_errors(rows):
             expiry[row.bucket_id] = row.expires_at
 
     expected = {}
+    referenced = set()
     remaining = first.debited
     allocated = 0
     pending = first.state == "reserved"
@@ -187,6 +188,9 @@ def _allocation_errors(rows):
             invalid = True
             continue
         key, units = part.get("bucket_id"), part.get("units")
+        # 即使数量损坏或整笔流水丢失，仍需标记原分配能定位到的桶。
+        if type(key) is int:
+            referenced.add(key)
         if type(key) is not int or key in expected or type(units) is not int or units <= 0:
             invalid = True
             continue
@@ -205,7 +209,7 @@ def _allocation_errors(rows):
             else:
                 events["expire", 0, -refund] += 1
 
-    keys = expected.keys() | actual.keys()
+    keys = referenced | actual.keys()
     if invalid or remaining or allocated != first.quoted_max:
         return keys | {None}  # 无法定位桶时，运行本身仍须报错。
     return {key for key in keys if expected.get(key) != actual.get(key)}

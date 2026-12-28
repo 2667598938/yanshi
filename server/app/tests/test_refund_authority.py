@@ -477,7 +477,33 @@ def test_existing_refund_does_not_invent_request_event(client):
             provider="refund_request", event_id=number
         )
         assert history.delete() == 1
-    assert approve(client, admin, number).is_success
+    assert approve(client, admin, number).status_code == 409
+    with factory.begin() as db:
+        # 已上线前缀只可能是 RF 加日期和随机十六进制后缀。
+        legacy = "RF20261212ABCDEF01"
+        db.query(CommerceRefund).one().refund_no = legacy
+    assert approve(client, admin, legacy).is_success
     with factory() as db:
         assert db.query(CommerceRefund).one().status == "success"
         assert db.query(CommercePaymentEvent).filter_by(provider="refund_request").count() == 0
+
+
+def test_expired_transient_leases_cannot_discard_success(client, monkeypatch):
+    import time
+
+    from app.infra.services import persistent_transient
+
+    # 保持渠道调用在途，推进共享存储时钟到 120 秒租约之后。
+    store = persistent_transient.PersistentTransientStore
+    acquire = store.set_once
+
+    def short_lease(self, key, owner, ttl):
+        result = acquire(self, key, owner, ttl)
+        if key.startswith("refund-review:") and result:
+            monkeypatch.setattr(
+                persistent_transient, "time", SimpleNamespace(time=lambda: time.time() + 121)
+            )
+        return result
+
+    monkeypatch.setattr(store, "set_once", short_lease)
+    test_failed_query_cannot_reopen_inflight_submission(client, monkeypatch)

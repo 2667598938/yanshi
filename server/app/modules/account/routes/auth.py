@@ -24,7 +24,7 @@ from app.modules.account.schemas.account import (
     ResetVerifyInput,
     TokenInput,
 )
-from app.modules.account.services.email_identity import binding
+from app.modules.account.services.email_identity import CODE_TTL, binding
 from app.modules.account.services.profile import profile_write
 from app.modules.account.services.security import (
     REFRESH_COOKIE,
@@ -38,7 +38,6 @@ from app.modules.operations.services.site_config import config_get
 
 router = APIRouter(prefix="/api/v1", tags=["auth"])
 
-CODE_TTL = 300  # 验证码 5 分钟有效
 CODE_MAX_ATTEMPTS = 5  # 输错 5 次作废
 
 
