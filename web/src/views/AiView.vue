@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, onMounted, onBeforeUnmount, nextTick, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { fmtDateTime } from '../utils/time'
 import {
   Sparkles,
   MessageCircle,
@@ -158,6 +159,23 @@ const walletRecoveryError = ref('')
 const recoveredQuoteRetry = ref(null)
 let walletRecoveryController
 let walletGeneration = 0
+let walletExpiryTimer
+function scheduleWalletExpiry(expiry) {
+  clearTimeout(walletExpiryTimer)
+  if (!expiry) return
+  const delay = Date.parse(expiry) - Date.now()
+  if (!Number.isFinite(delay) || delay <= 0) return
+  // Recheck far-away dates without overflowing the browser timer.
+  walletExpiryTimer = setTimeout(
+    () => {
+      if (!alive || !account.isCurrent() || !platform.value) return
+      if (Date.parse(expiry) > Date.now()) scheduleWalletExpiry(expiry)
+      else refreshWallet()
+    },
+    Math.min(delay + 250, 2147483647),
+  )
+}
+watch(wallet, (summary) => scheduleWalletExpiry(summary?.next_expiry?.expires_at))
 const isolatedText = computed(
   () =>
     platform.value && (wallet.value?.policy_version === 'isolated-text-v1' || walletError.value),
@@ -521,6 +539,7 @@ onBeforeUnmount(() => {
   persistDraft()
   document.documentElement.classList.remove('ai-neural-dark')
   alive = false
+  clearTimeout(walletExpiryTimer)
   conversationGeneration++
   clearTimeout(draftTimer)
   window.removeEventListener('resize', viewportChanged)
@@ -2528,8 +2547,13 @@ async function importTasks() {
           <span v-if="walletError">研时额度暂不可读</span>
           <span v-else-if="isolatedFree">隔离免费验收</span>
           <span v-else
-            >隔离文本验收 · 研时额度可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}</span
-          >
+            >隔离文本验收 · 研时额度可用 {{ wallet.available }} · 预占 {{ wallet.reserved }}
+            <span v-if="wallet.next_expiry">
+              · 其中 {{ wallet.next_expiry.available }} 点将于
+              {{ fmtDateTime(wallet.next_expiry.expires_at) }} 到期（本地时间）</span
+            >
+            <span v-if="wallet.reserved"> · 已过期的预占余额不会退回</span>
+          </span>
           <button v-if="walletError" class="act-btn" type="button" @click="refreshWallet">
             刷新额度
           </button>

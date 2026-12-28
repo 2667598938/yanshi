@@ -917,8 +917,11 @@ def test_wallet_local_grant_cannot_fund_external_model(wallet, upstream):
 
 def test_wallet_admin_reconciles_snapshots_against_events(wallet, upstream):
     client, admin, member, _, uid, _, sessions = wallet
-    local = grant(wallet, 500, "local-snapshot", scope="local_only")["bucket_id"]
-    external = grant(wallet, 500, "general-snapshot")["bucket_id"]
+    deadline = (utcnow() + timedelta(hours=1)).isoformat() + "Z"
+    local = grant(wallet, 500, "local-snapshot", scope="local_only", expires_at=deadline)[
+        "bucket_id"
+    ]
+    external = grant(wallet, 500, "general-snapshot", expires_at=deadline)["bucket_id"]
     receipt = events(send(wallet, "reconciliation"))[-1]["receipt"]
     assert receipt["debited_units"] == 13
     route = f"{ADMIN}/wallet/reconciliation"
@@ -929,6 +932,8 @@ def test_wallet_admin_reconciles_snapshots_against_events(wallet, upstream):
         "items": [
             dict(
                 bucket_id=local,
+                expires_at=deadline,
+                expired=False,
                 scope="local_only",
                 available=500,
                 reserved=0,
@@ -948,6 +953,8 @@ def test_wallet_admin_reconciles_snapshots_against_events(wallet, upstream):
         "items": [
             dict(
                 bucket_id=external,
+                expires_at=deadline,
+                expired=False,
                 scope="general",
                 available=488,
                 reserved=0,

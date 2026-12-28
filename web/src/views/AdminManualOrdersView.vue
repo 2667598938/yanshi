@@ -1,4 +1,5 @@
 <script setup>
+import { manualGiftTerms } from '../utils/creditTerms'
 import { productBenefit } from '../utils/productBenefit'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -42,6 +43,10 @@ const status = computed({
   },
 })
 const membershipProducts = computed(() => products.value.filter((p) => p.active))
+const giftProduct = computed(() => membershipProducts.value.find((p) => p.sku === gift.value.sku))
+const giftDays = computed(
+  () => giftProduct.value?.gift_valid_days ?? giftProduct.value?.token_valid_days,
+)
 let listRequest = 0
 let detailRequest = 0
 
@@ -123,22 +128,31 @@ async function act(action) {
 
 async function sendGift() {
   if (busy.value) return
-  if (!gift.value.user_id || !gift.value.sku) {
+  if (!gift.value.user_id || !giftProduct.value) {
     toast('请选择用户和商品')
+    return
+  }
+  if (giftProduct.value.kind === 'token' && !(giftDays.value > 0)) {
+    toast('请先核对商品的赠送期限')
     return
   }
   busy.value = true
   try {
-    await adminCommerceApi.giftManual({
+    const row = await adminCommerceApi.giftManual({
+      expected_version: giftProduct.value.version,
       user_id: Number(gift.value.user_id),
       sku: gift.value.sku,
       note: gift.value.note || '管理员赠送',
     })
-    toast('已赠送并履约，金额为 0，不计入营业收入')
+    toast(manualGiftTerms(row) || '已赠送并履约，金额为 0，不计入营业收入')
     gift.value = { user_id: '', sku: '', note: '管理员赠送' }
     await load()
   } catch (e) {
     toast(e.message)
+    if (e.status === 409) {
+      gift.value.sku = ''
+      await load()
+    }
   } finally {
     busy.value = false
   }
@@ -203,7 +217,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         </div>
         <div v-if="selected.product.kind === 'token'" class="kv">
           <span>{{ selected.source === 'gift' ? '赠送额度' : '购买额度' }}</span>
-          <b>{{ productBenefit(selected.product) }}</b>
+          <b>{{ manualGiftTerms(selected) || productBenefit(selected.product) }}</b>
         </div>
         <div class="kv">
           <span>金额</span><b>{{ fmt(selected.amount_cents) }}</b>
@@ -282,9 +296,17 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
       </div>
 
       <div class="card gift-card">
-        <div class="section-title"><Gift :size="18" />赠送会员 / Token</div>
-        <p class="hint">
-          赠送会生成 source=gift 的人工订单并直接履约，金额固定为 0；不写入现金流水。
+        <div class="section-title"><Gift :size="18" />赠送会员或 AI 额度</div>
+        <p class="hint">赠送后立即发放，订单金额为 0，不计入收入。</p>
+        <p v-if="giftProduct?.kind === 'token'" role="status" class="hint">
+          {{
+            giftDays > 0
+              ? giftProduct.token_units +
+                ' 点 AI 额度，自发放起有效 ' +
+                giftDays +
+                ' 天，到期未用部分作废。'
+              : '赠送期限待核对'
+          }}
         </p>
         <div class="gift-form">
           <select v-model="gift.user_id">
@@ -299,7 +321,9 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
               {{ p.title }} ·
               {{
                 p.kind === 'token'
-                  ? '赠送有效期 ' + (p.gift_valid_days ?? p.token_valid_days) + ' 天'
+                  ? (p.gift_valid_days ?? p.token_valid_days) > 0
+                    ? '赠送有效期 ' + (p.gift_valid_days ?? p.token_valid_days) + ' 天'
+                    : '赠送期限待核对'
                   : fmt(p.price_cents)
               }}
             </option>

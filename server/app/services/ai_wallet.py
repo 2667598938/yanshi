@@ -21,6 +21,7 @@ from ..models.ai import (
     AIWalletQuote,
     AIWalletRun,
 )
+from ..serializers import iso
 from ..time import utcnow
 from . import (
     ai_free_budget,
@@ -128,8 +129,16 @@ def balance(db, user_id):
             AIWalletBucket.scope == "general",
         )
     ).all()
+    spendable = [row for row in rows if row.available and row.valid_at(now)]
+    deadline = min((row.expires_at for row in spendable if row.expires_at), default=None)
     return {
-        "available": sum(row.available for row in rows if row.valid_at(now)),
+        "available": sum(row.available for row in spendable),
+        "next_expiry": {
+            "expires_at": iso(deadline),
+            "available": sum(row.available for row in spendable if row.expires_at == deadline),
+        }
+        if deadline
+        else None,
         "reserved": sum(row.reserved for row in rows),
         "policy_version": POLICY["version"],
     }
@@ -169,6 +178,7 @@ def reconcile_buckets(db, user_id, after_id, limit):
         select(
             AIWalletBucket.id,
             AIWalletBucket.scope,
+            AIWalletBucket.expires_at,
             AIWalletBucket.available,
             AIWalletBucket.reserved,
         )
@@ -184,6 +194,7 @@ def reconcile_buckets(db, user_id, after_id, limit):
         select(
             page.c.id,
             page.c.scope,
+            page.c.expires_at,
             page.c.available,
             page.c.reserved,
             func.count(AIWalletEvent.id).label("event_count"),
@@ -194,15 +205,19 @@ def reconcile_buckets(db, user_id, after_id, limit):
         .group_by(
             page.c.id,
             page.c.scope,
+            page.c.expires_at,
             page.c.available,
             page.c.reserved,
         )
         .order_by(page.c.id)
     ).all()
+    at = utcnow()
     items = [
         {
             "bucket_id": row.id,
             "scope": row.scope,
+            "expires_at": iso(row.expires_at),
+            "expired": row.expires_at is not None and row.expires_at <= at,
             "available": row.available,
             "reserved": row.reserved,
             "ledger_available": int(row.ledger_available),
@@ -227,7 +242,14 @@ def reconcile_run(db, run_id):
             func.sum(case((event.kind == "settle", -event.reserved_delta), else_=0)).label(
                 "debited"
             ),
+            func.sum(case((event.kind == "release", event.available_delta), else_=0)).label(
+                "released"
+            ),
+            func.sum(case((event.kind == "expire", -event.reserved_delta), else_=0)).label(
+                "expired"
+            ),
             func.sum(event.reserved_delta).label("outstanding"),
+            func.sum(event.available_delta).label("available_change"),
         )
         .where(event.run_id == run_id)
         .group_by(event.run_id)
@@ -239,6 +261,9 @@ def reconcile_run(db, run_id):
             totals.c.held,
             totals.c.debited,
             totals.c.outstanding,
+            totals.c.released,
+            totals.c.expired,
+            totals.c.available_change,
             AIFreeReservation,
             AIPlatformStatementEntry,
         )
@@ -256,7 +281,17 @@ def reconcile_run(db, run_id):
     ).one_or_none()
     if row is None:
         raise ApiError(404, 40401, "生成记录不存在")
-    run, held, debited, outstanding, reservation, statement = row
+    (
+        run,
+        held,
+        debited,
+        outstanding,
+        released,
+        expired,
+        available_change,
+        reservation,
+        statement,
+    ) = row
     expected_outstanding = run.quoted_max if run.state == "reserved" else 0
     rates = run.policy.get("supplier_rates")
     estimate = ai_usage.wallet_supplier_estimate(run)
@@ -296,9 +331,13 @@ def reconcile_run(db, run_id):
         "ledger_held_units": int(held or 0),
         "ledger_debited_units": int(debited or 0),
         "ledger_outstanding_units": int(outstanding or 0),
+        "ledger_released_units": int(released or 0),
+        "ledger_expired_units": int(expired or 0),
         "consistent": (held or 0) == run.quoted_max
         and (debited or 0) == run.debited
-        and (outstanding or 0) == expected_outstanding,
+        and (outstanding or 0) == expected_outstanding
+        and (available_change or 0) == (released or 0) - run.quoted_max
+        and (released or 0) + (expired or 0) == run.quoted_max - run.debited - expected_outstanding,
     }
 
 
@@ -732,7 +771,7 @@ def finish(db, user_id, run_id, *, reason=None, result=None, unsent=False, misma
 
     remaining = run.debited
     for entry in run.allocation:
-        bucket = db.get(AIWalletBucket, entry["bucket_id"])
+        bucket = db.get(AIWalletBucket, entry["bucket_id"], populate_existing=True)
         allocated = entry["units"]
         debit = min(remaining, allocated)
         if debit:

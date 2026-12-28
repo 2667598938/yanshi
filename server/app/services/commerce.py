@@ -840,7 +840,7 @@ def refund_preview(db, user, order_no):
         kind=kind,
         remaining_cents=order.amount_cents - order.refunded_cents,
         remaining_units=_remaining_units(db, order),
-        available_units=bucket.available if bucket else None,
+        available_units=(bucket.available if bucket.valid_at(utcnow()) else 0) if bucket else None,
     )
 
 
@@ -943,11 +943,19 @@ def _move_refund_tokens(db, order, refund, units, action):
     if not bucket or held not in (0, units) or bucket.reserved < held:
         raise ApiError(409, 40901, "原订单冻结记录异常，请人工核对")
     if action == "refund_hold":
+        if not bucket.valid_at(utcnow()):
+            raise ApiError(409, 40901, "原订单额度已过期，无法冻结，请人工核对退款")
         if held:
             raise ApiError(409, 40901, "退款已有冻结记录")
         available_delta, reserved_delta = -units, units
     elif action == "refund_free":
-        available_delta, reserved_delta = held, -held
+        # An old, time-limited purchase can expire while waiting for the
+        # provider. Only the units held by this refund may leave reserved.
+        if not bucket.valid_at(utcnow()):
+            action = "expire"
+            available_delta, reserved_delta = 0, -held
+        else:
+            available_delta, reserved_delta = held, -held
     else:
         available_delta, reserved_delta = held - units, -held
     if bucket.available + available_delta < 0:

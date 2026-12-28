@@ -91,6 +91,7 @@ class ManualTransitionInput(Strict):
 
 
 class ManualGiftInput(Strict):
+    expected_version: int | None = Field(default=None, ge=1, strict=True)
     user_id: int = Field(ge=1)
     sku: str = Field(min_length=1, max_length=48)
     note: str = Field(default="管理员赠送", max_length=500)

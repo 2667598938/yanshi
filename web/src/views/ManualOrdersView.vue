@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, ChevronRight, ClipboardList, ReceiptText } from 'lucide-vue-next'
+import { manualGiftTerms } from '../utils/creditTerms'
 import { commerceApi } from '../api'
 import { useToast } from '../composables/useToast'
 
@@ -65,6 +66,7 @@ onMounted(async () => {
             <em :class="item.status">{{ STATUS[item.status] || item.status }}</em>
           </div>
           <div class="oi-title">{{ item.product.title }}</div>
+          <p v-if="manualGiftTerms(item)" class="gift-terms">{{ manualGiftTerms(item) }}</p>
           <div class="oi-foot">
             <span>{{ fmt(item.amount_cents) }}</span>
             <span>{{ new Date(item.created_at).toLocaleDateString() }}</span>
@@ -163,6 +165,12 @@ onMounted(async () => {
   font-size: 15px;
   font-weight: 600;
 }
+.gift-terms {
+  white-space: pre-line;
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
 .oi-foot {
   display: flex;
   align-items: center;
@@ -185,6 +193,53 @@ onMounted(async () => {
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .order-item{border:1px solid var(--line);border-radius:15px;transition:border-color .2s;}.ub-r2 :is(.oi-head,.oi-foot){flex-wrap:wrap;gap:8px;}.ub-r2 :is(.oi-title,.mono){overflow-wrap:anywhere;}.ub-r2 .mono{font-variant-numeric:tabular-nums;}.ub-r2 .primary{min-height:44px;}@media(hover:hover){.ub-r2 .order-item:hover{border-color:var(--primary);}}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .order-item {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  transition: border-color 0.2s;
+}
+.ub-r2 :is(.oi-head, .oi-foot) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-r2 :is(.oi-title, .mono) {
+  overflow-wrap: anywhere;
+}
+.ub-r2 .mono {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 .primary {
+  min-height: 44px;
+}
+@media (hover: hover) {
+  .ub-r2 .order-item:hover {
+    border-color: var(--primary);
+  }
+}
 </style>

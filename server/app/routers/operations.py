@@ -215,7 +215,9 @@ def admin_manual_gift(
     user = db.get(User, body.user_id)
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
-    row = operations.admin_gift(db, admin, user, body.sku, body.note)
+    row = operations.admin_gift(
+        db, admin, user, body.sku, body.note, expected_version=body.expected_version
+    )
     audit(db, request, "admin.commerce.manual.gift", admin.id, detail=row.order_no)
     db.commit()
     return ok(operations.manual_order_payload(row, db, include_admin=True))

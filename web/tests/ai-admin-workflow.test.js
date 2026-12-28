@@ -810,6 +810,8 @@ describe('AI 管理合同', () => {
       ledger_held_units: 200,
       ledger_debited_units: 13,
       ledger_outstanding_units: 0,
+      ledger_released_units: 160,
+      ledger_expired_units: 27,
       provider_usage_quality: 'exact',
       supplier_cost_minor: null,
       consistent: true,
@@ -817,6 +819,8 @@ describe('AI 管理合同', () => {
     const bucket = {
       bucket_id: 12,
       scope: 'local_only',
+      expires_at: '2020-02-01T12:00:00Z',
+      expired: true,
       available: 200,
       reserved: 0,
       ledger_available: 201,
@@ -865,6 +869,7 @@ describe('AI 管理合同', () => {
     await forms[0].trigger('submit')
     await flushPromises()
     expect(wrapper.get('tbody').text()).toContain('有差异')
+    expect(wrapper.get('tbody').text()).toContain('已过期')
     await click('下一页')
     expect(wrapper.get('tbody').text()).toContain('一致')
     await click('上一页')
@@ -873,6 +878,7 @@ describe('AI 管理合同', () => {
     await wrapper.get('dialog select').setValue('local_only')
     const expiresAt = new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 16)
     await wrapper.get('dialog input[type=datetime-local]').setValue(expiresAt)
+    expect(wrapper.get('dialog').text()).toContain('本地时间')
     await submit()
     expect(wrapper.get('dialog').text()).toContain('重试会沿用同一个发放键和参数')
     await click('关闭')
@@ -888,6 +894,7 @@ describe('AI 管理合同', () => {
     await forms[1].trigger('submit')
     await flushPromises()
     expect(wrapper.get('.ai-details').text()).toContain('200 / 13 / 0')
+    expect(wrapper.get('.ai-details').text()).toContain('退回可用 / 到期作废160 / 27')
     expect(wrapper.get('.ai-details').text()).toContain('供应商实付待核')
     expect(wrapper.get('.ai-details').text()).toContain('模型标识待核')
     Object.assign(receipt, {

@@ -1969,6 +1969,12 @@ it('目录仍在读取时先展示已有服务的额度，等待授权目录期�
 
 it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
   isolatedCatalog()
+  aiPlatform.wallet.mockResolvedValueOnce({
+    policy_version: 'isolated-text-v1',
+    available: 1230,
+    reserved: 0,
+    next_expiry: { available: 75, expires_at: '2099-01-02T16:30:00Z' },
+  })
   aiApi.enabled.mockResolvedValue({
     enabled: false,
     personal_api_enabled: false,
@@ -1995,6 +2001,7 @@ it('隔离钱包只提交普通文本并展示实际扣减收据', async () => {
   })
   await render({ consent: false })
   expect(wrapper.text()).toContain('研时额度可用 1230 · 预占 0')
+  expect(wrapper.text()).toContain('其中 75 点将于 2099-01-')
   expect(wrapper.text()).not.toContain('今日已用 3 次')
   expect(wrapper.get('.search-btn').attributes('disabled')).toBeDefined()
   const consent = wrapper.get('.ai-options input[type=checkbox]')
@@ -2729,3 +2736,35 @@ it.each(['error', 'disconnect', 'stop'])(
     expect(wrapper.get('.retry-row').text()).not.toContain('继续回答')
   },
 )
+
+it('停留至最近一笔可用额度到期后，重新读取余额和期限', async () => {
+  isolatedCatalog()
+  await render({ consent: false })
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  try {
+    const expires_at = new Date(Date.now() + 2000).toISOString()
+    aiPlatform.wallet
+      .mockResolvedValueOnce({
+        policy_version: 'isolated-text-v1',
+        available: 1230,
+        reserved: 40,
+        next_expiry: { available: 75, expires_at },
+      })
+      .mockResolvedValueOnce({
+        policy_version: 'isolated-text-v1',
+        available: 1155,
+        reserved: 40,
+        next_expiry: null,
+      })
+    await wrapper.get('[aria-label="刷新平台额度"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('其中 75 点将于')
+    expect(wrapper.text()).toContain('已过期的预占余额不会退回')
+    await vi.advanceTimersByTimeAsync(2600)
+    await flushPromises()
+    expect(wrapper.text()).toContain('研时额度可用 1155 · 预占 40')
+    expect(wrapper.text()).not.toContain('其中 75 点将于')
+  } finally {
+    vi.useRealTimers()
+  }
+})

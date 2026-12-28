@@ -2,6 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { commerceApi } from '../src/api'
+import { fmtDateTime } from '../src/utils/time'
 import ManualOrderDetailView from '../src/views/ManualOrderDetailView.vue'
 
 vi.mock('vue-router', () => ({
@@ -28,4 +29,23 @@ it.each([
   await flushPromises()
   expect(wrapper.get('.order-card').text()).toContain(expected)
   wrapper.unmount()
+})
+
+it.each([
+  ['2020-12-31T23:05:00Z', '已过期'],
+  ['2099-12-31T23:05:00Z', '有效至'],
+  [null, '到期时间待核对'],
+])('后台赠额回读到账期限 %s', async (stamp, status) => {
+  commerceApi.manualOrder.mockResolvedValue({
+    order_no: 'M2',
+    source: 'gift',
+    status: 'fulfilled',
+    token_expires_at: stamp,
+    product: { kind: 'token', title: '学习包', token_units: 500, token_valid_days: 7 },
+  })
+  const w = mount(ManualOrderDetailView, { global: { stubs: { OperationContacts: true } } })
+  await flushPromises()
+  expect(w.get('.order-card').text()).toContain(status)
+  if (stamp) expect(w.get('.order-card').text()).toContain(fmtDateTime(stamp))
+  w.unmount()
 })

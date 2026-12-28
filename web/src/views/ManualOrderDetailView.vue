@@ -1,4 +1,5 @@
 <script setup>
+import { manualGiftTerms } from '../utils/creditTerms'
 import { productBenefit } from '../utils/productBenefit'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -159,8 +160,8 @@ onMounted(load)
           <div class="row">
             <span class="label">商品</span><span>{{ order.product.title }}</span>
           </div>
-          <p v-if="order.product.kind === 'token'" class="hint">
-            {{ order.source === 'gift' ? '后台赠送 · ' : '' }}{{ productBenefit(order.product) }}
+          <p v-if="order.product.kind === 'token'" class="hint credit-terms">
+            {{ manualGiftTerms(order) || productBenefit(order.product) }}
           </p>
           <div class="row">
             <span class="label">金额</span><span class="amount">{{ fmt(order.amount_cents) }}</span>
@@ -335,6 +336,9 @@ onMounted(load)
 .status.confirmed {
   background: #fffbeb;
   color: #b45309;
+}
+.credit-terms {
+  white-space: pre-line;
 }
 .hint {
   font-size: 12px;

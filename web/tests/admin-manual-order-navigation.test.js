@@ -6,7 +6,7 @@ import { adminCommerceApi } from '../src/api'
 import { routes } from '../src/router'
 
 vi.mock('../src/api', () => ({
-  adminApi: { members: async () => [] },
+  adminApi: { members: async () => [{ id: 42, nickname: '测试用户' }] },
   adminCommerceApi: {
     manualOrders: vi.fn(),
     manualOrder: vi.fn(),
@@ -99,4 +99,34 @@ it('后台赠送显示赠送期限，已下单的购买包仍按快照展示', a
   await open(base + '/A')
   expect(view.get('.gift-card').text()).toContain('赠送有效期 7 天')
   expect(view.get('.detail').text()).toContain('无固定到期日')
+})
+
+it('赠送时绑定所见商品版本，期限变更后先刷新供重新确认', async () => {
+  const product = {
+    sku: 'gift',
+    kind: 'token',
+    title: '阅读',
+    active: true,
+    token_units: 100,
+    token_valid_days: null,
+    gift_valid_days: 7,
+    version: 2,
+  }
+  adminCommerceApi.products
+    .mockResolvedValueOnce([product])
+    .mockResolvedValueOnce([{ ...product, version: 3, gift_valid_days: 3 }])
+  adminCommerceApi.giftManual.mockRejectedValueOnce({ status: 409, message: '商品已更新' })
+  await open(base)
+  const selects = view.findAll('.gift-form select')
+  await selects[0].setValue('42')
+  await selects[1].setValue('gift')
+  expect(view.get('.gift-card').text()).toContain('自发放起有效 7 天')
+  await view.get('.gift-form button').trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.giftManual).toHaveBeenCalledTimes(1)
+  expect(adminCommerceApi.giftManual).toHaveBeenCalledWith(
+    expect.objectContaining({ user_id: 42, sku: 'gift', expected_version: 2 }),
+  )
+  expect(view.get('.gift-card').text()).toContain('赠送有效期 3 天')
+  expect(selects[1].element.value).toBe('')
 })

@@ -1,5 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { fmtDateTime } from '../../utils/time'
+import { bucketDeadline } from '../../utils/creditTerms'
 import { aiAdminApi } from '../../api/aiAdmin'
 import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
@@ -27,6 +29,11 @@ const grantDraft = ref(null)
 const lockedGrant = ref(null)
 const refreshError = ref('')
 const { busy, error, success, clear, run } = useRequest()
+
+const localExpiry = computed(() => {
+  const expiry = grantDraft.value?.expiresAt
+  return expiry ? fmtDateTime(expiry + 'Z') : ''
+})
 
 async function fetchBuckets(userId, cursor = 0, destination = 1) {
   const result = await aiAdminApi.walletBuckets({ user_id: userId, after_id: cursor, limit: 25 })
@@ -185,7 +192,10 @@ async function submitGrant() {
     </div>
     <AiFeedback :busy="busy" :error="grantOpen ? '' : error || refreshError" :success="success" />
     <template v-if="bucketPage">
-      <p class="ai-note">当前用户 ID {{ selectedUser }}</p>
+      <p class="ai-note">
+        当前用户 ID {{ selectedUser }} ·
+        到期时间按本地时区显示。已过期批次不计入可用额度，原预占的未用部分到期作废。
+      </p>
       <div
         v-if="bucketPage.items.length"
         class="ai-table-wrap"
@@ -197,6 +207,7 @@ async function submitGrant() {
             <tr>
               <th scope="col">额度桶</th>
               <th scope="col">用途</th>
+              <th scope="col">有效期</th>
               <th scope="col">余额快照（可用 / 预占）</th>
               <th scope="col">账本重建（可用 / 预占）</th>
               <th scope="col">核对结果</th>
@@ -206,6 +217,7 @@ async function submitGrant() {
             <tr v-for="bucket in bucketPage.items" :key="bucket.bucket_id">
               <td>{{ bucket.bucket_id }}</td>
               <td>{{ labelFor(scopes, bucket.scope) }}</td>
+              <td>{{ bucketDeadline(bucket) }}</td>
               <td>{{ number(bucket.available) }} / {{ number(bucket.reserved) }}</td>
               <td>{{ number(bucket.ledger_available) }} / {{ number(bucket.ledger_reserved) }}</td>
               <td>{{ bucket.consistent ? '一致' : '有差异' }}</td>
@@ -247,6 +259,14 @@ async function submitGrant() {
         {{ number(receipt.ledger_held_units) }} / {{ number(receipt.ledger_debited_units) }} /
         {{ number(receipt.ledger_outstanding_units) }}
       </dd>
+      <template
+        v-if="receipt.ledger_released_units != null && receipt.ledger_expired_units != null"
+      >
+        <dt>退回可用 / 到期作废</dt>
+        <dd>
+          {{ number(receipt.ledger_released_units) }} / {{ number(receipt.ledger_expired_units) }}
+        </dd>
+      </template>
       <dt>输入 / 输出 Token</dt>
       <dd>{{ number(receipt.input_tokens) }} / {{ number(receipt.output_tokens) }}</dd>
       <dt>供应商用量质量</dt>
@@ -312,6 +332,9 @@ async function submitGrant() {
             :readonly="Boolean(lockedGrant)"
             required
         /></label>
+        <p v-if="localExpiry" class="ai-note" role="status">
+          本地时间 {{ localExpiry }} 到期。到期后未使用的额度作废，已预占的剩余点数不再退回。
+        </p>
         <label
           >发放键<input
             v-model.trim="grantDraft.key"

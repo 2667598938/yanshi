@@ -73,3 +73,32 @@ export function claimTerms(item, now) {
   }
   return item.coupon ? ticketTerms(item.coupon, now) : ''
 }
+
+export function manualGiftTerms(order, now = Date.now()) {
+  if (order?.source !== 'gift' || order.product?.kind !== 'token') return ''
+  const days = order.product.token_valid_days
+  const period = days > 0 ? ' · 有效期 ' + days + ' 天' : ''
+  const limit = deadline(order.token_expires_at)
+  const end = !limit
+    ? '到期时间待核对'
+    : now >= limit
+      ? '已过期（' + fmtDateTime(limit) + '）'
+      : '有效至 ' + fmtDateTime(limit)
+  return (
+    '后台赠送 · ' +
+    order.product.token_units +
+    ' 点 AI 额度' +
+    period +
+    '\n' +
+    end +
+    (limit ? '（本地时间）' : '')
+  )
+}
+
+export function bucketDeadline(bucket, now = Date.now()) {
+  // Only the explicit null in a current response denotes an open-ended purchase.
+  if (bucket.expires_at === null) return '无固定到期日'
+  const limit = deadline(bucket.expires_at)
+  if (!limit) return '到期时间待核对'
+  return (bucket.expired || now >= limit ? '已过期 · ' : '有效至 ') + fmtDateTime(limit)
+}
