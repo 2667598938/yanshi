@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "FOCUS-01",
-    "scope": "修复长休息分钟调节、跨天统计和设备时区引起的热力图缺日",
+    "task_id": "ROOM-01",
+    "scope": "修复房间撤权后的共享数据残留和成员状态跨房混用",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/focus-cycle-dec29",
+    "target_branch": "integration/room-privacy-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "b53ff83e1185ef5732db25585a259addf4d2137e",
-    "current_action": "T11–T14 浏览器核验两轮休息、断网刷新、跨时区统计、年度热力图和任务重开。19 文件 95 项通过，构建通过。真机锁屏和通知送达待验。",
-    "next_action": "按 SOC-D05、SOC-D13 检查一起学房间内外的位置、隐私和撤权。旧 T69 的默认完整共享步骤不得当作扩大权限的依据。真实扣费保持关闭。"
+    "code_base_ref": "63e7e58b55371a44c12292a23fd7e17506cb17a0",
+    "current_action": "一起学 T27、T28、T30、T70、T72 部分验证。明确进入或离开，旧页面心跳停止，成员被移出清理视图。前端专项 66 项，后端按编号合计 61 项通过，构建通过。",
+    "next_action": "按已批准 SOC-D05 继续处理旧的学习详情与题图授权，核对历史记录和增量同步，保留本人访问。真实扣费保持关闭。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6415,7 +6415,45 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "pr": 306
+      "pr": 306,
+      "delivery_head_sha": "63e7e58b55371a44c12292a23fd7e17506cb17a0"
+    },
+    {
+      "id": "ROOM-01",
+      "scope": "修复房间撤权后的共享数据残留和成员状态跨房混用",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/room-privacy-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "63e7e58b55371a44c12292a23fd7e17506cb17a0",
+      "code_candidate_sha": "d59077f5450c9cbe61031e8b99e7c862a4205b5a",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "FOCUS-01"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "draft_status": "draft_verified",
+      "base_branch": "integration/focus-cycle-dec29",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "docs/acceptance-checklist.md",
+        "docs/specification-baseline/management/PROJECT-STATUS.md",
+        "server/app/routers/group.py",
+        "server/app/services/presence.py",
+        "server/app/services/room.py",
+        "server/app/tests/test_room_device_presence_projection.py",
+        "web/src/composables/useGroupPresence.js",
+        "web/src/views/RoomView.vue",
+        "web/tests/group-presence.test.js",
+        "web/tests/room-admission-race.test.js",
+        "docs/specification-baseline/evidence/20261229-room-privacy/",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "pr": 307
     }
   ],
   "required_workflows_by_pr": {

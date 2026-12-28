@@ -2190,7 +2190,43 @@
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "按 SOC-D05、SOC-D13 检查一起学房间内外的位置、隐私和撤权。旧 T69 的默认完整共享步骤不得当作扩大权限的依据。真实扣费保持关闭。",
-      "pr": 306
+      "pr": 306,
+      "delivery_head_sha": "63e7e58b55371a44c12292a23fd7e17506cb17a0"
+    },
+    {
+      "id": "H-ROOM-01",
+      "task_id": "ROOM-01",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "修复房间撤权后的共享数据残留和成员状态跨房混用",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/room-privacy-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "63e7e58b55371a44c12292a23fd7e17506cb17a0",
+      "code_candidate_sha": "d59077f5450c9cbe61031e8b99e7c862a4205b5a",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "docs/acceptance-checklist.md",
+        "docs/specification-baseline/management/PROJECT-STATUS.md",
+        "server/app/routers/group.py",
+        "server/app/services/presence.py",
+        "server/app/services/room.py",
+        "server/app/tests/test_room_device_presence_projection.py",
+        "web/src/composables/useGroupPresence.js",
+        "web/src/views/RoomView.vue",
+        "web/tests/group-presence.test.js",
+        "web/tests/room-admission-race.test.js",
+        "docs/specification-baseline/evidence/20261229-room-privacy/README.md",
+        "docs/specification-baseline/evidence/20261229-room-privacy/SHA256SUMS.txt",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "0223eefd0d2b661af45f4d66de2bb136bc29b794128e20144d45fefcfa900e33",
+      "local_status": "一起学 T27、T28、T30、T70、T72 部分验证。明确进入或离开，旧页面心跳停止，成员被移出清理视图。前端专项 66 项，后端按编号合计 61 项通过，构建通过。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "按已批准 SOC-D05 继续处理旧的学习详情与题图授权，核对历史记录和增量同步，保留本人访问。真实扣费保持关闭。",
+      "pr": 307
     }
   ],
   "required_fields": [
