@@ -125,6 +125,19 @@
         "No main merge or production deploy",
         "Retain existing permissions, wallet/credit idempotency, safe egress and truthful evidence"
       ]
+    },
+    {
+      "id": "AUTH-AI-STACK-20261228",
+      "state": "approved",
+      "source": "Owner 本轮从 #263 指定接续，沿用 AUTH-AI-REMEDIATION-20261228",
+      "scope": [
+        "Pillow 官方回补，天翼推理与视觉、678 模型身份、预算对账和回归整改",
+        "单写入者，独立分支及直父草稿，逐批回读并继续"
+      ],
+      "conditions": [
+        "不重发真实失败，不将模型标识自行等价，不生成腾讯请求，不变更收费开关，不泄露凭据",
+        "不得合并、部署或代签，费用须以真实账单为准"
+      ]
     }
   ],
   "future_research_push": "authorized by AUTH-OWNER-FULL-20261206 within project scope"

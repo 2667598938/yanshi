@@ -645,6 +645,29 @@
       "audit_status": "bounded_code_and_provider_evidence_reviewed_by_read_only_subagent",
       "formal_delivery_gate": "Parent dependency not done with registered candidate-bound project audit; no main merge or deploy readiness claimed",
       "next_action": "继续Pillow精确13.0.0源码+官方最小修复、native回归和严格审计，不放宽模型核对/用量上限"
+    },
+    {
+      "id": "H-AI-GW-15",
+      "task_id": "AI-GW-15",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "Pillow 13.0.0 官方修复回补与 native 验证",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-pillow-backport-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+      "code_candidate_sha": "bbd66197856bb3bac26c64b0f50e24dc86cb2fa9",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-pillow-backport/INDEPENDENT-AUDIT.md",
+        "docs/specification-baseline/evidence/20261228-ai-pillow-backport/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-pillow-backport/audit.json",
+        "docs/specification-baseline/evidence/20261228-ai-pillow-backport/SHA256SUMS.txt"
+      ],
+      "evidence_sha256": "2851e4ace643ed41a151007e956b33a1f654309b0b0f7305c9a675d4cd6a70f4",
+      "local_status": "两次独立构建同哈希，上游26、项目23及负向3通过。原版与修复版版本号相同，严格审计仍命中 CVE-2026-137940，发布阻塞。",
+      "audit_status": "bounded_read_only_review_formal_audit_pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "核天翼推理总上限及视觉协议、678模型标识和账单。"
     }
   ],
   "required_fields": [

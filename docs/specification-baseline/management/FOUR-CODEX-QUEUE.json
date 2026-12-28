@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-GW-14",
-    "scope": "失败诊断证据与所有探测能力输出上限整改",
-    "workspace": "/workspace/yanshi",
-    "target_branch": "integration/ai-provider-failure-evidence-dec28",
+    "task_id": "AI-GW-15",
+    "scope": "Pillow 13.0.0 官方修复回补与 native 验证",
+    "workspace": "/workspace/gateway",
+    "target_branch": "integration/ai-pillow-backport-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "c8853c9967f99ce832248a471361ae149b49a7e6",
-    "current_action": "Owner已授权的整改候选回归和草稿交付；不宣称正式父门禁完成",
-    "next_action": "立即继续Pillow13.0.0官方最小补丁的可复现构建与严格审计，腾讯不生成"
+    "code_base_ref": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+    "current_action": "两次独立构建同哈希，上游26、项目23及负向3通过。原版与修复版版本号相同，严格审计仍命中 CVE-2026-137940，发布阻塞。",
+    "next_action": "核天翼推理总上限及视觉协议、678模型标识和账单。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -4785,6 +4785,47 @@
         "evidence_path": "docs/specification-baseline/evidence/20261228-ai-provider-failure-evidence/INDEPENDENT-AUDIT.md",
         "evidence_sha256": "020157029763c0d8a44250ea0b10e2fb36e4a1300e546f6b6ae56ed5b89bb780",
         "registered_project_reviewer_assigned": false
+      },
+      "pr": 263,
+      "delivery_head_sha": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c"
+    },
+    {
+      "id": "AI-GW-15",
+      "scope": "Pillow 13.0.0 官方修复回补与 native 验证",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-pillow-backport-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+      "code_candidate_sha": "bbd66197856bb3bac26c64b0f50e24dc86cb2fa9",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "AI-GW-14"
+      ],
+      "status": "blocked",
+      "audit_status": "bounded_read_only_review_formal_audit_pending",
+      "draft_status": "local_candidate",
+      "base_branch": "integration/ai-provider-failure-evidence-dec28",
+      "execution_authorization": "AUTH-AI-STACK-20261228",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        ".github/workflows/ci.yml",
+        "deploy/azure/Dockerfile.api",
+        "server/app/tests/test_pillow_backport.py",
+        "server/scripts/pillow_backport.py",
+        "docs/specification-baseline/evidence/20261228-ai-pillow-backport/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/specification-baseline/management/AUTHORIZATION-LEDGER.json",
+        "README.md",
+        "server/README.md",
+        "server/deploy/部署步骤.md"
+      ],
+      "subagent_read_only_review": {
+        "agent_alias": "gateway_audit",
+        "reviewed_code_sha": "bbd66197856bb3bac26c64b0f50e24dc86cb2fa9",
+        "conclusion": "只读复验四个输入、两个构建及加载扩展，139 个 RECORD 项通过，仅扩展、WHEEL 和 RECORD 有变化。确认扫描仍阻塞，建议补充备用安装文档，已在交接提交补充。"
       }
     }
   ],

@@ -1,6 +1,12 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
-当前整改分支 `integration/ai-provider-failure-evidence-dec28` 从 #262 的 `c8853c9967f99ce832248a471361ae149b49a7e6` 继续。先看 [AI-GW-14 失败诊断与用量边界](../../specification-baseline/evidence/20261228-ai-provider-failure-evidence/README.md)，再读 [AI-GW-13 原始联调](../../specification-baseline/evidence/20261228-ai-sdk-live-validation/README.md)和 [AI-GW-12 预算与回归](../../specification-baseline/evidence/20261228-ai-supplier-budgets/README.md)。
+## AI-GW-15 · Pillow 13.0.0 官方修复回补与 native 验证
+
+从 [#263](https://github.com/2667598938/yanshi/pull/263) 的 `72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c` 接续，分支 `integration/ai-pillow-backport-dec28`，代码 `bbd66197856bb3bac26c64b0f50e24dc86cb2fa9`。[证据与限制](../../specification-baseline/evidence/20261228-ai-pillow-backport/README.md)。两次独立构建同哈希，上游26、项目23及负向3通过。原版与修复版版本号相同，严格审计仍命中 CVE-2026-137940，发布阻塞。
+
+核天翼推理总上限及视觉协议、678模型标识和账单。 正式依赖、独立签字及发布门禁尚未通过。腾讯未生成，上轮供应商实扣未知。
+
+AI-GW-14 整改分支 `integration/ai-provider-failure-evidence-dec28` 从 #262 的 `c8853c9967f99ce832248a471361ae149b49a7e6` 继续。先看 [AI-GW-14 失败诊断与用量边界](../../specification-baseline/evidence/20261228-ai-provider-failure-evidence/README.md)，再读 [AI-GW-13 原始联调](../../specification-baseline/evidence/20261228-ai-sdk-live-validation/README.md)和 [AI-GW-12 预算与回归](../../specification-baseline/evidence/20261228-ai-supplier-budgets/README.md)。
 
 ## 可直接交给下一位执行者
 

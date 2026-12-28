@@ -1,0 +1,21 @@
+{
+  "command": "python -m pip_audit -r requirements.lock --progress-spinner off --format json -o strict.json",
+  "version": "2.10.1",
+  "exit_code": 1,
+  "count": 83,
+  "lock_sha256": "ccdd296cade5569ccb6935dac47f18f787e6ad7a9c4b7e08e3a2265aeb51c122",
+  "raw_json_sha256": "3ea41c63afdec360cd8e1d1904fb4ced21d88227dd3bb93d1f7b5685e9d90e12",
+  "findings": [
+    {
+      "package": "pillow",
+      "version": "13.0.0",
+      "id": "CVE-2026-137940",
+      "aliases": [
+        "GHSA-rr9w-vmjp-9cg9"
+      ],
+      "fix_versions": []
+    }
+  ],
+  "ignored": [],
+  "release_gate": "blocked"
+}

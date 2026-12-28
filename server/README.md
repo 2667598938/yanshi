@@ -44,6 +44,8 @@ server/
 
 ## 本地启动
 
+> 安全提示：下列锁文件含原版 Pillow 13.0.0，仍报告 CVE-2026-137940。仅限隔离开发，勿处理不可信输入或用于发布。Linux x86_64 CPython 3.12 的[回补和验证步骤](../docs/specification-baseline/evidence/20261228-ai-pillow-backport/README.md)需在安装锁文件后执行。其他平台未验证。
+
 ```powershell
 cd server
 python -m venv .venv
