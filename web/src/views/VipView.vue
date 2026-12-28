@@ -1,4 +1,5 @@
 <script setup>
+import { productBenefit } from '../utils/productBenefit'
 import ProductCard from '../components/ProductCard.vue'
 import CampaignStrip from '../components/CampaignStrip.vue'
 import { ref, computed, onMounted, nextTick } from 'vue'
@@ -59,11 +60,6 @@ function couponDiscountText(coupon) {
   ]
     .filter(Boolean)
     .join('，')
-}
-function benefit(p) {
-  return p.kind === 'token'
-    ? `${p.token_units} 点 AI 额度 · 有效期 ${p.token_valid_days} 天`
-    : `有效期 ${p.days} 天 · 到期不自动续费`
 }
 const products = computed(() =>
   unavailable.value
@@ -283,7 +279,7 @@ onMounted(load)
       >
         <h3>确认订单</h3>
         <strong>{{ checkout.product.title }}</strong>
-        <div class="benefit-sub">{{ benefit(checkout.product) }}</div>
+        <div class="benefit-sub">{{ productBenefit(checkout.product) }}</div>
         <div class="summary">
           <span>商品金额</span>{{ money(checkout.confirmation.price_cents) }}
         </div>

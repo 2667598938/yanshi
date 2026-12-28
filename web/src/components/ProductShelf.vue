@@ -1,4 +1,5 @@
 <script setup>
+import { productBenefit } from '../utils/productBenefit'
 import { computed, ref, nextTick } from 'vue'
 import { Crown, Sparkles, Plus, ArrowLeft, Undo2 } from 'lucide-vue-next'
 import { adminCommerceApi as api } from '../api'
@@ -26,7 +27,7 @@ const rows = computed(() =>
 )
 const cash = (cents) => '¥' + (cents / 100).toFixed(2)
 function describe(p) {
-  return p.kind === 'membership' ? p.days + ' 天会员' : p.token_units + ' 点 AI 额度'
+  return p.kind === 'membership' ? p.days + ' 天会员' : productBenefit(p)
 }
 function settings(p) {
   return {
@@ -80,7 +81,8 @@ function open(p = null) {
         before: '',
         days: 30,
         token_units: '',
-        token_valid_days: 365,
+        token_valid_days: null,
+        gift_valid_days: 365,
         badge: '',
         lines: '',
         featured: false,
@@ -194,9 +196,9 @@ async function save() {
   if (price == null || before == null || (before && before <= price))
     return toast('价格最多两位小数。如填写原价，应高于售价')
   const membership = p.kind === 'membership'
-  const duration = Number(membership ? p.days : p.token_valid_days)
+  const duration = Number(membership ? p.days : p.gift_valid_days)
   if (!Number.isInteger(duration) || duration < 1 || duration > 3650)
-    return toast('有效天数请填 1 到 3650 的整数')
+    return toast((membership ? '会员天数' : '赠送有效天数') + '请填 1 到 3650 的整数')
   if (
     !membership &&
     (!Number.isInteger(Number(p.token_units)) || p.token_units < 1 || p.token_units > 10000000)
@@ -216,7 +218,7 @@ async function save() {
       original_price_cents: before,
       days: membership ? duration : 0,
       token_units: membership ? 0 : Number(p.token_units),
-      token_valid_days: membership ? 365 : duration,
+      ...(!membership && { token_valid_days: duration }),
       active: false,
     })
     replaceProduct(saved)
@@ -277,8 +279,8 @@ async function save() {
           </div>
         </div>
         <div class="actions">
-          <b>{{ cash(row.price_cents) }}</b
-          ><button :disabled="busy" @click="open(row)">调整展示</button
+          <b>{{ cash(row.price_cents) }}</b><button :disabled="busy" @click="open(row)">
+            调整展示</button
           ><button :disabled="busy" @click="toggle(row)">{{ row.active ? '下架' : '上架' }}</button>
         </div>
       </article>
@@ -313,11 +315,15 @@ async function save() {
             <label v-if="edit.kind === 'membership'"
               >会员天数<input v-model="edit.days" type="number" min="1"
             /></label>
-            <template v-else>
-              <label>发放点数<input v-model="edit.token_units" type="number" min="1" /></label>
-              <label>有效天数<input v-model="edit.token_valid_days" type="number" min="1" /></label>
-            </template>
+            <label v-else>发放点数<input v-model="edit.token_units" type="number" min="1" /></label>
           </div>
+          <details v-if="edit.kind === 'token' && !original">
+            <summary>仅后台赠送时有效 {{ edit.gift_valid_days }} 天</summary>
+            <label
+              >赠送有效天数<input v-model="edit.gift_valid_days" type="number" min="1" max="3650"
+            /></label>
+            <p>从后台赠送当天起算。用户自行购买的额度无固定到期日。</p>
+          </details>
           <label
             >一句介绍<textarea
               rows="2"

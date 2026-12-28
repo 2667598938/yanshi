@@ -1,11 +1,7 @@
 <script setup>
+import { productBenefit } from '../utils/productBenefit'
 import { Crown, Sparkles } from 'lucide-vue-next'
 defineProps({ p: { type: Object, required: true } })
-function benefit(p) {
-  return p.kind === 'token'
-    ? `${p.token_units} 点 AI 额度 · 有效期 ${p.token_valid_days} 天`
-    : `有效期 ${p.days} 天 · 到期不自动续费`
-}
 </script>
 <template>
   <div class="benefit-row">
@@ -18,7 +14,7 @@ function benefit(p) {
         <em v-if="p.badge || p.featured" class="plan-badge">{{ p.badge || '推荐' }}</em>
       </div>
       <div class="benefit-sub">
-        {{ benefit(p) }}
+        {{ productBenefit(p) }}
         <template v-if="p.original_price_cny"> · 原价 ¥{{ p.original_price_cny }}</template>
         <template v-if="p.purchase_limit_per_user">
           · 每人限购 {{ p.purchase_limit_per_user }} 次</template

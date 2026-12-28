@@ -10,7 +10,7 @@ vi.mock('../src/api', () => ({
   adminCommerceApi: {
     manualOrders: vi.fn(),
     manualOrder: vi.fn(),
-    products: async () => [],
+    products: vi.fn(async () => []),
     transitionManual: vi.fn(),
     giftManual: vi.fn(),
   },
@@ -83,4 +83,20 @@ it('慢到的 A 详情不能替换当前 B，返回列表时收起操作面板',
   await router.push(base)
   await flushPromises()
   expect(view.find('.detail').exists()).toBe(false)
+})
+
+it('后台赠送显示赠送期限，已下单的购买包仍按快照展示', async () => {
+  const product = {
+    sku: 'credits',
+    title: '学习包',
+    kind: 'token',
+    active: true,
+    token_units: 500,
+    token_valid_days: null,
+  }
+  adminCommerceApi.products.mockResolvedValueOnce([{ ...product, gift_valid_days: 7 }])
+  adminCommerceApi.manualOrder.mockResolvedValueOnce({ ...orders[0], product })
+  await open(base + '/A')
+  expect(view.get('.gift-card').text()).toContain('赠送有效期 7 天')
+  expect(view.get('.detail').text()).toContain('无固定到期日')
 })

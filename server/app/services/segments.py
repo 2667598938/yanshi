@@ -81,7 +81,7 @@ def _facts(db):
                 AIWalletBucket.user_id,
                 func.coalesce(func.sum(AIWalletBucket.available - AIWalletBucket.reserved), 0),
             )
-            .where(AIWalletBucket.expires_at > now)
+            .where(AIWalletBucket.valid_at(now))
             .group_by(AIWalletBucket.user_id)
         ).all()
     )

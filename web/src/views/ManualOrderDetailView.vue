@@ -1,4 +1,5 @@
 <script setup>
+import { productBenefit } from '../utils/productBenefit'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ClipboardCheck, Clock3, ReceiptText, Upload, X } from 'lucide-vue-next'
@@ -158,6 +159,9 @@ onMounted(load)
           <div class="row">
             <span class="label">商品</span><span>{{ order.product.title }}</span>
           </div>
+          <p v-if="order.product.kind === 'token'" class="hint">
+            {{ order.source === 'gift' ? '后台赠送 · ' : '' }}{{ productBenefit(order.product) }}
+          </p>
           <div class="row">
             <span class="label">金额</span><span class="amount">{{ fmt(order.amount_cents) }}</span>
           </div>

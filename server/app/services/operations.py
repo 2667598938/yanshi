@@ -19,7 +19,7 @@ from ..models.operations import CommerceManualLedger, CommerceManualOrder, Opera
 from ..time import utcnow
 from . import coupon
 from .billing import is_vip
-from .commerce import prepare_order, product_payload
+from .commerce import grant_order_tokens, prepare_order, product_payload
 
 CONTACT_PLACEMENTS = {"vip", "token", "support", "me", "activity", "all"}
 CONTACT_AUDIENCES = {"all", "user", "vip"}
@@ -323,43 +323,6 @@ def cancel_manual_order(db, user, order_no):
     return order
 
 
-def _grant_manual_token(db, order, snapshot):
-    units = int(snapshot.get("token_units") or 0)
-    if units <= 0:
-        raise ApiError(500, 50001, "Token 商品配置错误")
-    grant_key = f"manual:{order.order_no}"[:80]
-    bucket = db.scalar(
-        select(AIWalletBucket).where(
-            AIWalletBucket.user_id == order.user_id,
-            AIWalletBucket.grant_key == grant_key,
-        )
-    )
-    if bucket is None:
-        expires = utcnow() + timedelta(days=int(snapshot.get("token_valid_days") or 365))
-        bucket = AIWalletBucket(
-            user_id=order.user_id,
-            grant_key=grant_key,
-            scope="general",
-            available=units,
-            reserved=0,
-            expires_at=expires,
-        )
-        db.add(bucket)
-        db.flush()
-        db.add(
-            AIWalletEvent(
-                bucket_id=bucket.id,
-                actor_id=order.user_id,
-                kind="grant",
-                available_delta=units,
-                reserved_delta=0,
-            )
-        )
-    elif bucket.available != units:
-        raise ApiError(409, 40901, "人工订单额度已发生变化，需人工核对")
-    return grant_key
-
-
 def _fulfill_manual(db, order):
     if order.status == "fulfilled":
         return
@@ -389,7 +352,7 @@ def _fulfill_manual(db, order):
             )
         )
     elif kind == "token":
-        _grant_manual_token(db, order, snapshot)
+        grant_order_tokens(db, order, manual=True)
         db.add(
             CommerceManualLedger(
                 order_id=order.id,
@@ -535,6 +498,8 @@ def _refund_manual(db, admin, order, note):
 def admin_gift(db, admin, user, sku, note="管理员赠送"):
     product = _product_for_order(db, sku)
     snapshot = product_payload(product)
+    if product.kind == "token":
+        snapshot["token_valid_days"] = product.token_valid_days
     order = CommerceManualOrder(
         order_no=manual_order_no(),
         user_id=user.id,

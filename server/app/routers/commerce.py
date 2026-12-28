@@ -275,7 +275,7 @@ def admin_create_product(
         db.rollback()
         raise ApiError(409, 40901, "商品创建冲突，请刷新列表后核对") from None
     db.refresh(row)
-    return ok(commerce.product_payload(row))
+    return ok(commerce.product_payload(row, admin=True))
 
 
 @router.patch("/admin/commerce/products/{sku}")
@@ -332,7 +332,7 @@ def admin_patch_product(
         detail=f"{sku} v{row.version} {','.join(fields)}",
     )
     db.commit()
-    return ok(commerce.product_payload(row))
+    return ok(commerce.product_payload(row, admin=True))
 
 
 @router.get("/admin/commerce/orders")

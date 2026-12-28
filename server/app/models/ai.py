@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.ext.hybrid import hybrid_method
 
 from ..database import Base
 from ..time import utcnow
@@ -241,6 +242,11 @@ class AIWalletBucket(Base):
         UniqueConstraint("user_id", "grant_key"),
         CheckConstraint("available >= 0 AND reserved >= 0", name="ck_ai_wallet_bucket_nonnegative"),
         CheckConstraint("scope IN ('general', 'local_only')", name="ck_ai_wallet_bucket_scope"),
+        CheckConstraint(
+            "expires_at IS NOT NULL OR (scope = 'general' AND "
+            "(grant_key LIKE 'commerce:%' OR grant_key LIKE 'manual:%'))",
+            name="ck_ai_wallet_bucket_expiry",
+        ),
     )
 
     id = Column(Integer, primary_key=True)
@@ -249,7 +255,15 @@ class AIWalletBucket(Base):
     scope = Column(String(16), nullable=False, default="general", server_default="general")
     available = Column(BigInteger, nullable=False)
     reserved = Column(BigInteger, nullable=False, default=0)
-    expires_at = Column(DateTime, nullable=False)
+    expires_at = Column(DateTime, nullable=True)
+
+    @hybrid_method
+    def valid_at(self, at):
+        return self.expires_at is None or self.expires_at > at
+
+    @valid_at.expression
+    def valid_at(cls, at):
+        return cls.expires_at.is_(None) | (cls.expires_at > at)
 
 
 class AIWalletRun(Base):

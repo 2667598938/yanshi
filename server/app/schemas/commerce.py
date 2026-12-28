@@ -54,7 +54,9 @@ class ProductInput(Strict):
     currency: Literal["CNY"] = "CNY"
     days: int = Field(default=0, ge=0, le=3650)
     token_units: int = Field(default=0, ge=0, le=10_000_000)
-    token_valid_days: int = Field(default=365, ge=1, le=3650)
+    token_valid_days: int = Field(
+        default=365, ge=1, le=3650, description="仅限后台赠送额度的有效天数"
+    )
     active: bool = True
     sort_order: int = Field(default=0, ge=-1000, le=1000)
 
@@ -73,7 +75,9 @@ class ProductPatchInput(Strict):
     audience: Literal["all", "new_user", "existing_user"] | None = None
     days: int | None = Field(default=None, ge=0, le=3650)
     token_units: int | None = Field(default=None, ge=0, le=10_000_000)
-    token_valid_days: int | None = Field(default=None, ge=1, le=3650)
+    token_valid_days: int | None = Field(
+        default=None, ge=1, le=3650, description="仅限后台赠送额度的有效天数"
+    )
     active: bool | None = None
     sort_order: int | None = Field(default=None, ge=-1000, le=1000)
 

@@ -129,7 +129,7 @@ def balance(db, user_id):
         )
     ).all()
     return {
-        "available": sum(row.available for row in rows if row.expires_at > now),
+        "available": sum(row.available for row in rows if row.valid_at(now)),
         "reserved": sum(row.reserved for row in rows),
         "policy_version": POLICY["version"],
     }
@@ -143,10 +143,10 @@ def _reserve(db, user_id, run_id, maximum, at):
         .where(
             AIWalletBucket.user_id == user_id,
             AIWalletBucket.scope == "general",
-            AIWalletBucket.expires_at > at,
+            AIWalletBucket.valid_at(at),
             AIWalletBucket.available > 0,
         )
-        .order_by(AIWalletBucket.expires_at, AIWalletBucket.id),
+        .order_by(AIWalletBucket.expires_at.asc().nulls_last(), AIWalletBucket.id),
     ).all()
     if sum(row.available for row in rows) < maximum:
         raise ApiError(402, 40220, "测试额度不足")
@@ -739,7 +739,7 @@ def finish(db, user_id, run_id, *, reason=None, result=None, unsent=False, misma
             _event(db, bucket, user_id, "settle", 0, -debit, run.id)
         refund = allocated - debit
         if refund:
-            restored = refund if bucket.expires_at > at else 0
+            restored = refund if bucket.valid_at(at) else 0
             bucket.available += restored
             _event(
                 db, bucket, user_id, "release" if restored else "expire", restored, -refund, run.id

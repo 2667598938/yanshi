@@ -83,3 +83,19 @@ it('已过期优惠不能继续支付', async () => {
   expect(wrapper.find('.pay-card .primary').exists()).toBe(false)
   wrapper.unmount()
 })
+
+it.each([
+  [null, '无固定到期日'],
+  [21, '有效期 21 天'],
+  [undefined, '有效期 365 天'],
+])('订单按创建时的额度期限展示 (%s)', async (days, text) => {
+  commerceApi.products.mockResolvedValue({ payment_mode: 'sandbox', purchasable: true })
+  commerceApi.order.mockResolvedValue({
+    ...order,
+    product: { kind: 'token', title: '学习包', token_units: 500, token_valid_days: days },
+  })
+  const wrapper = mount(OrdersView)
+  await flushPromises()
+  expect(wrapper.get('.order-card').text()).toContain(text)
+  wrapper.unmount()
+})

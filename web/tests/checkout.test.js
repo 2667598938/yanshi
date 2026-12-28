@@ -96,3 +96,15 @@ it('人工购买条件变更后必须重新查看，不能静默换价', async (
   expect(push).not.toHaveBeenCalled()
   expect(commerceApi.products).toHaveBeenCalledTimes(2)
 })
+
+it('购买额度包在商品和确认单均说明不随会员到期', async () => {
+  const pack = { ...product, token_valid_days: null }
+  commerceApi.products.mockResolvedValue({ items: [pack], purchasable: true })
+  commerceApi.quote.mockResolvedValue({ product: pack, confirmation })
+  const w = await open()
+  expect(w.get('.benefit-row').text()).toContain('无固定到期日')
+  await w.get('.buy-btn').trigger('click')
+  await flushPromises()
+  expect(w.get('.review').text()).toContain('会员到期后仍可用')
+  expect(w.text()).not.toContain('null 天')
+})

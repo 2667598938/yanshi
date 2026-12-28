@@ -1,4 +1,5 @@
 <script setup>
+import { productBenefit } from '../utils/productBenefit'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Gift, RefreshCw, UserPlus } from 'lucide-vue-next'
@@ -200,6 +201,10 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         <div class="kv">
           <span>商品</span><b>{{ selected.product.title }}</b>
         </div>
+        <div v-if="selected.product.kind === 'token'" class="kv">
+          <span>{{ selected.source === 'gift' ? '赠送额度' : '购买额度' }}</span>
+          <b>{{ productBenefit(selected.product) }}</b>
+        </div>
         <div class="kv">
           <span>金额</span><b>{{ fmt(selected.amount_cents) }}</b>
         </div>
@@ -291,7 +296,12 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           <select v-model="gift.sku">
             <option value="">选择商品</option>
             <option v-for="p in membershipProducts" :key="p.sku" :value="p.sku">
-              {{ p.title }} · {{ fmt(p.price_cents) }}
+              {{ p.title }} ·
+              {{
+                p.kind === 'token'
+                  ? '赠送有效期 ' + (p.gift_valid_days ?? p.token_valid_days) + ' 天'
+                  : fmt(p.price_cents)
+              }}
             </option>
           </select>
           <input v-model="gift.note" maxlength="500" placeholder="赠送原因" />

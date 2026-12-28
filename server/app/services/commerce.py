@@ -107,8 +107,8 @@ def seed_products(db, settings):
         )
 
 
-def product_payload(row):
-    return {
+def product_payload(row, *, admin=False):
+    payload = {
         "id": row.id,
         "sku": row.sku,
         "kind": row.kind,
@@ -129,11 +129,16 @@ def product_payload(row):
         "audience": row.audience,
         "days": row.days,
         "token_units": row.token_units,
-        "token_valid_days": row.token_valid_days,
+        # Explicit null is frozen into new purchase snapshots. Existing
+        # positive durations and the original gift setting remain intact.
+        "token_valid_days": None if row.kind == "token" else row.token_valid_days,
         "active": bool(row.active),
         "sort_order": row.sort_order,
         "version": row.version,
     }
+    if admin and row.kind == "token":
+        payload["gift_valid_days"] = row.token_valid_days
+    return payload
 
 
 def _eligible_audience(product, user):
@@ -169,7 +174,7 @@ def list_products(db, *, include_inactive=False, user=None):
         query = query.where(CommerceProduct.active == 1)
     rows = db.scalars(query).all()
     if user is None:
-        return [product_payload(row) for row in rows]
+        return [product_payload(row, admin=include_inactive) for row in rows]
     rows = [row for row in rows if _eligible_audience(row, user)]
     counts = _purchase_counts(db, user, [row.id for row in rows if row.purchase_limit_per_user])
     return [
@@ -484,18 +489,26 @@ def payment_seconds(payment):
     return max(0, int((payment.created_at + timedelta(minutes=15) - utcnow()).total_seconds()))
 
 
-def _grant_token(db, user_id, order, snapshot):
+def grant_order_tokens(db, order, *, manual=False):
+    user_id = order.user_id
+    snapshot = order.product_snapshot
     units = int(snapshot.get("token_units") or 0)
     if units <= 0:
         raise ApiError(500, 50001, "Token 商品配置错误")
-    grant_key = f"commerce:{order.order_no}"[:80]
+    # Missing days on old snapshots historically meant 365 days. Only
+    # explicit null on a purchase authorizes a non-expiring grant.
+    days = snapshot.get("token_valid_days", 365)
+    if manual and order.source == "gift" and days is None:
+        raise ApiError(409, 40901, "赠送额度缺少有效期限，需人工核对")
+    expires = None if days is None else utcnow() + timedelta(days=int(days or 365))
+    prefix = "manual" if manual else "commerce"
+    grant_key = f"{prefix}:{order.order_no}"[:80]
     bucket = db.scalar(
         select(AIWalletBucket).where(
             AIWalletBucket.user_id == user_id, AIWalletBucket.grant_key == grant_key
         )
     )
     if bucket is None:
-        expires = utcnow() + timedelta(days=int(snapshot.get("token_valid_days") or 365))
         bucket = AIWalletBucket(
             user_id=user_id,
             grant_key=grant_key,
@@ -515,7 +528,12 @@ def _grant_token(db, user_id, order, snapshot):
                 reserved_delta=0,
             )
         )
-    elif bucket.available != units:
+    elif (
+        bucket.available != units
+        or bucket.reserved
+        or (bucket.expires_at is None) != (expires is None)
+        or bucket.scope != "general"
+    ):
         raise ApiError(409, 40901, "订单额度已发生变化，需人工核对")
 
 
@@ -557,7 +575,7 @@ def _fulfill(db, order):
             )
         )
     elif kind == "token":
-        _grant_token(db, user.id, order, snapshot)
+        grant_order_tokens(db, order)
         db.add(
             CommerceLedger(
                 order_id=order.id,

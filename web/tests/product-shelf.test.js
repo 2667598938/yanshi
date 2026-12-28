@@ -97,3 +97,37 @@ it('冲突时保留本次文字，查看最新版本后再编辑', async () => {
   expect(w.get('aside').text()).toContain('最新介绍')
   expect(api.patchProduct).toHaveBeenCalledTimes(1)
 })
+
+it('额度包区分用户购买与后台赠送的期限', async () => {
+  const w = open()
+  await click(w, '新增商品')
+  await click(w, 'AI 额度包')
+  await w.get('[placeholder="例如 春季月卡"]').setValue('学习包')
+  await w.get('[placeholder="请填写"]').setValue('5')
+  await w.get('.pair input[type=number]').setValue('500')
+  expect(w.get('aside').text()).toContain('500 点 AI 额度 · 无固定到期日')
+  const giftDays = w
+    .findAll('label')
+    .find((l) => l.text().includes('赠送有效天数'))
+    .get('input')
+  await giftDays.setValue(0)
+  await click(w, '保存到未上架')
+  expect(api.createProduct).not.toHaveBeenCalled()
+  await giftDays.setValue(7)
+  expect(w.get('aside').text()).not.toContain('7 天')
+  api.createProduct.mockResolvedValue({
+    ...item,
+    id: 9,
+    kind: 'token',
+    active: false,
+    title: '学习包',
+    token_units: 500,
+    token_valid_days: null,
+    gift_valid_days: 7,
+  })
+  await click(w, '保存到未上架')
+  expect(api.createProduct).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'token', token_units: 500, token_valid_days: 7, days: 0 }),
+  )
+  expect(w.get('article').text()).toContain('无固定到期日')
+})

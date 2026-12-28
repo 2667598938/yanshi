@@ -1,4 +1,5 @@
 <script setup>
+import { productBenefit } from '../utils/productBenefit'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, CheckCircle2, Clock3, ReceiptText, RotateCcw } from 'lucide-vue-next'
@@ -175,8 +176,7 @@ onMounted(load)
             会员有效期增加 {{ order.product.days }} 天；到期不自动续费。
           </p>
           <p v-else-if="order.product.kind === 'token'" class="hint">
-            AI 额度 {{ order.product.token_units }} 点，有效期
-            {{ order.product.token_valid_days }} 天。
+            {{ productBenefit(order.product) }}
           </p>
         </div>
 
