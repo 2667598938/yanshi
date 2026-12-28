@@ -88,3 +88,20 @@ class HandoffTest(unittest.TestCase):
             f"{len(set(records))} 份制品，{len(names)} 个不同用例，{len(records)} 次通过",
             handoff.summary(data),
         )
+
+    def test_progress_counts_unique_rows_and_separates_repeated_test_references(self):
+        data = handoff.collect()
+        counts = handoff.evidence_counts(data)
+        atoms = {
+            row["编号"]
+            for row in data["F5"]
+            if row["验证"] == "targeted_runtime_passed"
+        }
+        self.assertEqual(counts["定向F5"], len(atoms))
+        self.assertEqual(
+            sum(row["F5待对账"] for row in data["模块"]),
+            sum(row["验证"] == "unreconciled" for row in data["F5"]),
+        )
+        data["测试定位"].append(data["测试定位"][0])
+        self.assertEqual(handoff.evidence_counts(data), counts)
+        self.assertIn("已核证据的变化", handoff.summary(data))

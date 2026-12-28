@@ -141,6 +141,15 @@ def collect(base=None):
                 "下一步": row["next_action"],
             }
         )
+    # 按原子编号计一次。跨层引用、重复运行、同一项换候选均不增加覆盖项数。
+    targeted = Counter(
+        item["编号"].split("-")[0]
+        for item in details
+        if item["验证"] == "targeted_runtime_passed"
+    )
+    unchecked = Counter(
+        item["编号"].split("-")[0] for item in details if item["验证"] == "unreconciled"
+    )
     groups = {}
     for key, row in cases.items():
         group = row["组"]
@@ -175,7 +184,12 @@ def collect(base=None):
         "完成度": f"{base['折算点数'] / base['总点数']:.1%}",
         "剩余点": remaining,
         "新增正式通过": 0,
-        "模块": [dict(编号=k, **v, F5=counts[k]) for k, v in modules.items()],
+        "模块": [
+            dict(
+                编号=k, **v, F5=counts[k], F5定向实测=targeted[k], F5待对账=unchecked[k]
+            )
+            for k, v in modules.items()
+        ],
         "F5": details,
         "产品决策": decisions,
         "专题": topics,
@@ -185,6 +199,17 @@ def collect(base=None):
         "测试定位": refs,
         "验收证据": list(jobs.values()),
         "专项用例": suites,
+    }
+
+
+def evidence_counts(data):
+    return {
+        "定向交付项": sum(
+            row["verification_status"] == "targeted_runtime_passed"
+            for row in data["交付矩阵"]
+        ),
+        "定向F5": sum(row["F5定向实测"] for row in data["模块"]),
+        "不同测试定位": len({row["测试位置"] for row in data["测试定位"]}),
     }
 
 
@@ -208,6 +233,8 @@ def summary(data):
     artifacts = [a for case in cases for a in case["通过制品"].split("|")]
     latest = jobs[-1]["候选"]
     batch = [j for j in jobs if j["候选"] == latest]
+    counts = evidence_counts(data)
+    start = base["基线证据"]
     report = [
         "# 研时研发交接",
         "",
@@ -222,6 +249,19 @@ def summary(data):
         f"估算 {base['折算点数']} / {base['总点数']} = {data['完成度']}，剩余 {data['剩余点']} 点。{base['来源']}",
         "、".join(f"{k} {v}" for k, v in base["分类"].items()),
         "新增正式通过 0。各套件存在交叉，测试定位按引用次数计，含重复引用。独立审查待办。",
+        "",
+        "## 已核证据的变化",
+        "",
+        (
+            f"相对 `{base['基线']}` 的净变化。定向交付项包含定向 F5，分别按编号去重。"
+            "同一项的补测或修复不增加项数，历史测试定位按原文去重。各项只适用于登记的候选。"
+        ),
+        "",
+        "| 指标 | 基线 | 当前 | 净变化 |",
+        "|---|---:|---:|---:|",
+        *[f"| {k} | {start[k]} | {v} | {v - start[k]:+d} |" for k, v in counts.items()],
+        "",
+        "## 交接表行数",
         "",
         *[f"- {k} {len(v)}" for k, v in data.items() if isinstance(v, list)],
     ]
