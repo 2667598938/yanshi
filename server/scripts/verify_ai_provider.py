@@ -23,6 +23,29 @@ from app.services.ai_providers import BeforeSendError, Provider, ProviderError
 CAPABILITIES = {"text", "stream_text", "vision", "tools", "reasoning"}
 
 
+class InvalidProbeLimit(Exception):
+    """Raised after SDK conversion and before transport is invoked."""
+
+
+class VerificationProvider(Provider):
+    def __init__(self, *args, output_limit, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.output_limit = output_limit
+        self.rendered_limit = None
+
+    def _render(self, *args, **kwargs):
+        payload = super()._render(*args, **kwargs)
+        # Inspect the exact body the adapter will send. Some capabilities use
+        # fixed budgets that cannot simply be lowered to the caller's limit.
+        limits = [payload[k] for k in ("max_tokens", "max_completion_tokens") if k in payload]
+        if len(limits) != 1 or type(limits[0]) is not int or limits[0] <= 0:
+            raise InvalidProbeLimit
+        self.rendered_limit = limits[0]
+        if self.rendered_limit > self.output_limit:
+            raise InvalidProbeLimit
+        return payload
+
+
 def request_digest(provider, value):
     safe = provider._safe_request_id(value)
     return hashlib.sha256(safe.encode()).hexdigest() if safe else None
@@ -51,10 +74,11 @@ def run_job(config, job):
     protocol = job.get("protocol", "openai_compatible")
     if protocol not in {"openai_compatible", "anthropic"}:
         return {"status": "not_run", "error": "invalid_protocol"}
-    provider = Provider(
+    provider = VerificationProvider(
         protocol,
         config["base_url"],
         config["key"],
+        output_limit=limit,
         generation_timeout=60,
         proxy_url=config.get(
             "proxy_url", os.environ.get("HTTPS_PROXY", os.environ.get("https_proxy", ""))
@@ -73,17 +97,13 @@ def run_job(config, job):
                 generation_entitlement_verified=False,
             )
         elif kind == "probe":
-            payload = provider._probe_payload(model, capability, max_output_tokens=limit)
-            bound = (
-                limit
-                if capability == "stream_text"
-                else payload.get("max_completion_tokens", payload.get("max_tokens"))
-            )
             status, usage, reference, served = provider.probe(
                 model, capability, max_output_tokens=limit
             )
+            bound = provider.rendered_limit
             confirmed = (
-                type(usage[0]) is int
+                bound is not None
+                and type(usage[0]) is int
                 and usage[0] > 0
                 and type(usage[1]) is int
                 and 0 < usage[1] <= bound
@@ -126,17 +146,26 @@ def run_job(config, job):
                 and type(inputs) is int
                 and inputs > 0
                 and type(outputs) is int
-                and 0 < outputs <= limit
+                and provider.rendered_limit is not None
+                and 0 < outputs <= provider.rendered_limit
             )
             row.update(
                 status="passed" if verified else "failed",
                 input_tokens=inputs,
                 output_tokens=outputs,
                 truncated=truncated,
-                effective_output_limit=limit,
+                effective_output_limit=provider.rendered_limit,
                 served_model=served,
                 request_id_sha256=request_digest(provider, references[0]) if references else None,
             )
+    except InvalidProbeLimit:
+        row.update(
+            status="not_run",
+            error="probe_limit_exceeded" if provider.rendered_limit else "invalid_rendered_limit",
+            failure_phase="not_sent",
+            requested_output_limit=limit,
+            rendered_output_limit=provider.rendered_limit,
+        )
     except ProviderError as error:
         row.update(
             status="failed",
@@ -150,6 +179,8 @@ def run_job(config, job):
                 getattr(error, "request_id", None) or (references[0] if references else None),
             ),
         )
+        if provider.rendered_limit is not None:
+            row["effective_output_limit"] = provider.rendered_limit
         if usage := getattr(error, "reported_usage", None):
             row.update(
                 reported_input_tokens=usage[0],
