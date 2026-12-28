@@ -108,6 +108,11 @@ body .mask.mask {
     max-width: 520px;
     margin: 0 auto;
   }
+  /* Guests have no desktop sidebar but still need space for the two-column task editor. */
+  .app-shell.auth-shell.guest-shell {
+    max-width: 1180px;
+    width: 100%;
+  }
   .app-shell.auth-shell.login-shell {
     max-width: none;
     margin: 0;
