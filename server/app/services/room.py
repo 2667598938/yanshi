@@ -32,6 +32,7 @@ from . import messages as message_service
 from .features import is_vip
 from .group import shared_user_ids
 from .presence import WINDOW as ONLINE_WINDOW_SEC
+from .presence import room_presence_status
 
 # 中国时区固定 UTC+8（无夏令时），用固定偏移避免依赖系统时区库
 CN = timezone(timedelta(hours=8))
@@ -862,22 +863,12 @@ def room_state(db, current_user, room=None, limit_messages=MESSAGE_LIMIT):
         if u is None:
             continue
         p = presences.get(m.user_id)
-        online = bool(
-            p
-            and p.status != "offline"
-            and (now - p.last_heartbeat_at).total_seconds() <= ONLINE_WINDOW_SEC
-        )
+        display_status, online = room_presence_status(p, now)
         private = bool(u.is_private_mode)
         shared = u.id == current_user.id or u.id in peer_ids
         if online and (u.id == current_user.id or (not private and shared)):
             online_count += 1
         hide = u.id != current_user.id and (private or not shared)
-        if p is None:
-            display_status = "unknown"
-        elif online or p.status == "offline":
-            display_status = p.status
-        else:
-            display_status = "stale"
         focus_sec = None
         if online and p and p.status == "focusing" and p.focus_started_at:
             focus_sec = min(max(now_ms - p.focus_started_at, 0) // 1000, MAX_FOCUS_SEC)

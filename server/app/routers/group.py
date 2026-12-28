@@ -20,10 +20,11 @@ def members(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
+    room_scope = None
     if room_id is not None:
-        member = db.scalar(
-            select(RoomMember)
-            .join(Room)
+        room_scope = db.scalar(
+            select(Room)
+            .join(RoomMember)
             .where(
                 RoomMember.room_id == room_id,
                 RoomMember.user_id == user.id,
@@ -31,7 +32,7 @@ def members(
                 Room.dissolved_at.is_(None),
             )
         )
-        if member is None:
+        if room_scope is None:
             raise ApiError(404, 40401, "请先加入该房间并确认共享")
     rows = db.scalars(
         select(User)
@@ -41,13 +42,13 @@ def members(
         )
         .order_by(User.id)
     ).all()
-    states = member_states(db, user, rows)
+    states = member_states(db, user, rows, room_scope)
     return ok(
         [
             {
                 "id": row.id,
                 "nickname": row.nickname,
-                "avatar_key": row.avatar_key or "",
+                "avatar_key": "" if states[row.id]["status"] == "private" else row.avatar_key or "",
                 "is_private_mode": bool(row.is_private_mode),
                 **states[row.id],
             }

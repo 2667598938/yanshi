@@ -152,11 +152,64 @@ def update_presence(db, user, body):
     return {"status": body.status, "roomId": rid}
 
 
-def member_states(db, viewer, owners):
+def room_presence_status(row, now):
+    """Use the same heartbeat window for the room and its member cards."""
+    if row is None:
+        return "unknown", False
+    if row.status == "offline":
+        return "offline", False
+    if (now - row.last_heartbeat_at).total_seconds() > WINDOW:
+        return "stale", False
+    return row.status, True
+
+
+def _member_card(status, room_id=None, room_name=None):
+    labels = {
+        "private": "隐私中",
+        "unknown": "待确认",
+        "stale": "待确认",
+        "offline": "离线",
+        "focusing": "专注中",
+        "resting": "休息中",
+        "away": "暂离 · 后台",
+    }
+    online = None if status in {"private", "unknown", "stale"} else status != "offline"
+    label = labels.get(status, "在线")
+    if online and room_name is None:
+        label += " · 未在自习室"
+    return {
+        "status": status,
+        "statusText": label,
+        "isOnline": online,
+        "roomId": room_id if online else None,
+        "roomName": room_name if online else None,
+    }
+
+
+def member_states(db, viewer, owners, room_scope=None):
     """Batch devices/memberships/rooms once, independent of member count."""
     ids = [owner.id for owner in owners]
     if not ids:
         return {}
+    if room_scope is not None:
+        # A scoped list cannot infer this room's status from a different device or room.
+        presences = {
+            row.user_id: row
+            for row in db.scalars(
+                select(RoomPresence).where(
+                    RoomPresence.room_id == room_scope.id, RoomPresence.user_id.in_(ids)
+                )
+            )
+        }
+        now = utcnow()
+        result = {}
+        for owner in owners:
+            if owner.is_private_mode and viewer.id != owner.id:
+                result[owner.id] = _member_card("private")
+                continue
+            status, _ = room_presence_status(presences.get(owner.id), now)
+            result[owner.id] = _member_card(status, room_scope.id, room_scope.name)
+        return result
     devices = db.scalars(
         select(DevicePresence).where(
             DevicePresence.user_id.in_(ids),
@@ -188,25 +241,13 @@ def member_states(db, viewer, owners):
     result = {}
     for owner in owners:
         if owner.is_private_mode and viewer.id != owner.id:
-            result[owner.id] = {
-                "status": "private",
-                "statusText": "隐私中",
-                "isOnline": None,
-                "roomId": None,
-                "roomName": None,
-            }
+            result[owner.id] = _member_card("private")
             continue
         current = by_user[owner.id]
         p = primary(current)
         location = primary([d for d in current if d.room_id in valid[owner.id]])
         if not p:
-            result[owner.id] = {
-                "status": "offline",
-                "statusText": "离线",
-                "isOnline": False,
-                "roomId": None,
-                "roomName": None,
-            }
+            result[owner.id] = _member_card("offline")
             continue
         room = rooms.get(location.room_id) if location else None
         rid, name = None, None
@@ -215,18 +256,7 @@ def member_states(db, viewer, owners):
                 rid, name = room.id, room.name
             else:
                 name = "私密自习室" if room.visibility == "private" else "其他自习室"
-        label = {"focusing": "专注中", "resting": "休息中", "away": "暂离 · 后台"}.get(
-            p.status, "在线"
-        )
-        if not room:
-            label += " · 未在自习室"
-        result[owner.id] = {
-            "status": p.status,
-            "statusText": label,
-            "isOnline": True,
-            "roomId": rid,
-            "roomName": name,
-        }
+        result[owner.id] = _member_card(p.status, rid, name)
     return result
 
 

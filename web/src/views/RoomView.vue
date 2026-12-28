@@ -40,6 +40,12 @@ import { FIGURES, FIGURE_MAP } from '../data/figures'
 const timer = useTimerStore()
 const auth = useAuthStore()
 const studyRoom = useStudyRoomStore()
+const visiting = computed(() => !!room.value && studyRoom.room?.id === room.value.id)
+function toggleVisit() {
+  if (!joined.value || !room.value) return
+  if (visiting.value) studyRoom.leave()
+  else studyRoom.enter(room.value, auth.user?.id)
+}
 const subjects = useSubjectsStore(),
   learningSettings = useLearningSettingsStore()
 const focusSubjectId = ref(''),
@@ -49,10 +55,11 @@ const focusSubject = computed(
 )
 async function startRoomFocus() {
   if (focusStarting.value) return
-  studyRoom.enter(room.value, auth.user?.id)
   if (timer.current) return
   if (!focusSubject.value) return toast('请先添加学习科目')
   if (timer.rest) return toast('本轮正在休息，休息结束后再开始')
+  const version = membershipVersion
+  const visitRevision = studyRoom.revision
   focusStarting.value = true
   try {
     const started = await timer.start({
@@ -60,7 +67,15 @@ async function startRoomFocus() {
       mode: 'timer',
       plannedMin: learningSettings.value.focusMin || 25,
     })
-    if (!started) toast(timer.startError || '暂时无法开始，请稍后重试')
+    if (!started) return toast(timer.startError || '暂时无法开始，请稍后重试')
+    if (
+      alive &&
+      version === membershipVersion &&
+      visitRevision === studyRoom.revision &&
+      !visiting.value
+    ) {
+      toggleVisit()
+    }
   } catch (error) {
     toast(error.message || '暂时无法开始')
   } finally {
@@ -87,7 +102,7 @@ async function finishRoomFocus() {
     toast(error.message || '记录未保存，请重试')
   }
 }
-let presenceInitialized = false
+let membershipVersion = 0
 const schools = useSchoolsStore()
 const { toast } = useToast()
 const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
@@ -97,7 +112,7 @@ const roomId = computed(() => (route.params.id ? Number(route.params.id) : null)
 
 let alive = true
 const room = ref(null)
-const joined = ref(true)
+const joined = ref(false)
 const joining = ref(false)
 const leaving = ref(false)
 const members = ref([])
@@ -240,22 +255,47 @@ async function applyMessages(list, sourceRoomId) {
   }
 }
 
+function clearMembership(destination) {
+  membershipVersion++
+  if (studyRoom.room?.id === destination && studyRoom.owner === auth.user?.id) studyRoom.leave()
+  joined.value = false
+  room.value = null
+  preview.value = null
+  members.value = []
+  ranking.value = { today: [], week: [], all: [] }
+  messages.value = []
+  pendingMsgs.value = []
+  messageReceipts.clear()
+  pendingDeletes.value.clear()
+  removedMessageIds.value.clear()
+  unread.value = 0
+  msgInput.value = ''
+  manualCopy.value = null
+  showGoal.value = false
+  showManage.value = false
+  applies.value = []
+  activePanel.value = 'messages'
+}
+
 async function pullRoom() {
   const destination = roomId.value
+  const version = membershipVersion
   const data = await roomApi.get(destination)
-  if (!alive || roomId.value !== destination) return
-  room.value = data.room
-  if (route.name === 'room' && data.joined !== false) router.replace(`/rooms/${data.room.id}`)
-  joined.value = data.joined !== false
-  if (joined.value && studyRoom.room?.id !== data.room.id) {
-    studyRoom.enter(data.room, auth.user?.id)
-    presenceInitialized = true
+  if (!alive || roomId.value !== destination || membershipVersion !== version) return
+  if (data.joined === false) {
+    clearMembership(data.room.id)
+    room.value = data.room
+    preview.value = data
+    loadError.value = ''
+    return
   }
+  room.value = data.room
+  if (route.name === 'room') router.replace(`/rooms/${data.room.id}`)
+  joined.value = true
   preview.value = null
   loadError.value = ''
   members.value = data.members || []
   ranking.value = data.ranking || { today: [], week: [], all: [] }
-  if (!joined.value) messageReceipts.clear()
   await applyMessages(data.messages || [], data.room.id)
 }
 
@@ -264,8 +304,6 @@ let fetching = null
 let again = false
 function fetchRoom() {
   if (!alive) return Promise.resolve()
-  // 私密房间未加入：轮询预览，房主通过后自动切换到正式房间状态
-  if (!joined.value && preview.value) return loadPreview()
   if (fetching) {
     again = true
     return fetching
@@ -275,12 +313,19 @@ function fetchRoom() {
       do {
         again = false
         try {
-          await pullRoom()
+          if (!joined.value && preview.value) await loadPreview()
+          else await pullRoom()
         } catch (e) {
           if (!alive) return
-          if (e.status === 403) return loadPreview()
+          if (e.status === 403 || e.status === 404) {
+            // 权限已失效。预览可能很慢或失败，不能等它返回后才清除成员数据。
+            clearMembership(roomId.value ?? room.value?.id)
+          }
+          if (e.status === 403) {
+            await loadPreview()
+            continue
+          }
           if (e.status === 404) {
-            if (studyRoom.room?.id === roomId.value) studyRoom.leave()
             toast(e.message)
             router.replace('/rooms')
             return
@@ -297,33 +342,24 @@ function fetchRoom() {
 }
 
 async function loadPreview() {
+  const version = membershipVersion
   try {
     const data = await roomApi.preview(roomId.value)
-    if (!alive) return
+    if (!alive || version !== membershipVersion) return
     if (data.joined) {
       preview.value = null
-      joined.value = true
-      return fetchRoom()
+      return await pullRoom()
     }
     room.value = data.room
     if (route.name === 'room' && data.joined !== false) router.replace(`/rooms/${data.room.id}`)
     joined.value = false
     preview.value = data
-    members.value = []
-    ranking.value = { today: [], week: [], all: [] }
-    messages.value = []
-    messageReceipts.clear()
+    loadError.value = ''
   } catch (e) {
-    if (!alive) return
+    if (!alive || version !== membershipVersion) return
     toast(e.message)
     router.replace('/rooms')
   }
-}
-
-function startBeating() {
-  if (!alive) return
-  studyRoom.enter(room.value, auth.user?.id)
-  beat()
 }
 
 async function join() {
@@ -331,11 +367,12 @@ async function join() {
   joining.value = true
   try {
     await roomApi.join(roomId.value, joinCode.value.trim(), true)
+    if (!alive) return
+    membershipVersion++
     toast('已加入自习室')
     applyDraft.value = ''
     preview.value = null
     await fetchRoom()
-    startBeating()
   } catch (e) {
     toast(e.message)
   } finally {
@@ -351,7 +388,7 @@ async function applyJoin() {
   try {
     await roomApi.apply(roomId.value, applyDraft.value.trim(), true)
     toast('申请已提交，等待房主审批')
-    await loadPreview()
+    await fetchRoom()
   } catch (e) {
     toast(e.message)
   } finally {
@@ -376,8 +413,10 @@ async function confirmRoomSharing() {
 async function loadApplies() {
   applies.value = []
   if (!isOwner.value) return
+  const version = membershipVersion
   try {
     const data = await roomApi.applies(roomId.value)
+    if (!alive || version !== membershipVersion) return
     applies.value = data.items || []
   } catch {
     applies.value = []
@@ -415,7 +454,7 @@ async function leaveRoom() {
     await roomApi.leave(destination)
     if (studyRoom.room?.id === destination) studyRoom.leave()
     if (!alive || roomId.value !== destination) return
-    joined.value = false
+    clearMembership(destination)
     toast('已退出自习室')
     router.replace('/rooms')
   } catch (error) {
@@ -445,6 +484,7 @@ async function scrollMsgsBottom() {
 
 // 乐观发送：先出现在列表里，失败回滚并还原输入内容
 async function sendMessage() {
+  const version = membershipVersion
   const content = msgInput.value.trim()
   if (!content || msgSending.value) return
   const destination = roomId.value
@@ -462,8 +502,10 @@ async function sendMessage() {
   await scrollMsgsBottom()
   let saved
   try {
+    if (!alive || version !== membershipVersion) return
     saved = await roomApi.postMessage(content, destination)
   } catch (e) {
+    if (!alive || version !== membershipVersion) return
     pendingMsgs.value = pendingMsgs.value.filter((x) => x.tmpId !== tmp.tmpId)
     if (!msgInput.value) msgInput.value = content
     toast(e.message)
@@ -472,7 +514,7 @@ async function sendMessage() {
     msgSending.value = false
   }
   pendingMsgs.value = pendingMsgs.value.filter((x) => x.tmpId !== tmp.tmpId)
-  if (!alive || roomId.value !== destination) return
+  if (!alive || roomId.value !== destination || version !== membershipVersion) return
   if (saved?.id && !messages.value.some((message) => message.id === saved.id)) {
     messageReceipts.set(saved.id, { roomId: room.value?.id ?? destination, message: saved })
     messages.value.push(saved)
@@ -558,6 +600,7 @@ function changeMediaMode() {
 }
 
 async function saveManage() {
+  const version = membershipVersion
   if (manageSaving.value) return
   if (manageForm.value.name.trim().length < 2) return toast('房间名至少 2 个字')
   manageSaving.value = true
@@ -584,7 +627,7 @@ async function saveManage() {
       body.capacity = manageForm.value.capacity
     }
     const updated = await roomApi.update(roomId.value, body)
-    if (!alive) return
+    if (!alive || version !== membershipVersion) return
     room.value = { ...room.value, ...updated }
     showManage.value = false
     toast('房间信息已更新')
@@ -597,9 +640,12 @@ async function saveManage() {
 }
 
 async function changeCode() {
+  const version = membershipVersion
   if (!(await askConfirm('更换房间码？旧码会立即失效。'))) return
+  if (!alive || version !== membershipVersion) return
   try {
     const next = await roomApi.newCode(roomId.value)
+    if (!alive || version !== membershipVersion) return
     room.value = { ...room.value, ...next }
     toast(`新房间码：${next.code}`)
   } catch (e) {
@@ -658,7 +704,6 @@ onMounted(async () => {
   await fetchRoom()
   if (!alive) return
   loading.value = false
-  if (joined.value) startBeating()
   pollTimer = setInterval(fetchRoom, 5000)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('beforeunload', onLeave)
@@ -699,7 +744,7 @@ onBeforeUnmount(() => {
 
     <div class="page room-layout">
       <!-- 首次进入：骨架屏，避免白屏等待 -->
-      <div v-if="loading && !room" class="page-skeleton" role="status">
+      <div v-if="!room && (loading || !loadError)" class="page-skeleton" role="status">
         <span class="sr-only">正在进入自习室，请稍候…</span>
         <div class="sk-head">
           <i class="sk-ic"></i>
@@ -765,19 +810,23 @@ onBeforeUnmount(() => {
             了解并开启本房间共享
           </button>
         </div>
-        <section v-if="joined" class="card co-study-controls" aria-label="房间专注">
+        <section v-if="joined && room?.sharing_confirmed !== false" class="card co-study-controls" aria-label="房间专注">
           <div class="room-focus-heading">
             <strong>{{
               timer.current
                 ? timer.isPaused
                   ? '专注已暂停'
-                  : '正在一起专注'
-                : '坐下，和研友一起开始'
+                  : visiting ? '正在一起专注' : '个人专注中'
+                : visiting ? '正在本房间共学' : '与研友一起学习'
             }}</strong><span v-if="timer.current" class="tnum">{{
               fmtClock(timer.isStopwatch ? timer.elapsedSec : timer.remainingSec)
             }}</span>
           </div>
-          <p>加入即同步状态，专注科目与时长会被同房间的研友看到。</p>
+          <p v-if="visiting">离开共学会停止在本房间同步状态，保留固定席位和个人计时。</p>
+          <p v-else>进入共学后在本房间同步状态。隐私模式下，研友只会看到“隐私中”。</p>
+          <button type="button" class="btn btn-outline visit-toggle" @click="toggleVisit">
+            {{ visiting ? '离开共学' : studyRoom.room ? '切换到本房间共学' : '进入共学' }}
+          </button>
           <div v-if="!timer.current" class="room-focus-start">
             <select v-model="focusSubjectId" aria-label="本次专注科目">
               <option value="">{{ subjects.active?.[0]?.name || '选择学习科目' }}</option>
@@ -789,7 +838,7 @@ onBeforeUnmount(() => {
                 {{ subject.name }}
               </option></select
             ><button class="btn btn-primary" :disabled="focusStarting" @click="startRoomFocus">
-              {{ focusStarting ? '正在开始…' : timer.rest ? '休息中' : '开始一次专注' }}
+              {{ focusStarting ? '正在开始…' : timer.rest ? '休息中' : visiting ? '开始一次专注' : '进入并开始专注' }}
             </button>
           </div>
           <div v-else class="room-focus-start">
@@ -1336,6 +1385,10 @@ onBeforeUnmount(() => {
   font-size: 12px;
   color: var(--sub);
   margin: 6px 0 12px;
+}
+.visit-toggle {
+  width: 100%;
+  margin-bottom: 8px;
 }
 .room-focus-start {
   display: flex;

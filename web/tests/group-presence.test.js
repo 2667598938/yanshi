@@ -4,6 +4,7 @@ import { ref, reactive, nextTick } from 'vue'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { useGroupPresence } from '../src/composables/useGroupPresence'
 import { useStudyRoomStore } from '../src/stores/studyRoom'
+import { roomApi } from '../src/api'
 import GroupLearningView from '../src/views/GroupLearningView.vue'
 const mocks = vi.hoisted(() => ({
   auth: null,
@@ -38,10 +39,10 @@ beforeEach(() => {
 })
 afterEach(() => {
   wrapper?.unmount()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
-it('共学独立于路由，切后台暂离，显式离开才清除位置', async () => {
-  useStudyRoomStore().enter({ id: 2, name: '数学共学' }, 2)
+function mountPresence() {
   wrapper = mount({
     setup() {
       useGroupPresence()
@@ -49,6 +50,78 @@ it('共学独立于路由，切后台暂离，显式离开才清除位置', asyn
     },
     template: '<div />',
   })
+}
+it('登录时不把固定成员资格当作共学位置，离开后刷新也不自动重进', async () => {
+  roomApi.list.mockResolvedValue([{ id: 8, name: '固定席位', joined: true }])
+  const room = useStudyRoomStore()
+  mountPresence()
+  await flushPromises()
+  expect(room.room).toBeNull()
+  expect(mocks.presence).toHaveBeenLastCalledWith(expect.objectContaining({ room_id: null }))
+  room.enter({ id: 8, name: '固定席位' }, 2)
+  await flushPromises()
+  room.leave()
+  await flushPromises()
+  wrapper.unmount()
+  mountPresence()
+  await flushPromises()
+  expect(room.room).toBeNull()
+})
+it('慢心跳期间离开并重进同一房间，旧回执不能清除新位置，立即补报最新状态', async () => {
+  const room = useStudyRoomStore()
+  const target = { id: 2, name: '数学共学' }
+  room.enter(target, 2)
+  let finish
+  mocks.presence.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  mountPresence()
+  await flushPromises()
+  room.leave()
+  await nextTick()
+  mocks.timer.current = null
+  room.enter(target, 2)
+  await nextTick()
+  expect(mocks.presence).toHaveBeenCalledTimes(1)
+  finish({ roomId: null })
+  await flushPromises()
+  expect(room.room?.id).toBe(2)
+  expect(mocks.presence).toHaveBeenCalledTimes(2)
+  expect(mocks.presence).toHaveBeenLastCalledWith(
+    expect.objectContaining({ room_id: 2, status: 'idle' }),
+  )
+})
+it('整页跳转先触发 pagehide 时，旧页面不再用后台心跳覆盖离线，页面恢复后重新上报', async () => {
+  vi.useFakeTimers()
+  const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue({})
+  useStudyRoomStore().enter({ id: 2, name: '数学共学' }, 2)
+  mountPresence()
+  await flushPromises()
+  const device = mocks.presence.mock.calls[0][0].device_id
+  window.dispatchEvent(new Event('pagehide'))
+  expect(JSON.parse(send.mock.calls.at(-1)[1].body)).toEqual({
+    device_id: device,
+    status: 'offline',
+  })
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  document.dispatchEvent(new Event('visibilitychange'))
+  window.dispatchEvent(new Event('yanshi:presence'))
+  await vi.advanceTimersByTimeAsync(20000)
+  expect(mocks.presence).toHaveBeenCalledTimes(1)
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  window.dispatchEvent(new Event('pageshow'))
+  await flushPromises()
+  expect(mocks.presence).toHaveBeenCalledTimes(2)
+  expect(mocks.presence).toHaveBeenLastCalledWith(
+    expect.objectContaining({ room_id: 2, status: 'focusing' }),
+  )
+})
+it('共学独立于路由，切后台暂离，显式离开才清除位置', async () => {
+  useStudyRoomStore().enter({ id: 2, name: '数学共学' }, 2)
+  mountPresence()
   await flushPromises()
   expect(mocks.presence).toHaveBeenLastCalledWith(
     expect.objectContaining({ device_id: expect.any(String), room_id: 2, status: 'focusing' }),

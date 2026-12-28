@@ -31,6 +31,74 @@ def assert_member_state(client, viewer, room_id, uid, status, online_count):
     assert state["room"]["online_count"] == online_count
 
 
+def test_room_filtered_members_do_not_mix_devices_or_report_other_rooms(client, monkeypatch):
+    owner = admin(client)
+    uid, friend = account(client, owner, 1)
+    first = room(client, owner, "目标房间")
+    other = room(client, friend, "不在查询范围的公开房", visibility="public")
+    join(client, friend, first)
+    now = room_service.utcnow()
+    monkeypatch.setattr(presence_service, "utcnow", lambda: now)
+    monkeypatch.setattr(room_service, "utcnow", lambda: now)
+
+    def read_friend():
+        response = client.get(
+            "/api/v1/group/members", headers=owner, params={"room_id": first["id"]}
+        )
+        assert response.status_code == 200
+        rows = response.json()["data"]
+        assert other["name"] not in response.text
+        return next(row for row in rows if row["id"] == uid)
+
+    post_presence(client, friend, "phone", "focusing", other["id"])
+    row = read_friend()
+    assert row["status"] == "unknown" and row["isOnline"] is None
+    assert row["roomId"] is None and row["roomName"] is None
+    post_presence(client, friend, "phone", "focusing")
+    post_presence(client, friend, "laptop", "away", first["id"])
+    row = read_friend()
+    assert row["status"] == "away" and row["roomId"] == first["id"]
+    assert row["roomName"] == first["name"] and row["isOnline"] is True
+    now += timedelta(seconds=presence_service.WINDOW + 1)
+    row = read_friend()
+    assert row["status"] == "stale" and row["statusText"] == "待确认"
+    assert row["isOnline"] is None and row["roomId"] is None
+    post_presence(client, friend, "laptop", "offline")
+    row = read_friend()
+    assert row["status"] == "offline" and row["isOnline"] is False
+    assert (
+        client.put("/api/v1/users/me", headers=friend, json={"is_private_mode": True}).status_code
+        == 200
+    )
+    post_presence(client, friend, "laptop", "online", first["id"])
+    row = read_friend()
+    assert row["status"] == "private" and row["isOnline"] is None
+    assert row["roomId"] is None and row["roomName"] is None
+    assert client.post(f"/api/v1/rooms/{first['id']}/leave", headers=friend).status_code == 200
+    result = client.get("/api/v1/group/members", headers=friend, params={"room_id": first["id"]})
+    assert result.status_code == 404
+
+
+def test_delayed_presence_after_kick_does_not_restore_a_visit(client):
+    owner = admin(client)
+    uid, friend = account(client, owner, 1)
+    target = room(client, owner)
+    rid = target["id"]
+    join(client, friend, target)
+    post_presence(client, friend, "phone", "online", rid)
+    assert client.delete(f"/api/v1/rooms/{rid}/members/{uid}", headers=owner).status_code == 200
+    response = client.post(
+        "/api/v1/group/presence",
+        headers=friend,
+        json={"device_id": "phone", "status": "focusing", "room_id": rid},
+    )
+    assert response.status_code == 200 and response.json()["data"]["roomId"] is None
+    state = read_room(client, owner, rid)
+    assert uid not in {row["user_id"] for row in state["members"]}
+    assert state["room"]["online_count"] == 0
+    assert client.get(f"/api/v1/rooms/{rid}", headers=friend).status_code == 403
+
+
 def test_room_device_timeout_survives_other_device_refresh(client, monkeypatch):
     owner = admin(client)
     uid, member = account(client, owner, 1)
