@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-25 · 拒绝供应商响应中重复的 JSON 字段
+
+从 [#273](https://github.com/2667598938/yanshi/pull/273) 的 `90de64f915438a76336794623e9fad093cfec54f` 接续，分支 `integration/ai-provider-json-fields-dec28`，代码候选 `ac8db5f0ef1e3f42190841fcf3a321247ab82f16`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-provider-json-fields/README.md)。原版 7 项反例失败。修复后 SQLite 149 项通过、10 条警告，PostgreSQL 17 项通过、1 条警告。
+
+复核管理员探测的预算时间、用量概览和渠道分钟计数，尤其 UTC 午夜。继续保留 #259 审查、Pillow 严格扫描和供应商实扣阻塞。 正式审查需绑定候选 SHA。未取得独审签字或发布放行，禁止重发历史失败、腾讯生成、变更收费、合并或部署。
+
 ## AI-GW-24 · 阻止冲突请求 ID 关联供应商账单
 
 从 [#272](https://github.com/2667598938/yanshi/pull/272) 的 `1e14fd5696601bee0381fb7588a3e7a28900f885` 接续，分支 `integration/ai-request-id-consistency-dec28`，代码候选 `6dba9d3d6741ea2262d3fdeca1e5016353821332`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-request-id-consistency/README.md)。原版 5 项失败、4 项通过。修复后 SQLite 84 项通过、2 项 PostgreSQL 条件跳过、8 条警告。PostgreSQL 17 项通过、5 条警告，覆盖上述两项。

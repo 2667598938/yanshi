@@ -938,7 +938,40 @@
       "local_status": "原版 5 项失败、4 项通过。修复后 SQLite 84 项通过、2 项 PostgreSQL 条件跳过、8 条警告。PostgreSQL 17 项通过、5 条警告，覆盖上述两项。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "检查上游返回重复字段时，用量、模型和账单能否被后出现的值覆盖。继续核查独审、完整手动 CI 和 Pillow 官方修复版。"
+      "next_action": "检查上游返回重复字段时，用量、模型和账单能否被后出现的值覆盖。继续核查独审、完整手动 CI 和 Pillow 官方修复版。",
+      "pr": 273,
+      "delivery_head_sha": "90de64f915438a76336794623e9fad093cfec54f"
+    },
+    {
+      "id": "H-AI-GW-25",
+      "task_id": "AI-GW-25",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "拒绝供应商响应中重复的 JSON 字段",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-provider-json-fields-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "90de64f915438a76336794623e9fad093cfec54f",
+      "code_candidate_sha": "ac8db5f0ef1e3f42190841fcf3a321247ab82f16",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "server/app/services/ai_provider_sse.py",
+        "server/app/services/ai_providers.py",
+        "server/app/tests/test_ai_platform_gateway.py",
+        "server/app/tests/test_ai_provider_json.py",
+        "docs/specification-baseline/evidence/20261228-ai-provider-json-fields/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-provider-json-fields/parent.json",
+        "docs/specification-baseline/evidence/20261228-ai-provider-json-fields/test-results.txt",
+        "docs/specification-baseline/evidence/20261228-ai-provider-json-fields/SHA256SUMS.txt",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "778940bcb937e4f2419cca33168da2eb662ee99494fc713d7777c44f196742c5",
+      "local_status": "原版 7 项反例失败。修复后 SQLite 149 项通过、10 条警告，PostgreSQL 17 项通过、1 条警告。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "复核管理员探测的预算时间、用量概览和渠道分钟计数，尤其 UTC 午夜。继续保留 #259 审查、Pillow 严格扫描和供应商实扣阻塞。"
     }
   ],
   "required_fields": [

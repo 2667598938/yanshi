@@ -1,0 +1,21 @@
+[json25-red] exit=1
+E   AssertionError: assert 'succeeded' == 'failed'
+/workspace/gateway/server/app/tests/test_ai_provider_json.py:79: AssertionError: assert 'succeeded' == 'failed'
+E   AssertionError: assert 'done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_provider_json.py:33: AssertionError: assert 'done' == 'error'
+E   AssertionError: assert 'done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_provider_json.py:33: AssertionError: assert 'done' == 'error'
+FAILED app/tests/test_ai_provider_json.py::test_misleading_model_cannot_be_overwritten_in_a_probe[text-openai_compatible]
+FAILED app/tests/test_ai_provider_json.py::test_misleading_model_cannot_be_overwritten_in_a_probe[stream_text-openai_compatible]
+FAILED app/tests/test_ai_provider_json.py::test_misleading_model_cannot_be_overwritten_in_a_probe[text-anthropic]
+FAILED app/tests/test_ai_provider_json.py::test_contradictory_arguments_do_not_verify_a_tool
+FAILED app/tests/test_ai_provider_json.py::test_misleading_model_cannot_be_overwritten_in_a_probe[stream_text-anthropic]
+FAILED app/tests/test_ai_provider_json.py::test_duplicate_usage_in_json_or_sse_cannot_settle[False]
+FAILED app/tests/test_ai_provider_json.py::test_duplicate_usage_in_json_or_sse_cannot_settle[True]
+7 failed, 4 warnings in 21.06s
+
+[json25-sqlite] exit=0
+149 passed, 10 warnings in 89.97s (0:01:29)
+
+[json25-pg] exit=0
+17 passed, 1 warning in 66.71s (0:01:06)
