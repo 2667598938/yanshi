@@ -70,6 +70,10 @@ class SupportTicket(Base):
     follow_up_note = Column(String(500), nullable=False, default="", server_default="")
     followed_up_by = Column(ForeignKey("users.id"), nullable=True)
     followed_up_at = Column(DateTime)
+    first_due = Column(DateTime)
+    first_reminder = Column(DateTime)
+    resolution_due = Column(DateTime)
+    resolution_reminder = Column(DateTime)
     created_at = Column(DateTime, default=now, nullable=False, index=True)
     updated_at = Column(DateTime, default=now, nullable=False, onupdate=now)
     first_response_at = Column(DateTime)
@@ -100,3 +104,27 @@ class SupportShift(Base):
     started_at = Column(DateTime, nullable=False, default=now)
     ended_at = Column(DateTime, nullable=True)
     note = Column(String(200), nullable=False, default="", server_default="")
+
+
+class SupportSchedule(Base):
+    """计划班次与实际打卡工时分开记录。"""
+
+    __tablename__ = "support_schedules"
+    __table_args__ = (
+        CheckConstraint("ends_at > starts_at", name="ck_support_schedule_time"),
+        Index("ix_support_schedule_window", "admin_id", "starts_at", "ends_at"),
+    )
+    id = Column(Integer, primary_key=True)
+    admin_id = Column(ForeignKey("users.id"), nullable=False)
+    starts_at = Column(DateTime, nullable=False)
+    ends_at = Column(DateTime, nullable=False)
+    created_by = Column(ForeignKey("users.id"), nullable=False)
+    cancelled_at = Column(DateTime)
+
+
+class SupportAlert(Base):
+    __tablename__ = "support_alerts"
+    ticket_id = Column(ForeignKey("support_tickets.id"), primary_key=True)
+    phase = Column(String(24), primary_key=True)
+    sent_at = Column(DateTime, nullable=False, default=now)
+    recipients = Column(JSON, nullable=False)

@@ -11,7 +11,7 @@ from app.config import Settings
 from app.database import make_database
 from app.infra.services.backup import create_backup, verify_and_restore
 from app.models import AIConversation, AIMessage, AITaskImport, LearningOperation, User
-from app.models.ai import AIPlatformConnection, AIPlatformModel, AIWalletRun
+from app.models.ai import AIWalletRun
 from app.time import utcnow
 
 
@@ -26,35 +26,27 @@ def test_upgrade_retains_message_ids_and_receipts(tmp_path, monkeypatch, legacy)
     engine, sessions = make_database(url)
     with sessions.begin() as db:
         db.add(User(id=1, email="fixture@test.invalid", password_hash="unused", nickname="验收"))
-        db.add(
-            AIPlatformConnection(
-                id="c",
-                name="测试",
-                protocol="openai_compatible",
-                base_url="https://test.invalid",
-                key_cipher="unused",
-                enabled=False,
-            )
+        # Seed the historical schema without referencing the new provider columns.
+        db.execute(
+            text("""INSERT INTO ai_platform_connections
+            (id,name,protocol,base_url,key_cipher,enabled,revision)
+            VALUES ('c','测试','openai_compatible','https://test.invalid','unused',0,1)""")
         )
-        db.flush()
+        db.execute(
+            text("""INSERT INTO ai_platform_models
+            (id,connection_id,provider_model_id,name,capabilities,verified_capabilities,status,access,revision)
+            VALUES ('m','c','test','测试','[]','[]','draft','restricted',1)""")
+        )
         db.add(AIConversation(id=1, user_id=1))
-        db.add(AIPlatformModel(id="m", connection_id="c", provider_model_id="test", name="测试"))
         db.flush()
         db.add(AIMessage(id=7, conversation_id=1, role="assistant", content="保留回复"))
         db.flush()
-        db.add(
-            AIWalletRun(
-                id="r",
-                user_id=1,
-                model_id="m",
-                message_id=7,
-                request_key="test",
-                request_hash="0" * 64,
-                policy={},
-                allocation=[],
-                quoted_max=0,
-                expires_at=utcnow(),
-            )
+        db.execute(
+            text("""INSERT INTO ai_wallet_runs
+            (id,user_id,model_id,message_id,request_key,request_hash,policy,allocation,
+             quoted_max,debited,state,expires_at,created_at)
+            VALUES ('r',1,'m',7,'test',:digest,'{}','[]',0,0,'reserved',:now,:now)"""),
+            {"digest": "0" * 64, "now": utcnow().isoformat(" ")},
         )
         # 最高编号对应的会话已删除。旧版本只留下同步操作，新版另存撤销回执。
         if legacy:

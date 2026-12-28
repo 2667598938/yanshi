@@ -166,6 +166,8 @@ class CommerceRefund(Base):
     status = Column(String(16), nullable=False, default="requested", server_default="requested")
     reviewer_id = Column(ForeignKey("users.id"), nullable=True)
     provider_refund_no = Column(String(80), nullable=True)
+    benefit_units = Column(BigInteger)
+    held_units = Column(BigInteger, nullable=False, default=0, server_default="0")
     review_note = Column(String(300), nullable=False, default="", server_default="")
     created_at = Column(DateTime, default=now, nullable=False)
     reviewed_at = Column(DateTime)
@@ -206,3 +208,36 @@ class MembershipTerm(Base):
     ends_at = Column(DateTime, nullable=False)
     reversed_at = Column(DateTime)
     superseded_at = Column(DateTime)
+    anchor_day = Column(Integer)
+
+
+class CommerceCheck(Base):
+    """按本地流水创建日记录签名查询结果，绝不回写金额。"""
+
+    __tablename__ = "commerce_checks"
+    subject = Column(String(40), primary_key=True)
+    day = Column(String(10), nullable=False, index=True)
+    provider = Column(String(16), nullable=False)
+    order_no = Column(String(32), nullable=False)
+    refund_no = Column(String(32), nullable=False)
+    status = Column(String(24), nullable=False)
+    snapshot = Column(JSON, nullable=False)
+    lease = Column(String(32))
+    checked_at = Column(DateTime, nullable=False)
+    reviewer_id = Column(ForeignKey("users.id"))
+    note = Column(String(300))
+    reviewed_at = Column(DateTime)
+    bill_id = Column(ForeignKey("commerce_bills.id", name="fk_check_bill"), index=True)
+
+
+class CommerceBill(Base):
+    """商户日账单快照，不保存文件、买家标识或商品描述。"""
+
+    __tablename__ = "commerce_bills"
+    id = Column(Integer, primary_key=True)
+    digest = Column(String(64), nullable=False, unique=True)
+    provider = Column(String(16), nullable=False)
+    day = Column(String(10), nullable=False, index=True)
+    actor_id = Column(ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    summary = Column(JSON, nullable=False)
