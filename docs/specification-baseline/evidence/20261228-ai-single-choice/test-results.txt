@@ -1,0 +1,10 @@
+#276 父版本，新增用例原始运行 17 failed, 6 passed, 8 deselected，退出 1。独立副本记录一般回答 done 13 单位、流式 false 与 0.0 均 done，1 为 error，均只出站一次。
+原验证器 33 passed，21 组请求 SHA256 5bdc5d2334b8d2201660024774d53bcf87d657027ce77e957476a54e060771df 与修复后一致。
+协议组 191 passed, 4 warnings，临时回补后重跑相同。钱包组 128 passed, 4 warnings。
+隔离 PostgreSQL 17.12（Unix socket，配额空库 Alembic head）48 passed, 5 warnings。复用断言后 JSON 文件 SQLite 与 PostgreSQL 分别 31 passed, 1 warning。
+初次部分检出缺 billing，补齐后原验证器通过。首次全量 505 passed, 4 skipped, 2 collection errors（缺 test_attachment 和 test_current_workflows）。恢复全部跟踪文件、验证临时回补并重跑全量，退出 0。
+=========================== short test summary info ============================
+SKIPPED [1] app/tests/test_ai_free_quota_postgres.py:24: Requires the disposable PostgreSQL quota database
+SKIPPED [1] app/tests/test_ai_dispatch_clock.py:110: Requires a disposable PostgreSQL wallet database
+SKIPPED [2] app/tests/test_ai_wallet_statement_regression.py:96: Requires AI_WALLET_TEST_DATABASE_URL pointing to disposable PostgreSQL
+511 passed, 4 skipped, 15 warnings in 201.78s (0:03:21)

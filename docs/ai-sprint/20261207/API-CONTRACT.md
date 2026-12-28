@@ -203,3 +203,7 @@ Provider 内部异常可携带过滤后的 request_id、served_model、实际 ht
 ### AI-GW-27 调试前核对模型实际请求上限
 
 显式调试脚本对生成类任务按实际渲染的 max_tokens 或 max_completion_tokens 校验任务上限。固定模板超过授权上限时输出 not_run、not_sent、probe_limit_exceeded，并分别留存 requested_output_limit 与 rendered_output_limit，不发送、不抬高限额、不静默换模型。已渲染并进入正常请求流程时，HTTP 或模型核对失败也可记录 effective_output_limit。管理员和普通用户业务 API 不变。
+
+### AI-GW-28 单回答候选
+
+OpenAI 兼容单回答 JSON 和流式回答帧只接受一个对象。省略 index 仍兼容，显式值必须是整数 0。保留流式结束后的空 choices 用量帧与 Anthropic 多内容块。歧义结果按 upstream_protocol_error 拒收，不交付第一项，不据汇总用量扣费。已出站成本待核，临时正文丢弃。模型身份门禁及管理员已知超限诊断优先级不变。

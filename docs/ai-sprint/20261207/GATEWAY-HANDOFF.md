@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-28 · 单回答候选与结算
+
+从 [#276](https://github.com/2667598938/yanshi/pull/276) 的 `dd456f1d86c784443f83c22751f31be2f6430612` 接续，分支 `integration/ai-single-choice-contract-dec28`，代码候选 `a3bff074d2970dc779483dd272f28f2cf427391b`。[复现与限制](../../specification-baseline/evidence/20261228-ai-single-choice/README.md)。合成钱包原版多回答扣 13 单位，修复后拒收且零扣。全量 AI 511 通过、4 条件跳过，隔离 PostgreSQL 48 通过。真实目录 2 项通过，生成 4/9 通过，678 三种请求均返回异名，天翼思考超限和 Messages 图片 400 仍在。
+
+回读本批草稿和正式独审、完整 CI。继续核验模型身份与账单关联、天翼推理计数和 Messages 视觉支持。不得重发真实失败。 #259 及后继独审待定，Pillow 严格审计未通过。未授权合并、部署、代签或改变收费。
+
 ## AI-GW-27 · 调试前核对模型实际请求上限
 
 从 [#275](https://github.com/2667598938/yanshi/pull/275) 的 `28654a3d72e5d0ed9b10eeca5073fc55a386b38d` 接续，分支 `integration/ai-verifier-output-bound-dec28`，代码候选 `e3f84f0d76adcd2d321d9b1a0edce403352ef387`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-verifier-output-bound/README.md)。原版 4 项失败、11 项通过。修正后定向 15 项通过，扩展至 29 项通过，最终 168 项通过、4 条警告。21 组请求参数离线核验，无实际供应商调用。

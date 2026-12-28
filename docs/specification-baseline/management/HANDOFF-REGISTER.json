@@ -1037,7 +1037,41 @@
       "local_status": "原版 4 项失败、11 项通过。修正后定向 15 项通过，扩展至 29 项通过，最终 168 项通过、4 条警告。21 组请求参数离线核验，无实际供应商调用。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "先回读本轮交付、#259 独审和完整手动 CI。按分册核对同一模型、协议与实际参数，继续验证单回答请求的候选数量和序号。保留天翼超限、图片支持、678 映射和实际账单门禁。"
+      "next_action": "先回读本轮交付、#259 独审和完整手动 CI。按分册核对同一模型、协议与实际参数，继续验证单回答请求的候选数量和序号。保留天翼超限、图片支持、678 映射和实际账单门禁。",
+      "pr": 276,
+      "delivery_head_sha": "dd456f1d86c784443f83c22751f31be2f6430612"
+    },
+    {
+      "id": "H-AI-GW-28",
+      "task_id": "AI-GW-28",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "核验单回答请求的候选数量与序号",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-single-choice-contract-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "dd456f1d86c784443f83c22751f31be2f6430612",
+      "code_candidate_sha": "a3bff074d2970dc779483dd272f28f2cf427391b",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "server/app/services/ai_providers.py",
+        "server/app/services/ai_provider_sse.py",
+        "server/app/tests/test_ai_provider_json.py",
+        "docs/specification-baseline/evidence/20261228-ai-single-choice/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-single-choice/SHA256SUMS.txt",
+        "docs/specification-baseline/evidence/20261228-ai-single-choice/compare.py",
+        "docs/specification-baseline/evidence/20261228-ai-single-choice/live.json",
+        "docs/specification-baseline/evidence/20261228-ai-single-choice/offline.txt",
+        "docs/specification-baseline/evidence/20261228-ai-single-choice/test-results.txt",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "31d138a06c02b63411bc9e846cab45efa24696b3a405612d5a644c2eff1d64c7",
+      "local_status": "合成钱包原版多回答扣 13 单位，修复后拒收且零扣。全量 AI 511 通过、4 条件跳过，隔离 PostgreSQL 48 通过。真实目录 2 项通过，生成 4/9 通过，678 三种请求均返回异名，天翼思考超限和 Messages 图片 400 仍在。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "回读本批草稿和正式独审、完整 CI。继续核验模型身份与账单关联、天翼推理计数和 Messages 视觉支持。不得重发真实失败。"
     }
   ],
   "required_fields": [
