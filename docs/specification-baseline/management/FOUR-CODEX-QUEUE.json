@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SYNC-02",
-    "scope": "离线错题补传时保护题图、解析图与最新复习记录",
+    "task_id": "SYNC-03",
+    "scope": "处理离线帖子编辑、删除和另存时的冲突",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/mistake-uploads-dec29",
+    "target_branch": "integration/community-conflicts-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "ba116092690ac31969a795f5dd6f9ed7d9f6a455",
-    "current_action": "错题、附件补传、复习和备份等 76 项专项通过。Chromium 已验证专注计时、切号隔离、恢复及补传、私密房移出换码和离线发帖回放。",
-    "next_action": "继续核验 T48、T49 帖子编辑与删除冲突，优先检查重复保存和旧选择覆盖。收齐后端剩余用例结果，继续学习统计和休息循环。独审、真机与生产门禁单独跟踪。"
+    "code_base_ref": "877cbbd5cea717ef8d0832f263902ed45710d5c5",
+    "current_action": "帖子冲突另存防重、列表版本保护与详情更新已回归，六个文件 49 项通过。T48 双会话两种选择、T49 离线删除并另存通过。后端按 1012 个独立用例编号核对全部有通过记录。",
+    "next_action": "按项目验收路线检查 T65 离线冷启动、T68 备份与隔离恢复，补齐全量前端与后台浏览器运行证据，核对 T11 和 T13。保持真实扣费关闭。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6309,7 +6309,44 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "pr": 303
+      "pr": 303,
+      "delivery_head_sha": "877cbbd5cea717ef8d0832f263902ed45710d5c5"
+    },
+    {
+      "id": "SYNC-03",
+      "scope": "处理离线帖子编辑、删除和另存时的冲突",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/community-conflicts-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "877cbbd5cea717ef8d0832f263902ed45710d5c5",
+      "code_candidate_sha": "1e5e063785de4937748b8593eb8cee3cde59e27d",
+      "owner": "codex-current",
+      "reviewer": null,
+      "depends_on": [
+        "SYNC-02"
+      ],
+      "status": "blocked",
+      "audit_status": "pending",
+      "draft_status": "draft_verified",
+      "base_branch": "integration/mistake-uploads-dec29",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "write_paths": [
+        "docs/acceptance-checklist.md",
+        "docs/specification-baseline/management/PROJECT-STATUS.md",
+        "web/src/components/CommunityIssues.vue",
+        "web/src/router/index.js",
+        "web/src/router/postViews.js",
+        "web/src/sync/community.js",
+        "web/src/views/PostDetailView.vue",
+        "web/tests/community-post-detail.test.js",
+        "web/tests/community-sync.test.js",
+        "docs/specification-baseline/evidence/20261229-community-conflicts/",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "pr": 304
     }
   ],
   "required_workflows_by_pr": {

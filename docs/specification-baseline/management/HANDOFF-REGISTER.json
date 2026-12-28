@@ -2090,7 +2090,42 @@
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "继续核验 T48、T49 帖子编辑与删除冲突，优先检查重复保存和旧选择覆盖。收齐后端剩余用例结果，继续学习统计和休息循环。独审、真机与生产门禁单独跟踪。",
-      "pr": 303
+      "pr": 303,
+      "delivery_head_sha": "877cbbd5cea717ef8d0832f263902ed45710d5c5"
+    },
+    {
+      "id": "H-SYNC-03",
+      "task_id": "SYNC-03",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "处理离线帖子编辑、删除和另存时的冲突",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/community-conflicts-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "877cbbd5cea717ef8d0832f263902ed45710d5c5",
+      "code_candidate_sha": "1e5e063785de4937748b8593eb8cee3cde59e27d",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "docs/acceptance-checklist.md",
+        "docs/specification-baseline/management/PROJECT-STATUS.md",
+        "web/src/components/CommunityIssues.vue",
+        "web/src/router/index.js",
+        "web/src/router/postViews.js",
+        "web/src/sync/community.js",
+        "web/src/views/PostDetailView.vue",
+        "web/tests/community-post-detail.test.js",
+        "web/tests/community-sync.test.js",
+        "docs/specification-baseline/evidence/20261229-community-conflicts/README.md",
+        "docs/specification-baseline/evidence/20261229-community-conflicts/SHA256SUMS.txt",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "06e2564ec33d0d4ccffb228161bb3b8ef6cc625ec7424ff1b70c8f889eaf42cb",
+      "local_status": "帖子冲突另存防重、列表版本保护与详情更新已回归，六个文件 49 项通过。T48 双会话两种选择、T49 离线删除并另存通过。后端按 1012 个独立用例编号核对全部有通过记录。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "按项目验收路线检查 T65 离线冷启动、T68 备份与隔离恢复，补齐全量前端与后台浏览器运行证据，核对 T11 和 T13。保持真实扣费关闭。",
+      "pr": 304
     }
   ],
   "required_fields": [
