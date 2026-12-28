@@ -4,6 +4,8 @@
 
 已登记 `candidate_sha` 的行以该提交的第一父提交作为 `code_base_ref`，可直接核对单次提交范围。跨多提交的交付差异从关联 PR 读取。历史身份 #32 的行保留固定历史候选及其集成父提交；当前 #145 用该历史候选和主线构建替代候选。尚未登记候选的行沿用初始主线取样。
 
+追加 [#244 集成及验证记录](../../development/backend-readiness.md) 至 `b1a4e6ea152c6a6fb8ae4a058d446578c6b7e9d1`。身份投递、备份残留、退款、原桶核账、卡片调度、模板采纳、自评回查与 PDF 定位按实际行为登记。正式独审和发布仍待办。
+
 追加 [恢复回归](../../development/backend-readiness.md) 至 `1f9cd7c381e3401af9d2cd4d0d0299b41ea55c5b`。原令牌、旧共享、续期回执和按人删除的 PDF 参照恢复已核。无参照不能推断后续删除，独审及发布待办。
 
 追加 [身份与 PDF 验证](../../development/backend-readiness.md) 至 `4728a8a5ff3bd03d5f401062a1bedaf32ce6e18a`。覆盖原确认与私人 PDF 文字层的物理页码。独立审查和放行待办。
