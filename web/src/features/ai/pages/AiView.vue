@@ -1778,22 +1778,33 @@ function previewTasks(message) {
   })
   taskPreview.value = message
 }
+function taskViewCurrent() {
+  return alive && account.isCurrent()
+}
+async function syncTaskReceipt() {
+  try {
+    await waitForSync()
+    if (taskViewCurrent()) return (await syncNow()) === true
+  } catch {
+    return false
+  }
+}
 async function undoTasks(message) {
-  if (
-    importing.value ||
-    !(await askConfirm('撤销本次导入？仅删除未修改、未完成的任务，其他任务保留。'))
-  )
-    return
+  if (importing.value || !taskViewCurrent()) return
   importing.value = true
   try {
-    message.task_import = await aiApi.undoTasks(message.id)
-    await waitForSync()
-    await syncNow()
-    toast(
-      `已撤销${message.task_import.undo.deleted}项，保留${message.task_import.undo.kept.length}项（已修改、完成或删除）`,
-    )
+    if (!(await askConfirm('撤销本次导入？仅删除未修改、未完成的任务，其他任务保留。'))) return
+    if (!taskViewCurrent()) return
+    const receipt = await aiApi.undoTasks(message.id)
+    if (!taskViewCurrent()) return
+    message.task_import = receipt
+    const synced = await syncTaskReceipt()
+    if (!taskViewCurrent()) return
+    const summary = `云端已撤销${receipt.undo.deleted}项，保留${receipt.undo.kept.length}项（已修改、完成或删除）`
+    if (!synced) contextWarning.value = '云端已撤销，本机同步未完成。请重试同步后查看任务清单。'
+    toast(synced ? summary : summary + '；本机尚未同步，请重试同步')
   } catch (e) {
-    toast(e.message)
+    if (taskViewCurrent()) toast(e.message)
   } finally {
     importing.value = false
   }
@@ -1804,7 +1815,8 @@ function regenerateTasks(message) {
   return send({ scene: 'plan', content: instructions + message.content.slice(0, 2000), rows: [] })
 }
 async function importTasks() {
-  if (!taskPreview.value || importing.value || !taskSelection.value.length) return
+  if (!taskViewCurrent() || !taskPreview.value || importing.value || !taskSelection.value.length)
+    return
   const message = taskPreview.value
   const selected = [...taskSelection.value]
   importing.value = true
@@ -1821,18 +1833,19 @@ async function importTasks() {
     )
       throw new Error('请检查任务标题和预计分钟（0–1440的整数）')
     const result = await aiApi.importTasks(message.id, selected, edits)
+    if (!taskViewCurrent()) return
     message.task_import = result
     if (taskPreview.value === message) taskPreview.value = null
-    await waitForSync()
-    const synced = await syncNow()
-    if (synced === true) toast('任务已导入，可在任务清单查看；重复确认不会重复新增')
+    const synced = await syncTaskReceipt()
+    if (!taskViewCurrent()) return
+    if (synced) toast('任务已导入，可在任务清单查看；重复确认不会重复新增')
     else {
       contextWarning.value =
         '任务已保存到云端，本机同步未完成。请重试同步后查看任务清单，不要重复导入。'
       toast('任务已导入云端；本机尚未同步，请重试同步')
     }
   } catch (e) {
-    toast(e.message)
+    if (taskViewCurrent()) toast(e.message)
   } finally {
     importing.value = false
   }

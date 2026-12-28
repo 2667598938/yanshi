@@ -5,7 +5,7 @@ import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import AiView from '../src/features/ai/pages/AiView.vue'
 import { aiApi, attachmentApi } from '../src/api'
 import { aiPlatform } from '../src/features/ai/api/aiPlatform'
-import { db } from '../src/platform/db'
+import { activateAccount, db } from '../src/platform/db'
 import * as syncEngine from '../src/platform/sync/engine'
 import { useSubjectsStore } from '../src/features/study/stores/subjects'
 
@@ -472,7 +472,7 @@ it('无有效结构化建议时保持普通文本回复且不出现导入按钮'
   expect(wrapper.text()).not.toContain('一键导入为系统任务')
 })
 
-it('可选部分任务导入，撤销必须确认并展示保留成果', async () => {
+it.each(['已同步', '未同步', '等待期间换号'])('部分导入的撤销回执：%s', async (status) => {
   aiApi.chatStream.mockImplementationOnce(async (_body, cb) =>
     cb({
       type: 'done',
@@ -522,9 +522,30 @@ it('可选部分任务导入，撤销必须确认并展示保留成果', async (
   await click('撤销本次导入')
   expect(aiApi.undoTasks).not.toHaveBeenCalled()
   mocks.askConfirm.mockResolvedValue(true)
+  syncEngine.syncNow.mockClear()
+  mocks.toast.mockClear()
+  if (status === '未同步') syncEngine.syncNow.mockResolvedValueOnce(false)
+  let syncReady
+  if (status === '等待期间换号') {
+    syncEngine.waitForSync.mockReturnValueOnce(new Promise((resolve) => (syncReady = resolve)))
+  }
   await click('撤销本次导入')
   expect(aiApi.undoTasks).toHaveBeenCalledExactlyOnceWith(80)
   expect(wrapper.text()).toContain('保留 1 项')
+  if (status === '未同步') {
+    expect(wrapper.get('.context-warning').text()).toContain('云端已撤销，本机同步未完成')
+  }
+  if (status === '等待期间换号') {
+    await activateAccount(99)
+    try {
+      syncReady()
+      await flushPromises()
+      expect(syncEngine.syncNow).not.toHaveBeenCalled()
+      expect(mocks.toast).not.toHaveBeenCalled()
+    } finally {
+      await activateAccount(null)
+    }
+  }
 })
 
 it('权限到期或未配Key仍可打开并阅读本人历史，不能发送新请求', async () => {

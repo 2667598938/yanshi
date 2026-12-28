@@ -26,8 +26,9 @@ async function perform(url, options) {
   return { res, data }
 }
 
-function buildOptions(method, body, headers) {
+function buildOptions(method, body, headers, signal) {
   const options = { method, headers: { ...headers } }
+  if (signal) options.signal = signal
   if (body !== undefined && body !== null) {
     if (body instanceof FormData) {
       options.body = body
@@ -42,7 +43,16 @@ function buildOptions(method, body, headers) {
 async function request(
   method,
   path,
-  { body, query, auth = true, raw = false, idempotencyKey, expectedVipExpiry, recoveryToken } = {},
+  {
+    body,
+    query,
+    auth = true,
+    raw = false,
+    idempotencyKey,
+    expectedVipExpiry,
+    recoveryToken,
+    signal,
+  } = {},
 ) {
   const authStore = useAuthStore()
   const owner = authStore.user?.id
@@ -68,7 +78,7 @@ async function request(
     headers['Authorization'] = 'Bearer ' + authStore.accessToken
   }
 
-  let options = buildOptions(method, body, headers)
+  const options = buildOptions(method, body, headers, signal)
   let { res, data } = await perform(url, options)
   if (auth) accountGuard(authStore, owner)
 
@@ -82,6 +92,7 @@ async function request(
     refreshPromise = refreshPromise || authStore.tryRefresh()
     const ok = await refreshPromise
     refreshPromise = null
+    signal?.throwIfAborted()
     if (auth) accountGuard(authStore, owner)
     // 续期明确失效时 tryRefresh 已清除身份。保留原账号说明凭证尚可重试。
     if (!ok && authStore.user) {
@@ -91,8 +102,7 @@ async function request(
     }
     if (ok) {
       headers['Authorization'] = 'Bearer ' + authStore.accessToken
-      options = buildOptions(method, body, headers)
-      const retried = await perform(url, options)
+      const retried = await perform(url, buildOptions(method, body, headers, signal))
       res = retried.res
       data = retried.data
       if (auth) accountGuard(authStore, owner)

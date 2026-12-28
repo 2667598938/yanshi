@@ -24,3 +24,18 @@
 ## 接入和回退
 
 优先在隔离副本把新解析结果和旧版本逐页对比，包含中文字体、双栏、扫描混排、超限页、旧版无框及跨页批注。要求版本、文本偏移和账号归属保持可验证。发现差异时保留当前文本和批注，禁用新预览路径即可，不重写旧资料。评估依赖时保留版本、来源、许可及通知义务、传递依赖、构建开销、审计结果与回退步骤。未开展向第三方服务上传、采购或真实业务试用。
+
+## 额度恢复后的依赖与声明核对
+
+模考沿用既有 `GET /v3/strict-exams/latest`、倒计时和 Dexie 候选稿。AI 任务导入与撤销沿用现有回执接口和 `waitForSync` / `syncNow`。两处均沿用现有的账号隔离机制，无新增依赖。
+
+| 现有依赖 | 仓库和许可证 | 2026-12-28 读取的 Star / 最近提交（UTC） | 下载统计（全版本） |
+| --- | --- | --- | --- |
+| LiveKit Client SDK 2.26.3 | [GitHub](https://github.com/livekit/client-sdk-js) · Apache-2.0 | 671 / 2026-12-21 14:32:09Z（`e2af19f`） | npm 38,399,536 次，2026-11-28 至 2026-12-27。[npm](https://api.npmjs.org/downloads/point/2026-11-28:2026-12-27/livekit-client) |
+| PyMuPDF 1.28.2 | [GitHub](https://github.com/pymupdf/PyMuPDF) · AGPL v3 或 Artifex 商业许可 | 11,399 / 2026-12-22 22:34:28Z（`cd8be63`） | PyPI Stats 滚动 `last_month` 179,798,860 次，2026-12-28 读取，接口未返回起止日。[PyPI Stats](https://pypistats.org/api/packages/pymupdf/recent?period=month) |
+
+以 npm 官方发布包复核 LiveKit 2.26.3，SHA-512 与锁文件一致。其发布包含 Apache-2.0 `LICENSE`，内嵌 ts-debounce MIT、Google Protocol Buffers BSD、WebRTC/adapter.js、Buf、tslib 和 loglevel 声明。在 [第三方声明](../../web/public/THIRD_PARTY_NOTICES.txt) 登记前端锁定生产依赖，于 [许可全文](../../web/public/THIRD_PARTY_LICENSES.txt) 保留原文。`@bufbuild/protobuf` 1.10.1 和 `@vue/devtools-api` 6.6.4 的许可文件来自对应上游标签。Vue Devtools 新旧版本同时存在，分别登记。更新依赖时同步这两份文件并检查构建产物。[LiveKit 固定版本 README](https://github.com/livekit/client-sdk-js/blob/v2.26.3/README.md) · [LiveKit 文档](https://docs.livekit.io/) · [LiveKit Issues](https://github.com/livekit/client-sdk-js/issues)
+
+后端安装包元数据和 [1.28.2 上游源码](https://github.com/pymupdf/PyMuPDF/tree/1.28.2) 均证实 PyMuPDF 双许可，AGPL 原文已随声明附上。项目许可为专有条款，当前可核材料未提供 Artifex 商业许可凭据，也未证明当前分发与网络服务配置满足 AGPL。非商用本身不豁免适用义务。PDF 资料解析与 AI 文档读取两处仍依赖该包，许可依据列为发布阻断项。[PyMuPDF 文档](https://pymupdf.readthedocs.io/) · [PyMuPDF Issues](https://github.com/pymupdf/PyMuPDF/issues) · [Artifex 许可说明](https://artifex.com/licensing/)
+
+MiSans 5.0.0 的 Apache-2.0 适用于封装脚本。小米正式协议对字体的署名、改编、再分发和保留原协议另有约定。已注明应用使用 MiSans 并附协议文本。当前依赖实际分发的是第三方子集化的 WOFF2，发布前仍需核对子集制作与当前网页下发方式的许可依据。[包装仓库](https://github.com/dsrkafuu/misans) · [小米协议原件](https://hyperos.mi.com/font-download/MiSans%E5%AD%97%E4%BD%93%E7%9F%A5%E8%AF%86%E4%BA%A7%E6%9D%83%E8%AE%B8%E5%8F%AF%E5%8D%8F%E8%AE%AE.pdf)

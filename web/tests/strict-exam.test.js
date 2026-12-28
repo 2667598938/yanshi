@@ -8,6 +8,7 @@ import StrictExam from '../src/features/study/components/StrictExam.vue'
 import { examDrafts } from '../src/features/study/utils/examDrafts'
 
 vi.mock('../src/platform/http/client', () => ({ http: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('../src/shared/composables/useConfirm', () => ({ askConfirm: async () => true }))
 const current = {
   state: 'open',
   writable: true,
@@ -292,4 +293,58 @@ it('自评读取中恢复联网，回执结束后补查在考状态', async () =
   await flushPromises()
   expect(view.get('textarea').element.value).toBe('本场答题稿')
   expect(view.find('[aria-label$="判分依据"]').exists()).toBe(false)
+})
+
+it('持续前台时发现异端交卷，保留未确认稿且不自动提交', async () => {
+  await show()
+  let now = performance.now()
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+  await button('回查场次').trigger('click')
+  await flushPromises()
+  now += 29_800
+  await vi.advanceTimersByTimeAsync(29_500)
+  expect(http.get).toHaveBeenCalledTimes(2)
+  const field = view.get('textarea')
+  field.element.value = '手机未确认稿'
+  await field.trigger('input', { isComposing: true })
+  http.get.mockResolvedValueOnce(sealed)
+  now += 500
+  await vi.advanceTimersByTimeAsync(500)
+  expect(view.get('textarea').element.readOnly).toBe(true)
+  expect(view.get('textarea').element.value).toBe(sealed.answer)
+  expect(view.get('pre').text()).toContain('手机未确认稿')
+  expect(http.post).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['保存答题稿', 'save'],
+  ['提前交卷', 'submit'],
+])('前台回查卡住时仍可%s，迟到结果不能替换已确认稿', async (label, action) => {
+  http.get.mockResolvedValue({ ...current, deadline: 32_000 })
+  await show()
+  let now = performance.now()
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+  await button('回查场次').trigger('click')
+  await flushPromises()
+  let reply
+  http.get.mockReturnValueOnce(new Promise((resolve) => (reply = resolve)))
+  now += 30_500
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(reply).toBeTypeOf('function')
+  await view.get('textarea').setValue('最终确认稿')
+  const result = action === 'submit' ? sealed : current
+  http.post.mockResolvedValueOnce({ ...result, revision: 4, answer: '最终确认稿' })
+  await button(label).trigger('click')
+  await flushPromises()
+  expect(http.post).toHaveBeenCalledExactlyOnceWith(
+    '/v3/strict-exams/' + current.attempt_id,
+    expect.objectContaining({ action, answer: '最终确认稿' }),
+  )
+  expect(http.get.mock.lastCall[1].signal.aborted).toBe(true)
+  reply(sealed)
+  await flushPromises()
+  expect(view.get('textarea').element.value).toBe('最终确认稿')
+  expect(view.get('textarea').element.readOnly).toBe(action === 'submit')
 })

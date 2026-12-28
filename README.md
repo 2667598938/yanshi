@@ -41,4 +41,6 @@ npm run dev
 
 真实收款、第三方登录和 LiveKit 等外部能力需单独配置、联调与验收。正式使用前请核对备份恢复及业务合规条件。请勿提交密钥、数据库和用户附件。
 
+前端生产依赖及版本见[第三方声明](web/public/THIRD_PARTY_NOTICES.txt)，许可与版权原文见[许可全文](web/public/THIRD_PARTY_LICENSES.txt)。两份文件可在「关于研时」下载。服务端依赖以[锁文件](server/requirements.lock)为准，PyMuPDF 的许可依据见[开源组件核对](docs/development/open-source-reuse.md)。
+
 [专有软件，保留所有权利](LICENSE)

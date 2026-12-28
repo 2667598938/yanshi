@@ -190,6 +190,8 @@ const clock = computed(() => {
 })
 
 let interval,
+  foregroundCheck,
+  nextForegroundCheck,
   idle,
   scope,
   store,
@@ -236,6 +238,8 @@ function reset() {
   clearArchive()
   clearTimeout(idle)
   clearInterval(interval)
+  foregroundCheck?.abort()
+  foregroundCheck = null
   scope = store = local = null
   row.value = null
   draft.value = error.value = localError.value = busy.value = ''
@@ -343,6 +347,9 @@ function adopt(entry) {
 }
 function accept(value, newerInput) {
   clearInterval(interval)
+  if (!open.value || value?.attempt_id !== row.value?.attempt_id) {
+    nextForegroundCheck = performance.now() + 30_000
+  }
   row.value = value
   if (!newerInput) draft.value = value?.answer ?? ''
   ready.value = true
@@ -350,19 +357,67 @@ function accept(value, newerInput) {
   if (!open.value) return
   const end = performance.now() + value.deadline - value.server_now
   function tick() {
-    remaining.value = Math.max(0, end - performance.now())
+    const now = performance.now()
+    remaining.value = Math.max(0, end - now)
     if (!remaining.value && !busy.value) {
       clearInterval(interval)
       query()
+    } else if (remaining.value && now >= nextForegroundCheck) {
+      checkForeground()
     }
   }
   tick()
   interval = setInterval(tick, 500)
 }
 
+function reconcile(value, sent, newerInput) {
+  const pending = local
+  if (!newerInput) {
+    local = null
+    if (pending && (pending.attempt !== value?.attempt_id || pending.answer !== value.answer)) {
+      candidates.value = [...candidates.value.filter((x) => x.key !== pending.key), pending]
+    }
+  }
+  accept(value, newerInput)
+  if (sent && value?.attempt_id === sent.attempt && sent.answer === value.answer) remove(sent)
+}
+
+async function checkForeground() {
+  const captured = scope
+  const original = row.value
+  if (!current(captured) || document.hidden || foregroundCheck || busy.value || uncertain.value)
+    return
+  const controller = new AbortController()
+  foregroundCheck = controller
+  nextForegroundCheck = performance.now() + 30_000
+  const timeout = setTimeout(() => controller.abort(), 10_000)
+  try {
+    const value = await http.get(api + '/latest', { signal: controller.signal })
+    if (!current(captured) || controller.signal.aborted || document.hidden || busy.value) return
+    if (row.value !== original) return
+    if (
+      value?.attempt_id === original.attempt_id &&
+      value.state === original.state &&
+      value.revision === original.revision &&
+      value.writable === original.writable &&
+      value.deadline === original.deadline
+    )
+      return
+    clearTimeout(idle)
+    reconcile(value, local, false)
+  } catch {
+    // The background read does not establish uncertainty about a write.
+  } finally {
+    clearTimeout(timeout)
+    if (foregroundCheck === controller) foregroundCheck = null
+  }
+}
+
 async function request(kind, run) {
   const captured = scope
   if (!current(captured) || busy.value || scoresBusy.value) return
+  foregroundCheck?.abort()
+  foregroundCheck = null
   clearTimeout(idle)
   if (kind !== 'query') clearArchive()
   const sent = local
@@ -382,15 +437,7 @@ async function request(kind, run) {
     )
       clearArchive()
     const newer = kind === 'save' && local !== sent && value?.writable && value.state === 'open'
-    const pending = local
-    if (!newer) {
-      local = null
-      if (pending && pending.answer !== value?.answer) {
-        candidates.value = [...candidates.value.filter((x) => x.key !== pending.key), pending]
-      }
-    }
-    accept(value, newer)
-    if (sent && value?.attempt_id === sent.attempt && sent.answer === value.answer) remove(sent)
+    reconcile(value, sent, newer)
     if (kind === 'query') {
       await persist(async (db) => {
         const saved = await db.list()

@@ -909,6 +909,10 @@ function closeAndManageSchools() {
             <p>
               按配置控制注册，无摄像头。入房只共享基本状态。学习详情、图片和历史由你在每个房间单独授权，可随时撤回。隐私模式下对成员隐藏。AI会话、Key和资料个人备注始终仅本人可见。可导出备份或退出登录。
             </p>
+            <p class="about-h">第三方许可</p>
+            <p>本应用使用 MiSans 字体。</p>
+            <p><a href="/THIRD_PARTY_NOTICES.txt" download>下载第三方声明</a></p>
+            <p><a href="/THIRD_PARTY_LICENSES.txt" download>下载第三方许可全文</a></p>
           </div>
           <button class="btn btn-primary btn-block mt16" @click="close">知道了</button>
         </template>

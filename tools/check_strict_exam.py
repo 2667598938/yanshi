@@ -107,9 +107,10 @@ def main():
         desktop.get_by_role("button", name="提前交卷").click()
         desktop.get_by_role("button", name="确认交卷").click()
         expect(desktop.locator(".strict-exam")).to_contain_text("已交卷")
-        phone.get_by_role("button", name="回查场次").click()
-        expect(phone.locator(".strict-exam")).to_contain_text("已交卷")
+        assert not phone.evaluate("document.hidden")
+        expect(phone.locator(".strict-exam")).to_contain_text("已交卷", timeout=35000)
         expect(phone.locator(".strict-exam textarea")).to_have_value(sealed)
+        expect(phone.locator(".strict-exam pre")).to_have_text("未确认草稿")
         phone.reload()
         phone.get_by_role("button", name="开始或回查").click()
         expect(phone.locator(".strict-exam pre")).to_have_text("未确认草稿")
@@ -210,7 +211,7 @@ def main():
         print("本人指定单选键和规则、封卷原文、历史分项与异端改键回查通过。")
         browser.close()
         print(
-            "390 自动保存、断网刷新恢复、回执丢失后刷新回查，1366 接管，旧端拒写保留候选，双端同一封卷，自评丢回执回查与两版分项小计一致。"
+            "390 自动保存、断网刷新恢复、回执丢失后刷新回查，1366 接管，旧端拒写保留候选，手机宽度的前台页面自动显示异端封卷，自评丢回执回查与两版分项小计一致。"
         )
 
 
