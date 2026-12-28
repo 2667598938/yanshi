@@ -32,6 +32,7 @@ export const statementStatuses = {
   unmatched: '未匹配',
   ambiguous: '多个候选请求',
   currency_mismatch: '币种不符',
+  currency_unverified: '缺少运行时币种，待核',
   already_reconciled: '请求已对账',
 }
 

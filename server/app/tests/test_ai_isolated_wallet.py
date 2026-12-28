@@ -672,9 +672,21 @@ def test_free_ai_statement_uses_first_match_utc_day_and_never_rearms_on_replay(w
     assert len(upstream[0]) == 2
 
 
-def test_free_ai_statement_can_match_late_provider_header_after_cancel(wallet, upstream):
-    client, admin, member, _, _, _, sessions = wallet
-    connection_id, _ = enable_free_ai(wallet)
+@pytest.mark.parametrize("free", [True, False])
+def test_statement_can_match_late_provider_header_after_cancel(wallet, upstream, free):
+    client, admin, member, _, _, model_id, sessions = wallet
+    if free:
+        connection_id, _ = enable_free_ai(wallet)
+    else:
+        grant(wallet, 2000)
+        with sessions.begin() as db:
+            model = db.get(AIPlatformModel, model_id)
+            connection_id = model.connection_id
+            model.supplier_rates = {
+                "currency": "USD",
+                "input_minor_per_million": 1,
+                "output_minor_per_million": 1,
+            }
     _, _, controls, arrived, resume = upstream
     controls.update(hold=True, request_id="late-free-reference")
     with ThreadPoolExecutor(1) as pool:
@@ -706,7 +718,7 @@ def test_free_ai_statement_can_match_late_provider_header_after_cancel(wallet, u
             },
         )
     )
-    assert row["free_run_id"] == run_id
+    assert row["free_run_id" if free else "wallet_run_id"] == run_id
     receipt = data(client.get(f"{AI}/runs/{run_id}/receipt", headers=member))
     assert receipt["state"] == "canceled" and receipt["debited_units"] == 0
     assert "provider_request_id" not in receipt
@@ -988,7 +1000,7 @@ def test_wallet_replays_sanitized_provider_failure_without_debit(wallet, monkeyp
     grant(wallet, 500)
     calls = []
 
-    def fail(*args):
+    def fail(*args, on_request_id=None):
         calls.append(True)
         raise ProviderError(code)
 

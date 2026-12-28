@@ -12,7 +12,14 @@ from sqlalchemy import and_, case, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from ..errors import ApiError
-from ..models.ai import AIFreeReservation, AIPlatformAttempt, AIPlatformStatementEntry, AIUsageDaily
+from ..models.ai import (
+    AIFreeReservation,
+    AIPlatformAttempt,
+    AIPlatformModel,
+    AIPlatformStatementEntry,
+    AIUsageDaily,
+    AIWalletRun,
+)
 from ..serializers import iso
 from ..time import utcnow
 from .ai_model_governance import lock_configuration, record_change
@@ -232,12 +239,54 @@ def platform_attempt_view(row, statement=None, requested_model=None):
     }
 
 
+def record_provider_reference(sessions, run_id, reference):
+    # The HTTP worker can receive a header after cancellation. Never reopen a run.
+    with sessions.begin() as db:
+        lock_configuration(db)
+        entry = db.get(AIFreeReservation, run_id)
+        if entry is not None:
+            if entry.provider_request_id is None and entry.state != "released":
+                entry.provider_request_id = reference
+            return
+        run = db.get(AIWalletRun, run_id)
+        if (
+            run
+            and run.dispatched_at
+            and not run.policy.get("free_ai")
+            and run.provider_request_id is None
+        ):
+            run.provider_request_id = reference
+
+
+def wallet_supplier_estimate(run):
+    rates = run.policy.get("supplier_rates")
+    if (
+        not rates
+        or run.state != "succeeded"
+        or run.input_tokens is None
+        or run.output_tokens is None
+    ):
+        return None
+    return (
+        run.input_tokens * rates["input_minor_per_million"]
+        + run.output_tokens * rates["output_minor_per_million"]
+        + 999_999
+    ) // 1_000_000
+
+
+def _matched_status(estimate, amount):
+    if estimate is None:
+        return "matched_no_estimate"
+    return "matched" if estimate == amount else "amount_difference"
+
+
 def statement_entry_view(row):
     return {
         "id": row.id,
         "connection_id": row.connection_id,
         "attempt_id": row.attempt_id,
         "free_run_id": row.free_run_id,
+        "wallet_run_id": row.wallet_run_id,
         "statement_ref": row.statement_ref,
         "line_ref": row.line_ref,
         "provider_request_id": row.provider_request_id,
@@ -261,7 +310,9 @@ def record_statement_entry(db, actor_id, connection_id, body):
     fields = body.model_dump()
     if row is not None and any(getattr(row, field) != value for field, value in fields.items()):
         raise ApiError(409, 40924, "该账单行已录入，金额或请求标识不同")
-    if row is not None and (row.attempt_id is not None or row.free_run_id is not None):
+    if row is not None and any(
+        value is not None for value in (row.attempt_id, row.free_run_id, row.wallet_run_id)
+    ):
         db.commit()
         return statement_entry_view(row)
 
@@ -287,7 +338,18 @@ def record_statement_entry(db, actor_id, connection_id, body):
         )
         .limit(2)
     ).all()
-    total = len(candidates) + len(free)
+    # The model's connection is immutable. A pre-send switch updates run.model_id
+    # before dispatch, so this lookup covers only the channel that really sent.
+    wallet = db.scalars(
+        select(AIWalletRun)
+        .join(AIPlatformModel, AIPlatformModel.id == AIWalletRun.model_id)
+        .where(
+            AIPlatformModel.connection_id == connection_id,
+            AIWalletRun.provider_request_id == body.provider_request_id,
+        )
+        .limit(2)
+    ).all()
+    total = len(candidates) + len(free) + len(wallet)
     row.status = "unmatched" if total <= 1 else "ambiguous"
     if total == 1 and candidates:
         attempt = candidates[0]
@@ -309,14 +371,7 @@ def record_statement_entry(db, actor_id, connection_id, body):
             row.status = "already_reconciled"
         else:
             row.attempt_id = attempt.id
-            if attempt.estimated_cost_minor is None:
-                row.status = "matched_no_estimate"
-            else:
-                row.status = (
-                    "matched"
-                    if attempt.estimated_cost_minor == row.amount_minor
-                    else "amount_difference"
-                )
+            row.status = _matched_status(attempt.estimated_cost_minor, row.amount_minor)
     if total == 1 and free:
         reservation = free[0]
         if reservation.currency != row.currency:
@@ -336,6 +391,27 @@ def record_statement_entry(db, actor_id, connection_id, body):
                     if row.amount_minor > reservation.cost_ceiling_minor
                     else "matched_no_estimate"
                 )
+    if total == 1 and wallet:
+        run = wallet[0]
+        rates = run.policy.get("supplier_rates")
+        if run.state == "reserved" or not run.dispatched_at or run.policy.get("free_ai"):
+            row.status = "unmatched"
+        elif not rates or not rates.get("currency"):
+            row.status = "currency_unverified"
+        elif rates["currency"] != row.currency:
+            row.status = "currency_mismatch"
+        elif (
+            db.scalar(
+                select(AIPlatformStatementEntry.id).where(
+                    AIPlatformStatementEntry.wallet_run_id == run.id
+                )
+            )
+            is not None
+        ):
+            row.status = "already_reconciled"
+        else:
+            row.wallet_run_id = run.id
+            row.status = _matched_status(wallet_supplier_estimate(run), row.amount_minor)
     db.flush()
     if before != row.status:
         record_change(
@@ -349,6 +425,7 @@ def record_statement_entry(db, actor_id, connection_id, body):
                 "statement_entry_id": row.id,
                 "attempt_id": row.attempt_id,
                 "free_run_id": row.free_run_id,
+                "wallet_run_id": row.wallet_run_id,
             },
         )
     db.commit()

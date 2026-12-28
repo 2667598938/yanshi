@@ -210,6 +210,11 @@ class AIPlatformStatementEntry(Base):
     __table_args__ = (
         UniqueConstraint("connection_id", "statement_ref", "line_ref"),
         UniqueConstraint("free_run_id", name="uq_ai_statement_free_run"),
+        UniqueConstraint("wallet_run_id", name="uq_ai_statement_wallet_run"),
+        CheckConstraint(
+            "wallet_run_id IS NULL OR (attempt_id IS NULL AND free_run_id IS NULL)",
+            name="ck_ai_statement_wallet_target",
+        ),
         CheckConstraint(
             "attempt_id IS NULL OR free_run_id IS NULL", name="ck_ai_statement_single_target"
         ),
@@ -219,6 +224,7 @@ class AIPlatformStatementEntry(Base):
     connection_id = Column(ForeignKey("ai_platform_connections.id"), nullable=False)
     attempt_id = Column(ForeignKey("ai_platform_attempts.id"), unique=True)
     free_run_id = Column(ForeignKey("ai_free_reservations.run_id", name="fk_ai_statement_free_run"))
+    wallet_run_id = Column(ForeignKey("ai_wallet_runs.id", name="fk_ai_statement_wallet_run"))
     statement_ref = Column(String(128), nullable=False)
     line_ref = Column(String(128), nullable=False)
     provider_request_id = Column(String(128), nullable=False)
@@ -271,6 +277,7 @@ class AIWalletRun(Base):
     output_tokens = Column(Integer)
     served_model = Column(String(200))
     created_at = Column(DateTime, nullable=False, default=now)
+    provider_request_id = Column(String(128), index=True)
     dispatched_at = Column(DateTime)
     finished_at = Column(DateTime)
 

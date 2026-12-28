@@ -14,7 +14,7 @@ from ..errors import ApiError
 from ..models import AIMessage
 from ..models.ai import AIWalletRun
 from ..time import utcnow
-from . import ai_free_budget, ai_wallet
+from . import ai_usage, ai_wallet
 from .ai_provider_sse import StreamAbort
 from .ai_providers import BeforeSendError, ProviderError
 
@@ -43,7 +43,7 @@ def stream_run(sessions, run, provider, call, *, settings=None):
 
     def invoke(active, model, messages, publish):
         abort.check()
-        remember = partial(ai_free_budget.record_provider_reference, sessions, run_id)
+        remember = partial(ai_usage.record_provider_reference, sessions, run_id)
         if native:
             streamed = active.stream_text(
                 model,
@@ -55,8 +55,9 @@ def stream_run(sessions, run, provider, call, *, settings=None):
             )
             content, inputs, outputs, truncated, served, _ = streamed
             return content, inputs or None, outputs or None, truncated, served
-        kwargs = {"on_request_id": remember} if run.policy.get("free_ai") else {}
-        return active.complete_text(model, messages, run.policy["max_output"], **kwargs)
+        return active.complete_text(
+            model, messages, run.policy["max_output"], on_request_id=remember
+        )
 
     def generate(publish):
         # Claim only once a worker is available. A closed or expired queue item must not send.

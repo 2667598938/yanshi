@@ -199,16 +199,6 @@ def can_dispatch(db, run, at):
     return not _overrun(db, at)
 
 
-def record_provider_reference(sessions, run_id, reference):
-    # The provider worker may deliver its header after the user has already canceled.
-    # Persist the trace without changing the run terminal state or wallet balance.
-    with sessions.begin() as db:
-        lock_configuration(db)
-        entry = db.get(AIFreeReservation, run_id)
-        if entry and entry.provider_request_id is None and entry.state != "released":
-            entry.provider_request_id = reference
-
-
 def finish(db, run):
     lock_configuration(db)
     entry = db.get(AIFreeReservation, run.id)

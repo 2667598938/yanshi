@@ -32,7 +32,7 @@
 
 管理员探测响应及用量、请求日志包含 `requested_model`、`served_model` 和 `model_matches`。同名及兼容快照为 true，回报不同模型为 false，缺少可核对标识时为 null。探测仍展示能力结果，后台提示管理员检查映射。钱包遇到明确替换仍拒绝交付。普通及流式探测收到错误响应头后保留通过格式及凭据过滤的请求 ID，供账单匹配。缺少有效标识时不推断。
 
-`POST /admin/ai/connections/{id}/statement-entries` 接受 `{statement_ref, line_ref, provider_request_id, currency, amount_minor}`，支持金额为零。输入来自管理员核对后的脱敏供应商明细，每个请求仅支持一条合并后的扣费行。连接内同账单同明细幂等，重复键内容改变返回 `40924`。按连接和完整供应商请求 ID 唯一匹配已结束的探测或免费运行。缺失、重复请求 ID、币种冲突和重复对账分别记录为 `unmatched`、`ambiguous`、`currency_mismatch` 和 `already_reconciled`，不产生实际成本。探测匹配后状态为 `matched`、`matched_no_estimate` 或 `amount_difference`，免费运行匹配后为 `matched_no_estimate` 或 `ceiling_exceeded`。`GET /admin/ai/connections/{id}/statement-entries` 使用 `before_id` 分页。匹配的账单金额高于探测预留时，按首次成功匹配的 UTC 日设置 `statement_exceeded`，关闭该日后续探测。较早的探测或录入日期与幂等重放不改变暂停日期。接口不采集用户支付，不调用供应商账单 API。
+`POST /admin/ai/connections/{id}/statement-entries` 接受 `{statement_ref, line_ref, provider_request_id, currency, amount_minor}`，支持金额为零。输入来自管理员核对后的脱敏供应商明细，每个请求仅支持一条合并后的扣费行。连接内同账单同明细幂等，重复键内容改变返回 `40924`。按连接和完整供应商请求 ID 唯一匹配已结束的探测、免费运行或额度钱包运行。缺失、重复请求 ID、币种冲突和重复对账分别记录为 `unmatched`、`ambiguous`、`currency_mismatch` 和 `already_reconciled`，不产生实际成本。探测匹配后状态为 `matched`、`matched_no_estimate` 或 `amount_difference`，免费运行匹配后为 `matched_no_estimate` 或 `ceiling_exceeded`。`GET /admin/ai/connections/{id}/statement-entries` 使用 `before_id` 分页。匹配的账单金额高于探测预留时，按首次成功匹配的 UTC 日设置 `statement_exceeded`，关闭该日后续探测。较早的探测或录入日期与幂等重放不改变暂停日期。接口不采集用户支付，不调用供应商账单 API。
 
 管理员启用生成型探测前，运行环境配置 `AI_PROBE_DAILY_LIMIT`、`AI_PROBE_DAILY_BUDGET_MINOR`、`AI_PROBE_CURRENCY` 和可选的 `AI_PROBE_MAX_CONCURRENCY`。预算按 UTC 日累计。运营人员为模型录入 `supplier_rates: {currency, input_minor_per_million, output_minor_per_million}` 和经供应商规则核定的 `probe_max_cost_minor`。费率与当日预算币种一致时才能占用独立运维预算。系统按最大额度保守占用，未知失败继续计预算，估算超过已预留额度时阻止当日后续探测。以上均指供应商成本最小货币单位。生产启动需要独立的 `AI_KEY_ENC_SECRET`。
 
@@ -119,7 +119,7 @@ Owner 已确认，普通用户的余额、报价、预占、扣减、释放和�
 - 连接创建与修改可带 `traffic_policy`，允许分别设置 `requests_per_minute`（0–1000000）、`failure_threshold`（0–100）、`cooldown_seconds`（1–86400）。前两项默认 0，分别表示不增加渠道限流、不开启自动熔断。冷却默认 60 秒。修改时未提交的子字段保留。渠道目标、凭据、兼容配置、启用状态或流量策略变化会刷新版本和渠道计数，历史运行和预算保留。
 - 管理员连接列表另返回 `traffic`，包括 UTC 自然分钟内请求数、是否限流、连续异常数、熔断状态和剩余秒数。用户生成与管理员生成型探测共享渠道计数。目录读取、报价和已完成请求的幂等回放不消耗生成名额。账户级限流、账单超支暂停、运维探测预算、免费预算及钱包规则继续独立生效。
 - 达到阈值进入 `open`，冷却结束进入 `half_open`，下一个请求取得独占试发资格。成功后恢复 `closed`，失败重新冷却。试发租约按请求超时加 30 秒回收。数据库事务通过配置单例串行化，跨进程共享。旧试发的迟到结果不能关闭新熔断。所有网络 I/O 均在事务外执行。
-- 审计记录 `routing.fallback`、`circuit.open`、`circuit.close` 及策略编辑。管理端钱包单笔核对增加 `estimated_supplier_cost_minor` 和 `estimated_supplier_currency`，按实际选中模型的费率快照和已确认总 Token 计算，向上取整到最小货币单位，缺失用量或费率时留空。实付仍使用独立供应商账单字段。未扩展付费账单导入范围。
+- 审计记录 `routing.fallback`、`circuit.open`、`circuit.close` 及策略编辑。管理端钱包单笔核对增加 `estimated_supplier_cost_minor` 和 `estimated_supplier_currency`，按实际选中模型的费率快照和已确认总 Token 计算，向上取整到最小货币单位，缺失用量或费率时留空。实付仍使用独立供应商账单字段。额度扣减请求的账单关联见下文。
 
 ### 协议适配
 
@@ -138,3 +138,7 @@ Owner 已确认，普通用户的余额、报价、预占、扣减、释放和�
 - 明确选择 `model_id="auto"` 且报价选中主模型时，报价策略在服务端保存当时的主备 ID，并在有授权备用时记录其模型和渠道版本。带报价发起运行时仍检查当前选择，选中 ID 变化沿用 40923。备用信息沿用原报价，客户端参数和响应字段不变。
 - 主模型仍可用时，移除或改动备用不影响正常派发。主模型确认未发出请求时，切换前从同一份最新授权目录核对两个模型，再核对主备路由、版本、价格、额度和限流条件。新增、替换或改版的备用都需要重新报价。升级前缺少备用版本记录的报价也不能在运行中切换。
 - 若无法安全切换，按确认未发送处理，释放预占。已发送或发送状态不明时仍禁止重发。无报价请求在创建运行时记录路由。指定模型继续锁定原选择。
+
+### 额度钱包的供应商账单
+
+AI-GW-10 复用管理员账单入口。返回的 `wallet_run_id` 与 `attempt_id`、`free_run_id` 互斥。仅匹配实际渠道及过滤后的完整请求 ID。跨类型候选重复为 ambiguous，运行未结束保持 unmatched，运行时缺少币种为 currency_unverified。匹配后按估算差异标记 matched、amount_difference 或 matched_no_estimate。管理员单笔核对显示供应商请求 ID、账单 ID、币种和实付。用户收据、额度和扣减不受影响。无请求 ID 的旧记录不回填。

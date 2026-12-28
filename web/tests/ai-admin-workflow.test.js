@@ -832,6 +832,17 @@ describe('AI 管理合同', () => {
     await flushPromises()
     expect(wrapper.get('.ai-details').text()).toContain('200 / 13 / 0')
     expect(wrapper.get('.ai-details').text()).toContain('供应商实付待核')
+    Object.assign(receipt, {
+      provider_request_id: 'supplier-ref-42',
+      supplier_statement_id: 57,
+      supplier_currency: 'USD',
+      supplier_cost_minor: 0,
+    })
+    await forms[1].trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.ai-details').text()).toContain('供应商实付USD 0')
+    expect(wrapper.get('.ai-details').text()).toContain('账单明细 ID57')
+    expect(wrapper.get('.ai-details').text()).toContain('供应商请求 IDsupplier-ref-42')
   })
 
   it('隔离钱包不可用时不会出现发放入口', async () => {
@@ -960,6 +971,14 @@ describe('AI 管理合同', () => {
       attempt_id: 41,
       created_at: observation.created_at,
     }
+    const walletRow = {
+      ...row,
+      id: 20,
+      line_ref: 'row-3',
+      status: 'matched',
+      attempt_id: null,
+      wallet_run_id: 'wallet-20',
+    }
     const freeRow = {
       ...row,
       id: 19,
@@ -995,7 +1014,7 @@ describe('AI 管理合同', () => {
                 items: [{ ...row, id: 11, status: 'currency_mismatch', attempt_id: null }],
                 next_before_id: null,
               }
-            : { items: [freeRow, row], next_before_id: 18 },
+            : { items: [walletRow, freeRow, row], next_before_id: 18 },
         )
       }
       throw new Error('Unexpected API request ' + method + ' ' + url)
@@ -1024,6 +1043,7 @@ describe('AI 管理合同', () => {
     await click('刷新')
     expect(wrapper.get('tbody').text()).toContain('已匹配 · 超出单次成本上限')
     expect(wrapper.get('tbody').text()).toContain('免费运行 ID free-run-19')
+    expect(wrapper.get('tbody').text()).toContain('钱包运行 ID wallet-20')
     await click('下一页')
     expect(wrapper.get('tbody').text()).toContain('币种不符')
     expect(calls).toHaveBeenCalledWith(

@@ -244,6 +244,10 @@ async function submitGrant() {
       <dd>{{ number(receipt.input_tokens) }} / {{ number(receipt.output_tokens) }}</dd>
       <dt>供应商用量质量</dt>
       <dd>{{ labelFor(usageQuality, receipt.provider_usage_quality) }}</dd>
+      <dt>供应商请求 ID</dt>
+      <dd class="ai-break">{{ receipt.provider_request_id ?? '未提供' }}</dd>
+      <dt>账单明细 ID</dt>
+      <dd>{{ receipt.supplier_statement_id ?? '待核' }}</dd>
       <dt>供应商估算</dt>
       <dd>
         {{
@@ -251,18 +255,12 @@ async function submitGrant() {
         }}
       </dd>
       <dt>供应商实付</dt>
-      <dd>
-        {{
-          receipt.supplier_cost_minor == null
-            ? '待核'
-            : number(receipt.supplier_cost_minor) + '（最小货币单位）'
-        }}
-      </dd>
+      <dd>{{ money(receipt.supplier_cost_minor, receipt.supplier_currency, '待核') }}</dd>
       <dt>核对结果</dt>
       <dd>{{ receipt.consistent ? '一致' : '有差异' }}</dd>
     </dl>
     <p class="ai-note ai-footnote">
-      提示：仅适用于启用了隔离钱包的测试环境，使用合成单位对账，不作为正式计费依据。
+      按账本核对研时额度。供应商实付来自已匹配的账单，估算仅供参考。
     </p>
 
     <AiDialog

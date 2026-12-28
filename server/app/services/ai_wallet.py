@@ -29,6 +29,7 @@ from . import (
     ai_platform_connections,
     ai_routing,
     ai_traffic,
+    ai_usage,
 )
 from .ai import SCENES
 from .ai_output_limits import DEFAULT_OUTPUT_TOKENS, model_output_limit
@@ -247,7 +248,8 @@ def reconcile_run(db, run_id):
         .outerjoin(AIFreeReservation, AIFreeReservation.run_id == AIWalletRun.id)
         .outerjoin(
             AIPlatformStatementEntry,
-            AIPlatformStatementEntry.free_run_id == AIFreeReservation.run_id,
+            (AIPlatformStatementEntry.free_run_id == AIFreeReservation.run_id)
+            | (AIPlatformStatementEntry.wallet_run_id == AIWalletRun.id),
         )
         .where(AIWalletRun.id == run_id)
     ).one_or_none()
@@ -256,13 +258,7 @@ def reconcile_run(db, run_id):
     run, held, debited, outstanding, reservation, statement = row
     expected_outstanding = run.quoted_max if run.state == "reserved" else 0
     rates = run.policy.get("supplier_rates")
-    estimate = None
-    if rates and run.state == "succeeded":
-        estimate = (
-            run.input_tokens * rates["input_minor_per_million"]
-            + run.output_tokens * rates["output_minor_per_million"]
-            + 999_999
-        ) // 1_000_000
+    estimate = ai_usage.wallet_supplier_estimate(run)
     return {
         **receipt(run),
         "estimated_supplier_cost_minor": estimate,
@@ -277,15 +273,11 @@ def reconcile_run(db, run_id):
             else "not_dispatched"
         ),
         "supplier_cost_minor": statement.amount_minor if statement else None,
-        **(
-            {
-                "provider_request_id": reservation.provider_request_id,
-                "supplier_statement_id": statement.id if statement else None,
-                "supplier_currency": reservation.currency,
-            }
-            if reservation
-            else {}
-        ),
+        "provider_request_id": reservation.provider_request_id
+        if reservation
+        else run.provider_request_id,
+        "supplier_statement_id": statement.id if statement else None,
+        "supplier_currency": reservation.currency if reservation else (rates or {}).get("currency"),
         "ledger_held_units": int(held or 0),
         "ledger_debited_units": int(debited or 0),
         "ledger_outstanding_units": int(outstanding or 0),

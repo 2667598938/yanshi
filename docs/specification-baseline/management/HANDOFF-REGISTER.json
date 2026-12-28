@@ -535,6 +535,24 @@
       "local_status": "后端定向 99 项通过，Node 5、Vitest 832 通过，默认跳过的 1 项浏览器单跑通过。构建、变更文件 Ruff 和 Prettier 通过。本批无真实供应商请求。",
       "audit_status": "pending",
       "next_action": "接续额度扣减请求的供应商账单关联和独立审计，保持用户计费与安全出口。"
+    },
+    {
+      "id": "H-AI-GW-10",
+      "state": "candidate_pending_independent_audit",
+      "task_id": "AI-GW-10",
+      "scope": "额度钱包供应商账单关联与核对",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/ai-wallet-statements-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "0528c2eb631162bb5f2483c58657a2b2560604c5",
+      "authorization": "Owner 2026-12-28 gateway integration, draft PR only, no merge or production deployment",
+      "paths": [
+        "docs/specification-baseline/evidence/20261228-ai-wallet-statements/README.md"
+      ],
+      "evidence_sha256": "9b545f4845332a93c35718f50e7a544d2e64856ac1bd3a76dd02e3c3b58937d0",
+      "local_status": "SQLite 和 PostgreSQL 各 7 项、后台 23 项、双库升级回滚、构建、Ruff 通过。扩展回归未确认。",
+      "audit_status": "pending",
+      "next_action": "按要求立即交接，接续扩展回归、独立审计与授权联调。"
     }
   ],
   "required_fields": [

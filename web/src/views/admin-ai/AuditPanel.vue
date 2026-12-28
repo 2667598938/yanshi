@@ -133,6 +133,8 @@ const summary = computed(() => {
       typeof change.statement_entry_id === 'number' ? change.statement_entry_id : null,
     ],
     ['观测 ID', typeof change.attempt_id === 'number' ? change.attempt_id : null],
+    ['钱包运行 ID', typeof change.wallet_run_id === 'string' ? change.wallet_run_id : null],
+    ['免费运行 ID', typeof change.free_run_id === 'string' ? change.free_run_id : null],
     ['密钥变更', change.key_replaced === true ? '已更换' : null],
     [
       '需重新验证的模型',
