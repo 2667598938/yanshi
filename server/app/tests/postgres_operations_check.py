@@ -333,3 +333,9 @@ def test_sealed_exam_basis_limit(postgres_client):
     from app.tests import test_exam_scores
 
     test_exam_scores.test_personal_scoring_basis_size_per_version(postgres_client)
+
+
+def test_pdf_selection_layout(postgres_client):
+    from app.tests import test_passage_pdf
+
+    test_passage_pdf.test_pdf_layout_is_versioned_and_uses_rotated_physical_pages(postgres_client)
