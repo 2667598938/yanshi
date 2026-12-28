@@ -70,3 +70,49 @@ def test_partial_quote_rechecks_remaining_amount_and_pending(client):
     with client.app.state.session_factory() as db:
         assert db.query(CommerceOrder).one().refunded_cents == 500
         assert db.query(CommerceLedger).filter_by(direction="debit").count() == 0
+
+
+@pytest.mark.parametrize("evidence", ["completed", "receipt"])
+def test_rejected_refund_with_success_evidence_requires_review(client, evidence):
+    from app.models import CommercePaymentEvent
+    from app.modules.commerce.services import commerce
+    from app.tests.test_refund_integrity import payment, submit
+
+    admin, buyer, body = paid_order(client)
+    factory = client.app.state.session_factory
+
+    def insert_conflict():
+        with factory.begin() as db:
+            order = db.query(CommerceOrder).one()
+            old = CommerceRefund(
+                order_id=order.id,
+                user_id=order.user_id,
+                refund_no="rejected-before",
+                amount_cents=order.amount_cents,
+                reason="历史冲突",
+                status="rejected",
+                completed_at=utcnow() if evidence == "completed" else None,
+                provider_refund_no="original",
+            )
+            db.add(old)
+            db.flush()
+            if evidence == "receipt":
+                db.add(
+                    CommercePaymentEvent(
+                        provider="refund_difference",
+                        event_id=old.refund_no,
+                        order_id=order.id,
+                        payload=commerce._receipt(order, old, payment(db)),
+                    )
+                )
+
+    if evidence == "receipt":
+        number = submit(client, buyer, body)
+    insert_conflict()
+    assert details(client, buyer, body)["refund_quote"]["state"] == "review"
+    assert client.post(REFUNDS, headers=buyer, json=body).status_code == 409
+    if evidence == "receipt":
+        assert approve(client, admin, number).status_code == 409
+    with factory() as db:
+        assert db.query(CommerceOrder).one().refunded_cents == 0
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 0

@@ -772,3 +772,10 @@ def test_card_adjustments_cannot_forget_aids_after_original_due(postgres_client,
     from app.tests import test_cloze_review as cases
 
     cases.test_card_adjustments_cannot_forget_aids_after_original_due(postgres_client, monkeypatch)
+
+
+@pytest.mark.parametrize("evidence", ["completed", "receipt"])
+def test_rejected_refund_with_success_evidence_requires_review(postgres_client, evidence):
+    from app.tests import test_refund_quote as cases
+
+    cases.test_rejected_refund_with_success_evidence_requires_review(postgres_client, evidence)

@@ -183,23 +183,23 @@ def order_payload(row, *, include_payments=False, db=None):
             for p in payments
         ]
         refunds = db.execute(
-            select(CommerceRefund, _pending_difference())
+            select(CommerceRefund, _has_difference())
             .where(CommerceRefund.order_id == row.id)
             .order_by(CommerceRefund.id)
         ).all()
         data["refunds"] = [
             {
                 "refund_no": r.refund_no,
-                "benefit_reconciliation_pending": pending,
+                "benefit_reconciliation_pending": r.status == "processing" and difference,
                 "amount_cents": r.amount_cents,
                 "status": r.status,
                 "reason": r.reason,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
             }
-            for r, pending in refunds
+            for r, difference in refunds
             if r.user_id == row.user_id
         ]
-        data["refund_quote"] = _refund_quote(row, [r for r, _ in refunds], payments)
+        data["refund_quote"] = _refund_quote(row, refunds, payments)
     return data
 
 
@@ -758,10 +758,12 @@ def _refund_quote(order, refunds, payments):
     receipts = set()
     settled = 0
     pending = False
-    for row in refunds:
+    for row, difference in refunds:
         if row.user_id != order.user_id:
             return review
         if row.status == "rejected":
+            if row.completed_at is not None or difference:
+                return review
             continue
         if row.status != "success":
             pending = True
@@ -787,8 +789,10 @@ def request_refund(db, user, order_no, reason, amount_cents=None):
     if order.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
     # 与审核保持同一锁顺序。金额在提交时复核，不能直接采用页面上的旧试算。
-    refunds = db.scalars(
-        select(CommerceRefund).where(CommerceRefund.order_id == order.id).with_for_update()
+    refunds = db.execute(
+        select(CommerceRefund, _has_difference())
+        .where(CommerceRefund.order_id == order.id)
+        .with_for_update()
     ).all()
     payments = db.scalars(
         select(CommercePayment).where(CommercePayment.order_id == order.id).with_for_update()
@@ -908,7 +912,9 @@ def _paid_for_refund(db, order, refund, *, pin=False):
         .where(
             CommerceRefund.order_id == order.id,
             CommerceRefund.id != refund.id,
-            CommerceRefund.status != "rejected",
+            (CommerceRefund.status != "rejected")
+            | CommerceRefund.completed_at.is_not(None)
+            | _has_difference(),
         )
         .limit(1)
     ) or db.scalar(
@@ -1205,12 +1211,15 @@ def admin_orders(db, limit=100):
 
 
 def _pending_difference():
+    return (CommerceRefund.status == "processing") & _has_difference()
+
+
+def _has_difference():
     return (
         select(CommercePaymentEvent.id)
         .where(
             CommercePaymentEvent.provider == _DIFFERENCE,
             CommercePaymentEvent.event_id == CommerceRefund.refund_no,
-            CommerceRefund.status == "processing",
         )
         .exists()
     )
