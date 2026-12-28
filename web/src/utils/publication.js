@@ -58,3 +58,36 @@ export function timing(form) {
     (form.ends_at ? '，' + form.ends_at.replace('T', ' ') + ' 结束' : '，不限结束时间')
   )
 }
+
+export function publicationPreview(row, audiences) {
+  const audience = optionLabel(audiences, row.audience)
+  const count = ['user', 'segment'].includes(row.audience)
+    ? '（' + (row.audience_value?.length || 0) + (row.audience === 'user' ? ' 人' : ' 个组') + '）'
+    : ''
+  const when = timing({ starts_at: localTime(row.starts_at), ends_at: localTime(row.ends_at) })
+  const where = row.placements?.length
+    ? row.placements.map(positionLabel).join('、')
+    : row.reward_type
+      ? '活动中心'
+      : '消息中心'
+  const sends = ['sent', 'legacy'].includes(row.inbox_state)
+    ? '不重复发站内信'
+    : row.send_inbox === false
+      ? '不发站内信'
+      : '开始时会发站内信，撤回后已发的消息仍会保留'
+  return (
+    '「' +
+    row.title +
+    '」将展示给' +
+    audience +
+    count +
+    (row.config?.condition?.vip_required ? '中的有效会员' : '') +
+    '。' +
+    when +
+    '。显示在' +
+    where +
+    '。' +
+    sends +
+    '。'
+  )
+}

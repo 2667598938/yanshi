@@ -58,7 +58,7 @@ def dispatch(db, row, now):
         users = _audience_users(db, row)
         kind = "campaign"
         content = row.subtitle or row.description or "新的运营活动已上线"
-        link = "/activities"
+        link = f"/activities?campaign={row.id}"
     key = f"{kind}:{row.id}:{row.version}"
     for user in users:
         db.add(

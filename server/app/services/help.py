@@ -4,7 +4,7 @@ import csv
 import io
 import re
 
-from sqlalchemy import Float, Integer, func, inspect, or_, select, text
+from sqlalchemy import Float, Integer, case, func, inspect, or_, select, text
 from sqlalchemy.exc import OperationalError
 
 from ..errors import ApiError
@@ -249,6 +249,12 @@ def articles(db, *, category=None, q="", featured=None, admin=False):
                     HelpArticle.title.ilike(like),
                     HelpArticle.summary.ilike(like),
                     HelpArticle.content.ilike(like),
+                )
+            ).order_by(
+                case(
+                    (HelpArticle.title.ilike(like), 0),
+                    (HelpArticle.summary.ilike(like), 1),
+                    else_=2,
                 )
             )
     rows = db.scalars(
@@ -668,10 +674,10 @@ def admin_summary(db):
     )
     views = int(db.scalar(select(func.coalesce(func.sum(HelpArticle.views), 0))) or 0)
     positive = int(
-        db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.helpful.is_(True))) or 0
+        db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.helpful == 1)) or 0
     )
     negative = int(
-        db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.helpful.is_(False))) or 0
+        db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.helpful == 0)) or 0
     )
     feedback_open = int(
         db.scalar(select(func.count(HelpFeedback.id)).where(HelpFeedback.status == "open")) or 0
@@ -679,7 +685,7 @@ def admin_summary(db):
     feedback_negative_open = int(
         db.scalar(
             select(func.count(HelpFeedback.id)).where(
-                HelpFeedback.status == "open", HelpFeedback.helpful.is_(False)
+                HelpFeedback.status == "open", HelpFeedback.helpful == 0
             )
         )
         or 0

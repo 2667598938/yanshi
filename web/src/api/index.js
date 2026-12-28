@@ -230,7 +230,10 @@ export const commerceApi = {
 }
 
 export const marketingApi = {
-  campaigns: (placement = 'activity') => http.get('/marketing/campaigns', { query: { placement } }),
+  campaigns: (placement = 'activity', campaignId) =>
+    http.get('/marketing/campaigns', {
+      query: { placement, ...(campaignId ? { campaign_id: campaignId } : {}) },
+    }),
   claim: (campaignId, idempotencyKey) =>
     http.post(`/marketing/campaigns/${campaignId}/claim`, { idempotency_key: idempotencyKey }),
   event: (campaignId, kind, eventKey = '') =>
@@ -324,8 +327,10 @@ export const adminNoticeApi = {
   list: () => http.get('/admin/notices'),
   create: (body) => http.post('/admin/notices', body),
   patch: (id, body) => http.patch(`/admin/notices/${id}`, body),
-  publish: (id) => http.post(`/admin/notices/${id}/publish`, {}),
-  revoke: (id) => http.post(`/admin/notices/${id}/revoke`, {}),
+  publish: (id, expected_version) =>
+    http.post(`/admin/notices/${id}/publish`, {}, { query: { expected_version } }),
+  revoke: (id, expected_version) =>
+    http.post(`/admin/notices/${id}/revoke`, {}, { query: { expected_version } }),
   stats: (id) => http.get(`/admin/notices/${id}/stats`),
 }
 
@@ -333,7 +338,8 @@ export const adminMarketingApi = {
   campaigns: () => http.get('/admin/marketing/campaigns'),
   createCampaign: (body) => http.post('/admin/marketing/campaigns', body),
   patchCampaign: (id, body) => http.patch(`/admin/marketing/campaigns/${id}`, body),
-  setStatus: (id, status) => http.post(`/admin/marketing/campaigns/${id}/status`, { status }),
+  setStatus: (id, status, expected_version) =>
+    http.post(`/admin/marketing/campaigns/${id}/status`, { status, expected_version }),
   claims: (status = '') => http.get('/admin/marketing/claims', { query: status ? { status } : {} }),
   reviewClaim: (claimNo, decision, note = '') =>
     http.post(`/admin/marketing/claims/${claimNo}/review`, { decision, note }),

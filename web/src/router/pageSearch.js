@@ -3,7 +3,10 @@ import { authorizeRoute } from './access'
 const aliases = {
   '/admin': '用户管理 运营 后台 dashboard',
   '/admin/ai': '模型 服务商 预算 日志 ai',
-  '/admin/operations': '设置 日志 审计',
+  '/admin/operations': '设置 日志 审计 运营 客服 接单 回复时间 暂停 邮件 自动对账',
+  '/admin/notices': '通知 公告 消息 预约 站内信',
+  '/admin/marketing': '营销 活动 发奖 领券',
+  '/admin/cockpit': '运营 驾驶舱',
   '/admission': '复试 调剂',
   '/ai': 'Unbound AI 助教 对话 chat',
   '/focus': '番茄钟 沙漏 正计时 模考 专注 计时器',
@@ -18,7 +21,7 @@ const aliases = {
 }
 
 const titles = {
-  '/admin/operations': '设置与日志',
+  '/admin/operations': '日常运营 · 设置与日志',
   '/admin/resources': '资料审核',
   '/settings/time-nodes': '重要时间节点',
   '/schools/manage': '管理院校',

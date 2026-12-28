@@ -5,6 +5,8 @@ from datetime import UTC, timedelta
 from decimal import Decimal
 
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 
 from ..database import begin_development_transaction
@@ -93,7 +95,6 @@ def campaign_payload(row, *, admin=False):
         "audience": row.audience,
         "total_quota": row.total_quota,
         "per_user_limit": row.per_user_limit,
-        "unit_cost_cents": row.unit_cost_cents,
         "reward_type": row.reward_type,
         "reward_value": dict(row.reward_value or {}),
         "reward_valid_days": row.reward_valid_days,
@@ -110,6 +111,7 @@ def campaign_payload(row, *, admin=False):
     if admin:
         data["created_by"] = row.created_by
         data["audience_value"] = list(row.audience_value or [])
+        data["unit_cost_cents"] = row.unit_cost_cents
         data["budget_cents"] = row.budget_cents
         data["config"] = dict(row.config or {})
         data["inbox_state"] = row.inbox_state
@@ -117,19 +119,20 @@ def campaign_payload(row, *, admin=False):
     return data
 
 
-def claim_payload(row, db=None):
+def claim_payload(row, db=None, *, admin=False):
     data = {
         "claim_no": row.claim_no,
         "campaign_id": row.campaign_id,
         "status": row.status,
         "reward_snapshot": dict(row.reward_snapshot or {}),
-        "cost_cents": row.cost_cents,
         "coupon_id": row.coupon_id,
         "note": row.note,
         "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
         "granted_at": row.granted_at.isoformat() if row.granted_at else None,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
+    if admin:
+        data.update(cost_cents=row.cost_cents, user_id=row.user_id)
     if db is not None and row.coupon_id:
         coupon = db.get(MarketingCoupon, row.coupon_id)
         if coupon:
@@ -216,7 +219,7 @@ def _eligible(db, row, user):
         days = int((row.config or {}).get("new_user_days", 7))
         if user.created_at < utcnow() - timedelta(days=max(days, 0)):
             return False, "仅限新注册用户"
-    if row.audience == "user" and user.id not in set(int(x) for x in (row.audience_value or [])):
+    if row.audience == "user" and user.id not in _int_values(row.audience_value):
         return False, "当前账号不在活动范围"
     if row.audience == "segment" and user.id not in segment_service.resolve_codes(
         db, row.audience_value
@@ -230,21 +233,21 @@ def _eligible(db, row, user):
     return True, ""
 
 
-def list_user_campaigns(db, user, placement="activity"):
+def list_user_campaigns(db, user, placement="all", campaign_id=None):
     rows = db.scalars(
         select(MarketingCampaign)
-        .where(MarketingCampaign.status == "published")
+        .where(
+            MarketingCampaign.status == "published",
+            MarketingCampaign.id == campaign_id if campaign_id is not None else True,
+        )
         .order_by(MarketingCampaign.priority.desc(), MarketingCampaign.id.desc())
     ).all()
     items = []
     for row in rows:
         if not _active_window(row):
             continue
-        if (
-            placement
-            and placement not in {"all", "activity"}
-            and placement not in set(row.placements or [])
-        ):
+        positions = set(row.placements or ["activity"])
+        if placement != "all" and "all" not in positions and placement not in positions:
             continue
         eligible, reason = _eligible(db, row, user)
         if not eligible and row.audience != "all":
@@ -258,23 +261,12 @@ def list_user_campaigns(db, user, placement="activity"):
 def _record_event(db, campaign, user, kind, event_key=""):
     if not event_key:
         event_key = utcnow().strftime("%Y-%m-%d")
-    exists = db.scalar(
-        select(MarketingEvent.id).where(
-            MarketingEvent.campaign_id == campaign.id,
-            MarketingEvent.user_id == user.id,
-            MarketingEvent.kind == kind,
-            MarketingEvent.event_key == event_key,
-        )
-    )
-    if exists:
-        return
-    db.add(
-        MarketingEvent(
-            campaign_id=campaign.id,
-            user_id=user.id,
-            kind=kind,
-            event_key=event_key[:64],
-        )
+    # 同一用户同时打开多个展示位置，按日只记录一次。
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    db.execute(
+        insert(MarketingEvent)
+        .values(campaign_id=campaign.id, user_id=user.id, kind=kind, event_key=event_key[:64])
+        .on_conflict_do_nothing(index_elements=["campaign_id", "user_id", "kind", "event_key"])
     )
 
 
@@ -284,6 +276,8 @@ def record_event(db, user, campaign_id, kind, event_key=""):
         raise ApiError(404, 40401, "活动不存在")
     if not _active_window(row):
         raise ApiError(409, 40901, "活动不在进行中")
+    if not _eligible(db, row, user)[0]:
+        raise ApiError(403, 40301, "不在活动范围内")
     _record_event(db, row, user, kind, event_key)
     db.commit()
     return {
@@ -294,7 +288,22 @@ def record_event(db, user, campaign_id, kind, event_key=""):
 
 
 def _validate_reward(reward_type, reward_value):
+    try:
+        _validate_reward_fields(reward_type, reward_value)
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ApiError(400, 40004, "请检查奖励天数或数量") from exc
+
+
+def _validate_reward_fields(reward_type, reward_value):
     value = reward_value or {}
+    for field in ("days", "units"):
+        if field in value and (
+            type(value[field]) is not int
+            or not 0 <= value[field] <= (36500 if field == "days" else 2_000_000_000)
+        ):
+            raise ApiError(400, 40004, "奖励天数或数量不在允许范围内")
+    if reward_type == "vip_trial" and value.get("days", 1) <= 0:
+        raise ApiError(400, 40004, "请填写会员体验天数")
     if reward_type == "membership_days" and int(value.get("days") or 0) <= 0:
         raise ApiError(400, 40004, "会员奖励必须填写正的天数")
     if reward_type == "token_units" and int(value.get("units") or 0) <= 0:
@@ -341,11 +350,10 @@ def _used_budget(db, campaign):
 
 
 def claim_campaign(db, user, campaign_id, idempotency_key):
-    row = db.get(MarketingCampaign, campaign_id)
+    # 在核对名额和预算前锁定活动。先锁活动再锁用户，避免并发延长会员时覆盖。
+    row = scheduled_inbox.locked(db, MarketingCampaign, campaign_id)
     if not row:
         raise ApiError(404, 40401, "活动不存在")
-    if not _active_window(row):
-        raise ApiError(409, 40901, "活动不在进行中")
     existing = db.scalar(
         select(MarketingClaim).where(
             MarketingClaim.user_id == user.id,
@@ -355,6 +363,9 @@ def claim_campaign(db, user, campaign_id, idempotency_key):
     )
     if existing:
         return claim_payload(existing, db)
+    if not _active_window(row):
+        raise ApiError(409, 40901, "活动不在进行中")
+    user = db.get(User, user.id, with_for_update=True, populate_existing=True)
     eligible, reason = _eligible(db, row, user)
     if not eligible:
         raise ApiError(403, 40301, reason)
@@ -426,8 +437,10 @@ def _grant_reward(db, campaign, claim, user):
     claim.status = "granted"
     claim.granted_at = utcnow()
     snapshot = dict(claim.reward_snapshot or {})
-    value = dict(campaign.reward_value or {})
-    kind = campaign.reward_type
+    if not {"value", "type", "valid_days"} <= snapshot.keys():
+        raise ApiError(409, 40901, "缺少领取时的奖励信息，请先核对原记录")
+    value = dict(snapshot["value"])
+    kind = snapshot["type"]
     if kind in {"membership_days", "vip_trial"}:
         days = int(value.get("days") or (1 if kind == "vip_trial" else 0))
         if days <= 0:
@@ -441,7 +454,7 @@ def _grant_reward(db, campaign, claim, user):
         if units <= 0:
             raise ApiError(500, 50001, "Token 奖励数量无效")
         now = utcnow()
-        expires = now + timedelta(days=max(int(campaign.reward_valid_days or 30), 1))
+        expires = now + timedelta(days=max(int(snapshot["valid_days"] or 30), 1))
         bucket = AIWalletBucket(
             user_id=user.id,
             grant_key=f"campaign:{campaign.id}:{claim.claim_no}",
@@ -471,7 +484,7 @@ def _grant_reward(db, campaign, claim, user):
             kind=str(value.get("kind") or "membership_days"),
             value=dict(value),
             status="active",
-            expires_at=utcnow() + timedelta(days=max(int(campaign.reward_valid_days or 30), 1)),
+            expires_at=utcnow() + timedelta(days=max(int(snapshot["valid_days"] or 30), 1)),
         )
         db.add(coupon)
         db.flush()
@@ -496,8 +509,12 @@ def _grant_reward(db, campaign, claim, user):
                 )
             )
         snapshot["feature"] = feature
+    elif kind == "manual":
+        if not claim.note.strip():
+            raise ApiError(400, 40001, "请先发放奖励，再填写给领取人的说明")
+        snapshot["manual_confirmed"] = True
     else:
-        raise ApiError(500, 50001, "该奖励需要人工审核或未配置")
+        raise ApiError(409, 40901, "奖励信息不完整，请先核对")
     claim.reward_snapshot = snapshot
     db.add(
         MarketingEvent(
@@ -611,7 +628,7 @@ def create_campaign(db, body, actor_id):
         raise ApiError(400, 40001, "活动类型无效")
     if values["audience"] not in AUDIENCES:
         raise ApiError(400, 40001, "参与人群无效")
-    if values["audience"] == "user" and not values["audience_value"]:
+    if values["audience"] == "user" and not _int_values(values["audience_value"]):
         raise ApiError(400, 40002, "指定用户活动必须选择用户")
     if values["audience"] == "segment" and not values["audience_value"]:
         raise ApiError(400, 40002, "分群活动必须选择至少一个分群")
@@ -646,7 +663,7 @@ def patch_campaign(db, row, body, actor_id):
         raise ApiError(400, 40001, "参与人群无效")
     target_audience = values.get("audience", row.audience)
     target_ids = values.get("audience_value", row.audience_value or [])
-    if target_audience == "user" and not target_ids:
+    if target_audience == "user" and not _int_values(target_ids):
         raise ApiError(400, 40002, "指定用户活动必须选择用户")
     if target_audience == "segment" and not target_ids:
         raise ApiError(400, 40002, "分群活动必须选择至少一个分群")
@@ -710,11 +727,12 @@ def admin_list_claims(db, status=""):
             raise ApiError(400, 40001, "领取状态无效")
         query = query.where(MarketingClaim.status == status)
     rows = db.scalars(query.limit(200)).all()
-    return [claim_payload(row, db) for row in rows]
+    return [claim_payload(row, db, admin=True) for row in rows]
 
 
 def review_claim(db, claim, decision, note, actor_id):
-    if claim.status != "pending":
+    claim = scheduled_inbox.locked(db, MarketingClaim, claim.id)
+    if not claim or claim.status != "pending":
         raise ApiError(409, 40901, "该领取记录已处理")
     if decision == "reject":
         claim.status = "rejected"
@@ -722,21 +740,20 @@ def review_claim(db, claim, decision, note, actor_id):
         claim.reviewed_by = actor_id
         claim.reviewed_at = utcnow()
         db.commit()
-        return claim_payload(claim, db)
+        return claim_payload(claim, db, admin=True)
     campaign = db.get(MarketingCampaign, claim.campaign_id)
     if not campaign:
         raise ApiError(404, 40401, "活动不存在")
-    user = db.get(User, claim.user_id)
-    if not user:
+    user = db.get(User, claim.user_id, with_for_update=True, populate_existing=True)
+    if not user or user.status != "active":
         raise ApiError(404, 40401, "用户不存在")
+    claim.note = note.strip()[:500]
     _grant_reward(db, campaign, claim, user)
-    claim.status = "granted"
-    claim.note = note[:500]
     claim.reviewed_by = actor_id
     claim.reviewed_at = utcnow()
     db.commit()
     db.refresh(claim)
-    return claim_payload(claim, db)
+    return claim_payload(claim, db, admin=True)
 
 
 def admin_stats(db, campaign):

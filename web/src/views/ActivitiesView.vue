@@ -1,11 +1,16 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, Gift, RefreshCw, Ticket, Trophy } from 'lucide-vue-next'
 import { marketingApi } from '../api'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
+const route = useRoute()
+const requested = computed(() =>
+  /^[1-9]\d{0,9}$/.test(String(route.query.campaign || '')) ? Number(route.query.campaign) : null,
+)
+let generation = 0
 const { toast } = useToast()
 const loading = ref(true)
 const busy = ref(0)
@@ -24,9 +29,13 @@ function rewardText(campaign) {
     return `会员 ${value.days || 1} 天`
   }
   if (campaign.reward_type === 'token_units') return `Token ${value.units || 0}`
-  if (campaign.reward_type === 'coupon') return `优惠券 ${value.kind || ''}`
+  if (campaign.reward_type === 'coupon')
+    return (
+      { discount: '折扣券', membership_days: '会员券', token_units: 'AI 额度券' }[value.kind] ||
+      '优惠券'
+    )
   if (campaign.reward_type === 'feature') return '功能权益'
-  return '人工审核奖励'
+  return '人工发放'
 }
 
 function couponText(item) {
@@ -45,29 +54,29 @@ function statusText(status) {
   )
 }
 
-function fmt(cents) {
-  return `¥${(Number(cents || 0) / 100).toFixed(2)}`
-}
-
 function idem(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
 async function load() {
+  const sequence = ++generation
   loading.value = true
   try {
     const [c, cl, cp] = await Promise.all([
-      marketingApi.campaigns('activity'),
+      requested.value
+        ? marketingApi.campaigns('all', requested.value)
+        : marketingApi.campaigns('activity'),
       marketingApi.claims(),
       marketingApi.coupons(),
     ])
+    if (generation !== sequence) return
     campaigns.value = c
     claims.value = cl
     coupons.value = cp
   } catch (e) {
     toast(e.message)
   } finally {
-    loading.value = false
+    if (generation === sequence) loading.value = false
   }
 }
 
@@ -114,6 +123,10 @@ async function openCta(item) {
 }
 
 onMounted(load)
+watch(requested, () => {
+  campaigns.value = []
+  load()
+})
 </script>
 
 <template>
@@ -129,15 +142,18 @@ onMounted(load)
         <Trophy :size="26" />
         <div>
           <h2>研时活动中心</h2>
-          <p>真实活动、真实奖励。奖励到账后可在会员与 Token 钱包查看。</p>
+          <p>领取后可以在下方查看进度。</p>
         </div>
       </div>
 
+      <router-link v-if="requested" to="/activities">返回活动列表</router-link>
       <div v-if="loading" class="empty">读取中…</div>
       <div v-else-if="!campaigns.length" class="empty">
         <Gift :size="32" />
         <p>当前没有进行中的活动</p>
-        <small>活动发布后会在这里出现，并同步站内消息。</small>
+        <small>{{
+          requested ? '活动可能已结束或不在你的参与范围内。' : '这里会显示对你开放的活动。'
+        }}</small>
       </div>
       <div v-else class="campaign-list">
         <article v-for="item in campaigns" :key="item.id" class="card campaign">
@@ -155,7 +171,6 @@ onMounted(load)
             >
             <span v-if="item.ends_at">至 {{ new Date(item.ends_at).toLocaleDateString() }}</span>
             <span v-if="item.total_quota">限 {{ item.total_quota }} 份</span>
-            <span v-if="item.unit_cost_cents">价值 {{ fmt(item.unit_cost_cents) }}</span>
           </div>
           <div class="campaign-actions">
             <button
@@ -167,7 +182,13 @@ onMounted(load)
               {{ busy === item.id ? '领取中…' : item.cta_label || '立即参与' }}
             </button>
             <button v-else class="ghost" disabled>{{ item.reason || '暂不可参与' }}</button>
-            <button class="ghost" @click="openCta(item)">查看详情</button>
+            <button
+              v-if="item.cta_url && item.cta_url !== '/activities'"
+              class="ghost"
+              @click="openCta(item)"
+            >
+              查看详情
+            </button>
           </div>
         </article>
       </div>
@@ -177,6 +198,7 @@ onMounted(load)
         <div v-for="item in activeClaims" :key="item.claim_no" class="card row">
           <div>
             <strong>{{ item.reward_snapshot?.campaign_title || '活动奖励' }}</strong>
+            <p v-if="item.note">{{ item.note }}</p>
             <small>{{ item.claim_no }} · {{ item.created_at?.slice(0, 10) }}</small>
           </div>
           <span :class="['chip', item.status]">{{ statusText(item.status) }}</span>
@@ -397,6 +419,68 @@ onMounted(load)
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .campaign-list{gap:12px;}.ub-r2 .campaign{border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 16px #243a5e08;}.ub-r2 .campaign-head{gap:10px;flex-wrap:wrap;}.ub-r2 .campaign-head>div:nth-child(2){flex:1;min-width:0;}.ub-r2 .campaign-icon{border-radius:13px;}.ub-r2 :is(.campaign-title,.campaign-sub){overflow-wrap:anywhere;}.ub-r2 .campaign-sub{line-height:1.65;}.ub-r2 .campaign-actions{gap:8px;flex-wrap:wrap;}.ub-r2 .campaign-actions button{min-height:42px;}.ub-r2 .campaign-meta{flex-wrap:wrap;}.ub-r2 .coupon{border-radius:12px;}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .campaign-list {
+  gap: 12px;
+}
+.ub-r2 .campaign {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 4px 16px #243a5e08;
+}
+.ub-r2 .campaign-head {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ub-r2 .campaign-head > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.ub-r2 .campaign-icon {
+  border-radius: 13px;
+}
+.ub-r2 :is(.campaign-title, .campaign-sub) {
+  overflow-wrap: anywhere;
+}
+.ub-r2 .campaign-sub {
+  line-height: 1.65;
+}
+.ub-r2 .campaign-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-r2 .campaign-actions button {
+  min-height: 42px;
+}
+.ub-r2 .campaign-meta {
+  flex-wrap: wrap;
+}
+.ub-r2 .coupon {
+  border-radius: 12px;
+}
 </style>

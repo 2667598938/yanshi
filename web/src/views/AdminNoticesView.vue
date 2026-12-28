@@ -1,5 +1,8 @@
 <script setup>
+import RecipientPicker from '../components/RecipientPicker.vue'
+import { askConfirm } from '../composables/useConfirm'
 import {
+  publicationPreview,
   positionLabel,
   statusLabel,
   optionLabel,
@@ -135,6 +138,9 @@ async function load() {
   }
 }
 async function save() {
+  if (['user', 'segment'].includes(form.audience) && !form.audience_value.trim())
+    return toast('请先选择收件人或用户组')
+  if (!form.placements.length) return toast('请至少选择一个展示位置')
   saving.value = true
   try {
     if (editing.value) await adminNoticeApi.patch(editing.value, body())
@@ -149,8 +155,9 @@ async function save() {
   }
 }
 async function publish(row) {
+  if (!(await askConfirm(publicationPreview(row, audiences), { confirmLabel: '确认发布' }))) return
   try {
-    const data = await adminNoticeApi.publish(row.id)
+    const data = await adminNoticeApi.publish(row.id, row.version)
     toast(publicationResult(data))
     await load()
   } catch (e) {
@@ -158,8 +165,14 @@ async function publish(row) {
   }
 }
 async function revoke(row) {
+  if (
+    !(await askConfirm('撤回「' + row.title + '」后将停止展示，已经发出的站内信仍会保留。', {
+      confirmLabel: '确认撤回',
+    }))
+  )
+    return
   try {
-    await adminNoticeApi.revoke(row.id)
+    await adminNoticeApi.revoke(row.id, row.version)
     toast('公告已撤回')
     await load()
   } catch (e) {
@@ -185,7 +198,7 @@ onMounted(load)
   <div class="ub-studio">
     <div class="nav">
       <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">定向公告</div>
+      <div class="nav-title">发公告</div>
       <button class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
     <div class="page">
@@ -225,16 +238,17 @@ onMounted(load)
             >正文<textarea v-model="form.content" rows="4" maxlength="20000" />
           </label>
           <label
-            >发给谁<select v-model="form.audience">
+            >发给谁<select v-model="form.audience" @change="form.audience_value = ''">
               <option v-for="a in audiences" :key="a[0]" :value="a[0]">{{ a[1] }}</option>
             </select></label
           >
-          <label v-if="['user', 'segment'].includes(form.audience)"
-            >{{ form.audience === 'segment' ? '用户组名称' : '用户编号'
-            }}<input
-              v-model="form.audience_value"
-              :placeholder="form.audience === 'segment' ? '多个用户组用逗号分开' : '逗号分隔'"
-          /></label>
+          <RecipientPicker
+            v-if="['user', 'segment'].includes(form.audience)"
+            class="wide"
+            :key="form.audience"
+            :audience="form.audience"
+            v-model="form.audience_value"
+          />
           <label class="wide checks">
             <input v-model="form.send_inbox" type="checkbox" :disabled="form.inbox_locked" />
             {{ form.inbox_locked ? '已发布过站内信，不重复投递' : '开始时同时发站内信' }}
@@ -295,7 +309,9 @@ onMounted(load)
           <article v-for="row in rows" :key="row.id" class="card">
             <div class="head">
               <strong>{{ row.title }}</strong>
-              <span :class="['chip', row.status]">{{ statusLabel(row.status) }}</span>
+              <span :class="['chip', row.status]">{{
+                row.status === 'revoked' ? '已撤回' : statusLabel(row.status)
+              }}</span>
             </div>
             <p class="content">{{ row.content_text || row.content }}</p>
             <div class="meta">
@@ -305,7 +321,7 @@ onMounted(load)
               <span>{{ optionLabel(kinds, row.kind) }}</span>
               <span>{{ optionLabel(audiences, row.audience) }}</span>
               <span v-if="row.audience_value?.length"
-                >{{ row.audience === 'segment' ? '分群' : '用户' }}
+                >{{ row.audience === 'segment' ? '用户组' : '用户' }}
                 {{ row.audience_value.join(',') }}</span
               >
               <span>{{ row.placements.map(positionLabel).join(' / ') }}</span>

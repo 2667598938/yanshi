@@ -41,7 +41,7 @@ export const routes = [
     path: '/admin/cockpit',
     name: 'admin-cockpit',
     component: () => import('../views/AdminCockpitView.vue'),
-    meta: { title: '运营驾驶舱', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: { title: '运营概况', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
     path: '/admin/support',
@@ -59,7 +59,7 @@ export const routes = [
     path: '/admin/marketing',
     name: 'admin-marketing',
     component: () => import('../views/AdminMarketingView.vue'),
-    meta: { title: '营销活动', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: { title: '办活动', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
     path: '/admin/help',
@@ -71,7 +71,7 @@ export const routes = [
     path: '/admin/notices',
     name: 'admin-notices',
     component: () => import('../views/AdminNoticesView.vue'),
-    meta: { title: '定向公告', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: { title: '发公告', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
     path: '/admin/contacts',

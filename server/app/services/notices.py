@@ -104,7 +104,7 @@ def _audience_ok(db, row, user):
     return True
 
 
-def active_notices(db, user, placement="message"):
+def active_notices(db, user, placement="all"):
     limit = 30
     at = utcnow()
     query = (
@@ -122,7 +122,7 @@ def active_notices(db, user, placement="message"):
     rows = db.scalars(query)
     try:
         for row in rows:
-            if placement not in {"all", "message"} and placement not in (row.placements or []):
+            if placement != "all" and placement not in (row.placements or ["message"]):
                 continue
             if not _active(row, at) or not _audience_ok(db, row, user):
                 continue

@@ -1,4 +1,5 @@
 <script setup>
+import CampaignStrip from '../components/CampaignStrip.vue'
 import { computed, onMounted } from 'vue'
 import OperationContacts from '../components/OperationContacts.vue'
 import { useRouter } from 'vue-router'
@@ -151,6 +152,7 @@ onMounted(() => timer.load?.().catch(() => {}))
         </button>
       </div>
     </header>
+    <CampaignStrip placement="me"/>
 
     <div class="me-grid">
       <aside class="me-aside">

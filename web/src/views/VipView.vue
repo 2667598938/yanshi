@@ -1,4 +1,5 @@
 <script setup>
+import CampaignStrip from '../components/CampaignStrip.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -133,6 +134,7 @@ onMounted(load)
     </div>
 
     <div class="page">
+    <CampaignStrip placement="vip"/>
       <!-- 会员卡 -->
       <div class="vip-hero">
         <div class="vh-top">

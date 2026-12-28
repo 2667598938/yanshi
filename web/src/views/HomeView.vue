@@ -1,4 +1,5 @@
 <script setup>
+import CampaignStrip from '../components/CampaignStrip.vue'
 import { computed, onMounted, ref } from 'vue'
 import NoticeBar from '../components/NoticeBar.vue'
 import SiteHero from '../components/SiteHero.vue'
@@ -423,6 +424,7 @@ async function finish() {
       </button>
     </div>
     <NoticeBar />
+    <CampaignStrip placement="home"/>
     <section class="card today-card" aria-label="今日进度与专注">
       <section class="today-overview" aria-label="今日概览">
         <div>

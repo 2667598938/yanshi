@@ -199,12 +199,13 @@ def test_search_filters_before_limiting_and_ranks_matches(client):
             )
         db.commit()
         conn = db.connection()
-        conn.exec_driver_sql(
-            "CREATE VIRTUAL TABLE help_articles_fts USING fts5(article_id UNINDEXED, title, summary, content, tags, tokenize='trigram')"
-        )
-        conn.exec_driver_sql(
-            "INSERT INTO help_articles_fts(rowid,article_id,title,summary,content,tags) SELECT id,id,title,summary,content,tags FROM help_articles"
-        )
+        if conn.dialect.name == "sqlite":
+            conn.exec_driver_sql(
+                "CREATE VIRTUAL TABLE help_articles_fts USING fts5(article_id UNINDEXED, title, summary, content, tags, tokenize='trigram')"
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO help_articles_fts(rowid,article_id,title,summary,content,tags) SELECT id,id,title,summary,content,tags FROM help_articles"
+            )
         assert [r["slug"] for r in help.articles(db, q="人工订单")] == ["manual-301", "manual-302"]
         assert [r["slug"] for r in help.articles(db)] == ["manual-302", "manual-301"]
         cat.enabled = 0

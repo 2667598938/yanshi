@@ -1,5 +1,8 @@
 <script setup>
+import RecipientPicker from '../components/RecipientPicker.vue'
+import { askConfirm, askInput } from '../composables/useConfirm'
 import {
+  publicationPreview,
   positionLabel,
   statusLabel,
   optionLabel,
@@ -53,7 +56,7 @@ const rewards = [
   ['token_units', 'AI 额度'],
   ['coupon', '优惠券'],
   ['feature', '功能权益'],
-  ['manual', '人工审核'],
+  ['manual', '后台人员手动发放'],
 ]
 const audiences = [
   ['all', '全体用户'],
@@ -73,7 +76,7 @@ function campaignCode() {
 }
 const emptyForm = () => ({
   code: campaignCode(),
-  activity_type: 'token_gift',
+  activity_type: 'custom',
   title: '',
   subtitle: '',
   description: '',
@@ -209,8 +212,8 @@ function buildBody() {
       reward_value.max_discount_cents = Math.round(Number(form.discount_max_yuan || 0) * 100)
       reward_value.min_amount_cents = Math.round(Number(form.discount_min_yuan || 0) * 100)
     } else {
-      reward_value.days = Number(form.reward_days || 1)
-      reward_value.units = Number(form.reward_units || 0)
+      if (form.coupon_kind === 'membership_days') reward_value.days = Number(form.reward_days || 1)
+      else reward_value.units = Number(form.reward_units || 0)
     }
   } else if (form.reward_type === 'feature') {
     reward_value.feature = form.reward_feature.trim()
@@ -238,7 +241,7 @@ function buildBody() {
     reward_type: form.reward_type,
     reward_value,
     reward_valid_days: Number(form.reward_valid_days || 0),
-    auto_approve: form.auto_approve,
+    auto_approve: form.reward_type !== 'manual' && form.auto_approve,
     stackable: form.stackable,
     priority: Number(form.priority || 0),
     placements: form.placements,
@@ -267,10 +270,21 @@ async function load() {
 }
 
 async function save() {
+  if (['user', 'segment'].includes(form.audience) && !form.audience_value.trim())
+    return toast('请先选择收件人或用户组')
+  if (!form.placements.length) return toast('请至少选择一个展示位置')
   if (saving.value) return
   saving.value = true
   try {
     const body = buildBody()
+    if (
+      editingId.value &&
+      campaigns.value.some((x) => x.id === editingId.value && x.status === 'published') &&
+      !(await askConfirm('这是已经发布的活动。保存后立即生效，之前的领取记录按原奖励发放。', {
+        confirmLabel: '确认修改',
+      }))
+    )
+      return
     if (editingId.value) {
       delete body.code
       delete body.activity_type
@@ -289,8 +303,23 @@ async function save() {
 }
 
 async function setStatus(item, status) {
+  if (status === 'published') {
+    const quota = item.total_quota ? '共 ' + item.total_quota + ' 份' : '不限名额'
+    const budget = item.budget_cents ? '预算 ' + fmt(item.budget_cents) : '不限预算'
+    const summary =
+      publicationPreview(item, audiences) +
+      rewardSummary(item.reward_type, item.reward_value) +
+      '，每人限领 ' +
+      item.per_user_limit +
+      ' 次，' +
+      quota +
+      '，' +
+      budget +
+      '。'
+    if (!(await askConfirm(summary, { confirmLabel: '确认发布' }))) return
+  }
   try {
-    const result = await adminMarketingApi.setStatus(item.id, status)
+    const result = await adminMarketingApi.setStatus(item.id, status, item.version)
     toast(status === 'published' ? publicationResult(result) : '状态已更新')
     await load()
   } catch (e) {
@@ -307,9 +336,38 @@ async function openStats(item) {
   }
 }
 
+function rewardSummary(kind, value = {}) {
+  if (kind === 'token_units') return 'AI 额度 ' + value.units
+  if (['membership_days', 'vip_trial'].includes(kind)) return '会员 ' + (value.days || 1) + ' 天'
+  if (kind === 'coupon')
+    return value.kind === 'discount'
+      ? '优惠券减免 ' + value.percent_off + '%'
+      : value.kind === 'token_units'
+        ? 'AI 额度券 ' + value.units
+        : '会员券 ' + value.days + ' 天'
+  return optionLabel(rewards, kind)
+}
 async function review(item, decision) {
   try {
-    await adminMarketingApi.reviewClaim(item.claim_no, decision)
+    let note = ''
+    if (decision === 'approve' && item.reward_snapshot?.type === 'manual') {
+      note = await askInput(
+        '请先将奖励交给用户 ' + item.user_id + '。确认交付后，填写给领取人的说明。',
+        { minLength: 1, confirmLabel: '确认已发放' },
+      )
+      if (!note?.trim()) return
+    } else if (
+      !(await askConfirm(
+        (decision === 'approve' ? '确认发放给用户 ' : '确认驳回用户 ') +
+          item.user_id +
+          ' 的「' +
+          item.reward_snapshot?.campaign_title +
+          '」申请？',
+        { confirmLabel: decision === 'approve' ? '确认发放' : '确认驳回' },
+      ))
+    )
+      return
+    await adminMarketingApi.reviewClaim(item.claim_no, decision, note)
     toast(decision === 'approve' ? '已发放奖励' : '已驳回')
     await load()
   } catch (e) {
@@ -334,7 +392,7 @@ onMounted(load)
   <div class="ub-studio">
     <div class="nav">
       <button class="back" @click="router.push('/admin')"><ArrowLeft :size="20" /></button>
-      <div class="nav-title">营销活动</div>
+      <div class="nav-title">办活动</div>
       <button class="back" :disabled="loading" @click="load"><RefreshCw :size="18" /></button>
     </div>
 
@@ -357,19 +415,17 @@ onMounted(load)
         <div class="form-grid">
           <label class="wide">活动名称<input v-model="form.title" placeholder="开学福利" /></label>
           <label
-            >活动类型<select v-model="form.activity_type" :disabled="!!editingId">
-              <option v-for="t in types" :key="t[0]" :value="t[0]">{{ t[1] }}</option>
-            </select></label
-          >
-          <label
-            >谁能参加<select v-model="form.audience">
+            >谁能参加<select v-model="form.audience" @change="form.audience_value = ''">
               <option v-for="a in audiences" :key="a[0]" :value="a[0]">{{ a[1] }}</option>
             </select></label
           >
-          <label v-if="['user', 'segment'].includes(form.audience)"
-            >{{ form.audience === 'user' ? '用户编号' : '用户组名称'
-            }}<input v-model="form.audience_value" placeholder="多个用逗号分开"
-          /></label>
+          <RecipientPicker
+            v-if="['user', 'segment'].includes(form.audience)"
+            class="wide"
+            :key="form.audience"
+            :audience="form.audience"
+            v-model="form.audience_value"
+          />
           <label v-if="form.audience === 'new_user'"
             >注册不超过（天）<input
               v-model.number="form.new_user_days"
@@ -486,7 +542,7 @@ onMounted(load)
                   type="number"
                   min="0"
               /></label>
-              <label class="checks"
+              <label v-if="form.reward_type !== 'manual'" class="checks"
                 ><input v-model="form.auto_approve" type="checkbox" />
                 自动发放（人工奖励除外）</label
               >
@@ -500,6 +556,11 @@ onMounted(load)
               活动介绍和展示位置 · {{ form.placements.map(positionLabel).join('、') || '还没选择' }}
             </summary>
             <div class="form-grid">
+              <label
+                >活动分类（只用于整理）<select v-model="form.activity_type" :disabled="!!editingId">
+                  <option v-for="t in types" :key="t[0]" :value="t[0]">{{ t[1] }}</option>
+                </select></label
+              >
               <label class="wide"
                 >副标题<input v-model="form.subtitle" placeholder="登录即可领取"
               /></label>
@@ -607,7 +668,10 @@ onMounted(load)
           <h3><Gift :size="18" /> 待审核领取</h3>
           <div v-for="item in pendingClaims" :key="item.claim_no" class="card row">
             <div>
-              <strong>{{ campaignTitle(item.campaign_id) }}</strong>
+              <strong
+                >{{ item.reward_snapshot?.campaign_title || campaignTitle(item.campaign_id) }} ·
+                {{ rewardSummary(item.reward_snapshot?.type, item.reward_snapshot?.value) }}</strong
+              >
               <small
                 >{{ item.claim_no }} · 用户 #{{ item.user_id }} · {{ fmt(item.cost_cents) }}</small
               >

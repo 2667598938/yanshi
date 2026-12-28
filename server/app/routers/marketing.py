@@ -22,11 +22,12 @@ router = APIRouter(prefix="/api/v1", tags=["marketing"])
 # ---------------------------------------------------------------- 用户端
 @router.get("/marketing/campaigns")
 def campaigns(
-    placement: str = Query(default="activity", pattern="^(activity|home|vip|me|all)$"),
+    placement: str = Query(default="all", pattern="^(activity|home|vip|me|all)$"),
+    campaign_id: int | None = Query(default=None, gt=0, le=2147483647),
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    items = marketing.list_user_campaigns(db, user, placement)
+    items = marketing.list_user_campaigns(db, user, placement, campaign_id)
     db.commit()
     return ok(items)
 
@@ -127,6 +128,8 @@ def admin_campaign_status(
     row = locked(db, MarketingCampaign, campaign_id)
     if not row:
         raise ApiError(404, 40401, "活动不存在")
+    if body.expected_version is not None and row.version != body.expected_version:
+        raise ApiError(409, 40901, "活动已被修改，请刷新后重新核对")
     data, sent = marketing.set_status(db, row, body.status)
     audit(
         db,

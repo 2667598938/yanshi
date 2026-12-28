@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
+import { askConfirm } from '../src/composables/useConfirm'
 import Notices from '../src/views/AdminNoticesView.vue'
 import Marketing from '../src/views/AdminMarketingView.vue'
 import { adminNoticeApi as n, adminMarketingApi as m } from '../src/api'
 vi.mock('../src/api', () => ({
-  adminNoticeApi: { list: vi.fn(), create: vi.fn() },
+  adminNoticeApi: { list: vi.fn(), create: vi.fn(), publish: vi.fn() },
   adminMarketingApi: {
     campaigns: vi.fn(),
     claims: vi.fn(),
@@ -13,6 +14,10 @@ vi.mock('../src/api', () => ({
     patchCampaign: vi.fn(),
   },
   attachmentApi: {},
+}))
+vi.mock('../src/composables/useConfirm', () => ({
+  askConfirm: vi.fn(async () => true),
+  askInput: vi.fn(),
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({}) }))
 vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
@@ -70,9 +75,26 @@ it('编辑活动不提交固定字段，校验版本并支持清空预约', asyn
   await click(w, '编辑')
   await w.get('input[type=datetime-local]').setValue('')
   await click(w, '保存活动')
+  expect(askConfirm).toHaveBeenCalledWith(expect.stringContaining('立即生效'), expect.anything())
   const data = m.patchCampaign.mock.calls[0][1]
   expect(data).toMatchObject({ expected_version: 3, starts_at: null, send_inbox: true })
   expect(data).not.toHaveProperty('activity_type')
   expect(data).not.toHaveProperty('code')
+  w.unmount()
+})
+it('发布前确认范围，取消不发送，确认后绑定当前草稿版本', async () => {
+  n.list.mockResolvedValue([{ ...item, status: 'draft', send_inbox: true }])
+  n.publish.mockResolvedValue({ ...item, status: 'published' })
+  const w = mount(Notices)
+  await flushPromises()
+  askConfirm.mockResolvedValueOnce(false)
+  await click(w, '发布')
+  expect(n.publish).not.toHaveBeenCalled()
+  expect(askConfirm).toHaveBeenLastCalledWith(
+    expect.stringMatching(/全体用户.*首页.*站内信/),
+    expect.anything(),
+  )
+  await click(w, '发布')
+  expect(n.publish).toHaveBeenCalledWith(7, 3)
   w.unmount()
 })

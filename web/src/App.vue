@@ -20,6 +20,7 @@ import { useNotificationsStore } from './stores/notifications'
 import { useClockStore } from './stores/clock'
 import AdminNav from './components/AdminNav.vue'
 import StudyStatusBar from './components/StudyStatusBar.vue'
+import NoticeBar from './components/NoticeBar.vue'
 import NoticePopup from './components/NoticePopup.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import { useAppearanceStore } from './stores/appearance'
@@ -199,6 +200,21 @@ watch(
       :data-page="route.name"
       tabindex="-1"
     >
+      <NoticeBar
+        v-if="
+          mayRenderRoute &&
+          isLearner &&
+          ['home', 'me', 'vip', 'activities', 'messages'].includes(route.name)
+        "
+        :key="'top-' + auth.user.id + '-' + route.name"
+        placement="top"
+        :page="route.name"
+      />
+      <NoticeBar
+        v-if="mayRenderRoute && isLearner && route.name === 'messages'"
+        :key="'messages-' + auth.user.id"
+        placement="message"
+      />
       <router-view v-if="mayRenderRoute" :key="route.meta.workspace || route.path" />
       <SiteFooter v-if="mayRenderRoute" />
     </main>
