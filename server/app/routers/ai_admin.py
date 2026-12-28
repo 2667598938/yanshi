@@ -42,6 +42,7 @@ from ..services import (
     ai_model_registry,
     ai_platform_connections,
     ai_probe_budget,
+    ai_supplier_budget,
     ai_usage,
     ai_wallet,
     ai_wallet_stream,
@@ -292,6 +293,60 @@ def put_free_ai_budget(
     return save_free_ai_policy(db, actor.id, scope, target, body)
 
 
+def supplier_policy_key(db, scope, target):
+    # Reuse existing target validation; the namespace and cost holds stay independent.
+    return free_ai_policy_key(db, scope, target).replace(
+        "ai_free_limits:", ai_supplier_budget.PREFIX, 1
+    )
+
+
+@router.get("/supplier-budgets/policies/{scope}/{target}")
+def get_supplier_budget(
+    scope: Literal["platform", "providers", "models"], target: str, db=Depends(get_db)
+):
+    return ok(ai_free_budget.read_policy(db, supplier_policy_key(db, scope, target)))
+
+
+@router.put("/supplier-budgets/policies/{scope}/{target}")
+def put_supplier_budget(
+    scope: Literal["platform", "providers", "models"],
+    target: str,
+    body: FreeAIBudget,
+    actor=Depends(get_admin),
+    db=Depends(get_db),
+):
+    if (scope != "models" and body.max_request_minor is not None) or (
+        scope == "models" and body.max_request_minor is None
+    ):
+        raise ApiError(400, 40022, "单次成本上限必须且只能设置在模型策略")
+    ai_model_governance.lock_configuration(db)
+    key = supplier_policy_key(db, scope, target)
+    before = ai_free_budget.read_policy(db, key)
+    after = body.model_dump(exclude_none=True)
+    db.merge(
+        Config(
+            config_key=key, config_value=json.dumps(after), updated_at=utcnow(), updated_by=actor.id
+        )
+    )
+    ai_model_governance.record_change(
+        db,
+        actor.id,
+        "supplier_budget.policy.update",
+        target,
+        {"scope": scope, "before": before, "after": after},
+    )
+    db.commit()
+    return ok(after)
+
+
+@router.get("/supplier-budgets/usage/{scope}/{target}")
+def supplier_budget_usage(
+    scope: Literal["platform", "providers", "models"], target: str, db=Depends(get_db)
+):
+    policy = ai_free_budget.read_policy(db, supplier_policy_key(db, scope, target))
+    return ok(ai_supplier_budget.summary(db, scope, target, policy, utcnow()))
+
+
 @router.get("/overview")
 def overview(request: Request, db=Depends(get_db)):
     now = utcnow()
@@ -310,6 +365,9 @@ def overview(request: Request, db=Depends(get_db)):
             ),
             "routing": ai_model_governance.routing_view(db.get(AIPlatformRouting, 1)),
             "billing_ready": ai_gateway.BILLING_READY,
+            "wallet_configuration": ai_supplier_budget.configuration(
+                db, request.app.state.settings
+            ),
             "probe_budget": ai_probe_budget.daily_budget(db, request.app.state.settings, now),
             "probe_metrics": ai_usage.platform_probe_metrics(db, now),
         }

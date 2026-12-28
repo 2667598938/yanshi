@@ -50,6 +50,12 @@ function safeConnection({
 }
 
 export const aiAdminApi = {
+  supplierBudgetPolicy: (scope, target) =>
+    http.get(base + '/supplier-budgets/policies/' + scope + '/' + encodeURIComponent(target)),
+  supplierBudgetUsage: (scope, target) =>
+    http.get(base + '/supplier-budgets/usage/' + scope + '/' + encodeURIComponent(target)),
+  saveSupplierBudget: (scope, target, body) =>
+    http.put(base + '/supplier-budgets/policies/' + scope + '/' + encodeURIComponent(target), body),
   freeAIPolicy: (scope, target) =>
     http.get(base + '/free-ai/policies/' + scope + '/' + encodeURIComponent(target)),
   freeAIUsage: (scope, target) =>

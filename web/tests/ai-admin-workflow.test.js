@@ -119,6 +119,63 @@ afterEach(() => {
 })
 
 describe('AI 管理合同', () => {
+  it('额度扣减供应商预算复用预算编辑并保持独立接口和用户范围', async () => {
+    const policy = { currency: 'USD', daily_minor: 8, warning_percent: 80, paused: false }
+    const path = base + '/supplier-budgets/policies/platform/default'
+    const fetch = await render((url, method, body) => {
+      if (url === base + '/overview') return envelope(overview)
+      if (url === path) return envelope(method === 'PUT' ? body : policy)
+      if (url === base + '/supplier-budgets/usage/platform/default')
+        return envelope({
+          ...freeUsage,
+          currency: 'USD',
+          held_minor: 4,
+          matched_statement_minor: 0,
+          unverified_requests: 0,
+        })
+      return envelope({ items: [] })
+    })
+    await click('供应商支出预算')
+    expect(wrapper.text()).toContain('首次保存即启用')
+    expect(wrapper.findAll('option').map((option) => option.text())).not.toContain('用户默认额度')
+    await wrapper.get('form.ai-filters').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[aria-label="供应商支出"]').text()).toContain('未结成本预留')
+    expect(wrapper.get('[aria-label="供应商支出"]').text()).not.toContain('Token')
+    await wrapper.get('form.ai-form').trigger('submit')
+    await flushPromises()
+    expect(fetch.mock.calls.some(([url, opts]) => url === path && opts.method === 'PUT')).toBe(true)
+    expect(fetch.mock.calls.some(([url]) => url.includes('/free-ai/'))).toBe(false)
+    expect(wrapper.text()).toContain('供应商支出策略已保存')
+  })
+
+  it('概览显示固定费率与未配置支出上限并可转到模型价目', async () => {
+    await render((url) =>
+      url === base + '/overview'
+        ? envelope({
+            ...overview,
+            wallet_configuration: {
+              wallet_enabled: true,
+              billing_mode: 'credits',
+              supplier_limits_configured: false,
+              models_with_gaps: [
+                {
+                  model_id: draft.id,
+                  name: draft.name,
+                  issues: ['fixed_credit_fallback', 'supplier_budget_not_configured'],
+                },
+              ],
+            },
+          })
+        : envelope({ items: [] }),
+    )
+    const configuration = wrapper.get('[aria-label="钱包配置检查"]')
+    expect(configuration.text()).toContain('未发布用户价目，沿用固定费率')
+    expect(configuration.text()).toContain('额度扣减模式尚无供应商支出上限')
+    await click('核对模型价目')
+    expect(wrapper.text()).toContain('模型与发布')
+  })
+
   it('编辑单用户 Token 时保留每日调用次数并显示余量', async () => {
     const path = base + '/free-ai/policies/users/17'
     const fetch = await render((url, method, body) => {

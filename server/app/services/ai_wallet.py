@@ -28,6 +28,7 @@ from . import (
     ai_model_governance,
     ai_platform_connections,
     ai_routing,
+    ai_supplier_budget,
     ai_traffic,
     ai_usage,
 )
@@ -277,7 +278,15 @@ def reconcile_run(db, run_id):
         if reservation
         else run.provider_request_id,
         "supplier_statement_id": statement.id if statement else None,
-        "supplier_currency": reservation.currency if reservation else (rates or {}).get("currency"),
+        "supplier_currency": reservation.currency
+        if reservation
+        else (
+            statement.currency
+            if statement
+            else (run.policy.get("supplier_budget") or {}).get("currency")
+            or (rates or {}).get("currency")
+        ),
+        "supplier_budget": run.policy.get("supplier_budget"),
         "ledger_held_units": int(held or 0),
         "ledger_debited_units": int(debited or 0),
         "ledger_outstanding_units": int(outstanding or 0),
@@ -507,6 +516,7 @@ def begin_run(db, user, body, request_key, quote_id=None):
     if free:
         ai_free_budget.reserve(db, run, model.connection_id, at)
     else:
+        ai_supplier_budget.reserve(db, run, model.connection_id, at)
         run.allocation = _reserve(db, user.id, run.id, run.quoted_max, at)
     if quote:
         quote.run_id = run.id
@@ -540,6 +550,9 @@ def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERAT
         db.commit()
         return None
     if run.policy.get("free_ai") and not ai_free_budget.can_dispatch(db, run, at):
+        db.commit()
+        return None
+    if not run.policy.get("free_ai") and not ai_supplier_budget.can_dispatch(db, run, at):
         db.commit()
         return None
     if run.policy.get("native_stream") or "provider_connection_revision" in run.policy:
@@ -644,10 +657,13 @@ def switch_before_send(db, settings, user_id, run_id):
     run.model_id = model.id
     if policy.get("free_ai"):
         ai_free_budget.reserve(db, run, target.id, at, replace_unsent=True)
+    else:
+        run.policy = {**run.policy, "supplier_rates": model.supplier_rates}
+        ai_supplier_budget.reserve(db, run, target.id, at, replace_unsent=True)
     epoch = ai_traffic.admit(target, at, settings.ai_generation_timeout_seconds)
     ai_traffic.observe(db, source, policy.get("traffic_epoch"), "provider_unavailable", user_id, at)
     run.policy = {
-        **policy,
+        **run.policy,
         "model_name": model.name,
         "route_reason": "connect_failed",
         "provider_model_revision": model.revision,
@@ -668,7 +684,9 @@ def finish(db, user_id, run_id, *, reason=None, result=None, unsent=False, misma
     if run.state != "reserved" or (reason == "expired" and run.expires_at > utcnow()):
         db.commit()
         return run
-    if run.dispatched_at is not None and run.policy.get("traffic_epoch"):
+    if (run.dispatched_at is not None and run.policy.get("traffic_epoch")) or run.policy.get(
+        "supplier_budget"
+    ):
         # Header callbacks hold configuration before updating the run. Acquire
         # it before any run mutation/autoflush so cancellation cannot invert
         # that order while recording channel traffic below.
@@ -747,6 +765,8 @@ def finish(db, user_id, run_id, *, reason=None, result=None, unsent=False, misma
         run.dispatched_at = None
     if run.policy.get("free_ai"):
         ai_free_budget.finish(db, run)
+    else:
+        ai_supplier_budget.finish(run)
     db.commit()
     return run
 

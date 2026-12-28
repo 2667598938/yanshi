@@ -86,17 +86,34 @@ def test_unfinished_statement_can_be_replayed_after_settlement(wallet, upstream)
     assert balance(wallet) == before
 
 
+@pytest.mark.parametrize("supplier_limits", [False, True])
 def test_postgres_cancellation_and_late_reference_use_the_same_lock_order(
-    wallet, upstream, monkeypatch
+    wallet, upstream, monkeypatch, supplier_limits
 ):
     client, _, member, _, _, _, sessions = wallet
     engine = client.app.state.engine
     if engine.dialect.name != "postgresql":
         pytest.skip("Requires AI_WALLET_TEST_DATABASE_URL pointing to disposable PostgreSQL")
     channel = configure(wallet)
+    if supplier_limits:
+        for scope, target in (
+            ("platform", "default"),
+            ("providers", channel),
+            ("models", wallet[5]),
+        ):
+            policy = {"currency": "USD", "daily_minor": 1000, "warning_percent": 80}
+            if scope == "models":
+                policy["max_request_minor"] = 100
+            data(
+                client.put(
+                    f"{ADMIN}/supplier-budgets/policies/{scope}/{target}",
+                    headers=wallet[1],
+                    json=policy,
+                )
+            )
     with sessions.begin() as db:
         db.get(AIPlatformConnection, channel).traffic_policy = {
-            "requests_per_minute": 100,
+            "requests_per_minute": 0 if supplier_limits else 100,
             "failure_threshold": 0,
             "cooldown_seconds": 60,
         }
@@ -129,7 +146,7 @@ def test_postgres_cancellation_and_late_reference_use_the_same_lock_order(
             with sessions() as db:
                 run = db.scalar(select(AIWalletRun).where(AIWalletRun.state == "reserved"))
                 run_id, message_id = run.id, run.message_id
-                assert run.policy["traffic_epoch"]
+                assert run.policy.get("traffic_epoch") or run.policy.get("supplier_budget")
             monkeypatch.setattr(ai_usage, "lock_configuration", hold_reference_lock)
             callback = pool.submit(
                 ai_usage.record_provider_reference, sessions, run_id, "cancel-race"

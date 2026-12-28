@@ -5,13 +5,32 @@ import { aiAdminApi } from '../../api/aiAdmin'
 import AiFeedback from './AiFeedback.vue'
 import { errorMessage, money, number, useRequest } from './state'
 
-const scopes = [
-  { value: 'platform', label: '平台预算' },
-  { value: 'user-default', label: '用户默认额度' },
-  { value: 'users', label: '指定用户' },
-  { value: 'providers', label: '供应商渠道' },
-  { value: 'models', label: '指定模型' },
-]
+const props = defineProps({ budgetMode: { type: String, default: 'free' } })
+const supplier = computed(() => props.budgetMode === 'supplier')
+const policyTitle = computed(() => (supplier.value ? '供应商支出预算' : '免费额度与预算'))
+const usageTitle = computed(() => (supplier.value ? '供应商支出' : '免费用量'))
+const api = computed(() =>
+  supplier.value
+    ? {
+        policy: aiAdminApi.supplierBudgetPolicy,
+        usage: aiAdminApi.supplierBudgetUsage,
+        save: aiAdminApi.saveSupplierBudget,
+      }
+    : {
+        policy: aiAdminApi.freeAIPolicy,
+        usage: aiAdminApi.freeAIUsage,
+        save: aiAdminApi.saveFreeAIPolicy,
+      },
+)
+const scopes = computed(() =>
+  [
+    { value: 'platform', label: '平台预算' },
+    { value: 'user-default', label: '用户默认额度' },
+    { value: 'users', label: '指定用户' },
+    { value: 'providers', label: '供应商渠道' },
+    { value: 'models', label: '指定模型' },
+  ].filter((item) => !supplier.value || !['users', 'user-default'].includes(item.value)),
+)
 const scope = ref('platform')
 const target = ref('')
 const form = ref(null)
@@ -62,6 +81,7 @@ const quotaPercent = computed(() => {
 const quotaTone = computed(() => {
   if (
     usage.value?.statement_exceeded ||
+    usage.value?.unverified_requests > 0 ||
     form.value?.paused ||
     userLimits.value?.paused ||
     remainingTokens.value === 0 ||
@@ -90,17 +110,17 @@ async function readUsage() {
   usageError.value = ''
   if (isDefaultUser.value) return
   try {
-    usage.value = await aiAdminApi.freeAIUsage(policyScope.value, selectedTarget.value)
+    usage.value = await api.value.usage(policyScope.value, selectedTarget.value)
   } catch (cause) {
     usage.value = null
-    usageError.value = `免费用量读取失败。${errorMessage(cause)}`
+    usageError.value = `${usageTitle.value}读取失败。${errorMessage(cause)}`
   }
 }
 
 async function load() {
   reset()
   await run(async () => {
-    const configured = await aiAdminApi.freeAIPolicy(policyScope.value, selectedTarget.value)
+    const configured = await api.value.policy(policyScope.value, selectedTarget.value)
     savedPolicy.value = configured
     if (isUser.value) {
       form.value = {
@@ -135,16 +155,12 @@ async function save() {
     async () => {
       const payload = { ...form.value }
       if (isUser.value && payload.daily_requests === '') delete payload.daily_requests
-      const updated = await aiAdminApi.saveFreeAIPolicy(
-        policyScope.value,
-        selectedTarget.value,
-        payload,
-      )
+      const updated = await api.value.save(policyScope.value, selectedTarget.value, payload)
       savedPolicy.value = updated
       form.value = { ...form.value, ...updated }
       await readUsage()
     },
-    { message: '免费 AI 策略已保存。' },
+    { message: supplier.value ? '供应商支出策略已保存。' : '免费 AI 策略已保存。' },
   )
 }
 </script>
@@ -152,7 +168,7 @@ async function save() {
 <template>
   <section aria-labelledby="free-ai-policy-title">
     <div class="ai-section-head">
-      <h2 id="free-ai-policy-title">免费额度与预算</h2>
+      <h2 id="free-ai-policy-title">{{ policyTitle }}</h2>
       <div class="ai-scope-pills" role="group" aria-label="快捷切换范围">
         <button
           v-for="item in scopes"
@@ -169,14 +185,17 @@ async function save() {
     </div>
 
     <AiFeedback :busy="busy" :error="error" :success="success" />
+    <p v-if="supplier" class="ai-note">
+      首次保存即启用额度扣减模式的供应商预算。请配齐平台、渠道和模型的同币种预算；未知成本保留至账单核对。用户额度与免费模式预算分别计算。
+    </p>
 
     <form class="ai-filters" @submit.prevent="load">
       <label
         >策略范围
         <select v-model="scope" :disabled="busy" @change="reset">
           <option value="platform">平台</option>
-          <option value="user-default">用户默认额度</option>
-          <option value="users">用户</option>
+          <option v-if="!supplier" value="user-default">用户默认额度</option>
+          <option v-if="!supplier" value="users">用户</option>
           <option value="providers">供应商渠道</option>
           <option value="models">模型</option>
         </select>
@@ -195,9 +214,9 @@ async function save() {
     </form>
 
     <div v-if="form" class="ai-split-grid">
-      <section v-if="!isDefaultUser" aria-label="免费用量" class="ai-glass-card">
+      <section v-if="!isDefaultUser" :aria-label="usageTitle" class="ai-glass-card">
         <div class="ai-section-head">
-          <h3><Coins :size="16" aria-hidden="true" /> 免费用量</h3>
+          <h3><Coins :size="16" aria-hidden="true" /> {{ usageTitle }}</h3>
           <button
             type="button"
             class="btn btn-outline btn-sm"
@@ -211,7 +230,10 @@ async function save() {
         <template v-if="usage">
           <p v-if="usage.statement_exceeded" class="ai-error" role="alert">
             <ShieldAlert :size="15" aria-hidden="true" /> 供应商账单超出单次成本上限，当前 UTC
-            日后续免费调用已暂停。
+            日后续{{ supplier ? '额度扣减' : '免费' }}调用已暂停。
+          </p>
+          <p v-if="supplier && usage.unverified_requests" class="ai-error" role="alert">
+            有 {{ usage.unverified_requests }} 条旧请求成本或币种待核，预算金额暂不能确认。
           </p>
           <p v-if="usage.warning === true" class="ai-notice" role="alert">
             已达到预算预警阈值。请核对已匹配金额和未结预留。
@@ -250,10 +272,12 @@ async function save() {
           <dl class="ai-details">
             <dt>统计日期（UTC）</dt>
             <dd>{{ usage.day }}</dd>
-            <dt>已核实 Token</dt>
-            <dd>{{ number(usage.known_tokens) }}</dd>
-            <dt>预留 Token</dt>
-            <dd>{{ number(usage.held_tokens) }}</dd>
+            <template v-if="!supplier"
+              ><dt>已核实 Token</dt>
+              <dd>{{ number(usage.known_tokens) }}</dd>
+              <dt>预留 Token</dt>
+              <dd>{{ number(usage.held_tokens) }}</dd>
+            </template>
             <template v-if="remainingTokens != null"
               ><dt>可用 Token</dt>
               <dd>{{ number(remainingTokens) }}</dd></template

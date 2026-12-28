@@ -394,11 +394,14 @@ def record_statement_entry(db, actor_id, connection_id, body):
     if total == 1 and wallet:
         run = wallet[0]
         rates = run.policy.get("supplier_rates")
+        currency = (run.policy.get("supplier_budget") or {}).get("currency") or (rates or {}).get(
+            "currency"
+        )
         if run.state == "reserved" or not run.dispatched_at or run.policy.get("free_ai"):
             row.status = "unmatched"
-        elif not rates or not rates.get("currency"):
+        elif not currency:
             row.status = "currency_unverified"
-        elif rates["currency"] != row.currency:
+        elif currency != row.currency:
             row.status = "currency_mismatch"
         elif (
             db.scalar(
@@ -411,7 +414,12 @@ def record_statement_entry(db, actor_id, connection_id, body):
             row.status = "already_reconciled"
         else:
             row.wallet_run_id = run.id
-            row.status = _matched_status(wallet_supplier_estimate(run), row.amount_minor)
+            ceiling = (run.policy.get("supplier_budget") or {}).get("ceiling_minor")
+            row.status = (
+                "ceiling_exceeded"
+                if ceiling is not None and row.amount_minor > ceiling
+                else _matched_status(wallet_supplier_estimate(run), row.amount_minor)
+            )
     db.flush()
     if before != row.status:
         record_change(

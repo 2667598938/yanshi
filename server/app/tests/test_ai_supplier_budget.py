@@ -1,0 +1,347 @@
+"""Wallet supplier spend is independently reserved and reconciled, never user credits."""
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from threading import Barrier
+
+import pytest
+from sqlalchemy import select
+from test_ai_gateway_failover import fail_first_dns, setup_routes
+from test_ai_isolated_wallet import balance, enable_free_ai, events, send, wallet, wallet_database
+from test_ai_platform_gateway import ADMIN, AI, data, upstream
+from test_ai_wallet_statements import configure, report, statement
+
+from app.errors import ApiError
+from app.models import User
+from app.models.ai import AIPlatformAudit, AIPlatformConnection, AIPlatformModel, AIWalletRun
+from app.schemas.ai import AIPlatformChatInput
+from app.services import ai_supplier_budget, ai_wallet
+from app.time import utcnow
+
+PATH = ADMIN + "/supplier-budgets"
+
+
+def save(wallet, scope, target, *, daily=8, ceiling=4, **fields):
+    policy = {"currency": "USD", "daily_minor": daily, "warning_percent": 80, **fields}
+    if scope == "models":
+        policy["max_request_minor"] = ceiling
+    return wallet[0].put(f"{PATH}/policies/{scope}/{target}", headers=wallet[1], json=policy)
+
+
+def budgets(wallet, *, daily=8, ceiling=4, fund=True):
+    if fund:
+        channel = configure(wallet, rates=False)
+    else:
+        with wallet[6]() as db:
+            channel = db.get(AIPlatformModel, wallet[5]).connection_id
+    for scope, target in (("platform", "default"), ("providers", channel), ("models", wallet[5])):
+        data(save(wallet, scope, target, daily=daily, ceiling=ceiling))
+    return channel
+
+
+def usage(wallet, scope="platform", target="default"):
+    return data(wallet[0].get(f"{PATH}/usage/{scope}/{target}", headers=wallet[1]))
+
+
+def test_independent_hold_zero_bill_and_replay_keep_original_user_debit(wallet, upstream):
+    channel = budgets(wallet, daily=4)
+    upstream[2]["request_id"] = "budget-one"
+    receipt = events(send(wallet, "one"))[-1]["receipt"]
+    assert receipt["debited_units"] == 13 and "supplier_budget" not in receipt
+    before = balance(wallet)
+    assert usage(wallet)["held_minor"] == 4
+    assert send(wallet, "blocked").status_code == 429 and len(upstream[0]) == 1
+    assert events(send(wallet, "one"))[-1]["receipt"] == receipt
+    bill = data(statement(wallet, channel, "budget-one", amount=0))
+    assert bill["status"] == "matched_no_estimate" and bill["wallet_run_id"] == receipt["run_id"]
+    assert usage(wallet)["held_minor"] == 0 and usage(wallet)["matched_statement_minor"] == 0
+    view = report(wallet, receipt["run_id"])
+    assert (
+        view["supplier_currency"] == "USD"
+        and view["supplier_budget"]["state"] == "awaiting_statement"
+    )
+    assert balance(wallet) == before
+    assert events(send(wallet, "next"))[-1]["receipt"]["debited_units"] == 13
+
+
+@pytest.mark.parametrize("scope", ["platform", "providers", "models"])
+def test_each_scope_can_stop_new_spend_without_upstream_or_extra_user_debit(
+    wallet, upstream, scope
+):
+    channel = budgets(wallet)
+    target = {"platform": "default", "providers": channel, "models": wallet[5]}[scope]
+    data(save(wallet, scope, target, daily=3))
+    before = balance(wallet)
+    response = send(wallet, "blocked")
+    assert response.status_code == 429 and response.json()["code"] == 42928
+    assert balance(wallet) == before and not upstream[0]
+
+
+def test_partial_policies_and_currency_disagreement_fail_closed_and_are_admin_only(
+    wallet, upstream
+):
+    channel = configure(wallet, rates=False)
+    client, admin, member, *_ = wallet
+    assert client.get(f"{PATH}/policies/platform/default", headers=member).status_code == 403
+    assert (
+        client.put(f"{PATH}/policies/platform/default", headers=member, json={}).status_code == 403
+    )
+    data(save(wallet, "platform", "default"))
+    assert send(wallet, "missing").status_code == 409
+    data(save(wallet, "providers", channel))
+    data(save(wallet, "models", wallet[5], currency="EUR"))
+    assert send(wallet, "currency").status_code == 409
+    assert not upstream[0]
+    assert data(client.get(ADMIN + "/overview", headers=admin))["wallet_configuration"][
+        "supplier_limits_configured"
+    ]
+
+
+@pytest.mark.parametrize("change", ["paused", "daily", "ceiling", "day", "new_policy"])
+def test_queue_rechecks_policy_and_day_then_releases_both_reservations(wallet, upstream, change):
+    channel = configure(wallet, rates=False) if change == "new_policy" else budgets(wallet)
+    _, _, _, _, uid, model_id, sessions = wallet
+    with sessions() as db:
+        db.info["settings"] = wallet[0].app.state.settings
+        user = db.get(User, uid)
+        run, _, _ = ai_wallet.begin_run(
+            db, user, AIPlatformChatInput(model_id=model_id, content="ok"), "queued"
+        )
+        run_id = run.id
+    if change == "paused":
+        data(save(wallet, "providers", channel, paused=True))
+    elif change == "daily":
+        data(save(wallet, "platform", "default", daily=3))
+    elif change == "ceiling":
+        data(save(wallet, "models", model_id, ceiling=3))
+    elif change == "new_policy":
+        data(save(wallet, "platform", "default"))
+    else:
+        with sessions.begin() as db:
+            stored = db.get(AIWalletRun, run_id)
+            snapshot = stored.policy["supplier_budget"]
+            stored.policy = {
+                **stored.policy,
+                "supplier_budget": {
+                    **snapshot,
+                    "day": (utcnow() - timedelta(days=1)).date().isoformat(),
+                },
+            }
+    with sessions() as db:
+        assert ai_wallet.claim_dispatch(db, uid, run_id) is None
+    with sessions() as db:
+        result = ai_wallet.finish(db, uid, run_id, reason="interrupted")
+        assert result.debited == 0
+        if change != "new_policy":
+            assert result.policy["supplier_budget"]["state"] == "released"
+    assert balance(wallet)["available"] == 2000 and not upstream[0]
+
+
+def test_sent_unknown_cost_is_held(wallet, upstream):
+    budgets(wallet, daily=4)
+    upstream[2].update(http_failure=(503, "unavailable"), request_id="unknown-cost")
+    receipt = events(send(wallet, "failed"))[-1]["receipt"]
+    assert receipt["debited_units"] == 0 and usage(wallet)["held_minor"] == 4
+    assert send(wallet, "cannot-repeat").status_code == 429
+    assert balance(wallet)["available"] == 2000
+
+
+def test_unprotected_today_run_requires_bill_before_enabling_new_spend(wallet, upstream):
+    channel = configure(wallet, rates=False)
+    upstream[2]["request_id"] = "legacy-uncovered"
+    receipt = events(send(wallet, "legacy"))[-1]["receipt"]
+    for scope, target in (("platform", "default"), ("providers", channel), ("models", wallet[5])):
+        data(save(wallet, scope, target))
+    assert send(wallet, "not-zero").status_code == 409
+    # Unpriced historical requests have no currency snapshot and cannot be fabricated into a bill.
+    assert data(statement(wallet, channel, "legacy-uncovered"))["status"] == "currency_unverified"
+    assert report(wallet, receipt["run_id"])["supplier_cost_minor"] is None
+    assert usage(wallet)["unverified_requests"] == 1
+
+
+def test_fallback_transfers_only_one_supplier_hold(wallet, upstream, monkeypatch):
+    source, target, backup = setup_routes(wallet)
+    channel = budgets(wallet, daily=4, fund=False)
+    assert source == channel
+    with wallet[6].begin() as db:
+        db.get(AIPlatformModel, backup).supplier_rates = None
+    data(save(wallet, "providers", target, daily=4))
+    data(save(wallet, "models", backup, daily=4))
+    fail_first_dns(monkeypatch)
+    receipt = events(send(wallet, "fallback", model_id="auto"))[-1]["receipt"]
+    assert receipt["model_id"] == backup and receipt["fallback_used"]
+    assert usage(wallet, "providers", source)["held_minor"] == 0
+    assert usage(wallet, "providers", target)["held_minor"] == 4
+    assert usage(wallet)["requests"] == 1 and len(upstream[0]) == 1
+
+
+def test_late_overrun_bill_stops_today_but_replay_does_not_extend_it(wallet, upstream):
+    channel = budgets(wallet)
+    upstream[2]["request_id"] = "late-overrun"
+    receipt = events(send(wallet, "old"))[-1]["receipt"]
+    with wallet[6].begin() as db:
+        run = db.get(AIWalletRun, receipt["run_id"])
+        run.policy = {
+            **run.policy,
+            "supplier_budget": {
+                **run.policy["supplier_budget"],
+                "day": (utcnow() - timedelta(days=1)).date().isoformat(),
+            },
+        }
+    assert usage(wallet)["held_minor"] == 0
+    before = balance(wallet)
+    data(statement(wallet, channel, "late-overrun", amount=5))
+    assert usage(wallet)["statement_exceeded"]
+    assert send(wallet, "overrun").status_code == 429
+    assert balance(wallet) == before
+    with wallet[6].begin() as db:
+        audit = db.scalar(
+            select(AIPlatformAudit).where(AIPlatformAudit.action == "supplier.statement")
+        )
+        audit.created_at -= timedelta(days=1)
+    data(statement(wallet, channel, "late-overrun", amount=5))
+    assert not usage(wallet)["statement_exceeded"]
+    assert events(send(wallet, "new-day"))[-1]["receipt"]["debited_units"] == 13
+
+
+def test_free_mode_does_not_consume_wallet_supplier_limits(wallet, upstream):
+    budgets(wallet, daily=0)
+    enable_free_ai(wallet)
+    receipt = events(send(wallet, "free"))[-1]["receipt"]
+    assert receipt["debited_units"] == 0
+    assert usage(wallet)["requests"] == 0
+
+
+@pytest.mark.parametrize("failure", ["limit", "currency"])
+def test_rejected_fallback_rolls_back_the_cost_transfer_and_releases_user_hold(
+    wallet, upstream, monkeypatch, failure
+):
+    source, target, backup = setup_routes(wallet)
+    budgets(wallet, daily=4, fund=False)
+    with wallet[6].begin() as db:
+        db.get(AIPlatformModel, backup).supplier_rates = None
+    data(
+        save(
+            wallet,
+            "providers",
+            target,
+            daily=3 if failure == "limit" else 4,
+            currency="EUR" if failure == "currency" else "USD",
+        )
+    )
+    data(save(wallet, "models", backup, daily=4))
+    fail_first_dns(monkeypatch)
+    receipt = events(send(wallet, "backup-denied", model_id="auto"))[-1]["receipt"]
+    assert receipt["debited_units"] == 0 and not receipt["fallback_used"]
+    snapshot = report(wallet, receipt["run_id"])["supplier_budget"]
+    assert snapshot["connection_id"] == source and snapshot["state"] == "released"
+    assert usage(wallet)["held_minor"] == 0 and balance(wallet)["available"] == 2000
+    assert not upstream[0]
+
+
+def test_known_flat_supplier_rates_must_fit_the_reserved_ceiling(wallet, upstream):
+    budgets(wallet)
+    with wallet[6].begin() as db:
+        db.get(AIPlatformModel, wallet[5]).supplier_rates = {
+            "currency": "USD",
+            "input_minor_per_million": 100000,
+            "output_minor_per_million": 200000,
+        }
+    assert send(wallet, "ceiling-too-small").status_code == 409
+    assert balance(wallet)["available"] == 2000 and not upstream[0]
+
+
+def test_two_users_compete_for_one_global_hold_without_overspending(wallet, upstream):
+    budgets(wallet, daily=4)
+    _, _, _, _, uid, model_id, sessions = wallet
+    with sessions() as db:
+        other = db.scalar(select(User).where(User.email == "wallet-other@example.com"))
+        admin = db.scalar(select(User).where(User.role == "admin"))
+        other_id = other.id
+        db.get(AIPlatformModel, model_id).access = "all"
+        db.commit()
+        ai_wallet.grant(db, other_id, admin.id, "fund-other", 2000, utcnow() + timedelta(hours=1))
+    barrier = Barrier(2, timeout=10)
+
+    def reserve(user_id):
+        with sessions() as db:
+            db.info["settings"] = wallet[0].app.state.settings
+            user = db.get(User, user_id)
+            barrier.wait()
+            try:
+                run, _, _ = ai_wallet.begin_run(
+                    db, user, AIPlatformChatInput(model_id=model_id, content="ok"), "competing"
+                )
+                return run.id
+            except ApiError as error:
+                db.rollback()
+                assert error.code == 42928
+                return None
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(reserve, (uid, other_id)))
+    assert sum(result is not None for result in results) == 1
+    assert usage(wallet)["held_minor"] == 4 and usage(wallet)["requests"] == 1
+    assert not upstream[0]
+
+
+def test_confirmed_unsent_failure_releases_cost_hold_and_user_units(wallet, upstream, monkeypatch):
+    from app.services import ai_providers
+
+    budgets(wallet, daily=4)
+    monkeypatch.setattr(
+        ai_providers,
+        "public_addresses",
+        lambda _: (_ for _ in ()).throw(ai_providers.socket.gaierror()),
+    )
+    receipt = events(send(wallet, "never-sent"))[-1]["receipt"]
+    assert receipt["debited_units"] == 0 and receipt["reason"] == "provider_unavailable"
+    assert usage(wallet)["held_minor"] == 0 and balance(wallet)["available"] == 2000
+    assert report(wallet, receipt["run_id"])["supplier_budget"]["state"] == "released"
+    assert not upstream[0]
+
+
+def test_readiness_distinguishes_draft_and_zero_prices_and_hides_retired_models(wallet, upstream):
+    channel = budgets(wallet)
+    client, admin, member, _, _, model_id, sessions = wallet
+
+    def configuration():
+        return data(client.get(ADMIN + "/overview", headers=admin))["wallet_configuration"]
+
+    first = configuration()
+    assert first["published_text_models"] == 1
+    assert set(first["models_with_gaps"][0]["issues"]) == {
+        "fixed_credit_fallback",
+        "supplier_rates_missing",
+    }
+    quote_body = {"model_id": model_id, "content": "ok"}
+    before = data(client.post(AI + "/quotes", headers=member, json=quote_body))["maximum_units"]
+    path = f"{ADMIN}/models/{model_id}/user-credit-pricing"
+    draft = data(
+        client.put(
+            path + "/draft",
+            headers=admin,
+            json={"input_units_per_million": 0, "output_units_per_million": 0, "max_output": 64},
+        )
+    )
+    assert "fixed_credit_fallback" in configuration()["models_with_gaps"][0]["issues"]
+    assert (
+        data(client.post(AI + "/quotes", headers=member, json=quote_body))["maximum_units"]
+        == before
+    )
+    data(client.post(path + "/publish", headers=admin, json={"version": draft["draft"]["version"]}))
+    with sessions.begin() as db:
+        db.get(AIPlatformModel, model_id).supplier_rates = {
+            "currency": "USD",
+            "input_minor_per_million": 0,
+            "output_minor_per_million": 0,
+        }
+    assert configuration()["models_with_gaps"] == []
+    for state in ("draft", "disabled", "deleted"):
+        with sessions.begin() as db:
+            db.get(AIPlatformModel, model_id).status = "draft" if state == "draft" else "published"
+            connection = db.get(AIPlatformConnection, channel)
+            connection.enabled = state != "disabled"
+            connection.deleted_at = utcnow() if state == "deleted" else None
+        assert configuration()["published_text_models"] == 0
+    assert not upstream[0]
