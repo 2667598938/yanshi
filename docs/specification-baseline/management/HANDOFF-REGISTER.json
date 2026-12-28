@@ -618,7 +618,10 @@
       "local_status": "三家目录5/44/174；生成24尝试18通过6失败，3次DNS原失败及其另测通过均保留；腾讯0生成；供应商实扣未知；生产代码未改",
       "audit_status": "bounded_provider_evidence_reviewed_by_read_only_subagent",
       "next_action": "等待腾讯账号权益/只读云身份、真实账单和已批准产品计费/生产门禁；不自动改费率或部署",
-      "formal_delivery_gate": "blocked_on_parent_done_and_candidate_bound_project_audit; bounded subagent review and draft work preserved"
+      "formal_delivery_gate": "blocked_on_parent_done_and_candidate_bound_project_audit; bounded subagent review and draft work preserved",
+      "pr": 262,
+      "evidence_candidate_sha": "95f55527c7eec420574d37881ecf3f130210ca56",
+      "remote_readback": "Git HTTPS and GitHub PR #262 both returned 95f55527c7eec420574d37881ecf3f130210ca56; draft base integration/ai-supplier-budgets-dec28"
     }
   ],
   "required_fields": [

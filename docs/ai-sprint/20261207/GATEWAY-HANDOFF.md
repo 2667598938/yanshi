@@ -1,6 +1,6 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
-当前接续 `integration/ai-sdk-live-validation-dec28`，代码父提交为 #261 的 `c8df9215cb5452c1c0056f9a47a7e66590ca42eb`。先看 [AI-GW-13 当前 SDK 真实联调](../../specification-baseline/evidence/20261228-ai-sdk-live-validation/README.md)、[AI-GW-12 预算与回归](../../specification-baseline/evidence/20261228-ai-supplier-budgets/README.md)及[本地锁序整改](../../specification-baseline/evidence/20261228-ai-wallet-regression/README.md)。
+最新草稿为 [#262](https://github.com/2667598938/yanshi/pull/262)。当前接续 `integration/ai-sdk-live-validation-dec28`，代码父提交为 #261 的 `c8df9215cb5452c1c0056f9a47a7e66590ca42eb`。先看 [AI-GW-13 当前 SDK 真实联调](../../specification-baseline/evidence/20261228-ai-sdk-live-validation/README.md)、[AI-GW-12 预算与回归](../../specification-baseline/evidence/20261228-ai-supplier-budgets/README.md)及[本地锁序整改](../../specification-baseline/evidence/20261228-ai-wallet-regression/README.md)。
 
 ## 可直接交给下一位执行者
 

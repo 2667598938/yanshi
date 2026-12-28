@@ -16,7 +16,7 @@
     "target_branch": "integration/ai-sdk-live-validation-dec28",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "code_base_ref": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
-    "current_action": "去敏证据、独立审查与草稿PR交付",
+    "current_action": "草稿 #262 已交付，等待正式父门禁及外部证据",
     "next_action": "保留父候选正式交付/审计依赖；等待腾讯账号权益、真实账单及正式产品计费/生产门禁，不自动改费率或部署"
   },
   "branch_evidence": {
@@ -4727,7 +4727,7 @@
         "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md"
       ],
       "subagent_read_only_reviewer": "pr259_review (read-only)",
-      "draft_status": "live_evidence_complete_draft_pending",
+      "draft_status": "draft_submitted_bounded_provider_evidence_validated",
       "delivery_gate_note": "Owner authorized stacked draft continuation. depends_on remains the formal delivery gate: parent is not done+passed at its exact candidate. Bounded subagent review does not assign a registered project reviewer or release this gate.",
       "subagent_read_only_review": {
         "agent_alias": "pr259_review",
@@ -4736,6 +4736,15 @@
         "evidence_path": "docs/specification-baseline/evidence/20261228-ai-sdk-live-validation/INDEPENDENT-AUDIT.md",
         "evidence_sha256": "3ad14720e83635c99293822c3c8aa51865a4371cdcd956ad2c771b4456dcdee5",
         "registered_project_reviewer_assigned": false
+      },
+      "pr": 262,
+      "evidence_candidate_sha": "95f55527c7eec420574d37881ecf3f130210ca56",
+      "remote_readback": {
+        "pr": 262,
+        "observed_head_sha": "95f55527c7eec420574d37881ecf3f130210ca56",
+        "base_branch": "integration/ai-supplier-budgets-dec28",
+        "draft": true,
+        "scope": "fixed evidence payload; subsequent checkpoint metadata is not a new production-code candidate"
       }
     }
   ],
