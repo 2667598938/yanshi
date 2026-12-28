@@ -1171,7 +1171,40 @@
       "local_status": "原版 2 项失败。修正后后端定向 17 通过，前端 3 通过，PostgreSQL 隔离查询验证通过。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "按用户最新指示先推进整体开发，余下模型兼容问题后置。保留独审、CI、Pillow 和账单门禁。"
+      "next_action": "按用户最新指示先推进整体开发，余下模型兼容问题后置。保留独审、CI、Pillow 和账单门禁。",
+      "pr": 280,
+      "delivery_head_sha": "559919826937b23c1c785be73b4e07c516b2d522"
+    },
+    {
+      "id": "H-PAY-01",
+      "task_id": "PAY-01",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "支付与退款通知核验",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/commerce-refund-notices-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "559919826937b23c1c785be73b4e07c516b2d522",
+      "code_candidate_sha": "2677aad1b8ddac3d7f61a19914afa5612dd0e907",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "server/app/routers/commerce.py",
+        "server/app/services/commerce.py",
+        "server/app/services/payment_adapters.py",
+        "server/app/tests/test_commerce.py",
+        "server/app/tests/test_commerce_notices.py",
+        "server/app/tests/test_payment_adapters.py",
+        "docs/specification-baseline/evidence/20261228-commerce-refund-notices/README.md",
+        "docs/specification-baseline/evidence/20261228-commerce-refund-notices/SHA256SUMS.txt",
+        "docs/payment-operation.md",
+        "docs/release-readiness-2026-12-09.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "1d743b6bd43f7a629b5fdf4c3858ac6bb9bf4205d067b9509783e3d39e7c5353",
+      "local_status": "支付通知和退款结果绑定原交易，未知状态只查不重发。合成签名与沙箱回归 21 项通过，4 条依赖警告。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "按用户最新指示先推进整体开发，模型兼容后置。保留正式独审、CI、Pillow 和商用门禁。"
     }
   ],
   "required_fields": [
