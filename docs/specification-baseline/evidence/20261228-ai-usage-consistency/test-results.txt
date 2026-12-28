@@ -1,0 +1,45 @@
+[usage-red] exit=1
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_usage_consistency.py:47: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_usage_consistency.py:47: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_usage_consistency.py:47: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_usage_consistency.py:47: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_usage_consistency.py:47: AssertionError: assert ('done' == 'error'
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_usage_consistency.py:47: AssertionError: assert ('done' == 'error'
+FAILED app/tests/test_ai_usage_consistency.py::test_inconsistent_counts_never_settle_or_release_sent_holds[fields2-False]
+FAILED app/tests/test_ai_usage_consistency.py::test_inconsistent_counts_never_settle_or_release_sent_holds[fields1-False]
+FAILED app/tests/test_ai_usage_consistency.py::test_inconsistent_counts_never_settle_or_release_sent_holds[fields0-False]
+FAILED app/tests/test_ai_usage_consistency.py::test_inconsistent_counts_never_settle_or_release_sent_holds[fields1-True]
+FAILED app/tests/test_ai_usage_consistency.py::test_inconsistent_counts_never_settle_or_release_sent_holds[fields2-True]
+FAILED app/tests/test_ai_usage_consistency.py::test_conflicts_fail_text_probe_but_keep_diagnostic_counts[fields1]
+FAILED app/tests/test_ai_usage_consistency.py::test_conflicts_fail_text_probe_but_keep_diagnostic_counts[fields3]
+FAILED app/tests/test_ai_usage_consistency.py::test_conflicts_fail_text_probe_but_keep_diagnostic_counts[fields4]
+FAILED app/tests/test_ai_usage_consistency.py::test_conflicts_fail_text_probe_but_keep_diagnostic_counts[fields5]
+FAILED app/tests/test_ai_usage_consistency.py::test_conflicts_fail_text_probe_but_keep_diagnostic_counts[fields6]
+FAILED app/tests/test_ai_usage_consistency.py::test_conflicts_fail_text_probe_but_keep_diagnostic_counts[fields0]
+FAILED app/tests/test_ai_usage_consistency.py::test_inconsistent_counts_never_settle_or_release_sent_holds[fields0-True]
+FAILED app/tests/test_ai_usage_consistency.py::test_conflicts_fail_text_probe_but_keep_diagnostic_counts[fields2]
+13 failed, 2 passed, 4 warnings in 22.47s
+
+[usage-sqlite] exit=0
+137 passed, 10 warnings in 71.96s (0:01:11)
+
+[usage-pg] exit=0
+31 passed, 87 deselected, 1 warning in 119.00s (0:01:59)
+
+[usage-limit-red] exit=1
+E   app.services.ai_providers.ProviderError: upstream_protocol_error
+/workspace/gateway/server/app/services/ai_providers.py:576: app.services.ai_providers.ProviderError: upstream_protocol_error
+FAILED app/tests/test_ai_usage_consistency.py::test_known_probe_overrun_takes_precedence_over_a_conflicting_total
+1 failed, 15 deselected, 1 warning in 2.29s
+
+[usage-final] exit=0
+138 passed, 10 warnings in 74.21s (0:01:14)
+
+[usage-pg-final] exit=0
+16 passed, 1 warning in 46.95s

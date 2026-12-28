@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-22 · 阻止矛盾用量进入普通文本及流式结算
+
+从 [#270](https://github.com/2667598938/yanshi/pull/270) 的 `97a209ccaad6bb9e665ced26146963647ec7b3af` 接续，分支 `integration/ai-usage-consistency-dec28`，代码候选 `55027129fb70799c99a545d00c29c648da509e6a`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-usage-consistency/README.md)。原版 13 个反例失败，首修补回已知超限优先级。最终 SQLite 138 项、PostgreSQL 16 项通过。天翼 258/256 离线回放保持截断。
+
+回读最新草稿、独审与 workflow_dispatch。核对 Pillow 正式修复版及脱敏账单、模型映射和天翼说明。后续合成回归可检查 Anthropic 流式累计用量与首帧的相容性，勿推定跨协议计费规则。 正式审查需绑定候选 SHA。未取得独审签字或发布放行，禁止重发历史失败、腾讯生成、变更收费、合并或部署。
+
 ## AI-GW-21 · 在配置锁内判定报价、排队期限和预算日
 
 从 [#269](https://github.com/2667598938/yanshi/pull/269) 的 `3730c2647677fde653e6c0a01f47e26bda8b5067` 接续，分支 `integration/ai-dispatch-clock-dec28`，代码候选 `f5b53a0b8cda49cd56a3eaffa2cb23651664f9f6`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-dispatch-clock/README.md)。原版跨日、排队过期和报价过期等 6 项失败，修正后定向 6 项通过。最终 PostgreSQL 73 项通过，SQLite 28 项通过、1 项 PostgreSQL 专用条件跳过。

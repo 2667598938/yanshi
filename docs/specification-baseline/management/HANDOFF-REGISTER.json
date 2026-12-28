@@ -838,7 +838,40 @@
       "local_status": "原版跨日、排队过期和报价过期等 6 项失败，修正后定向 6 项通过。最终 PostgreSQL 73 项通过，SQLite 28 项通过、1 项 PostgreSQL 专用条件跳过。",
       "audit_status": "pending",
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
-      "next_action": "核对普通文本和流式的总用量与分项矛盾时能否误结算或释放预留。继续保留 Pillow 和供应商实扣等外部门禁。"
+      "next_action": "核对普通文本和流式的总用量与分项矛盾时能否误结算或释放预留。继续保留 Pillow 和供应商实扣等外部门禁。",
+      "pr": 270,
+      "delivery_head_sha": "97a209ccaad6bb9e665ced26146963647ec7b3af"
+    },
+    {
+      "id": "H-AI-GW-22",
+      "task_id": "AI-GW-22",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "阻止矛盾用量进入普通文本及流式结算",
+      "workspace": "/workspace/gateway",
+      "target_branch": "integration/ai-usage-consistency-dec28",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "97a209ccaad6bb9e665ced26146963647ec7b3af",
+      "code_candidate_sha": "55027129fb70799c99a545d00c29c648da509e6a",
+      "authorization": "AUTH-AI-STACK-20261228",
+      "paths": [
+        "server/app/services/ai_provider_sse.py",
+        "server/app/services/ai_providers.py",
+        "server/app/tests/test_ai_platform_gateway.py",
+        "server/app/tests/test_ai_usage_consistency.py",
+        "docs/specification-baseline/evidence/20261228-ai-usage-consistency/README.md",
+        "docs/specification-baseline/evidence/20261228-ai-usage-consistency/parent.json",
+        "docs/specification-baseline/evidence/20261228-ai-usage-consistency/test-results.txt",
+        "docs/specification-baseline/evidence/20261228-ai-usage-consistency/SHA256SUMS.txt",
+        "docs/ai-sprint/20261207/GATEWAY-HANDOFF.md",
+        "docs/ai-sprint/20261207/API-CONTRACT.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "evidence_sha256": "26720ef8d0f9081be6a111242d58b5974e209f430189c3228dd4156dcc96f0c1",
+      "local_status": "原版 13 个反例失败，首修补回已知超限优先级。最终 SQLite 138 项、PostgreSQL 16 项通过。天翼 258/256 离线回放保持截断。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "回读最新草稿、独审与 workflow_dispatch。核对 Pillow 正式修复版及脱敏账单、模型映射和天翼说明。后续合成回归可检查 Anthropic 流式累计用量与首帧的相容性，勿推定跨协议计费规则。"
     }
   ],
   "required_fields": [
