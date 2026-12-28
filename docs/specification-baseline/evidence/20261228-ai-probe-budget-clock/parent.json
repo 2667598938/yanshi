@@ -1,0 +1,22 @@
+{
+  "pr": 274,
+  "head": "integration/ai-provider-json-fields-dec28",
+  "head_sha": "411c684dc8455dabc6dca5cd3f93b9b01f22b8ae",
+  "tree": "d9d886528a3dd368f9b3786ff09a1313f93a17ee",
+  "code_candidate": "ac8db5f0ef1e3f42190841fcf3a321247ab82f16",
+  "base": "integration/ai-request-id-consistency-dec28",
+  "base_sha": "90de64f915438a76336794623e9fad093cfec54f",
+  "draft": true,
+  "manifest_sha256": "778940bcb937e4f2419cca33168da2eb662ee99494fc713d7777c44f196742c5",
+  "formal_reviews": 0,
+  "comments": 0,
+  "workflows": [
+    {
+      "name": "Codex task status",
+      "run_number": 1959,
+      "id": 52276087146,
+      "event": "pull_request",
+      "conclusion": "success"
+    }
+  ]
+}

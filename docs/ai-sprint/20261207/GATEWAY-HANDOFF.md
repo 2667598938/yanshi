@@ -1,5 +1,11 @@
 # 研时 Unbound 通用 AI 网关交接指令
 
+## AI-GW-26 · 统一管理员探测的 UTC 预算日和计数时刻
+
+从 [#274](https://github.com/2667598938/yanshi/pull/274) 的 `411c684dc8455dabc6dca5cd3f93b9b01f22b8ae` 接续，分支 `integration/ai-probe-budget-clock-dec28`，代码候选 `8fa20e52f2f9ee6d9ada1d9db02525e4ef541819`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-probe-budget-clock/README.md)。原版 PostgreSQL 2 项失败、2 项通过。修复后 PostgreSQL 13 项通过、3 条警告，SQLite 48 项通过、4 条警告。
+
+验证只请求一个回答时，上游返回多项或错误序号会否误结算。继续跟踪 #259 正式审查、完整手动 CI、Pillow 修复版和供应商实扣。 正式审查需绑定候选 SHA。未取得独审签字或发布放行，禁止重发历史失败、腾讯生成、变更收费、合并或部署。
+
 ## AI-GW-25 · 拒绝供应商响应中重复的 JSON 字段
 
 从 [#273](https://github.com/2667598938/yanshi/pull/273) 的 `90de64f915438a76336794623e9fad093cfec54f` 接续，分支 `integration/ai-provider-json-fields-dec28`，代码候选 `ac8db5f0ef1e3f42190841fcf3a321247ab82f16`。[复现、验证和限制](../../specification-baseline/evidence/20261228-ai-provider-json-fields/README.md)。原版 7 项反例失败。修复后 SQLite 149 项通过、10 条警告，PostgreSQL 17 项通过、1 条警告。
