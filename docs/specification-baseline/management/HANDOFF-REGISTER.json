@@ -4436,8 +4436,8 @@
         "issue": 355,
         "code_candidate_sha": "78fe30dbd1521ba39b8ee351f790916d2654cf15",
         "candidate_sha": "21e88302eee62ea902e085a21a0bf4fe62022fad",
-        "verification": "直父 #389 上新增离线选择回归 4 项失败。修复后同步与设置页 183 项通过，全量 Node 5 项、Vitest 1422 项通过，默认跳过 1 项。浏览器首跑将对照任务误标为科目或节点，导致两项回执类型不匹配超时。修正测试数据后，390 像素 Chromium 复验离线关页、重开、其他任务先同步、取消及确认后服务端只保存选定版本。SQLite 新增 2 项和 PostgreSQL 17.12 同步套件 5 项均通过。生产构建、全量 Prettier、Ruff 和 44 项协作测试通过。默认跳过的管理员浏览器用例首次与其他浏览器并发时两种宽度均输出通过，但子进程触发 85 秒超时。保留原时限，单独重跑 1 项通过。GitHub CI 已通过 6/7 项，尚未完成，独立审查待完成。",
-        "integration_ci": "in_progress",
+        "verification": "直父 #389 上新增离线选择回归 4 项失败。修复后同步与设置页 183 项通过，全量 Node 5 项、Vitest 1422 项通过，默认跳过 1 项。浏览器首跑将对照任务误标为科目或节点，导致两项回执类型不匹配超时。修正测试数据后，390 像素 Chromium 复验离线关页、重开、其他任务先同步、取消及确认后服务端只保存选定版本。SQLite 新增 2 项和 PostgreSQL 17.12 同步套件 5 项均通过。生产构建、全量 Prettier、Ruff 和 44 项协作测试通过。默认跳过的管理员浏览器用例首次与其他浏览器并发时两种宽度均输出通过，但子进程触发 85 秒超时。保留原时限，单独重跑 1 项通过。GitHub CI 7/7 及身份、迁移和任务状态工作流通过，独立审查待完成。",
+        "integration_ci": "success",
         "audit_status": "pending"
       },
       {
@@ -4449,6 +4449,18 @@
         "code_candidate_sha": "176a0b8b0480bf7adaf051300f6c2bd5637668c9",
         "candidate_sha": "e094e2caf34c78d21884bb2cdb9c1184462bbaba",
         "verification": "在 #390 上新增的 12 项组批、重放与迟到响应回归失败，另在修复过程中复现 2 项旧冲突裁决失败。修正后 6 文件 239 项通过。隔离 PostgreSQL 17.12 同步浏览器 5 项通过，科目和节点两组均验证误标任务在 IndexedDB 原样留存、未发送至服务端、正常任务与用户选定版本均已提交。生产构建、Prettier、Ruff 及协作测试 44 项通过。全量 Node 5 项、Vitest 1436 项通过，默认跳过管理员浏览器 1 项。该管理员用例随后单独启用，1280 和 390 像素流程通过。GitHub CI 已通过 6/7 项，尚未完成，独立审查待完成。",
+        "integration_ci": "in_progress",
+        "audit_status": "pending"
+      },
+      {
+        "task_id": "COMMERCE-234-LEGACY-DISCOUNT",
+        "target_branch": "test/legacy-discount-checkout-234",
+        "code_base_ref": "e094e2caf34c78d21884bb2cdb9c1184462bbaba",
+        "pr": 392,
+        "issue": 234,
+        "code_candidate_sha": "015a0066422633a7ffc6027e7411498553bdbf5b",
+        "candidate_sha": "c7372b0a2a6763ab9f6e6dd0132f9f71bc5f19fa",
+        "verification": "以 b45d4146 旧版接口建立合成 SQLite，a7c9e1f3b5d7 升级至 af72d391c8b4 后 Alembic 和外键检查通过。#391 仍能恢复旧活动和发出无效券，新增后端 5 项与前端 1 项先失败。修正后领取、审核、恢复返回 40908。升级库 Chromium 人工和沙箱各重复两次无效报价与直接下单，订单、支付、账本和券六表不变。同页换 20% 券从 19 元减至 15.20 元，取消返券，历史订单保留原价，管理员归属与取消撤销通过。SQLite 31 项、隔离 PostgreSQL 17.12 等价旧字段和浏览器 13 项、前端定向 35 项、Node 5 项、Vitest 1438 项通过。默认跳过的管理员浏览器另启 1280 和 390 像素通过。构建、Prettier、Ruff、脚本语法和协作测试 44 项通过。仅合成数据，未发起真实支付或决定补偿。等待同版 CI、独审和主线复验。GitHub CI 已通过 5/7 项，尚未完成，独立审查待完成。",
         "integration_ci": "in_progress",
         "audit_status": "pending"
       }
@@ -4477,19 +4489,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "#234 历史折扣券升级验收，核对未指定比例的旧活动发券、领取、人工审核、两渠道报价和取消返券",
+    "scope": "#197 游客计时混版标签与旧迁移标记回放，修复兼容键写入中断后的状态分歧，保留主动删除与账号隔离",
     "workspace": "/workspace/yanshi-retention",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "test/legacy-discount-checkout-234",
-    "code_base_ref": "e094e2caf34c78d21884bb2cdb9c1184462bbaba",
-    "issue": 234,
+    "target_branch": "fix/guest-timer-storage-197",
+    "code_base_ref": "c7372b0a2a6763ab9f6e6dd0132f9f71bc5f19fa",
+    "issue": 197,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "COMMERCE-234-LEGACY-DISCOUNT",
-    "next_action": "跟进 #343 同版 CI 和独立审查。复验 #197 升级前已打开的旧标签页和历史完成标记，保留主动删除和账号隔离的对照。",
-    "verification": "以 b45d4146 旧版接口建立合成 SQLite，a7c9e1f3b5d7 升级至 af72d391c8b4 后 Alembic 和外键检查通过。#391 仍能恢复旧活动和发出无效券，新增后端 5 项与前端 1 项先失败。修正后领取、审核、恢复返回 40908。升级库 Chromium 人工和沙箱各重复两次无效报价与直接下单，订单、支付、账本和券六表不变。同页换 20% 券从 19 元减至 15.20 元，取消返券，历史订单保留原价，管理员归属与取消撤销通过。SQLite 31 项、隔离 PostgreSQL 17.12 等价旧字段和浏览器 13 项、前端定向 35 项、Node 5 项、Vitest 1438 项通过。默认跳过的管理员浏览器另启 1280 和 390 像素通过。构建、Prettier、Ruff、脚本语法和协作测试 44 项通过。仅合成数据，未发起真实支付或决定补偿。等待同版 CI、独审和主线复验。",
+    "task_id": "GUEST-197-MIXED-TIMER",
+    "next_action": "跟进 #343 同版 CI 与独立审查，优先复核 #354 会话切换中断后同步与重试的双账号隔离，保留 #197 历史误标及主动删除的边界。",
+    "verification": "在 #392 复现旧兼容键失败后计时启动误报和结算中断，新增测试 2 项先失败，真实 Chromium 配额也复现。修复后 19 项定向通过。Chromium 156 本机隔离 15 项通过，含同版与 bf11453b 升级前旧页恢复、暂停、保存、结束及真实配额耗尽。第一轮只入库一次，第二轮可恢复。900 秒记录遇原生 IndexedDB 中止后可重试，双账号本机库和待同步队列保持隔离。旧版已误标和主动删除均无收据，不自动恢复，保留源数据。构建、Prettier、Ruff 328 文件、脚本语法和协作测试 44 项通过。Node 5 项、Vitest 1442 项通过，默认跳过的管理员浏览器另启 1280 和 390 像素通过。等待同版 CI、独审和主线复验。",
     "integration_checks": [
       {
         "pr": 373,
@@ -6190,10 +6202,26 @@
             "url": "https://github.com/2667598938/yanshi/actions/runs/52590501940"
           },
           {
+            "id": 52590501979,
+            "name": "Codex task status",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162730458468,
+                "name": "snapshot",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ],
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52590501979"
+          },
+          {
             "id": 52590502045,
             "name": "CI",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162730459152,
@@ -6205,8 +6233,8 @@
               {
                 "id": 162730459426,
                 "name": "后端测试",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               },
               {
@@ -6246,22 +6274,6 @@
               }
             ],
             "url": "https://github.com/2667598938/yanshi/actions/runs/52590502045"
-          },
-          {
-            "id": 52590501979,
-            "name": "Codex task status",
-            "status": "completed",
-            "conclusion": "success",
-            "jobs": [
-              {
-                "id": 162730458468,
-                "name": "snapshot",
-                "status": "completed",
-                "conclusion": "success",
-                "skipped": []
-              }
-            ],
-            "url": "https://github.com/2667598938/yanshi/actions/runs/52590501979"
           }
         ],
         "branch": "integration/local-copy-review-355",
@@ -6277,7 +6289,7 @@
           "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
           "docs/specification-baseline/management/HANDOFF-REGISTER.json"
         ],
-        "timestamp": "2026-12-29 19:17:57 UTC"
+        "timestamp": "2026-12-29 19:27:14 UTC"
       },
       {
         "pr": 391,
@@ -6410,9 +6422,147 @@
           "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
           "docs/specification-baseline/management/HANDOFF-REGISTER.json"
         ],
-        "timestamp": "2026-12-29 19:17:58 UTC"
+        "timestamp": "2026-12-29 19:27:15 UTC"
+      },
+      {
+        "pr": 392,
+        "head": "c7372b0a2a6763ab9f6e6dd0132f9f71bc5f19fa",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "404266d7306e41d98cdea590f9ddac1e04620c79",
+        "matching_tree": true,
+        "tree": "e637898194139baca191309363a09057cd4df44e",
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52594866150,
+            "name": "Codex task status",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162745493821,
+                "name": "snapshot",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ],
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52594866150"
+          },
+          {
+            "id": 52594866227,
+            "name": "CI",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162745494275,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162745494503,
+                "name": "四人任务队列与审查规则",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162745494590,
+                "name": "Linux容器部署验收",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162745494607,
+                "name": "后端测试",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162745494692,
+                "name": "后端依赖安全审计",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162745494750,
+                "name": "前端构建",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162745494763,
+                "name": "前后端格式与静态检查",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ],
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52594866227"
+          },
+          {
+            "id": 52594866176,
+            "name": "PostgreSQL migrations",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162745493465,
+                "name": "legacy-room-migration",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ],
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52594866176"
+          },
+          {
+            "id": 52594866125,
+            "name": "R1 identity acceptance",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162745493844,
+                "name": "isolated-postgres",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ]
+              }
+            ],
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52594866125"
+          }
+        ],
+        "branch": "test/legacy-discount-checkout-234",
+        "draft": true,
+        "source_parent": "e094e2caf34c78d21884bb2cdb9c1184462bbaba",
+        "files": [
+          "server/app/services/coupon.py",
+          "server/app/services/marketing.py",
+          "server/app/tests/test_order_coupons.py",
+          "server/scripts/check_postgres_room_migration.sh",
+          "server/app/tests/legacy_discount_browser_check.py",
+          "web/src/views/AdminMarketingView.vue",
+          "web/tests/admin-publication.test.js",
+          "docs/coupon-settlement-operation.md",
+          "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+          "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+        ],
+        "timestamp": "2026-12-29 19:27:16 UTC"
       }
     ],
-    "code_candidate_sha": "015a0066422633a7ffc6027e7411498553bdbf5b"
+    "code_candidate_sha": "d73b81f0aa97a5fceb8928d14f61a43089c2ec6b"
   }
 }
