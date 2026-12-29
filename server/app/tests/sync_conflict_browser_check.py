@@ -123,6 +123,19 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
     command = {"id": key, "expectedRevision": 0, "record": original}
     old_id = op_id()
     later = task("next-task", "核对期间正常同步")
+    # A mislabeled queue entry has no matching row in its declared table.
+    # Its body alone would be accepted by the server as an ordinary task.
+    mislabeled = None
+    if table != "tasks":
+        mislabeled = {
+            "id": 104,
+            "recordId": "wrong-label",
+            "type": original["type"],
+            "record": task("wrong-label", "待核对的另一份任务"),
+            "opId": "",
+            "expectedRevision": 0,
+            "createdAt": 104,
+        }
     rejected = send(client, me, old_id, [command, {**command, "record": other}])
     assert rejected.status_code == 400 and rejected.json()["code"] == 40004
 
@@ -135,7 +148,7 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
         first.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     ctx.set_offline(True)
     first.evaluate(
-        """async ({name, table, record, other, later, operationId}) => {
+        """async ({name, table, record, other, later, operationId, mislabeled}) => {
             const db = await new Promise((resolve, reject) => {
               const request = indexedDB.open(name)
               request.onsuccess = () => resolve(request.result)
@@ -162,6 +175,7 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
                     opId: '', expectedRevision: 0, createdAt: 103
                   })
                 }
+                if (mislabeled) tx.objectStore('outbox').add(mislabeled)
                 for (const item of items) tx.objectStore('outbox').add(item)
                 tx.objectStore('syncMeta').put({
                   key: 'pendingLearningCommand', value: {operationId, items}
@@ -178,6 +192,7 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
             "other": other,
             "later": later if divergent else None,
             "operationId": old_id,
+            "mislabeled": mislabeled,
         },
     )
     first.close()
@@ -233,3 +248,20 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
     rows = [r for r in snapshot["records"] if r["id"] == key]
     assert len(rows) == 1 and rows[0]["revision"] == 1
     assert rows[0]["record"] == other
+    if mislabeled:
+        assert not any(r["id"] == mislabeled["recordId"] for r in snapshot["records"])
+        retained = reopened.evaluate(
+            """({name, id}) => new Promise((resolve, reject) => {
+                const request = indexedDB.open(name)
+                request.onerror = () => reject(request.error)
+                request.onsuccess = () => {
+                    const db = request.result
+                    const read = db.transaction('outbox').objectStore('outbox').get(id)
+                    read.onsuccess = () => resolve(read.result)
+                    read.onerror = () => reject(read.error)
+                    db.close()
+                }
+            })""",
+            {"name": f"yanshi_db_u{uid}", "id": mislabeled["id"]},
+        )
+        assert retained == mislabeled

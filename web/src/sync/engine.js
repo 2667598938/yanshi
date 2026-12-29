@@ -352,6 +352,7 @@ export async function resolveConflict(id, choice) {
       // item is a third version that this dialog did not offer to the user.
       if (await outbox.where('recordId').equals(id).count()) return 'copies'
       const table = TABLE_BY_TYPE[c.type]
+      if (await occupiedByOtherType(scope.db, id, table)) return 'copies'
       if (table && !matchesHeldCopy(c, c.type, await scope.db[table].get(id))) return 'copies'
       await syncMeta.delete(key)
       if (choice === 'local') {
@@ -443,6 +444,47 @@ async function finishBatch(scope, batch, apply) {
   })
 }
 
+// Old queues may contain records with no surviving row to compare against.
+// The wire format omits the queue's type, so a mismatch can otherwise commit
+// successfully and leave an entire command with an unrecognizable receipt.
+function consistentChange({ recordId, type, record, expectedRevision }) {
+  if (
+    typeof recordId !== 'string' ||
+    !recordId ||
+    [...recordId].length > 500 ||
+    typeof type !== 'string' ||
+    !Object.hasOwn(TABLE_BY_TYPE, type) ||
+    !Number.isSafeInteger(expectedRevision) ||
+    expectedRevision < 0
+  )
+    return false
+  for (const [setting, key] of SETTING_KEYS)
+    if ((type === setting) !== (recordId === key)) return false
+  return (
+    record === null ||
+    (record?.id === recordId &&
+      record.type === type &&
+      (!SETTING_KEYS.has(type) || record.key === recordId))
+  )
+}
+
+async function occupiedByOtherType(db, id, table) {
+  for (const other of RECORD_TABLES)
+    if (other !== table && (await db[other].where('id').equals(id).count())) return true
+  return false
+}
+
+async function queuedTarget(db, item) {
+  if (!consistentChange(item)) return
+  const table = TABLE_BY_TYPE[item.type]
+  const live = table && (await db[table].get(item.recordId))
+  if (live && !matchesLocalCopy(item, item.type, live)) return
+  // In particular, a tombstone has no type on the server. Never let it
+  // remove an unrelated local record that now owns the same ID.
+  if (!live && (await occupiedByOtherType(db, item.recordId, table))) return
+  return { live }
+}
+
 // The server limit applies to ready changes, not the first 200 outbox rows.
 // This scan and the saved command share a write transaction, so offsets are stable.
 async function readyChanges(db, blocked) {
@@ -465,16 +507,15 @@ async function readyChanges(db, blocked) {
         blocked.add(item.recordId)
         continue
       }
-      const table = TABLE_BY_TYPE[item.type]
-      const row = table && (await db[table].get(item.recordId))
-      if (row && !matchesLocalCopy(item, item.type, row)) {
+      const target = await queuedTarget(db, item)
+      if (!target) {
         blocked.add(item.recordId)
         continue
       }
       if (item.type === 'mistake' && item.record) {
         if (
           ['images', 'answerImages'].some((field) =>
-            row?.[field]?.some((image) => typeof image !== 'string'),
+            target.live?.[field]?.some((image) => typeof image !== 'string'),
           )
         )
           continue
@@ -501,9 +542,8 @@ function legacySeed(item) {
     item.version === undefined &&
     item.opId === '' &&
     item.expectedRevision === 0 &&
-    item.record?.id === item.recordId &&
-    item.record?.type === item.type &&
-    Object.hasOwn(TABLE_BY_TYPE, item.type)
+    item.record !== null &&
+    consistentChange(item)
   )
 }
 
@@ -597,21 +637,18 @@ async function reviewCopies(db, group) {
   const { type } = rows[0]
   if (
     !['task', 'subject', 'timeNode'].includes(type) ||
-    typeof id !== 'string' ||
-    !id ||
-    id.length > 500 ||
-    id === SETTING_KEYS.get('profile') ||
-    id === SETTING_KEYS.get('preferences') ||
     !rows.every(
       (row) =>
-        row.type === type && row.expectedRevision === 0 && reviewableRecord(type, id, row.record),
+        row.type === type &&
+        row.expectedRevision === 0 &&
+        consistentChange(row) &&
+        reviewableRecord(type, id, row.record),
     )
   )
     return
   if (await db.syncMeta.get('conflict:' + id)) return
   const table = TABLE_BY_TYPE[type]
-  for (const other of RECORD_TABLES)
-    if (other !== table && (await db[other].where('id').equals(id).count())) return
+  if (await occupiedByOtherType(db, id, table)) return
   const local = await db[table].get(id)
   if (local?._rev) return
   const current = rows.find((row) => matchesLocalCopy(row, type, local ?? null))
@@ -890,13 +927,11 @@ async function pushOutbox(blocked, retries = 3) {
     const rows = await db.outbox.where('recordId').equals(id).limit(2).toArray()
     const current = rows[0]
     const sent = sentById.get(id)
-    const table = TABLE_BY_TYPE[current?.type]
-    const live = table && (await db[table].get(id))
     // A matching recordId alone cannot identify a queued version. Old rows
     // without version tokens also need their original body and revision.
     if (
       rows.length > 1 ||
-      (live && !matchesLocalCopy(current, current.type, live)) ||
+      (current && !(await queuedTarget(db, current))) ||
       (await db.syncMeta.get('conflict:' + id)) ||
       (current &&
         (current.id !== sent.id ||

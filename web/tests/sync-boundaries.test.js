@@ -976,6 +976,127 @@ it.each(['edited', 'deleted'])(
   },
 )
 
+it.each([
+  ['type', { type: 'subject' }],
+  ['id', { record: { id: 'other', type: 'task', title: '另一条' } }],
+  ['missing', { record: undefined }],
+  ['unknown', { type: 'future', record: { id: 'bad', type: 'future' } }],
+  ['revision', { expectedRevision: -1 }],
+  [
+    'setting-key',
+    {
+      type: 'profile',
+      recordId: 'profile',
+      record: { type: 'profile', id: 'profile', key: 'ai:draft', value: {} },
+    },
+  ],
+  ['reserved', { type: 'subject', recordId: 'learning-settings', record: null }],
+])('未发送的 %s 异常项保留原件，不拖住其他上传和拉取', async (_, patch) => {
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await db.outbox.add({
+    recordId: 'bad',
+    type: 'task',
+    expectedRevision: 0,
+    createdAt: 1,
+    record: { type: 'task', id: 'bad', title: '保留原件' },
+    ...patch,
+  })
+  const original = await db.outbox.toArray()
+  await writeRecord('tasks', { id: 'good', title: '正常任务' })
+  syncApi.records.mockResolvedValue({ records: [pulledTask('cloud', 2)], cursor: 2 })
+  expect(await syncNow()).toBe(false)
+  expect(syncApi.commands.mock.calls[0][1].map((row) => row.id)).toEqual(['good'])
+  expect(await db.tasks.get('good')).toMatchObject({ _rev: 1 })
+  expect(await db.tasks.get('cloud')).toMatchObject({ _rev: 2 })
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+  db.close()
+  await db.open()
+  expect(await syncNow()).toBe(false)
+  expect(syncApi.commands).toHaveBeenCalledTimes(1)
+  expect(await db.outbox.toArray()).toEqual(original)
+})
+
+it.each(['before', 'during'])('删除命令 %s 遇到其他表的同编号内容时保留原文', async (when) => {
+  const id = 'same-key'
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await db.tasks.put({ id, title: '旧任务', _rev: 4 })
+  await enqueueDelete('tasks', id)
+  const original = await db.outbox.toArray()
+  const subject = { id, name: '不能被任务删除的科目' }
+  if (when === 'before') await db.subjects.add(subject)
+  else
+    syncApi.commands.mockImplementationOnce(async (_, changes) => {
+      await db.subjects.add(subject)
+      return ack(changes)
+    })
+  expect(await syncNow()).toBe(false)
+  expect(syncApi.commands).toHaveBeenCalledTimes(when === 'before' ? 0 : 1)
+  expect(await db.subjects.get(id)).toEqual(subject)
+  expect(await db.outbox.toArray()).toEqual(original)
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+})
+
+it.each(['local', 'cloud'])('冲突挂起后另一表出现同编号记录时拒绝旧裁决 %s', async (choice) => {
+  const id = 'held-key'
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await db.tasks.put({ id, title: '旧任务', _rev: 1 })
+  await enqueueDelete('tasks', id)
+  syncApi.commands.mockRejectedValueOnce({
+    code: 40902,
+    data: { conflicts: [{ id, revision: 2, record: null }] },
+  })
+  await syncNow()
+  const held = await db.syncMeta.get('conflict:' + id)
+  expect(held.value.type).toBe('task')
+  const subject = { id, name: '另一窗口的科目' }
+  await db.subjects.put(subject)
+  expect(await resolveConflict(id, choice)).toBe('copies')
+  expect(await db.syncMeta.get('conflict:' + id)).toEqual(held)
+  expect(await db.subjects.get(id)).toEqual(subject)
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it.each(['ack', 'conflict'])(
+  '回执 %s 到达前队列正文被替换为其他类型时不丢弃原件',
+  async (result) => {
+    const id = 'late'
+    await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+    await writeRecord('tasks', { id, title: '原本发出的任务' })
+    const [original] = await db.outbox.toArray()
+    const changed = { ...original, record: { id, type: 'subject', name: '待核对的科目' } }
+    syncApi.commands.mockImplementationOnce(async (_, changes) => {
+      await db.tasks.delete(id)
+      await db.outbox.put(changed)
+      if (result === 'conflict') throw { code: 40902, data: { conflicts: [pulledTask(id, 2)] } }
+      return ack(changes)
+    })
+    expect(await syncNow()).toBe(false)
+    expect(await db.tasks.get(id)).toBeUndefined()
+    expect(await db.outbox.toArray()).toEqual([changed])
+    expect(await db.syncMeta.get('conflict:' + id)).toBeUndefined()
+    expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+  },
+)
+
+it('异常项不改变其他已发命令的重放编号和原文', async () => {
+  const { items } = await seedLegacyCopies('single')
+  await db.outbox.add({
+    recordId: 'bad',
+    type: 'timeNode',
+    record: { id: 'bad', type: 'task', title: '保留' },
+    createdAt: 3,
+    expectedRevision: 0,
+  })
+  await syncNow()
+  expect(syncApi.commands.mock.calls[0]).toEqual([
+    'old-command',
+    [{ id: items[0].recordId, record: items[0].record, expectedRevision: 0 }],
+  ])
+  expect(await syncNow()).toBe(false)
+  expect(syncApi.commands).toHaveBeenCalledTimes(1)
+  expect(await db.outbox.toArray()).toMatchObject([{ recordId: 'bad' }])
+})
+
 it('内容不一致的无版本记录不自动丢弃', async () => {
   const { items } = await seedLegacyCopies('unsent')
   await db.outbox.update(items[1].id, { record: { ...items[1].record, title: '另一份未确认内容' } })
