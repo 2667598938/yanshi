@@ -71,6 +71,11 @@ def test_invalid_bullet_text_rejects_atomically(client, text):
         ],
     )
     assert result.status_code == 400, result.text
+    assert result.json()["data"] == {
+        "record_id": "learning-settings",
+        "record_type": "preferences",
+        "fields": ["bulletText"],
+    }
     with client.app.state.session_factory() as db:
         assert db.scalar(select(LearningRecord).where(LearningRecord.id == "invalid-task")) is None
 

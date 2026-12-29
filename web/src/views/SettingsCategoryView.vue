@@ -52,6 +52,7 @@ import {
   syncNow,
   inspectLocalCopies,
   inspectRejectedProfile,
+  inspectRejectedPreferences,
   enqueueDelete,
   pauseSyncForAccountSwitch,
   resumeSyncAfterAccountSwitch,
@@ -63,6 +64,7 @@ import { authApi, publicApi, attachmentApi, messageApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
 import BlobImage from '../components/BlobImage.vue'
 import ProfileCard from '../components/ProfileCard.vue'
+import PendingPreferencesRepair from '../components/PendingPreferencesRepair.vue'
 import PendingProfileRepair from '../components/PendingProfileRepair.vue'
 import LocalTaskCopies from '../components/LocalTaskCopies.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
@@ -266,10 +268,12 @@ async function manualSync() {
       (await db.outbox.count()) +
       (await db.syncMeta.filter((row) => row.key.startsWith('conflict:')).count())
     const rejected = ok === false && pending && (await inspectRejectedProfile(db))
+    const preferences = ok === false && pending && (await inspectRejectedPreferences(db))
     const copies = ok === false && pending ? await inspectLocalCopies(db) : []
     scope.assertCurrent()
     lastSyncAt.value = meta?.value || 0
     if (rejected) return toast('个人资料待修正，请在本页核对')
+    if (preferences) return toast('学习偏好待修正，请在本页核对')
     if (copies.length) return toast('同步未完成，仍有多个本机版本需要核对')
     if (ok === false) return toast('同步失败，请稍后再试')
     if (ok !== true) return toast('本轮同步尚未完成，请稍后查看')
@@ -897,6 +901,11 @@ function closeAndManageSchools() {
         <PendingProfileRepair
           v-if="auth.user && !auth.activatingAccount && !auth.isSuperAdmin"
           :key="'repair-' + auth.sessionGeneration"
+          :capture-scope="captureDataScope"
+        />
+        <PendingPreferencesRepair
+          v-if="auth.user && !auth.activatingAccount && !auth.isSuperAdmin"
+          :key="'preferences-' + auth.sessionGeneration"
           :capture-scope="captureDataScope"
         />
         <LocalTaskCopies

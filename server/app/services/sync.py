@@ -212,17 +212,15 @@ def _validate_record(record_id: str, record, *, current_goal: int | None = None)
                     if key not in parsed.model_fields_set:
                         record["value"].pop(key)
         except ValidationError as exc:
-            data = None
-            if record["type"] == "profile":
-                # Only publish known field names. Never echo unexpected keys or values.
-                fields = [
-                    loc[0]
-                    for error in exc.errors(include_input=False, include_context=False)
-                    if (loc := error["loc"])
-                    and loc[0] in ProfileUpdate.model_fields
-                    and loc[0] not in {"privacy_mode", "is_private_mode"}
-                ]
-                data = {"record_id": record_id, "record_type": "profile", "fields": fields}
+            # Only publish known field names. Never echo unexpected keys or values.
+            fields = [
+                loc[0]
+                for error in exc.errors(include_input=False, include_context=False)
+                if (loc := error["loc"])
+                and loc[0] in schema.model_fields
+                and loc[0] not in {"privacy_mode", "is_private_mode"}
+            ]
+            data = {"record_id": record_id, "record_type": record["type"], "fields": fields}
             raise ApiError(400, 40004, "个人设置内容无效", data=data) from None
     return record["type"]
 

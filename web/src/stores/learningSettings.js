@@ -25,7 +25,7 @@ export function validateLearningSettings(value) {
   if (value.bulletText !== undefined && typeof value.bulletText !== 'string')
     throw new Error('寄语内容必须是文字')
   const bulletText = String(value.bulletText || '').trim()
-  if (bulletText.length > 80) throw new Error('寄语最多 80 个字')
+  if ([...bulletText].length > 80) throw new Error('寄语最多 80 个字')
   const majorTrack = value.majorTrack === undefined ? DEFAULT_MAJOR_TRACK : value.majorTrack
   if (typeof majorTrack !== 'string' || !Object.hasOwn(MAJOR_TRACKS, majorTrack))
     throw new Error('请选择有效的专业方向')
@@ -46,6 +46,48 @@ export function validateLearningSettings(value) {
   }
   return clean
 }
+// Older backups omit majorTrack and planningBudgetMin. Preserve omission on
+// the wire so the server can keep the account's existing values.
+export function restorePreferences(input) {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    Array.isArray(input) ||
+    Object.keys(input).some((key) => !Object.hasOwn(DEFAULT_LEARNING_SETTINGS, key))
+  )
+    throw new Error('备份中的学习偏好字段无效')
+  for (const key of ['focusMin', 'shortBreakMin', 'longBreakMin', 'longBreakEvery']) {
+    const raw = input[key]
+    if (typeof raw !== 'number' && !(typeof raw === 'string' && /^\d+$/.test(raw)))
+      throw new Error('备份中的计时设置必须为整数')
+  }
+  if (input.planningBudgetMin === null) throw new Error('学习时间预算必须为整数')
+  const clean = validateLearningSettings(input)
+  for (const key of ['majorTrack', 'planningBudgetMin'])
+    if (!Object.hasOwn(input, key)) delete clean[key]
+  return clean
+}
+
+// This projection is only used for display or after an explicit confirmation.
+// Never rewrite a rejected outbox record while loading an account.
+export function preferenceRepairPlan(input) {
+  const value = {}
+  const changes = []
+  for (const [key, raw] of Object.entries(input ?? {})) {
+    if (!Object.hasOwn(DEFAULT_LEARNING_SETTINGS, key)) {
+      changes.push({ key, removed: true })
+      continue
+    }
+    try {
+      value[key] = validateLearningSettings({ ...DEFAULT_LEARNING_SETTINGS, [key]: raw })[key]
+    } catch {
+      value[key] = DEFAULT_LEARNING_SETTINGS[key]
+    }
+    if (raw !== value[key]) changes.push({ key, raw, next: value[key] })
+  }
+  return { value, changes }
+}
+
 export const useLearningSettingsStore = defineStore('learningSettings', {
   state: () => ({ value: { ...DEFAULT_LEARNING_SETTINGS }, loaded: false }),
   actions: {
@@ -54,9 +96,7 @@ export const useLearningSettingsStore = defineStore('learningSettings', {
       if (this.loaded && !force) return
       const row = await scope.db.kv.get('learning-settings')
       if (!scope.isCurrent()) return
-      this.value = row
-        ? validateLearningSettings({ ...DEFAULT_LEARNING_SETTINGS, ...row.value })
-        : { ...DEFAULT_LEARNING_SETTINGS }
+      this.value = { ...DEFAULT_LEARNING_SETTINGS, ...preferenceRepairPlan(row?.value).value }
       this.loaded = true
     },
     async save(value) {
@@ -64,7 +104,10 @@ export const useLearningSettingsStore = defineStore('learningSettings', {
       const { kv, outbox, syncMeta } = scope.db
       const saved = await scope.db.transaction('rw', kv, outbox, syncMeta, async () => {
         const old = await kv.get('learning-settings')
+        const pending = await outbox.where('recordId').equals('learning-settings').toArray()
         scope.assertCurrent()
+        if (pending.some((item) => item.preferencesIssue))
+          throw new Error('请先在数据页核对待修正的学习偏好')
         const clean = validateLearningSettings({
           ...DEFAULT_LEARNING_SETTINGS,
           ...old?.value,

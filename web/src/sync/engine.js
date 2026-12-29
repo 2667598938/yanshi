@@ -170,6 +170,11 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
   }
   if (existing) {
     const changes = { record: clean, expectedRevision, version: uid('change-') }
+    if (
+      existing.preferencesIssue &&
+      JSON.stringify(clean?.value) !== JSON.stringify(existing.record.value)
+    )
+      changes.preferencesIssue = undefined
     if (existing.profileIssue) {
       // An unrelated edit or timestamp change is not a correction.
       const remaining = existing.profileIssue.filter(
@@ -414,7 +419,10 @@ async function readyChanges(db, blocked) {
         held.has(`conflict:${item.recordId}`)
       )
         continue
-      if (item.type === 'profile' && item.profileIssue) {
+      if (
+        (item.type === 'profile' && item.profileIssue) ||
+        (item.type === 'preferences' && item.preferencesIssue)
+      ) {
         blocked.add(item.recordId)
         continue
       }
@@ -561,28 +569,52 @@ export async function resolveLocalTaskCopy(scope, snapshot, rowId) {
 
 // A repair form addresses a particular rejected copy, never whichever account
 // or revision happens to be open when the user presses Save.
-async function currentRejectedProfile(db) {
-  const rows = await db.outbox.where('recordId').equals('profile').limit(2).toArray()
-  if (rows.length !== 1 || !rows[0].profileIssue || rows[0].type !== 'profile') return
+async function currentRejectedSetting(db, type) {
+  const id = SETTING_KEYS.get(type)
+  const rows = await db.outbox.where('recordId').equals(id).limit(2).toArray()
+  if (rows.length !== 1 || rows[0].type !== type || !rows[0][type + 'Issue']) return
   if (
-    (await db.syncMeta.get('conflict:profile')) ||
-    (await db.syncMeta.get(pendingKey))?.value?.items.some((item) => item.recordId === 'profile')
+    (await db.syncMeta.get('conflict:' + id)) ||
+    (await db.syncMeta.get(pendingKey))?.value?.items.some((item) => item.recordId === id)
   )
     return
-  if (matchesLocalCopy(rows[0], 'profile', await db.kv.get('profile'))) return rows[0]
+  if (matchesLocalCopy(rows[0], type, await db.kv.get(id))) return rows[0]
 }
 
-export function inspectRejectedProfile(db) {
-  return db.transaction('r', db.kv, db.syncMeta, db.outbox, () => currentRejectedProfile(db))
+function inspectRejectedSetting(db, type) {
+  return db.transaction('r', db.kv, db.syncMeta, db.outbox, () => currentRejectedSetting(db, type))
 }
 
-export async function repairRejectedProfile(scope, snapshot, patch) {
+export const inspectRejectedProfile = (db) => inspectRejectedSetting(db, 'profile')
+export const inspectRejectedPreferences = (db) => inspectRejectedSetting(db, 'preferences')
+
+async function repairRejectedSetting(scope, snapshot, type, replace) {
   const { db } = scope
   scope.assertCurrent()
   await db.transaction('rw', db.kv, db.syncMeta, db.outbox, async () => {
-    const row = await currentRejectedProfile(db)
+    const row = await currentRejectedSetting(db, type)
     if (!row || JSON.stringify(row) !== JSON.stringify(snapshot))
       throw new Error('本机资料已变化，请重新核对')
+    const live = await db.kv.get(row.recordId)
+    const value = replace(row)
+    scope.assertCurrent()
+    await writeRecord('kv', { ...live, value, updatedAt: Date.now() })
+    scope.assertCurrent()
+  })
+  if (scope.isCurrent()) scheduleSync(0)
+}
+
+export async function repairRejectedPreferences(scope, snapshot) {
+  const { preferenceRepairPlan } = await import('../stores/learningSettings')
+  return repairRejectedSetting(scope, snapshot, 'preferences', (row) => {
+    const { value, changes } = preferenceRepairPlan(row.record.value)
+    if (!changes.length) throw new Error('无法自动修正，请在学习设置中核对')
+    return value
+  })
+}
+
+export function repairRejectedProfile(scope, snapshot, patch) {
+  return repairRejectedSetting(scope, snapshot, 'profile', (row) => {
     if (
       Object.keys(patch).length !== row.profileIssue.length ||
       row.profileIssue.some((key) => !Object.hasOwn(patch, key) || patch[key] == null)
@@ -591,18 +623,31 @@ export async function repairRejectedProfile(scope, snapshot, patch) {
     const { value, errors } = checkProfile(patch)
     if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
     if (value.daily_goal_min === 0) throw new Error('每日专注目标应为1–1440分钟')
-    const live = await db.kv.get('profile')
-    scope.assertCurrent()
-    await writeRecord('kv', { ...live, value: { ...live.value, ...value }, updatedAt: Date.now() })
-    scope.assertCurrent()
+    return { ...row.record.value, ...value }
   })
-  if (scope.isCurrent()) scheduleSync(0)
+}
+
+function rejectedSetting(error, sentById) {
+  if (error.status !== 400 || error.code !== 40004) return
+  const fields = rejectedProfileFields(error, sentById.get('profile'))
+  if (fields) return { id: 'profile', marker: { profileIssue: fields } }
+  const id = SETTING_KEYS.get('preferences')
+  const sent = sentById.get(id)
+  if (
+    error.data?.record_id !== id ||
+    error.data.record_type !== 'preferences' ||
+    !Array.isArray(error.data.fields) ||
+    sent?.type !== 'preferences' ||
+    sent.record?.type !== 'preferences' ||
+    sent.record.id !== id ||
+    sent.record.key !== id
+  )
+    return
+  return { id, marker: { preferencesIssue: true } }
 }
 
 function rejectedProfileFields(error, sent) {
   if (
-    error.status !== 400 ||
-    error.code !== 40004 ||
     sent?.type !== 'profile' ||
     sent.record?.type !== 'profile' ||
     sent.record.key !== 'profile' ||
@@ -633,7 +678,7 @@ function rejectedProfileFields(error, sent) {
   return [...new Set(fields)]
 }
 
-async function pushOutbox(blocked, retryOthers = true) {
+async function pushOutbox(blocked, retries = SETTING_KEYS.size) {
   const scope = localAccountScope()
   const { db } = scope
   let batch
@@ -703,27 +748,28 @@ async function pushOutbox(blocked, retryOthers = true) {
     data = await syncApi.commands(batch.operationId, changes)
   } catch (error) {
     scope.assertCurrent()
-    const profile = sentById.get('profile')
-    const fields = rejectedProfileFields(error, profile)
-    if (fields) {
+    const rejected = rejectedSetting(error, sentById)
+    if (rejected) {
+      const { id, marker } = rejected
+      const sent = sentById.get(id)
       const applied = await finishBatch(scope, batch, async () => {
-        const current = await receiptTarget('profile')
+        const current = await receiptTarget(id)
         if (!current) return
         if (
-          current.version !== profile.version ||
-          current.expectedRevision !== profile.expectedRevision ||
-          JSON.stringify(current.record) !== JSON.stringify(profile.record)
+          current.version !== sent.version ||
+          current.expectedRevision !== sent.expectedRevision ||
+          JSON.stringify(current.record) !== JSON.stringify(sent.record)
         ) {
           queued = true
           return
         }
-        await db.outbox.update(current.id, { profileIssue: fields })
+        await db.outbox.update(current.id, marker)
       })
-      // The server rejected the entire command before committing. Only now
-      // may the other records receive a fresh operation ID.
-      if (applied && retryOthers) {
-        blocked.add('profile')
-        await pushOutbox(blocked, false)
+      // Each rejected setting can be isolated once in this round. A timeout
+      // never reaches this path and still replays the exact saved operation.
+      if (applied) {
+        blocked.add(id)
+        if (retries > 0) await pushOutbox(blocked, retries - 1)
       }
       return true
     }

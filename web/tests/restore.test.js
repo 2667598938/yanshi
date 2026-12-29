@@ -202,3 +202,53 @@ it('备份接受闰日与多字节字符，规范化通知且不改原文件', a
   })
   expect(profile.notify_enabled).toBe('OFF')
 })
+
+const timers = { focusMin: '45', shortBreakMin: 5, longBreakMin: 15, longBreakEvery: 4 }
+it('学习偏好按预览后的内容入库和待发，旧版未设置的方向和预算仍省略', async () => {
+  const settings = { ...timers, bulletText: ' '.repeat(81) + '个人寄语 ' }
+  const source = { ...backup(), learningSettings: settings }
+  expect(inspectBackup(source).tasks).toBe(0)
+  await restoreBackup(source)
+  const expected = { ...timers, focusMin: 45, bulletEnabled: true, bulletText: '个人寄语' }
+  expect((await db.kv.get('learning-settings')).value).toEqual(expected)
+  expect((await db.outbox.toArray())[0].record.value).toEqual(expected)
+  expect(settings.bulletText).toHaveLength(86)
+  expect(settings.focusMin).toBe('45')
+})
+
+it.each([
+  false,
+  [],
+  { ...timers, unknown: true },
+  { ...timers, planningBudgetMin: null },
+  { ...timers, longBreakEvery: true },
+  { ...timers, shortBreakMin: [1] },
+  { ...timers, focusMin: '0x19' },
+  { ...timers, bulletText: '字'.repeat(81) },
+])('无效偏好 %# 不进入本机与出站批次', async (learningSettings) => {
+  const source = { ...backup(), learningSettings, tasks: [{ id: 'safe', title: '学习' }] }
+  expect(() => inspectBackup(source)).toThrow()
+  await expect(restoreBackup(source)).rejects.toThrow()
+  expect(await db.tasks.get('safe')).toBeUndefined()
+  expect(await db.kv.get('learning-settings')).toBeUndefined()
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('预览之后偏好被改变时，在写入事务内重新校验并回滚同批任务', async () => {
+  const source = {
+    ...backup(),
+    learningSettings: { ...timers },
+    tasks: [{ id: 'task', title: '任务' }],
+  }
+  const mutate = () => {
+    source.learningSettings.bulletText = '字'.repeat(81)
+  }
+  db.tasks.hook('creating', mutate)
+  try {
+    await expect(restoreBackup(source)).rejects.toThrow('寄语最多')
+  } finally {
+    db.tasks.hook('creating').unsubscribe(mutate)
+  }
+  expect(await db.tasks.count()).toBe(0)
+  expect(await db.outbox.count()).toBe(0)
+})

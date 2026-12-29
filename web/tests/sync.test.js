@@ -6,6 +6,8 @@ import {
   enqueueRecord,
   writeRecord,
   inspectRejectedProfile,
+  inspectRejectedPreferences,
+  repairRejectedPreferences,
   repairRejectedProfile,
   initSyncForUser,
   syncNow,
@@ -684,4 +686,69 @@ it('服务端拒绝过期休息日和其他字段时保留全部原值，可一�
     target_school: 'own-school',
   })
   expect(await db.outbox.count()).toBe(0)
+})
+
+const preferencesError = {
+  ...rejection,
+  data: { record_id: 'learning-settings', record_type: 'preferences', fields: ['bulletText'] },
+}
+const oldPreferences = {
+  key: 'learning-settings',
+  id: 'learning-settings',
+  syncType: 'preferences',
+  _rev: 3,
+  value: { focusMin: 45, bulletText: ' '.repeat(81) + '保留寄语', majorTrack: 'cs408' },
+}
+
+it.each([true, false])(
+  '同批个人资料与偏好被依次拒绝，不影响任务且可分别核对修正 %#',
+  async (firstProfile) => {
+    await writeRecord('kv', oldPreferences)
+    await writeRecord('kv', badProfile)
+    await writeRecord('tasks', { id: 'ok', title: '仍需同步' })
+    const errors = firstProfile ? [rejection, preferencesError] : [preferencesError, rejection]
+    syncApi.commands
+      .mockRejectedValueOnce(errors[0])
+      .mockRejectedValueOnce(errors[1])
+      .mockImplementation(acceptChanges)
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands.mock.calls.map(([, changes]) => changes.length)).toEqual([3, 2, 1])
+    expect((await db.tasks.get('ok'))._rev).toBe(1)
+    expect(await db.outbox.count()).toBe(2)
+    const prefs = await inspectRejectedPreferences(db)
+    expect(prefs.record.value).toEqual(oldPreferences.value)
+    await expect(useLearningSettingsStore().save({ focusMin: 50 })).rejects.toThrow('核对')
+    resetSyncRuntime()
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands).toHaveBeenCalledTimes(3)
+    const scope = localAccountScope()
+    await repairRejectedPreferences(scope, prefs)
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands.mock.calls[3][1][0]).toMatchObject({
+      id: 'learning-settings',
+      expectedRevision: 3,
+    })
+    expect((await db.kv.get('learning-settings')).value).toEqual({
+      ...oldPreferences.value,
+      bulletText: '保留寄语',
+    })
+    expect(await inspectRejectedPreferences(db)).toBeUndefined()
+    const profile = await inspectRejectedProfile(db)
+    expect(profile.record.value).toEqual(badProfile.value)
+    await repairRejectedProfile(scope, profile, { exam_date: '2030-01-01' })
+    expect(await syncNow()).toBe(true)
+    expect(await db.outbox.count()).toBe(0)
+  },
+)
+
+it('过期偏好确认不能覆盖其他窗口写入的后续版本', async () => {
+  await writeRecord('kv', oldPreferences)
+  syncApi.commands.mockRejectedValueOnce(preferencesError).mockImplementation(acceptChanges)
+  await syncNow()
+  const row = await inspectRejectedPreferences(db)
+  const next = { ...oldPreferences, value: { bulletText: '当前寄语', planningBudgetMin: 120 } }
+  await writeRecord('kv', next)
+  await expect(repairRejectedPreferences(localAccountScope(), row)).rejects.toThrow('已变化')
+  expect(await syncNow()).toBe(true)
+  expect((await db.kv.get(next.id)).value).toEqual(next.value)
 })

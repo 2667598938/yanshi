@@ -53,6 +53,7 @@ def check_legacy_profile(page, app, uid, client, headers):
             await new Promise((resolve, reject) => {
               tx.oncomplete = resolve
               tx.onabort = () => reject(tx.error)
+              const settings = tx.objectStore('kv').get('learning-settings')
               const request = tx.objectStore('kv').get('profile')
               request.onsuccess = () => {
                 const profile = request.result
@@ -62,10 +63,18 @@ def check_legacy_profile(page, app, uid, client, headers):
                 const {_rev, ...record} = profile
                 const {type, ...local} = task
                 tx.objectStore('tasks').add(local)
+                const preferences = {
+                  key: 'learning-settings', id: 'learning-settings', syncType: 'preferences',
+                  value: {bulletText: ' '.repeat(81) + '坚持练习', focusMin: 45},
+                }
+                const revision = settings.result?._rev || 0
+                tx.objectStore('kv').put({...preferences, _rev: revision})
                 const items = [
                   {id: 101, type, recordId: task.id, expectedRevision: 0, record: task, createdAt: 1},
                   {id: 102, type: 'profile', recordId: 'profile', expectedRevision: _rev,
                     record: {...record, type:'profile'}, createdAt: 2},
+                  {id: 103, type: 'preferences', recordId: 'learning-settings',
+                    expectedRevision: revision, record: {...preferences, type:'preferences'}, createdAt: 3},
                 ]
                 for (const item of items) tx.objectStore('outbox').add(item)
                 tx.objectStore('syncMeta').put({
@@ -102,9 +111,12 @@ def check_legacy_profile(page, app, uid, client, headers):
     with page.expect_request("**/api/v1/sync/records*"):
         page.reload()
     expect(repair).to_contain_text("2026-02-30", timeout=15000)
-    assert len(posted) == 2
-    assert posted[0] == (operation, ["legacy-task", "profile"], 400)
-    assert posted[1][0] != operation and posted[1][1:] == (["legacy-task"], 200)
+    preferences = page.get_by_role("region", name="修正学习偏好")
+    expect(preferences).to_contain_text("坚持练习")
+    assert len(posted) == 3 and len({r[0] for r in posted}) == 3
+    assert posted[0] == (operation, ["legacy-task", "profile", "learning-settings"], 400)
+    assert posted[1][1:] == (["legacy-task", "learning-settings"], 400)
+    assert posted[2][1:] == (["legacy-task"], 200)
     snapshot = client.get("/api/v1/sync/records", headers=headers).json()["data"]
     assert any(r["id"] == "legacy-task" and r["revision"] == 1 for r in snapshot["records"])
     wait_for_profile(page, app, uid, exam_date="2030-12-21")
@@ -119,6 +131,15 @@ def check_legacy_profile(page, app, uid, client, headers):
     wait_for_profile(
         page, app, uid, exam_date="2032-02-29", signature="原有签名", daily_goal_min=120
     )
+    expect(preferences).to_be_visible()
+    with page.expect_response("**/api/v1/sync/commands") as result:
+        preferences.get_by_role("button", name="确认修正学习偏好并同步").click()
+    assert result.value.ok and posted[-1][1:] == (["learning-settings"], 200)
+    expect(preferences).not_to_be_visible()
+    snapshot = client.get("/api/v1/sync/records", headers=headers).json()["data"]
+    record = next(r for r in snapshot["records"] if r["id"] == "learning-settings")
+    assert record["record"]["value"]["bulletText"] == "坚持练习"
+    assert record["record"]["value"]["focusMin"] == 45
     page.remove_listener("response", observe)
 
 

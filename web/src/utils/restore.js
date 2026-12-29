@@ -1,6 +1,6 @@
 import { localAccountScope, activeAccountId } from '../db'
 import { writeRecord } from '../sync/engine'
-import { validateLearningSettings } from '../stores/learningSettings'
+import { restorePreferences } from '../stores/learningSettings'
 import { useAuthStore } from '../stores/auth'
 import { checkProfile } from './profileValidation'
 import { parseGoalMinutes } from '../composables/useStudyGoal'
@@ -43,7 +43,7 @@ export function inspectBackup(backup) {
     }
   }
   if (ids.size > 20000) throw new Error('单次恢复最多20000条记录')
-  if (backup.learningSettings) validateLearningSettings(backup.learningSettings)
+  if (backup.learningSettings != null) restorePreferences(backup.learningSettings)
   if (backup.profile != null) restoreProfile(backup.profile)
   return counts
 }
@@ -115,8 +115,8 @@ export async function restoreBackup(
         ['learning-settings', 'preferences', backup.learningSettings],
         ['profile', 'profile', backup.profile],
       ]) {
-        if (!value) continue
-        if (type === 'profile') value = restoreProfile(value)
+        if (value == null) continue
+        value = type === 'profile' ? restoreProfile(value) : restorePreferences(value)
         const current = await db.kv.get(key)
         if (current && !overwrite) continue
         scope.assertCurrent()
