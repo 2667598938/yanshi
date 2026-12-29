@@ -10,7 +10,9 @@ const route = useRoute(),
 <template>
   <div
     v-if="
-      (studyRoom.room || ((timer.current || timer.rest) && route.name !== 'focus')) &&
+      (studyRoom.room ||
+        studyRoom.mirror ||
+        ((timer.current || timer.rest) && route.name !== 'focus')) &&
       route.name !== 'login'
     "
     class="study-status-bar"
@@ -24,6 +26,9 @@ const route = useRoute(),
     >
     <router-link v-if="studyRoom.room" :to="`/rooms/${studyRoom.room.id}`"
       >共学 · {{ studyRoom.room.name }}</router-link
+    >
+    <router-link v-else-if="studyRoom.mirror" :to="`/rooms/${studyRoom.mirror.id}`"
+      >其他设备共学 · {{ studyRoom.mirror.name }}</router-link
     >
   </div>
 </template>

@@ -127,7 +127,23 @@ def test_postgres_room_capacity_preserves_legacy_memberships(monkeypatch):
             )
             assert connection.scalar(pending) is False
         command.upgrade(config, "head")
+        with engine.begin() as connection:
+            # Upgrade must not turn an old membership or device into a visit.
+            assert connection.scalar(text("SELECT count(*) FROM room_positions")) == 0
+            connection.execute(
+                text("""
+                INSERT INTO room_positions(user_id, room_id, device_id, epoch, last_seq)
+                VALUES (1, 100, 'fixture', 3, 15)
+            """)
+            )
+        command.downgrade(config, SCOPES)
+        assert "room_positions" not in inspect(engine).get_table_names()
         with engine.connect() as connection:
+            assert connection.execute(memberships).all() == before
+            assert connection.scalar(defaults) == len(before)
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            assert connection.scalar(text("SELECT count(*) FROM room_positions")) == 0
             assert connection.scalar(defaults) == len(before)
             assert connection.scalar(pending) is False
             assert connection.execute(projection).all() == expected

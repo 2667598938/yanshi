@@ -36,6 +36,7 @@ from .room import (
     RoomJoinApply,
     RoomMember,
     RoomMessage,
+    RoomPosition,
     RoomPresence,
 )
 from .segments import UserSegment
@@ -132,6 +133,7 @@ __all__ = [
     "RoomJoinApply",
     "RoomMember",
     "RoomMessage",
+    "RoomPosition",
     "RoomPresence",
     "School",
     "SessionFact",

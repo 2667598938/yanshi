@@ -74,6 +74,18 @@ class RoomFocusInterval(Base):
     end_ms = Column(BigInteger, nullable=False)
 
 
+class RoomPosition(Base):
+    """One explicit visit per account. Keep the epoch after leaving."""
+
+    __tablename__ = "room_positions"
+
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    room_id = Column(ForeignKey("rooms.id"), index=True)
+    device_id = Column(String(80))
+    epoch = Column(BigInteger, nullable=False)
+    last_seq = Column(BigInteger, nullable=False)
+
+
 class RoomPresence(Base):
     """在线 / 专注状态，由前端 30s 心跳驱动；查询时以 90 秒阈值判定离线。"""
 

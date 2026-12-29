@@ -42,6 +42,13 @@ const timer = useTimerStore()
 const auth = useAuthStore()
 const studyRoom = useStudyRoomStore()
 const visiting = computed(() => !!room.value && studyRoom.room?.id === room.value.id)
+const visitLabel = computed(() => {
+  if (visiting.value) return '离开共学'
+  if (studyRoom.mirror) {
+    return studyRoom.mirror.id === room.value?.id ? '在此设备接管共学' : '接管并切换到本房间'
+  }
+  return studyRoom.room ? '切换到本房间共学' : '进入共学'
+})
 function toggleVisit() {
   if (!joined.value || !room.value) return
   if (visiting.value) studyRoom.leave()
@@ -853,10 +860,12 @@ onBeforeUnmount(() => {
               fmtClock(timer.isStopwatch ? timer.elapsedSec : timer.remainingSec)
             }}</span>
           </div>
+          <p v-if="studyRoom.notice" role="status">{{ studyRoom.notice }}</p>
           <p v-if="visiting">离开共学会停止在本房间同步状态，保留固定席位和个人计时。</p>
+          <p v-else-if="studyRoom.mirror">共学位置在「{{ studyRoom.mirror.name }}」。在此设备接管后，原设备将停止同步共学状态，个人计时不受影响。</p>
           <p v-else>进入共学后在本房间同步状态。隐私模式下，研友只会看到“隐私中”。</p>
           <button type="button" class="btn btn-outline visit-toggle" @click="toggleVisit">
-            {{ visiting ? '离开共学' : studyRoom.room ? '切换到本房间共学' : '进入共学' }}
+            {{ visitLabel }}
           </button>
           <div v-if="!timer.current" class="room-focus-start">
             <select v-model="focusSubjectId" aria-label="本次专注科目">
@@ -869,7 +878,7 @@ onBeforeUnmount(() => {
                 {{ subject.name }}
               </option></select
             ><button class="btn btn-primary" :disabled="focusStarting" @click="startRoomFocus">
-              {{ focusStarting ? '正在开始…' : timer.rest ? '休息中' : visiting ? '开始一次专注' : '进入并开始专注' }}
+              {{ focusStarting ? '正在开始…' : timer.rest ? '休息中' : visiting ? '开始一次专注' : studyRoom.mirror ? '接管并开始专注' : '进入并开始专注' }}
             </button>
           </div>
           <div v-else class="room-focus-start">

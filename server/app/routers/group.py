@@ -1,7 +1,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import Field
+from pydantic import Field, model_validator
 from sqlalchemy import select
 
 from ..deps import get_admin, get_current_user, get_db
@@ -94,6 +94,41 @@ class SiteHeartbeat(HeartbeatInput):
         default="legacy", min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$"
     )
     room_id: int | None = Field(default=None, gt=0)
+    position_epoch: int | None = Field(default=None, ge=0, le=2**53 - 1, strict=True)
+    position_seq: int | None = Field(default=None, ge=1, le=2**53 - 1, strict=True)
+    position_action: Literal["enter", "leave", "heartbeat", "resume"] = "heartbeat"
+    previous_device_id: str | None = Field(
+        default=None, min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$"
+    )
+    sharing_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+
+    @model_validator(mode="after")
+    def check_position(self):
+        fields = {
+            "position_epoch",
+            "position_seq",
+            "position_action",
+            "sharing_revision",
+            "previous_device_id",
+        }
+        if not fields.intersection(self.model_fields_set):
+            return self
+        if (
+            self.position_epoch is None
+            or self.position_seq is None
+            or "device_id" not in self.model_fields_set
+        ):
+            raise ValueError("请提供设备、位置版本和心跳序号")
+        if (self.position_action == "resume") != bool(self.previous_device_id):
+            raise ValueError("恢复共学需要原页面标识")
+        if self.position_action == "resume" and (not self.room_id or self.status == "offline"):
+            raise ValueError("只能恢复原房间的共学")
+        if self.position_action == "enter":
+            if not self.room_id or not self.sharing_revision or self.status == "offline":
+                raise ValueError("进入共学需要当前房间与共享确认")
+        elif self.sharing_revision or (self.position_action == "leave" and self.room_id):
+            raise ValueError("离开或心跳不能申请进入房间")
+        return self
 
 
 @router.post("/group/presence")

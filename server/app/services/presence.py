@@ -1,11 +1,12 @@
 import json
 from datetime import UTC, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import aliased
 
+from ..database import begin_development_transaction
 from ..errors import ApiError
-from ..models import DevicePresence, Room, RoomMember, RoomPresence, User
+from ..models import DevicePresence, Room, RoomMember, RoomPosition, RoomPresence, User
 from ..time import utcnow
 from . import room_sharing
 
@@ -96,10 +97,134 @@ def project_rooms(db, uid, cleared_room_id):
     return p
 
 
+def lock_presence(db, user):
+    if (
+        db.get_bind().dialect.name == "sqlite"
+        and not db.connection().connection.driver_connection.in_transaction
+    ):
+        begin_development_transaction(db)
+    db.refresh(user, with_for_update=True)
+
+
+def invalidate_position(db, room_id, uid=None):
+    stmt = update(RoomPosition).where(RoomPosition.room_id == room_id)
+    if uid is not None:
+        stmt = stmt.where(RoomPosition.user_id == uid)
+    db.execute(stmt.values(room_id=None, device_id=None, epoch=RoomPosition.epoch + 1, last_seq=0))
+
+
+def _position_reply(db, body, position, accepted):
+    current = None
+    if position and position.room_id:
+        # Keep the epoch after timeout, but never advertise a stale mirror.
+        room = db.scalar(
+            select(Room)
+            .join(DevicePresence, DevicePresence.room_id == Room.id)
+            .join(RoomMember, RoomMember.room_id == Room.id)
+            .where(
+                Room.id == position.room_id,
+                Room.dissolved_at.is_(None),
+                RoomMember.user_id == position.user_id,
+                RoomMember.sharing_confirmed.is_(True),
+                RoomMember.share_revision != "",
+                DevicePresence.user_id == position.user_id,
+                DevicePresence.device_id == position.device_id,
+                DevicePresence.status != "offline",
+                DevicePresence.heartbeat_at >= utcnow() - timedelta(seconds=WINDOW),
+            )
+        )
+        if room:
+            current = {"id": room.id, "name": room.name}
+    controls = current and position.device_id == body.device_id
+    return {
+        "status": body.status,
+        "roomId": current["id"] if controls else None,
+        "positionEpoch": position.epoch if position else 0,
+        "positionAccepted": accepted,
+        "currentRoom": current,
+    }
+
+
+def _accept_position(db, user, body, position, rid, member, now):
+    """Only a fresh explicit action may change the controller or room."""
+    if body.position_epoch != (position.epoch if position else 0):
+        return False
+    controls = position and position.device_id == body.device_id
+    if controls and body.position_seq <= position.last_seq:
+        return False
+    if body.position_action in ("enter", "resume"):
+        if not rid:
+            return False
+        if body.position_action == "resume":
+            if (
+                not position
+                or position.room_id != rid
+                or position.device_id != body.previous_device_id
+            ):
+                return False
+            previous = db.get(DevicePresence, (user.id, position.device_id))
+            if not previous or previous.heartbeat_at < now - timedelta(seconds=WINDOW):
+                return False
+            if previous.device_id != body.device_id:
+                db.delete(previous)
+        elif room_sharing.settings(member, now)["revision"] != body.sharing_revision:
+            return False
+        # Discard all old room sources, including the same room on a different
+        # device. No future focus sample may bridge a change of controller.
+        db.execute(
+            update(DevicePresence)
+            .where(DevicePresence.user_id == user.id, DevicePresence.room_id.is_not(None))
+            .values(room_id=None, detail="{}")
+        )
+        if position is None:
+            position = RoomPosition(user_id=user.id, epoch=0)
+            db.add(position)
+        position.epoch += 1
+        position.device_id = body.device_id
+        position.room_id = rid
+    elif body.position_action == "leave":
+        if not controls:
+            return False
+        position.epoch += 1
+        position.device_id = position.room_id = None
+    elif not controls or (body.status != "offline" and rid != position.room_id):
+        return False
+    position.last_seq = body.position_seq
+    return position
+
+
 def update_presence(db, user, body):
     # Serialize competing devices before projecting the authoritative room.
-    db.refresh(user, with_for_update=True)
+    rid = body.room_id
+    # Match the room -> account -> membership -> position order used by removal.
+    room = db.get(Room, rid, with_for_update={"read": True}) if rid else None
+    lock_presence(db, user)
     now = utcnow()
+    member = None
+    if rid:
+        member = db.scalar(
+            select(RoomMember)
+            .where(
+                RoomMember.user_id == user.id,
+                RoomMember.room_id == rid,
+                RoomMember.sharing_confirmed.is_(True),
+                RoomMember.share_revision != "",
+            )
+            .with_for_update()
+        )
+        if not room or room.dissolved_at or not member:
+            rid = None
+    if body.status == "offline":
+        rid = None
+    position = db.get(RoomPosition, user.id, with_for_update=True)
+    if body.position_epoch is None and position:
+        # Once upgraded, legacy clients cannot replay an unversioned room visit.
+        return {"status": body.status, "roomId": None}
+    if body.position_epoch is not None:
+        accepted = _accept_position(db, user, body, position, rid, member, now)
+        if not accepted:
+            return _position_reply(db, body, position, False)
+        position = accepted
     db.execute(
         delete(DevicePresence).where(
             DevicePresence.user_id == user.id,
@@ -115,24 +240,6 @@ def update_presence(db, user, body):
             raise ApiError(429, 42901, "活动设备过多，请稍后重试")
         device = DevicePresence(user_id=user.id, device_id=body.device_id, entered_at=now)
         db.add(device)
-    rid = body.room_id
-    member = None
-    if rid:
-        room = db.get(Room, rid)
-        member = db.scalar(
-            select(RoomMember)
-            .where(
-                RoomMember.user_id == user.id,
-                RoomMember.room_id == rid,
-                RoomMember.sharing_confirmed.is_(True),
-                RoomMember.share_revision != "",
-            )
-            .with_for_update()
-        )
-        if not room or room.dissolved_at or not member:
-            rid = None
-    if body.status == "offline":
-        rid = None
     previous = None
     ranking = bool(
         rid
@@ -158,7 +265,17 @@ def update_presence(db, user, body):
     device.room_id = rid
     device.status = body.status
     device.heartbeat_at = now
-    detail = body.model_dump(exclude={"device_id", "room_id"})
+    detail = body.model_dump(
+        exclude={
+            "device_id",
+            "previous_device_id",
+            "room_id",
+            "sharing_revision",
+            "position_action",
+            "position_epoch",
+            "position_seq",
+        }
+    )
     if ranking:
         detail["rank_revision"] = member.share_revision
     if body.status != "focusing":
@@ -189,8 +306,13 @@ def update_presence(db, user, body):
     if previous and selected is device:
         start, elapsed = previous
         room_sharing.record_interval(db, member, body.focus_session_id, start, now, elapsed)
+    result = (
+        _position_reply(db, body, position, True)
+        if position
+        else {"status": body.status, "roomId": rid}
+    )
     db.commit()
-    return {"status": body.status, "roomId": rid}
+    return result
 
 
 def room_presence_status(row, now):

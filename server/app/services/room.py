@@ -22,6 +22,7 @@ from ..models import (
     RoomJoinApply,
     RoomMember,
     RoomMessage,
+    RoomPosition,
     RoomPresence,
     User,
 )
@@ -32,7 +33,12 @@ from . import messages as message_service
 from .features import is_vip
 from .group import shared_user_ids
 from .presence import WINDOW as ONLINE_WINDOW_SEC
-from .presence import room_presence_status, visible_room_presences
+from .presence import (
+    invalidate_position,
+    lock_presence,
+    room_presence_status,
+    visible_room_presences,
+)
 
 # 中国时区固定 UTC+8（无夏令时），用固定偏移避免依赖系统时区库
 CN = timezone(timedelta(hours=8))
@@ -523,6 +529,7 @@ def _remove_membership(db, member):
     # Serialize against device projection, including heartbeats from other rooms.
     uid, rid = member.user_id, member.room_id
     db.scalar(select(User.id).where(User.id == uid).with_for_update())
+    invalidate_position(db, rid, uid)
     db.execute(
         update(DevicePresence)
         .where(DevicePresence.user_id == uid, DevicePresence.room_id == rid)
@@ -628,6 +635,13 @@ def dissolve_room(db, user, room):
         raise ApiError(403, 40301, "只有房主可以解散房间")
     room.dissolved_at = utcnow()
     db.execute(delete_room_members(room.id))
+    invalidate_position(db, room.id)
+    db.execute(
+        update(DevicePresence)
+        .where(DevicePresence.room_id == room.id)
+        .values(room_id=None, detail="{}")
+    )
+    db.execute(delete(RoomPresence).where(RoomPresence.room_id == room.id))
     db.commit()
     return {"dissolved": True}
 
@@ -735,12 +749,14 @@ def _streak(dates: set, today_str: str) -> int:
 
 
 def heartbeat(db, user, payload, room=None):
-    db.refresh(user, with_for_update=True)
+    lock_presence(db, user)
     room = room or get_default_room(db, user)
     member = require_member(db, user, room)
     if not room_sharing.confirmed(member):
         raise ApiError(403, 40301, "请先重新确认本房间共享")
-    if db.scalar(select(DevicePresence.user_id).where(DevicePresence.user_id == user.id).limit(1)):
+    if db.get(RoomPosition, user.id) or db.scalar(
+        select(DevicePresence.user_id).where(DevicePresence.user_id == user.id).limit(1)
+    ):
         return {"status": payload.status, "server_time": int(time.time() * 1000)}
     presence = db.scalar(
         select(RoomPresence).where(RoomPresence.room_id == room.id, RoomPresence.user_id == user.id)

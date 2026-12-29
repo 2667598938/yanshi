@@ -8,6 +8,8 @@ import { useStudyRoomStore } from '../stores/studyRoom'
 
 const BASE_DELAY = 10000
 const MAX_DELAY = 60000
+// Shared by remounts in this document. Each new document has its own device ID.
+let sequence = 0
 
 export function useGroupPresence() {
   const auth = useAuthStore()
@@ -42,6 +44,9 @@ export function useGroupPresence() {
     const roomId = studyRoom.room?.id || null
     return {
       device_id: presenceDeviceId(),
+      position_epoch: studyRoom.epoch,
+      position_seq: ++sequence,
+      ...(studyRoom.intent || { position_action: 'heartbeat' }),
       room_id: roomId,
       status,
       focus_session_id: status === 'focusing' && roomId ? current.id || '' : '',
@@ -88,10 +93,10 @@ export function useGroupPresence() {
     try {
       const result = await groupApi.presence(body)
       delay = BASE_DELAY
-      if (
-        !stopped &&
-        !pageHidden &&
-        owner === auth.user?.id &&
+      if (stopped || pageHidden || owner !== auth.user?.id) return
+      if (Number.isSafeInteger(result?.positionEpoch)) {
+        studyRoom.reconcile(result, revision)
+      } else if (
         revision === studyRoom.revision &&
         studyRoom.room?.id === body.room_id &&
         result &&
@@ -125,7 +130,12 @@ export function useGroupPresence() {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${auth.accessToken}`,
       },
-      body: JSON.stringify({ device_id: presenceDeviceId(), status: 'offline' }),
+      body: JSON.stringify({
+        device_id: presenceDeviceId(),
+        status: 'offline',
+        position_epoch: studyRoom.epoch,
+        position_seq: ++sequence,
+      }),
     }).catch(() => {})
   }
 

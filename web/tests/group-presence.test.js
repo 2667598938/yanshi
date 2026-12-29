@@ -105,6 +105,8 @@ it('整页跳转先触发 pagehide 时，旧页面不再用后台心跳覆盖离
   expect(JSON.parse(send.mock.calls.at(-1)[1].body)).toEqual({
     device_id: device,
     status: 'offline',
+    position_epoch: 0,
+    position_seq: mocks.presence.mock.calls[0][0].position_seq + 1,
   })
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
   document.dispatchEvent(new Event('visibilitychange'))
@@ -172,4 +174,107 @@ it('组员卡片展示状态及房间，隐私成员只显示隐藏位置', asyn
   expect(wrapper.text()).toContain('房间：数学自习室')
   expect(wrapper.text()).toContain('隐私中')
   expect(wrapper.text()).toContain('位置已隐藏')
+})
+
+it('主动进入只发一次，接管后原设备只读位置且不会停止个人计时', async () => {
+  const study = useStudyRoomStore()
+  const first = { id: 2, name: '数学共学', sharing: { revision: 'a'.repeat(32) } }
+  const next = { id: 3, name: '英语共学' }
+  mocks.presence.mockResolvedValueOnce({ positionEpoch: 0, currentRoom: null, roomId: null })
+  mountPresence()
+  await flushPromises()
+  mocks.presence.mockResolvedValueOnce({
+    positionEpoch: 1,
+    positionAccepted: true,
+    roomId: 2,
+    currentRoom: { id: 2, name: first.name },
+  })
+  study.enter(first, 2)
+  await flushPromises()
+  const enter = mocks.presence.mock.calls.at(-1)[0]
+  expect(enter).toMatchObject({
+    position_action: 'enter',
+    position_epoch: 0,
+    sharing_revision: first.sharing.revision,
+  })
+  const mirror = { positionEpoch: 2, positionAccepted: false, roomId: null, currentRoom: next }
+  mocks.presence.mockResolvedValue(mirror)
+  window.dispatchEvent(new Event('yanshi:presence'))
+  await flushPromises()
+  const beat = mocks.presence.mock.calls.at(-1)[0]
+  expect(beat).toMatchObject({ position_action: 'heartbeat', position_epoch: 1, room_id: 2 })
+  expect(beat.position_seq).toBeGreaterThan(enter.position_seq)
+  expect(beat).not.toHaveProperty('sharing_revision')
+  expect(study.room).toBeNull()
+  expect(study.mirror).toEqual(next)
+  expect(mocks.timer.current.startedAt).toBe(1000)
+  expect(sessionStorage.getItem('yanshi:co-study:2')).toBeNull()
+  window.dispatchEvent(new Event('yanshi:presence'))
+  await flushPromises()
+  expect(mocks.presence.mock.calls.at(-1)[0]).toMatchObject({
+    position_action: 'heartbeat',
+    position_epoch: 2,
+    room_id: null,
+  })
+  mocks.presence.mockResolvedValueOnce({
+    positionEpoch: 3,
+    positionAccepted: true,
+    roomId: 2,
+    currentRoom: { id: 2, name: first.name },
+  })
+  study.enter(first, 2)
+  await flushPromises()
+  expect(mocks.presence.mock.calls.at(-1)[0]).toMatchObject({
+    position_action: 'enter',
+    position_epoch: 2,
+    room_id: 2,
+  })
+  expect(study.room.id).toBe(2)
+  expect(study.mirror).toBeNull()
+  mocks.presence.mockResolvedValueOnce({
+    positionEpoch: 4,
+    positionAccepted: true,
+    roomId: null,
+    currentRoom: null,
+  })
+  study.leave()
+  await flushPromises()
+  expect(mocks.presence.mock.calls.at(-1)[0]).toMatchObject({
+    position_action: 'leave',
+    position_epoch: 3,
+    room_id: null,
+  })
+  expect(study.epoch).toBe(4)
+  expect(study.room).toBeNull()
+})
+
+it('进入仍在途中就点击离开，携带刚确认的位置版本补报', async () => {
+  const study = useStudyRoomStore()
+  const target = { id: 2, name: '数学共学', sharing: { revision: 'b'.repeat(32) } }
+  study.enter(target, 2)
+  let finish
+  mocks.presence.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  mountPresence()
+  await flushPromises()
+  study.leave()
+  await nextTick()
+  mocks.presence.mockResolvedValueOnce({
+    positionEpoch: 2,
+    positionAccepted: true,
+    roomId: null,
+    currentRoom: null,
+  })
+  finish({ positionEpoch: 1, positionAccepted: true, roomId: 2, currentRoom: target })
+  await flushPromises()
+  expect(mocks.presence.mock.calls.at(-1)[0]).toMatchObject({
+    position_action: 'leave',
+    position_epoch: 1,
+  })
+  expect(study.room).toBeNull()
+  expect(study.epoch).toBe(2)
 })
