@@ -7,19 +7,34 @@ import { diffDayKeys } from '../utils/date'
 const props = defineProps({ primaryExamDate: { type: String, default: '' } })
 const nodes = useTimeNodesStore()
 const clock = useClockStore()
-const primaryExamNames = new Set(['考研初试', '初试'])
 onMounted(() => nodes.load().catch(() => {}))
+
+function estimatedScore({ id, value, _rev }) {
+  return (
+    id === 'time-node-score' && _rev === 1 && value.node_name === '初试出分' && !value.custom_msg
+  )
+}
+
+function visibleOnHome(row) {
+  const { id, value, _rev } = row
+  if (!value.show_on_home) return false
+  // Only hide untouched system defaults. Personal reminders can share the exam name and date.
+  if (estimatedScore(row)) {
+    if (!props.primaryExamDate) return false
+    const examYear = Number(props.primaryExamDate.slice(0, 4))
+    return Number(value.target_date.slice(0, 4)) === examYear + 1
+  }
+  return !(
+    id === 'time-node-exam' &&
+    _rev === 1 &&
+    value.node_name === '考研初试' &&
+    !value.custom_msg
+  )
+}
 
 const shown = computed(() =>
   nodes.list
-    .filter(
-      ({ value }) =>
-        value.show_on_home &&
-        !(
-          value.target_date === props.primaryExamDate &&
-          primaryExamNames.has(value.node_name.trim())
-        ),
-    )
+    .filter(visibleOnHome)
     .sort((a, b) => a.value.target_date.localeCompare(b.value.target_date))
     .map((row) => ({ ...row, days: diffDayKeys(clock.today, row.value.target_date) })),
 )
@@ -32,7 +47,7 @@ const shown = computed(() =>
     </header>
     <div class="node-list">
       <article v-for="row in shown" :key="row.id" class="time-node">
-        <h3>{{ row.value.node_name }}</h3>
+        <h3>{{ row.value.node_name }}{{ estimatedScore(row) ? '（预计）' : '' }}</h3>
         <time :datetime="row.value.target_date">{{ row.value.target_date }}</time>
         <strong>{{ row.days < 0 ? '已过去' : '还有' }} {{ Math.abs(row.days) }} 天</strong>
         <p v-if="row.value.custom_msg">{{ row.value.custom_msg }}</p>

@@ -4,6 +4,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { activateAccount, activeAccountId, db } from '../src/db'
+import { useAppStore } from '../src/stores/app'
+import { useProfileStore } from '../src/stores/profile'
+import { useSchoolsStore } from '../src/stores/schools'
 import { useAuthStore } from '../src/stores/auth'
 import { useTimerStore } from '../src/stores/timer'
 import MeView from '../src/views/MeView.vue'
@@ -56,6 +59,28 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
+it('当前账号未选梦校时，名片与设置不显示设备上旧账号的记录', async () => {
+  await activateAccount(userId)
+  const router = await openProfile('/me')
+  const auth = useAuthStore()
+  const app = useAppStore()
+  app.dreamSchool = 'pku'
+  await flushPromises()
+  expect(wrapper.get('.school-chip').text()).toBe('选择你的梦校')
+
+  await router.push('/me/content')
+  await flushPromises()
+  const schoolRow = wrapper.findAll('button.row').find((row) => row.text().includes('我的梦校'))
+  expect(schoolRow.get('.row-val').text()).toBe('尚未选择梦校')
+
+  auth.user = { ...auth.user, target_school: 'tsinghua' }
+  await flushPromises()
+  expect(schoolRow.get('.row-val').text()).toBe('清华')
+  await router.push('/me/account')
+  await flushPromises()
+  expect(wrapper.get('.school-chip').text()).toContain('清华大学')
+})
+
 it.each([
   { minutes: 0, rate: 0, fill: 0 },
   { minutes: 29 / 60, rate: 1, fill: 1 },
@@ -102,3 +127,46 @@ it.each([
     expect(await db.outbox.count()).toBe(0)
   },
 )
+
+it('自建梦校缺档时保留选择，目录恢复后名片与设置重新显示名称', async () => {
+  await activateAccount(userId)
+  const router = await openProfile('/me')
+  const auth = useAuthStore()
+  const catalog = useSchoolsStore()
+  const school = { key: 'private-school', name: '自建大学', short: '自大' }
+  auth.user = { ...auth.user, target_school: school.key }
+  await catalog.updateCatalog([])
+  await flushPromises()
+  expect(wrapper.get('.school-chip').text()).toBe('梦校资料暂不可用')
+  await router.push('/me/content')
+  await flushPromises()
+  const row = wrapper.findAll('button.row').find((row) => row.text().includes('我的梦校'))
+  expect(row.get('.row-val').text()).toBe('梦校资料暂不可用')
+  expect(auth.user.target_school).toBe(school.key)
+  await catalog.updateCatalog([school])
+  await flushPromises()
+  expect(row.get('.row-val').text()).toBe(school.short)
+  await router.push('/me/account')
+  await flushPromises()
+  expect(wrapper.get('.school-chip').text()).toContain(school.name)
+})
+
+it('保存自建梦校并重开设置后，读取本账号记录并勾选该校', async () => {
+  await activateAccount(userId)
+  await openProfile('/me/content')
+  const school = { key: 'saved-school', name: '自建学院', short: '自院' }
+  await useSchoolsStore().updateCatalog([school])
+  const row = () => wrapper.findAll('button.row').find((item) => item.text().includes('我的梦校'))
+  await row().trigger('click')
+  await wrapper.get('.school-cell').trigger('click')
+  await vi.waitFor(() => expect(row().get('.row-val').text()).toBe(school.short))
+  expect((await db.kv.get('profile')).value.target_school).toBe(school.key)
+
+  await openProfile('/me/content')
+  await useProfileStore().load()
+  await useSchoolsStore().load()
+  await flushPromises()
+  expect(row().get('.row-val').text()).toBe(school.short)
+  await row().trigger('click')
+  expect(wrapper.get('.school-cell.on').text()).toContain(school.short)
+})

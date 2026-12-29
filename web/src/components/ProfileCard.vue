@@ -20,12 +20,14 @@ const auth = useAuthStore(),
 const fileInput = ref(null),
   uploading = ref(false)
 const school = computed(() => {
-  const key = auth.user?.target_school || app.dreamSchool
+  const key = auth.user?.target_school
+  if (!key) return { name: '选择你的梦校', logo: '' }
   const saved = catalog.rows.find((row) => row.key === key)
   return {
     ...(SCHOOL_MAP[key] || {}),
     ...saved?.info,
     ...saved,
+    name: saved?.name || SCHOOL_MAP[key]?.name || '梦校资料暂不可用',
     logo: saved?.logo_key || SCHOOL_MAP[key]?.logo || '',
   }
 })
@@ -117,7 +119,7 @@ onMounted(() => {
 
     <router-link class="school-chip" to="/dream-wall">
       <School :size="14" />
-      <span>{{ school.name || '选择你的梦校' }}</span>
+      <span>{{ school.name }}</span>
       <small v-if="school.city">{{ school.city }}</small>
     </router-link>
 

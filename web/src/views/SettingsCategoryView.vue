@@ -294,18 +294,12 @@ const schoolChoices = computed(() =>
     logo: row.logo_key || SCHOOL_MAP[row.key]?.logo || '',
   })),
 )
-const school = computed(() => {
-  const key = auth.user?.target_school || app.dreamSchool
+const selectedSchoolKey = computed(() => auth.user?.target_school || '')
+const schoolLabel = computed(() => {
+  const key = selectedSchoolKey.value
+  if (!key) return '尚未选择梦校'
   const saved = schoolCatalog.value.find((row) => row.key === key)
-  return saved
-    ? {
-        ...SCHOOL_MAP[key],
-        ...saved.info,
-        name: saved.name,
-        short: saved.short || saved.name,
-        logo: saved.logo_key || SCHOOL_MAP[key]?.logo || '',
-      }
-    : SCHOOL_MAP[key] || { name: key || '尚未选择梦校', motto: '', logo: '' }
+  return saved?.short || saved?.name || SCHOOL_MAP[key]?.short || '梦校资料暂不可用'
 })
 const avatar = computed(() => auth.user?.avatar_key || '')
 const vipUntil = computed(() =>
@@ -711,7 +705,7 @@ function closeAndManageSchools() {
           <button type="button" class="row" @click="open('school')">
             <span class="row-ic c-blue"><Target :size="18" /></span>
             <span class="row-label">我的梦校</span>
-            <span class="row-val">{{ school.short }}</span>
+            <span class="row-val">{{ schoolLabel }}</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
           <button class="row" @click="router.push('/schools/manage')">
@@ -980,12 +974,12 @@ function closeAndManageSchools() {
               v-for="s in schoolChoices"
               :key="s.key"
               class="school-cell"
-              :class="{ on: s.key === (auth.user?.target_school || app.dreamSchool) }"
+              :class="{ on: s.key === selectedSchoolKey }"
               @click="pickSchool(s.key)"
             >
               <BlobImage :src="s.logo" :alt="s.short" />
               <span>{{ s.short }}</span>
-              <i v-if="s.key === (auth.user?.target_school || app.dreamSchool)" class="tick"
+              <i v-if="s.key === selectedSchoolKey" class="tick"
                 ><Check :size="11" :stroke-width="3"
               /></i>
             </div>
