@@ -3405,7 +3405,40 @@
         "release_status": "blocked",
         "evidence_path": "docs/specification-baseline/evidence/20261229-ci-gate-343/checks.json",
         "evidence_sha256": "4bb06c0eecf1655b8892db71b3347570ab7315b60e71cc7774d3393f66fa2edf"
-      }
+      },
+      "candidate_sha": "36bdb825b5c6da5d7e6fe4f2f1cee675146f17e7"
+    },
+    {
+      "id": "H-SYNC-SESSION-REJECTION",
+      "task_id": "SYNC-SESSION-REJECTION",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "旧计时校验只作用于原版本，允许重送更新或删除，展示排除时长",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "36bdb825b5c6da5d7e6fe4f2f1cee675146f17e7",
+      "base_branch": "integration/ci-evidence-343-dec29",
+      "target_branch": "integration/session-rejection-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "9768d99a426affa03b93d1b97c4d891b1425c3c1",
+      "pr": 347,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-session-rejection/README.md",
+      "evidence_sha256": "b5e79ab0b441142a7edd634588937e8d5d77804e9c21dc2c10ad2587abfdb267",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "web/src/sync/engine.js",
+        "web/src/views/StatsView.vue",
+        "web/tests/sync-boundaries.test.js",
+        "web/tests/p2-mistakes-stats.test.js",
+        "docs/specification-baseline/evidence/20261229-session-rejection/README.md",
+        "docs/specification-baseline/evidence/20261229-session-rejection/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "local_status": "前端定向 322 项、服务端同步 17 项、Chromium 2 项和生产构建通过。",
+      "next_action": "复验换号及异步确认期间的计时删除和冲突操作。保留 #345 固定样本，继续追踪 #343 及独立审核。"
     }
   ],
   "required_fields": [
@@ -3897,20 +3930,19 @@
         "learning": "codex-3"
       }
     },
-    "task_id": "GOV-343-CI",
-    "next_action": "保留 #345 作为固定验收样本。核实 Pillow 正式修复版和完整保护规则，单独复验格式整改。任何新候选或目标提交都要重新核对完整 CI、迁移、关键端到端流程与独立审核。",
-    "scope": "记录 #345 同一提交与测试合并树的集成结果，检查状态脚本是否接受旧基线的运行记录",
+    "task_id": "SYNC-SESSION-REJECTION",
+    "next_action": "复验换号及异步确认期间的计时删除和冲突操作。保留 #345 固定样本，继续追踪 #343 及独立审核。",
+    "scope": "旧计时校验只作用于原版本，允许重送更新或删除，展示排除时长",
     "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "b3238847d90843cd7102cd50ba6642932e106cc2",
-    "base_branch": "integration/ci-candidate-dec29",
-    "target_branch": "integration/ci-evidence-343-dec29",
+    "code_base_ref": "36bdb825b5c6da5d7e6fe4f2f1cee675146f17e7",
+    "base_branch": "integration/ci-evidence-343-dec29",
+    "target_branch": "integration/session-rejection-dec29",
     "audit_status": "pending",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "code_candidate_sha": "6ba4a9b91f0900b63f91c1f97f674c5e1d4bbb65",
-    "pr": 346,
-    "issue": 343,
+    "code_candidate_sha": "9768d99a426affa03b93d1b97c4d891b1425c3c1",
+    "pr": 347,
     "checked_integration": {
       "integration_pr": 345,
       "candidate_sha": "b3238847d90843cd7102cd50ba6642932e106cc2",

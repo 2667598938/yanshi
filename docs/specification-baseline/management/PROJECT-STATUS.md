@@ -1,5 +1,9 @@
 # 项目状态 C2
 
+## 2026-12-29 计时校验与排除时长
+
+[草稿 #347](https://github.com/2667598938/yanshi/pull/347) 限制旧校验结果的作用范围，统计提示使用冲突前秒数。 [开发复验](../evidence/20261229-session-rejection/README.md)通过，仍待独立审查与集成 CI。
+
 ## 2026-12-29 固定集成候选与合并检查结果
 
 [草稿 #346](https://github.com/2667598938/yanshi/pull/346) [工单 #343](https://github.com/2667598938/yanshi/issues/343) 对应的 [#345](https://github.com/2667598938/yanshi/pull/345) 固定 #344 交接提交。CI 未通过，后端依赖审计阻塞，独立审计待办。未合并或发布。 [验收记录](../evidence/20261229-ci-gate-343/README.md)与[工作流明细](../evidence/20261229-ci-gate-343/checks.json)。
