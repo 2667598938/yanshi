@@ -9,6 +9,8 @@ from ..errors import ApiError
 from ..models import DevicePresence, Room, RoomMember, RoomPosition, RoomPresence, User
 from ..time import utcnow
 from . import room_sharing
+from .session_security import require_active_sid
+from .transient import digest
 
 WINDOW = 90
 
@@ -103,7 +105,62 @@ def lock_presence(db, user):
         and not db.connection().connection.driver_connection.in_transaction
     ):
         begin_development_transaction(db)
+    version = user.token_version
     db.refresh(user, with_for_update=True)
+    # Logout can finish after authentication but before the heartbeat takes
+    # the account lock. Re-check the original login while holding that lock.
+    if user.token_version != version or user.status != "active":
+        raise ApiError(401, 40101, "请重新登录")
+    require_active_sid(db, db.info.get("login_sid"))
+
+
+def _belongs_to_login(device, login_digest):
+    return device is not None and json.loads(device.detail).get("login_digest") == login_digest
+
+
+def end_login_presence(db, uid, sid, *, legacy_refresh):
+    """End the revoked login's visits while holding the same account lock as a heartbeat."""
+    devices = db.scalars(select(DevicePresence).where(DevicePresence.user_id == uid)).all()
+    if not devices:
+        # Pre-device clients only reported room heartbeats.
+        if legacy_refresh:
+            db.execute(
+                update(RoomPresence)
+                .where(RoomPresence.user_id == uid)
+                .values(status="offline", focus_started_at=None)
+            )
+        return
+    if not sid:
+        return
+    login_digest = digest(sid)
+    ended = [device for device in devices if _belongs_to_login(device, login_digest)]
+    if not ended:
+        return
+    position = db.get(RoomPosition, uid, with_for_update=True)
+    rooms = {device.room_id for device in ended if device.room_id}
+    if position and position.room_id and any(d.device_id == position.device_id for d in ended):
+        rooms.add(position.room_id)
+        invalidate_position(db, position.room_id, uid)
+    for device in ended:
+        device.status = "offline"
+        device.room_id = None
+        device.detail = "{}"
+    if rooms:
+        db.execute(
+            update(RoomPresence)
+            .where(RoomPresence.user_id == uid, RoomPresence.room_id.in_(rooms))
+            .values(
+                status="offline",
+                focus_started_at=None,
+                task_client_id="",
+                subject_client_id="",
+                subject_name="",
+                activity_type="",
+                mode="",
+            )
+        )
+        if not position:
+            project_rooms(db, uid, None)
 
 
 def invalidate_position(db, room_id, uid=None):
@@ -115,10 +172,11 @@ def invalidate_position(db, room_id, uid=None):
 
 def _position_reply(db, body, position, accepted):
     current = None
+    controls = False
     if position and position.room_id:
         # Keep the epoch after timeout, but never advertise a stale mirror.
-        room = db.scalar(
-            select(Room)
+        row = db.execute(
+            select(Room, DevicePresence)
             .join(DevicePresence, DevicePresence.room_id == Room.id)
             .join(RoomMember, RoomMember.room_id == Room.id)
             .where(
@@ -132,10 +190,13 @@ def _position_reply(db, body, position, accepted):
                 DevicePresence.status != "offline",
                 DevicePresence.heartbeat_at >= utcnow() - timedelta(seconds=WINDOW),
             )
-        )
-        if room:
+        ).first()
+        if row:
+            room, device = row
             current = {"id": room.id, "name": room.name}
-    controls = current and position.device_id == body.device_id
+            controls = position.device_id == body.device_id and _belongs_to_login(
+                device, digest(db.info["login_sid"])
+            )
     return {
         "status": body.status,
         "roomId": current["id"] if controls else None,
@@ -149,7 +210,12 @@ def _accept_position(db, user, body, position, rid, member, now):
     """Only a fresh explicit action may change the controller or room."""
     if body.position_epoch != (position.epoch if position else 0):
         return False
-    controls = position and position.device_id == body.device_id
+    login_digest = digest(db.info["login_sid"])
+    controls = (
+        position
+        and position.device_id == body.device_id
+        and _belongs_to_login(db.get(DevicePresence, (user.id, body.device_id)), login_digest)
+    )
     if controls and body.position_seq <= position.last_seq:
         return False
     if body.position_action in ("enter", "resume"):
@@ -163,7 +229,9 @@ def _accept_position(db, user, body, position, rid, member, now):
             ):
                 return False
             previous = db.get(DevicePresence, (user.id, position.device_id))
-            if not previous or previous.heartbeat_at < now - timedelta(seconds=WINDOW):
+            if not _belongs_to_login(
+                previous, login_digest
+            ) or previous.heartbeat_at < now - timedelta(seconds=WINDOW):
                 return False
             if previous.device_id != body.device_id:
                 db.delete(previous)
@@ -276,6 +344,7 @@ def update_presence(db, user, body):
             "position_seq",
         }
     )
+    detail["login_digest"] = digest(db.info["login_sid"])
     if ranking:
         detail["rank_revision"] = member.share_revision
     if body.status != "focusing":

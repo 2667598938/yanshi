@@ -21,6 +21,24 @@ def clock(_request: Request):
 
 
 def decode(request: Request, token: str, kind: str):
+    return _signed_claims(request, token, kind, check_expiry=True)
+
+
+def matches_logout_refresh(request: Request, bearer: str, refresh: dict) -> bool:
+    # Only veto logout of a separately validated refresh session. An expired
+    # access token cannot authenticate a user or authorize revocation on its own.
+    try:
+        access = _signed_claims(request, bearer, "access", check_expiry=False)
+    except ApiError:
+        return False
+    return (
+        bool(refresh.get("sid"))
+        and refresh["sid"] == access.get("sid")
+        and refresh["sub"] == access["sub"]
+    )
+
+
+def _signed_claims(request: Request, token: str, kind: str, *, check_expiry: bool):
     settings = request.app.state.settings
     try:
         data = jwt.decode(
@@ -29,6 +47,7 @@ def decode(request: Request, token: str, kind: str):
             audience=settings.jwt_audience,
             issuer=settings.jwt_issuer,
             algorithms=["HS256"],
+            options={"verify_exp": check_expiry},
         )
     except ExpiredSignatureError:
         raise ApiError(401, 40102, "登录已过期") from None
@@ -53,6 +72,7 @@ def get_current_user(request: Request, db=Depends(get_db)):
     from .services.session_security import require_active_session
 
     require_active_session(request, db, data)
+    db.info["login_sid"] = data["sid"]
     request.state.actor_id = user.id
     return user
 

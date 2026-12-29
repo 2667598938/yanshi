@@ -36,8 +36,7 @@ const aiRoute = '/admin/ai'
 const hasAiRoute = () =>
   router.getRoutes().some(({ path, meta }) => path === aiRoute && meta.requiresAdmin)
 async function logout() {
-  await auth.logout()
-  await router.replace('/login')
+  if ((await auth.logout()) !== false) await router.replace('/login')
 }
 async function changePassword() {
   if (busy.value) return

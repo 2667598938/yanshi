@@ -91,3 +91,31 @@ it('同一账号重新登录时，旧会话请求不能使用新凭证重放', a
   expect(fetch).toHaveBeenCalledOnce()
   expect(auth.tryRefresh).not.toHaveBeenCalled()
 })
+
+it('在跨标签页凭证锁内再次核对发起退出的身份', async () => {
+  const { authApi } = await import('../src/api')
+  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: 0, data: null })))
+  vi.stubGlobal('fetch', fetch)
+  let acquired
+  vi.stubGlobal('navigator', {
+    locks: {
+      request: vi.fn(
+        (_name, task) =>
+          new Promise((resolve) => {
+            acquired = () => resolve(task())
+          }),
+      ),
+    },
+  })
+  try {
+    const generation = auth.sessionGeneration
+    const closing = authApi.logout(() => generation === auth.sessionGeneration)
+    auth.sessionGeneration++
+    auth.accessToken = 'new-login'
+    acquired()
+    await closing
+    expect(fetch).not.toHaveBeenCalled()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

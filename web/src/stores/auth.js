@@ -177,21 +177,23 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     async logout() {
+      const owner = this.user?.id
+      const generation = this.sessionGeneration
+      const stillCurrent = () => this.user?.id === owner && this.sessionGeneration === generation
       const sync = await import('../sync/engine')
       await sync.pauseSyncForAccountSwitch()
       try {
+        if (!stillCurrent()) return false
         try {
-          const { groupApi } = await import('../api')
-          const { presenceDeviceId } = await import('../utils/presence')
-          await groupApi
-            ?.presence?.({ device_id: presenceDeviceId(), status: 'offline' })
-            ?.catch(() => {})
-          await authApi.logout()
+          // The server revokes this login and its room presence together.
+          await authApi.logout(stillCurrent)
         } catch {
           /* 忽略网络错误，本地照常登出 */
         }
+        if (!stillCurrent()) return false
         this.clear()
         await afterLogout()
+        return !this.user && this.sessionGeneration === generation + 1
       } finally {
         sync.resumeSyncAfterAccountSwitch()
       }

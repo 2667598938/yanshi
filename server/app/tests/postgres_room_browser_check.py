@@ -131,6 +131,23 @@ def test_room_disconnect_recovery_and_takeover(client):
             assert change(desktop, "leave") == first + 3
             expect(seat).to_contain_text("离线", timeout=15000)
             expect(count).to_have_text("0")
+            assert change(desktop, "enter") == first + 4
+            expect(seat).to_contain_text("空闲", timeout=15000)
+            expect(count).to_have_text("1")
+            desktop.evaluate(
+                """() => {
+                    history.pushState({}, '', '/me/data')
+                    window.dispatchEvent(new PopStateEvent('popstate'))
+                }"""
+            )
+            with desktop.expect_response(lambda res: res.url.endswith("/auth/logout")) as logout:
+                desktop.get_by_role("button", name="退出登录", exact=True).click()
+            assert logout.value.ok
+            ended = time.monotonic()
+            desktop.wait_for_url("**/login")
+            expect(seat).to_contain_text("离线", timeout=15000)
+            expect(count).to_have_text("0")
+            print(f"Peer observed logout after {time.monotonic() - ended:.2f} s")
             assert not errors, errors
         finally:
             browser.close()

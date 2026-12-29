@@ -7,6 +7,7 @@ import { enqueueRecord, syncNow, resetSyncRuntime } from '../src/sync/engine'
 
 vi.mock('../src/api', () => ({
   authApi: { login: vi.fn(), logout: vi.fn() },
+  groupApi: { presence: vi.fn().mockResolvedValue({}) },
   syncApi: { commands: vi.fn(), records: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() },
 }))
@@ -92,4 +93,36 @@ it('账号启动时不迁移无账号归属的旧本地计时，退出后仍可�
     localStorage.removeItem(LEGACY_SESS_KEY)
     localStorage.removeItem(MIGRATE_FLAG)
   }
+})
+
+it.each([31, 32])('旧登出回执迟到时保留新会话和本地库，当前账号为 %i', async (id) => {
+  const auth = useAuthStore()
+  let finish
+  authApi.logout.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  const closing = auth.logout()
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
+  authApi.login.mockResolvedValueOnce({ access_token: 'new-login', user: { id } })
+  await auth.login('new@example.invalid', 'fixture-password')
+  finish()
+  await closing
+  expect(auth.user?.id).toBe(id)
+  expect(auth.accessToken).toBe('new-login')
+  expect(activeAccountId()).toBe(id)
+})
+
+it('等待同步期间身份变更不再发出旧登出请求', async () => {
+  const auth = useAuthStore()
+  authApi.logout.mockClear()
+  const closing = auth.logout()
+  auth.sessionGeneration++
+  auth.user = { id: 32 }
+  auth.accessToken = 'other'
+  await closing
+  expect(authApi.logout).not.toHaveBeenCalled()
+  expect(auth.user?.id).toBe(32)
 })

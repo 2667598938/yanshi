@@ -331,8 +331,7 @@ async function onAvatarChange(e) {
 
 async function logout() {
   // 各账号使用独立本地库，登出后切换到游客库，未同步数据仍保留在原账号库
-  await auth.logout()
-  router.replace('/login')
+  if ((await auth.logout()) !== false) router.replace('/login')
 }
 
 async function switchAccount() {
@@ -898,7 +897,8 @@ function closeAndManageSchools() {
             </p>
             <p class="about-h">数据与隐私</p>
             <p>
-              同房成员确认后仅共享在线与学习状态，其他字段按本房设置授权，开启隐私模式后隐藏。错题、题图和解析图、AI 会话、密钥和资料个人备注不参与房间共享。可导出备份或退出登录。
+              同房成员确认后仅共享在线与学习状态，其他字段按本房设置授权，开启隐私模式后隐藏。错题、题图和解析图、AI
+              会话、密钥和资料个人备注不参与房间共享。可导出备份或退出登录。
             </p>
           </div>
           <button class="btn btn-primary btn-block mt16" @click="close">知道了</button>

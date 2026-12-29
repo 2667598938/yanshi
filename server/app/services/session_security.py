@@ -16,6 +16,10 @@ def require_active_session(request, db, claims, *, allow_legacy=False):
     sid = claims.get("sid")
     if sid is None and allow_legacy:
         return  # Existing refresh cookies upgrade without a password prompt.
+    require_active_sid(db, sid)
+
+
+def require_active_sid(db, sid):
     if not isinstance(sid, str) or not SID.fullmatch(sid):
         raise ApiError(401, 40101, "请刷新登录会话")
     row = db.get(TransientState, "session-revoked:" + sid)
