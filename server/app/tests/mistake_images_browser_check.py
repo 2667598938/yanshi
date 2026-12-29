@@ -6,6 +6,7 @@ import json
 import os
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image
 from sqlalchemy import select
@@ -14,6 +15,7 @@ from starlette.responses import FileResponse
 from app.models import Attachment, LearningRecord
 from app.tests.postgres_room_browser_check import local_site
 from app.tests.test_room_sharing import account, admin
+from app.tests.test_sync import op_id, send, task
 
 
 def picture(width):
@@ -30,6 +32,7 @@ def test_mistake_images_across_devices(client):
     _, other = account(client, owner, 2)
     assert client.put("/api/v1/users/me", headers=me, json={"onboarding_state": "done"}).is_success
 
+    @client.app.get("/ai")
     @client.app.get("/mistakes")
     def mistakes():
         return FileResponse(Path(__file__).resolve().parents[3] / "web/dist/index.html")
@@ -222,14 +225,40 @@ def test_mistake_images_across_devices(client):
             expect(desktop.locator(".dk-content")).to_have_text(changed)
             explain.click()
             desktop.get_by_test_id("confirm-ok").click()
-            expect(desktop.locator(".composer textarea")).to_have_value(
-                f"请讲解这道错题的考点、解题思路和易错点。\n题目：{changed}\n我的思路：分部积分\n已有解析：代入上下限",
-                timeout=15000,
+            prompt = (
+                f"请讲解这道错题的考点、解题思路和易错点。\n题目：{changed}\n"
+                "我的思路：分部积分\n已有解析：代入上下限"
             )
-            images = desktop.locator(".pending-images img")
-            expect(images).to_have_count(3)
-            for index, width in enumerate([112, 134, 123]):
-                expect(images.nth(index)).to_have_js_property("naturalWidth", width)
+
+            def check_draft(page):
+                expect(page.locator(".composer textarea")).to_have_value(prompt, timeout=15000)
+                images = page.locator(".pending-images img")
+                expect(images).to_have_count(3)
+                for index, width in enumerate([112, 134, 123]):
+                    expect(images.nth(index)).to_have_js_property("naturalWidth", width)
+
+            check_draft(desktop)
+            # A deleted task can share an ID with the local-only unsent AI draft.
+            key = "ai:draft"
+            for revision, body in enumerate([task(key), None]):
+                change = {"id": key, "expectedRevision": revision, "record": body}
+                assert send(client, me, op_id(), [change]).is_success
+            snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
+            assert {"id": key, "record": None, "revision": 2} in snapshot["records"]
+            # A subsequent request with a newer cursor proves the deletion page committed.
+            for _ in range(5):
+                with desktop.expect_request("**/api/v1/sync/records*") as observed:
+                    desktop.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                query = parse_qs(urlsplit(observed.value.url).query)
+                if int(query.get("since", ["-1"])[0]) >= snapshot["cursor"]:
+                    break
+            else:
+                raise AssertionError("Did not consume the task deletion")
+            # Fresh tab has neither the old composer state nor its sessionStorage.
+            reopened = desktop.context.new_page()
+            reopened.on("pageerror", lambda error: errors.append(str(error)))
+            reopened.goto(origin + "/ai", wait_until="domcontentloaded")
+            check_draft(reopened)
             assert not errors, errors
         finally:
             browser.close()

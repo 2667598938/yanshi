@@ -33,7 +33,19 @@ const TABLE_BY_TYPE = {
 }
 const pendingKey = 'pendingLearningCommand'
 const batchLimit = 200
-const SYNCABLE_TABLES = ['subjects', 'sessions', 'tasks', 'mistakes', 'kv', 'timeNodes']
+const RECORD_TABLES = ['subjects', 'sessions', 'tasks', 'mistakes', 'timeNodes']
+const SYNCABLE_TABLES = [...RECORD_TABLES, 'kv']
+const SETTING_KEYS = new Map([
+  ['preferences', 'learning-settings'],
+  ['profile', 'profile'],
+])
+
+// kv 还包含未发送的草稿和本机缓存。学习记录的 ID 可能恰好与这些键相同。
+function deletionTargets(id) {
+  return id === SETTING_KEYS.get('preferences') || id === SETTING_KEYS.get('profile')
+    ? SYNCABLE_TABLES
+    : RECORD_TABLES
+}
 // 帖子/收藏走各自的服务端接口，不能混入学习数据的通用同步命令
 const COMMUNITY_TYPES = new Set(['post', 'postEdit', 'postDelete', 'favorite'])
 const TYPE_LABEL = {
@@ -237,9 +249,46 @@ export async function resolveConflict(id, choice) {
   scheduleSync()
 }
 
+// 只有明确的 null 才是墓碑。冲突时版本 0 表示云端从未保存过该记录。
+function checkServerEntry(entry, { conflict = false } = {}) {
+  const { id, revision, record } = entry ?? {}
+  if (
+    typeof id !== 'string' ||
+    !id ||
+    !Number.isSafeInteger(revision) ||
+    revision < (conflict && record === null ? 0 : 1) ||
+    (record !== null &&
+      (record?.id !== id ||
+        typeof record.type !== 'string' ||
+        !record.type ||
+        (SETTING_KEYS.has(record.type) &&
+          (SETTING_KEYS.get(record.type) !== id || record.key !== id))))
+  )
+    throw new Error('云端学习记录不完整，保留本机内容')
+}
+
+function checkRecordPage(data, since) {
+  const { records, cursor, hasMore } = data ?? {}
+  // 无游标的旧版完整快照亦可读取。服务端还原备份时会返回游标较小的完整快照。
+  if (
+    !Array.isArray(records) ||
+    (cursor !== undefined && (!Number.isSafeInteger(cursor) || cursor < 0)) ||
+    (hasMore !== undefined && typeof hasMore !== 'boolean') ||
+    (hasMore && (since === undefined || cursor === undefined || cursor <= since))
+  )
+    throw new Error('同步分页信息无效，保留原游标')
+  const ids = new Set()
+  for (const entry of records) {
+    checkServerEntry(entry)
+    if (ids.has(entry.id)) throw new Error('云端记录编号重复，保留原游标')
+    ids.add(entry.id)
+  }
+}
+
 // 直接采用服务端记录（record 为 null 表示云端已删除，物理删除本地对应行）
 async function applyServerRecord(id, revision, record) {
-  if (record) {
+  checkServerEntry({ id, revision, record }, { conflict: true })
+  if (record !== null) {
     const table = TABLE_BY_TYPE[record.type]
     if (table) {
       const rest = plain(record)
@@ -248,7 +297,7 @@ async function applyServerRecord(id, revision, record) {
       await db[table].put(rest)
     }
   } else {
-    for (const table of SYNCABLE_TABLES) {
+    for (const table of deletionTargets(id)) {
       const local = await db[table].get(id)
       if (local) await db[table].delete(id)
     }
@@ -337,16 +386,18 @@ async function pushOutbox() {
     let conflict
     if (error.code === 40902) {
       conflict = error.data?.conflicts?.[0]
-      if (!conflict) throw error
+      if (!conflict || !sentById.has(conflict.id)) throw error
+      checkServerEntry(conflict, { conflict: true })
     } else if (error.code === 42201 && error.data?.record_id) {
       const id = error.data.record_id
-      if (!sentById.has(id)) throw error
+      if (sentById.get(id)?.type !== 'session') throw error
       const cloud = await syncApi.records()
-      const current = (cloud.records || []).find((row) => row.id === id)
+      checkRecordPage(cloud)
+      const current = cloud.records.find((row) => row.id === id)
       conflict = {
         id,
-        revision: current?.revision || 0,
-        record: current?.record || null,
+        revision: current?.revision ?? 0,
+        record: current?.record ?? null,
         invalid_session: true,
         message: error.message,
       }
@@ -354,7 +405,6 @@ async function pushOutbox() {
       throw error
     }
 
-    if (conflict && !sentById.has(conflict.id)) throw error
     let entry
     const applied = await finishBatch(scope, batch, async () => {
       if (!conflict) return
@@ -446,7 +496,7 @@ async function reconcileLegacyMistakes() {
   if (candidates) {
     const data = await syncApi.records()
     scope.assertCurrent()
-    if (!Array.isArray(data.records) || data.hasMore) return
+    checkRecordPage(data)
     for (const entry of data.records) await repairMissedMistake(scope, entry)
   }
   scope.assertCurrent()
@@ -470,13 +520,14 @@ async function pullAll() {
     async () => {
       scope.assertCurrent()
       if ((await syncMeta.get('pullCursor'))?.value !== cursor) return false
-      for (const entry of data.records || []) {
+      checkRecordPage(data, cursor)
+      for (const entry of data.records) {
         const { id, record, revision } = entry
         if (heldIds.has(id) || (await syncMeta.get(`conflict:${id}`))) continue
         if (await outbox.where('recordId').equals(id).first()) continue
-        if (!record) {
+        if (record === null) {
           // 删除也有版本。旧响应不能删除本机刚获提交回执的更新版本。
-          for (const name of SYNCABLE_TABLES) {
+          for (const name of deletionTargets(id)) {
             const row = await localDb[name].get(id)
             if (row && (row._rev || 0) < revision) {
               await localDb[name].delete(id)
@@ -496,8 +547,7 @@ async function pullAll() {
           if (await repairMissedMistake(scope, entry)) queued = true
         }
       }
-      if (cursor === undefined && !data.hasMore && Array.isArray(data.records))
-        await syncMeta.put({ key: LEGACY_MISTAKE_RECOVERY, value: 1 })
+      if (cursor === undefined) await syncMeta.put({ key: LEGACY_MISTAKE_RECOVERY, value: 1 })
       await syncMeta.put({ key: 'lastPullAt', value: Date.now() })
       if (data.cursor !== undefined) await syncMeta.put({ key: 'pullCursor', value: data.cursor })
       scope.assertCurrent()

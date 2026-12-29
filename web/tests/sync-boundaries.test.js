@@ -518,3 +518,191 @@ it('释放批次时写入失败，冲突和待发记录随事务一起回滚，�
   expect((await db.syncMeta.get('conflict:' + id)).value.localRecord.title).toBe('保留本机')
   expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
 })
+
+const pulledTask = (id, revision) => ({
+  id,
+  revision,
+  record: { id, type: 'task', title: '来自云端' },
+})
+
+it.each([
+  ['缺少记录数组', { cursor: 12 }],
+  ['空值记录数组', { cursor: 12, records: null }],
+  ['无效游标', { cursor: -1, records: [] }],
+  ['非整数游标', { cursor: 12.5, records: [] }],
+  ['错误分页标记', { cursor: 12, records: [], hasMore: 'false' }],
+  ['分页没有游标', { records: [pulledTask('a', 1)], hasMore: true }],
+  ['分页原地重复', { cursor: 10, records: [pulledTask('a', 1)], hasMore: true }],
+  ['分页向后倒退', { cursor: 8, records: [pulledTask('a', 1)], hasMore: true }],
+])('拉取响应%s时保留原游标，不继续请求下一页', async (_name, page) => {
+  await db.syncMeta.bulkPut([
+    { key: 'bootstrapDone', value: 1 },
+    { key: 'pullCursor', value: 10 },
+  ])
+  syncApi.records.mockResolvedValueOnce(page)
+  const outcome = await syncNow()
+  await waitForSync()
+  expect(outcome).toBe(false)
+  expect(syncApi.records).toHaveBeenCalledTimes(1)
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(10)
+  expect(await db.syncMeta.get('lastPullAt')).toBeUndefined()
+  expect(await db.tasks.count()).toBe(0)
+})
+
+it.each([
+  ['遗漏正文', { id: 'b', revision: 3 }],
+  ['空字符串冒充删除', { id: 'b', revision: 3, record: '' }],
+  ['正文编号不符', { ...pulledTask('other', 3), id: 'b' }],
+  ['缺少类型', { id: 'b', revision: 3, record: { id: 'b' } }],
+  ['版本不合法', pulledTask('b', '3')],
+  ['版本为零', pulledTask('b', 0)],
+  ['编号重复', pulledTask('a', 4)],
+])('增量页%s时不写入半页、不误删，重试仍从上个游标开始', async (_name, bad) => {
+  await db.syncMeta.bulkPut([
+    { key: 'bootstrapDone', value: 1 },
+    { key: 'pullCursor', value: 10 },
+  ])
+  const local = { id: 'b', title: '保留本机', _rev: 2 }
+  await db.tasks.add(local)
+  syncApi.records.mockResolvedValueOnce({ records: [pulledTask('a', 1), bad], cursor: 12 })
+  expect(await syncNow()).toBe(false)
+  expect(await db.tasks.toArray()).toEqual([local])
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(10)
+  syncApi.records.mockResolvedValueOnce({
+    records: [pulledTask('a', 1), { id: 'b', revision: 3, record: null }],
+    cursor: 12,
+  })
+  expect(await syncNow()).toBe(true)
+  expect(syncApi.records).toHaveBeenLastCalledWith({ since: 10 })
+  expect(await db.tasks.toArray()).toEqual([{ id: 'a', title: '来自云端', _rev: 1 }])
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(12)
+})
+
+it('服务器从备份恢复后完整快照的较小游标仍然生效，兼容院校关系', async () => {
+  await db.syncMeta.bulkPut([
+    { key: 'bootstrapDone', value: 1 },
+    { key: 'pullCursor', value: 999 },
+  ])
+  syncApi.records.mockResolvedValueOnce({
+    records: [
+      pulledTask('a', 1),
+      { id: 'u', revision: 2, record: { id: 'u', type: 'userSchool' } },
+    ],
+    cursor: 4,
+    hasMore: false,
+  })
+  expect(await syncNow()).toBe(true)
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(4)
+  expect((await db.tasks.get('a'))._rev).toBe(1)
+})
+
+it('首登缺少记录时不宣告初始化完成，也不把本机默认数据推上云端', async () => {
+  await db.tasks.add({ id: 't', title: '预置任务' })
+  syncApi.records.mockResolvedValueOnce({ cursor: 8 })
+  expect(await syncNow()).toBe(false)
+  expect(await db.syncMeta.get('bootstrapDone')).toBeUndefined()
+  expect(await db.syncMeta.get('pullCursor')).toBeUndefined()
+  expect(await db.outbox.count()).toBe(0)
+  expect(syncApi.commands).not.toHaveBeenCalled()
+})
+
+it.each(['conflict', 'invalid'])('异常%s响应不能将正文缺失当成云端已删除', async (kind) => {
+  const invalid = kind === 'invalid'
+  const table = invalid ? 'sessions' : 'tasks'
+  const local = { id: 't', title: '本机编辑', actualSec: 360, _rev: 2 }
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord(table, local, { create: true })
+  if (invalid) {
+    syncApi.commands.mockRejectedValueOnce({
+      code: 42201,
+      data: { record_id: 't' },
+      message: '无效计时',
+    })
+    syncApi.records.mockResolvedValueOnce({ cursor: 5 })
+  } else {
+    syncApi.commands.mockRejectedValueOnce({
+      code: 40902,
+      data: { conflicts: [{ id: 't', revision: 3 }] },
+    })
+  }
+  const outcome = await syncNow()
+  await waitForSync()
+  expect(outcome).toBe(false)
+  expect(await db[table].get('t')).toEqual(local)
+  expect(await db.outbox.count()).toBe(1)
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeDefined()
+  expect(await db.syncMeta.get('conflict:t')).toBeUndefined()
+  expect(syncState.pendingConflicts).toEqual([])
+})
+
+it.each(['pull', 'ack', 'conflict'])(
+  '云端删除与本机草稿同名的任务时只删学习数据（%s）',
+  async (kind) => {
+    const id = 'ai:draft'
+    const draft = { key: id, value: { text: '还没发送的私有文字' }, version: 'draft-1' }
+    await db.kv.put(draft)
+    await db.tasks.put({ id, title: '和草稿同名', _rev: 1 })
+    await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+    if (kind === 'pull') {
+      syncApi.records.mockResolvedValueOnce({
+        records: [{ id, revision: 2, record: null }],
+        cursor: 33,
+      })
+    } else {
+      await enqueueDelete('tasks', id)
+      if (kind === 'conflict')
+        syncApi.commands.mockRejectedValueOnce({
+          code: 40902,
+          data: { conflicts: [{ id, revision: 2, record: null }] },
+        })
+    }
+    expect(await syncNow()).toBe(true)
+    if (kind === 'conflict') await resolveConflict(id, 'cloud')
+    expect(await db.tasks.get(id)).toBeUndefined()
+    expect(await db.kv.get(id)).toEqual(draft)
+  },
+)
+
+it.each(['preferences', 'profile'])('拒绝将 %s 写入本机草稿键', async (type) => {
+  const id = type === 'profile' ? 'profile' : 'learning-settings'
+  const draft = { key: 'ai:draft', value: { text: '保留草稿' } }
+  await db.kv.put(draft)
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  syncApi.records.mockResolvedValueOnce({
+    records: [{ id, revision: 2, record: { id, type, key: draft.key, value: {} } }],
+    cursor: 9,
+  })
+  expect(await syncNow()).toBe(false)
+  expect(await db.kv.get(draft.key)).toEqual(draft)
+  expect(await db.syncMeta.get('pullCursor')).toBeUndefined()
+})
+
+it('有效分页仍可自动继续，云端设置允许写入和删除', async () => {
+  const id = 'profile'
+  await db.syncMeta.bulkPut([
+    { key: 'bootstrapDone', value: 1 },
+    { key: 'pullCursor', value: 2 },
+  ])
+  syncApi.records
+    .mockResolvedValueOnce({
+      records: [
+        {
+          id,
+          revision: 2,
+          record: { id, type: 'profile', key: id, value: { nickname: '本地验收' } },
+        },
+      ],
+      cursor: 3,
+      hasMore: true,
+    })
+    .mockResolvedValueOnce({ records: [pulledTask('a', 1)], cursor: 4, hasMore: false })
+  expect(await syncNow()).toBe(true)
+  await waitForSync()
+  expect(syncApi.records).toHaveBeenLastCalledWith({ since: 3 })
+  expect((await db.tasks.get('a'))._rev).toBe(1)
+  expect((await db.kv.get(id)).value.nickname).toBe('本地验收')
+  syncApi.records.mockResolvedValueOnce({ records: [{ id, revision: 3, record: null }], cursor: 5 })
+  expect(await syncNow()).toBe(true)
+  expect(await db.kv.get(id)).toBeUndefined()
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(5)
+})
