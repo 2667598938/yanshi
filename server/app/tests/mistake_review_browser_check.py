@@ -295,16 +295,39 @@ def test_stale_tab_cannot_delete_new_review(client):
             old.locator(".mistake-detail-mask .ra-btn.danger").click()
             expect(old.locator(".stage-text")).to_have_text("第 2 / 8 轮复习")
             expect(old.locator(".review-actions .btn-primary")).to_be_disabled()
+
+            # Hold both tabs' first online submissions, then deliver the responses
+            # in reverse order. The backend must only commit one review.
+            held = []
+
+            def intercept(route):
+                body = route.request.post_data_json
+                if any(change["id"] == key for change in body["changes"]):
+                    held.append((route, body))
+                else:
+                    route.continue_()
+
+            ctx.route(origin + "/api/v1/sync/commands", intercept)
             ctx.set_offline(False)
             deadline = time.monotonic() + 20
-            while True:
-                with client.app.state.session_factory() as db:
-                    row = db.get(LearningRecord, (uid, key))
-                    assert row is not None and not row.deleted
-                    saved = json.loads(row.body)
-                if saved.get("stage") == 1 or time.monotonic() >= deadline:
-                    break
-                active.wait_for_timeout(100)
+            while len(held) < 2 and time.monotonic() < deadline:
+                active.wait_for_timeout(50)
+            assert len(held) == 2
+            assert held[0][0].request.frame.page != held[1][0].request.frame.page
+            assert held[0][1] == held[1][1]
+            responses = [route.fetch() for route, _ in held]
+            assert all(response.ok for response in responses)
+            assert responses[0].json()["data"] == responses[1].json()["data"]
+            for (route, _), response in reversed(list(zip(held, responses, strict=True))):
+                # Pull starts only after this tab has handled the command receipt.
+                with route.request.frame.page.expect_request("**/api/v1/sync/records*"):
+                    route.fulfill(response=response)
+            ctx.unroute(origin + "/api/v1/sync/commands", intercept)
+            with client.app.state.session_factory() as db:
+                row = db.get(LearningRecord, (uid, key))
+                assert row is not None and not row.deleted
+                assert row.revision == 2
+                saved = json.loads(row.body)
             assert saved["content"] == record["content"]
             assert saved["stage"] == 1 and len(saved["history"]) == 1
             assert saved["history"][0]["remembered"] is True

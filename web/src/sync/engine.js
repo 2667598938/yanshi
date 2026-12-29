@@ -31,6 +31,8 @@ const TABLE_BY_TYPE = {
   preferences: 'kv',
   profile: 'kv',
 }
+const pendingKey = 'pendingLearningCommand'
+const batchLimit = 200
 const SYNCABLE_TABLES = ['subjects', 'sessions', 'tasks', 'mistakes', 'kv', 'timeNodes']
 // 帖子/收藏走各自的服务端接口，不能混入学习数据的通用同步命令
 const COMMUNITY_TYPES = new Set(['post', 'postEdit', 'postDelete', 'favorite'])
@@ -126,7 +128,7 @@ export async function enqueueDelete(table, id) {
     const live = await db[table].get(id)
     const existing = await db.outbox.where('recordId').equals(id).first()
     const expectedRevision = live?._rev || existing?.expectedRevision || 0
-    const batch = await db.syncMeta.get('pendingLearningCommand')
+    const batch = await db.syncMeta.get(pendingKey)
     const inFlight = batch?.value?.items.some((item) => item.recordId === id)
     await db[table].delete(id)
     if (expectedRevision === 0 && !inFlight && !(await db.syncMeta.get(`conflict:${id}`))) {
@@ -172,33 +174,27 @@ async function applyRevision(id, revision, record, type) {
 }
 
 // 把一条 40902 冲突移出 outbox、挂起等待用户裁决；其余记录下一轮继续推送
-async function holdConflict(conflict) {
+async function holdConflict(db, conflict) {
   const { id, revision: serverRevision, record: serverRecord } = conflict
-  const scope = localAccountScope()
-  const { outbox, syncMeta } = scope.db
+  const { outbox, syncMeta } = db
   const key = `conflict:${id}`
-  const entry = await scope.db.transaction('rw', outbox, syncMeta, async () => {
-    scope.assertCurrent()
-    // 跨窗口的待发内容可能在请求期间改变，读取、移出队列与保存冲突一起提交。
-    const local = await outbox.where('recordId').equals(id).first()
-    if (!local) return (await syncMeta.get(key))?.value
-    const value = {
-      id,
-      type: local.type,
-      invalidSession: !!conflict.invalid_session,
-      message: conflict.message || '',
-      label: TYPE_LABEL[local.type] || '学习记录',
-      localRecord: local.record,
-      expectedRevision: local.expectedRevision,
-      serverRevision,
-      serverRecord,
-    }
-    await outbox.delete(local.id)
-    await syncMeta.put({ key, value: plain(value) })
-    return value
-  })
-  scope.assertCurrent()
-  reflectConflict(id, entry)
+  // Read the latest edit under the same lock as the pending batch.
+  const local = await outbox.where('recordId').equals(id).first()
+  if (!local) return (await syncMeta.get(key))?.value
+  const value = {
+    id,
+    type: local.type,
+    invalidSession: !!conflict.invalid_session,
+    message: conflict.message || '',
+    label: TYPE_LABEL[local.type] || '学习记录',
+    localRecord: local.record,
+    expectedRevision: local.expectedRevision,
+    serverRevision,
+    serverRecord,
+  }
+  await outbox.delete(local.id)
+  await syncMeta.put({ key, value: plain(value) })
+  return value
 }
 
 // 用户裁决单条冲突：
@@ -259,113 +255,158 @@ async function applyServerRecord(id, revision, record) {
   }
 }
 
-async function pushOutbox() {
-  let batch = (await db.syncMeta.get('pendingLearningCommand'))?.value
-  const replaying = !!batch
-  let followUp = false
-  if (!batch) {
-    await db.transaction('rw', db.outbox, db.mistakes, db.syncMeta, async () => {
-      const all = await db.outbox
-        .orderBy('createdAt')
-        .filter((item) => !COMMUNITY_TYPES.has(item.type) && !heldIds.has(item.recordId))
-        .limit(200)
-        .toArray()
-      const items = []
-      for (const it of all) {
-        if (COMMUNITY_TYPES.has(it.type)) continue
-        if (heldIds.has(it.recordId)) continue
-        if (it.type === 'mistake' && it.record) {
-          const local = await db.mistakes.get(it.recordId)
-          // 图片未全部补传时保留队列，避免云端不完整记录回拉覆盖本机 Blob。
-          if (
-            local &&
-            ['images', 'answerImages'].some((field) =>
-              (local[field] || []).some((image) => typeof image !== 'string'),
-            )
+// Multiple tabs can replay one command. Only the first matching receipt can
+// update local records and release the command, including on server rejection.
+async function finishBatch(scope, batch, apply) {
+  const { db } = scope
+  const tables = [...SYNCABLE_TABLES.map((table) => db[table]), db.outbox, db.syncMeta]
+  return db.transaction('rw', tables, async () => {
+    scope.assertCurrent()
+    const pending = (await db.syncMeta.get(pendingKey))?.value
+    if (pending?.operationId !== batch.operationId) return false
+    await apply()
+    await db.syncMeta.delete(pendingKey)
+    scope.assertCurrent()
+    return true
+  })
+}
+
+// The server limit applies to ready changes, not the first 200 outbox rows.
+// This scan and the saved command share a write transaction, so offsets are stable.
+async function readyChanges(db) {
+  const items = []
+  for (let offset = 0; ; offset += batchLimit) {
+    const page = await db.outbox.orderBy('createdAt').offset(offset).limit(batchLimit).toArray()
+    for (const item of page) {
+      if (COMMUNITY_TYPES.has(item.type) || heldIds.has(item.recordId)) continue
+      if (item.type === 'mistake' && item.record) {
+        const row = await db.mistakes.get(item.recordId)
+        if (
+          ['images', 'answerImages'].some((field) =>
+            row?.[field]?.some((image) => typeof image !== 'string'),
           )
-            continue
-        }
-        items.push(it)
+        )
+          continue
       }
-      if (!items.length) return
-      // 将批次与操作ID持久化；响应丢失或页面重启时重放完全相同的命令。
-      batch = { operationId: uid('op-'), items }
-      await db.syncMeta.put({ key: 'pendingLearningCommand', value: plain(batch) })
-    })
+      items.push(item)
+      if (items.length === batchLimit) return items
+    }
+    if (page.length < batchLimit) return items
   }
+}
+
+function matchesReceipt(change, sent) {
+  if (!sent || !Number.isSafeInteger(change.revision) || change.revision <= sent.expectedRevision)
+    return false
+  if (sent.record === null) return change.record === null
+  return change.record?.id === change.id && change.record.type === sent.type
+}
+
+async function pushOutbox() {
+  const scope = localAccountScope()
+  const { db } = scope
+  let batch
+  let replaying = false
+  let followUp = false
+  await db.transaction('rw', db.outbox, db.mistakes, db.syncMeta, async () => {
+    scope.assertCurrent()
+    batch = (await db.syncMeta.get(pendingKey))?.value
+    if (batch) {
+      replaying = true
+      return
+    }
+    const items = await readyChanges(db)
+    if (!items.length) return
+    // 将批次与操作ID持久化；响应丢失或页面重启时重放完全相同的命令。
+    batch = { operationId: uid('op-'), items }
+    await db.syncMeta.put({ key: pendingKey, value: plain(batch) })
+    scope.assertCurrent()
+  })
   if (!batch) return
   const changes = batch.items.map((it) => ({
     id: it.recordId,
     expectedRevision: it.expectedRevision,
     record: it.record,
   }))
+  const sentById = new Map(batch.items.map((item) => [item.recordId, item]))
+  let data
   try {
-    const data = await syncApi.commands(batch.operationId, changes)
-    if ((data.changed || []).length !== batch.items.length)
-      throw new Error('同步响应不完整，保留待确认批次')
-    await db.transaction(
-      'rw',
-      ...SYNCABLE_TABLES.map((table) => db[table]),
-      db.outbox,
-      db.syncMeta,
-      async () => {
-        for (const ch of data.changed) {
-          const sent = batch.items.find((item) => item.recordId === ch.id)
-          const current = await db.outbox.where('recordId').equals(ch.id).first()
-          if (current && current.version === sent.version) {
-            await applyServerRecord(ch.id, ch.revision, ch.record)
-            await db.outbox.delete(current.id)
-          } else if (current) {
-            // 请求期间又有本机修改：仅更新基准版本，不覆盖新内容或删除新队列。
-            await applyRevision(ch.id, ch.revision, ch.record, sent.type)
-            await db.outbox.update(current.id, { expectedRevision: ch.revision })
-            // The debounce for an offline edit can have expired while replaying
-            // an older batch. Flush the rebased record once the receipt commits.
-            if (replaying) followUp = true
-          }
-        }
-        await db.syncMeta.delete('pendingLearningCommand')
-      },
-    )
-    if (followUp) queued = true
-    return true
-  } catch (e) {
-    if (e.code === 40902) {
-      // 服务端在首个冲突处整批回滚、只回该条冲突；挂起它交用户裁决，其余下一轮再推
-      const conflict = e?.data?.conflicts?.[0]
-      if (conflict) await holdConflict(conflict)
-      else console.warn('同步冲突缺少明细，稍后重试')
-      await db.syncMeta.delete('pendingLearningCommand')
-    } else if (e.code === 42201 && e.data?.record_id) {
-      const id = e.data.record_id
+    data = await syncApi.commands(batch.operationId, changes)
+  } catch (error) {
+    scope.assertCurrent()
+    let conflict
+    if (error.code === 40902) {
+      conflict = error.data?.conflicts?.[0]
+      if (!conflict) throw error
+    } else if (error.code === 42201 && error.data?.record_id) {
+      const id = error.data.record_id
+      if (!sentById.has(id)) throw error
       const cloud = await syncApi.records()
       const current = (cloud.records || []).find((row) => row.id === id)
-      await holdConflict({
+      conflict = {
         id,
         revision: current?.revision || 0,
         record: current?.record || null,
         invalid_session: true,
-        message: e.message,
-      })
-      const local = await db.sessions.get(id)
-      if (local)
-        await db.sessions.put({
-          ...local,
-          validation_issue: e.message,
-          conflict_duration_sec: local.actualSec,
-          actualSec: 0,
-        })
-      await db.syncMeta.delete('pendingLearningCommand')
+        message: error.message,
+      }
+    } else if (error.code !== 40903) {
+      throw error
+    }
+
+    if (conflict && !sentById.has(conflict.id)) throw error
+    let entry
+    const applied = await finishBatch(scope, batch, async () => {
+      if (!conflict) return
+      entry = await holdConflict(db, conflict)
+      if (conflict.invalid_session) {
+        const local = await db.sessions.get(conflict.id)
+        if (local)
+          await db.sessions.put({
+            ...local,
+            validation_issue: error.message,
+            conflict_duration_sec: local.actualSec,
+            actualSec: 0,
+          })
+      }
+    })
+    if (!applied) return true
+    if (conflict) reflectConflict(conflict.id, entry)
+    else console.warn('操作 ID 复用，下轮换新 opId 重试')
+    if (conflict?.invalid_session) {
       queued = true
       return true
-    } else if (e.code === 40903) {
-      // 操作 ID 复用：下轮换新 opId 即可（outbox 保留）
-      console.warn('操作 ID 复用，下轮换新 opId 重试')
-      await db.syncMeta.delete('pendingLearningCommand')
-    } else {
-      throw e
     }
+    return
   }
+
+  // A same-length list with duplicate or unrelated IDs is not a receipt.
+  if (
+    (data.operationId != null && data.operationId !== batch.operationId) ||
+    !Array.isArray(data.changed) ||
+    data.changed.length !== batch.items.length ||
+    new Set(data.changed.map((change) => change.id)).size !== batch.items.length ||
+    data.changed.some((change) => !matchesReceipt(change, sentById.get(change.id)))
+  )
+    throw new Error('同步响应不匹配，保留待确认批次')
+
+  await finishBatch(scope, batch, async () => {
+    for (const ch of data.changed) {
+      const sent = sentById.get(ch.id)
+      const current = await db.outbox.where('recordId').equals(ch.id).first()
+      if (current && current.version === sent.version) {
+        await applyServerRecord(ch.id, ch.revision, ch.record)
+        await db.outbox.delete(current.id)
+      } else if (current) {
+        // Only rebase a newer local edit. Never replace it with the sent body.
+        await applyRevision(ch.id, ch.revision, ch.record, sent.type)
+        await db.outbox.update(current.id, { expectedRevision: ch.revision })
+        if (replaying) followUp = true
+      }
+    }
+  })
+  if (followUp) queued = true
+  return true
 }
 
 const LEGACY_MISTAKE_RECOVERY = 'legacy:mistake-recovery:v1'
@@ -378,7 +419,7 @@ async function repairMissedMistake(scope, { id, record, revision }) {
     scope.assertCurrent()
     if (heldIds.has(id) || (await syncMeta.get(`conflict:${id}`))) return false
     if (await outbox.where('recordId').equals(id).first()) return false
-    const batch = await syncMeta.get('pendingLearningCommand')
+    const batch = await syncMeta.get(pendingKey)
     if (batch?.value?.items.some((item) => item.recordId === id)) return false
     const local = await mistakes.get(id)
     if (!local || local._rev !== revision) return false
