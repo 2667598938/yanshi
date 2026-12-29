@@ -284,12 +284,19 @@ def mark_deleted(row):
 
 def purge_marked(db, settings, *, keys=None, limit=100):
     """Only process committed tombstones. A crash leaves a retryable, charged row."""
+    purged, freed, _ = _purge_page(db, settings, keys, limit, None)
+    return purged, freed
+
+
+def _purge_page(db, settings, keys, limit, after_id):
     from .image_storage import ImageStorage
 
     _write_transaction(db)
     query = select(Attachment).where(
         Attachment.deleted_at.is_not(None), Attachment.biz_type != "ops"
     )
+    if after_id is not None:
+        query = query.where(Attachment.id > after_id)
     if keys is not None:
         query = query.where(Attachment.object_key.in_(keys))
     rows = db.scalars(
@@ -311,13 +318,23 @@ def purge_marked(db, settings, *, keys=None, limit=100):
         db.delete(row)
         freed += int(row.size_bytes or 0)
         purged += 1
+    last_id = rows[-1].id if rows and len(rows) == limit else None
     db.commit()
-    return purged, freed
+    return purged, freed, last_id
 
 
 def purge_deleted_attachments(session_factory, settings, limit=100):
     with session_factory() as db:
-        return purge_marked(db, settings, limit=limit)[0]
+        # Advance past retained or failed rows, releasing locks between pages.
+        after_id = None
+        total = 0
+        while limit is None or total < limit:
+            remaining = None if limit is None else limit - total
+            count, _, after_id = _purge_page(db, settings, None, remaining, after_id)
+            total += count
+            if after_id is None:
+                break
+        return total
 
 
 ORPHAN_GRACE_HOURS = 24

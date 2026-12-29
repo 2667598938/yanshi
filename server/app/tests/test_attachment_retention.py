@@ -312,3 +312,25 @@ def test_avatar_rotation_keeps_existing_ticket_reference(client):
     state = client.app.state
     assert attachments.purge_deleted_attachments(state.session_factory, state.settings) == 0
     assert view(client, buyer, key).is_success
+
+
+def test_maintenance_skips_referenced_tombstones_without_starving_later_rows(client):
+    _, _, buyer, url = manual_order(client)
+    proof, first, second = [
+        upload(client, ROOT + "/image", buyer, biz="proof").json()["data"]["key"] for _ in range(3)
+    ]
+    assert client.post(url + "/proof", headers=buyer, json={"proof_keys": [proof]}).is_success
+    state = client.app.state
+    # Simulate an old tombstone still referenced by an order, followed by two retries.
+    query = select(Attachment).where(Attachment.object_key.in_([proof, first, second]))
+    with state.session_factory() as db:
+        for row in db.scalars(query):
+            attachments.mark_deleted(row)
+        db.commit()
+    for expected in ({proof, second}, {proof}):
+        assert (
+            attachments.purge_deleted_attachments(state.session_factory, state.settings, limit=1)
+            == 1
+        )
+        with state.session_factory() as db:
+            assert {row.object_key for row in db.scalars(query)} == expected
