@@ -108,6 +108,18 @@ python -m pytest -q app/tests/test_ai_litellm.py app/tests/test_ai_gateway_failo
 
 测试会自建临时数据库并 mock AI，不会访问真实网络。
 
+### 复核依赖审计
+
+在 `server` 目录使用单独的 Python 3.12 虚拟环境。CI 先从头解析应用依赖，避免审计环境预装的包从 pip 安装计划中消失。再逐项扫描四份锁文件的固定版本，包括测试工具。第二次扫描直接读取版本，哈希安装和依赖解析仍由其他步骤验证。两次扫描都需要访问漏洞库，发现漏洞或无法收集依赖时会阻断 CI。
+
+```bash
+python -m pip install pip-audit==2.10.1
+PIP_IGNORE_INSTALLED=1 python -m pip_audit -r requirements.lock --require-hashes --strict
+python -m pip_audit --disable-pip --require-hashes --strict \
+  -r requirements.lock -r requirements-postgresql-ci.lock \
+  -r requirements-browser-ci.lock -r requirements-ruff-ci.lock
+```
+
 ### 隔离 PostgreSQL 和浏览器回归
 
 在 Linux x86_64、Python 3.12、Docker 可用的环境进入 `server` 并激活虚拟环境。测试使用固定摘要的 PostgreSQL 17.12 镜像，首次拉取镜像及安装依赖需要网络。容器禁用网络，通过临时 Unix 套接字连接，退出时清理容器与数据卷。

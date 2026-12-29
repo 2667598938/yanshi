@@ -69,17 +69,34 @@ jobs:
           cache: pip
           cache-dependency-path: server/requirements.lock
 
-      - name: 扫描完整锁文件
+      - name: 安装审计工具
+        run: python -m pip install pip-audit==2.10.1
+
+      - name: 从干净环境解析并审计应用依赖
+        # pip-audit uses pip's dry-run report. Include packages already provided
+        # by the temporary environment's build tools (e.g. packaging).
+        env:
+          PIP_IGNORE_INSTALLED: '1'
         run: |
-          pip install pip-audit==2.10.1
-          python -m pip_audit -r requirements.lock --progress-spinner off --format json -o "$RUNNER_TEMP/pip-audit.json"
+          python -m pip_audit -r requirements.lock --require-hashes --strict \
+            --progress-spinner off --format json -o "$RUNNER_TEMP/pip-audit.json"
+
+      - name: 直接核查应用及 CI 锁文件的全部固定版本
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip_audit --disable-pip --require-hashes --strict \
+            -r requirements.lock -r requirements-postgresql-ci.lock \
+            -r requirements-browser-ci.lock -r requirements-ruff-ci.lock \
+            --progress-spinner off --format json -o "$RUNNER_TEMP/pip-audit-pins.json"
 
       - name: Preserve dependency audit even when blocked
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: pip-audit-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/pip-audit.json
+          path: |
+            ${{ runner.temp }}/pip-audit.json
+            ${{ runner.temp }}/pip-audit-pins.json
           if-no-files-found: error
 
   frontend:
