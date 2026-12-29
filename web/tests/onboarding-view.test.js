@@ -24,6 +24,7 @@ vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.
 import { schoolApi } from '../src/api'
 import { db } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
+import { useAppStore } from '../src/stores/app'
 import { useSubjectsStore } from '../src/stores/subjects'
 import OnboardingView from '../src/views/OnboardingView.vue'
 
@@ -183,4 +184,25 @@ it('继续引导时，略过已有日期和梦校不会清空或改写它们', a
   await wrapper.get('.ob-step-2 .ob-omit').trigger('click')
   expect(mocks.save).not.toHaveBeenCalled()
   expect(auth.user).toMatchObject({ exam_date: '2029-12-22', target_school: 'fudan' })
+})
+
+it.each([
+  [0, '休息日'],
+  [null, '目标待设置'],
+  [1500, '目标待设置'],
+])('引导的目标 %s 不预填设备旧值，用户填写后才保存', async (goal, label) => {
+  mocks.save.mockClear()
+  useAppStore().setDailyGoal(480)
+  useAuthStore().user.daily_goal_min = goal
+  await render()
+  await wrapper.get('.ob-step-1 .ob-omit').trigger('click')
+  await wrapper.get('.ob-step-2 .ob-omit').trigger('click')
+  const input = wrapper.get('.ob-daily-goal')
+  expect(input.element.value).toBe('')
+  expect(input.attributes('placeholder')).toContain(label)
+  await next()
+  expect(mocks.save).not.toHaveBeenCalled()
+  await input.setValue(95)
+  await next()
+  expect(mocks.save).toHaveBeenCalledExactlyOnceWith({ daily_goal_min: 95 })
 })

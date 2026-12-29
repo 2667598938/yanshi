@@ -43,7 +43,7 @@ export const useProfileStore = defineStore('profile', {
       app.$patch({
         nickname: this.value.nickname || '追梦人',
         dreamSchool: this.value.target_school || '',
-        dailyGoalMin: this.value.daily_goal_min || 300,
+        dailyGoalMin: this.value.daily_goal_min ?? null,
         notifyEnabled: !!this.value.notify_enabled,
         examDate: this.value.exam_date || EXAM_DATE,
       })

@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Check } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
-import { useAppStore } from '../stores/app'
+import { useDailyGoalMinutes } from '../composables/useStudyGoal'
 import { useProfileStore } from '../stores/profile'
 import { useSchoolsStore } from '../stores/schools'
 import { useSubjectsStore } from '../stores/subjects'
@@ -11,7 +11,7 @@ import { useToast } from '../composables/useToast'
 
 const router = useRouter()
 const auth = useAuthStore()
-const app = useAppStore()
+const goalMinutes = useDailyGoalMinutes()
 const profile = useProfileStore()
 const catalog = useSchoolsStore()
 const subjects = useSubjectsStore()
@@ -25,7 +25,7 @@ const schoolQuery = ref('')
 const selectedSchool = ref(auth.user?.target_school || '')
 const subjectName = ref('')
 const addedSubjects = ref([])
-const dailyGoal = ref(auth.user?.daily_goal_min || app.dailyGoalMin || 300)
+const dailyGoal = ref(goalMinutes.value || '')
 
 const filteredSchools = computed(() => {
   const q = schoolQuery.value.trim()
@@ -217,6 +217,7 @@ onMounted(() => {
             id="ob-daily-goal"
             v-model.number="dailyGoal"
             class="ob-daily-goal input"
+            :placeholder="goalMinutes === 0 ? '休息日' : '目标待设置'"
             type="number"
             min="1"
             max="1440"

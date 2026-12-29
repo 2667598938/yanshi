@@ -152,7 +152,7 @@ def pull_records(db, user_id: int, since: int | None = None):
     }
 
 
-def _validate_record(record_id: str, record):
+def _validate_record(record_id: str, record, *, current_goal: int | None = None):
     if not isinstance(record, dict):
         raise ApiError(400, 40004, "记录内容无效")
     if str(record.get("id")) != record_id:
@@ -186,12 +186,27 @@ def _validate_record(record_id: str, record):
             raise ApiError(400, 40004, "个人设置记录标识无效")
         try:
             schema = LearningPreferences if record["type"] == "preferences" else ProfileUpdate
-            parsed = schema.model_validate(record.get("value"))
+            # Older clients resend the complete profile even on a nickname edit.
+            # Only an existing rest day may round-trip unchanged. New targets
+            # must still pass ProfileUpdate, including after a device retry.
+            value = record.get("value")
+            rest_day = (
+                record["type"] == "profile"
+                and current_goal == 0
+                and isinstance(value, dict)
+                and type(value.get("daily_goal_min")) is int
+                and value["daily_goal_min"] == 0
+            )
+            if rest_day:
+                value = {k: v for k, v in value.items() if k != "daily_goal_min"}
+            parsed = schema.model_validate(value)
             record["value"] = {
                 k: v
                 for k, v in parsed.model_dump(exclude_unset=record["type"] == "profile").items()
                 if v is not None and k not in {"privacy_mode", "is_private_mode"}
             }
+            if rest_day:
+                record["value"]["daily_goal_min"] = 0
             if record["type"] == "preferences":
                 for key in PRESERVE_IF_OMITTED:
                     if key not in parsed.model_fields_set:
@@ -231,7 +246,12 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                 and not db.connection().connection.driver_connection.in_transaction
             ):
                 begin_development_transaction(db)
-            db.scalar(select(User).where(User.id == user_id).with_for_update())
+            user = db.scalar(
+                select(User)
+                .where(User.id == user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
             # 幂等：相同 operationId 已处理过
             previous = db.scalar(
                 select(LearningOperation).where(
@@ -309,11 +329,12 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                 if record is None:
                     body_text, deleted = "null", 1
                 else:
-                    record_type = _validate_record(record_id, record)
+                    record_type = _validate_record(
+                        record_id, record, current_goal=user.daily_goal_min
+                    )
                     # 番茄记录由服务端重算时长与状态，避免客户端伪造/挂起误差
                     record = _normalize_session(record)
                     if record_type == "profile":
-                        user = db.get(User, user_id)
                         for key, value in record["value"].items():
                             setattr(user, key, value)
                     # 类型不可变

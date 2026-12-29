@@ -170,3 +170,56 @@ it('保存自建梦校并重开设置后，读取本账号记录并勾选该校'
   await row().trigger('click')
   expect(wrapper.get('.school-cell.on').text()).toContain(school.short)
 })
+
+const goalRow = () =>
+  wrapper.findAll('button.row').find((row) => row.text().includes('每日专注目标'))
+
+it.each([
+  [null, '目标待设置'],
+  [undefined, '目标待设置'],
+  [0, '休息日'],
+  ['0', '休息日'],
+  [-1, '目标待设置'],
+  [1441, '目标待设置'],
+])('目标 %s 不读取其他账号的缓存或选中默认目标', async (value, label) => {
+  await activateAccount(userId)
+  const router = await openProfile('/me')
+  const auth = useAuthStore()
+  auth.user = { ...auth.user, daily_goal_min: value }
+  await useProfileStore().load(true)
+  await flushPromises()
+  expect(wrapper.get('.today-goal small').text()).toBe(label)
+  await router.push('/me/learning')
+  await flushPromises()
+  useAppStore().setDailyGoal(480)
+  await flushPromises()
+  expect(goalRow().get('.row-val').text()).toBe(label)
+  await goalRow().trigger('click')
+  expect(wrapper.find('.goal-opt.on').exists()).toBe(false)
+  expect(wrapper.get('.sheet-sub').text()).toContain(label)
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('设置仅勾选本人目标，保存后重开仍显示并勾选新值', async () => {
+  await activateAccount(userId)
+  await openProfile('/me/learning')
+  const auth = useAuthStore()
+  auth.user = { ...auth.user, daily_goal_min: '240' }
+  await goalRow().trigger('click')
+  expect(wrapper.get('.goal-opt.on').text()).toContain('4 小时')
+  auth.user = { ...auth.user, daily_goal_min: 95 }
+  await flushPromises()
+  expect(wrapper.find('.goal-opt.on').exists()).toBe(false)
+  expect(wrapper.get('.sheet-sub').text()).toContain('1 小时 35 分')
+  await wrapper
+    .findAll('.goal-opt')
+    .find((item) => item.text().includes('2 小时'))
+    .trigger('click')
+  await vi.waitFor(() => expect(goalRow().get('.row-val').text()).toBe('2 小时'))
+  expect((await db.kv.get('profile')).value.daily_goal_min).toBe(120)
+  await openProfile('/me/learning')
+  await useProfileStore().load(true)
+  await goalRow().trigger('click')
+  expect(wrapper.get('.goal-opt.on').text()).toContain('2 小时')
+  expect(await db.outbox.count()).toBe(1)
+})

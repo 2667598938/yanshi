@@ -64,6 +64,7 @@ import BlobImage from '../components/BlobImage.vue'
 import ProfileCard from '../components/ProfileCard.vue'
 import LocalTaskCopies from '../components/LocalTaskCopies.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
+import { useDailyGoalMinutes } from '../composables/useStudyGoal'
 import { useToast } from '../composables/useToast'
 import { askConfirm } from '../composables/useConfirm'
 import { onboardingEntryHint, shouldShowOnboardingEntry } from '../utils/onboarding'
@@ -307,6 +308,11 @@ const vipUntil = computed(() =>
 )
 const figure = computed(() => FIGURE_MAP[auth.user?.figure_id || 'figure-1'] || FIGURES[0])
 
+const goalMinutes = useDailyGoalMinutes()
+const goalLabel = computed(() => {
+  if (goalMinutes.value === null) return '目标待设置'
+  return goalMinutes.value === 0 ? '休息日' : fmtMinutes(goalMinutes.value)
+})
 const goals = [
   { min: 120, label: '2 小时' },
   { min: 240, label: '4 小时' },
@@ -584,7 +590,7 @@ onMounted(() => {
   if (auth.user) {
     app.setNickname(auth.user.nickname)
     if (auth.user.target_school) app.setDreamSchool(auth.user.target_school)
-    if (auth.user.daily_goal_min) app.setDailyGoal(auth.user.daily_goal_min)
+    app.setDailyGoal(goalMinutes.value)
   }
 })
 watch(
@@ -674,9 +680,7 @@ function closeAndManageSchools() {
           <button type="button" class="row" @click="open('goal')">
             <span class="row-ic c-orange"><Clock3 :size="18" /></span>
             <span class="row-label">每日专注目标</span>
-            <span class="row-val">{{
-              fmtMinutes(auth.user?.daily_goal_min || app.dailyGoalMin)
-            }}</span>
+            <span class="row-val">{{ goalLabel }}</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
           <button type="button" class="row" @click="router.push('/settings/learning')">
@@ -988,16 +992,19 @@ function closeAndManageSchools() {
 
         <template v-else-if="sheetType === 'goal'">
           <div class="sheet-title">每日专注目标</div>
+          <p class="sheet-sub">当前为{{ goalLabel }}</p>
           <div class="goal-list">
             <button
               v-for="g in goals"
               :key="g.min"
               class="goal-opt"
-              :class="{ on: g.min === (auth.user?.daily_goal_min || app.dailyGoalMin) }"
+              :class="{ on: g.min === goalMinutes }"
+              :aria-pressed="g.min === goalMinutes"
+              :disabled="savingSheet"
               @click="pickGoal(g.min)"
             >
               <span class="tnum">{{ g.label }}</span>
-              <Check v-if="g.min === (auth.user?.daily_goal_min || app.dailyGoalMin)" :size="16" />
+              <Check v-if="g.min === goalMinutes" :size="16" />
             </button>
           </div>
         </template>

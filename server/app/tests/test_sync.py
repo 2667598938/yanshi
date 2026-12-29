@@ -316,3 +316,49 @@ def test_user_isolation(client):
     )
     assert r.status_code == 200
     assert r.json()["data"]["changed"][0]["revision"] == 1
+
+
+def test_legacy_rest_day_does_not_block_profile_edits_or_command_replay(client):
+    from app.models import User
+
+    h = headers(client)
+    me = "/api/v1/auth/me"
+    user_id = client.get(me, headers=h).json()["data"]["id"]
+    with client.app.state.session_factory() as db:
+        db.get(User, user_id).daily_goal_min = 0
+        db.commit()
+
+    def profile(revision, goal, nickname="休息日测试"):
+        return {
+            "id": "profile",
+            "expectedRevision": revision,
+            "record": {
+                "id": "profile",
+                "key": "profile",
+                "type": "profile",
+                "value": {"daily_goal_min": goal, "nickname": nickname},
+            },
+        }
+
+    operation = op_id()
+    changes = [
+        profile(0, 0),
+        {"id": "next", "expectedRevision": 0, "record": task("next")},
+    ]
+    result = send(client, h, operation, changes)
+    assert result.status_code == 200, result.text
+    saved = result.json()["data"]
+    assert [item["id"] for item in saved["changed"]] == ["profile", "next"]
+    assert send(client, h, operation, changes).json()["data"] == saved
+    current = client.get(me, headers=h).json()["data"]
+    assert current["daily_goal_min"] == 0 and current["nickname"] == "休息日测试"
+    revision = saved["changed"][0]["revision"]
+    for invalid in (-1, False, 1441):
+        assert send(client, h, op_id(), [profile(revision, invalid)]).status_code == 400
+    assert send(client, h, op_id(), [profile(revision, 0, "短")]).status_code == 400
+    updated = send(client, h, op_id(), [profile(revision, 120)])
+    assert updated.status_code == 200
+    latest = updated.json()["data"]["changed"][0]["revision"]
+    assert send(client, h, op_id(), [profile(latest, 0)]).status_code == 400
+    assert send(client, h, operation, changes).json()["data"] == saved
+    assert client.get(me, headers=h).json()["data"]["daily_goal_min"] == 120
