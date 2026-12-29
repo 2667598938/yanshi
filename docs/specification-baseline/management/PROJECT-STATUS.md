@@ -15,6 +15,7 @@
 | 一起学位置与撤权 | [房间核验](../evidence/20261229-room-privacy/README.md) 覆盖显式进入与离开、跨页保持计时、按房间查询状态、隐私开关、被移出后清理及旧心跳 | 计时归属、多设备接管和真实媒体另验 |
 | 房间授权与在线人数 | [#309](../evidence/20261229-room-sharing-scopes/README.md) 拆分逐房授权并验证 106 条成员迁移往返。[#310](../evidence/20261229-room-position/README.md) 验证成员卡、房间列表和管理概览只显示当前有权查看的位置 | 真机弱网和独立审计 |
 | 跨设备共学 | [#311](../evidence/20261229-room-takeover/README.md) 验证主动接管、过期心跳、复制标签页、刷新恢复及排行区间 | 真机锁屏和长时弱网、计时跨端同步另验 |
+| 房间真实迁移回归 | [#312](../evidence/20261229-room-postgres-runtime/README.md) 在 PostgreSQL 17.12 上验证 69 项接口、106 条成员往返和三会话 Chromium 断线、重连与接管 | 真实系统休眠、音视频和独立审计另验 |
 | 帖子编辑与删除 | [冲突回归](../evidence/20261229-community-conflicts/README.md) 覆盖采用云端、修改后重试、离线删除后另存以及迟到的列表 | 收藏真机同步 |
 | 离线打开与恢复 | [本地恢复演练](../evidence/20261229-offline-recovery/README.md) 验证 HTTPS 断网关页重开、备份校验、恢复至新目录及独立端口登录 | 物理设备通知、正式存储和生产发布 |
 

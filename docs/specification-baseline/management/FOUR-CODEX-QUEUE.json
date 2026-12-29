@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "ROOM-05",
-    "scope": "修复同账号旧设备心跳抢回位置和乱序离线覆盖，保留个人计时与独立成员资格",
+    "task_id": "ROOM-06",
+    "scope": "用隔离 PostgreSQL 的实际迁移结构复测房间授权、在线人数和设备接管",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/room-takeover-dec29",
+    "target_branch": "integration/room-postgres-runtime-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "e1f818e550d522f5bac849d80a51a1ad1fd7613d",
-    "current_action": "多端共学版本和序号已接入。SQLite 105 项、PostgreSQL 30 项、106 条成员迁移、前端 Node 5 项与 Vitest 959 项、双页面接管通过。",
-    "next_action": "固化隔离 PostgreSQL 接口回归，继续核对计时归属。#311 和父级仍需独立审计，保持真实扣费关闭。"
+    "code_base_ref": "60a9106b3fc7e0a2e000d444d3e3e8477b724189",
+    "current_action": "在独立 Alembic 迁移库复测房间接口 69 项、迁移 1 项及 Chromium 三会话 1 项。SQLite 和夹具检查 112 项通过。",
+    "next_action": "继续核对个人计时与共学排行归属、断网期间暂停和多端接管。#312 及父级待独立审计，保持真实扣费关闭。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6634,6 +6634,41 @@
       ],
       "code_candidate_sha": "0d221e7c7e1a5b8e7194079b830bdf8ed62ea369",
       "pr": 311,
+      "draft_status": "draft_verified"
+    },
+    {
+      "owner": "codex-current",
+      "workspace": "/workspace/yanshi",
+      "reviewer": null,
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "status": "blocked",
+      "audit_status": "pending",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "正式交付依赖父级验收和独立审计。当前仅对已批准的单位置与隐私边界开展整改和草稿验证。",
+      "id": "ROOM-06",
+      "scope": "用隔离 PostgreSQL 的实际迁移结构复测房间授权、在线人数和设备接管",
+      "code_base_ref": "60a9106b3fc7e0a2e000d444d3e3e8477b724189",
+      "target_branch": "integration/room-postgres-runtime-dec29",
+      "base_branch": "integration/room-takeover-dec29",
+      "depends_on": [
+        "ROOM-05"
+      ],
+      "write_paths": [
+        "server/README.md",
+        "server/app/tests/conftest.py",
+        "server/app/tests/postgres_room_runtime.py",
+        "server/app/tests/postgres_room_browser_check.py",
+        "server/app/tests/test_room_postgres_fixture.py",
+        "server/app/tests/test_room_sharing.py",
+        "server/scripts/check_postgres_room_migration.sh",
+        "docs/specification-baseline/evidence/20261229-room-postgres-runtime/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "code_candidate_sha": "dac8a8f1b537af8a47284f7f8a687ecd8f857029",
+      "pr": 312,
       "draft_status": "draft_verified"
     }
   ],

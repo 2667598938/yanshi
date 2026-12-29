@@ -2401,6 +2401,39 @@
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "固化隔离 PostgreSQL 接口回归，继续核对计时归属。#311 和父级仍需独立审计，保持真实扣费关闭。",
       "pr": 311
+    },
+    {
+      "id": "H-ROOM-06",
+      "task_id": "ROOM-06",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "用隔离 PostgreSQL 的实际迁移结构复测房间授权、在线人数和设备接管",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/room-postgres-runtime-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "60a9106b3fc7e0a2e000d444d3e3e8477b724189",
+      "code_candidate_sha": "dac8a8f1b537af8a47284f7f8a687ecd8f857029",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "server/README.md",
+        "server/app/tests/conftest.py",
+        "server/app/tests/postgres_room_browser_check.py",
+        "server/app/tests/postgres_room_runtime.py",
+        "server/app/tests/test_room_postgres_fixture.py",
+        "server/app/tests/test_room_sharing.py",
+        "server/scripts/check_postgres_room_migration.sh",
+        "docs/specification-baseline/evidence/20261229-room-postgres-runtime/README.md",
+        "docs/specification-baseline/evidence/20261229-room-postgres-runtime/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "evidence_sha256": "21552113218b77205b60d3ab8642b50554e2cc1f54170dc3fd704f35f8310d12",
+      "local_status": "在独立 Alembic 迁移库复测房间接口 69 项、迁移 1 项及 Chromium 三会话 1 项。SQLite 和夹具检查 112 项通过。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "继续核对个人计时与共学排行归属、断网期间暂停和多端接管。#312 及父级待独立审计，保持真实扣费关闭。",
+      "pr": 312
     }
   ],
   "required_fields": [
