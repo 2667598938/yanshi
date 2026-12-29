@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick, defineAsyncComponent } from 'vue'
+import { ref, computed, nextTick, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Lock,
@@ -20,6 +20,7 @@ import {
   ArrowDown,
 } from 'lucide-vue-next'
 import { useTimerStore } from '../stores/timer'
+import { useRoomReads } from '../composables/useRoomReads'
 import { useRoomSession } from '../composables/useRoomSession'
 import { startRoomRead, useRoomSharingExpiry } from '../composables/useRoomSharingExpiry'
 import { useSchoolsStore } from '../stores/schools'
@@ -48,10 +49,13 @@ const visitLabel = computed(() => {
   }
   return studyRoom.room ? '切换到本房间共学' : '进入共学'
 })
+const sharingUnavailable = computed(
+  () => room.value?.sharing?.pending || room.value?.sharing?.expired,
+)
 function toggleVisit() {
   if (!isCurrent() || !joined.value || !room.value) return
   if (visiting.value) studyRoom.leave()
-  else studyRoom.enter(room.value, auth.user?.id)
+  else if (!sharingUnavailable.value) studyRoom.enter(room.value, auth.user?.id)
 }
 const subjects = useSubjectsStore(),
   learningSettings = useLearningSettingsStore()
@@ -125,7 +129,6 @@ const members = ref([])
 const ranking = ref({ today: [], week: [], all: [] })
 const messages = ref([])
 const rankTab = ref('today')
-const loading = ref(false)
 const loadError = ref('')
 const msgInput = ref('')
 const msgListEl = ref(null)
@@ -286,13 +289,12 @@ function clearMembership(destination) {
   activePanel.value = 'messages'
 }
 
-async function pullRoom(read) {
+async function pullRoom(current) {
   const destination = roomId.value
   const version = membershipVersion
   const elapsed = startRoomRead()
   const data = await roomApi.get(destination)
-  if (!isCurrent() || roomId.value !== destination || membershipVersion !== version) return
-  if (read !== activeRead) return
+  if (!current() || roomId.value !== destination || membershipVersion !== version) return
   if (data.joined === false) {
     clearMembership(data.room.id)
     room.value = data.room
@@ -311,59 +313,50 @@ async function pullRoom(read) {
   await applyMessages(data.messages || [], data.room.id)
 }
 
-// 同一轮前台展示只串行读取。切回时独立刷新，不等待上轮挂起的请求。
-let activeRead = null
-let pageHidden = false
-function fetchRoom() {
-  if (!isCurrent() || pageHidden || document.visibilityState === 'hidden') return Promise.resolve()
-  if (activeRead) {
-    activeRead.again = true
-    return activeRead.promise
-  }
-  const read = { again: false }
-  activeRead = read
-  read.promise = (async () => {
-    try {
-      do {
-        read.again = false
-        try {
-          if (!joined.value && preview.value) await loadPreview(read)
-          else await pullRoom(read)
-        } catch (e) {
-          if (!isCurrent() || read !== activeRead) return
-          if (e.status === 403 || e.status === 404) {
-            // 权限已失效。预览可能很慢或失败，不能等它返回后才清除成员数据。
-            clearMembership(roomId.value ?? room.value?.id)
-          }
-          if (e.status === 403) {
-            await loadPreview(read)
-            continue
-          }
-          if (e.status === 404) {
-            toast(e.message)
-            router.replace('/rooms')
-            return
-          }
-          sharingExpiry.invalidate()
-          loadError.value = e.message || '加载失败，请检查网络后重试'
-          break
-        }
-      } while (read === activeRead && read.again && isCurrent())
-    } finally {
-      if (read === activeRead) activeRead = null
-    }
-  })()
-  return read.promise
+const { fetchRoom, refreshRoom, loading } = useRoomReads({
+  isCurrent,
+  read: readRoom,
+  onVisibility(pageHidden) {
+    sharingExpiry.invalidate()
+    if (!pageHidden && joined.value) beat()
+  },
+})
+
+function onSharingChanged(revision) {
+  if (!isCurrent() || !joined.value || room.value?.sharing?.revision !== revision) return
+  // A save or revision conflict invalidates the old form and any earlier poll.
+  sharingExpiry.invalidateGrant()
+  void refreshRoom()
 }
 
-async function loadPreview(read) {
+async function readRoom(current) {
+  if (!joined.value && preview.value) return loadPreview(current)
+  const version = membershipVersion
+  try {
+    await pullRoom(current)
+  } catch (e) {
+    if (!current() || version !== membershipVersion) return
+    if (e.status === 403 || e.status === 404) {
+      // 权限已失效。预览可能很慢或失败，不能等它返回后才清除成员数据。
+      clearMembership(roomId.value ?? room.value?.id)
+      if (e.status === 403) return loadPreview(current)
+      toast(e.message)
+      router.replace('/rooms')
+      return
+    }
+    sharingExpiry.invalidate()
+    loadError.value = e.message || '加载失败，请检查网络后重试'
+  }
+}
+
+async function loadPreview(current) {
   const version = membershipVersion
   try {
     const data = await roomApi.preview(roomId.value)
-    if (!isCurrent() || read !== activeRead || version !== membershipVersion) return
+    if (!current() || version !== membershipVersion) return
     if (data.joined) {
       preview.value = null
-      return await pullRoom(read)
+      return await pullRoom(current)
     }
     room.value = data.room
     if (route.name === 'room' && data.joined !== false) router.replace(`/rooms/${data.room.id}`)
@@ -371,7 +364,7 @@ async function loadPreview(read) {
     preview.value = data
     loadError.value = ''
   } catch (e) {
-    if (!isCurrent() || read !== activeRead || version !== membershipVersion) return
+    if (!current() || version !== membershipVersion) return
     toast(e.message)
     router.replace('/rooms')
   }
@@ -706,52 +699,11 @@ async function kick(member) {
   }
 }
 
-let pollTimer = null
-async function retryLoad() {
+function retryLoad() {
   if (loading.value) return
-  loading.value = true
   loadError.value = ''
-  try {
-    await fetchRoom()
-  } finally {
-    if (isCurrent() && !activeRead) loading.value = false
-  }
+  void fetchRoom()
 }
-
-onMounted(() => {
-  document.addEventListener('visibilitychange', onVisibility)
-  window.addEventListener('pagehide', onPageHide)
-  window.addEventListener('pageshow', onPageShow)
-  pollTimer = setInterval(fetchRoom, 5000)
-  void retryLoad()
-})
-
-function invalidateRead() {
-  activeRead = null
-  loading.value = false
-  sharingExpiry.invalidate()
-}
-
-function onVisibility() {
-  invalidateRead()
-  if (joined.value) beat()
-  if (document.visibilityState === 'visible') void fetchRoom()
-}
-function onPageHide() {
-  pageHidden = true
-  invalidateRead()
-}
-function onPageShow(event) {
-  if (!event.persisted) return
-  pageHidden = false
-  onVisibility()
-}
-onBeforeUnmount(() => {
-  clearInterval(pollTimer)
-  document.removeEventListener('visibilitychange', onVisibility)
-  window.removeEventListener('pagehide', onPageHide)
-  window.removeEventListener('pageshow', onPageShow)
-})
 </script>
 
 <template>
@@ -837,7 +789,15 @@ onBeforeUnmount(() => {
             了解并开启本房间共享
           </button>
         </div>
-        <RoomSharing v-if="joined && room?.sharing" :key="room.sharing.revision + room.sharing.until" :room="room" @refresh="fetchRoom" />
+        <p v-if="joined && room?.sharing?.pending" class="card sharing-options" role="status">
+          共享设置已更改，同步后可重新选择。
+        </p>
+        <RoomSharing
+          v-else-if="joined && room?.sharing"
+          :key="room.sharing.revision + room.sharing.until"
+          :room="room"
+          @changed="onSharingChanged"
+        />
         <section v-if="joined && room?.sharing_confirmed !== false" class="card co-study-controls" aria-label="房间专注">
           <div class="room-focus-heading">
             <strong>{{
@@ -854,7 +814,12 @@ onBeforeUnmount(() => {
           <p v-if="visiting">离开共学会停止在本房间同步状态，保留固定席位和个人计时。</p>
           <p v-else-if="studyRoom.mirror">共学位置在「{{ studyRoom.mirror.name }}」。在此设备接管后，原设备将停止同步共学状态，个人计时不受影响。</p>
           <p v-else>进入共学后在本房间同步状态。隐私模式下，研友只会看到“隐私中”。</p>
-          <button type="button" class="btn btn-outline visit-toggle" @click="toggleVisit">
+          <button
+            type="button"
+            class="btn btn-outline visit-toggle"
+            :disabled="!visiting && sharingUnavailable"
+            @click="toggleVisit"
+          >
             {{ visitLabel }}
           </button>
           <div v-if="!timer.current" class="room-focus-start">

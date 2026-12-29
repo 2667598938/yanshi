@@ -69,7 +69,8 @@ export const syncApi = {
 
 // ------------------------------------------------------------ 自习室
 export const roomApi = {
-  get: (id) => http.get(id ? `/rooms/${id}` : '/room'),
+  // Bound a stalled read so the next poll can observe permission changes.
+  get: (id) => http.get(id ? `/rooms/${id}` : '/room', { timeoutMs: 15000 }),
   heartbeat: (body, id) => http.post(id ? `/rooms/${id}/heartbeat` : '/room/heartbeat', body),
   ranking: (range, id) =>
     http.get(id ? `/rooms/${id}/ranking` : '/room/ranking', { query: { range } }),

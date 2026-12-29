@@ -4,7 +4,7 @@ import { roomApi } from '../api'
 import { useRoomSession } from '../composables/useRoomSession'
 
 const props = defineProps({ room: { type: Object, required: true } })
-const emit = defineEmits(['refresh'])
+const emit = defineEmits(['changed'])
 const { toast, isCurrent } = useRoomSession()
 const original = props.room.sharing
 const fields = ref([...original.fields])
@@ -37,11 +37,11 @@ async function save(revoke) {
     })
     if (!isCurrent()) return
     toast(selected.length ? '已更新本房共享' : '已撤销全部额外共享')
-    emit('refresh')
+    emit('changed', original.revision)
   } catch (error) {
     if (!isCurrent()) return
     toast(error.message || '未能保存，请刷新后重试')
-    if (error.status === 409) emit('refresh')
+    if (error.status === 409) emit('changed', original.revision)
   } finally {
     saving.value = false
   }

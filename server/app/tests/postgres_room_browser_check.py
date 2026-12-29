@@ -15,7 +15,7 @@ from starlette.staticfiles import StaticFiles
 
 from app.models import RoomMember
 from app.services.presence import WINDOW
-from app.tests.test_room_scopes import grant
+from app.tests.test_room_scopes import grant, state
 from app.tests.test_room_sharing import account, admin, join, room
 from app.time import utcnow
 
@@ -226,6 +226,28 @@ def test_room_same_page_login_switch(client):
         assert not writes, writes
 
 
+def hold_room_reads(page, rid):
+    # Delay delivery, not the server read. The original responses keep
+    # their payload, including any fields that expire while in flight.
+    page.evaluate(
+        """path => {
+            const send = window.fetch
+            window.held = []
+            window.holdReads = true
+            window.fetch = async (url, options) => {
+                const wait = window.holdReads && url === path
+                const response = await send(url, options)
+                if (wait) {
+                    const {data} = await response.clone().json()
+                    await new Promise(release => held.push({data, release}))
+                }
+                return response
+            }
+        }""",
+        f"/api/v1/rooms/{rid}",
+    )
+
+
 def test_room_sharing_expiry_and_return(client):
     """Hold real room responses to separate local expiry from a successful poll."""
     from playwright.sync_api import expect
@@ -251,25 +273,7 @@ def test_room_sharing_expiry_and_return(client):
                 state,
             )
 
-        # Delay delivery, not the server read. The original responses keep
-        # their payload, including any fields that expire while in flight.
-        page.evaluate(
-            """path => {
-                const send = window.fetch
-                window.held = []
-                window.holdReads = true
-                window.fetch = async (url, options) => {
-                    const wait = window.holdReads && url === path
-                    const response = await send(url, options)
-                    if (wait) {
-                        const {data} = await response.clone().json()
-                        await new Promise(release => held.push({data, release}))
-                    }
-                    return response
-                }
-            }""",
-            f"/api/v1/rooms/{rid}",
-        )
+        hold_room_reads(page, rid)
 
         def read_short_grants(seconds):
             # Start the clock only when Chromium is ready to make this request.
@@ -337,3 +341,83 @@ def test_room_sharing_expiry_and_return(client):
         expect(mine).not_to_contain_text("2026-01-01")
         expect(mine.locator(".seat-min")).to_be_visible()
         print("Fresh read completed before old responses. Expired fields remained absent.")
+
+
+def test_room_sharing_revoke_during_save(client):
+    """One account on two devices. Deliver an old edit only after revocation."""
+    from playwright.sync_api import expect
+
+    with room_browser(client) as (open_room, rid, owner, peer):
+        assert grant(
+            client,
+            owner,
+            rid,
+            "history",
+            "week",
+            history_from="2026-01-01",
+            history_to="2026-01-02",
+        ).is_success
+        editor = open_room(1, 1280)
+        phone = open_room(1, 390)
+        path = f"/api/v1/rooms/{rid}/sharing"
+        for page in (editor, phone):
+            hold_room_reads(page, rid)
+            expect(page.locator(".seat-card.me")).to_contain_text("2026-01-01")
+            page.locator(".sharing-options summary").click()
+
+        editor.locator('.sharing-options input[value="today"]').check()
+        editor.evaluate(
+            """path => {
+                const send = window.fetch
+                window.writes = 0
+                window.fetch = async (url, options) => {
+                    if (url === path && options.method === 'PUT' && ++window.writes === 1) {
+                        await new Promise(resolve => window.sendEdit = resolve)
+                    }
+                    return send(url, options)
+                }
+            }""",
+            path,
+        )
+        editor.locator('.sharing-options button[type="submit"]').click()
+        editor.wait_for_function("!!window.sendEdit")
+        # Hold a real pre-revocation poll on both clients.
+        for page in (editor, phone):
+            page.wait_for_function("held.length === 1")
+            assert "history" in page.evaluate("held[0].data.room.sharing.fields")
+
+        def sharing_write(response):
+            return response.url.endswith(path) and response.request.method == "PUT"
+
+        with phone.expect_response(sharing_write) as revoke:
+            phone.locator('.sharing-options button[type="button"]').click()
+        assert revoke.value.status == 200
+        with editor.expect_response(sharing_write) as save:
+            editor.evaluate("sendEdit()")
+        assert save.value.status == 409
+        assert "history" not in state(client, peer, rid)["members"][0]
+
+        for page in (editor, phone):
+            # Neither the old poll nor the fresh snapshot has been delivered.
+            expect(page.locator(".seat-card.me")).not_to_contain_text("2026-01-01", timeout=2000)
+            expect(page.locator(".sharing-options form")).not_to_be_attached()
+            expect(page.locator(".seat-card.me .seat-min")).to_be_visible()
+            page.wait_for_function("held.length >= 2")
+            assert page.evaluate("held[1].data.room.sharing.fields") == []
+            page.evaluate("held[1].release()")
+            expect(page.locator(".sharing-options form")).to_be_attached()
+            expect(page.locator(".sharing-options input:checked")).to_have_count(0)
+            page.locator(".sharing-options summary").click()
+            page.locator('.sharing-options input[value="subject"]').check()
+            page.evaluate("held[0].release()")
+            page.evaluate(
+                "() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+            )
+            expect(page.locator('.sharing-options input[value="subject"]')).to_be_checked()
+            expect(page.locator(".sharing-options input:checked")).to_have_count(1)
+            expect(page.locator(".seat-card.me")).not_to_contain_text("2026-01-01")
+        assert editor.evaluate("writes") == 1
+        assert state(client, owner, rid)["room"]["sharing"]["fields"] == []
+        print(
+            "Revoke 200, delayed edit 409. Both devices rejected the old poll and kept new drafts."
+        )

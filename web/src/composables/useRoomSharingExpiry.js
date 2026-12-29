@@ -33,6 +33,17 @@ export function useRoomSharingExpiry({ room, members, ranking, owner }) {
     members.value = members.value.map((member) => (member === self ? own : member))
   }
 
+  function invalidateGrant() {
+    clearTimeout(grantTimer)
+    remainingGrant = null
+    room.value = { ...room.value, sharing: { pending: true } }
+    clearOwnHistory()
+    // Other members still have their own valid projection deadline.
+    for (const period of Object.keys(ranking.value)) {
+      ranking.value[period] = ranking.value[period].filter((entry) => entry.user_id !== owner)
+    }
+  }
+
   function checkGrant() {
     clearTimeout(grantTimer)
     if (!remainingGrant) return
@@ -85,5 +96,5 @@ export function useRoomSharingExpiry({ room, members, ranking, owner }) {
   }
 
   onBeforeUnmount(clear)
-  return { apply, invalidate, clear }
+  return { apply, invalidate, invalidateGrant, clear }
 }

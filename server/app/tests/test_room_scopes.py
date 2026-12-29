@@ -1,6 +1,8 @@
 """SOC-D05. A seat is not permission to read a person's study archive."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from threading import Barrier
 
 import pytest
 from sqlalchemy import select
@@ -162,6 +164,54 @@ def test_expiring_member_scopes_are_independent_and_confined_to_one_room(client)
         and "history" not in expired
     )
     assert not state(client, student, rid)["room"]["sharing"]["fields"]
+
+
+def test_delayed_edit_after_revocation_cannot_restore_sharing(client):
+    owner, _, student, rid = pair(client)
+    assert grant(
+        client, student, rid, "history", "week", history_from="2026-01-01", history_to="2026-01-02"
+    ).is_success
+    old = state(client, student, rid)["room"]["sharing"]["revision"]
+    assert "history" in state(client, owner, rid)["members"][1]
+    revoked = grant(client, student, rid, revision=old).json()["data"]
+    assert revoked["fields"] == [] and revoked["revision"] != old
+    late = grant(client, student, rid, "today", "week", revision=old)
+    assert late.status_code == 409 and late.json()["code"] == 40901
+    assert state(client, student, rid)["room"]["sharing"] == revoked
+    peer = state(client, owner, rid)["members"][1]
+    assert not {"today_sec", "week_sec", "history"} & peer.keys()
+    assert "status" in peer["presence"]
+    assert grant(client, student, rid, "week", revision=revoked["revision"]).is_success
+    assert grant(client, student, rid, revision=old).status_code == 409
+    peer = state(client, owner, rid)["members"][1]
+    assert "week_sec" in peer and "history" not in peer
+
+
+def test_concurrent_revoke_and_edit_can_only_commit_one_revision(client):
+    owner, _, student, rid = pair(client)
+    assert grant(client, student, rid, "week").is_success
+    revision = state(client, student, rid)["room"]["sharing"]["revision"]
+    start = Barrier(2)
+
+    def submit(fields):
+        start.wait(timeout=10)
+        return client.put(
+            f"/api/v1/rooms/{rid}/sharing",
+            headers=student,
+            json={"revision": revision, "fields": fields, "days": 1},
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(submit, fields) for fields in ([], ["today"])]
+        responses = [f.result(timeout=20) for f in futures]
+    assert sorted(r.status_code for r in responses) == [200, 409]
+    winner = next(r.json()["data"] for r in responses if r.is_success)
+    current = state(client, student, rid)["room"]["sharing"]
+    assert current["revision"] == winner["revision"] != revision
+    assert current["fields"] == winner["fields"]
+    peer = state(client, owner, rid)["members"][1]
+    assert ("today_sec" in peer) == ("today" in winner["fields"])
+    assert "week_sec" not in peer
 
 
 def test_old_scopes_need_reconfirmation_and_cannot_replay_after_rejoining(client):
