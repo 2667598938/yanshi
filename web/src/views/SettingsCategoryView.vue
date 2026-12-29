@@ -309,6 +309,16 @@ const vipUntil = computed(() =>
 const figure = computed(() => FIGURE_MAP[auth.user?.figure_id || 'figure-1'] || FIGURES[0])
 
 const goalMinutes = useDailyGoalMinutes()
+const goalDraft = ref(null)
+// 资料可能在面板打开后才加载完。未输入时跟随本人目标，输入后保留草稿。
+const goalInput = computed({
+  get: () => goalDraft.value ?? (goalMinutes.value ? String(goalMinutes.value) : ''),
+  set(value) {
+    goalDraft.value = value
+    goalError.value = false
+  },
+})
+const goalError = ref(false)
 const goalLabel = computed(() => {
   if (goalMinutes.value === null) return '目标待设置'
   return goalMinutes.value === 0 ? '休息日' : fmtMinutes(goalMinutes.value)
@@ -323,6 +333,10 @@ const goals = [
 
 function open(type) {
   if (clearing.value) return
+  if (type === 'goal') {
+    goalDraft.value = null
+    goalError.value = false
+  }
   if (type === 'clear') {
     clearScope = captureDataScope()
     deleteCloudRecords.value = false
@@ -378,16 +392,28 @@ async function pickSchool(key) {
   }
 }
 
+function saveGoalDraft() {
+  const input = goalInput.value.trim()
+  const minutes = Number(input)
+  if (!/^\d+$/.test(input) || minutes < 1 || minutes > 1440) {
+    goalError.value = true
+    return
+  }
+  return pickGoal(minutes)
+}
+
 async function pickGoal(min) {
   if (savingSheet.value) return
+  const scope = captureDataScope()
+  if (!scope.isCurrent()) return
   savingSheet.value = true
   try {
     await profile.save({ daily_goal_min: min })
-    app.setDailyGoal(min)
+    if (!scope.isCurrent()) return
     close()
-    toast('今日目标已更新')
+    toast('每日专注目标已更新')
   } catch (e) {
-    toast(e.message)
+    if (scope.isCurrent()) toast(e.message)
   } finally {
     savingSheet.value = false
   }
@@ -993,6 +1019,26 @@ function closeAndManageSchools() {
         <template v-else-if="sheetType === 'goal'">
           <div class="sheet-title">每日专注目标</div>
           <p class="sheet-sub">当前为{{ goalLabel }}</p>
+          <form class="goal-custom" @submit.prevent="saveGoalDraft">
+            <label for="goal-minutes">自定义目标（分钟）</label>
+            <div class="goal-entry">
+              <input
+                id="goal-minutes"
+                v-model="goalInput"
+                class="input tnum"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="1–1440"
+                :aria-invalid="goalError"
+                :aria-describedby="goalError ? 'goal-error' : undefined"
+                :disabled="savingSheet"
+              />
+              <button type="submit" class="btn btn-primary" :disabled="savingSheet">
+                {{ savingSheet ? '保存中…' : '保存' }}
+              </button>
+            </div>
+            <p v-if="goalError" id="goal-error" role="alert">请填写 1–1440 之间的整数</p>
+          </form>
           <div class="goal-list">
             <button
               v-for="g in goals"
@@ -1495,6 +1541,23 @@ function closeAndManageSchools() {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.goal-custom {
+  font-size: 14px;
+}
+.goal-entry {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.goal-entry input {
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+}
+#goal-error {
+  margin-top: 6px;
+  color: var(--red);
 }
 .goal-list {
   display: flex;

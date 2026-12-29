@@ -207,10 +207,17 @@ it('设置仅勾选本人目标，保存后重开仍显示并勾选新值', asyn
   auth.user = { ...auth.user, daily_goal_min: '240' }
   await goalRow().trigger('click')
   expect(wrapper.get('.goal-opt.on').text()).toContain('4 小时')
+  const input = wrapper.get('#goal-minutes')
+  expect(input.element.value).toBe('240')
   auth.user = { ...auth.user, daily_goal_min: 95 }
   await flushPromises()
+  expect(input.element.value).toBe('95')
   expect(wrapper.find('.goal-opt.on').exists()).toBe(false)
   expect(wrapper.get('.sheet-sub').text()).toContain('1 小时 35 分')
+  await input.setValue('77')
+  auth.user = { ...auth.user, daily_goal_min: 30 }
+  await flushPromises()
+  expect(input.element.value).toBe('77')
   await wrapper
     .findAll('.goal-opt')
     .find((item) => item.text().includes('2 小时'))
@@ -243,4 +250,90 @@ it.each([
   await flushPromises()
   expect(goalRow().get('.row-val').text()).toBe(label)
   expect(await db.outbox.count()).toBe(0)
+})
+
+it.each([
+  ['1', '1 分钟'],
+  ['95', '1 小时 35 分'],
+  ['1440', '24 小时'],
+])('在学习设置改回 %s 分钟，重开后仍可编辑且只写一次', async (input, label) => {
+  await activateAccount(userId)
+  await openProfile('/me/learning')
+  await goalRow().trigger('click')
+  const field = wrapper.get('#goal-minutes')
+  expect(field.element.value).toBe('60')
+  await field.setValue(input)
+  const form = wrapper.get('.goal-custom')
+  await form.trigger('submit')
+  await form.trigger('submit')
+  await vi.waitFor(() => expect(wrapper.find('.goal-custom').exists()).toBe(false))
+  expect(goalRow().get('.row-val').text()).toBe(label)
+  expect((await db.kv.get('profile')).value.daily_goal_min).toBe(Number(input))
+  expect(await db.outbox.count()).toBe(1)
+  await openProfile('/me/learning')
+  await useProfileStore().load(true)
+  await goalRow().trigger('click')
+  expect(wrapper.get('#goal-minutes').element.value).toBe(input)
+  expect(wrapper.find('.goal-opt.on').exists()).toBe(false)
+})
+
+it('休息日不默认填入目标，拦截空值、越界、小数和科学计数法，原有快捷选择仍可用', async () => {
+  await activateAccount(userId)
+  await openProfile('/me/learning')
+  useAuthStore().user.daily_goal_min = 0
+  await goalRow().trigger('click')
+  const field = wrapper.get('#goal-minutes')
+  expect(field.element.value).toBe('')
+  for (const invalid of ['', '0', '-1', '1441', '95.5', '1e2', '0x10', '95分']) {
+    await field.setValue(invalid)
+    await wrapper.get('.goal-custom').trigger('submit')
+    expect(field.attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[role="alert"]').text()).toContain('1–1440')
+    expect(goalRow().get('.row-val').text()).toBe('休息日')
+  }
+  expect(await db.kv.get('profile')).toBeUndefined()
+  expect(await db.outbox.count()).toBe(0)
+  await wrapper.get('.goal-opt').trigger('click')
+  await vi.waitFor(() => expect(goalRow().get('.row-val').text()).toBe('2 小时'))
+})
+
+it('分钟保存失败可在原处重试，关闭或切换账号后不保留草稿', async () => {
+  await activateAccount(userId)
+  await openProfile('/me/learning')
+  await goalRow().trigger('click')
+  await wrapper.get('#goal-minutes').setValue('95')
+  const save = vi.spyOn(useProfileStore(), 'save').mockRejectedValueOnce(new Error('保存失败'))
+  await wrapper.get('.goal-custom').trigger('submit')
+  await flushPromises()
+  expect(wrapper.get('#goal-minutes').element.value).toBe('95')
+  expect(goalRow().get('.row-val').text()).toBe('1 小时')
+  await wrapper.get('.mask').trigger('click')
+  await goalRow().trigger('click')
+  expect(wrapper.get('#goal-minutes').element.value).toBe('60')
+  await wrapper.get('#goal-minutes').setValue('79')
+  useAuthStore().user = { id: userId + 1, daily_goal_min: 30 }
+  await flushPromises()
+  expect(wrapper.find('.goal-custom').exists()).toBe(false)
+  await goalRow().trigger('click')
+  expect(wrapper.get('#goal-minutes').element.value).toBe('30')
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('两个窗口同时修改目标和梦校，资料与待同步版本都保留两项修改', async () => {
+  await activateAccount(userId)
+  await openProfile('/me/learning')
+  const profile = useProfileStore()
+  const second = createPinia()
+  useAuthStore(second).user = { ...useAuthStore().user }
+  const other = useProfileStore(second)
+  await Promise.all([
+    profile.save({ daily_goal_min: 95 }),
+    other.save({ target_school: 'tsinghua' }),
+  ])
+  const expected = { daily_goal_min: 95, target_school: 'tsinghua' }
+  expect((await db.kv.get('profile')).value).toMatchObject(expected)
+  const pending = await db.outbox.where('recordId').equals('profile').toArray()
+  expect(pending).toHaveLength(1)
+  expect(pending[0].record.value).toMatchObject(expected)
 })

@@ -62,25 +62,34 @@ export const useProfileStore = defineStore('profile', {
       )
         throw new Error('昵称需为2–40个字')
       if (patch.signature?.length > 80) throw new Error('签名最多80个字')
-      const old = await scope.db.kv.get('profile')
-      scope.assertCurrent()
-      if (auth.user?.id !== owner) throw new Error('账号已切换，请重新操作')
-      const value = {
-        ...Object.fromEntries(
-          FIELDS.filter((key) => auth.user[key] !== undefined).map((key) => [key, auth.user[key]]),
-        ),
-        ...Object.fromEntries(
-          Object.entries(old?.value || {}).filter(([key]) => FIELDS.includes(key)),
-        ),
-        ...patch,
-      }
-      await writeRecord('kv', {
-        key: 'profile',
-        id: 'profile',
-        syncType: 'profile',
-        value,
-        _rev: old?._rev || 0,
-        updatedAt: Date.now(),
+      // 多窗口可能同时编辑不同字段，读取最新资料、合并和入队须同属一个写事务。
+      const { kv, outbox, syncMeta } = scope.db
+      await scope.db.transaction('rw', kv, outbox, syncMeta, async () => {
+        const old = await kv.get('profile')
+        scope.assertCurrent()
+        if (auth.user?.id !== owner) throw new Error('账号已切换，请重新操作')
+        const value = {
+          ...Object.fromEntries(
+            FIELDS.filter((key) => auth.user[key] !== undefined).map((key) => [
+              key,
+              auth.user[key],
+            ]),
+          ),
+          ...Object.fromEntries(
+            Object.entries(old?.value || {}).filter(([key]) => FIELDS.includes(key)),
+          ),
+          ...patch,
+        }
+        await writeRecord('kv', {
+          key: 'profile',
+          id: 'profile',
+          syncType: 'profile',
+          value,
+          _rev: old?._rev || 0,
+          updatedAt: Date.now(),
+        })
+        scope.assertCurrent()
+        if (auth.user?.id !== owner) throw new Error('账号已切换，请重新操作')
       })
       scope.assertCurrent()
       await this.load(true)

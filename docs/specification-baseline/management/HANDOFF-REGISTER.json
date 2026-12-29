@@ -4378,19 +4378,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "复核 #376 共享授权到期与 #356 附件审计回滚的跨库测试",
+    "scope": "修复 #196 每日目标在引导完成后无法按原分钟数重新设置的问题",
     "workspace": "/workspace/yanshi-full",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "integration/goal-minutes-196",
-    "code_base_ref": "70320be3bfb3e5747364c70e3d9428dfb1b6a60c",
-    "issue": 343,
-    "base_branch": "dev",
+    "target_branch": "integration/goal-edit-196",
+    "code_base_ref": "3eaa5133e621f5e2694bf2934df6dddb23c29b8d",
+    "issue": 196,
+    "base_branch": "integration/goal-minutes-196",
     "audit_status": "pending",
-    "task_id": "GOV-343-ROOM-ATTACHMENT-376",
-    "next_action": "回读 #376 最新源提交与 dev 合并结果的三项集成工作流，登记独立审查及 #196、#354–356、#367 的复核状态。",
-    "verification": "首版 #376 运行 52524735337 的房间用例在续期时收到 409。先验证浏览器自行清除，再确认双方服务端授权已过期，续期写请求不重试。PostgreSQL 扩展 130 项中 128 通过，2 项因 SQLite 专用触发器报错。改用隔离 PostgreSQL 的审计约束后，删除和回收均验证附件行与原始内容未变，保留 SQLite 恢复校验。修复后本地 PostgreSQL 5 项、SQLite 40 项通过。仍待本版全量 CI 和独立审查。",
+    "task_id": "STAT-D02-196-EDIT-MINUTES",
+    "next_action": "处理 #322 独立浏览器中旧的删除确认误删已改名错因，随后以 dev 为基线重新运行完整集成和独立审查。",
+    "verification": "引导后的学习设置恢复 1 至 1440 分钟输入，保留整小时快捷项和旧休息日显示。原版新增 5 项失败，另有目标与梦校同时保存时目标丢失。使用同一个 IndexedDB 事务读取、合并并写入同步队列。离线 Chromium 双标签各 40 轮，原版有 29 轮资料或待同步记录缺项，修复后 0 轮。前端专项 83 项和换号审计 7 项通过，生产构建、队列检查与 44 项工具测试通过。SQLite 和 PostgreSQL 各 2 项真实页面通过，覆盖 390 和 1280 像素下两账号切换与重开，后端折扣券、目标与同步专项 25 项通过。",
     "integration_checks": [
       {
         "pr": 373,
@@ -4604,7 +4604,6 @@
         "timestamp": "2026-12-29 12:39:00 UTC",
         "review_state": "awaiting_review"
       }
-    ],
-    "pr": 376
+    ]
   }
 }
