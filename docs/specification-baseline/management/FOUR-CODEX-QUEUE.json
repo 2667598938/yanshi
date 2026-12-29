@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "T18-DELETE-GUARD",
-    "scope": "旧详情删除前检查同账号最新编辑、复习及未裁决冲突，保留待同步数据",
+    "task_id": "T16-BOOK-SESSION",
+    "scope": "登录变化后清除旧详情与筛选，阻止错题图文进入另一会话的本地 AI 草稿",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/mistake-delete-guard-dec29",
+    "target_branch": "integration/mistake-ai-session-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "fab866b5a067a417835853447b90289bb821ce91",
-    "current_action": "已回读 #336。7 个前端测试文件 95 项通过，SQLite 与 PostgreSQL 上的 Chromium 双窗口断网复验均通过。",
-    "next_action": "核对错题详情、题图选择及转到 AI 的草稿在登录切换时的归属。按固定提交独立复验 T16、T18 和 #331。"
+    "code_base_ref": "044dc4f698693a066186c4a19d4e8616b12c0c6c",
+    "current_action": "已回读 #337。14 个前端测试文件 141 项与生产构建通过，覆盖换号、同账号重新登录和退出。",
+    "next_action": "核对从错题本和院校资料转到 AI 时已有草稿的保护及文字和图片归属。按固定候选独立复核登录切换与复习回执。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -7421,7 +7421,42 @@
       "release_status": "blocked",
       "code_candidate_sha": "72aa4f32008414d1eae96c47f9664d65c70be97f",
       "pr": 336,
-      "evidence_path": "docs/specification-baseline/evidence/20261229-mistake-delete-guard/README.md"
+      "evidence_path": "docs/specification-baseline/evidence/20261229-mistake-delete-guard/README.md",
+      "candidate_sha": "044dc4f698693a066186c4a19d4e8616b12c0c6c",
+      "handoff_id": "H-T18-DELETE-GUARD"
+    },
+    {
+      "id": "T16-BOOK-SESSION",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "T18-DELETE-GUARD"
+      ],
+      "write_paths": [
+        "web/src/views/MistakesView.vue",
+        "web/tests/mistake-book-session.test.js",
+        "docs/specification-baseline/evidence/20261229-mistake-book-session/README.md",
+        "docs/specification-baseline/evidence/20261229-mistake-book-session/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "待父级验收与独立复核，开发自测见证据。",
+      "scope": "登录变化后清除旧详情与筛选，阻止错题图文进入另一会话的本地 AI 草稿",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "044dc4f698693a066186c4a19d4e8616b12c0c6c",
+      "base_branch": "integration/mistake-delete-guard-dec29",
+      "target_branch": "integration/mistake-ai-session-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "8e789d3cfa12f87b1c5b0f562a0ba838a4f17baa",
+      "pr": 337,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-mistake-book-session/README.md"
     }
   ],
   "required_workflows_by_pr": {
