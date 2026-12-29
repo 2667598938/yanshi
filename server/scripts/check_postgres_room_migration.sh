@@ -82,6 +82,10 @@ if [[ "$mode" != migration ]]; then
             app/tests/guest_timer_browser_check.py \
             app/tests/legacy_discount_browser_check.py \
             app/tests/mistake_reasons_browser_check.py \
+            app/tests/test_13456_features.py::test_help_html_is_sanitized_and_versions_keep_format \
+            app/tests/test_13456_features.py::test_notice_html_sanitized_and_message_plain_text \
+            app/tests/test_13456_features.py::test_published_help_search_with_or_without_fts \
+            app/tests/test_help.py::test_search_filters_before_limiting_and_ranks_matches \
             app/tests/test_room_transfer_readback.py \
             app/tests/test_attachment_recovery.py::test_recover_object_after_exit_before_commit \
             app/tests/test_attachment_recovery.py::test_upload_shutdown_failure_preserves_intent_and_retry \
