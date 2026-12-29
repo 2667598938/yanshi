@@ -3438,7 +3438,44 @@
         "docs/specification-baseline/management/PROJECT-STATUS.md"
       ],
       "local_status": "前端定向 322 项、服务端同步 17 项、Chromium 2 项和生产构建通过。",
-      "next_action": "复验换号及异步确认期间的计时删除和冲突操作。保留 #345 固定样本，继续追踪 #343 及独立审核。"
+      "next_action": "复验换号及异步确认期间的计时删除和冲突操作。保留 #345 固定样本，继续追踪 #343 及独立审核。",
+      "candidate_sha": "e7f4ab48bd4b01cfeb763d6d0e7339d32ef1f2ee"
+    },
+    {
+      "id": "H-ACCOUNT-CONFIRM-SCOPE",
+      "task_id": "ACCOUNT-CONFIRM-SCOPE",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "会话更替清理确认与输入队列，防止旧的删除或裁决应用到新记录",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "e7f4ab48bd4b01cfeb763d6d0e7339d32ef1f2ee",
+      "base_branch": "integration/session-rejection-dec29",
+      "target_branch": "integration/confirm-account-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "031455b4e76af0cc141de7f494f3190093cadbea",
+      "pr": 348,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-confirm-account/README.md",
+      "evidence_sha256": "3ec161d434ac6f1226cf72bbfe915c965b00afd3ef0c040fa457954a33cab413",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "web/src/App.vue",
+        "web/src/components/ConflictDialog.vue",
+        "web/src/components/SessionIssues.vue",
+        "web/src/composables/useConfirm.js",
+        "web/src/stores/auth.js",
+        "web/tests/auth-switch.test.js",
+        "web/tests/session-issues.test.js",
+        "web/tests/task-conflict-dialog.test.js",
+        "docs/specification-baseline/evidence/20261229-confirm-account/README.md",
+        "docs/specification-baseline/evidence/20261229-confirm-account/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "local_status": "前端定向 387 项、变动文件格式和生产构建通过。",
+      "next_action": "复验备份、恢复和清理操作跨越账号切换的影响，跟踪旧队列分歧副本、#343 门禁和独立审核。"
     }
   ],
   "required_fields": [
@@ -3930,19 +3967,19 @@
         "learning": "codex-3"
       }
     },
-    "task_id": "SYNC-SESSION-REJECTION",
-    "next_action": "复验换号及异步确认期间的计时删除和冲突操作。保留 #345 固定样本，继续追踪 #343 及独立审核。",
-    "scope": "旧计时校验只作用于原版本，允许重送更新或删除，展示排除时长",
+    "task_id": "ACCOUNT-CONFIRM-SCOPE",
+    "next_action": "复验备份、恢复和清理操作跨越账号切换的影响，跟踪旧队列分歧副本、#343 门禁和独立审核。",
+    "scope": "会话更替清理确认与输入队列，防止旧的删除或裁决应用到新记录",
     "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "36bdb825b5c6da5d7e6fe4f2f1cee675146f17e7",
-    "base_branch": "integration/ci-evidence-343-dec29",
-    "target_branch": "integration/session-rejection-dec29",
+    "code_base_ref": "e7f4ab48bd4b01cfeb763d6d0e7339d32ef1f2ee",
+    "base_branch": "integration/session-rejection-dec29",
+    "target_branch": "integration/confirm-account-dec29",
     "audit_status": "pending",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "code_candidate_sha": "9768d99a426affa03b93d1b97c4d891b1425c3c1",
-    "pr": 347,
+    "code_candidate_sha": "031455b4e76af0cc141de7f494f3190093cadbea",
+    "pr": 348,
     "checked_integration": {
       "integration_pr": 345,
       "candidate_sha": "b3238847d90843cd7102cd50ba6642932e106cc2",

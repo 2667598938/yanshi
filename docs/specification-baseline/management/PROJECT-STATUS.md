@@ -1,5 +1,9 @@
 # 项目状态 C2
 
+## 2026-12-29 换号撤销旧弹窗与计时裁决
+
+[草稿 #348](https://github.com/2667598938/yanshi/pull/348) 切换会话时取消旧弹窗，绑定计时裁决与原始选择，屏蔽迟到轮询。 [开发复验](../evidence/20261229-confirm-account/README.md)通过，仍待独立审查与集成 CI。
+
 ## 2026-12-29 计时校验与排除时长
 
 [草稿 #347](https://github.com/2667598938/yanshi/pull/347) 限制旧校验结果的作用范围，统计提示使用冲突前秒数。 [开发复验](../evidence/20261229-session-rejection/README.md)通过，仍待独立审查与集成 CI。
