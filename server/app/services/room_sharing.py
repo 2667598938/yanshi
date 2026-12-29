@@ -4,7 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from sqlalchemy import delete, select, tuple_
+from sqlalchemy import delete, func, select, tuple_
 
 from ..errors import ApiError
 from ..models import LearningRecord, RoomFocusInterval, RoomMember, SessionFact
@@ -79,26 +79,33 @@ def task_titles(db, requests):
     return result
 
 
-def record_interval(db, member, session_id, previous, now, elapsed):
+def record_interval(db, member, session_id, previous, now, elapsed, cumulative):
     """Join consecutive confirmed samples only. Never fill a pause or a disconnect."""
     end = int(now.replace(tzinfo=UTC).timestamp() * 1000)
     start = max(int(previous.replace(tzinfo=UTC).timestamp() * 1000), end - elapsed * 1000)
     if end <= start:
         return
-    last = db.scalar(
-        select(RoomFocusInterval)
-        .where(RoomFocusInterval.member_id == member.id, RoomFocusInterval.session_id == session_id)
-        .order_by(RoomFocusInterval.start_ms.desc())
+    # The caller holds the account lock. A new controller can report a smaller
+    # elapsed value; discard the replay before either room can revoke a grant.
+    interval = RoomFocusInterval
+    latest = db.execute(
+        select(interval, func.sum(interval.end_ms - interval.start_ms).over())
+        .join(RoomMember, RoomMember.id == interval.member_id)
+        .where(RoomMember.user_id == member.user_id, interval.session_id == session_id)
+        .order_by(interval.end_ms.desc(), interval.member_id)
         .limit(1)
+    ).first()
+    if latest:
+        last, used_ms = latest
+        start = max(start, last.end_ms, end - (cumulative * 1000 - int(used_ms)))
+        if end <= start:
+            return
+        if last.member_id == member.id and last.end_ms == start:
+            last.end_ms = end
+            return
+    db.add(
+        RoomFocusInterval(member_id=member.id, session_id=session_id, start_ms=start, end_ms=end)
     )
-    if last and last.end_ms >= start:
-        last.end_ms = max(last.end_ms, end)
-    else:
-        db.add(
-            RoomFocusInterval(
-                member_id=member.id, session_id=session_id, start_ms=start, end_ms=end
-            )
-        )
 
 
 def room_ranking(db, member_ids, today, monday, zone):
@@ -113,9 +120,19 @@ def room_ranking(db, member_ids, today, monday, zone):
         "week": int(datetime.fromisoformat(monday).replace(tzinfo=zone).timestamp() * 1000),
         "all": 0,
     }
+    # Allocate a fact once in time order, including intervals in other rooms
+    # for that same account/session. Only the requested memberships can emit.
+    visible = set(member_ids)
+    sessions = (
+        select(RoomMember.user_id, interval.session_id)
+        .join_from(interval, RoomMember, RoomMember.id == interval.member_id)
+        .where(interval.member_id.in_(visible))
+        .correlate(None)
+    )
     rows = db.execute(
         select(
             RoomMember.user_id,
+            interval.member_id,
             interval.session_id,
             interval.start_ms,
             interval.end_ms,
@@ -130,23 +147,27 @@ def room_ranking(db, member_ids, today, monday, zone):
             (LearningRecord.user_id == fact.user_id) & (LearningRecord.id == fact.record_id),
         )
         .where(
-            interval.member_id.in_(member_ids),
+            tuple_(RoomMember.user_id, interval.session_id).in_(sessions),
             fact.conflict.is_(False),
             LearningRecord.deleted == 0,
         )
-        .order_by(interval.member_id, interval.session_id, interval.start_ms)
+        .order_by(RoomMember.user_id, interval.session_id, interval.start_ms, interval.member_id)
     )
     totals = {}
     previous = None
-    for uid, session, left, right, start, end, seconds in rows:
+    for uid, member_id, session, left, right, start, end, seconds in rows:
         if previous != (uid, session):
             previous = (uid, session)
             remaining = seconds * 1000
-        left = max(start, left)
+            covered_until = start
+        left = max(covered_until, left)
         right = min(end, right, left + remaining)
         if right <= left:
             continue
         remaining -= right - left
+        covered_until = right
+        if member_id not in visible:
+            continue
         by_period = totals.setdefault(uid, dict.fromkeys(boards, 0))
         for key, cutoff in periods.items():
             by_period[key] += max(0, right - max(left, cutoff))

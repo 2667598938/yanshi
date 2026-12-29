@@ -323,3 +323,115 @@ def test_ranking_clips_cross_midnight_focus_at_beijing_monday(client, monkeypatc
     boards = state(client, ah, rid)["ranking"]
     assert boards["today"] == boards["week"] == [{"user_id": uid, "sec": 15}]
     assert boards["all"] == [{"user_id": uid, "sec": 35}]
+
+
+@pytest.mark.parametrize(
+    "second_start,actual,credited",
+    [
+        (0, 30, [30, 0]),  # The new controller replayed the first 30 seconds.
+        (20, 50, [30, 20]),  # Only part of the next sample is new.
+        (30, 60, [30, 30]),  # Normal continuous elapsed time across the takeover.
+        (30, 40, [30, 10]),  # A late session fact reports additional paused time.
+    ],
+)
+def test_one_session_has_one_budget_across_rooms_and_controllers(
+    client, monkeypatch, second_start, actual, credited
+):
+    from app.models import SessionFact
+
+    owner, uid, user, first = pair(client)
+    other = room(client, owner, "另一间")
+    join(client, user, other)
+    # Visit the newer membership first. Room order must not decide attribution.
+    rooms = [other["id"], first]
+    start = utcnow() - timedelta(seconds=120)
+    monkeypatch.setattr(presence, "utcnow", lambda: start + timedelta(seconds=sec))
+    for index, (device, elapsed) in enumerate([("phone", 0), ("pc", second_start)]):
+        sec = index * 40
+        rid = rooms[index]
+        assert grant(client, user, rid, "ranking").is_success
+        revision = state(client, user, rid)["room"]["sharing"]["revision"]
+        beat(
+            client,
+            user,
+            rid,
+            elapsed,
+            device_id=device,
+            position_epoch=index,
+            position_seq=1,
+            position_action="enter",
+            sharing_revision=revision,
+        )
+        sec += 30
+        beat(
+            client,
+            user,
+            rid,
+            elapsed + 30,
+            device_id=device,
+            position_epoch=index + 1,
+            position_seq=2,
+        )
+    assert all(not state(client, owner, rid)["ranking"]["all"] for rid in rooms)
+    record = session_record(
+        "study", 70, ended_at=(start + timedelta(seconds=70)).replace(tzinfo=UTC)
+    )
+    record.update(pauseAccum=(70 - actual) * 1000, actualSec=actual)
+    push(client, user, [record])
+    with client.app.state.session_factory() as db:
+        assert db.get(SessionFact, (uid, "study")).actual_sec == actual
+
+    def seconds(rid):
+        ranking = state(client, owner, rid)["ranking"]
+        return sum(item["sec"] for item in ranking["all"] if item["user_id"] == uid)
+
+    assert [seconds(rid) for rid in rooms] == credited
+    if second_start < 30:
+        # Revoking the first grant removes its intervals. Replayed samples must
+        # not have been persisted in the second room in the first place.
+        assert grant(client, user, rooms[0]).is_success
+        assert [seconds(rid) for rid in rooms] == [0, credited[1]]
+
+
+def test_historical_overlapping_room_intervals_count_once_per_account(client):
+    from app.models import RoomFocusInterval
+
+    owner, uid, user, first = pair(client)
+    other = room(client, owner, "第二个房间")
+    join(client, user, other)
+    peer_id, peer = account(client, owner, 2)
+    join(client, peer, other)
+    for h, rid in [(user, first), (user, other["id"]), (peer, other["id"])]:
+        assert grant(client, h, rid, "ranking").is_success
+    end = (utcnow() - timedelta(seconds=10)).replace(tzinfo=UTC)
+    record = session_record("same-id", 90, ended_at=end)
+    for h in [user, peer]:
+        push(client, h, [dict(record)])
+    start = record["startedAt"]
+    with client.app.state.session_factory() as db:
+        for who, rid, left, right in [
+            (uid, first, 0, 45),
+            (uid, other["id"], 30, 60),
+            (peer_id, other["id"], 0, 60),
+        ]:
+            member = db.scalar(
+                select(RoomMember.id).where(RoomMember.user_id == who, RoomMember.room_id == rid)
+            )
+            db.add(
+                RoomFocusInterval(
+                    member_id=member,
+                    session_id="same-id",
+                    start_ms=start + left * 1000,
+                    end_ms=start + right * 1000,
+                )
+            )
+        db.commit()
+    assert state(client, owner, first)["ranking"]["all"] == [{"user_id": uid, "sec": 45}]
+    expected = [
+        {"user_id": peer_id, "sec": 60},
+        {"user_id": uid, "sec": 15},
+    ]
+    assert state(client, owner, other["id"])["ranking"]["all"] == expected
+    # The second viewer sees the same attribution but has no access to the first room.
+    assert state(client, peer, other["id"])["ranking"]["all"] == expected
+    assert client.get(f"/api/v1/rooms/{first}", headers=peer).status_code == 403

@@ -305,7 +305,9 @@ def update_presence(db, user, body):
     selected = project_rooms(db, user.id, cleared_room_id)
     if previous and selected is device:
         start, elapsed = previous
-        room_sharing.record_interval(db, member, body.focus_session_id, start, now, elapsed)
+        room_sharing.record_interval(
+            db, member, body.focus_session_id, start, now, elapsed, body.focus_elapsed_sec
+        )
     result = (
         _position_reply(db, body, position, True)
         if position
