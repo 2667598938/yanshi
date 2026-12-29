@@ -5,7 +5,7 @@
       <p class="sub">已有一刷记录的套卷在这里进入二刷，对比两次分数，看进步。</p>
     </header>
 
-    <section class="glass-card">
+    <section v-if="historyStatus === 'ready'" class="glass-card">
       <div class="summary-row">
         <div class="summary-item">
           <span class="summary-label">已有一刷</span>
@@ -17,18 +17,21 @@
         </div>
         <div class="summary-item">
           <span class="summary-label">二刷平均变化</span>
-          <strong>{{
-            avgDelta === null
-              ? '暂无对比'
-              : (avgDelta >= 0 ? '+' : '') + avgDelta.toFixed(1) + ' 分'
-          }}</strong>
+          <strong v-if="!subjectDeltas.length">暂无对比</strong>
+          <strong v-for="{ subject, average } in subjectDeltas" :key="subject">
+            {{ subject }} {{ average >= 0 ? '+' : '' }}{{ average.toFixed(1) }} 分
+          </strong>
         </div>
       </div>
-      <p class="hint">平均变化只按同时有一刷、二刷分数的套卷算。</p>
+      <p class="hint">按科目计算平均变化，只统计同时有一刷和二刷分数的套卷。</p>
     </section>
 
     <section class="glass-card">
-      <p v-if="loading" class="empty">加载中…</p>
+      <p v-if="historyStatus === 'loading'" class="empty" role="status">加载中…</p>
+      <div v-else-if="historyStatus === 'failed'">
+        <p class="error" role="alert">历史得分加载失败。</p>
+        <button class="btn-primary" @click="load">重试加载</button>
+      </div>
       <p v-else-if="!groups.length" class="empty">
         还没有一刷记录，先去「真题套卷」记一套一刷分数。
       </p>
@@ -83,6 +86,7 @@
             <template v-if="!g.second">
               <template v-if="editingKey === g.key">
                 <input
+                  :disabled="busy"
                   v-model.number="retestScore"
                   type="number"
                   min="0"
@@ -99,9 +103,11 @@
                 >
                   保存二刷
                 </button>
-                <button class="btn-ghost" @click="editingKey = null">取消</button>
+                <button class="btn-ghost" :disabled="busy" @click="editingKey = null">取消</button>
               </template>
-              <button v-else class="btn-primary" @click="startRetest(g)">进入二刷</button>
+              <button v-else class="btn-primary" :disabled="busy" @click="startRetest(g)">
+                进入二刷
+              </button>
             </template>
             <button v-else class="btn-danger" :disabled="busy" @click="removeRetest(g)">
               删除二刷重记
@@ -115,18 +121,18 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { http } from '../api/http'
+import { ref, computed } from 'vue'
+import { usePaperHistory } from '../composables/usePaperHistory'
 import { useToast } from '../composables/useToast'
 
 const { toast } = useToast()
 
-const records = ref([])
-const loading = ref(false)
-const busy = ref(false)
-const error = ref('')
 const editingKey = ref(null)
 const retestScore = ref(null)
+const { records, historyStatus, busy, error, load, addScore, deleteScore } = usePaperHistory(() => {
+  editingKey.value = null
+  retestScore.value = null
+})
 
 const groups = computed(() => {
   const map = new Map()
@@ -144,10 +150,16 @@ const groups = computed(() => {
     .map((g) => ({ ...g, delta: g.second ? Number(g.second.score) - Number(g.first.score) : null }))
 })
 const doneCount = computed(() => groups.value.filter((g) => g.second).length)
-const avgDelta = computed(() => {
-  const deltas = groups.value.filter((g) => g.delta !== null).map((g) => g.delta)
-  if (!deltas.length) return null
-  return deltas.reduce((s, d) => s + d, 0) / deltas.length
+const subjectDeltas = computed(() => {
+  const totals = new Map()
+  for (const { subject, delta } of groups.value) {
+    if (delta === null) continue
+    const stats = totals.get(subject) ?? { sum: 0, count: 0 }
+    stats.sum += delta
+    stats.count++
+    totals.set(subject, stats)
+  }
+  return [...totals].map(([subject, { sum, count }]) => ({ subject, average: sum / count }))
 })
 
 function fmtScore(score) {
@@ -167,52 +179,21 @@ function startRetest(g) {
 }
 
 async function saveRetest(g) {
-  if (retestScore.value === null || retestScore.value === '' || busy.value) return
-  busy.value = true
-  error.value = ''
-  try {
-    const row = await http.post('/v3/paper-scores', {
-      year: g.year,
-      subject: g.subject,
-      score: Number(retestScore.value),
-      attempt: 2,
-    })
-    records.value.push(row)
+  const score = retestScore.value
+  if (!Number.isFinite(score) || score < 0 || score > 1000) {
+    error.value = '分数须在 0 到 1000 之间'
+    return
+  }
+  if (await addScore({ year: g.year, subject: g.subject, score, attempt: 2 })) {
     editingKey.value = null
     retestScore.value = null
     toast('二刷分数已记录')
-  } catch (e) {
-    error.value = e.message || '保存失败'
-  } finally {
-    busy.value = false
   }
 }
 
 async function removeRetest(g) {
-  busy.value = true
-  try {
-    await http.del(`/v3/paper-scores/${g.second.id}`)
-    records.value = records.value.filter((r) => r.id !== g.second.id)
-    toast('二刷已删除，可重新记录')
-  } catch (e) {
-    error.value = e.message || '删除失败'
-  } finally {
-    busy.value = false
-  }
+  if (await deleteScore(g.second.id)) toast('二刷已删除，可重新记录')
 }
-
-async function load() {
-  loading.value = true
-  try {
-    records.value = await http.get('/v3/paper-scores')
-  } catch (e) {
-    error.value = e.message || '加载失败'
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(load)
 </script>
 
 <style scoped>
@@ -246,6 +227,8 @@ onMounted(load)
   gap: 16px;
 }
 .summary-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 2px;
