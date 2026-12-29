@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SYNC-196-OPTIONAL-DATES",
-    "scope": "按 #196 逐项确认清除任务日期，保留时间节点必填约束",
-    "workspace": "/workspace/yanshi-dev",
-    "target_branch": "integration/optional-task-dates-196",
+    "task_id": "SYNC-196-RESTORE-IDS",
+    "scope": "核对备份标识与当前账号不同类型记录的冲突，避免在合并或覆盖时引入无法同步的副本",
+    "workspace": "/workspace/yanshi-restore",
+    "target_branch": "integration/backup-id-ownership-196",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "20c521701b03766a2aaf301c9a4676b5b8f4331d",
-    "current_action": "旧版新增回归中任务清空失败，修正后同步、恢复及设置页 117 项通过。追加多记录隔离用例后设置页 14 项通过，两次有重叠。构建、Ruff、44 项队列规则通过。首次 390 像素 Chromium 已完成日期服务端回读，随后切换账号等待梦校设置超时。前端全量 1393 项通过、1 项跳过、1 项专注测试超时。保留重跑和同版独审。",
-    "next_action": "复验 390 与 1280 像素浏览器、低并发前端全量、扩展 PostgreSQL 套件，回读同版 CI 与独立审查。继续核对 #196 恢复备份时的跨类型记录标识冲突。"
+    "code_base_ref": "0365c06b24faafd2fbf2b7383c1e65d0a45029f5",
+    "current_action": "直父 #386 新增的 6 个用例均复现导入不同类型同标识记录。修正后，备份预览与写入事务都核对本机各表、待发删除、在途及冲突记录。保留无关缓存与同类合并逻辑，预览后另一窗口写入会阻止恢复。5 个文件 276 项测试、生产构建、变更文件格式检查和 Ruff 通过。已按 #385 交接命令跑完扩展套件，175 项通过、6 个弃用警告。使用隔离 PostgreSQL 17.12 模板，套件内含 SQLite 迁移用例，不含外部对象存储验证。",
+    "next_action": "回读本候选全量 CI 和独立复审，复查隔离 PostgreSQL 与 390、1280 像素浏览器结果，按 #343 保留主线和实机验收。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8634,7 +8634,7 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "已在 #381 的 Chromium、IndexedDB 和本机 API 复现，2026-02-30 通过预览并与正常任务同批返回 400。修改后预览拒绝，下一条任务返回 200 并从待发队列移除。资料导入与编辑共用字段校验，明确拒绝并核对版本后保留原件，正常任务可重发，数据页可修正指定字段。未确认的请求仍按旧操作编号重放，重复副本与迟到回执不能覆盖新版本。 SQLite 同步接口 10 项通过，双宽浏览器初测 1 项通过、1 项重载失败，固定构建后 2 项通过。PostgreSQL 迁移库同步接口及双宽浏览器共 12 项通过。前端 Node 5 项、Vitest 1352 项通过，1 项默认跳过，管理员浏览器单跑通过。全套启动后追加过期休息日保护，最终专项 89 项通过。生产构建、Ruff 与 44 项协作规则通过。 恢复开发后回读同版主 CI 的 7 项作业全部成功，待独立审查。 恢复开发后回读同版主 CI 的 7 项作业全部成功，待独立审查。",
+      "delivery_gate_note": "已在 #381 的 Chromium、IndexedDB 和本机 API 复现，2026-02-30 通过预览并与正常任务同批返回 400。修改后预览拒绝，下一条任务返回 200 并从待发队列移除。资料导入与编辑共用字段校验，明确拒绝并核对版本后保留原件，正常任务可重发，数据页可修正指定字段。未确认的请求仍按旧操作编号重放，重复副本与迟到回执不能覆盖新版本。 SQLite 同步接口 10 项通过，双宽浏览器初测 1 项通过、1 项重载失败，固定构建后 2 项通过。PostgreSQL 迁移库同步接口及双宽浏览器共 12 项通过。前端 Node 5 项、Vitest 1352 项通过，1 项默认跳过，管理员浏览器单跑通过。全套启动后追加过期休息日保护，最终专项 89 项通过。生产构建、Ruff 与 44 项协作规则通过。 恢复开发后回读同版主 CI 的 7 项作业全部成功，待独立审查。",
       "pr": 382,
       "code_candidate_sha": "76d3c29951fd9bfe1fd764ab7307761fd505669b"
     },
@@ -8670,7 +8670,7 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "在 Chromium、IndexedDB 和本机 API 复现，含 81 个前置空格的寄语通过检查后与任务同批返回 400。改为只写入校验后的学习偏好，保留旧备份对专业方向与预算的省略，原用例返回 200 且无积压。服务端标识无效偏好，本机保留原版本，用户在数据页核对改动才修正。混合资料与偏好按两种顺序被拒，正常任务只提交一次。前端专项 273 项、SQLite 接口 33 项、生产构建和 Ruff 通过。 Chromium 在 390 与 1280 像素窗口的 SQLite 回归均通过，重开后逐项确认修复，服务端回读寄语和 45 分钟均正确。44 项队列规则通过。 PostgreSQL 专项 35 项通过。 恢复开发后回读同版主 CI 的 7 项作业全部成功，待独立审查。 恢复开发后回读同版主 CI 的 7 项作业全部成功，待独立审查。",
+      "delivery_gate_note": "在 Chromium、IndexedDB 和本机 API 复现，含 81 个前置空格的寄语通过检查后与任务同批返回 400。改为只写入校验后的学习偏好，保留旧备份对专业方向与预算的省略，原用例返回 200 且无积压。服务端标识无效偏好，本机保留原版本，用户在数据页核对改动才修正。混合资料与偏好按两种顺序被拒，正常任务只提交一次。前端专项 273 项、SQLite 接口 33 项、生产构建和 Ruff 通过。 Chromium 在 390 与 1280 像素窗口的 SQLite 回归均通过，重开后逐项确认修复，服务端回读寄语和 45 分钟均正确。44 项队列规则通过。 PostgreSQL 专项 35 项通过。 恢复开发后回读同版主 CI 的 7 项作业全部成功，待独立审查。",
       "pr": 383,
       "code_candidate_sha": "a6ad756bc5b67756e27fa0cee7466b173bb5d9d8"
     },
@@ -8680,7 +8680,7 @@
       "target_branch": "integration/backup-records-196",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "a6ad756bc5b67756e27fa0cee7466b173bb5d9d8",
-      "next_action": "仅在 Owner 恢复开发后继续。先读 HANDOFF-382-384.md，按三个精确 SHA 回读 GitHub Actions 后端全量结论和独审，再按需重跑主动中止的本地扩展 PostgreSQL 套件。若 dev 或候选变动，重新核对合并测试树。保留主线保护、实机、真实对象存储及发布验收。",
+      "next_action": "保留独立复审和实际主线验收，后续候选继续按同一提交核验。",
       "id": "SYNC-196-BACKUP-RECORDS",
       "issue": 196,
       "base_branch": "dev",
@@ -8690,7 +8690,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "web/src/utils/restore.js",
@@ -8709,7 +8709,7 @@
         "docs/specification-baseline/management/HANDOFF-REGISTER.json",
         "docs/specification-baseline/management/HANDOFF-382-384.md"
       ],
-      "delivery_gate_note": "合成备份中截止日 2026-02-30 在 Chromium、IndexedDB 和本机 API 复现，异常任务、资料和其他有效任务同批返回 400。补丁拒绝无效日期、内容和占用设置标识的记录，重放原用例后正常任务入库且无待发。历史批次仅在明确收到日期字段错误且与本机相符时才隔离，用户可在数据页修正。多字段混杂或未确认的错误不擅自改动。前端首次 329 项通过、1 项失败，原因是文件乱序用例中时间节点只有标题，缺少必填名称和日期。改用合法节点且保留乱序检查，新增旧格式拒绝用例后 22 个文件、331 项通过。 SQLite 接口与双宽 Chromium 13 项、双账号服务端回读 1 项通过。另用 Chromium 验证离线 7 类 14 条待发副本重开保留，双窗口资料并发 40 轮无丢失。前端生产构建、全量格式检查、Ruff、44 项协作规则通过， PostgreSQL 专项 36 项、前端全套 1392 项通过，管理员浏览器另跑通过。 截至 2026-12-29 17:53:32 UTC 主 CI 后端全量仍在运行，另 6 项通过。独审待完成，按 Owner 指令暂停。",
+      "delivery_gate_note": "合成备份中截止日 2026-02-30 在 Chromium、IndexedDB 和本机 API 复现，异常任务、资料和其他有效任务同批返回 400。补丁拒绝无效日期、内容和占用设置标识的记录，重放原用例后正常任务入库且无待发。历史批次仅在明确收到日期字段错误且与本机相符时才隔离，用户可在数据页修正。多字段混杂或未确认的错误不擅自改动。前端首次 329 项通过、1 项失败，原因是文件乱序用例中时间节点只有标题，缺少必填名称和日期。改用合法节点且保留乱序检查，新增旧格式拒绝用例后 22 个文件、331 项通过。 SQLite 接口与双宽 Chromium 13 项、双账号服务端回读 1 项通过。另用 Chromium 验证离线 7 类 14 条待发副本重开保留，双窗口资料并发 40 轮无丢失。前端生产构建、全量格式检查、Ruff、44 项协作规则通过， PostgreSQL 专项 36 项、前端全套 1392 项通过，管理员浏览器另跑通过。 恢复开发后回读同版主 CI 的 7 项作业全部成功，待独立审查。",
       "pr": 384,
       "code_candidate_sha": "cffbece5e7f27e6780b523da4339adb27d8bf4db"
     },
@@ -8719,8 +8719,40 @@
       "target_branch": "integration/optional-task-dates-196",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "20c521701b03766a2aaf301c9a4676b5b8f4331d",
-      "next_action": "复验 390 与 1280 像素浏览器、低并发前端全量、扩展 PostgreSQL 套件，回读同版 CI 与独立审查。继续核对 #196 恢复备份时的跨类型记录标识冲突。",
+      "next_action": "继续跟进同版 CI 和独审。#196 主线复验保留。",
       "id": "SYNC-196-OPTIONAL-DATES",
+      "issue": 196,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "in_progress",
+      "release_status": "blocked",
+      "write_paths": [
+        "web/src/components/PendingDateRepair.vue",
+        "web/src/sync/engine.js",
+        "web/tests/sync.test.js",
+        "web/tests/settings-data-owner.test.js",
+        "server/app/tests/profile_goal_browser_check.py",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "任务日期可逐项清除，节点仍必填。初次并发运行中，梦校加载、专注流程及独立管理员浏览器进程分别超时。错开浏览器用例、将 Vitest 并发数设为 2，保留原断言及超时限制后，390 和 1280 像素 Chromium 两项、Node 5 项、Vitest 1394 项、默认跳过的管理员浏览器单独 1 项均通过。生产构建、全量 Prettier、Ruff、44 项协作规则通过。dev 合并测试提交与候选比较无文件差异。仍待同版独审。",
+      "code_candidate_sha": "95e8c0c3d68988dfbac9cae937897f06e21cccf1",
+      "pr": 386,
+      "candidate_sha": "0365c06b24faafd2fbf2b7383c1e65d0a45029f5"
+    },
+    {
+      "scope": "核对备份标识与当前账号不同类型记录的冲突，避免在合并或覆盖时引入无法同步的副本",
+      "workspace": "/workspace/yanshi-restore",
+      "target_branch": "integration/backup-id-ownership-196",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "0365c06b24faafd2fbf2b7383c1e65d0a45029f5",
+      "next_action": "回读本候选全量 CI 和独立复审，复查隔离 PostgreSQL 与 390、1280 像素浏览器结果，按 #343 保留主线和实机验收。",
+      "id": "SYNC-196-RESTORE-IDS",
       "issue": 196,
       "base_branch": "dev",
       "owner": "codex-current",
@@ -8732,16 +8764,17 @@
       "integration_ci": "not_run",
       "release_status": "blocked",
       "write_paths": [
-        "web/src/components/PendingDateRepair.vue",
+        "web/src/utils/restore.js",
         "web/src/sync/engine.js",
-        "web/tests/sync.test.js",
+        "web/tests/restore.test.js",
+        "web/src/views/SettingsCategoryView.vue",
         "web/tests/settings-data-owner.test.js",
         "server/app/tests/profile_goal_browser_check.py",
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "旧版新增回归中任务清空失败，修正后同步、恢复及设置页 117 项通过。追加多记录隔离用例后设置页 14 项通过，两次有重叠。构建、Ruff、44 项队列规则通过。首次 390 像素 Chromium 已完成日期服务端回读，随后切换账号等待梦校设置超时。前端全量 1393 项通过、1 项跳过、1 项专注测试超时。保留重跑和同版独审。",
-      "code_candidate_sha": "95e8c0c3d68988dfbac9cae937897f06e21cccf1"
+      "delivery_gate_note": "直父 #386 新增的 6 个用例均复现导入不同类型同标识记录。修正后，备份预览与写入事务都核对本机各表、待发删除、在途及冲突记录。保留无关缓存与同类合并逻辑，预览后另一窗口写入会阻止恢复。5 个文件 276 项测试、生产构建、变更文件格式检查和 Ruff 通过。已按 #385 交接命令跑完扩展套件，175 项通过、6 个弃用警告。使用隔离 PostgreSQL 17.12 模板，套件内含 SQLite 迁移用例，不含外部对象存储验证。",
+      "code_candidate_sha": "d8c8ba533330be7adcb2d25ede05165f2daa8f79"
     }
   ],
   "required_workflows_by_pr": {
