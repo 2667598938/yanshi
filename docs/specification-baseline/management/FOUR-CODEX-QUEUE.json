@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-343-REVIEW-352",
-    "scope": "独立复核 #352 的提交、CI、分支保护与业务风险",
+    "task_id": "ATTACHMENT-356-PURGE",
+    "scope": "附件维护清理分页及配额回收回归",
     "workspace": "/workspace/yanshi",
-    "target_branch": "audit/merge-gate-352-dec29",
+    "target_branch": "integration/attachment-purge-progress-358",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "dea581d92b95f631bb46d0a45293b4409957bc2f",
-    "current_action": "两名未参与实现的 Codex 审查者复核 #352，结论 fail。dev 未启用保护，main 最低批准数为 0，均未设置必需状态检查。",
-    "next_action": "保持 #352 草稿，隔离修复账号与数据库错配、凭证和运营素材误删、未同步副本丢失，复审新提交。另跟踪 #196 及发布路径风险。"
+    "code_base_ref": "05056f1e92758c68853dd825291db21d59fabfa5",
+    "current_action": "接续 #358，合成订单凭证分页回归在父版本失败，修复后通过，附件专项 31 项及 Ruff 通过。",
+    "next_action": "对包含 #359 的新候选执行完整 CI 和独立审查，继续跟踪 #343、#354–356，不合并或发布。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8113,6 +8113,29 @@
         "evidence_sha256": "d8654a838b49d2752956e3ab43ddd1cb5c0400e9771e50aebb77c9c04744b09c"
       },
       "evidence_path": "docs/specification-baseline/evidence/20261229-review-352/README.md"
+    },
+    {
+      "id": "ATTACHMENT-356-PURGE",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [],
+      "write_paths": [
+        "server/app/services/attachments.py",
+        "server/app/tests/test_attachment_retention.py",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "对包含 #359 的新候选执行完整 CI 和独立审查，继续跟踪 #343、#354–356，不合并或发布。",
+      "scope": "附件维护清理分页及配额回收回归",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "05056f1e92758c68853dd825291db21d59fabfa5",
+      "branch": "integration/attachment-purge-progress-358",
+      "pr": 359,
+      "issue": 356
     }
   ],
   "required_workflows_by_pr": {
