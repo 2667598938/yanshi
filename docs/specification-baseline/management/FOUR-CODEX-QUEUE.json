@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SYNC-355-OUTBOX-IDENTITY",
-    "scope": "修复 #355 核对时复现的待发项类型、编号与正文不一致导致整批重复提交，保留未确认原件与合法命令重放",
+    "task_id": "COMMERCE-234-LEGACY-DISCOUNT",
+    "scope": "#234 历史折扣券升级验收，核对未指定比例的旧活动发券、领取、人工审核、两渠道报价和取消返券",
     "workspace": "/workspace/yanshi-retention",
-    "target_branch": "integration/outbox-record-identity-355",
+    "target_branch": "test/legacy-discount-checkout-234",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "21e88302eee62ea902e085a21a0bf4fe62022fad",
-    "current_action": "在 #390 上新增的 12 项组批、重放与迟到响应回归失败，另在修复过程中复现 2 项旧冲突裁决失败。修正后 6 文件 239 项通过。隔离 PostgreSQL 17.12 同步浏览器 5 项通过，科目和节点两组均验证误标任务在 IndexedDB 原样留存、未发送至服务端、正常任务与用户选定版本均已提交。生产构建、Prettier、Ruff 及协作测试 44 项通过。全量 Node 5 项、Vitest 1436 项通过，默认跳过管理员浏览器 1 项。该管理员用例随后单独启用，1280 和 390 像素流程通过。",
-    "next_action": "回读 #343 和本次候选的同版 CI、独立审查情况。继续核对 #234 旧折扣券的会员显示、人工和沙箱报价、拒绝后无副作用、合法换券取消及管理员归属。仅使用隔离合成账号。"
+    "code_base_ref": "e094e2caf34c78d21884bb2cdb9c1184462bbaba",
+    "current_action": "以 b45d4146 旧版接口建立合成 SQLite，a7c9e1f3b5d7 升级至 af72d391c8b4 后 Alembic 和外键检查通过。#391 仍能恢复旧活动和发出无效券，新增后端 5 项与前端 1 项先失败。修正后领取、审核、恢复返回 40908。升级库 Chromium 人工和沙箱各重复两次无效报价与直接下单，订单、支付、账本和券六表不变。同页换 20% 券从 19 元减至 15.20 元，取消返券，历史订单保留原价，管理员归属与取消撤销通过。SQLite 31 项、隔离 PostgreSQL 17.12 等价旧字段和浏览器 13 项、前端定向 35 项、Node 5 项、Vitest 1438 项通过。默认跳过的管理员浏览器另启 1280 和 390 像素通过。构建、Prettier、Ruff、脚本语法和协作测试 44 项通过。仅合成数据，未发起真实支付或决定补偿。等待同版 CI、独审和主线复验。",
+    "next_action": "跟进 #343 同版 CI 和独立审查。复验 #197 升级前已打开的旧标签页和历史完成标记，保留主动删除和账号隔离的对照。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8817,7 +8817,7 @@
       "target_branch": "integration/attachment-cloud-errors-328",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "ba68d93f78bbc6e8576d86af5ce505cd4789ee94",
-      "next_action": "继续跟进同版 CI 和独审。附件主线复验保留。",
+      "next_action": "跟进同版独审。附件主线复验保留。",
       "id": "ATTACH-328-CLOUD-ERRORS",
       "issue": 328,
       "base_branch": "dev",
@@ -8827,7 +8827,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "server/app/services/image_storage.py",
@@ -8836,7 +8836,7 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "旧版 12 个新增用例中 8 个失败，含上传关闭异常返回 500。修复后 SQLite 附件及部署兼容套件 51 项通过，整理夹具后复跑云存储专项 13 项通过，隔离 PostgreSQL 17.12 专项 9 项通过。上述套件有重叠。全量 Ruff、脚本语法和 44 项协作测试通过。SDK 测试使用本地模拟响应，未连接真实云资源。GitHub CI 已通过 6/7 项，尚未完成，独立审查待完成。",
+      "delivery_gate_note": "旧版 12 个新增用例中 8 个失败，含上传关闭异常返回 500。修复后 SQLite 附件及部署兼容套件 51 项通过，整理夹具后复跑云存储专项 13 项通过，隔离 PostgreSQL 17.12 专项 9 项通过。上述套件有重叠。全量 Ruff、脚本语法和 44 项协作测试通过。SDK 测试使用本地模拟响应，未连接真实云资源。GitHub CI 7/7 及身份、迁移和任务状态工作流通过，独立审查待完成。",
       "code_candidate_sha": "ee4aed6351e354ec65d1cdc1baf52b4c0f3f746e",
       "pr": 389,
       "candidate_sha": "d1f6381c9a61eef14f864263978ba62e8eb077b0"
@@ -8880,9 +8880,39 @@
       "target_branch": "integration/outbox-record-identity-355",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "21e88302eee62ea902e085a21a0bf4fe62022fad",
-      "next_action": "回读 #343 和本次候选的同版 CI、独立审查情况。继续核对 #234 旧折扣券的会员显示、人工和沙箱报价、拒绝后无副作用、合法换券取消及管理员归属。仅使用隔离合成账号。",
+      "next_action": "继续跟进同版 CI 和独审。#355 主线复验保留。",
       "id": "SYNC-355-OUTBOX-IDENTITY",
       "issue": 355,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "in_progress",
+      "release_status": "blocked",
+      "write_paths": [
+        "web/src/sync/engine.js",
+        "web/tests/sync-boundaries.test.js",
+        "server/app/tests/sync_conflict_browser_check.py",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "在 #390 上新增的 12 项组批、重放与迟到响应回归失败，另在修复过程中复现 2 项旧冲突裁决失败。修正后 6 文件 239 项通过。隔离 PostgreSQL 17.12 同步浏览器 5 项通过，科目和节点两组均验证误标任务在 IndexedDB 原样留存、未发送至服务端、正常任务与用户选定版本均已提交。生产构建、Prettier、Ruff 及协作测试 44 项通过。全量 Node 5 项、Vitest 1436 项通过，默认跳过管理员浏览器 1 项。该管理员用例随后单独启用，1280 和 390 像素流程通过。GitHub CI 已通过 6/7 项，尚未完成，独立审查待完成。",
+      "code_candidate_sha": "176a0b8b0480bf7adaf051300f6c2bd5637668c9",
+      "pr": 391,
+      "candidate_sha": "e094e2caf34c78d21884bb2cdb9c1184462bbaba"
+    },
+    {
+      "scope": "#234 历史折扣券升级验收，核对未指定比例的旧活动发券、领取、人工审核、两渠道报价和取消返券",
+      "workspace": "/workspace/yanshi-retention",
+      "target_branch": "test/legacy-discount-checkout-234",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "e094e2caf34c78d21884bb2cdb9c1184462bbaba",
+      "next_action": "跟进 #343 同版 CI 和独立审查。复验 #197 升级前已打开的旧标签页和历史完成标记，保留主动删除和账号隔离的对照。",
+      "id": "COMMERCE-234-LEGACY-DISCOUNT",
+      "issue": 234,
       "base_branch": "dev",
       "owner": "codex-current",
       "reviewer": null,
@@ -8893,14 +8923,19 @@
       "integration_ci": "not_run",
       "release_status": "blocked",
       "write_paths": [
-        "web/src/sync/engine.js",
-        "web/tests/sync-boundaries.test.js",
-        "server/app/tests/sync_conflict_browser_check.py",
+        "server/app/services/coupon.py",
+        "server/app/services/marketing.py",
+        "server/app/tests/test_order_coupons.py",
+        "server/scripts/check_postgres_room_migration.sh",
+        "server/app/tests/legacy_discount_browser_check.py",
+        "web/src/views/AdminMarketingView.vue",
+        "web/tests/admin-publication.test.js",
+        "docs/coupon-settlement-operation.md",
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "在 #390 上新增的 12 项组批、重放与迟到响应回归失败，另在修复过程中复现 2 项旧冲突裁决失败。修正后 6 文件 239 项通过。隔离 PostgreSQL 17.12 同步浏览器 5 项通过，科目和节点两组均验证误标任务在 IndexedDB 原样留存、未发送至服务端、正常任务与用户选定版本均已提交。生产构建、Prettier、Ruff 及协作测试 44 项通过。全量 Node 5 项、Vitest 1436 项通过，默认跳过管理员浏览器 1 项。该管理员用例随后单独启用，1280 和 390 像素流程通过。",
-      "code_candidate_sha": "176a0b8b0480bf7adaf051300f6c2bd5637668c9"
+      "delivery_gate_note": "以 b45d4146 旧版接口建立合成 SQLite，a7c9e1f3b5d7 升级至 af72d391c8b4 后 Alembic 和外键检查通过。#391 仍能恢复旧活动和发出无效券，新增后端 5 项与前端 1 项先失败。修正后领取、审核、恢复返回 40908。升级库 Chromium 人工和沙箱各重复两次无效报价与直接下单，订单、支付、账本和券六表不变。同页换 20% 券从 19 元减至 15.20 元，取消返券，历史订单保留原价，管理员归属与取消撤销通过。SQLite 31 项、隔离 PostgreSQL 17.12 等价旧字段和浏览器 13 项、前端定向 35 项、Node 5 项、Vitest 1438 项通过。默认跳过的管理员浏览器另启 1280 和 390 像素通过。构建、Prettier、Ruff、脚本语法和协作测试 44 项通过。仅合成数据，未发起真实支付或决定补偿。等待同版 CI、独审和主线复验。",
+      "code_candidate_sha": "015a0066422633a7ffc6027e7411498553bdbf5b"
     }
   ],
   "required_workflows_by_pr": {
