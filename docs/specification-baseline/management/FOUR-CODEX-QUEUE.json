@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "ATTACHMENT-356-PURGE",
-    "scope": "附件维护清理分页及配额回收回归",
+    "task_id": "ONB-PREF-196",
+    "scope": "ONB-D03、PREF-D01 与 PREF-D08，恢复逐项略过、本人梦校与首页时间节点",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/attachment-purge-progress-358",
+    "target_branch": "integration/onboarding-profile-196",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "05056f1e92758c68853dd825291db21d59fabfa5",
-    "current_action": "接续 #358，合成订单凭证分页回归在父版本失败，修复后通过，附件专项 31 项及 Ruff 通过。 #360 首次队列测试失败，修正任务分支字段并补充领取信息一致性检查。",
-    "next_action": "回读 #359 与 #360 的同版 CI，复核 #343、#354–356 并继续 #196 验收，待独立审查，不合并或发布。"
+    "code_base_ref": "84fbf6a650835731cd632f004d3fee515cca4e0f",
+    "current_action": "已复现并修复 7 个场景。前端 25 个文件 287 项通过，含模拟浏览器本地存储重开，离线请求有连接提示。后端 10 项、协作检查 44 项及前端生产构建通过。#360 的队列检查已通过，完整集成和独立审计仍待验。",
+    "next_action": "接续 #196 EXM-D01，回放 #166 多刷、分科、401 条分页与失败重试，再对合并后的候选执行同版全量 CI 和独立审查，继续核对 #343 与 #354–356。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8142,6 +8142,42 @@
       "code_candidate_sha": "5877379e3a666ea883f1373264ac0174fc4fed53",
       "audit_status": "pending",
       "release_status": "blocked"
+    },
+    {
+      "target_branch": "integration/onboarding-profile-196",
+      "code_base_ref": "84fbf6a650835731cd632f004d3fee515cca4e0f",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "scope": "ONB-D03、PREF-D01 与 PREF-D08，恢复逐项略过、本人梦校与首页时间节点",
+      "issue": 196,
+      "base_branch": "integration/ci-purge-359",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "id": "ONB-PREF-196",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "depends_on": [],
+      "write_paths": [
+        "server/app/routers/time_nodes.py",
+        "server/app/tests/test_onboarding_register.py",
+        "web/src/views/OnboardingView.vue",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/src/components/ProfileCard.vue",
+        "web/src/components/TimeNodesHome.vue",
+        "web/tests/onboarding-view.test.js",
+        "web/tests/profile-daily-goal.test.js",
+        "web/tests/time-nodes-midnight.test.js",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "next_action": "接续 #196 EXM-D01，回放 #166 多刷、分科、401 条分页与失败重试，再对合并后的候选执行同版全量 CI 和独立审查，继续核对 #343 与 #354–356。",
+      "pr": 361,
+      "code_candidate_sha": "f5bfd624714147f31c6d1f79406a928d0e2e3070",
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "已复现并修复 7 个场景。前端 25 个文件 287 项通过，含模拟浏览器本地存储重开，离线请求有连接提示。后端 10 项、协作检查 44 项及前端生产构建通过。#360 的队列检查已通过，完整集成和独立审计仍待验。"
     }
   ],
   "required_workflows_by_pr": {
