@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SYNC-CONFLICT-REFRESH",
-    "scope": "防止已在其他窗口处理的冲突阻塞新版本，以及同一账号并发首次同步重复生成待发记录",
+    "task_id": "SYNC-LEGACY-DUPLICATES",
+    "scope": "解除已确认同内容的首次登录副本对同步队列的阻塞，保留后续编辑、删除和正常的幂等重放",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/sync-conflict-refresh-dec29",
+    "target_branch": "integration/sync-legacy-duplicates-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "87d4f26dd9a6a5a2893fb0edfc0b388971c78c5e",
-    "current_action": "已回读 #342。前端 17 个文件 269 项通过。Chromium 双标签页复测在另一页选择云端后，原页面消除旧冲突并显示版本 3。",
-    "next_action": "检查旧版首次并发同步已经留下的重复待发项与未确认命令。仅处理可明确判定为同一内容的副本，保护新编辑、其他待发数据和正常重试操作编号。"
+    "code_base_ref": "03f6047707c3dd480b720df08ed65300f1e40978",
+    "current_action": "已回读 #344。70 项同步边界、前端全量及另行启用的管理员浏览器检查通过。SQLite 和 PostgreSQL 上均通过旧库重开与双标签冲突验收。",
+    "next_action": "继续核对离线重连期间同一记录在不同设备发生修改时的处理，尤其关注内容不同而无法自动合并的待发记录。保留独立审计、集成 CI 和真实部署环境门禁。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -7641,7 +7641,43 @@
       "release_status": "blocked",
       "code_candidate_sha": "ede74289cc6b4c2600dcd7af186a7d734c07d9d5",
       "pr": 342,
-      "evidence_path": "docs/specification-baseline/evidence/20261229-sync-conflict-refresh/README.md"
+      "evidence_path": "docs/specification-baseline/evidence/20261229-sync-conflict-refresh/README.md",
+      "candidate_sha": "03f6047707c3dd480b720df08ed65300f1e40978",
+      "handoff_id": "H-SYNC-CONFLICT-REFRESH"
+    },
+    {
+      "id": "SYNC-LEGACY-DUPLICATES",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "SYNC-CONFLICT-REFRESH"
+      ],
+      "write_paths": [
+        "web/src/sync/engine.js",
+        "web/tests/sync-boundaries.test.js",
+        "server/app/tests/sync_conflict_browser_check.py",
+        "docs/specification-baseline/evidence/20261229-sync-legacy-duplicates/README.md",
+        "docs/specification-baseline/evidence/20261229-sync-legacy-duplicates/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "待父级验收与独立复核，开发自测见证据。",
+      "scope": "解除已确认同内容的首次登录副本对同步队列的阻塞，保留后续编辑、删除和正常的幂等重放",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "03f6047707c3dd480b720df08ed65300f1e40978",
+      "base_branch": "integration/sync-conflict-refresh-dec29",
+      "target_branch": "integration/sync-legacy-duplicates-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "0f788255c76b91117d15813d79155c4c277734d2",
+      "pr": 344,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-sync-legacy-duplicates/README.md"
     }
   ],
   "required_workflows_by_pr": {
