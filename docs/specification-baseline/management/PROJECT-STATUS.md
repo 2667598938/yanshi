@@ -1,5 +1,9 @@
 # 项目状态 C2
 
+## 2026-12-29 图片依赖安全与全量 CI
+
+[修复 #351](https://github.com/2667598938/yanshi/pull/351) 接续 #350，移除 Pillow 及临时回补，增加格式和隔离环境回归检查。[集成草稿 #352](https://github.com/2667598938/yanshi/pull/352) 的固定候选 `a24381459273f4b0c636585dd8cb3ae989cb96be` 已通过完整 CI、PostgreSQL 迁移和 R1 身份验收。锁文件审计覆盖 85 个应用依赖、含 CI 工具共 90 项，0 项跳过、0 个已知漏洞。[同提交证据](../evidence/20261229-image-codecs-ci/README.md)保留各作业和补跑结果。[#343](https://github.com/2667598938/yanshi/issues/343) 仍待独立审核和保护规则核实。未合并或部署。
+
 ## 2026-12-29 旧版同步队列的本机版本核对
 
 [草稿 #350](https://github.com/2667598938/yanshi/pull/350) 隔离同编号的分歧副本，其他记录可以继续同步。未同步任务可在「数据与关于」核对选择，云端冲突仍需另行确认。[开发复验](../evidence/20261229-sync-divergent-copies/README.md)记录双库浏览器验证和适用边界。独立审核、同提交集成 CI 及 [#343](https://github.com/2667598938/yanshi/issues/343) 仍待完成。
