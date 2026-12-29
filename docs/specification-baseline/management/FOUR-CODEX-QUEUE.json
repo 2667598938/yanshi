@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "ACCOUNT-CONFIRM-SCOPE",
-    "scope": "会话更替清理确认与输入队列，防止旧的删除或裁决应用到新记录",
+    "task_id": "SYNC-DIVERGENT-COPIES",
+    "scope": "隔离学习同步队列中有分歧的副本，核对并选择未同步任务版本",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/confirm-account-dec29",
+    "target_branch": "integration/sync-divergent-copies-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "e7f4ab48bd4b01cfeb763d6d0e7339d32ef1f2ee",
-    "current_action": "已回读 #348。前端定向 387 项、变动文件格式和生产构建通过。",
-    "next_action": "复验备份、恢复和清理操作跨越账号切换的影响，跟踪旧队列分歧副本、#343 门禁和独立审核。"
+    "code_base_ref": "034d719e57c87c7ea21c3c9d0b43481eb2a75b68",
+    "current_action": "已回读 #350。前端 5 项 Node、1204 项 Vitest、另启管理员浏览器 1 项、服务端同步 15 项与构建通过。SQLite 浏览器 3 项通过，PostgreSQL 初次 1 项启动超时，原样复跑 3 项通过。",
+    "next_action": "复核非任务及已有版本副本的保留与恢复边界。跟踪 #343 上游修复版本、同提交集成 CI 和独立审核。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -7826,7 +7826,78 @@
       "release_status": "blocked",
       "code_candidate_sha": "031455b4e76af0cc141de7f494f3190093cadbea",
       "pr": 348,
-      "evidence_path": "docs/specification-baseline/evidence/20261229-confirm-account/README.md"
+      "evidence_path": "docs/specification-baseline/evidence/20261229-confirm-account/README.md",
+      "candidate_sha": "c3a75a53f7ceea5ba142597d7c2edae0fe5fd187",
+      "handoff_id": "H-ACCOUNT-CONFIRM-SCOPE"
+    },
+    {
+      "id": "ACCOUNT-SETTINGS-DATA-OWNER",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "ACCOUNT-CONFIRM-SCOPE"
+      ],
+      "write_paths": [
+        "web/src/utils/backup.js",
+        "web/src/utils/restore.js",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/tests/settings-data-owner.test.js"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "待父级验收与独立复核，开发自测见证据。",
+      "scope": "备份、恢复和清空操作限定在原账号、原会话与原本地库",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "c3a75a53f7ceea5ba142597d7c2edae0fe5fd187",
+      "base_branch": "integration/confirm-account-dec29",
+      "target_branch": "integration/settings-data-owner-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "034d719e57c87c7ea21c3c9d0b43481eb2a75b68",
+      "pr": 349,
+      "candidate_sha": "034d719e57c87c7ea21c3c9d0b43481eb2a75b68",
+      "evidence_path": "docs/specification-baseline/evidence/20261229-sync-divergent-copies/README.md",
+      "handoff_id": "H-ACCOUNT-SETTINGS-DATA-OWNER"
+    },
+    {
+      "id": "SYNC-DIVERGENT-COPIES",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "ACCOUNT-SETTINGS-DATA-OWNER"
+      ],
+      "write_paths": [
+        "server/app/tests/sync_conflict_browser_check.py",
+        "web/src/components/LocalTaskCopies.vue",
+        "web/src/sync/engine.js",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/tests/settings-data-owner.test.js",
+        "web/tests/sync-boundaries.test.js",
+        "docs/specification-baseline/evidence/20261229-sync-divergent-copies/README.md",
+        "docs/specification-baseline/evidence/20261229-sync-divergent-copies/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "待父级验收与独立复核，开发自测见证据。",
+      "scope": "隔离学习同步队列中有分歧的副本，核对并选择未同步任务版本",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "034d719e57c87c7ea21c3c9d0b43481eb2a75b68",
+      "base_branch": "integration/settings-data-owner-dec29",
+      "target_branch": "integration/sync-divergent-copies-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "016fcdf9c54ca4f83824e2186522d2a742e34d4b",
+      "pr": 350,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-sync-divergent-copies/README.md"
     }
   ],
   "required_workflows_by_pr": {
