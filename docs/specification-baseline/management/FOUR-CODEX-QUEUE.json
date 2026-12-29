@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-343-RULESET-CHECKS",
-    "scope": "#343 补齐目标分支生效规则集中的必需检查和审批条件回读，保留独立审查及同版验证",
+    "task_id": "GOV-343-SPECIALIZED-CI",
+    "scope": "#343 核对累计候选中按路径触发的身份与迁移工作流，修复缺项时误报成功",
     "workspace": "/workspace/yanshi-retention",
-    "target_branch": "fix/merge-rule-evidence-343",
+    "target_branch": "fix/required-workflow-coverage-343",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "56e9aa78f464308858278d851409d3fbe012ee75",
-    "current_action": "修正检查工具遗漏生效规则集和检查来源的问题。首轮新增用例在 #394 下出现 14 个断言失败和 2 个错误，追加边界后复现重复缺项及来源参数异常，修复后 58 项工具测试、Ruff、队列及 GraphQL 查询静态校验均通过。回放 #352 的 11 条检查，保留草稿阻断、CI 成功及等待审查。main 和 dev 实时规则直连接口均返回 HTTP 403，当前设置未核实。未修改工作流或保护配置。等待同版 CI 和独审。",
-    "next_action": "跟进 #343 同版 CI 和独立审查，核对 #319、#343 累计候选的专项工作流及缺项状态。实时分支保护规则待可读后重新取证。"
+    "code_base_ref": "e403f6a2ba79b7ab89065f6c44cb747928424b78",
+    "current_action": "累计 PR 未单独登记时，按现有 8 条路径和分支条件识别缺少的身份、迁移工作流，运行需绑定目标分支名与双方 SHA。73 项工具回归、Ruff、队列检查通过。回放 #395 台账的 16 份记录均保留原判，另模拟 48 份缺项，误报成功由 39 次降至 0，缺项逐份准确。改动仅在候选分支，未改工作流。等待同版 CI 和独审。",
+    "next_action": "继续跟进 #343 同版 CI 和独立审查。核对 #319 的 ROOM-09 至 ROOM-12 候选与交接证据，并回到仍待整改的业务验收。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9001,7 +9001,7 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "直父 #393 启动恢复新增 4 项前端回归和 1 项 SQLite 浏览器先失败。修复后载入完成前自动和手动同步均等待，断网保留本人缓存。两个合成账号在同一 Chromium 分别离线修改，三次中断均无同步请求，待发内容原样保留。两人依次重试后各自服务端修订号仅从 1 到 2，待发清空。11 个前端文件 251 项通过，SQLite 浏览器 1 项、隔离 PostgreSQL 浏览器 2 项通过。构建、Prettier、Ruff 329 文件、脚本语法和协作测试 44 项通过。Node 5 项、Vitest 1448 项通过，默认跳过的管理员浏览器单独启用，1280 和 390 像素均通过。无线上数据结论。主线复验待完成。GitHub CI 已通过 5/7 项，尚未完成，独立审查待完成。",
+      "delivery_gate_note": "直父 #393 启动恢复新增 4 项前端回归和 1 项 SQLite 浏览器先失败。修复后载入完成前自动和手动同步均等待，断网保留本人缓存。两个合成账号在同一 Chromium 分别离线修改，三次中断均无同步请求，待发内容原样保留。两人依次重试后各自服务端修订号仅从 1 到 2，待发清空。11 个前端文件 251 项通过，SQLite 浏览器 1 项、隔离 PostgreSQL 浏览器 2 项通过。构建、Prettier、Ruff 329 文件、脚本语法和协作测试 44 项通过。Node 5 项、Vitest 1448 项通过，默认跳过的管理员浏览器单独启用，1280 和 390 像素均通过。无线上数据结论。主线复验待完成。GitHub CI 已通过 6/7 项，尚未完成，独立审查待完成。",
       "code_candidate_sha": "74def1f0d01e805d08b0467b9fe4d14909782121",
       "pr": 394,
       "candidate_sha": "56e9aa78f464308858278d851409d3fbe012ee75"
@@ -9012,8 +9012,38 @@
       "target_branch": "fix/merge-rule-evidence-343",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "56e9aa78f464308858278d851409d3fbe012ee75",
-      "next_action": "跟进 #343 同版 CI 和独立审查，核对 #319、#343 累计候选的专项工作流及缺项状态。实时分支保护规则待可读后重新取证。",
+      "next_action": "继续跟进同版 CI 和独审。#343 实时规则待复验。",
       "id": "GOV-343-RULESET-CHECKS",
+      "issue": 343,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "in_progress",
+      "release_status": "blocked",
+      "write_paths": [
+        "tools/codex_merge_gate.py",
+        "tools/test_codex_merge_gate.py",
+        "docs/specification-baseline/evidence/20261230-merge-rule-checks/README.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "修正检查工具遗漏生效规则集和检查来源的问题。首轮新增用例在 #394 下出现 14 个断言失败和 2 个错误，追加边界后复现重复缺项及来源参数异常，修复后 58 项工具测试、Ruff、队列及 GraphQL 查询静态校验均通过。回放 #352 的 11 条检查，保留草稿阻断、CI 成功及等待审查。main 和 dev 实时规则直连接口均返回 HTTP 403，当前设置未核实。未修改工作流或保护配置。GitHub CI 已通过 5/7 项，尚未完成，独立审查待完成。",
+      "code_candidate_sha": "ba85b981e0ee82bb309496bb50f354d0d38e7f60",
+      "pr": 395,
+      "candidate_sha": "e403f6a2ba79b7ab89065f6c44cb747928424b78"
+    },
+    {
+      "scope": "#343 核对累计候选中按路径触发的身份与迁移工作流，修复缺项时误报成功",
+      "workspace": "/workspace/yanshi-retention",
+      "target_branch": "fix/required-workflow-coverage-343",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "e403f6a2ba79b7ab89065f6c44cb747928424b78",
+      "next_action": "继续跟进 #343 同版 CI 和独立审查。核对 #319 的 ROOM-09 至 ROOM-12 候选与交接证据，并回到仍待整改的业务验收。",
+      "id": "GOV-343-SPECIALIZED-CI",
       "issue": 343,
       "base_branch": "dev",
       "owner": "codex-current",
@@ -9025,14 +9055,14 @@
       "integration_ci": "not_run",
       "release_status": "blocked",
       "write_paths": [
-        "tools/codex_merge_gate.py",
-        "tools/test_codex_merge_gate.py",
-        "docs/specification-baseline/evidence/20261230-merge-rule-checks/README.md",
+        "tools/codex_pr_status.py",
+        "tools/test_codex_pr_status.py",
+        "docs/specification-baseline/evidence/20261230-workflow-coverage/README.md",
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "修正检查工具遗漏生效规则集和检查来源的问题。首轮新增用例在 #394 下出现 14 个断言失败和 2 个错误，追加边界后复现重复缺项及来源参数异常，修复后 58 项工具测试、Ruff、队列及 GraphQL 查询静态校验均通过。回放 #352 的 11 条检查，保留草稿阻断、CI 成功及等待审查。main 和 dev 实时规则直连接口均返回 HTTP 403，当前设置未核实。未修改工作流或保护配置。等待同版 CI 和独审。",
-      "code_candidate_sha": "ba85b981e0ee82bb309496bb50f354d0d38e7f60"
+      "delivery_gate_note": "累计 PR 未单独登记时，按现有 8 条路径和分支条件识别缺少的身份、迁移工作流，运行需绑定目标分支名与双方 SHA。73 项工具回归、Ruff、队列检查通过。回放 #395 台账的 16 份记录均保留原判，另模拟 48 份缺项，误报成功由 39 次降至 0，缺项逐份准确。改动仅在候选分支，未改工作流。等待同版 CI 和独审。",
+      "code_candidate_sha": "da67a61562d4739c2ead7257f09d3560cc37818c"
     }
   ],
   "required_workflows_by_pr": {
