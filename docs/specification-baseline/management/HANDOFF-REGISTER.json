@@ -3770,6 +3770,21 @@
     "prior_handoffs": "历史状态及旧派工保留供追溯。现有单执行者与任务以中央队列 single_writer 为准。",
     "references": [
       {
+        "task_id": "EXM-196-PAPERS",
+        "target_branch": "integration/paper-history-196",
+        "code_base_ref": "7092f7ba72e1ddbd92b2f9209b43926b0e90c305",
+        "pr": 362,
+        "issue": 196,
+        "verification": "复现原前端 6 项和后端 5 项失败。修复后前端 319 项、后端 20 项、队列 44 项通过，构建和静态检查通过。390 与 1280 像素 Chromium 连接同版 FastAPI 和隔离 SQLite，401 条历史第二页断线，重试保留输入，三刷刷新后 402 条记录，历史星光保持 5。后端另验 501 条本人记录与另一账号隔离。",
+        "code_candidate_sha": "155adde127d574a1114fe1852e8b4884cecfcba3",
+        "next_action": "对 #362 同一提交的 dev 集成候选核对全量 CI 和独立审查，复核 #343、#354–356。#196 保留实际 main 复验。继续核查 #197、#199、#234 及其他已批准的剩余差额。",
+        "base_branch": "integration/onboarding-profile-196",
+        "audit_status": "pending",
+        "candidate_sha": "7c36a423525da40385770b874cd5aab6b12d2470",
+        "integration_ci": "pending",
+        "integration_pr": 363
+      },
+      {
         "task_id": "ONB-PREF-196",
         "target_branch": "integration/onboarding-profile-196",
         "code_base_ref": "84fbf6a650835731cd632f004d3fee515cca4e0f",
@@ -4288,20 +4303,20 @@
         "learning": "codex-3"
       }
     },
-    "scope": "EXM-D01、EXM-D04，恢复多刷录分、分科统计、分页和重试，保留历史星光",
+    "scope": "SOC-D02、SOC11-T43，房主转让的双方确认、权限切换与取消",
     "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "integration/paper-history-196",
-    "code_base_ref": "7092f7ba72e1ddbd92b2f9209b43926b0e90c305",
-    "issue": 196,
-    "base_branch": "integration/onboarding-profile-196",
+    "target_branch": "integration/room-transfer-199",
+    "code_base_ref": "7c36a423525da40385770b874cd5aab6b12d2470",
+    "issue": 199,
+    "base_branch": "integration/ci-paper-history-362",
     "audit_status": "pending",
-    "task_id": "EXM-196-PAPERS",
-    "next_action": "对 #362 同一提交的 dev 集成候选核对全量 CI 和独立审查，复核 #343、#354–356。#196 保留实际 main 复验。继续核查 #197、#199、#234 及其他已批准的剩余差额。",
-    "pr": 362,
-    "code_candidate_sha": "155adde127d574a1114fe1852e8b4884cecfcba3",
-    "verification": "复现原前端 6 项和后端 5 项失败。修复后前端 319 项、后端 20 项、队列 44 项通过，构建和静态检查通过。390 与 1280 像素 Chromium 连接同版 FastAPI 和隔离 SQLite，401 条历史第二页断线，重试保留输入，三刷刷新后 402 条记录，历史星光保持 5。后端另验 501 条本人记录与另一账号隔离。"
+    "task_id": "SOC-D02-199",
+    "next_action": "为 #356 和发布准备复核本地备份恢复，验证旧附件删除标记和定时轮转。按 #343 将本切片和恢复整改汇总到同一 dev 集成候选，跟踪 CI 和独立审查。保留 #354–356 同版验收、#196/#197/#199/#234 主线复验。",
+    "pr": 364,
+    "code_candidate_sha": "1dc93d1db4c186307f713a855d9255e3330a3427",
+    "verification": "房主发起，指定成员接受后才切换，拒绝、撤回和过期不切换。候选配置 ROOM_TRANSFER_TTL 默认 86400 秒，接受时更换房间码。转让专项 12 项通过，含并发、版本、资格、审计回滚和有历史时拒绝降级。房间及容量回归 102 项通过（含初版转让 8 项），前端房间 90 项、协作规则 44 项、构建、格式、SQLite 迁移往返与 Alembic check 通过。临时 SQLite 运行双上下文 Chromium，390 像素房主与 1280 像素成员撤回、拒绝、接受、旧面板关闭和刷新权限均通过。新增 PostgreSQL API 与浏览器专项待 CI。#197/#234 相关前端 25 项、优惠券后端 6 项通过。"
   }
 }
