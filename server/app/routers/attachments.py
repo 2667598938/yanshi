@@ -5,7 +5,6 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from sqlalchemy import select
-from starlette.concurrency import run_in_threadpool
 
 from ..deps import audit, get_current_user, get_db
 from ..errors import ApiError, ok
@@ -26,17 +25,20 @@ def _payload(row):
     }
 
 
-async def _save(db, settings, user, biz_type, file, avatar, max_bytes, mistake_slot=None):
-    processed, size, w, h, fingerprint = await run_in_threadpool(
-        logic.transform, file, avatar=avatar, max_bytes=max_bytes, mistake_slot=mistake_slot
+# Both routes are synchronous so FastAPI runs the complete write in a worker.
+# A second request waiting on the database rate limit must not block the event
+# loop that the first upload would need to resume and release its write lock.
+def _save(db, settings, user, biz_type, file, avatar, max_bytes, mistake_slot=None):
+    processed, size, w, h, fingerprint = logic.transform(
+        file, avatar=avatar, max_bytes=max_bytes, mistake_slot=mistake_slot
     )
     try:
-        row, created = await run_in_threadpool(
-            logic.create_attachment, db, settings, user, biz_type, size, w, h, fingerprint
+        row, created = logic.create_attachment(
+            db, settings, user, biz_type, size, w, h, fingerprint
         )
         if created:
             storage = ImageStorage(settings)
-            await run_in_threadpool(storage.save, row.object_key, processed, size)
+            storage.save(row.object_key, processed, size)
         return row
     except Exception:
         db.rollback()
@@ -46,7 +48,7 @@ async def _save(db, settings, user, biz_type, file, avatar, max_bytes, mistake_s
 
 
 @router.post("/avatar")
-async def upload_avatar(
+def upload_avatar(
     request: Request,
     file: UploadFile = File(...),
     user: User = Depends(get_current_user),
@@ -57,7 +59,7 @@ async def upload_avatar(
     request.app.state.transient.limit(f"upload:{user.id}", 30, 60)
     settings = request.app.state.settings
     old_key = user.avatar_key
-    row = await _save(db, settings, user, "avatar", file, True, settings.image_max_avatar_bytes)
+    row = _save(db, settings, user, "avatar", file, True, settings.image_max_avatar_bytes)
     user.avatar_key = row.object_key
     if old_key:
         old = db.scalar(select(Attachment).where(Attachment.object_key == old_key))
@@ -69,7 +71,7 @@ async def upload_avatar(
 
 
 @router.post("/image")
-async def upload_image(
+def upload_image(
     request: Request,
     biz: Literal["mistake", "school", "inspiration", "ai", "ops", "proof"] = "mistake",
     file: UploadFile = File(...),
@@ -91,7 +93,7 @@ async def upload_image(
         require_feature(db, user, "ai")
         if not settings.ai_vision_enabled:
             raise ApiError(403, 40310, "AI图片功能暂未开放")
-    row = await _save(db, settings, user, biz, file, False, settings.image_max_bytes, mistake_slot)
+    row = _save(db, settings, user, biz, file, False, settings.image_max_bytes, mistake_slot)
     db.commit()
     return ok(_payload(row))
 

@@ -4,6 +4,7 @@ import json
 from datetime import timedelta
 from io import BytesIO
 
+import pytest
 from PIL import Image
 from sqlalchemy import select
 
@@ -334,3 +335,73 @@ def test_storage_failure_does_not_create_a_false_receipt(client, monkeypatch):
         == 404
     )
     assert retry_upload(client, me).json()["data"]["key"] != uploaded["key"]
+
+
+@pytest.mark.parametrize("second_path", ["image", "avatar"])
+def test_upload_waiting_for_rate_limit_cannot_block_other_upload_commit(
+    client, monkeypatch, second_path
+):
+    """Exercise two requests on one event loop while the first owns the write lock."""
+    import asyncio
+    from threading import Event
+
+    import httpx
+    from sqlalchemy import event
+
+    from app.models import AttachmentWrite
+    from app.services.image_storage import ImageStorage
+
+    app = client.app
+    admin = ah(login(client, **ADMIN)["access_token"])
+    auth = register_friend(client, admin, "two-uploads@test.com", "上传同学")
+    first_saving, second_limit = Event(), Event()
+    transient = app.state.transient
+    save = ImageStorage.save
+    limit = transient.limit
+
+    def hold_first_save(self, *args, **kwargs):
+        if not first_saving.is_set():
+            first_saving.set()
+            assert second_limit.wait(10), "second upload never reached its rate limit"
+        return save(self, *args, **kwargs)
+
+    def observe_limit(key, *args, **kwargs):
+        if key.startswith("upload:") and first_saving.is_set():
+            second_limit.set()
+        return limit(key, *args, **kwargs)
+
+    monkeypatch.setattr(ImageStorage, "save", hold_first_save)
+    monkeypatch.setattr(transient, "limit", observe_limit)
+    if app.state.engine.dialect.name == "sqlite":
+
+        @event.listens_for(app.state.engine, "checkout")
+        def short_timeout(connection, *_):
+            connection.execute("PRAGMA busy_timeout = 1500")
+
+    async def exercise():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as http:
+
+            async def post(path):
+                return await http.post(
+                    "/api/v1/attachments/" + path,
+                    headers=auth,
+                    files={"file": ("sample.jpg", jpeg_bytes(), "image/jpeg")},
+                )
+
+            first = asyncio.create_task(post("image"))
+            try:
+                assert await asyncio.to_thread(first_saving.wait, 10)
+                second = await post(second_path)
+            finally:
+                second_limit.set()
+                initial = await first
+            return initial, second
+
+    responses = asyncio.run(exercise())
+    assert all(r.is_success for r in responses), [r.status_code for r in responses]
+    keys = {r.json()["data"]["key"] for r in responses}
+    assert len(keys) == 2
+    with app.state.session_factory() as db:
+        assert set(db.scalars(select(Attachment.object_key))) == keys
+        assert not db.scalar(select(AttachmentWrite.object_key))

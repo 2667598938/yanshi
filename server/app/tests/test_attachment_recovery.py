@@ -42,8 +42,6 @@ class FakeBucket:
 
 
 def interrupted_write(url, directory, uid, backend):
-    import asyncio
-
     from app.config import Settings
     from app.database import make_database
     from app.models import User
@@ -64,8 +62,8 @@ def interrupted_write(url, directory, uid, backend):
     db = sessions()
     user = db.get(User, int(uid))
     file = SimpleNamespace(file=jpeg_bytes(), filename="x.jpg", content_type="image/jpeg")
-    row = asyncio.run(
-        _save(db, settings, user, "mistake", file, False, settings.image_max_bytes, "images:0:mk-1")
+    row = _save(
+        db, settings, user, "mistake", file, False, settings.image_max_bytes, "images:0:mk-1"
     )
     assert (root / row.object_key).is_file()
     # Simulate the process disappearing after PUT, before the route calls commit.
@@ -197,8 +195,6 @@ def test_cloud_delete_failure_does_not_block_other_expired_writes(client, failur
 
 
 def test_rollback_during_final_commit_and_cleanup_retry(client):
-    import asyncio
-
     from sqlalchemy import event
 
     from app.models import User
@@ -213,17 +209,15 @@ def test_rollback_during_final_commit_and_cleanup_retry(client):
         raise RuntimeError("synthetic commit failure")
 
     with app.session_factory() as db:
-        row = asyncio.run(
-            _save(
-                db,
-                settings,
-                db.get(User, uid),
-                "mistake",
-                file,
-                False,
-                settings.image_max_bytes,
-                "images:0:mk-1",
-            )
+        row = _save(
+            db,
+            settings,
+            db.get(User, uid),
+            "mistake",
+            file,
+            False,
+            settings.image_max_bytes,
+            "images:0:mk-1",
         )
         key = row.object_key
         event.listen(db, "before_commit", reject_commit)
