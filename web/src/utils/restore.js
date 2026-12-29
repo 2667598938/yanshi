@@ -2,6 +2,7 @@ import { localAccountScope, activeAccountId } from '../db'
 import { writeRecord } from '../sync/engine'
 import { restorePreferences } from '../stores/learningSettings'
 import { useAuthStore } from '../stores/auth'
+import { validateTimedRecord } from './learningRecordValidation'
 import { checkProfile } from './profileValidation'
 import { parseGoalMinutes } from '../composables/useStudyGoal'
 
@@ -35,13 +36,28 @@ export function inspectBackup(backup) {
     if (!Array.isArray(rows)) throw new Error('备份数据不完整')
     counts[table] = rows.length
     for (const row of rows) {
-      if (!row || typeof row.id !== 'string' || !row.id || row.id.length > 500 || ids.has(row.id))
+      if (
+        !row ||
+        typeof row.id !== 'string' ||
+        !row.id ||
+        row.id.length > 500 ||
+        ids.has(row.id) ||
+        ['profile', 'learning-settings'].includes(row.id)
+      )
         throw new Error('备份记录标识无效或重复')
-      if (['user_id', 'userId', 'password', 'token', 'apiKey', 'owner'].some((key) => key in row))
+      if (
+        ['user_id', 'userId', 'password', 'token', 'apiKey', 'owner', 'revision'].some(
+          (key) => key in row,
+        )
+      )
         throw new Error('备份包含不允许恢复的字段')
       ids.add(row.id)
     }
   }
+  // Detect collisions before validating individual rows, including settings
+  // which share the server's ID namespace with all learning records.
+  for (const table of ['tasks', 'timeNodes'])
+    for (const row of backup[table] ?? []) validateTimedRecord(table, row)
   if (ids.size > 20000) throw new Error('单次恢复最多20000条记录')
   if (backup.learningSettings != null) restorePreferences(backup.learningSettings)
   if (backup.profile != null) restoreProfile(backup.profile)

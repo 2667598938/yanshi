@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "PREF-D01-196-BACKUP-RECOVERY",
-    "scope": "修复 #196 学习偏好备份写入未校验原文和历史积压",
+    "task_id": "SYNC-196-BACKUP-RECORDS",
+    "scope": "修复 #196 任务与个人时间节点备份校验遗漏及同批阻塞",
     "workspace": "/workspace/yanshi-revision",
-    "target_branch": "integration/preferences-recovery-196",
+    "target_branch": "integration/backup-records-196",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "76d3c29951fd9bfe1fd764ab7307761fd505669b",
-    "current_action": "在 Chromium、IndexedDB 和本机 API 复现，含 81 个前置空格的寄语通过检查后与任务同批返回 400。改为只写入校验后的学习偏好，保留旧备份对专业方向与预算的省略，原用例返回 200 且无积压。服务端标识无效偏好，本机保留原版本，用户在数据页核对改动才修正。混合资料与偏好按两种顺序被拒，正常任务只提交一次。前端专项 273 项、SQLite 接口 33 项、生产构建和 Ruff 通过。 Chromium 在 390 与 1280 像素窗口的 SQLite 回归均通过，重开后逐项确认修复，服务端回读寄语和 45 分钟均正确。44 项队列规则通过。PostgreSQL 专项、前端全套和同版正式集成结果待回读。",
-    "next_action": "回读同版 dev 集成与独立审核，接续复现的任务备份日期问题。2026-02-30 作为任务截止日期通过检查，导致同一批正常资料与任务也收到 400。未合并、未部署。"
+    "code_base_ref": "a6ad756bc5b67756e27fa0cee7466b173bb5d9d8",
+    "current_action": "合成备份中截止日 2026-02-30 在 Chromium、IndexedDB 和本机 API 复现，异常任务、资料和其他有效任务同批返回 400。补丁拒绝无效日期、内容和占用设置标识的记录，重放原用例后正常任务入库且无待发。历史批次仅在明确收到日期字段错误且与本机相符时才隔离，用户可在数据页修正。多字段混杂或未确认的错误不擅自改动。前端首次 329 项通过、1 项失败，原因是文件乱序用例中时间节点只有标题，缺少必填名称和日期。改用合法节点且保留乱序检查，新增旧格式拒绝用例后 22 个文件、331 项通过。 SQLite 接口与双宽 Chromium 13 项、双账号服务端回读 1 项通过。另用 Chromium 验证离线 7 类 14 条待发副本重开保留，双窗口资料并发 40 轮无丢失。前端生产构建、全量格式检查、Ruff、44 项协作规则通过，PostgreSQL 扩展专项和正式集成待回读。",
+    "next_action": "回读本提交和 #382、#383 的 dev 合并树、全量 CI 和独立审查，核对 #354、#355、#356、#367、#322、#196，复验后按中央队列交接。保留无版本老客户端、多项未识别校验失败、真机、真实对象存储和发布环境的限制。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8654,7 +8654,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "in_progress",
       "release_status": "blocked",
       "write_paths": [
         "server/app/services/sync.py",
@@ -8670,7 +8670,45 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "在 Chromium、IndexedDB 和本机 API 复现，含 81 个前置空格的寄语通过检查后与任务同批返回 400。改为只写入校验后的学习偏好，保留旧备份对专业方向与预算的省略，原用例返回 200 且无积压。服务端标识无效偏好，本机保留原版本，用户在数据页核对改动才修正。混合资料与偏好按两种顺序被拒，正常任务只提交一次。前端专项 273 项、SQLite 接口 33 项、生产构建和 Ruff 通过。 Chromium 在 390 与 1280 像素窗口的 SQLite 回归均通过，重开后逐项确认修复，服务端回读寄语和 45 分钟均正确。44 项队列规则通过。PostgreSQL 专项、前端全套和同版正式集成结果待回读。"
+      "delivery_gate_note": "在 Chromium、IndexedDB 和本机 API 复现，含 81 个前置空格的寄语通过检查后与任务同批返回 400。改为只写入校验后的学习偏好，保留旧备份对专业方向与预算的省略，原用例返回 200 且无积压。服务端标识无效偏好，本机保留原版本，用户在数据页核对改动才修正。混合资料与偏好按两种顺序被拒，正常任务只提交一次。前端专项 273 项、SQLite 接口 33 项、生产构建和 Ruff 通过。 Chromium 在 390 与 1280 像素窗口的 SQLite 回归均通过，重开后逐项确认修复，服务端回读寄语和 45 分钟均正确。44 项队列规则通过。PostgreSQL 专项、前端全套和同版正式集成结果待回读。",
+      "pr": 383,
+      "code_candidate_sha": "a6ad756bc5b67756e27fa0cee7466b173bb5d9d8"
+    },
+    {
+      "scope": "修复 #196 任务与个人时间节点备份校验遗漏及同批阻塞",
+      "workspace": "/workspace/yanshi-revision",
+      "target_branch": "integration/backup-records-196",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "a6ad756bc5b67756e27fa0cee7466b173bb5d9d8",
+      "next_action": "回读本提交和 #382、#383 的 dev 合并树、全量 CI 和独立审查，核对 #354、#355、#356、#367、#322、#196，复验后按中央队列交接。保留无版本老客户端、多项未识别校验失败、真机、真实对象存储和发布环境的限制。",
+      "id": "SYNC-196-BACKUP-RECORDS",
+      "issue": 196,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "write_paths": [
+        "web/src/utils/restore.js",
+        "web/src/utils/profileValidation.js",
+        "web/src/utils/learningRecordValidation.js",
+        "web/tests/restore.test.js",
+        "web/tests/sync.test.js",
+        "web/src/sync/engine.js",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/src/components/PendingDateRepair.vue",
+        "server/app/services/sync.py",
+        "server/app/tests/test_sync.py",
+        "server/app/tests/profile_goal_browser_check.py",
+        "web/tests/settings-data-owner.test.js",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "合成备份中截止日 2026-02-30 在 Chromium、IndexedDB 和本机 API 复现，异常任务、资料和其他有效任务同批返回 400。补丁拒绝无效日期、内容和占用设置标识的记录，重放原用例后正常任务入库且无待发。历史批次仅在明确收到日期字段错误且与本机相符时才隔离，用户可在数据页修正。多字段混杂或未确认的错误不擅自改动。前端首次 329 项通过、1 项失败，原因是文件乱序用例中时间节点只有标题，缺少必填名称和日期。改用合法节点且保留乱序检查，新增旧格式拒绝用例后 22 个文件、331 项通过。 SQLite 接口与双宽 Chromium 13 项、双账号服务端回读 1 项通过。另用 Chromium 验证离线 7 类 14 条待发副本重开保留，双窗口资料并发 40 轮无丢失。前端生产构建、全量格式检查、Ruff、44 项协作规则通过，PostgreSQL 扩展专项和正式集成待回读。"
     }
   ],
   "required_workflows_by_pr": {

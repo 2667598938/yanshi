@@ -1,3 +1,4 @@
+import { isDayKey } from './date'
 import { parseGoalMinutes } from '../composables/useStudyGoal'
 
 export const profileLabels = {
@@ -13,12 +14,6 @@ export const profileLabels = {
 }
 
 const limits = { nickname: 40, target_school: 32, signature: 80, figure_id: 24, custom_motto: 500 }
-
-function validDate(text) {
-  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(text)) return false
-  const date = new Date(text + 'T00:00:00Z')
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === text
-}
 
 // Keep imported values, ordinary edits and recovery consistent with ProfileUpdate.
 // Zero is a separate account-dependent exception checked by the caller and server.
@@ -58,7 +53,7 @@ export function checkProfile(input) {
     if (field === 'nickname' && length < 2) errors[field] = '昵称至少2个字'
     else if (length > limits[field])
       errors[field] = profileLabels[field] + '最多' + limits[field] + '个字'
-    else if (field === 'exam_date' && text && !validDate(text))
+    else if (field === 'exam_date' && text && (!isDayKey(text) || text.startsWith('0')))
       errors[field] = '考试日期无效，请使用正确的年-月-日'
     else if (field === 'onboarding_state' && !['', 'skipped', 'done'].includes(text))
       errors[field] = '新手引导状态无效'

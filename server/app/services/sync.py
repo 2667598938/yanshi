@@ -152,6 +152,22 @@ def pull_records(db, user_id: int, since: int | None = None):
     }
 
 
+def _date_error(record_id, record_type, exc):
+    # Expose only known date fields when all failures concern dates.
+    allowed = (
+        {"dueDate", "scheduledDay", "originalScheduledDay"}
+        if record_type == "task"
+        else {"target_date"}
+    )
+    fields = []
+    for error in exc.errors(include_input=False, include_context=False):
+        loc = error["loc"]
+        if len(loc) != 1 or loc[0] not in allowed:
+            return None
+        fields.append(loc[0])
+    return {"record_id": record_id, "record_type": record_type, "fields": fields}
+
+
 def _validate_record(record_id: str, record, *, current_goal: int | None = None):
     if not isinstance(record, dict):
         raise ApiError(400, 40004, "记录内容无效")
@@ -166,8 +182,11 @@ def _validate_record(record_id: str, record, *, current_goal: int | None = None)
 
         try:
             parsed = TaskValue.model_validate(record)
-        except ValidationError:
-            raise ApiError(400, 40004, "任务字段无效，请检查标题、日期和预估分钟") from None
+        except ValidationError as exc:
+            data = _date_error(record_id, "task", exc)
+            raise ApiError(
+                400, 40004, "任务字段无效，请检查标题、日期和预估分钟", data=data
+            ) from None
         for key in ("scheduledDay", "originalScheduledDay"):
             if key in record:
                 record[key] = getattr(parsed, key)
@@ -176,8 +195,9 @@ def _validate_record(record_id: str, record, *, current_goal: int | None = None)
 
         try:
             record["value"] = TimeNodeValue.model_validate(record.get("value")).model_dump()
-        except ValidationError:
-            raise ApiError(400, 40004, "时间节点内容无效") from None
+        except ValidationError as exc:
+            data = _date_error(record_id, "timeNode", exc)
+            raise ApiError(400, 40004, "时间节点内容无效", data=data) from None
         if len(record_id) > 100:
             raise ApiError(400, 40004, "时间节点标识过长")
     if record.get("type") in {"preferences", "profile"}:

@@ -7,6 +7,8 @@ import {
   writeRecord,
   inspectRejectedProfile,
   inspectRejectedPreferences,
+  inspectRejectedDates,
+  repairRejectedDates,
   repairRejectedPreferences,
   repairRejectedProfile,
   initSyncForUser,
@@ -751,4 +753,65 @@ it('过期偏好确认不能覆盖其他窗口写入的后续版本', async () =
   await expect(repairRejectedPreferences(localAccountScope(), row)).rejects.toThrow('已变化')
   expect(await syncNow()).toBe(true)
   expect((await db.kv.get(next.id)).value).toEqual(next.value)
+})
+
+it.each([
+  [
+    'tasks',
+    'task',
+    { title: '保留任务', dueDate: '2026-02-30', originalScheduledDay: 'bad' },
+    ['dueDate', 'originalScheduledDay'],
+  ],
+  [
+    'timeNodes',
+    'timeNode',
+    { value: { node_name: '保留节点', target_date: 'bad' } },
+    ['target_date'],
+  ],
+])(
+  '旧版 %s 日期异常仅在收到明确拒绝后挂起，修正保留原版本与其他内容',
+  async (table, type, raw, fields) => {
+    const record = { id: 'dated', _rev: 4, ...raw }
+    const rejected = {
+      status: 400,
+      code: 40004,
+      data: { record_id: record.id, record_type: type, fields },
+    }
+    await writeRecord(table, record)
+    await writeRecord('tasks', { id: 'ok', title: '当天计划' })
+    syncApi.commands.mockRejectedValueOnce(rejected).mockImplementation(acceptChanges)
+    expect(await syncNow()).toBe(false)
+    expect((await db.tasks.get('ok'))._rev).toBe(1)
+    const [row] = await inspectRejectedDates(db)
+    expect(row.dateIssue).toEqual(fields)
+    resetSyncRuntime()
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands).toHaveBeenCalledTimes(2)
+    const patch = Object.fromEntries(fields.map((key) => [key, '2032-02-29']))
+    const scope = localAccountScope()
+    await expect(
+      repairRejectedDates(scope, row, { ...patch, [fields[0]]: '2031-02-29' }),
+    ).rejects.toThrow('有效日期')
+    await expect(repairRejectedDates(scope, row, { ...patch, id: 'other' })).rejects.toThrow('逐项')
+    expect(await db[table].get(record.id)).toEqual(record)
+    await repairRejectedDates(scope, row, patch)
+    await expect(repairRejectedDates(scope, row, patch)).rejects.toThrow('已变化')
+    expect(await syncNow()).toBe(true)
+    const updated = type === 'task' ? { ...raw, ...patch } : { value: { ...raw.value, ...patch } }
+    expect(await db[table].get(record.id)).toMatchObject({ ...updated, _rev: 5 })
+    expect(await db.outbox.count()).toBe(0)
+  },
+)
+
+it('字段与本机不符的日期错误保留原操作号', async () => {
+  await writeRecord('tasks', { id: 'bad', title: '测试', dueDate: '2026-02-30' })
+  syncApi.commands.mockRejectedValue({
+    status: 400,
+    code: 40004,
+    data: { record_id: 'bad', record_type: 'task', fields: ['scheduledDay'] },
+  })
+  expect(await syncNow()).toBe(false)
+  expect(await inspectRejectedDates(db)).toEqual([])
+  expect(await syncNow()).toBe(false)
+  expect(syncApi.commands.mock.calls[1]).toEqual(syncApi.commands.mock.calls[0])
 })

@@ -392,3 +392,35 @@ def test_profile_rejection_identifies_fields_without_echoing_values_or_extra_key
     assert send(client, h, op_id(), [safe]).status_code == 200
     record["value"] = {"nickname": "修复资料", "exam_date": "2028-02-29"}
     assert send(client, h, op_id(), changes[1:]).status_code == 200
+
+
+def test_malformed_dates_only_identify_the_rejected_record_and_fields(client):
+    h = headers(client)
+    safe = {"id": "valid", "expectedRevision": 0, "record": task("valid")}
+    invalid = [
+        (
+            {**task("late"), "dueDate": "2026-02-30", "scheduledDay": "bad"},
+            ["dueDate", "scheduledDay"],
+        ),
+        (
+            {
+                "id": "node",
+                "type": "timeNode",
+                "value": {"node_name": "模拟考", "target_date": "2027-02-29"},
+            },
+            ["target_date"],
+        ),
+        ({**task("mix"), "title": "", "dueDate": "bad"}, None),
+    ]
+    for record, fields in invalid:
+        change = {"id": record["id"], "expectedRevision": 0, "record": record}
+        response = send(client, h, op_id(), [safe, change])
+        assert response.status_code == 400
+        assert response.json()["code"] == 40004
+        expected = (
+            {"record_id": record["id"], "record_type": record["type"], "fields": fields}
+            if fields
+            else None
+        )
+        assert response.json()["data"] == expected
+    assert send(client, h, op_id(), [safe]).status_code == 200

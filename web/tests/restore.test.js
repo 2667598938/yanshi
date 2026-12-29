@@ -176,7 +176,11 @@ it.each([
   ['onboarding_state', 'unknown'],
   ['unknown', 'x'],
 ])('备份预览及恢复均拒绝非法 %s（%#），不写入同批任务', async (field, invalid) => {
-  const source = { ...backup(), profile: { [field]: invalid }, tasks: [{ id: 'safe' }] }
+  const source = {
+    ...backup(),
+    profile: { [field]: invalid },
+    tasks: [{ id: 'safe', title: '保留任务' }],
+  }
   expect(() => inspectBackup(source)).toThrow('备份中的')
   await expect(restoreBackup(source, { overwrite: true })).rejects.toThrow('备份中的')
   expect(await db.kv.get('profile')).toBeUndefined()
@@ -250,5 +254,78 @@ it('预览之后偏好被改变时，在写入事务内重新校验并回滚同�
     db.tasks.hook('creating').unsubscribe(mutate)
   }
   expect(await db.tasks.count()).toBe(0)
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it.each([
+  { dueDate: '2026-02-30' },
+  { scheduledDay: '2025-13-01' },
+  { originalScheduledDay: '2027-02-29' },
+  { dueDate: 1 },
+  { title: ' ' },
+  { title: 'a'.repeat(201) },
+  { estimatedMin: true },
+  { estimatedMin: 1441 },
+  { subjectId: 's'.repeat(101) },
+  { acceptCriteria: 'a'.repeat(501) },
+  { dayPeriod: 'night' },
+  { done: 2 },
+  { id: 'profile' },
+  { id: 'learning-settings' },
+  { revision: 123 },
+])('异常任务 %# 在预览和导入前被拒，保留同批本机记录', async (patch) => {
+  const original = { id: 'old', title: '本机任务', _rev: 3 }
+  await db.tasks.put(original)
+  const source = {
+    ...backup(),
+    tasks: [
+      { id: 'old', title: '替换' },
+      { id: 'new', title: '任务', ...patch },
+    ],
+    profile: { nickname: '正常资料' },
+  }
+  expect(() => inspectBackup(source)).toThrow('备份')
+  await expect(restoreBackup(source, { overwrite: true })).rejects.toThrow('备份')
+  expect(await db.tasks.toArray()).toEqual([original])
+  expect(await db.kv.get('profile')).toBeUndefined()
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it.each([
+  { target_date: '2026-02-30' },
+  { target_date: '' },
+  { node_name: '' },
+  { custom_msg: '字'.repeat(501) },
+  { show_on_home: 'nope' },
+  { unknown: true },
+])('异常时间节点 %# 不阻塞其他记录入队', async (patch) => {
+  const value = { node_name: '模拟考试', target_date: '2032-02-29', ...patch }
+  const source = { ...backup(), version: 5, timeNodes: [{ id: 'node', value }] }
+  expect(() => inspectBackup(source)).toThrow('备份')
+  await expect(restoreBackup(source)).rejects.toThrow()
+  expect(await db.timeNodes.count()).toBe(0)
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('有效闰日与未排期、无截止日期的旧任务均能恢复', async () => {
+  const tasks = [
+    { id: 'legacy', title: '旧任务', dueDate: '', done: false },
+    {
+      id: 'leap',
+      title: '闰日',
+      scheduledDay: '2028-02-29',
+      originalScheduledDay: '',
+      estimatedMin: 1440,
+    },
+  ]
+  await restoreBackup({ ...backup(), tasks })
+  expect(await db.tasks.count()).toBe(2)
+  expect(await db.outbox.count()).toBe(2)
+})
+
+it('旧文件中仅有标题、缺少日期的节点不能入队，也不会替它猜测日期', async () => {
+  const source = { ...backup(), version: 5, timeNodes: [{ id: 'node', value: { title: '考试' } }] }
+  await expect(restoreBackup(source)).rejects.toThrow('节点日期')
+  expect(await db.timeNodes.count()).toBe(0)
   expect(await db.outbox.count()).toBe(0)
 })

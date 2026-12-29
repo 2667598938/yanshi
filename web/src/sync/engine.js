@@ -4,6 +4,7 @@
 // - 错题图片 Blob 不进同步体，只同步附件 key（图片上传见 api/attachment）
 import { reactive } from 'vue'
 import Dexie from 'dexie'
+import { invalidDates } from '../utils/learningRecordValidation'
 import { checkProfile, profileLabels } from '../utils/profileValidation'
 import { calibrateClock } from '../utils/clock'
 import { activeAccountId, db, localAccountScope, uid } from '../db'
@@ -175,6 +176,10 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
       JSON.stringify(clean?.value) !== JSON.stringify(existing.record.value)
     )
       changes.preferencesIssue = undefined
+    if (existing.dateIssue) {
+      const remaining = clean && invalidDates(type, clean)
+      changes.dateIssue = remaining?.length ? remaining : undefined
+    }
     if (existing.profileIssue) {
       // An unrelated edit or timestamp change is not a correction.
       const remaining = existing.profileIssue.filter(
@@ -420,6 +425,7 @@ async function readyChanges(db, blocked) {
       )
         continue
       if (
+        item.dateIssue ||
         (item.type === 'profile' && item.profileIssue) ||
         (item.type === 'preferences' && item.preferencesIssue)
       ) {
@@ -627,8 +633,87 @@ export function repairRejectedProfile(scope, snapshot, patch) {
   })
 }
 
-function rejectedSetting(error, sentById) {
+async function editableDateCopy(db, item) {
+  if (!item?.dateIssue?.length || !['task', 'timeNode'].includes(item.type)) return false
+  const id = item.recordId
+  if (await db.syncMeta.get('conflict:' + id)) return false
+  if ((await db.outbox.where('recordId').equals(id).count()) !== 1) return false
+  return matchesLocalCopy(item, item.type, await db[TABLE_BY_TYPE[item.type]].get(id))
+}
+
+export function inspectRejectedDates(db) {
+  return db.transaction('r', db.tasks, db.timeNodes, db.syncMeta, db.outbox, async () => {
+    const rows = await db.outbox
+      .where('type')
+      .anyOf('task', 'timeNode')
+      .filter((r) => !!r.dateIssue)
+      .toArray()
+    if (!rows.length) return []
+    const pending = (await db.syncMeta.get(pendingKey))?.value
+    const sent = new Set(pending?.items.map((it) => it.recordId))
+    const result = []
+    for (const item of rows) {
+      if (!sent.has(item.recordId) && (await editableDateCopy(db, item))) result.push(item)
+    }
+    return result
+  })
+}
+
+export async function repairRejectedDates(scope, snapshot, patch) {
+  const { db } = scope
+  scope.assertCurrent()
+  await db.transaction('rw', db.tasks, db.timeNodes, db.syncMeta, db.outbox, async () => {
+    const item = await db.outbox.get(snapshot.id)
+    const pending = (await db.syncMeta.get(pendingKey))?.value
+    if (
+      !item ||
+      JSON.stringify(snapshot) !== JSON.stringify(item) ||
+      !(await editableDateCopy(db, item)) ||
+      pending?.items.some((it) => it.recordId === item.recordId)
+    )
+      throw new Error('本机记录已变化，请重新核对')
+    const keys = invalidDates(item.type, item.record)
+    if (
+      !keys.length ||
+      Object.keys(patch).length !== keys.length ||
+      keys.some(
+        (key) => !Object.hasOwn(patch, key) || typeof patch[key] !== 'string' || !patch[key],
+      )
+    )
+      throw new Error('请逐项修正日期')
+    const table = TABLE_BY_TYPE[item.type]
+    const live = await db[table].get(item.recordId)
+    const row =
+      item.type === 'task' ? { ...live, ...patch } : { ...live, value: { ...live.value, ...patch } }
+    if (invalidDates(item.type, row).length) throw new Error('请填写有效日期')
+    scope.assertCurrent()
+    await writeRecord(table, row)
+    scope.assertCurrent()
+  })
+  if (scope.isCurrent()) scheduleSync(0)
+}
+
+function rejectedChange(error, sentById) {
   if (error.status !== 400 || error.code !== 40004) return
+  const detail = error.data
+  if (detail?.record_type === 'task' || detail?.record_type === 'timeNode') {
+    const row = sentById.get(detail.record_id)
+    if (
+      row?.type !== detail.record_type ||
+      row.record?.type !== row.type ||
+      row.record.id !== detail.record_id ||
+      !Array.isArray(detail.fields)
+    )
+      return
+    const dates = invalidDates(row.type, row.record)
+    if (
+      !dates.length ||
+      detail.fields.length !== dates.length ||
+      !dates.every((key) => detail.fields.includes(key))
+    )
+      return
+    return { id: row.recordId, marker: { dateIssue: dates } }
+  }
   const fields = rejectedProfileFields(error, sentById.get('profile'))
   if (fields) return { id: 'profile', marker: { profileIssue: fields } }
   const id = SETTING_KEYS.get('preferences')
@@ -678,7 +763,7 @@ function rejectedProfileFields(error, sent) {
   return [...new Set(fields)]
 }
 
-async function pushOutbox(blocked, retries = SETTING_KEYS.size) {
+async function pushOutbox(blocked, retries = 3) {
   const scope = localAccountScope()
   const { db } = scope
   let batch
@@ -748,7 +833,7 @@ async function pushOutbox(blocked, retries = SETTING_KEYS.size) {
     data = await syncApi.commands(batch.operationId, changes)
   } catch (error) {
     scope.assertCurrent()
-    const rejected = rejectedSetting(error, sentById)
+    const rejected = rejectedChange(error, sentById)
     if (rejected) {
       const { id, marker } = rejected
       const sent = sentById.get(id)
@@ -765,8 +850,8 @@ async function pushOutbox(blocked, retries = SETTING_KEYS.size) {
         }
         await db.outbox.update(current.id, marker)
       })
-      // Each rejected setting can be isolated once in this round. A timeout
-      // never reaches this path and still replays the exact saved operation.
+      // Bound immediate retries for long invalid backlogs. A timeout never
+      // reaches this path and still replays the exact saved operation.
       if (applied) {
         blocked.add(id)
         if (retries > 0) await pushOutbox(blocked, retries - 1)

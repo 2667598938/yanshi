@@ -69,12 +69,16 @@ def check_legacy_profile(page, app, uid, client, headers):
                 }
                 const revision = settings.result?._rev || 0
                 tx.objectStore('kv').put({...preferences, _rev: revision})
+                const dated = {...local, id:'legacy-date', title:'旧版待修正任务', dueDate:'2026-02-30'}
+                tx.objectStore('tasks').add(dated)
                 const items = [
                   {id: 101, type, recordId: task.id, expectedRevision: 0, record: task, createdAt: 1},
                   {id: 102, type: 'profile', recordId: 'profile', expectedRevision: _rev,
                     record: {...record, type:'profile'}, createdAt: 2},
                   {id: 103, type: 'preferences', recordId: 'learning-settings',
                     expectedRevision: revision, record: {...preferences, type:'preferences'}, createdAt: 3},
+                  {id: 104, type, recordId: dated.id, expectedRevision: 0,
+                    record: {...dated, type}, createdAt: 4},
                 ]
                 for (const item of items) tx.objectStore('outbox').add(item)
                 tx.objectStore('syncMeta').put({
@@ -113,10 +117,17 @@ def check_legacy_profile(page, app, uid, client, headers):
     expect(repair).to_contain_text("2026-02-30", timeout=15000)
     preferences = page.get_by_role("region", name="修正学习偏好")
     expect(preferences).to_contain_text("坚持练习")
-    assert len(posted) == 3 and len({r[0] for r in posted}) == 3
-    assert posted[0] == (operation, ["legacy-task", "profile", "learning-settings"], 400)
-    assert posted[1][1:] == (["legacy-task", "learning-settings"], 400)
-    assert posted[2][1:] == (["legacy-task"], 200)
+    dates = page.get_by_role("region", name="修正待同步日期")
+    expect(dates).to_contain_text("旧版待修正任务")
+    assert len(posted) == 4 and len({r[0] for r in posted}) == 4
+    assert posted[0] == (
+        operation,
+        ["legacy-task", "profile", "learning-settings", "legacy-date"],
+        400,
+    )
+    assert posted[1][1:] == (["legacy-task", "learning-settings", "legacy-date"], 400)
+    assert posted[2][1:] == (["legacy-task", "legacy-date"], 400)
+    assert posted[3][1:] == (["legacy-task"], 200)
     snapshot = client.get("/api/v1/sync/records", headers=headers).json()["data"]
     assert any(r["id"] == "legacy-task" and r["revision"] == 1 for r in snapshot["records"])
     wait_for_profile(page, app, uid, exam_date="2030-12-21")
@@ -140,6 +151,16 @@ def check_legacy_profile(page, app, uid, client, headers):
     record = next(r for r in snapshot["records"] if r["id"] == "learning-settings")
     assert record["record"]["value"]["bulletText"] == "坚持练习"
     assert record["record"]["value"]["focusMin"] == 45
+    expect(dates).to_contain_text("2026-02-30")
+    dates.get_by_label("截止日期", exact=True).fill("2032-02-29")
+    with page.expect_response("**/api/v1/sync/commands") as result:
+        dates.get_by_role("button", name="确认修正日期并同步").click()
+    assert result.value.ok and posted[-1][1:] == (["legacy-date"], 200)
+    expect(dates).not_to_be_visible()
+    snapshot = client.get("/api/v1/sync/records", headers=headers).json()["data"]
+    record = next(r for r in snapshot["records"] if r["id"] == "legacy-date")
+    assert record["record"]["dueDate"] == "2032-02-29"
+    assert record["record"]["title"] == "旧版待修正任务"
     page.remove_listener("response", observe)
 
 
@@ -289,6 +310,17 @@ def test_goal_school_and_exam_survive_account_switch(client, width):
             }
         )
         expect(page.get_by_text("备份中的考试日期无效，请使用正确的年-月-日")).to_be_visible()
+        expect(page.get_by_text("合并恢复", exact=True)).not_to_be_visible()
+        backup["profile"] = {"nickname": "合法昵称"}
+        backup["tasks"] = [{**task("invalid-date"), "dueDate": "2026-02-30"}]
+        page.locator('input[accept*="json"]').set_input_files(
+            {
+                "name": "tasks.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(backup).encode(),
+            }
+        )
+        expect(page.get_by_text("备份中的截止日期无效，请检查年、月、日")).to_be_visible()
         expect(page.get_by_text("合并恢复", exact=True)).not_to_be_visible()
         check_legacy_profile(page, app, first, client, headers)
         go("/me/learning")

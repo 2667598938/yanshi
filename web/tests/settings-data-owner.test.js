@@ -157,7 +157,7 @@ it('两次选文件乱序读取时仅恢复最后选择的版本和时间节点'
       ...JSON.parse(backup('latest')),
       version: 5,
       ownerId: '31',
-      timeNodes: [{ id: 'node', value: { title: '考试' } }],
+      timeNodes: [{ id: 'node', value: { node_name: '考试', target_date: '2032-02-29' } }],
     }),
   )
   read.release(backup('old'))
@@ -166,7 +166,9 @@ it('两次选文件乱序读取时仅恢复最后选择的版本和时间节点'
   await vi.waitFor(() => expect(resumeSyncAfterAccountSwitch).toHaveBeenCalledOnce())
   expect(await db.tasks.get('old')).toBeUndefined()
   expect(await db.tasks.get('latest')).toMatchObject({ title: 'latest' })
-  expect(await db.timeNodes.get('node')).toMatchObject({ value: { title: '考试' } })
+  expect(await db.timeNodes.get('node')).toMatchObject({
+    value: { node_name: '考试', target_date: '2032-02-29' },
+  })
   expect(await db.outbox.count()).toBe(2)
   expect(toast).toHaveBeenCalledWith('已恢复2条，跳过0条重复记录')
 })
