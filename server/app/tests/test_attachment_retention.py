@@ -237,12 +237,19 @@ def test_audit_rollback_cannot_remove_live_bytes(client, tmp_path, action):
     age(client, key)
     before = view(client, admin, key)
     assert before.is_success
+    # Reject the real audit INSERT in the disposable fixture database.
     with client.app.state.engine.begin() as conn:
-        conn.exec_driver_sql(
-            "CREATE TRIGGER fail_audit BEFORE INSERT ON audit_logs "
-            "WHEN NEW.action IN ('image.reclaim','image.delete') "
-            "BEGIN SELECT RAISE(ABORT, 'synthetic audit write failed'); END;"
-        )
+        if conn.dialect.name == "postgresql":
+            conn.exec_driver_sql(
+                "ALTER TABLE audit_logs ADD CONSTRAINT fail_audit "
+                "CHECK (action NOT IN ('image.reclaim','image.delete'))"
+            )
+        else:
+            conn.exec_driver_sql(
+                "CREATE TRIGGER fail_audit BEFORE INSERT ON audit_logs "
+                "WHEN NEW.action IN ('image.reclaim','image.delete') "
+                "BEGIN SELECT RAISE(ABORT, 'synthetic audit write failed'); END;"
+            )
     probe = TestClient(client.app, raise_server_exceptions=False)
     result = (
         probe.post(ROOT + "/reclaim", headers=admin)
@@ -250,8 +257,14 @@ def test_audit_rollback_cannot_remove_live_bytes(client, tmp_path, action):
         else probe.delete(ROOT, headers=admin, params={"key": key})
     )
     assert result.status_code == 500
-    assert view(client, admin, key).content == before.content
-    create_backup(client.app.state.settings, tmp_path / "verified", verify_restore=True)
+    with client.app.state.session_factory() as db:
+        row = db.scalar(select(Attachment).where(Attachment.object_key == key))
+        assert row is not None and row.deleted_at is None
+    after = view(client, admin, key)
+    assert after.is_success and after.content == before.content
+    # The file snapshot tool supports SQLite only.
+    if client.app.state.settings.is_sqlite:
+        create_backup(client.app.state.settings, tmp_path / "verified", verify_restore=True)
 
 
 def test_interrupted_purge_rejects_late_reference_until_maintenance(client, monkeypatch):

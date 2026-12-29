@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "STAT-D02-R03-MINUTES",
-    "scope": "复核 #196 个人目标在首页与名片的分钟显示",
+    "task_id": "GOV-343-ROOM-ATTACHMENT-376",
+    "scope": "复核 #376 共享授权到期与 #356 附件审计回滚的跨库测试",
     "workspace": "/workspace/yanshi-full",
     "target_branch": "integration/goal-minutes-196",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "b2974e413b2610702d245142982bf715f0007279",
-    "current_action": "接续 #375。#374 双端复现 95 分钟目标显示长小数，名片将 1 分钟显示为 0.0h。新增 6 项前端回归在修复前失败。修复后 41 项前端专项、构建、44 项协作测试及队列通过。两种屏宽在 SQLite 和隔离 PostgreSQL 17.12 验证跳过引导字段、刷新、自建时间节点、梦校目录恢复、休息日与账号往返。PostgreSQL 专项 14 项通过，已纳入浏览器测试入口。前序 #373、#374 的 CI 仅作历史记录。本次仍需同版集成验收和独立审核。",
-    "next_action": "按最终提交回读集成 CI 和独立审核，保留 #354–356、#367 的同版复验要求。"
+    "code_base_ref": "70320be3bfb3e5747364c70e3d9428dfb1b6a60c",
+    "current_action": "首版 #376 运行 52524735337 的房间用例在续期时收到 409。先验证浏览器自行清除，再确认双方服务端授权已过期，续期写请求不重试。PostgreSQL 扩展 130 项中 128 通过，2 项因 SQLite 专用触发器报错。改用隔离 PostgreSQL 的审计约束后，删除和回收均验证附件行与原始内容未变，保留 SQLite 恢复校验。修复后本地 PostgreSQL 5 项、SQLite 40 项通过。仍待本版全量 CI 和独立审查。",
+    "next_action": "回读 #376 最新源提交与 dev 合并结果的三项集成工作流，登记独立审查及 #196、#354–356、#367 的复核状态。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8425,7 +8425,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "failed",
       "release_status": "blocked",
       "base_branch": "dev",
       "write_paths": [
@@ -8439,8 +8439,38 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "接续 #375。#374 双端复现 95 分钟目标显示长小数，名片将 1 分钟显示为 0.0h。新增 6 项前端回归在修复前失败。修复后 41 项前端专项、构建、44 项协作测试及队列通过。两种屏宽在 SQLite 和隔离 PostgreSQL 17.12 验证跳过引导字段、刷新、自建时间节点、梦校目录恢复、休息日与账号往返。PostgreSQL 专项 14 项通过，已纳入浏览器测试入口。前序 #373、#374 的 CI 仅作历史记录。本次仍需同版集成验收和独立审核。",
-      "dev_status": "implemented"
+      "delivery_gate_note": "接续 #375。#374 双端复现 95 分钟目标显示长小数，名片将 1 分钟显示为 0.0h。新增 6 项前端回归在修复前失败。修复后 41 项前端专项、构建、44 项协作测试及队列通过。两种屏宽在 SQLite 和隔离 PostgreSQL 17.12 验证跳过引导字段、刷新、自建时间节点、梦校目录恢复、休息日与账号往返。PostgreSQL 专项 14 项通过，已纳入浏览器测试入口。前序 #373、#374 的 CI 仅作历史记录。本次仍需同版集成验收和独立审核。 首次集成运行 52524735337 新增用例通过，房间共享续期用例返回 409，转入同一 PR 的集成整改。",
+      "dev_status": "implemented",
+      "pr": 376,
+      "code_candidate_sha": "70320be3bfb3e5747364c70e3d9428dfb1b6a60c"
+    },
+    {
+      "scope": "复核 #376 共享授权到期与 #356 附件审计回滚的跨库测试",
+      "target_branch": "integration/goal-minutes-196",
+      "workspace": "/workspace/yanshi-full",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "70320be3bfb3e5747364c70e3d9428dfb1b6a60c",
+      "next_action": "回读 #376 最新源提交与 dev 合并结果的三项集成工作流，登记独立审查及 #196、#354–356、#367 的复核状态。",
+      "id": "GOV-343-ROOM-ATTACHMENT-376",
+      "issue": 343,
+      "pr": 376,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "write_paths": [
+        "server/app/tests/postgres_room_browser_check.py",
+        "server/app/tests/test_attachment_retention.py",
+        "server/scripts/check_postgres_room_migration.sh",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "首版 #376 运行 52524735337 的房间用例在续期时收到 409。先验证浏览器自行清除，再确认双方服务端授权已过期，续期写请求不重试。PostgreSQL 扩展 130 项中 128 通过，2 项因 SQLite 专用触发器报错。改用隔离 PostgreSQL 的审计约束后，删除和回收均验证附件行与原始内容未变，保留 SQLite 恢复校验。修复后本地 PostgreSQL 5 项、SQLite 40 项通过。仍待本版全量 CI 和独立审查。"
     }
   ],
   "required_workflows_by_pr": {
@@ -8469,6 +8499,11 @@
       ".github/workflows/r1-identity.yml"
     ],
     "374": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/postgres-migrations.yml",
+      ".github/workflows/r1-identity.yml"
+    ],
+    "376": [
       ".github/workflows/ci.yml",
       ".github/workflows/postgres-migrations.yml",
       ".github/workflows/r1-identity.yml"

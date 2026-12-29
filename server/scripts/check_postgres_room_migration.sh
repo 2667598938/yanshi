@@ -79,6 +79,7 @@ if [[ "$mode" != migration ]]; then
         python -m pytest -q app/tests/postgres_room_browser_check.py \
             app/tests/profile_goal_browser_check.py \
             app/tests/test_room_transfer_readback.py \
+            app/tests/test_attachment_retention.py::test_audit_rollback_cannot_remove_live_bytes \
             app/tests/test_attachment_retention.py::test_proof_reference_committing_while_delete_waits \
             app/tests/test_attachment_retention.py::test_school_ticket_and_learning_images_share_one_retention_rule \
             app/tests/test_attachment_retention.py::test_interrupted_purge_rejects_late_reference_until_maintenance \

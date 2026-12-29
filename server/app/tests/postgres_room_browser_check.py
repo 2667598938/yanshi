@@ -260,7 +260,8 @@ def test_room_sharing_expiry_and_return(client):
         options = page.locator(".sharing-options")
         dates = {"history_from": "2026-01-01", "history_to": "2026-01-02"}
         for user in (owner, peer):
-            assert grant(client, user, rid, "week", "history", **dates).is_success
+            granted = grant(client, user, rid, "week", "history", **dates)
+            assert granted.is_success, granted.status_code
 
         def visibility(state):
             # Headless Chromium keeps pages visible. Exercise the document listener
@@ -314,8 +315,22 @@ def test_room_sharing_expiry_and_return(client):
 
         # A new grant may repopulate only its selected fields. Simulate a
         # suspended tab whose pre-hide response is still in flight on return.
-        assert grant(client, peer, rid, "week").is_success
-        assert grant(client, owner, rid, "history", **dates).is_success
+        # The browser subtracts the full round trip and can clear its display
+        # before the server changes the editable revision. Wait for both server
+        # snapshots to expire *after* checking the local deadline. Never retry a PUT.
+        for user in (peer, owner):
+            deadline = time.monotonic() + 3
+            while True:
+                sharing = state(client, user, rid)["room"]["sharing"]
+                if sharing["remaining_ms"] is None:
+                    break
+                assert time.monotonic() < deadline, "Server grant did not expire"
+                page.wait_for_timeout(50)
+            assert sharing["fields"] == [] and sharing["until"] is None
+        peer_grant = grant(client, peer, rid, "week")
+        assert peer_grant.is_success, peer_grant.status_code
+        owner_grant = grant(client, owner, rid, "history", **dates)
+        assert owner_grant.is_success, owner_grant.status_code
         started = read_short_grants(9)
         expect(other).to_contain_text("本周")
         expect(other).not_to_contain_text("2026-01-01")
