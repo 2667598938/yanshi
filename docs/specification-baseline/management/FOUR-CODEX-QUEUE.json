@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-343-IMAGE-CODECS",
-    "scope": "移除 Pillow 依赖，增加全量格式、静态检查、隔离 PostgreSQL 与浏览器回归，核验 #352 同提交 CI",
+    "task_id": "GOV-343-REVIEW-352",
+    "scope": "独立复核 #352 的提交、CI、分支保护与业务风险",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/image-codecs-ci-dec29",
+    "target_branch": "audit/merge-gate-352-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "1a1bfff8196cb64c09085635ac4007afc05b9cca",
-    "current_action": "已核对 #352 的三份工作流、测试合并树和报告摘要。严格扫描应用 85 项、含 CI 工具共 90 项，无跳过或已知漏洞。#351 的证据提交单独登记。",
-    "next_action": "保留 #352 固定候选并等待独立审核，核实 main 保护详情。源提交或 dev 基线变化后，重新执行并核对集成验收。继续保留发布门禁。"
+    "code_base_ref": "dea581d92b95f631bb46d0a45293b4409957bc2f",
+    "current_action": "两名未参与实现的 Codex 审查者复核 #352，结论 fail。dev 未启用保护，main 最低批准数为 0，均未设置必需状态检查。",
+    "next_action": "保持 #352 草稿，隔离修复账号与数据库错配、凭证和运营素材误删、未同步副本丢失，复审新提交。另跟踪 #196 及发布路径风险。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8001,7 +8001,7 @@
         "docs/specification-baseline/management/PROJECT-STATUS.md"
       ],
       "draft_status": "draft_verified",
-      "delivery_gate_note": "集成草稿 #352 的检查通过。待父级验收、独立审核和保护要求复核。",
+      "delivery_gate_note": "两名未参与实现的 Codex 审查者复核 #352，结论 fail。dev 未启用保护，main 最低批准数为 0，均未设置必需状态检查。",
       "scope": "移除 Pillow 依赖，增加全量格式、静态检查、隔离 PostgreSQL 与浏览器回归，核验 #352 同提交 CI",
       "workspace": "/workspace/yanshi",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
@@ -8044,9 +8044,75 @@
         "review_count": 0,
         "release_status": "blocked",
         "evidence_path": "docs/specification-baseline/evidence/20261229-image-codecs-ci/checks.json",
-        "evidence_sha256": "fd9ad2e61c68050bcd3f8bcfcfba25f75329423af19041ced319df1315650852"
+        "evidence_sha256": "fd9ad2e61c68050bcd3f8bcfcfba25f75329423af19041ced319df1315650852",
+        "independent_review": {
+          "integration_pr": 352,
+          "reviewed_sha": "a24381459273f4b0c636585dd8cb3ae989cb96be",
+          "base_sha": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "audit_status": "fail",
+          "technical_reviewers": [
+            "independent_review",
+            "business_review"
+          ],
+          "github_review_count": 0,
+          "integration_ci": "success",
+          "merge_status": "blocked",
+          "evidence_path": "docs/specification-baseline/evidence/20261229-review-352/README.md",
+          "evidence_sha256": "d8654a838b49d2752956e3ab43ddd1cb5c0400e9771e50aebb77c9c04744b09c"
+        }
       },
-      "evidence_path": "docs/specification-baseline/evidence/20261229-image-codecs-ci/README.md"
+      "evidence_path": "docs/specification-baseline/evidence/20261229-image-codecs-ci/README.md",
+      "candidate_sha": "dea581d92b95f631bb46d0a45293b4409957bc2f",
+      "handoff_id": "H-GOV-343-IMAGE-CODECS"
+    },
+    {
+      "id": "GOV-343-REVIEW-352",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "GOV-343-IMAGE-CODECS"
+      ],
+      "write_paths": [
+        "tools/codex_merge_gate.py",
+        "tools/test_codex_merge_gate.py",
+        "docs/specification-baseline/evidence/20261229-review-352/README.md",
+        "docs/specification-baseline/evidence/20261229-review-352/github.json",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "两名未参与实现的 Codex 审查者复核 #352，结论 fail。dev 未启用保护，main 最低批准数为 0，均未设置必需状态检查。",
+      "scope": "独立复核 #352 的提交、CI、分支保护与业务风险",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "dea581d92b95f631bb46d0a45293b4409957bc2f",
+      "base_branch": "integration/image-codecs-ci-dec29",
+      "target_branch": "audit/merge-gate-352-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "9b29f6d601a6f2d63284138afe1f34aaa0ac85c0",
+      "pr": 353,
+      "issue": 343,
+      "checked_integration": {
+        "integration_pr": 352,
+        "reviewed_sha": "a24381459273f4b0c636585dd8cb3ae989cb96be",
+        "base_sha": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "audit_status": "fail",
+        "technical_reviewers": [
+          "independent_review",
+          "business_review"
+        ],
+        "github_review_count": 0,
+        "integration_ci": "success",
+        "merge_status": "blocked",
+        "evidence_path": "docs/specification-baseline/evidence/20261229-review-352/README.md",
+        "evidence_sha256": "d8654a838b49d2752956e3ab43ddd1cb5c0400e9771e50aebb77c9c04744b09c"
+      },
+      "evidence_path": "docs/specification-baseline/evidence/20261229-review-352/README.md"
     }
   ],
   "required_workflows_by_pr": {
