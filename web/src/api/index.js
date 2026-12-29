@@ -444,8 +444,10 @@ export const requestApi = {
 export const errorTypeApi = {
   list: () => http.get('/mistake/error-types'),
   create: (name) => http.post('/mistake/error-types', { name }),
-  rename: (id, name) => http.put(`/mistake/error-types/${id}`, { name }),
-  remove: (id) => http.del(`/mistake/error-types/${id}`),
+  rename: (id, name, version) =>
+    http.put(`/mistake/error-types/${id}`, { name }, { query: { expected_version: version } }),
+  remove: (id, version) =>
+    http.del(`/mistake/error-types/${id}`, { query: { expected_version: version } }),
 }
 
 export const noticeApi = {

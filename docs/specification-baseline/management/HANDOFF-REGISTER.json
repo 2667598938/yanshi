@@ -4378,19 +4378,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "修复 #196 每日目标在引导完成后无法按原分钟数重新设置的问题",
+    "scope": "修复 #322 分离浏览器中基于旧名称的错因修改或删除覆盖其他端已提交改名",
     "workspace": "/workspace/yanshi-full",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "integration/goal-edit-196",
-    "code_base_ref": "3eaa5133e621f5e2694bf2934df6dddb23c29b8d",
-    "issue": 196,
-    "base_branch": "integration/goal-minutes-196",
+    "target_branch": "integration/mistake-version-322",
+    "code_base_ref": "d8433f02cf34a431213fc4f6ffb8cc407f877f1c",
+    "issue": 322,
+    "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "STAT-D02-196-EDIT-MINUTES",
-    "next_action": "处理 #322 独立浏览器中旧的删除确认误删已改名错因，随后以 dev 为基线重新运行完整集成和独立审查。",
-    "verification": "引导后的学习设置恢复 1 至 1440 分钟输入，保留整小时快捷项和旧休息日显示。原版新增 5 项失败，另有目标与梦校同时保存时目标丢失。使用同一个 IndexedDB 事务读取、合并并写入同步队列。离线 Chromium 双标签各 40 轮，原版有 29 轮资料或待同步记录缺项，修复后 0 轮。前端专项 83 项和换号审计 7 项通过，生产构建、队列检查与 44 项工具测试通过。SQLite 和 PostgreSQL 各 2 项真实页面通过，覆盖 390 和 1280 像素下两账号切换与重开，后端折扣券、目标与同步专项 25 项通过。",
+    "task_id": "MISTAKE-T17-322-VERSION",
+    "next_action": "复核同一提交相对 dev 的全量 CI、#343 及 #322 等待独立审查项，核对候选与交接。",
+    "verification": "复现 #322。两个独立 Chromium 上下文使用同一合成账号。先打开删除确认，另一端改名后原端确认，#377 对应版本误删了改名后的条目。新前端带上所见条目的版本，服务端在账号目录锁内校验。旧版本的改名或删除返回 409，前端刷新并保留改名草稿，已有错题不改标签。沿用旧客户端无版本请求的兼容行为。错题前端 132 项、SQLite 接口 5 项和浏览器 2 项、PostgreSQL 接口与浏览器 6 项通过。#354 换号与 #355 七类离线副本复测通过。仅合成数据，未在两台物理设备独立验收。",
     "integration_checks": [
       {
         "pr": 373,
@@ -4603,6 +4603,111 @@
         ],
         "timestamp": "2026-12-29 12:39:00 UTC",
         "review_state": "awaiting_review"
+      },
+      {
+        "pr": 376,
+        "head": "3eaa5133e621f5e2694bf2934df6dddb23c29b8d",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "535e6b1cc016b79e102531bb13d7a60b951bf9c5",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "3eaa5133e621f5e2694bf2934df6dddb23c29b8d"
+        ],
+        "tree": "76331a73d2e9d6b9d5fd9311acd64207f9b42b4e",
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52527038535,
+            "path": ".github/workflows/r1-identity.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52527038535",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162510619289,
+                "name": "isolated-postgres",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ]
+              }
+            ]
+          },
+          {
+            "id": 52527038557,
+            "path": ".github/workflows/postgres-migrations.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52527038557",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162510618776,
+                "name": "legacy-room-migration",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52527038542,
+            "path": ".github/workflows/ci.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52527038542",
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162529145803,
+                "name": "Linux容器部署验收",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162529148938,
+                "name": "前端构建",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162529204774,
+                "name": "后端测试",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162529205920,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162529222474,
+                "name": "四人任务队列与审查规则",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162529231598,
+                "name": "前后端格式与静态检查",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162529234399,
+                "name": "后端依赖安全审计",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          }
+        ],
+        "timestamp": "2026-12-29 13:41:39 UTC"
       }
     ]
   }

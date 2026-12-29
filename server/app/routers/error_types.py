@@ -1,5 +1,7 @@
 """错题 · 用户自定义错误类型。预置 6 类不落库，自定义类型按用户隔离。"""
 
+import hashlib
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -41,8 +43,31 @@ def _lock_catalogue(db, uid):
     db.scalar(select(User.id).where(User.id == uid).with_for_update())
 
 
+def _version(row):
+    # Include creation time because SQLite may reuse the last deleted ID.
+    state = f"{row.id}:{row.created_at.isoformat()}:{row.name}"
+    return hashlib.sha256(state.encode()).hexdigest()
+
+
 def _dict(row):
-    return {"id": row.id, "name": row.name, "created_at": iso(row.created_at)}
+    return {
+        "id": row.id,
+        "name": row.name,
+        "created_at": iso(row.created_at),
+        "version": _version(row),
+    }
+
+
+def _editable(db, uid, tid, expected_version):
+    _lock_catalogue(db, uid)
+    row = db.get(UserErrorType, tid)
+    if not row or row.user_id != uid:
+        raise ApiError(404, 40401, "错误类型不存在")
+    # Earlier clients do not send a version. Check new requests under the same
+    # lock as the edit, after verifying the entry belongs to this account.
+    if expected_version is not None and expected_version != _version(row):
+        raise ApiError(409, 40901, "此错因已变更，请核对最新名称。")
+    return row
 
 
 @router.get("/error-types")
@@ -71,12 +96,13 @@ def create_error_type(body: ErrorTypeInput, user=Depends(get_current_user), db=D
 
 @router.put("/error-types/{tid}")
 def rename_error_type(
-    tid: int, body: ErrorTypeInput, user=Depends(get_current_user), db=Depends(get_db)
+    tid: int,
+    body: ErrorTypeInput,
+    expected_version: str | None = None,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
 ):
-    _lock_catalogue(db, user.id)
-    row = db.get(UserErrorType, tid)
-    if not row or row.user_id != user.id:
-        raise ApiError(404, 40401, "错误类型不存在")
+    row = _editable(db, user.id, tid, expected_version)
     row.name = _custom_name(body)
     try:
         db.commit()
@@ -87,11 +113,13 @@ def rename_error_type(
 
 
 @router.delete("/error-types/{tid}")
-def delete_error_type(tid: int, user=Depends(get_current_user), db=Depends(get_db)):
-    _lock_catalogue(db, user.id)
-    row = db.get(UserErrorType, tid)
-    if not row or row.user_id != user.id:
-        raise ApiError(404, 40401, "错误类型不存在")
+def delete_error_type(
+    tid: int,
+    expected_version: str | None = None,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    row = _editable(db, user.id, tid, expected_version)
     db.delete(row)
     db.commit()
     return ok()

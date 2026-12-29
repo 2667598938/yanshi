@@ -130,3 +130,58 @@ def test_same_account_tabs_keep_offline_labels(client):
             assert not errors
         finally:
             browser.close()
+
+
+def test_separate_clients_do_not_lose_renamed_reason(client):
+    from contextlib import closing
+
+    from playwright.sync_api import expect, sync_playwright
+
+    _, me = account(client, admin(client), 1)
+    assert client.put("/api/v1/users/me", headers=me, json={"onboarding_state": "done"}).is_success
+    base = "/api/v1/mistake/error-types"
+    original = client.post(base, headers=me, json={"name": "原错因"}).json()["data"]
+
+    @client.app.get("/error-types")
+    def index():
+        return FileResponse(Path(__file__).resolve().parents[3] / "web/dist" / "index.html")
+
+    with (
+        local_site(client.app) as origin,
+        sync_playwright() as pw,
+        closing(pw.chromium.launch(executable_path=os.getenv("MISTAKE_CHROMIUM"))) as browser,
+    ):
+
+        def device():
+            ctx = browser.new_context(locale="zh-CN", service_workers="block")
+            ctx.route(
+                "**/*",
+                lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort(),
+            )
+            assert ctx.request.post(
+                origin + "/api/v1/auth/login",
+                data={"email": "circle-1@test.com", "password": "Circle2026!"},
+            ).ok
+            page = ctx.new_page()
+            page.goto(origin + "/error-types", wait_until="domcontentloaded")
+            expect(page.get_by_label("删除原错因")).to_be_enabled(timeout=20000)
+            return page
+
+        left, right = device(), device()
+        right.get_by_label("删除原错因").click()
+        left.get_by_label("重命名原错因").click()
+        left.locator(".inline-input").fill("保留新名称")
+        left.locator(".mini.ok").click()
+        expect(left.locator(".row-name")).to_have_text("保留新名称")
+        with right.expect_response(
+            lambda res: res.request.method == "DELETE" and res.url.startswith(origin + base + "/")
+        ) as response:
+            right.get_by_test_id("confirm-ok").click()
+        rows = client.get(base, headers=me).json()["data"]["custom"]
+        assert [r["name"] for r in rows] == ["保留新名称"]
+        assert rows[0]["id"] == original["id"]
+        assert response.value.status == 409
+        expect(right.locator(".row-name")).to_have_text("保留新名称")
+        right.context.set_offline(True)
+        expect(right.locator(".add-row button")).to_be_disabled()
+        expect(right.locator(".row-name")).to_have_text("保留新名称")

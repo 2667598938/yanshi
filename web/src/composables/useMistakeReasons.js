@@ -19,12 +19,18 @@ function removedSince(removed, id, before) {
   )
 }
 
+function sameLabel(a, b) {
+  return a.id === b.id && a.name === b.name && a.version === b.version
+}
+
 function snapshot(rows) {
   if (!Array.isArray(rows)) throw new Error('错误类型列表不可用')
-  return rows.map(({ id, name }) => {
+  return rows.map(({ id, name, version }) => {
     if (!Number.isSafeInteger(id) || id <= 0 || typeof name !== 'string' || !name.trim())
       throw new Error('错误类型数据无效')
-    return { id, name }
+    // Legacy offline lists contain labels only. Keep the server's version
+    // with a fresh label so edits can check what the user actually saw.
+    return version == null ? { id, name } : { id, name, version }
   })
 }
 
@@ -155,7 +161,7 @@ export function useMistakeReasons(resetDraft) {
   async function mutate(action, row, name) {
     const s = session
     if (!current(s) || !writable.value) return false
-    if (row && !custom.value.some((x) => x.id === row.id && x.name === row.name)) {
+    if (row && !custom.value.some((x) => sameLabel(x, row))) {
       toast('此错因已变更，请核对最新名称。')
       return false
     }
@@ -167,24 +173,23 @@ export function useMistakeReasons(resetDraft) {
         const [added] = snapshot([await errorTypeApi.create(name)])
         change = (rows, _, removed) => {
           const existing = rows.find((x) => x.id === added.id)
-          if (existing) return existing.name === added.name ? rows : null
+          if (existing) return sameLabel(existing, added) ? rows : null
           if (removedSince(removed, added.id, before)) return null
           return [...rows, added].sort((a, b) => a.id - b.id)
         }
       } else if (action === 'rename') {
-        const [renamed] = snapshot([await errorTypeApi.rename(row.id, name)])
+        const [renamed] = snapshot([await errorTypeApi.rename(row.id, name, row.version)])
         change = (rows, _, removed) => {
           if (removedSince(removed, row.id, before)) return null
           const existing = rows.find((x) => x.id === row.id)
-          if (!existing || (existing.name !== row.name && existing.name !== renamed.name))
-            return null
+          if (!existing || (!sameLabel(existing, row) && !sameLabel(existing, renamed))) return null
           return rows.map((x) => (x.id === row.id ? renamed : x))
         }
       } else if (action === 'remove') {
-        await errorTypeApi.remove(row.id)
+        await errorTypeApi.remove(row.id, row.version)
         change = (rows, _, removed) => {
           if (removedSince(removed, row.id, before)) return null
-          if (rows.some((x) => x.id === row.id && x.name !== row.name)) return null
+          if (rows.some((x) => x.id === row.id && !sameLabel(x, row))) return null
           return rows.filter((x) => x.id !== row.id)
         }
       } else return false
@@ -201,7 +206,8 @@ export function useMistakeReasons(resetDraft) {
       if (current(s)) {
         toast(error.message || '未能确认修改结果，请刷新后核对')
         // A missing receipt is ambiguous. Re-read before allowing another write.
-        if (!error.status || error.status === 404 || error.status >= 500) ready.value = false
+        if (!error.status || error.status === 404 || error.status === 409 || error.status >= 500)
+          ready.value = false
       }
       return false
     } finally {

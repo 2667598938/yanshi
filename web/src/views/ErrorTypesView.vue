@@ -113,6 +113,13 @@ async function remove(row) {
       <div v-else class="card list">
         <div v-for="row in custom" :key="row.id" class="row">
           <template v-if="editing?.id === row.id">
+            <span
+              v-if="editing.name !== row.name || editing.version !== row.version"
+              class="hint"
+              role="status"
+            >
+              当前名称为「{{ row.name }}」，请取消后重新编辑。
+            </span>
             <input
               v-model="editName"
               :disabled="saving"
@@ -203,6 +210,7 @@ async function remove(row) {
 }
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 11px 0;
@@ -233,8 +241,14 @@ button:disabled {
 }
 .inline-input {
   flex: 1;
+  min-width: 0;
   padding: 8px 10px;
   font-size: 14px;
+}
+.row .hint {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  color: var(--sub);
 }
 .mini {
   width: 34px;

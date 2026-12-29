@@ -452,3 +452,37 @@ it('完整列表发现删除后也拦截迟到新增，记录有界且联网重�
     other.unmount()
   }
 })
+
+it.each(['rename', 'remove'])(
+  '独立端改名后，基于旧版本的 %s 被拒绝并刷回最新错因',
+  async (action) => {
+    const initial = { ...a, version: 'a'.repeat(64) }
+    const latest = { ...b, version: 'b'.repeat(64) }
+    api.list.mockResolvedValueOnce({ custom: [initial] }).mockResolvedValue({ custom: [latest] })
+    api[action].mockRejectedValueOnce(Object.assign(new Error('此错因已变更'), { status: 409 }))
+    render()
+    await ready()
+    if (action === 'rename') {
+      await page.get('.row .mini').trigger('click')
+      await page.get('.inline-input').setValue('保留输入草稿')
+      await page.get('.mini.ok').trigger('click')
+      expect(api.rename).toHaveBeenCalledWith(a.id, '保留输入草稿', initial.version)
+    } else {
+      await page.get('.row .danger').trigger('click')
+      confirmOk()
+      await vi.waitFor(() => expect(api.remove).toHaveBeenCalledWith(a.id, initial.version))
+    }
+    await vi.waitFor(async () => expect(await cached()).toEqual([latest]))
+    expect(api[action]).toHaveBeenCalledTimes(1)
+    if (action === 'rename') {
+      expect(page.get('.inline-input').element.value).toBe('保留输入草稿')
+      expect(page.get('.row [role="status"]').text()).toContain(b.name)
+      await page.get('[aria-label="取消修改"]').trigger('click')
+    }
+    expect(page.get('.row-name').text()).toBe(b.name)
+    await network(false)
+    render()
+    await vi.waitFor(() => expect(page.get('.row-name').text()).toBe(b.name))
+    expect(page.get('.add-row button').element.disabled).toBe(true)
+  },
+)
