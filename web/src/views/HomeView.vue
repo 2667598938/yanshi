@@ -424,7 +424,7 @@ async function finish() {
       </button>
     </div>
     <NoticeBar />
-    <CampaignStrip placement="home"/>
+    <CampaignStrip placement="home" />
     <section class="card today-card" aria-label="今日进度与专注">
       <section class="today-overview" aria-label="今日概览">
         <div>

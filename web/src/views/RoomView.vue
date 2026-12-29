@@ -798,9 +798,7 @@ function retryLoad() {
 
         <div v-if="joined && room?.sharing_confirmed === false" class="card sharing-consent">
           <strong>旧房间需要重新确认共享</strong>
-          <p>
-            确认后仅共享在线与学习状态。其他字段按本房设置授权，可随时开启隐私模式。
-          </p>
+          <p>确认后仅共享在线与学习状态。其他字段按本房设置授权，可随时开启隐私模式。</p>
           <button class="btn btn-primary" :disabled="joining" @click="confirmRoomSharing">
             了解并开启本房间共享
           </button>
@@ -818,21 +816,33 @@ function retryLoad() {
           :room="room"
           @changed="onSharingChanged"
         />
-        <section v-if="joined && room?.sharing_confirmed !== false" class="card co-study-controls" aria-label="房间专注">
+        <section
+          v-if="joined && room?.sharing_confirmed !== false"
+          class="card co-study-controls"
+          aria-label="房间专注"
+        >
           <div class="room-focus-heading">
             <strong>{{
               timer.current
                 ? timer.isPaused
                   ? '专注已暂停'
-                  : visiting ? '正在一起专注' : '个人专注中'
-                : visiting ? '正在本房间共学' : '与研友一起学习'
+                  : visiting
+                    ? '正在一起专注'
+                    : '个人专注中'
+                : visiting
+                  ? '正在本房间共学'
+                  : '与研友一起学习'
             }}</strong><span v-if="timer.current" class="tnum">{{
               fmtClock(timer.isStopwatch ? timer.elapsedSec : timer.remainingSec)
             }}</span>
           </div>
           <p v-if="studyRoom.notice" role="status">{{ studyRoom.notice }}</p>
           <p v-if="visiting">离开共学会停止在本房间同步状态，保留固定席位和个人计时。</p>
-          <p v-else-if="studyRoom.mirror">共学位置在「{{ studyRoom.mirror.name }}」。在此设备接管后，原设备将停止同步共学状态，个人计时不受影响。</p>
+          <p v-else-if="studyRoom.mirror">
+            共学位置在「{{
+              studyRoom.mirror.name
+            }}」。在此设备接管后，原设备将停止同步共学状态，个人计时不受影响。
+          </p>
           <p v-else>进入共学后在本房间同步状态。隐私模式下，研友只会看到“隐私中”。</p>
           <button
             type="button"
@@ -853,7 +863,17 @@ function retryLoad() {
                 {{ subject.name }}
               </option></select
             ><button class="btn btn-primary" :disabled="focusStarting" @click="startRoomFocus">
-              {{ focusStarting ? '正在开始…' : timer.rest ? '休息中' : visiting ? '开始一次专注' : studyRoom.mirror ? '接管并开始专注' : '进入并开始专注' }}
+              {{
+                focusStarting
+                  ? '正在开始…'
+                  : timer.rest
+                    ? '休息中'
+                    : visiting
+                      ? '开始一次专注'
+                      : studyRoom.mirror
+                        ? '接管并开始专注'
+                        : '进入并开始专注'
+              }}
             </button>
           </div>
           <div v-else class="room-focus-start">
@@ -1006,13 +1026,19 @@ function retryLoad() {
                 <div class="seat-state">
                   <span
                     class="state-dot"
-                    :class="{ live: !loadError && seat.online && seat.presence?.status === 'focusing' }"
+                    :class="{
+                      live: !loadError && seat.online && seat.presence?.status === 'focusing',
+                    }"
                     :style="{ background: presenceText(seat).color }"
                   ></span>
                   {{ presenceText(seat).label }}
                 </div>
-                <div v-if="seat.presence?.task_title" class="seat-school">{{ seat.presence.task_title }}</div>
-                <div v-if="seat.week_sec != null" class="seat-school">本周 {{ fmtSec(seat.week_sec) }}</div>
+                <div v-if="seat.presence?.task_title" class="seat-school">
+                  {{ seat.presence.task_title }}
+                </div>
+                <div v-if="seat.week_sec != null" class="seat-school">
+                  本周 {{ fmtSec(seat.week_sec) }}
+                </div>
                 <div v-if="seat.history" class="seat-school">
                   {{ seat.history.from }} 至 {{ seat.history.to }} · {{ fmtSec(seat.history.sec) }}
                 </div>
@@ -2580,6 +2606,90 @@ function retryLoad() {
 
 <style scoped>
 /* R2: preserve existing business events, permissions and data. */
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}.ub-r2 :is(.btn,.primary,.ghost):active:not(:disabled){transform:scale(.98);}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .room-head{border:1px solid var(--line);border-radius:18px;}.ub-r2 .room-stat{font-variant-numeric:tabular-nums;}.ub-r2 .rs-num{font-weight:650;letter-spacing:-.04em;}.ub-r2 .seat-card{min-width:0;border-radius:14px;transition:background .25s,border-color .25s;}.ub-r2 .seat-card.me{border-color:var(--primary);}.ub-r2 .seat-name{overflow-wrap:anywhere;}.ub-r2 .state-dot{flex-shrink:0;}.ub-r2 .state-dot.live{animation:ub-presence 2.4s ease-out infinite;}@keyframes ub-presence{0%,100%{box-shadow:0 0 0 0 #269b8200}45%{box-shadow:0 0 0 5px #269b8220}}.ub-r2 .sharing-consent{border:1px solid var(--line);border-radius:13px;}.ub-r2 .room-focus-start{min-height:44px;}@media(max-width:520px){.ub-r2 .seat-grid{gap:7px;}.ub-r2 .seat-identity{min-width:0;}.ub-r2 .seat-card{padding-inline:8px;}}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 :is(.btn, .primary, .ghost):active:not(:disabled) {
+  transform: scale(0.98);
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .room-head {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.ub-r2 .room-stat {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 .rs-num {
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.ub-r2 .seat-card {
+  min-width: 0;
+  border-radius: 14px;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+.ub-r2 .seat-card.me {
+  border-color: var(--primary);
+}
+.ub-r2 .seat-name {
+  overflow-wrap: anywhere;
+}
+.ub-r2 .state-dot {
+  flex-shrink: 0;
+}
+.ub-r2 .state-dot.live {
+  animation: ub-presence 2.4s ease-out infinite;
+}
+@keyframes ub-presence {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 #269b8200;
+  }
+  45% {
+    box-shadow: 0 0 0 5px #269b8220;
+  }
+}
+.ub-r2 .sharing-consent {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.ub-r2 .room-focus-start {
+  min-height: 44px;
+}
+@media (max-width: 520px) {
+  .ub-r2 .seat-grid {
+    gap: 7px;
+  }
+  .ub-r2 .seat-identity {
+    min-width: 0;
+  }
+  .ub-r2 .seat-card {
+    padding-inline: 8px;
+  }
+}
 </style>

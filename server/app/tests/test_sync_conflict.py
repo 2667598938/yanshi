@@ -86,7 +86,9 @@ def test_task_scheduling_keeps_deadline_original_day_and_revision(client):
 
     def save(record, revision):
         return send(
-            client, h, op_id(),
+            client,
+            h,
+            op_id(),
             [{"id": legacy["id"], "expectedRevision": revision, "record": record}],
         )
 
@@ -101,7 +103,12 @@ def test_task_scheduling_keeps_deadline_original_day_and_revision(client):
     assert save({**legacy, "title": "旧客户端改标题"}, 2).status_code == 200
     assert save({**legacy, "scheduledDay": "2026-02-30"}, 3).status_code == 400
     saved = pull(client, h)[0]["record"]
-    assert (saved["scheduledDay"], saved["originalScheduledDay"], saved["dueDate"], saved["title"]) == (
+    assert (
+        saved["scheduledDay"],
+        saved["originalScheduledDay"],
+        saved["dueDate"],
+        saved["title"],
+    ) == (
         "2026-12-11",
         "2026-12-09",
         "2026-12-12",

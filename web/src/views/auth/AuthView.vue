@@ -8,14 +8,7 @@ import { authApi, publicApi } from '../../api'
 import { initSyncForUser } from '../../sync/engine'
 import MoreLoginDialog from '../../components/MoreLoginDialog.vue'
 import LoginBrandScene from '../../components/LoginBrandScene.vue'
-import {
-  Github,
-  Smartphone,
-  ArrowLeft,
-  ArrowUpRight,
-  Eye,
-  EyeOff,
-} from 'lucide-vue-next'
+import { Github, Smartphone, ArrowLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-vue-next'
 
 const WECHAT_PATH =
   'M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 0 1 .213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 0 0 .167-.054l1.903-1.114a.864.864 0 0 1 .717-.098 10.16 10.16 0 0 0 2.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178A1.17 1.17 0 0 1 4.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178 1.17 1.17 0 0 1-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 0 1 .598.082l1.584.926a.272.272 0 0 0 .14.047c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 0 1-.023-.156.49.49 0 0 1 .201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.03zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.969-.982z'
@@ -97,7 +90,7 @@ function chooseLoginMethod(label) {
   if (label === '邮箱密码') return usePasswordLogin()
   if (label === '邮箱验证码' && emailCodeAvailable.value) return useCodeLogin()
   const provider = availableProviders.value.find(
-    item => (item.id === 'phone' ? '手机号验证码' : item.label) === label,
+    (item) => (item.id === 'phone' ? '手机号验证码' : item.label) === label,
   )
   if (provider) return thirdParty(provider.id)
 }
@@ -426,11 +419,13 @@ async function loadPublicConfig() {
   }
 }
 onMounted(async () => {
-  const callback = /^#(oauth_ticket|oauth_link|oauth_error)=([a-zA-Z0-9_-]+)$/.exec(route.hash || '')
+  const callback = /^#(oauth_ticket|oauth_link|oauth_error)=([a-zA-Z0-9_-]+)$/.exec(
+    route.hash || '',
+  )
   if (callback || route.query.oauth_ticket) {
     const query = { ...route.query }
     delete query.oauth_ticket
-    await router.replace({path:'/login', query, hash:''})
+    await router.replace({ path: '/login', query, hash: '' })
   }
   await loadPublicConfig()
   if (!alive || passwordOnly.value || !callback) return
@@ -468,302 +463,328 @@ function usePasswordLogin() {
               <p>{{ description }}</p>
             </header>
             <p v-if="configLoading" class="admission-note" role="status">正在确认登录方式…</p>
-            <form v-if="linkTicket" class="form" @submit.prevent="finishOAuth(linkTicket,linkPassword)">
-              <p role="status">GitHub 验证邮箱与已有研时账号一致。请在两分钟内输入该研时账号的密码，确认后才能用此 GitHub 账号登录。</p>
-              <label for="link-password" class="field"><span>研时账号密码</span>
-                <input id="link-password" v-model="linkPassword" type="password" autocomplete="current-password" maxlength="72" required :disabled="loading" />
+            <form
+              v-if="linkTicket"
+              class="form"
+              @submit.prevent="finishOAuth(linkTicket, linkPassword)"
+            >
+              <p role="status">
+                GitHub 验证邮箱与已有研时账号一致。请在两分钟内输入该研时账号的密码，确认后才能用此
+                GitHub 账号登录。
+              </p>
+              <label for="link-password" class="field"
+                ><span>研时账号密码</span>
+                <input
+                  id="link-password"
+                  v-model="linkPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  maxlength="72"
+                  required
+                  :disabled="loading"
+                />
               </label>
-              <button type="submit" class="primary-btn" :disabled="loading || !linkPassword">确认绑定 GitHub 并登录</button>
-              <button type="button" class="text-button" :disabled="loading" @click="cancelLink">取消绑定，返回登录</button>
+              <button type="submit" class="primary-btn" :disabled="loading || !linkPassword">
+                确认绑定 GitHub 并登录
+              </button>
+              <button type="button" class="text-button" :disabled="loading" @click="cancelLink">
+                取消绑定，返回登录
+              </button>
             </form>
             <template v-else>
-            <div v-if="registrationOpen === true" class="tabs" aria-label="账号入口">
-              <button
-                type="button"
-                :disabled="loading"
-                :aria-pressed="mode === 'login' || mode === 'forgot' || mode === 'phone'"
-                :class="{ active: mode !== 'register' }"
-                @click="switchMode('login')"
-              >
-                登录
-              </button>
-              <button
-                type="button"
-                :disabled="loading"
-                :aria-pressed="mode === 'register'"
-                :class="{ active: mode === 'register' }"
-                @click="switchMode('register')"
-              >
-                注册
-              </button>
-            </div>
-
-            <div
-              v-if="mode === 'login' && emailCodeAvailable"
-              class="mode-switch"
-              aria-label="登录方式"
-            >
-              <button
-                type="button"
-                :disabled="loading"
-                :aria-pressed="loginMode === 'code'"
-                :class="{ on: loginMode === 'code' }"
-                @click="useCodeLogin"
-              >
-                邮箱验证码
-              </button>
-              <button
-                type="button"
-                :disabled="loading"
-                :aria-pressed="loginMode === 'password'"
-                :class="{ on: loginMode === 'password' }"
-                @click="usePasswordLogin"
-              >
-                账号密码
-              </button>
-            </div>
-
-            <div v-if="mode === 'forgot' && !passwordResetAvailable" class="recovery-unavailable">
-              <p class="info" role="status">邮箱找回服务暂不可用，请联系管理员。</p>
-              <button type="button" class="forgot-btn" @click="switchMode('login')">
-                <ArrowLeft :size="14" />返回邮箱登录
-              </button>
-            </div>
-            <form v-else class="form" :aria-busy="loading" @submit.prevent="submit">
-              <template v-if="mode !== 'phone'">
-                <label class="field" for="auth-email"
-                  ><span>邮箱</span
-                  ><input
-                    id="auth-email"
-                    v-model="form.email"
-                    name="email"
-                    type="email"
-                    autocomplete="username"
-                    autocapitalize="none"
-                    spellcheck="false"
-                    required
-                    :disabled="loading"
-                    placeholder="请输入账号邮箱"
-                /></label>
-                <template v-if="mode === 'register'">
-                  <label class="field" for="auth-nickname"
-                    ><span>昵称</span
-                    ><input
-                      id="auth-nickname"
-                      v-model="form.nickname"
-                      name="nickname"
-                      autocomplete="nickname"
-                      maxlength="40"
-                      required
-                      :disabled="loading"
-                      placeholder="希望研友怎么称呼你"
-                  /></label>
-                  <label class="field" for="auth-invite"
-                    ><span>注册 / VIP 邀请码 <small>如有请填写</small></span
-                    ><input
-                      id="auth-invite"
-                      v-model="form.invite_code"
-                      name="invite_code"
-                      maxlength="16"
-                      :disabled="loading"
-                      placeholder="没有可留空"
-                    /><small class="field-hint">小组邀请需要在登录后单独申请。</small></label
-                  >
-                </template>
-                <div
-                  v-if="isCodeLogin || mode === 'register' || mode === 'forgot'"
-                  class="field code-field"
-                >
-                  <label for="auth-email-code">邮箱验证码</label>
-                  <div class="code-row">
-                    <input
-                      id="auth-email-code"
-                      v-model="form.code"
-                      name="email_code"
-                      inputmode="numeric"
-                      autocomplete="one-time-code"
-                      pattern="[0-9]{6}"
-                      maxlength="6"
-                      required
-                      :disabled="loading"
-                      placeholder="输入 6 位验证码"
-                    />
-                    <button
-                      type="button"
-                      class="ghost-btn"
-                      :disabled="codeSending || countdown > 0 || loading"
-                      @click="
-                        sendCode(
-                          mode === 'register' ? 'register' : mode === 'forgot' ? 'reset' : 'login',
-                        )
-                      "
-                    >
-                      {{
-                        codeSending
-                          ? '发送中…'
-                          : countdown > 0
-                            ? `${countdown} 秒后重发`
-                            : '获取验证码'
-                      }}
-                    </button>
-                  </div>
-                </div>
-                <div v-if="isPasswordField" class="field">
-                  <div class="field-top">
-                    <label for="auth-password">{{ mode === 'forgot' ? '新密码' : '密码' }}</label>
-                  </div>
-                  <div class="password-row">
-                    <input
-                      id="auth-password"
-                      v-model="form.password"
-                      name="password"
-                      :type="passwordVisible ? 'text' : 'password'"
-                      :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
-                      maxlength="64"
-                      required
-                      :disabled="loading"
-                      :placeholder="mode === 'login' ? '请输入密码' : '8–64 位，包含字母和数字'"
-                    /><button
-                      type="button"
-                      class="password-visibility"
-                      :disabled="loading"
-                      :aria-label="passwordVisible ? '隐藏密码' : '显示密码'"
-                      :aria-pressed="passwordVisible"
-                      @click="passwordVisible = !passwordVisible"
-                    >
-                      <component :is="passwordVisible ? EyeOff : Eye" :size="18" />
-                    </button>
-                  </div>
-                </div>
-                <label
-                  v-if="mode === 'register' || mode === 'forgot'"
-                  class="field"
-                  for="auth-confirm"
-                  ><span>确认密码</span
-                  ><input
-                    id="auth-confirm"
-                    v-model="form.confirm"
-                    name="confirm_password"
-                    type="password"
-                    autocomplete="new-password"
-                    maxlength="64"
-                    required
-                    :disabled="loading"
-                    placeholder="再输入一次密码"
-                /></label>
-              </template>
-              <template v-else>
-                <label class="field" for="auth-phone"
-                  ><span>手机号</span
-                  ><input
-                    id="auth-phone"
-                    v-model="form.phone"
-                    name="phone"
-                    type="tel"
-                    autocomplete="tel-national"
-                    inputmode="numeric"
-                    pattern="1[3-9][0-9]{9}"
-                    maxlength="11"
-                    required
-                    :disabled="loading"
-                    placeholder="请输入 11 位手机号"
-                /></label>
-                <div class="field code-field">
-                  <label for="auth-phone-code">短信验证码</label>
-                  <div class="code-row">
-                    <input
-                      id="auth-phone-code"
-                      v-model="form.code"
-                      name="phone_code"
-                      inputmode="numeric"
-                      autocomplete="one-time-code"
-                      pattern="[0-9]{6}"
-                      maxlength="6"
-                      required
-                      :disabled="loading"
-                      placeholder="输入 6 位验证码"
-                    /><button
-                      type="button"
-                      class="ghost-btn"
-                      :disabled="codeSending || countdown > 0 || loading"
-                      @click="sendPhoneCode"
-                    >
-                      {{
-                        codeSending
-                          ? '发送中…'
-                          : countdown > 0
-                            ? `${countdown} 秒后重发`
-                            : '获取验证码'
-                      }}
-                    </button>
-                  </div>
-                </div>
-              </template>
-
-              <div v-if="showAgree" class="agree">
-                <input
-                  id="auth-agree"
-                  v-model="form.accepted"
-                  type="checkbox"
-                  :disabled="loading"
-                />
-                <div>
-                  <label for="auth-agree">{{
-                    mode === 'login' && !isCodeLogin
-                      ? '使用第三方登录前请阅读并同意'
-                      : '我已阅读并同意'
-                  }}</label><button type="button" class="legal-link" @click="openLegal('terms')">
-                    用户协议</button
-                  >、<button type="button" class="legal-link" @click="openLegal('privacy')">
-                    隐私政策</button
-                  >及<button type="button" class="legal-link" @click="openLegal('disclaimer')">
-                    免责声明
-                  </button>
-                </div>
-              </div>
-              <label v-if="mode === 'login'" class="remember-row">
-                <input
-                  id="auth-remember"
-                  v-model="form.remember"
-                  type="checkbox"
-                  :disabled="loading"
-                />
-                <span>在此设备保持登录<small>30 天内免登录</small></span>
-              </label>
-              <p v-if="error" class="error" role="alert">{{ error }}</p>
-              <p v-if="info" class="info" role="status">{{ info }}</p>
-              <button class="primary-btn" type="submit" :disabled="loading">
-                {{ loading ? '请稍候…' : submitLabel }}<ArrowUpRight v-if="!loading" :size="18" />
-              </button>
-              <button
-                v-if="mode === 'login' && passwordResetAvailable"
-                type="button"
-                class="forgot-btn"
-                :disabled="loading"
-                @click="switchMode('forgot')"
-              >
-                忘记密码？用邮箱验证码找回
-              </button>
-              <p v-else-if="mode === 'login'" class="login-hint">
-                邮箱找回服务暂不可用，请联系管理员。
-              </p>
-              <p v-if="isCodeLogin && registrationOpen !== false" class="login-hint">
-                {{ codeLoginHint }}
-              </p>
-              <div v-if="mode === 'forgot' || mode === 'phone'" class="bottom-links">
+              <div v-if="registrationOpen === true" class="tabs" aria-label="账号入口">
                 <button
                   type="button"
-                  class="text-button"
                   :disabled="loading"
+                  :aria-pressed="mode === 'login' || mode === 'forgot' || mode === 'phone'"
+                  :class="{ active: mode !== 'register' }"
                   @click="switchMode('login')"
                 >
+                  登录
+                </button>
+                <button
+                  type="button"
+                  :disabled="loading"
+                  :aria-pressed="mode === 'register'"
+                  :class="{ active: mode === 'register' }"
+                  @click="switchMode('register')"
+                >
+                  注册
+                </button>
+              </div>
+
+              <div
+                v-if="mode === 'login' && emailCodeAvailable"
+                class="mode-switch"
+                aria-label="登录方式"
+              >
+                <button
+                  type="button"
+                  :disabled="loading"
+                  :aria-pressed="loginMode === 'code'"
+                  :class="{ on: loginMode === 'code' }"
+                  @click="useCodeLogin"
+                >
+                  邮箱验证码
+                </button>
+                <button
+                  type="button"
+                  :disabled="loading"
+                  :aria-pressed="loginMode === 'password'"
+                  :class="{ on: loginMode === 'password' }"
+                  @click="usePasswordLogin"
+                >
+                  账号密码
+                </button>
+              </div>
+
+              <div v-if="mode === 'forgot' && !passwordResetAvailable" class="recovery-unavailable">
+                <p class="info" role="status">邮箱找回服务暂不可用，请联系管理员。</p>
+                <button type="button" class="forgot-btn" @click="switchMode('login')">
                   <ArrowLeft :size="14" />返回邮箱登录
                 </button>
               </div>
-            </form>
+              <form v-else class="form" :aria-busy="loading" @submit.prevent="submit">
+                <template v-if="mode !== 'phone'">
+                  <label class="field" for="auth-email"
+                    ><span>邮箱</span
+                    ><input
+                      id="auth-email"
+                      v-model="form.email"
+                      name="email"
+                      type="email"
+                      autocomplete="username"
+                      autocapitalize="none"
+                      spellcheck="false"
+                      required
+                      :disabled="loading"
+                      placeholder="请输入账号邮箱"
+                  /></label>
+                  <template v-if="mode === 'register'">
+                    <label class="field" for="auth-nickname"
+                      ><span>昵称</span
+                      ><input
+                        id="auth-nickname"
+                        v-model="form.nickname"
+                        name="nickname"
+                        autocomplete="nickname"
+                        maxlength="40"
+                        required
+                        :disabled="loading"
+                        placeholder="希望研友怎么称呼你"
+                    /></label>
+                    <label class="field" for="auth-invite"
+                      ><span>注册 / VIP 邀请码 <small>如有请填写</small></span
+                      ><input
+                        id="auth-invite"
+                        v-model="form.invite_code"
+                        name="invite_code"
+                        maxlength="16"
+                        :disabled="loading"
+                        placeholder="没有可留空"
+                      /><small class="field-hint">小组邀请需要在登录后单独申请。</small></label
+                    >
+                  </template>
+                  <div
+                    v-if="isCodeLogin || mode === 'register' || mode === 'forgot'"
+                    class="field code-field"
+                  >
+                    <label for="auth-email-code">邮箱验证码</label>
+                    <div class="code-row">
+                      <input
+                        id="auth-email-code"
+                        v-model="form.code"
+                        name="email_code"
+                        inputmode="numeric"
+                        autocomplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        maxlength="6"
+                        required
+                        :disabled="loading"
+                        placeholder="输入 6 位验证码"
+                      />
+                      <button
+                        type="button"
+                        class="ghost-btn"
+                        :disabled="codeSending || countdown > 0 || loading"
+                        @click="
+                          sendCode(
+                            mode === 'register'
+                              ? 'register'
+                              : mode === 'forgot'
+                                ? 'reset'
+                                : 'login',
+                          )
+                        "
+                      >
+                        {{
+                          codeSending
+                            ? '发送中…'
+                            : countdown > 0
+                              ? `${countdown} 秒后重发`
+                              : '获取验证码'
+                        }}
+                      </button>
+                    </div>
+                  </div>
+                  <div v-if="isPasswordField" class="field">
+                    <div class="field-top">
+                      <label for="auth-password">{{ mode === 'forgot' ? '新密码' : '密码' }}</label>
+                    </div>
+                    <div class="password-row">
+                      <input
+                        id="auth-password"
+                        v-model="form.password"
+                        name="password"
+                        :type="passwordVisible ? 'text' : 'password'"
+                        :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+                        maxlength="64"
+                        required
+                        :disabled="loading"
+                        :placeholder="mode === 'login' ? '请输入密码' : '8–64 位，包含字母和数字'"
+                      /><button
+                        type="button"
+                        class="password-visibility"
+                        :disabled="loading"
+                        :aria-label="passwordVisible ? '隐藏密码' : '显示密码'"
+                        :aria-pressed="passwordVisible"
+                        @click="passwordVisible = !passwordVisible"
+                      >
+                        <component :is="passwordVisible ? EyeOff : Eye" :size="18" />
+                      </button>
+                    </div>
+                  </div>
+                  <label
+                    v-if="mode === 'register' || mode === 'forgot'"
+                    class="field"
+                    for="auth-confirm"
+                    ><span>确认密码</span
+                    ><input
+                      id="auth-confirm"
+                      v-model="form.confirm"
+                      name="confirm_password"
+                      type="password"
+                      autocomplete="new-password"
+                      maxlength="64"
+                      required
+                      :disabled="loading"
+                      placeholder="再输入一次密码"
+                  /></label>
+                </template>
+                <template v-else>
+                  <label class="field" for="auth-phone"
+                    ><span>手机号</span
+                    ><input
+                      id="auth-phone"
+                      v-model="form.phone"
+                      name="phone"
+                      type="tel"
+                      autocomplete="tel-national"
+                      inputmode="numeric"
+                      pattern="1[3-9][0-9]{9}"
+                      maxlength="11"
+                      required
+                      :disabled="loading"
+                      placeholder="请输入 11 位手机号"
+                  /></label>
+                  <div class="field code-field">
+                    <label for="auth-phone-code">短信验证码</label>
+                    <div class="code-row">
+                      <input
+                        id="auth-phone-code"
+                        v-model="form.code"
+                        name="phone_code"
+                        inputmode="numeric"
+                        autocomplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        maxlength="6"
+                        required
+                        :disabled="loading"
+                        placeholder="输入 6 位验证码"
+                      /><button
+                        type="button"
+                        class="ghost-btn"
+                        :disabled="codeSending || countdown > 0 || loading"
+                        @click="sendPhoneCode"
+                      >
+                        {{
+                          codeSending
+                            ? '发送中…'
+                            : countdown > 0
+                              ? `${countdown} 秒后重发`
+                              : '获取验证码'
+                        }}
+                      </button>
+                    </div>
+                  </div>
+                </template>
 
+                <div v-if="showAgree" class="agree">
+                  <input
+                    id="auth-agree"
+                    v-model="form.accepted"
+                    type="checkbox"
+                    :disabled="loading"
+                  />
+                  <div>
+                    <label for="auth-agree">{{
+                      mode === 'login' && !isCodeLogin
+                        ? '使用第三方登录前请阅读并同意'
+                        : '我已阅读并同意'
+                    }}</label><button type="button" class="legal-link" @click="openLegal('terms')">
+                      用户协议</button
+                    >、<button type="button" class="legal-link" @click="openLegal('privacy')">
+                      隐私政策</button
+                    >及<button type="button" class="legal-link" @click="openLegal('disclaimer')">
+                      免责声明
+                    </button>
+                  </div>
+                </div>
+                <label v-if="mode === 'login'" class="remember-row">
+                  <input
+                    id="auth-remember"
+                    v-model="form.remember"
+                    type="checkbox"
+                    :disabled="loading"
+                  />
+                  <span>在此设备保持登录<small>30 天内免登录</small></span>
+                </label>
+                <p v-if="error" class="error" role="alert">{{ error }}</p>
+                <p v-if="info" class="info" role="status">{{ info }}</p>
+                <button class="primary-btn" type="submit" :disabled="loading">
+                  {{ loading ? '请稍候…' : submitLabel }}<ArrowUpRight v-if="!loading" :size="18" />
+                </button>
+                <button
+                  v-if="mode === 'login' && passwordResetAvailable"
+                  type="button"
+                  class="forgot-btn"
+                  :disabled="loading"
+                  @click="switchMode('forgot')"
+                >
+                  忘记密码？用邮箱验证码找回
+                </button>
+                <p v-else-if="mode === 'login'" class="login-hint">
+                  邮箱找回服务暂不可用，请联系管理员。
+                </p>
+                <p v-if="isCodeLogin && registrationOpen !== false" class="login-hint">
+                  {{ codeLoginHint }}
+                </p>
+                <div v-if="mode === 'forgot' || mode === 'phone'" class="bottom-links">
+                  <button
+                    type="button"
+                    class="text-button"
+                    :disabled="loading"
+                    @click="switchMode('login')"
+                  >
+                    <ArrowLeft :size="14" />返回邮箱登录
+                  </button>
+                </div>
+              </form>
             </template>
-            <router-link v-if="!linkTicket" :to="GUEST_TASK_PATH" class="btn btn-outline btn-block mt12"
+            <router-link
+              v-if="!linkTicket"
+              :to="GUEST_TASK_PATH"
+              class="btn btn-outline btn-block mt12"
               >体验本机任务</router-link
             >
 
@@ -789,7 +810,10 @@ function usePasswordLogin() {
               </button>
             </div>
 
-            <div v-if="!linkTicket && availableProviders.length && mode !== 'forgot'" class="third-party">
+            <div
+              v-if="!linkTicket && availableProviders.length && mode !== 'forgot'"
+              class="third-party"
+            >
               <div class="tp-divider"><span>快捷登录通道</span></div>
               <div class="tp-buttons">
                 <button

@@ -152,7 +152,7 @@ onMounted(() => timer.load?.().catch(() => {}))
         </button>
       </div>
     </header>
-    <CampaignStrip placement="me"/>
+    <CampaignStrip placement="me" />
 
     <div class="me-grid">
       <aside class="me-aside">

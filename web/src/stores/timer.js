@@ -447,7 +447,8 @@ export const useTimerStore = defineStore('timer', {
             !scope.isCurrent() ||
             claim !== this.claimGeneration ||
             owner !== useAuthStore().user?.id
-          ) return false
+          )
+            return false
           // Creating a new session is the only path allowed to replace an empty snapshot.
           writeCurrentRaw(key, JSON.stringify(candidate))
           this.current = candidate

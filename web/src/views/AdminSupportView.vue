@@ -238,7 +238,9 @@ onMounted(async () => {
             <span :class="['sla-badge', { bad: ticket.sla.resolution_breached }]">
               解决 {{ ticket.sla.resolution_breached ? '已超时' : '正常' }}
             </span>
-            <span class="sla-due">首次回复截止 {{ fmtDate(ticket.sla.first_response_due_at) }}</span>
+            <span class="sla-due"
+              >首次回复截止 {{ fmtDate(ticket.sla.first_response_due_at) }}</span
+            >
           </div>
           <div class="head">
             <div>
@@ -780,6 +782,79 @@ button:disabled {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .report-table{overflow-x:auto;}.ub-studio .sla-summary{font-variant-numeric:tabular-nums;}.ub-studio .message{border:1px solid var(--line);border-radius:12px;padding:12px;}.ub-studio .message-body,.ub-studio .desc{line-height:1.75;overflow-wrap:anywhere;}.ub-studio .message-head,.ub-studio .controls,.ub-studio .filter{gap:8px;flex-wrap:wrap;}.ub-studio .ticket-row{padding-block:12px;}.ub-studio .reply{border-radius:12px;}.ub-studio .report-note{line-height:1.65;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .report-table {
+  overflow-x: auto;
+}
+.ub-studio .sla-summary {
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio .message {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.ub-studio .message-body,
+.ub-studio .desc {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.ub-studio .message-head,
+.ub-studio .controls,
+.ub-studio .filter {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .ticket-row {
+  padding-block: 12px;
+}
+.ub-studio .reply {
+  border-radius: 12px;
+}
+.ub-studio .report-note {
+  line-height: 1.65;
+}
 </style>

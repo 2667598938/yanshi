@@ -347,7 +347,14 @@ async function selectDreamSchool(key) {
               >
                 <ChevronLeft :size="14" />
               </button>
-              <button type="button" class="album-nav" :aria-pressed="albumManualPaused" @click.stop="albumManualPaused = !albumManualPaused">{{ albumManualPaused ? '播放' : '暂停' }}</button>
+              <button
+                type="button"
+                class="album-nav"
+                :aria-pressed="albumManualPaused"
+                @click.stop="albumManualPaused = !albumManualPaused"
+              >
+                {{ albumManualPaused ? '播放' : '暂停' }}
+              </button>
               <span class="album-count"
                 >校园图 {{ albumIndex + 1 }} / {{ albumImages.length }}</span
               >

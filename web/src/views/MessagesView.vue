@@ -149,7 +149,18 @@ watch(detail, refreshWhenIdle)
       <div v-if="loading" class="empty">读取中…</div>
       <div v-else-if="!rows.length" class="empty">还没有消息</div>
       <div v-else class="card list">
-        <div v-for="m in rows" :key="m.id" class="msg-row" :class="{ 'ub-unread': !m.is_read }" role="button" tabindex="0" :aria-label="`${m.is_read ? '已读' : '未读'}：${m.title}`" @keydown.enter.self.prevent="open(m)" @keydown.space.self.prevent="open(m)" @click="open(m)">
+        <div
+          v-for="m in rows"
+          :key="m.id"
+          class="msg-row"
+          :class="{ 'ub-unread': !m.is_read }"
+          role="button"
+          tabindex="0"
+          :aria-label="`${m.is_read ? '已读' : '未读'}：${m.title}`"
+          @keydown.enter.self.prevent="open(m)"
+          @keydown.space.self.prevent="open(m)"
+          @click="open(m)"
+        >
           <span class="msg-ic" :class="KIND[m.kind]?.cls">
             <component :is="KIND[m.kind]?.icon || Bell" :size="17" />
           </span>
@@ -372,6 +383,64 @@ watch(detail, refreshWhenIdle)
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .msg-row{border-radius:11px;padding-block:14px;cursor:pointer;transition:background .2s;}.ub-r2 .msg-row.ub-unread{background:#3478eb09;}.ub-r2 .msg-row.ub-unread .msg-title{font-weight:650;}.ub-r2 .msg-main{min-width:0;}.ub-r2 :is(.msg-title,.msg-preview){overflow-wrap:anywhere;}.ub-r2 .unread-dot{flex-shrink:0;animation:ub-local-in .22s both;}.ub-r2 .detail-content{line-height:1.85;overflow-wrap:anywhere;}.ub-r2 :is(.load-earlier,.read-all){min-height:40px;}@media(hover:hover){.ub-r2 .msg-row:hover{background:#3478eb12;}}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .msg-row {
+  border-radius: 11px;
+  padding-block: 14px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.ub-r2 .msg-row.ub-unread {
+  background: #3478eb09;
+}
+.ub-r2 .msg-row.ub-unread .msg-title {
+  font-weight: 650;
+}
+.ub-r2 .msg-main {
+  min-width: 0;
+}
+.ub-r2 :is(.msg-title, .msg-preview) {
+  overflow-wrap: anywhere;
+}
+.ub-r2 .unread-dot {
+  flex-shrink: 0;
+  animation: ub-local-in 0.22s both;
+}
+.ub-r2 .detail-content {
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.ub-r2 :is(.load-earlier, .read-all) {
+  min-height: 40px;
+}
+@media (hover: hover) {
+  .ub-r2 .msg-row:hover {
+    background: #3478eb12;
+  }
+}
 </style>

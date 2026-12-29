@@ -59,7 +59,6 @@ it('超过单颗上限的遗留快照视为崩溃残留，不阻塞新计时', a
   }
 })
 
-
 it.each(['pause', 'resume', 'saveCurrent', 'finish'])(
   '过期游客标签执行 %s 不改变新会话，结束回执只保存一次',
   async (action) => {
