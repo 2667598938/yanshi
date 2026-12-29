@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-343-PROTECTION-COVERAGE",
-    "scope": "#343 按复核意见明确传统保护和生效规则不可完整读取时未核实的检查来源与审批条件",
-    "workspace": "/workspace/yanshi-retention",
-    "target_branch": "fix/partial-branch-protection-343",
+    "task_id": "GOV-343-MIGRATION-REFRESH",
+    "scope": "#343 迁移工作流最后结束时刷新协作状态，保留只读权限和自身事件排除",
+    "workspace": "/workspace/yanshi-revision",
+    "target_branch": "fix/coordination-migrations-343",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "e0ced775f03b894a8773ad2bba3907ac019af06c",
-    "current_action": "按 #343 复核意见补充分支保护信息不完整的回归。逐分支列出未核实的来源和审批条件，保留已证实的检查缺项，仅目标分支未核实项影响当前候选。80 项工具测试、Ruff、队列检查和 #352 快照回放通过。main 和 dev 三类实时接口再次均返回 HTTP 403，仍待可读会话复核。另回读 #319 的 ROOM-09 至 ROOM-12，任务、交接、4 个候选及证据摘要一致，原 PR 仍只有任务状态检查。等待同版 CI 和独审。",
-    "next_action": "跟进最新候选同版 CI、独立审查和实时保护规则复验。继续核对 #199 房主转让在多窗口换号、取消与迟到确认下的业务回归。"
+    "code_base_ref": "553709696de2b8d6295673bba4e39cda9de9dce6",
+    "current_action": "在 #397 上新增事件覆盖测试，82 项中 1 项失败，缺少 PostgreSQL migrations。补充只读状态工作流的监听列表后 82 项通过，含迁移最后完成、失败、重新运行与成功，以及排除自身事件。YAML 解析、Ruff 与队列通过。只有进入默认分支后才会生效，暂未实测线上触发。#397 主 CI 七项、迁移和身份专项通过，后端 1162 项通过、5 项跳过，前端 1448 项通过、1 项默认跳过，隔离管理员单跑通过。#382 至 #384 全量检查均通过。没有同版独审，未合并、未部署。",
+    "next_action": "核对同版远端检查和独审，随后接续 #199 的房主转让、多窗口换号及迟到确认复验。保留真实分支保护、设备和对象存储验收。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9082,7 +9082,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "tools/codex_merge_gate.py",
@@ -9092,7 +9092,34 @@
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
       "delivery_gate_note": "按 #343 复核意见补充分支保护信息不完整的回归。逐分支列出未核实的来源和审批条件，保留已证实的检查缺项，仅目标分支未核实项影响当前候选。80 项工具测试、Ruff、队列检查和 #352 快照回放通过。main 和 dev 三类实时接口再次均返回 HTTP 403，仍待可读会话复核。另回读 #319 的 ROOM-09 至 ROOM-12，任务、交接、4 个候选及证据摘要一致，原 PR 仍只有任务状态检查。等待同版 CI 和独审。",
-      "code_candidate_sha": "b271b22b6a636414beb5ece2f131ef3fe32ace62"
+      "code_candidate_sha": "553709696de2b8d6295673bba4e39cda9de9dce6",
+      "pr": 397
+    },
+    {
+      "scope": "#343 迁移工作流最后结束时刷新协作状态，保留只读权限和自身事件排除",
+      "workspace": "/workspace/yanshi-revision",
+      "target_branch": "fix/coordination-migrations-343",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "553709696de2b8d6295673bba4e39cda9de9dce6",
+      "next_action": "核对同版远端检查和独审，随后接续 #199 的房主转让、多窗口换号及迟到确认复验。保留真实分支保护、设备和对象存储验收。",
+      "id": "GOV-343-MIGRATION-REFRESH",
+      "issue": 343,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "write_paths": [
+        ".github/workflows/codex-coordination.yml",
+        "tools/test_codex_pr_status.py",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "在 #397 上新增事件覆盖测试，82 项中 1 项失败，缺少 PostgreSQL migrations。补充只读状态工作流的监听列表后 82 项通过，含迁移最后完成、失败、重新运行与成功，以及排除自身事件。YAML 解析、Ruff 与队列通过。只有进入默认分支后才会生效，暂未实测线上触发。#397 主 CI 七项、迁移和身份专项通过，后端 1162 项通过、5 项跳过，前端 1448 项通过、1 项默认跳过，隔离管理员单跑通过。#382 至 #384 全量检查均通过。没有同版独审，未合并、未部署。"
     }
   ],
   "required_workflows_by_pr": {

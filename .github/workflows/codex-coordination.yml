@@ -11,7 +11,7 @@ on:
   pull_request_review:
     types: [submitted, edited, dismissed]
   workflow_run:
-    workflows: [CI, R1 identity acceptance, Personal AI Independent Audit]
+    workflows: [CI, R1 identity acceptance, PostgreSQL migrations, Personal AI Independent Audit]
     types: [in_progress, completed]
 
 permissions:

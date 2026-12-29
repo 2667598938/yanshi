@@ -153,6 +153,37 @@ class WorkflowCoverageTests(unittest.TestCase):
         for path in (IDENTITY, MIGRATIONS):
             self.assertEqual(result['workflows'][path], {'state': 'missing'})
 
+    def test_status_refresh_tracks_required_workflows_without_observing_itself(self):
+        root = Path(__file__).resolve().parents[1]
+        status = root / '.github/workflows/codex-coordination.yml'
+        config = status.read_text(encoding='utf-8')
+        trigger = config.split('  workflow_run:\n', 1)[1].split('\n\n', 1)[0]
+        watched = re.search(r'^    workflows: \[([^\]]+)\]$', trigger, re.MULTILINE)[1].split(', ')
+        for path in (CI, *PATH_FILTERS):
+            name = (root / path).read_text(encoding='utf-8').splitlines()[0].removeprefix('name: ')
+            with self.subTest(workflow=path):
+                self.assertIn(name, watched)
+        self.assertNotIn(config.splitlines()[0].removeprefix('name: '), watched)
+        self.assertIn('types: [in_progress, completed]', trigger)
+        self.assertIn("github.event.workflow_run.event == 'pull_request'", config)
+        self.assertIn('ref: ${{ github.event.repository.default_branch }}', config)
+        self.assertIn('persist-credentials: false', config)
+        self.assertNotIn(': write', config)
+
+    def test_last_migration_run_changes_status_after_failure_and_retry(self):
+        self.runs.append(run(2, IDENTITY, pull_requests=[self.pr]))
+        migration = run(3, MIGRATIONS, pull_requests=[self.pr])
+        self.runs.append(dict(migration, status='in_progress', conclusion=None))
+        self.assertEqual(self.snapshot()['next_action'], 'wait_for_ci')
+        self.runs[-1] = dict(migration, conclusion='failure')
+        self.assertEqual(self.snapshot()['next_action'], 'return_to_owner')
+        self.runs.append(dict(migration, run_attempt=2, status='in_progress', conclusion=None))
+        self.assertEqual(self.snapshot()['ci_state'], 'pending')
+        self.runs[-1] = dict(migration, run_attempt=2)
+        result = self.snapshot()
+        self.assertEqual(result['ci_state'], 'success')
+        self.assertEqual(result['workflows'][MIGRATIONS]['attempt'], 2)
+
     def test_changed_paths_match_checked_in_pull_request_filters(self):
         root = Path(__file__).resolve().parents[1]
         for workflow in (IDENTITY, MIGRATIONS):
