@@ -1,5 +1,5 @@
 import { localAccountScope, activeAccountId } from '../db'
-import { writeRecord } from '../sync/engine'
+import { assertRestoreTargets, writeRecord } from '../sync/engine'
 import { restorePreferences } from '../stores/learningSettings'
 import { useAuthStore } from '../stores/auth'
 import { validateTimedRecord } from './learningRecordValidation'
@@ -64,6 +64,25 @@ export function inspectBackup(backup) {
   return counts
 }
 
+function restoreTargets(backup) {
+  const targets = new Map()
+  for (const table of TABLES) for (const row of backup[table] ?? []) targets.set(row.id, table)
+  if (backup.profile != null) targets.set('profile', 'kv')
+  if (backup.learningSettings != null) targets.set('learning-settings', 'kv')
+  return targets
+}
+
+export async function previewBackup(backup, scope) {
+  scope.assertCurrent()
+  const counts = inspectBackup(backup)
+  const { db } = scope
+  await db.transaction('r', [...TABLES, 'outbox', 'syncMeta'], () =>
+    assertRestoreTargets(db, restoreTargets(backup)),
+  )
+  scope.assertCurrent()
+  return counts
+}
+
 function restoreImage(value) {
   if (typeof value !== 'string' || value.length > 8 * 1024 * 1024)
     throw new Error('备份图片无效或过大')
@@ -114,6 +133,9 @@ export async function restoreBackup(
     db.outbox,
     db.syncMeta,
     async () => {
+      scope.assertCurrent()
+      // 预览后其他窗口仍可能写入。与实际导入共用同一事务重新核对。
+      await assertRestoreTargets(db, restoreTargets(backup))
       scope.assertCurrent()
       for (const table of TABLES) {
         for (const row of prepared[table]) {

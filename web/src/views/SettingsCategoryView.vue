@@ -59,7 +59,7 @@ import {
   resumeSyncAfterAccountSwitch,
 } from '../sync/engine'
 import { buildBackup } from '../utils/backup'
-import { inspectBackup, restoreBackup } from '../utils/restore'
+import { previewBackup, restoreBackup } from '../utils/restore'
 import { fmtMinutes, todayKey } from '../utils/date'
 import { authApi, publicApi, attachmentApi, messageApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
@@ -187,7 +187,8 @@ async function readBackup(event) {
     const contents = await file.text()
     if (selection !== fileSelection || !scope.isCurrent()) return
     const backup = JSON.parse(contents)
-    const counts = inspectBackup(backup)
+    const counts = await previewBackup(backup, scope)
+    if (selection !== fileSelection || !scope.isCurrent()) return
     previewScope = scope
     restorePreview.value = { backup, counts }
     overwriteBackup.value = false

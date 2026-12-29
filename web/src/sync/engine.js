@@ -42,6 +42,39 @@ const SETTING_KEYS = new Map([
   ['profile', 'profile'],
 ])
 
+// 服务端按账号和 ID 定位记录，不允许同一 ID 改变类型。删除后的待发、
+// 在途和冲突记录也占用 ID，不能只检查当前仍有内容的分表。
+export async function assertRestoreTargets(db, targets) {
+  if (!targets.size) return
+  const mismatch = (id, table) => targets.has(id) && targets.get(id) !== table
+  const wrongType = ({ recordId, type }) => mismatch(recordId, TABLE_BY_TYPE[type])
+  const error = '备份中的记录标识与本机其他类型的记录冲突，请核对备份后重试'
+  for (const table of RECORD_TABLES) {
+    const ids = await db[table].toCollection().primaryKeys()
+    if (ids.some((id) => mismatch(id, table))) throw new Error(error)
+  }
+  const pending = (await db.syncMeta.get(pendingKey))?.value
+  if (pending?.items?.some(wrongType)) throw new Error(error)
+  const queued = await db.outbox
+    .where('recordId')
+    .anyOf([...targets.keys()])
+    .filter(wrongType)
+    .first()
+  if (queued) throw new Error(error)
+  const held = await db.syncMeta
+    .where('key')
+    .startsWith('conflict:')
+    .filter(({ key, value }) => {
+      const id = key.slice('conflict:'.length)
+      return (
+        mismatch(id, TABLE_BY_TYPE[value?.type]) ||
+        (value?.serverRecord && mismatch(id, TABLE_BY_TYPE[value.serverRecord.type]))
+      )
+    })
+    .first()
+  if (held) throw new Error(error)
+}
+
 // kv 还包含未发送的草稿和本机缓存。学习记录的 ID 可能恰好与这些键相同。
 function deletionTargets(id) {
   return id === SETTING_KEYS.get('preferences') || id === SETTING_KEYS.get('profile')

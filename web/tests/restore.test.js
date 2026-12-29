@@ -55,6 +55,84 @@ it('默认跳过同ID，覆盖时使用本机当前revision，不信备份中的
   })
 })
 
+it.each([false, true])('合并和覆盖都不允许任务占用本机错题的标识（覆盖 %s）', async (overwrite) => {
+  const mistake = { id: 'occupied', content: '保留错题', _rev: 2 }
+  await db.mistakes.add(mistake)
+  const source = {
+    ...backup(),
+    subjects: [{ id: 'ok', name: '数学' }],
+    tasks: [{ id: mistake.id, title: '新任务' }],
+  }
+  await expect(restoreBackup(source, { overwrite })).rejects.toThrow('标识')
+  expect(await db.mistakes.toArray()).toEqual([mistake])
+  expect(await db.subjects.count()).toBe(0)
+  expect(await db.tasks.count()).toBe(0)
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it.each(['outbox', 'pending', 'conflict'])(
+  '本机行已删除时仍保护 %s 中其他类型的记录',
+  async (state) => {
+    const change = { type: 'task', recordId: 'held', record: null, expectedRevision: 3 }
+    if (state === 'outbox') await db.outbox.add(change)
+    if (state === 'pending')
+      await db.syncMeta.add({ key: 'pendingLearningCommand', value: { items: [change] } })
+    if (state === 'conflict')
+      await db.syncMeta.add({
+        key: 'conflict:held',
+        value: { id: 'held', type: 'task', localRecord: null },
+      })
+    const before = [await db.syncMeta.toArray(), await db.outbox.toArray()]
+    const source = { ...backup(), subjects: [{ id: 'held', name: '数学' }] }
+    await expect(restoreBackup(source)).rejects.toThrow('标识')
+    expect(await db.subjects.count()).toBe(0)
+    expect([await db.syncMeta.toArray(), await db.outbox.toArray()]).toEqual(before)
+  },
+)
+
+it('本机普通缓存不占用学习记录标识，旧任务不能占用待恢复的资料标识', async () => {
+  await db.kv.put({ key: 'cache', value: '缓存' })
+  await db.tasks.add({ id: 'profile', title: '旧任务' })
+  await expect(restoreBackup({ ...backup(), profile: { signature: '本人签名' } })).rejects.toThrow(
+    '标识',
+  )
+  expect(await db.kv.get('profile')).toBeUndefined()
+  await restoreBackup({ ...backup(), tasks: [{ id: 'cache', title: '测试' }] })
+  expect((await db.tasks.get('cache')).title).toBe('测试')
+  expect((await db.kv.get('cache')).value).toBe('缓存')
+})
+
+it('冲突中的云端类型也要匹配，不替用户选择本机副本', async () => {
+  const held = {
+    id: 'shared',
+    type: 'task',
+    localRecord: null,
+    serverRecord: { id: 'shared', type: 'subject', name: '数学' },
+  }
+  await db.syncMeta.put({ key: 'conflict:shared', value: held })
+  const source = { ...backup(), tasks: [{ id: 'shared', title: '备份' }] }
+  await expect(restoreBackup(source, { overwrite: true })).rejects.toThrow('标识')
+  expect((await db.syncMeta.get('conflict:shared')).value).toEqual(held)
+  expect(await db.tasks.count()).toBe(0)
+})
+
+it('允许同类型任务按正常合并和覆盖规则恢复，保留原待发版本号', async () => {
+  const task = { id: 'existing', title: '本机', _rev: 5 }
+  await db.tasks.add(task)
+  await db.outbox.add({
+    recordId: task.id,
+    type: 'task',
+    expectedRevision: 5,
+    record: { id: task.id, title: task.title, type: 'task' },
+  })
+  const source = { ...backup(), tasks: [{ id: task.id, title: '备份' }] }
+  expect(await restoreBackup(source)).toEqual({ imported: 0, skipped: 1 })
+  expect(await restoreBackup(source, { overwrite: true })).toEqual({ imported: 1, skipped: 0 })
+  expect(await db.outbox.toArray()).toMatchObject([
+    { recordId: task.id, expectedRevision: 5, record: { type: 'task', title: '备份' } },
+  ])
+})
+
 it('任一表写入失败时，已写入的科目和outbox均回滚', async () => {
   const source = backup()
   source.subjects = [{ id: 'subject', name: '数学' }]

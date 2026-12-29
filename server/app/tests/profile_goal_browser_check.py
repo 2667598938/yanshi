@@ -339,6 +339,19 @@ def test_goal_school_and_exam_survive_account_switch(client, width):
         )
         expect(page.get_by_text("备份中的截止日期无效，请检查年、月、日")).to_be_visible()
         expect(page.get_by_text("合并恢复", exact=True)).not_to_be_visible()
+        # A task cannot reuse the ID of the time node synced at sign-in.
+        backup["tasks"] = [task("node-check")]
+        page.locator('input[accept*="json"]').set_input_files(
+            {
+                "name": "collision.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(backup).encode(),
+            }
+        )
+        expect(
+            page.get_by_text("备份中的记录标识与本机其他类型的记录冲突", exact=False)
+        ).to_be_visible()
+        expect(page.get_by_text("合并恢复", exact=True)).not_to_be_visible()
         check_legacy_profile(page, app, first, client, headers)
         go("/me/learning")
         row.click()

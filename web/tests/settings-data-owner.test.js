@@ -184,6 +184,23 @@ it('备份文件读取期间换号不能显示旧预览', async () => {
   expect(button('合并恢复')).toBeUndefined()
 })
 
+it('预览时拒绝跨表标识冲突，预览后另一窗口新写入的错题也能阻止导入', async () => {
+  await db.mistakes.put({ id: 'existing', content: '原有错题' })
+  await selectFile(async () => backup('existing'))
+  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('标识')))
+  expect(button('合并恢复')).toBeUndefined()
+  toast.mockClear()
+  await selectFile(async () => backup('late'))
+  await vi.waitFor(() => expect(button('合并恢复')).toBeDefined())
+  await db.mistakes.put({ id: 'late', content: '另一窗口新写入' })
+  await button('合并恢复').trigger('click')
+  await vi.waitFor(() => expect(resumeSyncAfterAccountSwitch).toHaveBeenCalledOnce())
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('标识'))
+  expect(await db.tasks.get('late')).toBeUndefined()
+  expect((await db.mistakes.get('late')).content).toBe('另一窗口新写入')
+  expect(await db.outbox.count()).toBe(0)
+})
+
 it('两次选文件乱序读取时仅恢复最后选择的版本和时间节点', async () => {
   const read = pending()
   await selectFile(() => read.promise)
@@ -196,7 +213,7 @@ it('两次选文件乱序读取时仅恢复最后选择的版本和时间节点'
     }),
   )
   read.release(backup('old'))
-  await flushPromises()
+  await vi.waitFor(() => expect(button('合并恢复')).toBeDefined())
   await button('合并恢复').trigger('click')
   await vi.waitFor(() => expect(resumeSyncAfterAccountSwitch).toHaveBeenCalledOnce())
   expect(await db.tasks.get('old')).toBeUndefined()
@@ -216,6 +233,7 @@ it.each(['restore', 'clear'])('写入 %s 事务中会话失效则回滚任务和
   try {
     if (action === 'restore') {
       await selectFile(async () => backup('imported'))
+      await vi.waitFor(() => expect(button('合并恢复')).toBeDefined())
       await button('合并恢复').trigger('click')
     } else {
       await button('清空本地记录').trigger('click')
@@ -237,6 +255,7 @@ it.each(['restore', 'clear'])('等待同步时换号不会在新库执行 %s', a
   pauseSyncForAccountSwitch.mockReturnValueOnce(wait.promise)
   if (action === 'restore') {
     await selectFile(async () => backup('A'))
+    await vi.waitFor(() => expect(button('合并恢复')).toBeDefined())
     await button('合并恢复').trigger('click')
   } else {
     await button('清空本地记录').trigger('click')
