@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SYNC-355-HELD",
-    "scope": "复核 #355 待裁决副本与其他离线版本并存时的编辑和删除",
+    "task_id": "REL-367-AZURE",
+    "scope": "整改 #367 Azure 发布前数据库预检、备份恢复与异常阻断",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/held-copies-355",
+    "target_branch": "integration/azure-db-367",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "aa8f8687149c8f18e06fa319b15752e9a398c924",
-    "current_action": "直接父候选新增副本测试 23 项失败，后续又复现发送和回执 3 项。修改、删除、推送、回执和冲突裁决核对原版本。Node 5 项、Vitest 1285 项通过，1 项浏览器条件测试跳过。补重复删除后扩展专项 370 项、生产构建、协作 44 项与队列检查通过。断网 Chromium 原生 IndexedDB 三次打开核对七类记录编辑、删除及拒绝过期裁决，保留未展示的分歧版本。仍待同版独立复审。",
-    "next_action": "接续 #367 Azure 发布前核对真实配置、缺库拒绝更新与隔离恢复，合并验证 #368、#369 和发布前整改，回读 #366 同版 CI。"
+    "code_base_ref": "4750a8070c0a32b6a56f2d55ce6a6b8724f54107",
+    "current_action": "断网 API 容器在直接父候选复现先停服务才报缺库、自定义路径漏备份。修复后两轮通过。七种无效配置在停服前拒绝，恢复外键失败中止迁移，保留故障包和此前备份。默认、自定义、首次导入及定时备份均恢复并核对库内标记与本地附件。合成自定义库备份 SHA-256 c6df025a4f3e2a2a2e3f07f7ed7cba3d02c5b36029159a5c63bfd6122d8021ef。模拟 Compose、迁移入口与健康检查，真实快照和恢复，未部署。备份专项 12 项、脚本语法、协作 44 项及队列通过。#366 后端尚运行，仍需独立复审。",
+    "next_action": "以 #370 最终提交为 #343 集成候选，合并验证 #368、#369、#370，回读 #366 及新候选 CI。跟进同版独立复审与 #196 的业务验收对账。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8377,6 +8377,38 @@
       "code_candidate_sha": "969ebd6e403dd1da2ac1f060cddd3a1bc0143727",
       "draft_status": "draft_verified",
       "delivery_gate_note": "直接父候选新增副本测试 23 项失败，后续又复现发送和回执 3 项。修改、删除、推送、回执和冲突裁决核对原版本。Node 5 项、Vitest 1285 项通过，1 项浏览器条件测试跳过。补重复删除后扩展专项 370 项、生产构建、协作 44 项与队列检查通过。断网 Chromium 原生 IndexedDB 三次打开核对七类记录编辑、删除及拒绝过期裁决，保留未展示的分歧版本。仍待同版独立复审。"
+    },
+    {
+      "target_branch": "integration/azure-db-367",
+      "code_base_ref": "4750a8070c0a32b6a56f2d55ce6a6b8724f54107",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "scope": "整改 #367 Azure 发布前数据库预检、备份恢复与异常阻断",
+      "issue": 367,
+      "base_branch": "integration/held-copies-355",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "id": "REL-367-AZURE",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "depends_on": [],
+      "write_paths": [
+        "deploy/azure/deploy.sh",
+        "deploy/azure/backup.sh",
+        "deploy/azure/ci-smoke.sh",
+        "deploy/azure/ci-preflight.sh",
+        "deploy/azure/README.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "next_action": "以 #370 最终提交为 #343 集成候选，合并验证 #368、#369、#370，回读 #366 及新候选 CI。跟进同版独立复审与 #196 的业务验收对账。",
+      "pr": 370,
+      "code_candidate_sha": "ab0b12bc1ce8608957816a2d0aee158e8a392e92",
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "断网 API 容器在直接父候选复现先停服务才报缺库、自定义路径漏备份。修复后两轮通过。七种无效配置在停服前拒绝，恢复外键失败中止迁移，保留故障包和此前备份。默认、自定义、首次导入及定时备份均恢复并核对库内标记与本地附件。合成自定义库备份 SHA-256 c6df025a4f3e2a2a2e3f07f7ed7cba3d02c5b36029159a5c63bfd6122d8021ef。模拟 Compose、迁移入口与健康检查，真实快照和恢复，未部署。备份专项 12 项、脚本语法、协作 44 项及队列通过。#366 后端尚运行，仍需独立复审。"
     }
   ],
   "required_workflows_by_pr": {
