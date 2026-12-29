@@ -14,6 +14,8 @@ import {
 } from '../src/sync/engine'
 import { confirmOk, confirmState, confirmCancel } from '../src/composables/useConfirm'
 import { useTimerStore } from '../src/stores/timer'
+import { useSubjectsStore } from '../src/stores/subjects'
+import { useTimeNodesStore } from '../src/stores/timeNodes'
 
 vi.mock('../src/utils/backup', async (original) => ({
   buildBackup: vi.fn((await original()).buildBackup),
@@ -321,6 +323,84 @@ async function addLocalVersions() {
   await button('保留版本 2').trigger('click')
   expect(confirmState.visible).toBe(true)
 }
+
+async function showOfflineCopies(type) {
+  const id = 'same-name'
+  const table = type === 'subject' ? 'subjects' : 'timeNodes'
+  const records =
+    type === 'subject'
+      ? [
+          { id, name: '数学', color: '#aaa', archived: 0 },
+          { id, name: '数学', color: '#456', archived: 1, tags: ['极限', '求导'] },
+        ]
+      : ['2028-02-29', '2028-03-01'].map((target_date, i) => ({
+          id,
+          value: {
+            node_name: '初试',
+            target_date,
+            show_on_home: !i,
+            custom_msg: i ? '沉着应考' : '加油',
+          },
+        }))
+  await db[table].put(records[0])
+  await db.outbox.bulkAdd(
+    records.map((record, i) => ({
+      type,
+      recordId: id,
+      record: { ...record, type },
+      expectedRevision: 0,
+      version: 'offline-' + i,
+      createdAt: i,
+    })),
+  )
+  await vi.waitFor(() => expect(button('保留版本 2')).toBeDefined())
+  await button('保留版本 2').trigger('click')
+  return { id, table, records }
+}
+
+it.each(['subject', 'timeNode'])('同名 %s 显示版本差异，确认后更新对应列表', async (type) => {
+  const { id, table, records } = await showOfflineCopies(type)
+  const subject = type === 'subject'
+  const store = subject ? useSubjectsStore() : useTimeNodesStore()
+  const copy = wrapper.get('[aria-label="本机版本核对"]').text()
+  for (const text of subject
+    ? ['科目 · 数学', '使用中', '已归档', '颜色 · #456', '标签 · 极限、求导']
+    : ['个人时间节点 · 初试', '2028-02-29', '2028-03-01', '首页显示 · 否', '沉着应考'])
+    expect(copy).toContain(text)
+  expect(confirmState.message).toContain('保留版本 2')
+  expect(confirmState.message).toContain(subject ? '数学 · 已归档' : '初试 · 2028-03-01')
+  expect(confirmState.message).toContain('其他本机版本将被丢弃')
+  expect(await db[table].get(id)).toEqual(records[0])
+  confirmOk()
+  await vi.waitFor(() => expect(store.list.find((row) => row.id === id)).toEqual(records[1]))
+  expect(await db[table].get(id)).toEqual(records[1])
+  expect(await db.outbox.toArray()).toMatchObject([{ type, record: { ...records[1], type } }])
+  expect(button('保留版本 2')).toBeUndefined()
+})
+
+it('核对时间节点时换号会撤回确认，另一账号不能看到寄语或选定原账号版本', async () => {
+  const { id, records } = await showOfflineCopies('timeNode')
+  await switchToB()
+  expect(confirmState.visible).toBe(false)
+  confirmOk()
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('沉着应考')
+  expect(await db.timeNodes.get(id)).toBeUndefined()
+  await activateAccount(31)
+  expect(await db.timeNodes.get(id)).toEqual(records[0])
+  expect(await db.outbox.count()).toBe(2)
+})
+
+it('另一窗口修改科目的归档状态时撤回确认，保留两份科目', async () => {
+  const { id, records } = await showOfflineCopies('subject')
+  const other = (await db.outbox.toArray())[1]
+  await db.outbox.update(other.id, { 'record.archived': 0 })
+  await vi.waitFor(() => expect(confirmState.visible).toBe(false))
+  confirmOk()
+  await flushPromises()
+  expect(await db.subjects.get(id)).toEqual(records[0])
+  expect(await db.outbox.count()).toBe(2)
+})
 
 it('核对本机任务时取消选择保留原文和副本', async () => {
   await addLocalVersions()

@@ -1,9 +1,10 @@
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { liveQuery } from 'dexie'
-import { inspectLocalCopies, resolveLocalTaskCopy } from '../sync/engine'
+import { inspectLocalCopies, resolveLocalCopy } from '../sync/engine'
 import { useTasksStore } from '../stores/tasks'
 import { useSubjectsStore } from '../stores/subjects'
+import { useTimeNodesStore } from '../stores/timeNodes'
 import { PHASE_MAP } from '../data/subjects'
 import { askConfirm } from '../composables/useConfirm'
 import { useToast } from '../composables/useToast'
@@ -12,6 +13,11 @@ const props = defineProps({ captureScope: { type: Function, required: true } })
 const scope = props.captureScope()
 const tasks = useTasksStore()
 const subjects = useSubjectsStore()
+const targets = {
+  task: { table: 'tasks', store: tasks },
+  subject: { table: 'subjects', store: subjects },
+  timeNode: { table: 'timeNodes', store: useTimeNodesStore() },
+}
 const { toast } = useToast()
 const groups = ref([])
 const busy = ref(false)
@@ -43,17 +49,46 @@ const labels = {
   createdAt: '创建时间',
   doneAt: '完成时间',
   source: '来源',
+  icon: '图标',
+  color: '颜色',
+  tags: '标签',
+  order: '排序',
+  builtin: '内置科目',
+  show_on_home: '首页显示',
+  custom_msg: '自定义寄语',
+}
+function name(record) {
+  if (record.type === 'subject') return record.name
+  if (record.type === 'timeNode') return record.value.node_name
+  return record.title
+}
+function description(record) {
+  if (record.type === 'timeNode') return name(record) + ' · ' + record.value.target_date
+  if (record.type === 'subject') return name(record) + (record.archived ? ' · 已归档' : ' · 使用中')
+  return name(record) + (record.done ? ' · 已完成' : ' · 未完成')
+}
+function summary(group) {
+  const first = group.rows.find((row) => row.record)
+  return first ? group.label + ' · ' + name(first.record) : '已删除的' + group.label
 }
 function details(record) {
-  return Object.entries(record).filter(
+  const headings = {
+    task: ['type', 'id', 'title', 'done'],
+    subject: ['type', 'id', 'name', 'archived'],
+    timeNode: ['node_name', 'target_date'],
+  }
+  const fields = record.type === 'timeNode' ? record.value : record
+  return Object.entries(fields).filter(
     ([key, value]) =>
-      !['type', 'id', 'title', 'done'].includes(key) &&
+      !headings[record.type].includes(key) &&
       value != null &&
       value !== '' &&
       !(key === 'doneAt' && !value),
   )
 }
 function display(key, value) {
+  if (key === 'builtin' || key === 'show_on_home') return value ? '是' : '否'
+  if (key === 'tags' && Array.isArray(value)) return value.join('、') || '无'
   if (key === 'subjectId') return subjects.byId[value]?.name || value
   if (key === 'phase') return PHASE_MAP[value]?.name || value
   if (key === 'source' && value === 'guest_local') return '游客记录'
@@ -64,7 +99,7 @@ function display(key, value) {
   return value
 }
 
-async function choose(group, row) {
+async function choose(group, row, index) {
   if (busy.value || !scope.isCurrent()) return
   busy.value = true
   confirmation = new AbortController()
@@ -73,18 +108,21 @@ async function choose(group, row) {
     if (JSON.stringify(next) !== JSON.stringify(group)) confirmation.abort()
   })
   try {
-    const action = row.record ? '保留「' + row.record.title + '」' : '保持删除'
+    const title = row.record ? description(row.record) : summary(group)
+    const shortTitle = [...title].length > 40 ? [...title].slice(0, 40).join('') + '…' : title
+    const action = row.record ? '保留版本 ' + (index + 1) : '保持删除'
     const accepted = await askConfirm(
-      '确认' + action + '？此任务的其他本机版本将被丢弃。若云端已有更改，同步时会再请你核对。',
+      `确认${action}「${shortTitle}」？此${group.label}的其他本机版本将被丢弃。若云端已有更改，同步时会再请你核对。`,
       { signal: confirmation.signal, confirmLabel: '确认选择', danger: true },
     )
     if (!accepted || confirmation.signal.aborted || !scope.isCurrent()) return
-    const saved = await resolveLocalTaskCopy(scope, group, row.id)
+    const saved = await resolveLocalCopy(scope, group, row.id)
     if (!scope.isCurrent()) return
     if (!saved) return toast('内容已变化，请重新核对。')
-    const rows = await scope.db.tasks.toArray()
+    const { table, store } = targets[group.type]
+    const rows = await scope.db[table].toArray()
     if (!scope.isCurrent()) return
-    tasks.list = rows
+    store.list = rows
     toast('已保留所选版本，待同步')
   } catch {
     if (scope.isCurrent()) toast('请重新打开此页核对本机版本')
@@ -100,23 +138,25 @@ async function choose(group, row) {
   <p v-if="error" role="alert">{{ error }}</p>
   <section v-if="groups.length" class="card copies" aria-label="本机版本核对">
     <h3>{{ groups.length }} 条记录有多个本机版本</h3>
-    <p>其他记录可继续同步。请展开任务，核对后选择要保留的版本。</p>
+    <p>其他记录可继续同步。请展开记录，核对后选择要保留的版本。</p>
     <template v-for="group in groups" :key="group.id">
       <details v-if="group.rows">
-        <summary>
-          {{ group.rows.find((row) => row.record)?.record.title || '已删除的任务' }} ·
-          {{ group.rows.length }} 个版本
-        </summary>
+        <summary>{{ summary(group) }} · {{ group.rows.length }} 个版本</summary>
         <div v-for="(row, index) in group.rows" :key="row.id" class="version">
           <small>版本 {{ index + 1 }}{{ row.id === group.current ? ' · 本机当前版本' : '' }}</small>
           <template v-if="row.record">
-            <strong>{{ row.record.title }} · {{ row.record.done ? '已完成' : '未完成' }}</strong>
+            <strong>{{ description(row.record) }}</strong>
             <span v-for="[key, value] in details(row.record)" :key="key">
               {{ labels[key] || key }} · {{ display(key, value) }}
             </span>
           </template>
           <strong v-else>已删除</strong>
-          <button type="button" class="btn btn-ghost" :disabled="busy" @click="choose(group, row)">
+          <button
+            type="button"
+            class="btn btn-ghost"
+            :disabled="busy"
+            @click="choose(group, row, index)"
+          >
             {{ row.record ? '保留版本 ' + (index + 1) : '保持删除' }}
           </button>
         </div>

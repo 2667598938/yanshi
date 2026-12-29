@@ -88,16 +88,40 @@ def test_resolving_elsewhere_allows_next_task_edit(client, task_site):
     assert saved["revision"] == 3 and saved["record"]["done"] == 0
 
 
-@pytest.mark.parametrize("divergent", [False, True])
-def test_reopen_legacy_duplicate_first_login(client, task_site, divergent):
+@pytest.mark.parametrize(
+    ("table", "divergent"),
+    [
+        pytest.param("tasks", False, id="False"),
+        pytest.param("tasks", True, id="True"),
+        pytest.param("subjects", True, id="subject"),
+        pytest.param("timeNodes", True, id="timeNode"),
+    ],
+)
+def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent):
     from playwright.sync_api import expect
 
     uid, me, ctx, open_tasks = task_site
     key = "old-start"
-    original = task(key, "旧版首登任务")
+    if table == "subjects":
+        original = {"id": key, "type": "subject", "name": "高数", "archived": 0}
+        other = {**original, "archived": 1}
+        details = ("高数 · 使用中", "高数 · 已归档")
+    elif table == "timeNodes":
+        value = {
+            "node_name": "初试",
+            "target_date": "2028-02-29",
+            "show_on_home": False,
+            "custom_msg": "从容应考",
+        }
+        original = {"id": key, "type": "timeNode", "value": value}
+        other = {**original, "value": {**value, "target_date": "2028-03-01"}}
+        details = ("初试 · 2028-02-29", "初试 · 2028-03-01")
+    else:
+        original = task(key, "旧版首登任务")
+        other = task(key, "另一窗口的早读任务") if divergent else original
+        details = (original["title"], other["title"])
     command = {"id": key, "expectedRevision": 0, "record": original}
     old_id = op_id()
-    other = task(key, "另一窗口的早读任务") if divergent else original
     later = task("next-task", "核对期间正常同步")
     rejected = send(client, me, old_id, [command, {**command, "record": other}])
     assert rejected.status_code == 400 and rejected.json()["code"] == 40004
@@ -111,7 +135,7 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, divergent):
         first.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     ctx.set_offline(True)
     first.evaluate(
-        """async ({name, record, other, later, operationId}) => {
+        """async ({name, table, record, other, later, operationId}) => {
             const db = await new Promise((resolve, reject) => {
               const request = indexedDB.open(name)
               request.onsuccess = () => resolve(request.result)
@@ -119,13 +143,13 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, divergent):
             })
             try {
               if (!db.objectStoreNames.contains('syncMeta')) throw new Error('missing schema: ' + db.name)
-              const tx = db.transaction(['outbox', 'tasks', 'syncMeta'], 'readwrite')
+              const tx = db.transaction([...new Set(['outbox', 'tasks', 'syncMeta', table])], 'readwrite')
               await new Promise((resolve, reject) => {
                 const timer = setTimeout(() => reject(new Error('fixture transaction timed out')), 10000)
                 tx.oncomplete = () => { clearTimeout(timer); resolve() }
                 tx.onabort = () => { clearTimeout(timer); reject(tx.error) }
                 const {type, ...local} = record
-                tx.objectStore('tasks').add(local)
+                tx.objectStore(table).add(local)
                 const items = [101, 102].map(id => ({
                   id, recordId: local.id, type, record, opId: '', expectedRevision: 0, createdAt: id
                 }))
@@ -133,7 +157,10 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, divergent):
                 if (later) {
                   const {type, ...newTask} = later
                   tx.objectStore('tasks').add(newTask)
-                  items.push({...items[0], id: 103, recordId: later.id, record: later, createdAt: 103})
+                  items.push({
+                    id: 103, recordId: later.id, type: later.type, record: later,
+                    opId: '', expectedRevision: 0, createdAt: 103
+                  })
                 }
                 for (const item of items) tx.objectStore('outbox').add(item)
                 tx.objectStore('syncMeta').put({
@@ -146,6 +173,7 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, divergent):
         }""",
         {
             "name": f"yanshi_db_u{uid}",
+            "table": table,
             "record": original,
             "other": other,
             "later": later if divergent else None,
@@ -166,9 +194,10 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, divergent):
     ) as sent:
         reopened = open_tasks()
     assert sent.value.ok
-    expect(reopened.get_by_role("button", name="完成任务：旧版首登任务")).to_be_visible(
-        timeout=15000
-    )
+    expected_task = original if table == "tasks" else later
+    expect(
+        reopened.get_by_role("button", name="完成任务：" + expected_task["title"])
+    ).to_be_visible(timeout=15000)
     with reopened.expect_request("**/api/v1/sync/records*"):
         reopened.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     assert len(posted) == 1
@@ -183,10 +212,11 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, divergent):
         review = reopened.get_by_role("region", name="本机版本核对")
         expect(review).to_be_visible(timeout=15000)
         review.locator("summary").click()
-        expect(review).to_contain_text(original["title"])
-        expect(review).to_contain_text(other["title"])
+        for text in details:
+            expect(review).to_contain_text(text)
         assert reopened.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         review.get_by_role("button", name="保留版本 2").click()
+        expect(reopened.get_by_role("dialog")).to_contain_text(details[1])
         reopened.get_by_test_id("confirm-cancel").click()
         expect(review).to_be_visible()
         review.get_by_role("button", name="保留版本 2").click()
@@ -202,4 +232,4 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, divergent):
     snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
     rows = [r for r in snapshot["records"] if r["id"] == key]
     assert len(rows) == 1 and rows[0]["revision"] == 1
-    assert rows[0]["record"]["title"] == other["title"]
+    assert rows[0]["record"] == other

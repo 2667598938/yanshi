@@ -4,7 +4,7 @@
 // - 错题图片 Blob 不进同步体，只同步附件 key（图片上传见 api/attachment）
 import { reactive } from 'vue'
 import Dexie from 'dexie'
-import { invalidDates } from '../utils/learningRecordValidation'
+import { invalidDates, validateTimedRecord } from '../utils/learningRecordValidation'
 import { checkProfile, profileLabels } from '../utils/profileValidation'
 import { calibrateClock } from '../utils/clock'
 import { activeAccountId, db, localAccountScope, uid } from '../db'
@@ -542,63 +542,114 @@ async function outboxCopies(db, batch) {
   return groups
 }
 
-// Only unsynced task copies with a matching local row can be selected here.
-// A replay, server conflict, or unrepresented edit needs its own reconciliation.
-async function reviewTask(db, group) {
+const reviewTables = [...RECORD_TABLES, 'outbox', 'syncMeta']
+const subjectFields = [
+  'id',
+  'type',
+  'name',
+  'color',
+  'icon',
+  'tags',
+  'order',
+  'archived',
+  'builtin',
+  'createdAt',
+  'source',
+]
+
+// Only offer choices whose contents the review UI can display. Subjects are
+// archived in place so that historical study records keep their references.
+function reviewableRecord(type, id, record) {
+  if (record === null) return type !== 'subject'
+  if (record?.type !== type || record.id !== id || Object.hasOwn(record, '_rev')) return false
+  if (type === 'task') return typeof record.title === 'string' && !!record.title.trim()
+  if (type === 'subject')
+    return (
+      typeof record.name === 'string' &&
+      !!record.name.trim() &&
+      Object.keys(record).every((key) => subjectFields.includes(key)) &&
+      ['archived', 'builtin'].every((key) =>
+        [undefined, true, false, 0, 1].includes(record[key]),
+      ) &&
+      ['color', 'icon', 'source'].every(
+        (key) => record[key] === undefined || typeof record[key] === 'string',
+      ) &&
+      ['order', 'createdAt'].every(
+        (key) => record[key] === undefined || Number.isFinite(record[key]),
+      ) &&
+      (record.tags === undefined ||
+        (Array.isArray(record.tags) && record.tags.every((tag) => typeof tag === 'string')))
+    )
+  if (Object.keys(record).some((key) => !['id', 'type', 'value'].includes(key))) return false
+  try {
+    validateTimedRecord('timeNodes', record)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Recheck under the write transaction too. A replay, server conflict, ID
+// collision or unrepresented local edit needs its own reconciliation.
+async function reviewCopies(db, group) {
   if (!group || group.redundant || group.sent.length) return
   const { id, rows } = group
-  if (await db.syncMeta.get('conflict:' + id)) return
+  const { type } = rows[0]
   if (
+    !['task', 'subject', 'timeNode'].includes(type) ||
+    typeof id !== 'string' ||
+    !id ||
+    id.length > 500 ||
+    id === SETTING_KEYS.get('profile') ||
+    id === SETTING_KEYS.get('preferences') ||
     !rows.every(
-      ({ type, record, expectedRevision }) =>
-        type === 'task' &&
-        expectedRevision === 0 &&
-        (record === null ||
-          (record?.type === 'task' &&
-            record.id === id &&
-            typeof record.title === 'string' &&
-            record.title.trim() &&
-            !Object.hasOwn(record, '_rev'))),
+      (row) =>
+        row.type === type && row.expectedRevision === 0 && reviewableRecord(type, id, row.record),
     )
   )
     return
-  const local = await db.tasks.get(id)
+  if (await db.syncMeta.get('conflict:' + id)) return
+  const table = TABLE_BY_TYPE[type]
+  for (const other of RECORD_TABLES)
+    if (other !== table && (await db[other].where('id').equals(id).count())) return
+  const local = await db[table].get(id)
   if (local?._rev) return
-  const current = rows.find((row) => matchesLocalCopy(row, 'task', local ?? null))
-  if (current) return { id, rows, current: current.id }
+  const current = rows.find((row) => matchesLocalCopy(row, type, local ?? null))
+  if (current) return { id, type, label: TYPE_LABEL[type], rows, current: current.id }
 }
 
 export function inspectLocalCopies(db) {
-  return db.transaction('r', db.outbox, db.syncMeta, db.tasks, async () => {
+  return db.transaction('r', reviewTables, async () => {
     const batch = (await db.syncMeta.get(pendingKey))?.value
     const result = []
     for (const group of await outboxCopies(db, batch)) {
       if (group.redundant) continue
-      const task = await reviewTask(db, group)
-      result.push(task || { id: group.id, label: TYPE_LABEL[group.rows[0].type] || '学习记录' })
+      const review = await reviewCopies(db, group)
+      result.push(review || { id: group.id, label: TYPE_LABEL[group.rows[0].type] || '学习记录' })
     }
     return result
   })
 }
 
-export async function resolveLocalTaskCopy(scope, snapshot, rowId) {
+export async function resolveLocalCopy(scope, snapshot, rowId) {
   const { db } = scope
-  const saved = await db.transaction('rw', db.outbox, db.syncMeta, db.tasks, async () => {
+  const saved = await db.transaction('rw', reviewTables, async () => {
     scope.assertCurrent()
     const batch = (await db.syncMeta.get(pendingKey))?.value
     const group = await copyGroup(db, batch, snapshot.id)
-    const current = await reviewTask(db, group)
+    const current = await reviewCopies(db, group)
     if (!current || JSON.stringify(current) !== JSON.stringify(snapshot)) return false
     const selected = current.rows.find((row) => row.id === rowId)
     if (!selected) return false
+    const table = db[TABLE_BY_TYPE[current.type]]
     if (selected.record) {
-      const { type, ...task } = selected.record
-      await db.tasks.put(task)
+      const { type, ...record } = selected.record
+      await table.put(record)
     } else {
-      await db.tasks.delete(current.id)
+      await table.delete(current.id)
     }
     await db.outbox.bulkDelete(current.rows.map((row) => row.id))
-    await addOutboxChange(db.outbox, current.id, 'task', 0, selected.record)
+    await addOutboxChange(db.outbox, current.id, current.type, 0, selected.record)
     scope.assertCurrent()
     return true
   })

@@ -3,7 +3,7 @@ import { db, activateAccount, localAccountScope } from '../src/db'
 import { attachmentApi, syncApi } from '../src/api'
 import {
   inspectLocalCopies,
-  resolveLocalTaskCopy,
+  resolveLocalCopy,
   writeRecord,
   patchRecord,
   enqueueDelete,
@@ -1136,7 +1136,7 @@ it.each(['original', 'alternate', 'deleted'])(
     if (choice === 'deleted') await enqueueDelete('tasks', id)
     const [group] = await inspectLocalCopies(db)
     const selected = group.rows[choice === 'alternate' ? 1 : 0]
-    expect(await resolveLocalTaskCopy(localAccountScope(), group, selected.id)).toBe(true)
+    expect(await resolveLocalCopy(localAccountScope(), group, selected.id)).toBe(true)
     expect(await inspectLocalCopies(db)).toEqual([])
     const saved = await db.outbox.toArray()
     expect(saved).toHaveLength(1)
@@ -1155,6 +1155,113 @@ it.each(['original', 'alternate', 'deleted'])(
   },
 )
 
+async function offlineVersions(type) {
+  const id = 'offline-' + type
+  const table = type === 'subject' ? 'subjects' : 'timeNodes'
+  const records =
+    type === 'subject'
+      ? [
+          { id, name: '数学', archived: 0 },
+          { id, name: '高数', archived: 1 },
+        ]
+      : ['2028-02-29', '2028-03-01'].map((target_date) => ({
+          id,
+          value: { node_name: '初试', target_date, show_on_home: false },
+        }))
+  await db[table].put({ ...records[0], _rev: 0 })
+  await db.outbox.bulkAdd(
+    records.map((record, i) => ({
+      type,
+      recordId: id,
+      expectedRevision: 0,
+      record: { ...record, type },
+      version: 'copy-' + i,
+      opId: '',
+      createdAt: i,
+    })),
+  )
+  return { id, table, records, items: await db.outbox.toArray() }
+}
+
+it.each(['subject', 'timeNode'])('%s 选择后重开只同步所选版本，回执更新原表', async (type) => {
+  const { id, table, records, items } = await offlineVersions(type)
+  const [group] = await inspectLocalCopies(db)
+  expect(group).toMatchObject({ type, current: items[0].id })
+  expect(await resolveLocalCopy(localAccountScope(), group, items[1].id)).toBe(true)
+  resetSyncRuntime()
+  db.close()
+  await db.open()
+  expect(await db[table].get(id)).toEqual(records[1])
+  expect(await db.tasks.get(id)).toBeUndefined()
+  const saved = await db.outbox.toArray()
+  expect(saved).toMatchObject([
+    { recordId: id, type, expectedRevision: 0, record: items[1].record },
+  ])
+  expect(items.map((row) => row.version)).not.toContain(saved[0].version)
+  expect(await syncNow()).toBe(true)
+  expect(syncApi.commands.mock.calls[0][1]).toEqual([
+    { id, record: items[1].record, expectedRevision: 0 },
+  ])
+  expect(await db[table].get(id)).toEqual({ ...records[1], _rev: 1 })
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it.each([0, 1])('已删除的时间节点允许明确保持删除或恢复另一份 %i', async (choice) => {
+  const { id, items, records } = await offlineVersions('timeNode')
+  await enqueueDelete('timeNodes', id)
+  const [group] = await inspectLocalCopies(db)
+  expect(group.current).toBe(items[0].id)
+  expect(await resolveLocalCopy(localAccountScope(), group, items[choice].id)).toBe(true)
+  expect(await db.timeNodes.get(id)).toEqual(choice ? records[1] : undefined)
+  expect(await syncNow()).toBe(true)
+  expect(syncApi.commands.mock.calls[0][1]).toEqual([
+    { id, expectedRevision: 0, record: choice ? items[1].record : null },
+  ])
+})
+
+it.each([
+  ['subject', 'delete'],
+  ['subject', 'blank'],
+  ['subject', 'other-table'],
+  ['subject', 'conflict'],
+  ['subject', 'revision'],
+  ['subject', 'live'],
+  ['timeNode', 'invalid-date'],
+  ['timeNode', 'replay'],
+  ['timeNode', 'wrong-type'],
+  ['timeNode', 'local-revision'],
+  ['timeNode', 'other-table'],
+])('%s 核对期间出现 %s，保留全部副本且拒绝旧选择', async (type, change) => {
+  const { id, table, items } = await offlineVersions(type)
+  const [snapshot] = await inspectLocalCopies(db)
+  const other = items[1]
+  if (change === 'delete') await enqueueDelete(table, id)
+  if (change === 'blank') await db.outbox.update(other.id, { 'record.name': '  ' })
+  if (change === 'other-table') await db.mistakes.put({ id, content: '同名错题' })
+  if (change === 'conflict') await db.syncMeta.put({ key: 'conflict:' + id, value: { id } })
+  if (change === 'revision') await db.outbox.update(other.id, { expectedRevision: 3 })
+  if (change === 'live') await db[table].update(id, { name: '本机未入队的修改' })
+  if (change === 'invalid-date')
+    await db.outbox.update(other.id, { 'record.value.target_date': '2027-02-29' })
+  if (change === 'replay')
+    await db.syncMeta.put({
+      key: 'pendingLearningCommand',
+      value: { operationId: 'old', items: [other] },
+    })
+  if (change === 'wrong-type') await db.outbox.update(other.id, { 'record.type': 'subject' })
+  if (change === 'local-revision') await db[table].update(id, { _rev: 1 })
+  const read = async () => [
+    await db[table].get(id),
+    await db.outbox.toArray(),
+    await db.syncMeta.toArray(),
+  ]
+  const before = await read()
+  expect(before[1]).toHaveLength(2)
+  expect((await inspectLocalCopies(db))[0].rows).toBeUndefined()
+  expect(await resolveLocalCopy(localAccountScope(), snapshot, other.id)).toBe(false)
+  expect(await read()).toEqual(before)
+})
+
 it.each(['edit', 'live', 'replay', 'conflict', 'another-tab'])(
   '核对期间发生 %s 后旧选择不能覆盖新状态',
   async (action) => {
@@ -1168,14 +1275,13 @@ it.each(['edit', 'live', 'replay', 'conflict', 'another-tab'])(
         value: { operationId: 'old', items: [items[0]] },
       })
     if (action === 'conflict') await db.syncMeta.put({ key: 'conflict:' + id, value: { id } })
-    if (action === 'another-tab')
-      await resolveLocalTaskCopy(localAccountScope(), group, items[0].id)
+    if (action === 'another-tab') await resolveLocalCopy(localAccountScope(), group, items[0].id)
     const before = [
       await db.outbox.toArray(),
       await db.tasks.toArray(),
       await db.syncMeta.toArray(),
     ]
-    expect(await resolveLocalTaskCopy(localAccountScope(), group, items[1].id)).toBe(false)
+    expect(await resolveLocalCopy(localAccountScope(), group, items[1].id)).toBe(false)
     expect([
       await db.outbox.toArray(),
       await db.tasks.toArray(),
@@ -1192,7 +1298,7 @@ it('本机版本裁决遇到写入中断时，副本和任务全部回滚', asyn
   }
   db.outbox.hook('creating', fail)
   try {
-    await expect(resolveLocalTaskCopy(localAccountScope(), group, items[1].id)).rejects.toThrow(
+    await expect(resolveLocalCopy(localAccountScope(), group, items[1].id)).rejects.toThrow(
       '写入失败',
     )
   } finally {
@@ -1208,7 +1314,7 @@ it('未确认的云端版本仍按原流程裁决，不把本机选择当作允�
   expect(locked.rows).toBeUndefined()
   await syncNow()
   const [group] = await inspectLocalCopies(db)
-  await resolveLocalTaskCopy(localAccountScope(), group, items[1].id)
+  await resolveLocalCopy(localAccountScope(), group, items[1].id)
   syncApi.commands.mockRejectedValueOnce({
     code: 40902,
     data: { conflicts: [{ id, revision: 1, record: items[0].record }] },
@@ -1275,7 +1381,7 @@ it('其他类型的分歧内容只隔离，不作为任务裁决', async () => {
   expect((await db.tasks.get('normal'))._rev).toBe(1)
   const [group] = await inspectLocalCopies(db)
   expect(group.rows).toBeUndefined()
-  expect(await resolveLocalTaskCopy(localAccountScope(), group, items[0].id)).toBe(false)
+  expect(await resolveLocalCopy(localAccountScope(), group, items[0].id)).toBe(false)
   expect(await db.outbox.toArray()).toEqual(before)
 })
 
@@ -1294,7 +1400,7 @@ it('裁决写入期间会话失效，事务回滚两份本机记录', async () =
   }
   db.outbox.hook('creating', expire)
   try {
-    await expect(resolveLocalTaskCopy(scope, group, items[1].id)).rejects.toThrow('会话已失效')
+    await expect(resolveLocalCopy(scope, group, items[1].id)).rejects.toThrow('会话已失效')
   } finally {
     db.outbox.hook('creating').unsubscribe(expire)
   }
