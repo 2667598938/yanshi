@@ -1,27 +1,25 @@
 """Opt-in offline-to-cloud checks for the built mistake editor with synthetic images."""
 
 import base64
-import io
 import json
 import os
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from PIL import Image
 from sqlalchemy import select
 from starlette.responses import FileResponse
 
 from app.models import Attachment, LearningRecord
+from app.tests.image_samples import solid
 from app.tests.postgres_room_browser_check import local_site
 from app.tests.test_room_sharing import account, admin
 from app.tests.test_sync import op_id, send, task
 
 
 def picture(width):
-    buffer = io.BytesIO()
-    Image.new("RGB", (width, 60), (width, 55, 190)).save(buffer, format="PNG")
-    return {"name": "note.png", "mimeType": "image/png", "buffer": buffer.getvalue()}
+    buffer = solid(width, 60, (width, 55, 190)).pngsave_buffer()
+    return {"name": "note.png", "mimeType": "image/png", "buffer": buffer}
 
 
 def test_mistake_images_across_devices(client):

@@ -9,7 +9,8 @@ PyJWT==2.15.1
 httpx==0.29.0
 python-multipart==0.0.34
 bleach==6.4.0
-pillow==13.0.0
+pyvips==3.2.0
+pyvips-binary==8.18.8
 pymupdf==1.28.2
 boto3==1.44.19
 cryptography==50.0.2

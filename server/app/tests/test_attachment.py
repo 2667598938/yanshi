@@ -5,11 +5,11 @@ from datetime import timedelta
 from io import BytesIO
 
 import pytest
-from PIL import Image
 from sqlalchemy import select
 
 from app.models import Attachment, LearningRecord, User
 from app.tests.conftest import login, read_latest_code
+from app.tests.image_samples import jpeg
 from app.time import utcnow
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
@@ -41,10 +41,7 @@ def register_friend(client, headers, email, name):
 
 
 def jpeg_bytes(size=(800, 600), color=(120, 30, 40)):
-    buf = BytesIO()
-    Image.new("RGB", size, color).save(buf, "JPEG", quality=90)
-    buf.seek(0)
-    return buf
+    return BytesIO(jpeg(*size, color))
 
 
 def upload(client, url, headers, biz=None):

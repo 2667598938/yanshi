@@ -36,10 +36,9 @@ jobs:
       - name: 安装依赖
         run: pip install --require-hashes -r requirements.lock
 
-      - name: Verify pinned Pillow native backport
+      - name: Verify image codecs
         run: |
-          python -I scripts/pillow_backport.py build --out "$RUNNER_TEMP/wheels"
-          python -I scripts/pillow_backport.py install --out "$RUNNER_TEMP/wheels"
+          python -I scripts/check_image_codecs.py
           python -m pip check
 
       - name: 校验数据库迁移

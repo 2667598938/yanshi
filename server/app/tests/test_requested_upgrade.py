@@ -1,15 +1,14 @@
 import asyncio
-import io
 
 import httpx
 import pytest
-from PIL import Image
 from sqlalchemy import func, select
 
 from app.errors import ApiError
 from app.models import Room, User, UserAuth
 from app.routers import oauth
 from app.tests.conftest import login
+from app.tests.image_samples import jpeg
 from app.tests.test_rooms import ADMIN, h, make_member
 
 
@@ -30,12 +29,11 @@ def test_production_local_images_remain_authenticated_and_readable(client, tmp_p
     settings.environment = "production"
     settings.image_storage = "local"
     settings.image_directory = tmp_path / "persistent-images"
-    photo = io.BytesIO()
-    Image.new("RGB", (40, 40), "green").save(photo, format="JPEG")
+    photo = jpeg(40, 40)
     result = client.post(
         "/api/v1/attachments/image",
         headers=headers,
-        files={"file": ("photo.jpg", photo.getvalue(), "image/jpeg")},
+        files={"file": ("photo.jpg", photo, "image/jpeg")},
     )
     assert result.status_code == 200, result.text
     key = result.json()["data"]["key"]

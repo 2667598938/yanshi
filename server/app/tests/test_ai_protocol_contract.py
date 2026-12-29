@@ -2,10 +2,9 @@
 
 import base64
 import json
-from io import BytesIO
 
 import pytest
-from PIL import Image
+import pyvips
 from test_ai_platform_gateway import HOST, KEY, upstream
 
 from app.services import ai_providers
@@ -92,8 +91,8 @@ def test_visual_protocols_remain_separate(upstream):
     assert image["type"] == "image_url"
     prefix, data = image["image_url"]["url"].split(",")
     assert prefix == "data:image/png;base64"
-    with Image.open(BytesIO(base64.b64decode(data, validate=True))) as decoded:
-        assert decoded.size == (32, 32) and decoded.getpixel((0, 0)) == (255, 0, 0)
+    decoded = pyvips.Image.pngload_buffer(base64.b64decode(data, validate=True))
+    assert (decoded.width, decoded.height) == (32, 32) and decoded(0, 0) == [255, 0, 0]
     upstream[2]["http_failure"] = (400, "invalid_request_error")
     anthropic = Provider("anthropic", f"https://{HOST}/anthropic", KEY)
     with pytest.raises(ProviderError, match=r"^upstream_http_error$") as caught:

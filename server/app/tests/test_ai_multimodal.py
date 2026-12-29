@@ -7,13 +7,13 @@ from io import BytesIO
 from zipfile import ZipFile
 
 import pytest
-from PIL import Image
 from test_ai_stream_reliability import owner_headers
 
 from app.errors import ApiError
 from app.models import Attachment
 from app.services import ai_audio, ai_documents, ai_images, ai_search
 from app.services.image_storage import ImageStorage
+from app.tests.image_samples import solid
 
 
 def office_file(entries):
@@ -124,9 +124,7 @@ def test_document_rejects_xml_entities_and_oversize_input():
 def test_generated_image_only_owner_can_send_to_vision(client, format_):
     settings = client.app.state.settings
     key = "ai/1/" + "ab" * 16 + ".jpg"
-    image = BytesIO()
-    Image.new("RGB", (24, 24), (12, 90, 154)).save(image, format=format_)
-    data = image.getvalue()
+    data = solid(24, 24, (12, 90, 154)).write_to_buffer("." + format_.lower())
     path = ImageStorage(settings).path(key)
     path.parent.mkdir(parents=True)
     path.write_bytes(data)
@@ -144,7 +142,7 @@ def test_generated_image_only_owner_can_send_to_vision(client, format_):
         )
         db.commit()
         parts = ai_images.user_content(db, settings, 1, "What is the color?", [key])
-        assert parts[1]["image_url"]["url"].startswith(f"data:{ai_images.MIME[format_]};base64,")
+        assert parts[1]["image_url"]["url"].startswith(f"data:image/{format_.lower()};base64,")
         with pytest.raises(ApiError, match="不属于本人"):
             ai_images.user_content(db, settings, 2, "What is the color?", [key])
 

@@ -8,7 +8,6 @@
 结束后会删除临时注册的成员和邀请码，不污染固定 4 人自习室。
 """
 
-import io
 import os
 import re
 import sys
@@ -16,7 +15,7 @@ import time
 from pathlib import Path
 
 import httpx
-from PIL import Image
+import pyvips
 
 BASE = "http://127.0.0.1:8000/api/v1"
 ADMIN_EMAIL = os.environ.get("YANSHI_ADMIN_EMAIL", "")
@@ -73,9 +72,9 @@ def main():
         admin_token = d["access_token"]
         admin_auth(admin_token)
         check("管理员登录", bool(d["user"]))
-        before_registration = must(http.get("/admin/config", headers=ah), "读取后台配置")[
-            "values"
-        ]["registration_open"]
+        before_registration = must(http.get("/admin/config", headers=ah), "读取后台配置")["values"][
+            "registration_open"
+        ]
 
         # 2a. 清理上次异常可能残留的 e2e 成员 / 邀请码
         for m in must(http.get("/admin/members", headers=ah), "成员列表"):
@@ -283,14 +282,12 @@ def main():
                 check("AI 对话返回", False, str(e))
 
         # 9. 上传头像
-        img = Image.new("RGB", (600, 600), (120, 90, 200))
-        buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=90)
+        img = pyvips.Image.black(600, 600).new_from_image([120, 90, 200])
         up = must(
             http.post(
                 "/attachments/avatar",
                 headers=mh,
-                files={"file": ("avatar.jpg", buf.getvalue(), "image/jpeg")},
+                files={"file": ("avatar.jpg", img.jpegsave_buffer(Q=90), "image/jpeg")},
             ),
             "上传头像",
         )

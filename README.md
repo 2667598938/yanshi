@@ -71,13 +71,15 @@ yanshi/
 
 ### 1. 启动后端
 
-> 安全提示：下列锁文件含原版 Pillow 13.0.0，仍报告 CVE-2026-137940。仅限隔离开发，勿处理不可信输入或用于发布。Linux x86_64 CPython 3.12 的[回补和验证步骤](docs/specification-baseline/evidence/20261228-ai-pillow-backport/README.md)需在安装锁文件后执行。其他平台未验证。
+> 图片处理使用锁定的 pyvips 和 pyvips-binary。升级时请新建干净的虚拟环境，避免遗留 Pillow。安装后检查原生库版本和 JPEG、PNG、WebP 编解码能力。
 
 ```powershell
 cd server
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install --require-hashes -r requirements.lock
+python -I scripts/check_image_codecs.py
+python -m pip check
 Copy-Item .env.example .env
 python -m alembic upgrade head
 python -m app.seed

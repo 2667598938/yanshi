@@ -10,10 +10,10 @@ import socket
 import ssl
 import time
 from functools import partial
-from io import BufferedReader, BytesIO, RawIOBase
+from io import BufferedReader, RawIOBase
 from urllib.parse import urlencode, urlsplit
 
-from PIL import Image
+import pyvips
 
 from ..config import DEFAULT_AI_GENERATION_TIMEOUT
 from ..errors import ApiError
@@ -382,9 +382,8 @@ def _check_envelope(response):
 
 
 def _image_data():
-    buffer = BytesIO()
-    Image.new("RGB", (32, 32), "red").save(buffer, format="PNG")
-    return base64.b64encode(buffer.getvalue()).decode("ascii")
+    red = pyvips.Image.black(32, 32).new_from_image([255, 0, 0])
+    return base64.b64encode(red.pngsave_buffer(keep="none")).decode("ascii")
 
 
 _TOOL_NAME = "record_probe"
