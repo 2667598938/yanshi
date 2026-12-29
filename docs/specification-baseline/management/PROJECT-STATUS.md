@@ -1,5 +1,9 @@
 # 项目状态 C2
 
+## 2026-12-29 固定集成候选与合并检查结果
+
+[草稿 #346](https://github.com/2667598938/yanshi/pull/346) [工单 #343](https://github.com/2667598938/yanshi/issues/343) 对应的 [#345](https://github.com/2667598938/yanshi/pull/345) 固定 #344 交接提交。CI 未通过，后端依赖审计阻塞，独立审计待办。未合并或发布。 [验收记录](../evidence/20261229-ci-gate-343/README.md)与[工作流明细](../evidence/20261229-ci-gate-343/checks.json)。
+
 ## 2026-12-29 恢复旧版首次同步留下的重复记录
 
 [草稿 #344](https://github.com/2667598938/yanshi/pull/344) 将旧版首次登录遗留的相同副本合并。若原操作只包含一个副本则原样重放，只有重复编号使命令无法提交时才重建。保留新编辑和删除，不一致的记录留待核对。 [开发复验](../evidence/20261229-sync-legacy-duplicates/README.md)通过，仍待独立审查与集成 CI。

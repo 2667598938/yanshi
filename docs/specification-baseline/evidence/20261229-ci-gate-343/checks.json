@@ -1,0 +1,720 @@
+{
+  "source": "https://github.com/2667598938/yanshi/pull/345",
+  "issue": 343,
+  "candidate": "b3238847d90843cd7102cd50ba6642932e106cc2",
+  "stack_pr": 344,
+  "branch": "integration/ci-candidate-dec29",
+  "base": "dev",
+  "base_sha": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+  "merge_sha": "3408edfd577366a94f462350a47d63477d10f15d",
+  "merge_parents": [
+    "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+    "b3238847d90843cd7102cd50ba6642932e106cc2"
+  ],
+  "tree": "fe2aea86db2105fd34318bc53b767c40fce2f6a9",
+  "review_count": 0,
+  "independent_audit": "pending",
+  "main": {
+    "sha": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+    "protected": true,
+    "required_status_checks": {
+      "enforcement_level": "off",
+      "contexts": [],
+      "checks": []
+    },
+    "visible_rulesets": 0,
+    "protection_details_http": 403
+  },
+  "workflows": [
+    {
+      "id": 52477167298,
+      "run_number": 149,
+      "run_attempt": 1,
+      "name": "R1 identity acceptance",
+      "path": ".github/workflows/r1-identity.yml",
+      "event": "pull_request",
+      "head_sha": "b3238847d90843cd7102cd50ba6642932e106cc2",
+      "pull_requests": [
+        {
+          "number": 345,
+          "head": {
+            "sha": "b3238847d90843cd7102cd50ba6642932e106cc2"
+          },
+          "base": {
+            "sha": "0cba3b48ce2f21dc10acdb94790eb444354931ce"
+          }
+        }
+      ],
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/2667598938/yanshi/actions/runs/52477167298",
+      "updated_at": "2026-12-29T07:58:37Z",
+      "jobs": [
+        {
+          "id": 162342623305,
+          "name": "isolated-postgres",
+          "conclusion": "success",
+          "url": "https://github.com/2667598938/yanshi/actions/runs/52477167298/job/162342623305",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "Install the isolated service dependencies",
+              "conclusion": "success"
+            },
+            {
+              "number": 5,
+              "name": "Start disposable PostgreSQL with a Unix socket",
+              "conclusion": "success"
+            },
+            {
+              "number": 6,
+              "name": "Apply the isolated schema",
+              "conclusion": "success"
+            },
+            {
+              "number": 7,
+              "name": "Run the canonical identity tests",
+              "conclusion": "success"
+            },
+            {
+              "number": 8,
+              "name": "Prepare the shareable JUnit report",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Retain synthetic acceptance results",
+              "conclusion": "success"
+            },
+            {
+              "number": 10,
+              "name": "Verify migration rollback and reapply",
+              "conclusion": "success"
+            },
+            {
+              "number": 11,
+              "name": "Set up Node for the opt-in proxy preview",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 12,
+              "name": "Install the opt-in preview dependencies",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 13,
+              "name": "Run the opt-in proxy preview",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 14,
+              "name": "Retain only the synthetic proxy preview summary",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 15,
+              "name": "Remove the disposable instance",
+              "conclusion": "success"
+            },
+            {
+              "number": 29,
+              "name": "Post Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+              "conclusion": "success"
+            },
+            {
+              "number": 30,
+              "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+              "conclusion": "success"
+            },
+            {
+              "number": 31,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "name": "r1-identity-junit-b3238847d90843cd7102cd50ba6642932e106cc2-1",
+          "id": 18126945065,
+          "digest": "sha256:64b521059e88c9741e25401d1234e498d40e25dbf56ffa9cb34f2d5a99432b1b",
+          "url": "https://github.com/2667598938/yanshi/actions/runs/52477167298/artifacts/18126945065",
+          "summary": {
+            "testcase": 73,
+            "failure": 0,
+            "error": 0,
+            "skipped": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": 52477167264,
+      "run_number": 90,
+      "run_attempt": 1,
+      "name": "PostgreSQL migrations",
+      "path": ".github/workflows/postgres-migrations.yml",
+      "event": "pull_request",
+      "head_sha": "b3238847d90843cd7102cd50ba6642932e106cc2",
+      "pull_requests": [
+        {
+          "number": 345,
+          "head": {
+            "sha": "b3238847d90843cd7102cd50ba6642932e106cc2"
+          },
+          "base": {
+            "sha": "0cba3b48ce2f21dc10acdb94790eb444354931ce"
+          }
+        }
+      ],
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/2667598938/yanshi/actions/runs/52477167264",
+      "updated_at": "2026-12-29T07:58:29Z",
+      "jobs": [
+        {
+          "id": 162342623614,
+          "name": "legacy-room-migration",
+          "conclusion": "success",
+          "url": "https://github.com/2667598938/yanshi/actions/runs/52477167264/job/162342623614",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "Install pinned test dependencies",
+              "conclusion": "success"
+            },
+            {
+              "number": 5,
+              "name": "Replay PostgreSQL migrations with legacy memberships",
+              "conclusion": "success"
+            },
+            {
+              "number": 6,
+              "name": "Retain migration test evidence",
+              "conclusion": "success"
+            },
+            {
+              "number": 11,
+              "name": "Post Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+              "conclusion": "success"
+            },
+            {
+              "number": 12,
+              "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+              "conclusion": "success"
+            },
+            {
+              "number": 13,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "name": "postgres-room-b3238847d90843cd7102cd50ba6642932e106cc2-1",
+          "id": 18126730405,
+          "digest": "sha256:3fd116258834b57416f82a99aab82017e0086bc68d152f97576cbf103486bd28",
+          "url": "https://github.com/2667598938/yanshi/actions/runs/52477167264/artifacts/18126730405",
+          "summary": {
+            "testcase": 1,
+            "failure": 0,
+            "error": 0,
+            "skipped": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": 52477167245,
+      "run_number": 730,
+      "run_attempt": 1,
+      "name": "CI",
+      "path": ".github/workflows/ci.yml",
+      "event": "pull_request",
+      "head_sha": "b3238847d90843cd7102cd50ba6642932e106cc2",
+      "pull_requests": [
+        {
+          "number": 345,
+          "head": {
+            "sha": "b3238847d90843cd7102cd50ba6642932e106cc2"
+          },
+          "base": {
+            "sha": "0cba3b48ce2f21dc10acdb94790eb444354931ce"
+          }
+        }
+      ],
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/2667598938/yanshi/actions/runs/52477167245",
+      "updated_at": "2026-12-29T08:22:47Z",
+      "jobs": [
+        {
+          "id": 162342623367,
+          "name": "后端依赖安全审计",
+          "conclusion": "failure",
+          "url": "https://github.com/2667598938/yanshi/actions/runs/52477167245/job/162342623367",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "检出代码",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "安装 Python",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "扫描完整锁文件",
+              "conclusion": "failure"
+            },
+            {
+              "number": 5,
+              "name": "Preserve dependency audit even when blocked",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Post 安装 Python",
+              "conclusion": "skipped"
+            },
+            {
+              "number": 10,
+              "name": "Post 检出代码",
+              "conclusion": "success"
+            },
+            {
+              "number": 11,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 162342623578,
+          "name": "四人任务队列与审查规则",
+          "conclusion": "success",
+          "url": "https://github.com/2667598938/yanshi/actions/runs/52477167245/job/162342623578",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "Run python3 tools/codex_queue.py",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "Run python3 -m unittest discover -s tools -p 'test_codex_*.py'",
+              "conclusion": "success"
+            },
+            {
+              "number": 8,
+              "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 162342623621,
+          "name": "Linux容器部署验收",
+          "conclusion": "success",
+          "url": "https://github.com/2667598938/yanshi/actions/runs/52477167245/job/162342623621",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "构建镜像并验证生产路径",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "以镜像摘要验证阿里云发布、重复更新和备份恢复",
+              "conclusion": "success"
+            },
+            {
+              "number": 8,
+              "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+              "conclusion": "success"
+            },
+            {
+              "number": 9,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 162342623653,
+          "name": "前端构建",
+          "conclusion": "success",
+          "url": "https://github.com/2667598938/yanshi/actions/runs/52477167245/job/162342623653",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "检出代码",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "安装 Node.js",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "安装依赖",
+              "conclusion": "success"
+            },
+            {
+              "number": 5,
+              "name": "前端回归测试",
+              "conclusion": "success"
+            },
+            {
+              "number": 6,
+              "name": "前端依赖安全审计",
+              "conclusion": "success"
+            },
+            {
+              "number": 7,
+              "name": "构建",
+              "conclusion": "success"
+            },
+            {
+              "number": 13,
+              "name": "Post 安装 Node.js",
+              "conclusion": "success"
+            },
+            {
+              "number": 14,
+              "name": "Post 检出代码",
+              "conclusion": "success"
+            },
+            {
+              "number": 15,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 162342623808,
+          "name": "后端测试",
+          "conclusion": "success",
+          "url": "https://github.com/2667598938/yanshi/actions/runs/52477167245/job/162342623808",
+          "steps": [
+            {
+              "number": 1,
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "number": 2,
+              "name": "检出代码",
+              "conclusion": "success"
+            },
+            {
+              "number": 3,
+              "name": "安装 Python",
+              "conclusion": "success"
+            },
+            {
+              "number": 4,
+              "name": "安装依赖",
+              "conclusion": "success"
+            },
+            {
+              "number": 5,
+              "name": "Verify pinned Pillow native backport",
+              "conclusion": "success"
+            },
+            {
+              "number": 6,
+              "name": "校验数据库迁移",
+              "conclusion": "success"
+            },
+            {
+              "number": 7,
+              "name": "运行测试",
+              "conclusion": "success"
+            },
+            {
+              "number": 13,
+              "name": "Post 安装 Python",
+              "conclusion": "success"
+            },
+            {
+              "number": 14,
+              "name": "Post 检出代码",
+              "conclusion": "success"
+            },
+            {
+              "number": 15,
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "name": "pip-audit-52477167245-1",
+          "id": 18125572599,
+          "digest": "sha256:1cdb1589066f10d789a476772b7c5bf8a8b8c2f59226b98819fe5faa95232c9d",
+          "url": "https://github.com/2667598938/yanshi/actions/runs/52477167245/artifacts/18125572599",
+          "summary": {
+            "packages": 83,
+            "skipped": 0,
+            "alerts": [
+              [
+                "pillow",
+                "13.0.0",
+                "CVE-2026-137940",
+                []
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "release_status": "blocked",
+  "status_snapshot": {
+    "pr": 345,
+    "head_sha": "b3238847d90843cd7102cd50ba6642932e106cc2",
+    "base_sha": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+    "pr_state": "draft",
+    "review_state": "awaiting_review",
+    "ci_state": "failed",
+    "workflows": {
+      ".github/workflows/ci.yml": {
+        "state": "failed",
+        "run_id": 52477167245,
+        "attempt": 1,
+        "conclusion": "failure"
+      },
+      ".github/workflows/postgres-migrations.yml": {
+        "state": "success",
+        "run_id": 52477167264,
+        "attempt": 1,
+        "conclusion": "success"
+      },
+      ".github/workflows/r1-identity.yml": {
+        "state": "success",
+        "run_id": 52477167298,
+        "attempt": 1,
+        "conclusion": "success"
+      }
+    },
+    "next_action": "return_to_owner"
+  },
+  "supplemental": {
+    "source": "isolated local checks, not GitHub workflows",
+    "static": {
+      "ruff_check": "passed",
+      "ruff_format": [
+        "server/app/tests/test_sync_conflict.py",
+        "server/scripts/e2e_smoke.py"
+      ],
+      "prettier": [
+        "web/src/assets/styles/auth-redesign.css",
+        "web/src/assets/styles/home-campus-redesign.css",
+        "web/src/assets/styles/home-redesign.css",
+        "web/src/assets/styles/motion.css",
+        "web/src/assets/styles/unbound-release.css",
+        "web/src/components/LoginBrandScene.vue",
+        "web/src/components/SchoolHero.vue",
+        "web/src/components/unbound/FocusCelebration.vue",
+        "web/src/components/unbound/FocusRecordSync.vue",
+        "web/src/components/unbound/UnboundFluidVisual.vue",
+        "web/src/components/unbound/approvedFluidRenderer.mjs",
+        "web/src/components/unbound/finishMotion.mjs",
+        "web/src/components/unbound/recordSyncState.mjs",
+        "web/src/stores/appearance.js",
+        "web/src/stores/timer.js",
+        "web/src/views/AdminAppearanceView.vue",
+        "web/src/views/AdminCockpitView.vue",
+        "web/src/views/AdminContactsView.vue",
+        "web/src/views/AdminHelpView.vue",
+        "web/src/views/AdminSegmentsView.vue",
+        "web/src/views/AdminSupportView.vue",
+        "web/src/views/AdminView.vue",
+        "web/src/views/ClozeView.vue",
+        "web/src/views/DreamWallView.vue",
+        "web/src/views/FocusView.vue",
+        "web/src/views/HelpCenterView.vue",
+        "web/src/views/HomeView.vue",
+        "web/src/views/MeView.vue",
+        "web/src/views/MessagesView.vue",
+        "web/src/views/MistakesView.vue",
+        "web/src/views/PapersView.vue",
+        "web/src/views/PostDetailView.vue",
+        "web/src/views/PostsView.vue",
+        "web/src/views/ResourceDetailView.vue",
+        "web/src/views/ResourceReviewView.vue",
+        "web/src/views/ResourcesView.vue",
+        "web/src/views/RetestView.vue",
+        "web/src/views/RewardsView.vue",
+        "web/src/views/RoomView.vue",
+        "web/src/views/RoomsView.vue",
+        "web/src/views/SchoolAdminView.vue",
+        "web/src/views/StatsView.vue",
+        "web/src/views/StudySpacesView.vue",
+        "web/src/views/TasksView.vue",
+        "web/src/views/admin-ai/UsagePanel.vue",
+        "web/src/views/admin-ai/admin-ai.css",
+        "web/src/views/auth/AuthView.vue",
+        "web/tests/approved-fluid-renderer.test.js",
+        "web/tests/auth-layout.test.js",
+        "web/tests/finish-motion.node.mjs",
+        "web/tests/guest-timer-two-tabs.test.js",
+        "web/tests/record-sync.node.mjs"
+      ],
+      "compared_to": "fab866b5a067a417835853447b90289bb821ce91"
+    },
+    "backport": {
+      "build": "a15d707931fb2ee0c9fd74dd4a72bd67f27d846612a4782d92cc3ad1b6156a38",
+      "native_verify": "passed",
+      "upstream_locked": "13.0.0",
+      "audit": "failed",
+      "local_regression_passed": 40
+    },
+    "chromium": [
+      {
+        "name": "test_room_disconnect_recovery_and_takeover",
+        "result": "passed"
+      },
+      {
+        "name": "test_room_same_page_login_switch",
+        "result": "passed"
+      },
+      {
+        "name": "test_room_sharing_expiry_and_return",
+        "result": "passed"
+      },
+      {
+        "name": "test_room_sharing_revoke_during_save",
+        "result": "passed"
+      },
+      {
+        "name": "test_room_lost_revoke_receipt_and_reconnect",
+        "result": "passed"
+      },
+      {
+        "name": "test_resolving_elsewhere_allows_next_task_edit",
+        "result": "passed"
+      },
+      {
+        "name": "test_reopen_legacy_duplicate_first_login",
+        "result": "passed"
+      },
+      {
+        "name": "test_eight_reviews_with_offline_retry",
+        "result": "passed"
+      },
+      {
+        "name": "test_review_study_day_across_devices_and_offline_restart",
+        "result": "passed"
+      },
+      {
+        "name": "test_stale_tab_cannot_delete_new_review",
+        "result": "passed"
+      },
+      {
+        "name": "test_mistake_images_across_devices",
+        "result": "passed"
+      }
+    ],
+    "postgresql_tests": {
+      "tested_revision": "6ba4a9b91f0900b63f91c1f97f674c5e1d4bbb65",
+      "names": [
+        "test_postgres_reserves_only_one_remaining_daily_request",
+        "test_postgres_worker_waiting_on_configuration_cannot_dispatch_yesterdays_hold",
+        "test_postgres_cancellation_and_late_reference_use_the_same_lock_order[False]",
+        "test_postgres_cancellation_and_late_reference_use_the_same_lock_order[True]",
+        "test_postgres_cancel_waiting_for_wallet_lock_crosses_gift_deadline"
+      ],
+      "passed": 5
+    }
+  },
+  "test_counts": {
+    "backend": {
+      "passed": 1073,
+      "skipped": 5,
+      "warnings": 37
+    },
+    "node": {
+      "passed": 5
+    },
+    "vitest": {
+      "passed": 1151,
+      "skipped": 1
+    }
+  }
+}

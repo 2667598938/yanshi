@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SYNC-LEGACY-DUPLICATES",
-    "scope": "解除已确认同内容的首次登录副本对同步队列的阻塞，保留后续编辑、删除和正常的幂等重放",
+    "task_id": "GOV-343-CI",
+    "scope": "记录 #345 同一提交与测试合并树的集成结果，检查状态脚本是否接受旧基线的运行记录",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/sync-legacy-duplicates-dec29",
+    "target_branch": "integration/ci-evidence-343-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "03f6047707c3dd480b720df08ed65300f1e40978",
-    "current_action": "已回读 #344。70 项同步边界、前端全量及另行启用的管理员浏览器检查通过。SQLite 和 PostgreSQL 上均通过旧库重开与双标签冲突验收。",
-    "next_action": "继续核对离线重连期间同一记录在不同设备发生修改时的处理，尤其关注内容不同而无法自动合并的待发记录。保留独立审计、集成 CI 和真实部署环境门禁。"
+    "code_base_ref": "b3238847d90843cd7102cd50ba6642932e106cc2",
+    "current_action": "已回读 #346。同一候选的 GitHub CI 失败。Pillow 13.0.0 锁文件安全审计未通过。独立审查未完成，未合并。",
+    "next_action": "保留 #345 作为固定验收样本。核实 Pillow 正式修复版和完整保护规则，单独复验格式整改。任何新候选或目标提交都要重新核对完整 CI、迁移、关键端到端流程与独立审核。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -7665,7 +7665,7 @@
         "docs/specification-baseline/management/PROJECT-STATUS.md"
       ],
       "draft_status": "draft_verified",
-      "delivery_gate_note": "待父级验收与独立复核，开发自测见证据。",
+      "delivery_gate_note": "同一候选经 #345 集成检查，后端依赖安全审计未通过。独立审计仍待完成。",
       "scope": "解除已确认同内容的首次登录副本对同步队列的阻塞，保留后续编辑、删除和正常的幂等重放",
       "workspace": "/workspace/yanshi",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
@@ -7673,11 +7673,82 @@
       "base_branch": "integration/sync-conflict-refresh-dec29",
       "target_branch": "integration/sync-legacy-duplicates-dec29",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "failed",
       "release_status": "blocked",
       "code_candidate_sha": "0f788255c76b91117d15813d79155c4c277734d2",
       "pr": 344,
-      "evidence_path": "docs/specification-baseline/evidence/20261229-sync-legacy-duplicates/README.md"
+      "evidence_path": "docs/specification-baseline/evidence/20261229-sync-legacy-duplicates/README.md",
+      "candidate_sha": "b3238847d90843cd7102cd50ba6642932e106cc2",
+      "handoff_id": "H-SYNC-LEGACY-DUPLICATES",
+      "integration_pr": 345,
+      "integration_evidence": "docs/specification-baseline/evidence/20261229-ci-gate-343/checks.json"
+    },
+    {
+      "id": "GOV-343-CI",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "SYNC-LEGACY-DUPLICATES"
+      ],
+      "write_paths": [
+        "tools/codex_pr_status.py",
+        "tools/test_codex_pr_status.py",
+        "docs/specification-baseline/evidence/20261229-ci-gate-343/README.md",
+        "docs/specification-baseline/evidence/20261229-ci-gate-343/checks.json",
+        "docs/specification-baseline/evidence/20261229-ci-gate-343/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "待父级验收与独立复核，开发自测见证据。",
+      "scope": "记录 #345 同一提交与测试合并树的集成结果，检查状态脚本是否接受旧基线的运行记录",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "b3238847d90843cd7102cd50ba6642932e106cc2",
+      "base_branch": "integration/ci-candidate-dec29",
+      "target_branch": "integration/ci-evidence-343-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "6ba4a9b91f0900b63f91c1f97f674c5e1d4bbb65",
+      "pr": 346,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-ci-gate-343/README.md",
+      "issue": 343,
+      "checked_integration": {
+        "integration_pr": 345,
+        "candidate_sha": "b3238847d90843cd7102cd50ba6642932e106cc2",
+        "base_sha": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge_sha": "3408edfd577366a94f462350a47d63477d10f15d",
+        "tree_sha": "fe2aea86db2105fd34318bc53b767c40fce2f6a9",
+        "integration_ci": "failed",
+        "workflows": {
+          ".github/workflows/ci.yml": {
+            "state": "failed",
+            "run_id": 52477167245,
+            "attempt": 1,
+            "conclusion": "failure"
+          },
+          ".github/workflows/postgres-migrations.yml": {
+            "state": "success",
+            "run_id": 52477167264,
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          ".github/workflows/r1-identity.yml": {
+            "state": "success",
+            "run_id": 52477167298,
+            "attempt": 1,
+            "conclusion": "success"
+          }
+        },
+        "review_count": 0,
+        "release_status": "blocked",
+        "evidence_path": "docs/specification-baseline/evidence/20261229-ci-gate-343/checks.json",
+        "evidence_sha256": "4bb06c0eecf1655b8892db71b3347570ab7315b60e71cc7774d3393f66fa2edf"
+      }
     }
   ],
   "required_workflows_by_pr": {
@@ -7689,6 +7760,11 @@
     ],
     "29": [
       ".github/workflows/personal-ai-audit.yml"
+    ],
+    "345": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/postgres-migrations.yml",
+      ".github/workflows/r1-identity.yml"
     ]
   },
   "dispatch_checkpoint": {
