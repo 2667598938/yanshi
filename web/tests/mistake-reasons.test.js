@@ -348,3 +348,107 @@ it('同一错因改名回执迟于删除，不复活已删除的记录', async (
     other.unmount()
   }
 })
+
+it('新增回执到达前另一窗已读取并删除该项，断网后不把旧名称写回', async () => {
+  api.list.mockResolvedValue({ custom: [] })
+  render()
+  await ready()
+  const gate = Promise.withResolvers()
+  api.create.mockReturnValueOnce(gate.promise)
+  await addReason(page, a.name)
+  api.list.mockResolvedValueOnce({ custom: [a] })
+  const other = anotherManager()
+  try {
+    await vi.waitFor(() => expect(other.get('.add-row button').element.disabled).toBe(false))
+    await other.get('.mini.danger').trigger('click')
+    confirmOk()
+    await vi.waitFor(async () => expect(await cached()).toEqual([]))
+    await network(false)
+    gate.resolve(a)
+    await vi.waitFor(() => expect(page.vm.$.setupState.saving).toBe(false))
+    expect(await cached()).toEqual([])
+    expect(api.list).toHaveBeenCalledTimes(2)
+    render(MistakeEditView)
+    await flushPromises()
+    expect(reason(a.name)).toBeUndefined()
+  } finally {
+    other.unmount()
+  }
+})
+
+it('删除回执迟到时不能删除另一窗已从服务端读到的同编号新错因', async () => {
+  render()
+  await ready()
+  const gate = Promise.withResolvers()
+  api.remove.mockReturnValueOnce(gate.promise)
+  await page.get('.mini.danger').trigger('click')
+  confirmOk()
+  await vi.waitFor(() => expect(api.remove).toHaveBeenCalledTimes(1))
+  api.list.mockResolvedValue({ custom: [b] })
+  const other = anotherManager()
+  try {
+    await vi.waitFor(async () => expect(await cached()).toEqual([b]))
+    await network(false)
+    gate.resolve({})
+    await vi.waitFor(() => expect(page.vm.$.setupState.saving).toBe(false))
+    expect(await cached()).toEqual([b])
+    render(MistakeEditView)
+    await vi.waitFor(() => expect(reason(b.name)).toBeTruthy())
+    expect(reason(a.name)).toBeUndefined()
+  } finally {
+    other.unmount()
+  }
+})
+
+it('并发删除其他错因不阻止新增，删除后发起的新请求可复用编号', async () => {
+  const c = { id: 4, name: '遗漏单位' }
+  render()
+  await ready()
+  const other = anotherManager()
+  try {
+    await vi.waitFor(() => expect(other.get('.add-row button').element.disabled).toBe(false))
+    const gate = Promise.withResolvers()
+    api.create.mockReturnValueOnce(gate.promise).mockResolvedValueOnce(b)
+    await addReason(page, c.name)
+    await other.get('.mini.danger').trigger('click')
+    confirmOk()
+    await vi.waitFor(async () => expect(await cached()).toEqual([]))
+    gate.resolve(c)
+    await vi.waitFor(async () => expect(await cached()).toEqual([c]))
+    await ready()
+    await addReason(page, b.name)
+    await vi.waitFor(async () => expect(await cached()).toEqual([b, c]))
+    expect(api.list).toHaveBeenCalledTimes(2)
+    expect(JSON.stringify(await db.kv.get('mistake:reasons:v1'))).not.toContain(a.name)
+  } finally {
+    other.unmount()
+  }
+})
+
+it('完整列表发现删除后也拦截迟到新增，记录有界且联网重新核对', async () => {
+  const key = 'mistake:reasons:v1'
+  const prior = Array.from({ length: 30 }, (_, i) => ({ id: i + 10, revision: i + 1 }))
+  await db.kv.put({ key, owner: 701, value: [], revision: 30, removed: prior })
+  api.list.mockResolvedValue({ custom: [] })
+  render()
+  await ready()
+  const gate = Promise.withResolvers()
+  api.create.mockReturnValueOnce(gate.promise)
+  await addReason(page, a.name)
+  api.list.mockResolvedValueOnce({ custom: [a] })
+  const other = anotherManager()
+  try {
+    await vi.waitFor(async () => expect(await cached()).toEqual([a]))
+    await other.vm.$.setupState.refresh()
+    expect(await cached()).toEqual([])
+    const { removed, revision } = await db.kv.get(key)
+    expect(removed).toEqual([...prior.slice(1), { id: a.id, revision }])
+    gate.resolve(a)
+    await vi.waitFor(() => expect(api.list).toHaveBeenCalledTimes(4))
+    await ready()
+    expect(await cached()).toEqual([])
+    expect(mocks.toast).toHaveBeenCalledWith('错因已变更，请核对最新列表。')
+  } finally {
+    other.unmount()
+  }
+})

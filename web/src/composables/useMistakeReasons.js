@@ -8,6 +8,16 @@ import { useToast } from './useToast'
 // This catalogue belongs to one account and is never a learning-sync record.
 // Old mistakes keep their own label even when this catalogue changes.
 const key = 'mistake:reasons:v1'
+// Keep one catalogue's worth of removals, without retaining any deleted labels.
+const removalLimit = 30
+
+function removedSince(removed, id, before) {
+  // An older receipt may predate the retained history. Re-read instead of guessing.
+  return (
+    (removed.length === removalLimit && before < removed[0].revision) ||
+    removed.some((item) => item.id === id && item.revision > before)
+  )
+}
 
 function snapshot(rows) {
   if (!Array.isArray(rows)) throw new Error('错误类型列表不可用')
@@ -60,13 +70,18 @@ export function useMistakeReasons(resetDraft) {
   // under the same IndexedDB write lock, regardless of receipt order.
   function read(s, entry) {
     if (entry?.owner !== s.id) return null
-    return { rows: snapshot(entry.value), revision: entry.revision ?? 0 }
+    return {
+      rows: snapshot(entry.value),
+      revision: entry.revision ?? 0,
+      removed: entry.removed ?? [],
+    }
   }
 
   function display(s, cached) {
     if (!current(s) || !cached?.rows || cached.revision < s.revision) return
     if (cacheFailed.value && cached.revision === s.revision) return
     s.revision = cached.revision
+    s.removed = cached.removed
     custom.value = cached.rows
   }
 
@@ -80,16 +95,26 @@ export function useMistakeReasons(resetDraft) {
         const revision = cached?.revision ?? s.revision
         const useLocal = cacheFailed.value && revision === s.revision
         const source = !useLocal && cached ? cached.rows : snapshot(custom.value)
-        const rows = update(source, revision)
+        const removed = !useLocal && cached ? cached.removed : s.removed
+        const rows = update(source, revision, removed)
         if (!rows) return { ...cached, stale: true }
-        await db.kv.put({ key, owner: s.id, value: rows, revision: revision + 1 })
-        return { rows, revision: revision + 1 }
+        // Both a full list and a DELETE receipt can confirm that an ID disappeared.
+        const ids = new Set(rows.map((row) => row.id))
+        const missing = source.filter((row) => !ids.has(row.id))
+        const next = {
+          revision: revision + 1,
+          removed: removed
+            .concat(missing.map(({ id }) => ({ id, revision: revision + 1 })))
+            .slice(-removalLimit),
+        }
+        await db.kv.put({ key, owner: s.id, value: rows, ...next })
+        return { rows, ...next }
       })
     } catch {
       if (!valid()) return
       // A successful response is still usable if the local storage write failed.
       cacheFailed.value = true
-      const rows = update(snapshot(custom.value), s.revision)
+      const rows = update(snapshot(custom.value), s.revision, s.removed)
       if (rows) custom.value = rows
       return !!rows
     }
@@ -135,18 +160,21 @@ export function useMistakeReasons(resetDraft) {
       return false
     }
     saving.value = true
+    const before = s.revision
     try {
       let change
       if (action === 'create') {
         const [added] = snapshot([await errorTypeApi.create(name)])
-        change = (rows) => {
+        change = (rows, _, removed) => {
           const existing = rows.find((x) => x.id === added.id)
           if (existing) return existing.name === added.name ? rows : null
+          if (removedSince(removed, added.id, before)) return null
           return [...rows, added].sort((a, b) => a.id - b.id)
         }
       } else if (action === 'rename') {
         const [renamed] = snapshot([await errorTypeApi.rename(row.id, name)])
-        change = (rows) => {
+        change = (rows, _, removed) => {
+          if (removedSince(removed, row.id, before)) return null
           const existing = rows.find((x) => x.id === row.id)
           if (!existing || (existing.name !== row.name && existing.name !== renamed.name))
             return null
@@ -154,12 +182,20 @@ export function useMistakeReasons(resetDraft) {
         }
       } else if (action === 'remove') {
         await errorTypeApi.remove(row.id)
-        change = (rows) => rows.filter((x) => x.id !== row.id)
+        change = (rows, _, removed) => {
+          if (removedSince(removed, row.id, before)) return null
+          if (rows.some((x) => x.id === row.id && x.name !== row.name)) return null
+          return rows.filter((x) => x.id !== row.id)
+        }
       } else return false
       if (!current(s)) return false
       const applied = await publish(s, change, () => current(s))
       // Conflicting replies for the same ID cannot be ordered locally.
-      if (current(s) && !applied) ready.value = false
+      if (current(s) && !applied) {
+        ready.value = false
+        toast('错因已变更，请核对最新列表。')
+        return false
+      }
       return current(s)
     } catch (error) {
       if (current(s)) {
@@ -190,6 +226,7 @@ export function useMistakeReasons(resetDraft) {
       generation: auth.sessionGeneration,
       scope: localAccountScope(),
       revision: 0,
+      removed: [],
     }
     const s = session
     s.subscription = liveQuery(() => s.scope.db.kv.get(key)).subscribe({

@@ -66,23 +66,39 @@ def test_same_account_tabs_keep_offline_labels(client):
                 assert response.ok
                 held.append((route, response))
 
-            left.route(origin + base, delay, times=1)
-            add(left, "漏写条件")
-            expect(left.locator(".add-row button")).to_be_disabled()
-            deadline = time.monotonic() + 10
-            while not held and time.monotonic() < deadline:
-                left.wait_for_timeout(50)
-            assert len(held) == 1
+            def hold_add(name):
+                left.route(origin + base, delay, times=1)
+                add(left, name)
+                expect(left.locator(".add-row button")).to_be_disabled()
+                deadline = time.monotonic() + 10
+                while not held and time.monotonic() < deadline:
+                    left.wait_for_timeout(50)
+                assert len(held) == 1
+                return held.pop()
+
+            route, response = hold_add("漏写条件")
             add(right, "遗漏单位")
             expect(right.locator(".row-name")).to_have_text(["遗漏单位"])
-            route, response = held.pop()
             route.fulfill(response=response)
+            verify(["漏写条件", "遗漏单位"])
+
+            # A fresh tab reads the committed row and deletes it before its creator gets the ACK.
+            route, response = hold_add("临时错因")
+            observer = tab("/error-types")
+            verify(["漏写条件", "遗漏单位", "临时错因"])
+            observer.get_by_label("删除临时错因").click()
+            observer.get_by_test_id("confirm-ok").click()
+            verify(["漏写条件", "遗漏单位"])
+            observer.close()
+            route.fulfill(response=response)
+            expect(left.locator(".add-row button")).to_be_enabled(timeout=15000)
             verify(["漏写条件", "遗漏单位"])
             ctx.set_offline(True)
             expect(left.locator(".add-row button")).to_be_disabled()
             book.locator(".fab-add").click()
             book.get_by_text("漏写条件", exact=True).click()
             expect(book.get_by_text("遗漏单位", exact=True)).to_be_visible()
+            expect(book.get_by_text("临时错因", exact=True)).to_have_count(0)
             book.locator('textarea[placeholder^="题目"]').fill("保留原标签")
             book.locator(".mk-save-bar button").click()
             expect(book.locator(".mk-reason")).to_have_text("漏写条件")
