@@ -706,3 +706,147 @@ it('有效分页仍可自动继续，云端设置允许写入和删除', async (
   expect(await db.kv.get(id)).toBeUndefined()
   expect((await db.syncMeta.get('pullCursor')).value).toBe(5)
 })
+
+it.each(['local', 'cloud'])(
+  '另一窗口已选择 %s，旧窗口同步时须采纳裁决并继续收发新版本',
+  async (choice) => {
+    const second = await import('../src/sync/engine.js?second-window')
+    const id = 't'
+    const cloud = pulledTask(id, 2)
+    try {
+      await writeRecord('tasks', { id, title: '待确认的本机内容' }, { create: true })
+      syncApi.commands.mockRejectedValueOnce({ code: 40902, data: { conflicts: [cloud] } })
+      expect(await syncNow()).toBe(true)
+      expect(syncState.pendingConflicts).toHaveLength(1)
+      await second.initSyncForUser()
+      expect(second.syncState.pendingConflicts).toHaveLength(1)
+      await second.resolveConflict(id, choice)
+      expect(await db.syncMeta.get('conflict:t')).toBeUndefined()
+      const next = { id, revision: 4, record: { id, type: 'task', title: '其他设备的后续编辑' } }
+      syncApi.records.mockResolvedValueOnce({ records: [next], cursor: 20 })
+      expect(await syncNow()).toBe(true)
+      expect((await db.syncMeta.get('pullCursor')).value).toBe(20)
+      if (choice === 'local') {
+        expect(syncApi.commands.mock.calls.at(-1)[1]).toMatchObject([
+          { id, expectedRevision: 2, record: { title: '待确认的本机内容' } },
+        ])
+      }
+      expect(await db.outbox.count()).toBe(0)
+      expect(await db.tasks.get(id)).toMatchObject({ title: next.record.title, _rev: 4 })
+      expect(syncState.pendingConflicts).toHaveLength(0)
+    } finally {
+      second.resetSyncRuntime()
+    }
+  },
+)
+
+it('打开页面后别处才挂起的冲突也会显示，离线时不会漏掉提示', async () => {
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  const conflict = {
+    id: 't',
+    type: 'task',
+    localRecord: { id: 't', title: '待处理' },
+    serverRecord: pulledTask('t', 2).record,
+    serverRevision: 2,
+  }
+  await db.syncMeta.put({ key: 'conflict:t', value: conflict })
+  syncApi.records.mockRejectedValueOnce(new Error('offline'))
+  expect(await syncNow()).toBe(false)
+  expect(syncState.pendingConflicts).toEqual([conflict])
+  await db.syncMeta.delete('conflict:t')
+  expect(await syncNow()).toBe(true)
+  expect(syncState.pendingConflicts).toEqual([])
+})
+
+it('拉取在途时其他窗口完成冲突裁决，不能跳过新记录后推进游标', async () => {
+  const id = 't'
+  await writeRecord('tasks', { id, title: '本机稿' }, { create: true })
+  syncApi.commands.mockRejectedValueOnce({ code: 40902, data: { conflicts: [pulledTask(id, 2)] } })
+  expect(await syncNow()).toBe(true)
+  expect(syncState.pendingConflicts).toHaveLength(1)
+  await db.syncMeta.delete('pullCursor')
+  syncApi.records.mockImplementationOnce(async () => {
+    await db.transaction('rw', db.syncMeta, db.tasks, async () => {
+      await db.syncMeta.delete('conflict:t')
+      await db.tasks.put({ id, title: '刚选择的旧云端版', _rev: 2 })
+    })
+    return { cursor: 5, records: [pulledTask(id, 3)] }
+  })
+  expect(await syncNow()).toBe(true)
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(5)
+  expect((await db.tasks.get(id))._rev).toBe(3)
+  expect(syncState.pendingConflicts).toEqual([])
+})
+
+it('两个新窗口一起首登，预置记录只入队一次，共用同一批次', async () => {
+  const second = await import('../src/sync/engine.js?second-window')
+  const local = [
+    { id: 'math', name: '数学' },
+    { id: 'english', name: '英语' },
+  ]
+  await db.subjects.bulkAdd(local)
+  const barrier = Promise.withResolvers()
+  let pulls = 0
+  const firstPull = async () => {
+    if (++pulls === 2) barrier.resolve()
+    await barrier.promise
+    return { records: [], cursor: 0 }
+  }
+  syncApi.records.mockImplementationOnce(firstPull).mockImplementationOnce(firstPull)
+  const commands = []
+  syncApi.commands.mockImplementation(async (operationId, changes) => {
+    commands.push({ operationId, changes })
+    throw new Error('保留批次供下次重放')
+  })
+  try {
+    await Promise.all([syncNow(), second.syncNow()])
+    const outbox = await db.outbox.toArray()
+    expect(outbox.map((row) => row.recordId).sort()).toEqual(['english', 'math'])
+    expect(outbox.every((row) => row.version)).toBe(true)
+    expect(commands).toHaveLength(2)
+    expect(commands[0].changes).toHaveLength(2)
+    expect(commands[1]).toEqual(commands[0])
+  } finally {
+    second.resetSyncRuntime()
+  }
+})
+
+it('首登入队中断，不能只留下半份队列或标记已完成', async () => {
+  await db.tasks.bulkPut([
+    { id: 'a', title: '任务A' },
+    { id: 'b', title: '任务B' },
+  ])
+  const failSecond = (_key, row) => {
+    if (row.recordId === 'b') throw new Error('写入中断')
+  }
+  db.outbox.hook('creating', failSecond)
+  try {
+    expect(await syncNow()).toBe(false)
+  } finally {
+    db.outbox.hook('creating').unsubscribe(failSecond)
+  }
+  expect(await db.outbox.count()).toBe(0)
+  expect(await db.syncMeta.get('bootstrapDone')).toBeUndefined()
+  expect(await syncNow()).toBe(true)
+  expect(syncApi.commands.mock.calls[0][1].map((row) => row.id)).toEqual(['a', 'b'])
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('其他窗口已挂起冲突但本页尚未初始化，首登也不能重发该任务', async () => {
+  const id = 'unresolved'
+  const local = { id, title: '保留待裁决内容' }
+  await db.tasks.add(local)
+  const held = {
+    id,
+    type: 'task',
+    localRecord: { ...local, type: 'task' },
+    serverRecord: pulledTask(id, 3).record,
+    serverRevision: 3,
+  }
+  await db.syncMeta.put({ key: 'conflict:' + id, value: held })
+  expect(await syncNow()).toBe(true)
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(await db.outbox.count()).toBe(0)
+  expect(await db.tasks.get(id)).toEqual(local)
+  expect(syncState.pendingConflicts).toEqual([held])
+})

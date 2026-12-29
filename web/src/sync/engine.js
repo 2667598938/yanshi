@@ -59,8 +59,6 @@ const TYPE_LABEL = {
   profile: '个人资料',
 }
 
-// 冲突挂起：等待用户裁决的记录 id（这些记录在裁决前既不重发、也不被 pull 覆盖）
-const heldIds = new Set()
 // 待裁决冲突列表（由全局 ConflictDialog 组件观察并弹窗）
 export const syncState = reactive({ pendingConflicts: [] })
 
@@ -82,12 +80,39 @@ function reflectConflict(id, value) {
   const index = syncState.pendingConflicts.findIndex((entry) => entry.id === id)
   if (!value) {
     if (index >= 0) syncState.pendingConflicts.splice(index, 1)
-    heldIds.delete(id)
     return
   }
-  heldIds.add(id)
   if (index >= 0) syncState.pendingConflicts.splice(index, 1, value)
   else syncState.pendingConflicts.push(value)
+}
+
+// The dialog is a snapshot for the user's decision, not a lock on shared data.
+// Leave an open choice untouched until resolveConflict checks its saved version.
+async function refreshConflictList() {
+  const scope = localAccountScope()
+  const rows = await scope.db.syncMeta.where('key').startsWith('conflict:').toArray()
+  scope.assertCurrent()
+  const pending = new Map(rows.map(({ value }) => [value.id, value]))
+  let resolved = false
+  for (const { id } of [...syncState.pendingConflicts]) {
+    if (pending.delete(id)) continue
+    reflectConflict(id, null)
+    resolved = true
+  }
+  for (const [id, value] of pending) reflectConflict(id, value)
+  return resolved
+}
+
+function addOutboxChange(outbox, recordId, type, expectedRevision, record) {
+  return outbox.add({
+    recordId,
+    type,
+    expectedRevision,
+    record,
+    opId: '',
+    version: uid('change-'),
+    createdAt: Date.now(),
+  })
 }
 
 async function upsertOutbox(recordId, type, expectedRevision, record) {
@@ -108,19 +133,10 @@ async function upsertOutbox(recordId, type, expectedRevision, record) {
     return
   }
   const existing = await outbox.where('recordId').equals(recordId).first()
-  const version = uid('change-')
   if (existing) {
-    await outbox.update(existing.id, { record: clean, expectedRevision, version })
+    await outbox.update(existing.id, { record: clean, expectedRevision, version: uid('change-') })
   } else {
-    await outbox.add({
-      recordId,
-      type,
-      expectedRevision,
-      record: clean,
-      opId: '',
-      version,
-      createdAt: Date.now(),
-    })
+    await addOutboxChange(outbox, recordId, type, expectedRevision, clean)
   }
 }
 
@@ -324,10 +340,11 @@ async function finishBatch(scope, batch, apply) {
 // This scan and the saved command share a write transaction, so offsets are stable.
 async function readyChanges(db) {
   const items = []
+  const held = new Set(await db.syncMeta.where('key').startsWith('conflict:').primaryKeys())
   for (let offset = 0; ; offset += batchLimit) {
     const page = await db.outbox.orderBy('createdAt').offset(offset).limit(batchLimit).toArray()
     for (const item of page) {
-      if (COMMUNITY_TYPES.has(item.type) || heldIds.has(item.recordId)) continue
+      if (COMMUNITY_TYPES.has(item.type) || held.has(`conflict:${item.recordId}`)) continue
       if (item.type === 'mistake' && item.record) {
         const row = await db.mistakes.get(item.recordId)
         if (
@@ -467,7 +484,7 @@ async function repairMissedMistake(scope, { id, record, revision }) {
   const { mistakes, outbox, syncMeta } = scope.db
   return scope.db.transaction('rw', mistakes, outbox, syncMeta, async () => {
     scope.assertCurrent()
-    if (heldIds.has(id) || (await syncMeta.get(`conflict:${id}`))) return false
+    if (await syncMeta.get(`conflict:${id}`)) return false
     if (await outbox.where('recordId').equals(id).first()) return false
     const batch = await syncMeta.get(pendingKey)
     if (batch?.value?.items.some((item) => item.recordId === id)) return false
@@ -523,7 +540,7 @@ async function pullAll() {
       checkRecordPage(data, cursor)
       for (const entry of data.records) {
         const { id, record, revision } = entry
-        if (heldIds.has(id) || (await syncMeta.get(`conflict:${id}`))) continue
+        if (await syncMeta.get(`conflict:${id}`)) continue
         if (await outbox.where('recordId').equals(id).first()) continue
         if (record === null) {
           // 删除也有版本。旧响应不能删除本机刚获提交回执的更新版本。
@@ -593,25 +610,29 @@ async function reloadStores() {
 
 // 首次登录：把本地所有未同步记录入队（换设备也能恢复）
 async function bootstrapLocal() {
-  for (const table of SYNCABLE_TABLES) {
-    const rows = await db[table].toArray()
-    for (const row of rows) {
-      if (row._rev) continue
-      if (heldIds.has(row.id)) continue
-      if (table === 'kv' && !['profile', 'preferences'].includes(row.syncType)) continue
-      const existing = await db.outbox.where('recordId').equals(row.id).first()
-      if (!existing) {
-        await db.outbox.add({
-          recordId: row.id,
-          type: table === 'kv' ? row.syncType : TYPE_BY_TABLE[table],
-          expectedRevision: 0,
-          record: stripLocal(row, table === 'kv' ? row.syncType : TYPE_BY_TABLE[table]),
-          opId: '',
-          createdAt: Date.now(),
-        })
+  const scope = localAccountScope()
+  const { db } = scope
+  const tables = [...SYNCABLE_TABLES.map((name) => db[name]), db.outbox, db.syncMeta]
+  await db.transaction('rw', tables, async () => {
+    scope.assertCurrent()
+    // Another tab may have completed the same first pull while this tab was offline.
+    if (await db.syncMeta.get('bootstrapDone')) return
+    const pending = new Set(await db.outbox.orderBy('recordId').keys())
+    const held = new Set(await db.syncMeta.where('key').startsWith('conflict:').primaryKeys())
+    for (const table of SYNCABLE_TABLES) {
+      const rows = await db[table].toArray()
+      for (const row of rows) {
+        if (row._rev || !row.id) continue
+        const type = table === 'kv' ? row.syncType : TYPE_BY_TABLE[table]
+        if (table === 'kv' && (SETTING_KEYS.get(type) !== row.id || row.key !== row.id)) continue
+        if (held.has(`conflict:${row.id}`) || pending.has(row.id)) continue
+        await addOutboxChange(db.outbox, row.id, type, 0, stripLocal(row, type))
+        pending.add(row.id)
       }
     }
-  }
+    await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+    scope.assertCurrent()
+  })
 }
 
 let syncing = false
@@ -635,7 +656,6 @@ async function ensureBootstrapped() {
     return { ready: false, pulled: false }
   }
   await bootstrapLocal()
-  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
   return { ready: true, pulled }
 }
 
@@ -671,6 +691,7 @@ export async function syncNow() {
     completeSync = resolve
   })
   try {
+    if (await refreshConflictList()) await reloadStores()
     const bootstrap = await ensureBootstrapped()
     if (!bootstrap.ready) return false
     await reconcileLegacyMistakes()
@@ -680,7 +701,9 @@ export async function syncNow() {
     const pushed = await pushOutbox()
     const changed = await pullAll()
     // 首登预拉取后刷新一次：云端默认科目进入 UI，旧数据迁移在 push 之后入队，等下一轮发送。
-    if (changed || pushed || uploaded.length || bootstrap.pulled) await reloadStores()
+    const resolvedElsewhere = await refreshConflictList()
+    if (changed || pushed || uploaded.length || bootstrap.pulled || resolvedElsewhere)
+      await reloadStores()
     await db.syncMeta.put({ key: 'lastSyncAt', value: Date.now() })
     return true
   } catch (e) {
@@ -707,12 +730,6 @@ export function scheduleSync(delay = 1500) {
 export async function initSyncForUser() {
   const auth = useAuthStore()
   if (!auth.isLoggedIn || auth.isSuperAdmin) return
-  const persisted = await db.syncMeta.toArray()
-  for (const row of persisted) {
-    if (!row.key.startsWith('conflict:') || heldIds.has(row.value.id)) continue
-    heldIds.add(row.value.id)
-    syncState.pendingConflicts.push(row.value)
-  }
   // 首登顺序由 syncNow 内的 ensureBootstrapped 保证：先拉云端，再入队本机。
   await syncNow()
   if (!periodicStarted) {
@@ -729,7 +746,6 @@ export async function initSyncForUser() {
 // 账号切换时清空内存中的冲突裁决状态（数据本身按账号分库保留）
 export function resetSyncRuntime() {
   clearTimeout(timer)
-  heldIds.clear()
   syncState.pendingConflicts.splice(0, syncState.pendingConflicts.length)
   queued = false
 }
