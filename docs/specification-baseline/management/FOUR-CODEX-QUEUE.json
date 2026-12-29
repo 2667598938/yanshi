@@ -16,8 +16,8 @@
     "target_branch": "integration/mistake-revision-322",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "code_base_ref": "2357ce5dad9a0c45ec6537546800c808d5cf3fe6",
-    "current_action": "在 #379 接口与两个独立 Chromium 上下文复现，错因改回原名后，旧编辑和旧删除分别得到 200。每次有效改名在同一事务内递增修订号，重名失败、同名提交不递增，旧指纹及过期版本返回 409。迁移保留存量条目，在已有改名修订时拒绝删列。未传版本的旧客户端仍可写入，无法保护其自身发出的陈旧请求。SQLite 含浏览器的专项 9 项通过，补充重名回滚后错因文件 7 项通过，两组有重合。SQLite 升级与模型检查、PostgreSQL 存量迁移、44 项队列规则和 Ruff 通过。 PostgreSQL 错因接口及浏览器 7 项通过，仍待同版全量与独立审核。",
-    "next_action": "核实相对 dev 的完整集成、旧版客户端兼容与 #322 独立复核。原工作树保留在 #379 做验收。"
+    "current_action": "截至 #380，源提交 5d3e439166867b27b85538e2bbeb629ee6ebedcb 与面向 dev 的合并测试提交树一致。CI 7 项作业、PostgreSQL 迁移和 R1 身份专项通过。后端 1138 项通过、5 项跳过、46 条警告，Vitest 1326 项通过、1 项默认跳过，管理员浏览器单跑 1 项通过。隔离钱包 5 项、浏览器 25 项、身份 73 项和本地扩展 146 项通过。未取得同版独立审查，未合并、未部署。",
+    "next_action": "按 Owner 指令，当前交接后暂停。恢复时复核 #380 同版独审和 #196 的其他资料字段及历史无效待发记录，后两项由静态检查提出，尚待复现。保留 #322 无版本旧客户端限制、真机和真实对象存储验收。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8519,7 +8519,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "pending",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "server/app/routers/error_types.py",
@@ -8533,7 +8533,7 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "复现 #322。两个独立 Chromium 上下文使用同一合成账号。先打开删除确认，另一端改名后原端确认，#377 对应版本误删了改名后的条目。新前端带上所见条目的版本，服务端在账号目录锁内校验。旧版本的改名或删除返回 409，前端刷新并保留改名草稿，已有错题不改标签。沿用旧客户端无版本请求的兼容行为。错题前端 132 项、SQLite 接口 5 项和浏览器 2 项、PostgreSQL 接口与浏览器 6 项通过。#354 换号与 #355 七类离线副本复测通过。仅合成数据，未在两台物理设备独立验收。 本地 Node 5 项通过，Vitest 1311 通过、1 跳过。远端合并树与 #378 源树一致，独立身份与迁移工作流通过，CI 52533509208 仍待全量回读。另以本机隔离 S3 兼容服务验证中断后恢复、重试与私有读取，SQLite 和 PostgreSQL 均通过，未使用七牛生产账号。",
+      "delivery_gate_note": "复现 #322。两个独立 Chromium 上下文使用同一合成账号。先打开删除确认，另一端改名后原端确认，#377 对应版本误删了改名后的条目。新前端带上所见条目的版本，服务端在账号目录锁内校验。旧版本的改名或删除返回 409，前端刷新并保留改名草稿，已有错题不改标签。沿用旧客户端无版本请求的兼容行为。错题前端 132 项、SQLite 接口 5 项和浏览器 2 项、PostgreSQL 接口与浏览器 6 项通过。#354 换号与 #355 七类离线副本复测通过。仅合成数据，未在两台物理设备独立验收。 本地 Node 5 项通过，Vitest 1311 通过、1 跳过。远端合并树与 #378 源树一致，独立身份与迁移工作流通过，CI 52533509208 仍待全量回读。另以本机隔离 S3 兼容服务验证中断后恢复、重试与私有读取，SQLite 和 PostgreSQL 均通过，未使用七牛生产账号。 最终回读本提交三项正式工作流均通过，合并树与各作业编号见交接台账。独审待完成。",
       "pr": 378,
       "code_candidate_sha": "de6a2a9d3944f70b465927295ce93127cb7ab777"
     },
@@ -8553,7 +8553,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "pending",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "web/src/composables/useStudyGoal.js",
@@ -8563,7 +8563,7 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "在 #378 的 Chromium、IndexedDB 和本机 API 复现。布尔型目标通过备份预览后，资料与下一条正常任务同批收到 400，两条均滞留。修复后预览和导入拒绝错误目标，新任务获 200 并能在服务端回读，待发队列为空。兼容数字字符串、空目标和本人已有的休息日，保留隐私字段隔离。前端专项 58 项、构建、格式、队列与 44 项规则测试通过。390 及 1280 像素下，SQLite 和 PostgreSQL 各 2 项引导、双账号切换、备份拒绝及后续保存通过。 本地 Node 5、Vitest 1326 通过，默认跳过的管理员浏览器另跑 1 项通过。SQLite 备份与附件 30 项通过，隔离 S3 兼容服务的中断恢复及业务引用验证在 SQLite 和 PostgreSQL 各 3 项通过，未连接生产。",
+      "delivery_gate_note": "在 #378 的 Chromium、IndexedDB 和本机 API 复现。布尔型目标通过备份预览后，资料与下一条正常任务同批收到 400，两条均滞留。修复后预览和导入拒绝错误目标，新任务获 200 并能在服务端回读，待发队列为空。兼容数字字符串、空目标和本人已有的休息日，保留隐私字段隔离。前端专项 58 项、构建、格式、队列与 44 项规则测试通过。390 及 1280 像素下，SQLite 和 PostgreSQL 各 2 项引导、双账号切换、备份拒绝及后续保存通过。 本地 Node 5、Vitest 1326 通过，默认跳过的管理员浏览器另跑 1 项通过。SQLite 备份与附件 30 项通过，隔离 S3 兼容服务的中断恢复及业务引用验证在 SQLite 和 PostgreSQL 各 3 项通过，未连接生产。 最终回读本提交三项正式工作流均通过，合并树与各作业编号见交接台账。独审待完成。",
       "pr": 379,
       "code_candidate_sha": "2357ce5dad9a0c45ec6537546800c808d5cf3fe6"
     },
@@ -8573,7 +8573,7 @@
       "target_branch": "integration/mistake-revision-322",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "2357ce5dad9a0c45ec6537546800c808d5cf3fe6",
-      "next_action": "核实相对 dev 的完整集成、旧版客户端兼容与 #322 独立复核。原工作树保留在 #379 做验收。",
+      "next_action": "按 Owner 指令，当前交接后暂停。恢复时复核 #380 同版独审和 #196 的其他资料字段及历史无效待发记录，后两项由静态检查提出，尚待复现。保留 #322 无版本旧客户端限制、真机和真实对象存储验收。",
       "id": "MISTAKE-T17-322-MONOTONIC",
       "issue": 322,
       "base_branch": "dev",
@@ -8583,7 +8583,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "server/app/models/account.py",
@@ -8596,7 +8596,9 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "在 #379 接口与两个独立 Chromium 上下文复现，错因改回原名后，旧编辑和旧删除分别得到 200。每次有效改名在同一事务内递增修订号，重名失败、同名提交不递增，旧指纹及过期版本返回 409。迁移保留存量条目，在已有改名修订时拒绝删列。未传版本的旧客户端仍可写入，无法保护其自身发出的陈旧请求。SQLite 含浏览器的专项 9 项通过，补充重名回滚后错因文件 7 项通过，两组有重合。SQLite 升级与模型检查、PostgreSQL 存量迁移、44 项队列规则和 Ruff 通过。 PostgreSQL 错因接口及浏览器 7 项通过，仍待同版全量与独立审核。"
+      "delivery_gate_note": "在 #379 接口与两个独立 Chromium 上下文复现，错因改回原名后，旧编辑和旧删除分别得到 200。每次有效改名在同一事务内递增修订号，重名失败、同名提交不递增，旧指纹及过期版本返回 409。迁移保留存量条目，在已有改名修订时拒绝删列。未传版本的旧客户端仍可写入，无法保护其自身发出的陈旧请求。SQLite 含浏览器的专项 9 项通过，补充重名回滚后错因文件 7 项通过，两组有重合。SQLite 升级与模型检查、PostgreSQL 存量迁移、44 项队列规则和 Ruff 通过。 PostgreSQL 错因接口及浏览器 7 项通过，仍待同版全量与独立审核。 最终回读本提交三项正式工作流均通过，合并树与各作业编号见交接台账。独审待完成。",
+      "pr": 380,
+      "code_candidate_sha": "5d3e439166867b27b85538e2bbeb629ee6ebedcb"
     }
   ],
   "required_workflows_by_pr": {

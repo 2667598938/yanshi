@@ -4381,7 +4381,7 @@
     "scope": "修复 #322 错因改名后再改回原名时，旧提交与删除确认重新生效",
     "workspace": "/workspace/yanshi-revision",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "integration_ci": "not_run",
+    "integration_ci": "success",
     "release_status": "blocked",
     "target_branch": "integration/mistake-revision-322",
     "code_base_ref": "2357ce5dad9a0c45ec6537546800c808d5cf3fe6",
@@ -4389,8 +4389,8 @@
     "base_branch": "dev",
     "audit_status": "pending",
     "task_id": "MISTAKE-T17-322-MONOTONIC",
-    "next_action": "核实相对 dev 的完整集成、旧版客户端兼容与 #322 独立复核。原工作树保留在 #379 做验收。",
-    "verification": "在 #379 接口与两个独立 Chromium 上下文复现，错因改回原名后，旧编辑和旧删除分别得到 200。每次有效改名在同一事务内递增修订号，重名失败、同名提交不递增，旧指纹及过期版本返回 409。迁移保留存量条目，在已有改名修订时拒绝删列。未传版本的旧客户端仍可写入，无法保护其自身发出的陈旧请求。SQLite 含浏览器的专项 9 项通过，补充重名回滚后错因文件 7 项通过，两组有重合。SQLite 升级与模型检查、PostgreSQL 存量迁移、44 项队列规则和 Ruff 通过。 PostgreSQL 错因接口及浏览器 7 项通过，仍待同版全量与独立审核。",
+    "next_action": "按 Owner 指令，当前交接后暂停。恢复时复核 #380 同版独审和 #196 的其他资料字段及历史无效待发记录，后两项由静态检查提出，尚待复现。保留 #322 无版本旧客户端限制、真机和真实对象存储验收。",
+    "verification": "截至 #380，源提交 5d3e439166867b27b85538e2bbeb629ee6ebedcb 与面向 dev 的合并测试提交树一致。CI 7 项作业、PostgreSQL 迁移和 R1 身份专项通过。后端 1138 项通过、5 项跳过、46 条警告，Vitest 1326 项通过、1 项默认跳过，管理员浏览器单跑 1 项通过。隔离钱包 5 项、浏览器 25 项、身份 73 项和本地扩展 146 项通过。未取得同版独立审查，未合并、未部署。",
     "integration_checks": [
       {
         "pr": 373,
@@ -4708,7 +4708,324 @@
           }
         ],
         "timestamp": "2026-12-29 13:41:39 UTC"
+      },
+      {
+        "pr": 378,
+        "head": "de6a2a9d3944f70b465927295ce93127cb7ab777",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "7b3a4e1edc406cbc7cae503b7859f6cf5d2e67b9",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "de6a2a9d3944f70b465927295ce93127cb7ab777"
+        ],
+        "tree": "44df0861c4f7b254977a702732e70aedb761e218",
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52533509185,
+            "path": ".github/workflows/postgres-migrations.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52533509185",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162532757209,
+                "name": "legacy-room-migration",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52533509186,
+            "path": ".github/workflows/r1-identity.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52533509186",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162532757404,
+                "name": "isolated-postgres",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ]
+              }
+            ]
+          },
+          {
+            "id": 52533509208,
+            "path": ".github/workflows/ci.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52533509208",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162532757788,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162532758010,
+                "name": "四人任务队列与审查规则",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162532758097,
+                "name": "Linux容器部署验收",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162532758114,
+                "name": "后端依赖安全审计",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162532758126,
+                "name": "后端测试",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162532758137,
+                "name": "前端构建",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162532758284,
+                "name": "前后端格式与静态检查",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          }
+        ],
+        "timestamp": "2026-12-29 14:14:09 UTC"
+      },
+      {
+        "pr": 379,
+        "head": "2357ce5dad9a0c45ec6537546800c808d5cf3fe6",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "ab197376f757fa62476385c836ce0a7b27b5520e",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "2357ce5dad9a0c45ec6537546800c808d5cf3fe6"
+        ],
+        "tree": "93377c6a58733c907483fa0bfd64c950bb06fff7",
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52534597105,
+            "path": ".github/workflows/ci.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52534597105",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162536482678,
+                "name": "后端测试",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162536483012,
+                "name": "前后端格式与静态检查",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162536483080,
+                "name": "Linux容器部署验收",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162536483234,
+                "name": "后端依赖安全审计",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162536483315,
+                "name": "前端构建",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162536483345,
+                "name": "四人任务队列与审查规则",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162536483372,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52534597109,
+            "path": ".github/workflows/postgres-migrations.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52534597109",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162536482928,
+                "name": "legacy-room-migration",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52534597100,
+            "path": ".github/workflows/r1-identity.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52534597100",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162536482473,
+                "name": "isolated-postgres",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ]
+              }
+            ]
+          }
+        ],
+        "timestamp": "2026-12-29 17:10:21 UTC"
+      },
+      {
+        "pr": 380,
+        "head": "5d3e439166867b27b85538e2bbeb629ee6ebedcb",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "e267ac5c3b499357f076bfc20ba78424b2089ba0",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "5d3e439166867b27b85538e2bbeb629ee6ebedcb"
+        ],
+        "tree": "018dac62077e3db242ab415498f1d90839d042c3",
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52535968314,
+            "path": ".github/workflows/ci.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52535968314",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162541232842,
+                "name": "前端构建",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162541233344,
+                "name": "四人任务队列与审查规则",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162541233354,
+                "name": "后端依赖安全审计",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162541233553,
+                "name": "后端测试",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162541233570,
+                "name": "前后端格式与静态检查",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162541233603,
+                "name": "Linux容器部署验收",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162541233620,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52535968397,
+            "path": ".github/workflows/postgres-migrations.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52535968397",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162541232857,
+                "name": "legacy-room-migration",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52535968317,
+            "path": ".github/workflows/r1-identity.yml",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52535968317",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162541233263,
+                "name": "isolated-postgres",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ]
+              }
+            ]
+          }
+        ],
+        "timestamp": "2026-12-29 17:10:24 UTC"
       }
-    ]
+    ],
+    "pr": 380,
+    "code_candidate_sha": "5d3e439166867b27b85538e2bbeb629ee6ebedcb"
   }
 }
