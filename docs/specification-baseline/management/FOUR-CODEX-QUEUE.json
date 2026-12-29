@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "REV-T06-CLEANUP",
-    "scope": "附件清理遇到云存储客户端初始化或关闭故障时保留失败登记并继续处理其他对象",
+    "task_id": "T18-DELETE-GUARD",
+    "scope": "旧详情删除前检查同账号最新编辑、复习及未裁决冲突，保留待同步数据",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/attachment-cleanup-retry-dec29",
+    "target_branch": "integration/mistake-delete-guard-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "87b6d331e617af3c25c5be6207c4c9ceee6cc58f",
-    "current_action": "已回读 #334 与 #335，模拟存储三种删除故障并完成双库回归。",
-    "next_action": "按草稿最新提交独立复核 #328 的恢复重试、#322 的回执顺序和 #331 的跨端复习时间。真实云存储、真机验收与集成 CI 分别记录。"
+    "code_base_ref": "fab866b5a067a417835853447b90289bb821ce91",
+    "current_action": "已回读 #336。7 个前端测试文件 95 项通过，SQLite 与 PostgreSQL 上的 Chromium 双窗口断网复验均通过。",
+    "next_action": "核对错题详情、题图选择及转到 AI 的草稿在登录切换时的归属。按固定提交独立复验 T16、T18 和 #331。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -7383,7 +7383,45 @@
       "release_status": "blocked",
       "code_candidate_sha": "21d81cde8f4b06052c2f69de8363ba256174ee35",
       "pr": 335,
-      "evidence_path": "docs/specification-baseline/evidence/20261229-attachment-cleanup-retry/README.md"
+      "evidence_path": "docs/specification-baseline/evidence/20261229-attachment-cleanup-retry/README.md",
+      "candidate_sha": "fab866b5a067a417835853447b90289bb821ce91",
+      "handoff_id": "H-REV-T06-CLEANUP"
+    },
+    {
+      "id": "T18-DELETE-GUARD",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "REV-T06-CLEANUP"
+      ],
+      "write_paths": [
+        "web/src/stores/mistakes.js",
+        "web/src/views/MistakesView.vue",
+        "web/tests/mistake-delete-retry.test.js",
+        "server/app/tests/mistake_review_browser_check.py",
+        "web/tests/sync.test.js",
+        "docs/specification-baseline/evidence/20261229-mistake-delete-guard/README.md",
+        "docs/specification-baseline/evidence/20261229-mistake-delete-guard/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "待父级验收与独立复核，开发自测见证据。",
+      "scope": "旧详情删除前检查同账号最新编辑、复习及未裁决冲突，保留待同步数据",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "fab866b5a067a417835853447b90289bb821ce91",
+      "base_branch": "integration/attachment-cleanup-retry-dec29",
+      "target_branch": "integration/mistake-delete-guard-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "72aa4f32008414d1eae96c47f9664d65c70be97f",
+      "pr": 336,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-mistake-delete-guard/README.md"
     }
   ],
   "required_workflows_by_pr": {

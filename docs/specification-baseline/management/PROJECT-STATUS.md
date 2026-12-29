@@ -1,5 +1,9 @@
 # 项目状态 C2
 
+## 2026-12-29 错题删除与跨窗口复习保护
+
+[草稿 #336](https://github.com/2667598938/yanshi/pull/336) 保护另一窗口刚保存的题文、题图和复习进度，避免改写待裁决冲突及已经排队的删除。 [开发复验](../evidence/20261229-mistake-delete-guard/README.md)通过，仍待独立审查与集成 CI。
+
 ## 2026-12-29 附件清理重试
 
 [草稿 #335](https://github.com/2667598938/yanshi/pull/335) 接续 #328。云存储客户端创建、删除或关闭失败时，保留该对象的重试登记，继续处理同批其他文件。SQLite 与 PostgreSQL 各通过 20 项[附件恢复与配额回归](../evidence/20261229-attachment-cleanup-retry/README.md)。七牛路径使用模拟客户端，实际服务和独立复验仍待核对。

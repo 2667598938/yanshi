@@ -3076,7 +3076,41 @@
         "docs/specification-baseline/management/PROJECT-STATUS.md"
       ],
       "local_status": "修复前 2 项失败，1 项通过。修复后 SQLite 与 PostgreSQL 各 20 项通过，Ruff 通过。",
-      "next_action": "按草稿最新提交独立复核 #328 的恢复重试、#322 的回执顺序和 #331 的跨端复习时间。真实云存储、真机验收与集成 CI 分别记录。"
+      "next_action": "按草稿最新提交独立复核 #328 的恢复重试、#322 的回执顺序和 #331 的跨端复习时间。真实云存储、真机验收与集成 CI 分别记录。",
+      "candidate_sha": "fab866b5a067a417835853447b90289bb821ce91"
+    },
+    {
+      "id": "H-T18-DELETE-GUARD",
+      "task_id": "T18-DELETE-GUARD",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "旧详情删除前检查同账号最新编辑、复习及未裁决冲突，保留待同步数据",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "fab866b5a067a417835853447b90289bb821ce91",
+      "base_branch": "integration/attachment-cleanup-retry-dec29",
+      "target_branch": "integration/mistake-delete-guard-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "72aa4f32008414d1eae96c47f9664d65c70be97f",
+      "pr": 336,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-mistake-delete-guard/README.md",
+      "evidence_sha256": "406f95cd0cd2ed0e23be1aeb3c085fe1606f830baaf8041b3c330443a72c804e",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "web/src/stores/mistakes.js",
+        "web/src/views/MistakesView.vue",
+        "web/tests/mistake-delete-retry.test.js",
+        "server/app/tests/mistake_review_browser_check.py",
+        "web/tests/sync.test.js",
+        "docs/specification-baseline/evidence/20261229-mistake-delete-guard/README.md",
+        "docs/specification-baseline/evidence/20261229-mistake-delete-guard/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "local_status": "7 个前端测试文件 95 项通过，SQLite 与 PostgreSQL 上的 Chromium 双窗口断网复验均通过。",
+      "next_action": "核对错题详情、题图选择及转到 AI 的草稿在登录切换时的归属。按固定提交独立复验 T16、T18 和 #331。"
     }
   ],
   "required_fields": [
@@ -3568,19 +3602,18 @@
         "learning": "codex-3"
       }
     },
-    "task_id": "REV-T06-CLEANUP",
-    "next_action": "按草稿最新提交独立复核 #328 的恢复重试、#322 的回执顺序和 #331 的跨端复习时间。真实云存储、真机验收与集成 CI 分别记录。",
-    "scope": "附件清理遇到云存储客户端初始化或关闭故障时保留失败登记并继续处理其他对象",
+    "task_id": "T18-DELETE-GUARD",
+    "next_action": "核对错题详情、题图选择及转到 AI 的草稿在登录切换时的归属。按固定提交独立复验 T16、T18 和 #331。",
+    "scope": "旧详情删除前检查同账号最新编辑、复习及未裁决冲突，保留待同步数据",
     "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "87b6d331e617af3c25c5be6207c4c9ceee6cc58f",
-    "base_branch": "integration/reasons-receipt-order-dec29",
-    "target_branch": "integration/attachment-cleanup-retry-dec29",
-    "issue": 328,
+    "code_base_ref": "fab866b5a067a417835853447b90289bb821ce91",
+    "base_branch": "integration/attachment-cleanup-retry-dec29",
+    "target_branch": "integration/mistake-delete-guard-dec29",
     "audit_status": "pending",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "code_candidate_sha": "21d81cde8f4b06052c2f69de8363ba256174ee35",
-    "pr": 335
+    "code_candidate_sha": "72aa4f32008414d1eae96c47f9664d65c70be97f",
+    "pr": 336
   }
 }
