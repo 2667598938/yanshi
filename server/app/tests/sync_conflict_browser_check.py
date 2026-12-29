@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+import pytest
 from starlette.responses import FileResponse
 
 from app.tests.postgres_room_browser_check import local_site
@@ -10,22 +11,17 @@ from app.tests.test_room_sharing import account, admin
 from app.tests.test_sync import op_id, send, task
 
 
-def test_resolving_elsewhere_allows_next_task_edit(client):
-    from playwright.sync_api import expect, sync_playwright
+@pytest.fixture
+def task_site(client):
+    from playwright.sync_api import sync_playwright
 
-    _, me = account(client, admin(client), 1)
+    uid, me = account(client, admin(client), 1)
     assert client.put("/api/v1/users/me", headers=me, json={"onboarding_state": "done"}).is_success
-    key = "task-shared-conflict"
-
-    def update(revision, title):
-        change = {"id": key, "expectedRevision": revision, "record": task(key, title)}
-        assert send(client, me, op_id(), [change]).is_success
 
     @client.app.get("/tasks")
     def tasks():
         return FileResponse(Path(__file__).resolve().parents[3] / "web/dist/index.html")
 
-    update(0, "复习极限")
     with local_site(client.app) as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("MISTAKE_CHROMIUM"))
         try:
@@ -44,33 +40,123 @@ def test_resolving_elsewhere_allows_next_task_edit(client):
                 page.goto(origin + "/tasks", wait_until="domcontentloaded")
                 return page
 
-            first = open_tasks()
-            checkbox = first.get_by_role("button", name="完成任务：复习极限", exact=True)
-            expect(checkbox).to_be_visible(timeout=15000)
-            ctx.set_offline(True)
-            checkbox.click()
-            expect(first.get_by_role("button", name="重开任务：复习极限")).to_be_visible()
-            update(1, "复习函数极限")
-            ctx.set_offline(False)
-            expect(first.locator(".cf-card")).to_contain_text("复习函数极限", timeout=15000)
-            second = open_tasks()
-            expect(second.locator(".cf-card")).to_contain_text("复习函数极限", timeout=15000)
-            second.locator(".cf-btn.cloud").click()
-            expect(second.locator(".cf-card")).to_have_count(0)
-            expect(second.get_by_role("button", name="完成任务：复习函数极限")).to_be_visible()
-            second.close()
-
-            # Only the original window can consume this new version.
-            update(2, "复习函数极限并整理错题")
-            first.bring_to_front()
-            with first.expect_request("**/api/v1/sync/records*"):
-                first.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-            expect(first.locator(".cf-card")).to_have_count(0, timeout=10000)
-            expect(
-                first.get_by_role("button", name="完成任务：复习函数极限并整理错题")
-            ).to_be_visible(timeout=10000)
-            snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
-            saved = next(row for row in snapshot["records"] if row["id"] == key)
-            assert saved["revision"] == 3 and saved["record"]["done"] == 0
+            yield uid, me, ctx, open_tasks
         finally:
             browser.close()
+
+
+def test_resolving_elsewhere_allows_next_task_edit(client, task_site):
+    from playwright.sync_api import expect
+
+    _, me, ctx, open_tasks = task_site
+    key = "task-shared-conflict"
+
+    def update(revision, title):
+        change = {"id": key, "expectedRevision": revision, "record": task(key, title)}
+        assert send(client, me, op_id(), [change]).is_success
+
+    update(0, "复习极限")
+    first = open_tasks()
+    checkbox = first.get_by_role("button", name="完成任务：复习极限", exact=True)
+    expect(checkbox).to_be_visible(timeout=15000)
+    ctx.set_offline(True)
+    checkbox.click()
+    expect(first.get_by_role("button", name="重开任务：复习极限")).to_be_visible()
+    update(1, "复习函数极限")
+    ctx.set_offline(False)
+    expect(first.locator(".cf-card")).to_contain_text("复习函数极限", timeout=15000)
+    second = open_tasks()
+    expect(second.locator(".cf-card")).to_contain_text("复习函数极限", timeout=15000)
+    second.locator(".cf-btn.cloud").click()
+    expect(second.locator(".cf-card")).to_have_count(0)
+    expect(second.get_by_role("button", name="完成任务：复习函数极限")).to_be_visible()
+    second.close()
+
+    # Only the original window can consume this new version.
+    update(2, "复习函数极限并整理错题")
+    first.bring_to_front()
+    with first.expect_request("**/api/v1/sync/records*"):
+        first.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(first.locator(".cf-card")).to_have_count(0, timeout=10000)
+    expect(first.get_by_role("button", name="完成任务：复习函数极限并整理错题")).to_be_visible(
+        timeout=10000
+    )
+    snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
+    saved = next(row for row in snapshot["records"] if row["id"] == key)
+    assert saved["revision"] == 3 and saved["record"]["done"] == 0
+
+
+def test_reopen_legacy_duplicate_first_login(client, task_site):
+    from playwright.sync_api import expect
+
+    uid, me, ctx, open_tasks = task_site
+    key = "old-start"
+    original = task(key, "旧版首登任务")
+    command = {"id": key, "expectedRevision": 0, "record": original}
+    old_id = op_id()
+    rejected = send(client, me, old_id, [command, command])
+    assert rejected.status_code == 400 and rejected.json()["code"] == 40004
+
+    # Wait for a real initial account sync, not simply the existence of an IndexedDB name.
+    seed = {"id": "seed", "expectedRevision": 0, "record": task("seed", "初始化检查")}
+    assert send(client, me, op_id(), [seed]).is_success
+    first = open_tasks()
+    expect(first.get_by_role("button", name="完成任务：初始化检查")).to_be_visible(timeout=15000)
+    with first.expect_request("**/api/v1/sync/records*"):
+        first.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    ctx.set_offline(True)
+    first.evaluate(
+        """async ({name, record, operationId}) => {
+            const db = await new Promise((resolve, reject) => {
+              const request = indexedDB.open(name)
+              request.onsuccess = () => resolve(request.result)
+              request.onerror = () => reject(request.error)
+            })
+            try {
+              if (!db.objectStoreNames.contains('syncMeta')) throw new Error('missing schema: ' + db.name)
+              const tx = db.transaction(['outbox', 'tasks', 'syncMeta'], 'readwrite')
+              await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error('fixture transaction timed out')), 10000)
+                tx.oncomplete = () => { clearTimeout(timer); resolve() }
+                tx.onabort = () => { clearTimeout(timer); reject(tx.error) }
+                const {type, ...local} = record
+                tx.objectStore('tasks').add(local)
+                const items = [101, 102].map(id => ({
+                  id, recordId: local.id, type, record, opId: '', expectedRevision: 0, createdAt: id
+                }))
+                for (const item of items) tx.objectStore('outbox').add(item)
+                tx.objectStore('syncMeta').put({
+                  key: 'pendingLearningCommand', value: {operationId, items}
+                })
+              })
+            } finally {
+              db.close()
+            }
+        }""",
+        {"name": f"yanshi_db_u{uid}", "record": original, "operationId": old_id},
+    )
+    first.close()
+    ctx.set_offline(False)
+    posted = []
+    ctx.on(
+        "request",
+        lambda r: (
+            posted.append(r.post_data_json) if r.url.endswith("/api/v1/sync/commands") else None
+        ),
+    )
+    with ctx.expect_event(
+        "response", predicate=lambda r: r.url.endswith("/api/v1/sync/commands")
+    ) as sent:
+        reopened = open_tasks()
+    assert sent.value.ok
+    expect(reopened.get_by_role("button", name="完成任务：旧版首登任务")).to_be_visible(
+        timeout=15000
+    )
+    with reopened.expect_request("**/api/v1/sync/records*"):
+        reopened.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    assert len(posted) == 1
+    assert posted[0]["operationId"] != old_id and posted[0]["changes"] == [command]
+    snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
+    rows = [r for r in snapshot["records"] if r["id"] == key]
+    assert len(rows) == 1 and rows[0]["revision"] == 1
+    assert rows[0]["record"]["title"] == original["title"]

@@ -850,3 +850,129 @@ it('其他窗口已挂起冲突但本页尚未初始化，首登也不能重发�
   expect(await db.tasks.get(id)).toEqual(local)
   expect(syncState.pendingConflicts).toEqual([held])
 })
+
+async function seedLegacyCopies(mode) {
+  const id = 'old-first-login'
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await db.tasks.add({ id, title: '本机原任务' })
+  const copy = {
+    recordId: id,
+    type: 'task',
+    record: { id, type: 'task', title: '本机原任务' },
+    expectedRevision: 0,
+    opId: '',
+    createdAt: 1,
+  }
+  await db.outbox.bulkAdd([copy, { ...copy, createdAt: 2 }])
+  const items = await db.outbox.toArray()
+  if (mode !== 'unsent') {
+    await db.syncMeta.put({
+      key: 'pendingLearningCommand',
+      value: {
+        operationId: 'old-command',
+        items: mode === 'single' ? [items[0]] : items,
+      },
+    })
+  }
+  syncApi.commands.mockImplementation(async (operationId, changes) => {
+    if (new Set(changes.map((c) => c.id)).size !== changes.length)
+      throw { status: 400, code: 40004 }
+    return { operationId, ...ack(changes) }
+  })
+  return { id, items }
+}
+
+it.each(['unsent', 'duplicate', 'single'])(
+  '升级后旧首登副本 %s 只发一次且不会挡住后续任务',
+  async (mode) => {
+    const { id } = await seedLegacyCopies(mode)
+    await writeRecord('tasks', { id: 'after-copy', title: '后续任务' }, { create: true })
+    expect(await syncNow()).toBe(true)
+    await syncNow()
+    const calls = syncApi.commands.mock.calls
+    expect(calls.flatMap(([, changes]) => changes.map((c) => c.id))).toEqual([id, 'after-copy'])
+    if (mode === 'single') expect(calls[0][0]).toBe('old-command')
+    else expect(calls[0][0]).not.toBe('old-command')
+    expect((await db.tasks.get(id))._rev).toBe(1)
+    expect((await db.tasks.get('after-copy'))._rev).toBe(1)
+    expect(await db.outbox.count()).toBe(0)
+    expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+  },
+)
+
+it.each(['edited', 'deleted'])(
+  '旧批次的重复记录已被本机%s时保留最新操作，丢响应后重放修复后的命令',
+  async (mode) => {
+    const { id } = await seedLegacyCopies('duplicate')
+    if (mode === 'edited') await patchRecord('tasks', id, { title: '离线再编辑' })
+    else await enqueueDelete('tasks', id)
+    syncApi.commands.mockRejectedValueOnce(new Error('响应丢失'))
+    expect(await syncNow()).toBe(false)
+    const first = syncApi.commands.mock.calls[0]
+    expect(first[0]).not.toBe('old-command')
+    expect(first[1]).toHaveLength(1)
+    if (mode === 'edited') expect(first[1][0].record.title).toBe('离线再编辑')
+    else expect(first[1][0].record).toBeNull()
+    db.close()
+    await db.open()
+    expect(await syncNow()).toBe(true)
+    expect(syncApi.commands.mock.calls[1]).toEqual(first)
+    expect(await db.outbox.count()).toBe(0)
+    if (mode === 'edited')
+      expect(await db.tasks.get(id)).toMatchObject({ title: '离线再编辑', _rev: 1 })
+    else expect(await db.tasks.get(id)).toBeUndefined()
+  },
+)
+
+it('内容不一致的无版本记录不自动丢弃', async () => {
+  const { items } = await seedLegacyCopies('unsent')
+  await db.outbox.update(items[1].id, { record: { ...items[1].record, title: '另一份未确认内容' } })
+  const before = await db.outbox.toArray()
+  expect(await syncNow()).toBe(false)
+  expect(await db.outbox.toArray()).toEqual(before)
+})
+
+it('替换旧批次时写入中断，保留两个原始副本及原始命令', async () => {
+  const { items } = await seedLegacyCopies('duplicate')
+  const fail = () => {
+    throw new Error('保存失败')
+  }
+  db.syncMeta.hook('updating', fail)
+  try {
+    expect(await syncNow()).toBe(false)
+  } finally {
+    db.syncMeta.hook('updating').unsubscribe(fail)
+  }
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(await db.outbox.toArray()).toEqual(items)
+  expect((await db.syncMeta.get('pendingLearningCommand')).value).toEqual({
+    operationId: 'old-command',
+    items,
+  })
+  expect(await syncNow()).toBe(true)
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('有效的单条旧命令已在途并发生编辑时，先原样重放，再发送新版', async () => {
+  const { id, items } = await seedLegacyCopies('single')
+  await patchRecord('tasks', id, { title: '命令在途时的新内容' })
+  expect(await syncNow()).toBe(true)
+  await waitForSync()
+  expect(syncApi.commands.mock.calls[0]).toEqual([
+    'old-command',
+    [{ id, expectedRevision: 0, record: items[0].record }],
+  ])
+  expect(syncApi.commands.mock.calls[1][1]).toMatchObject([
+    { id, expectedRevision: 1, record: { title: '命令在途时的新内容' } },
+  ])
+  expect(await db.tasks.get(id)).toMatchObject({ title: '命令在途时的新内容', _rev: 2 })
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('同名同内容但有独立编辑版本的记录不当成旧首登副本', async () => {
+  const { items } = await seedLegacyCopies('unsent')
+  await db.outbox.update(items[1].id, { version: 'independent-edit' })
+  const before = await db.outbox.toArray()
+  expect(await syncNow()).toBe(false)
+  expect(await db.outbox.toArray()).toEqual(before)
+})

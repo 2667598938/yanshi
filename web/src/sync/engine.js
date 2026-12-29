@@ -368,6 +368,46 @@ function matchesReceipt(change, sent) {
   return change.record?.id === change.id && change.record.type === sent.type
 }
 
+// Older concurrent first logins could enqueue identical, unversioned rows.
+// The server rejects duplicate IDs before recording an operation. A command
+// containing only one copy can already have succeeded and must keep its ID.
+function legacySeed(item) {
+  return (
+    item.version === undefined &&
+    item.opId === '' &&
+    item.expectedRevision === 0 &&
+    item.record?.id === item.recordId &&
+    item.record?.type === item.type &&
+    Object.hasOwn(TABLE_BY_TYPE, item.type)
+  )
+}
+
+async function removeBootstrapCopies(db, items) {
+  const seen = new Set()
+  let rebuild = false
+  for (const seed of items) {
+    const id = seed.recordId
+    if (!legacySeed(seed) || seen.has(id)) continue
+    seen.add(id)
+    const [first, ...copies] = await db.outbox.where('recordId').equals(id).toArray()
+    if (!copies.length) continue
+    const body = JSON.stringify(seed.record)
+    const same = (row) => legacySeed(row) && JSON.stringify(row.record) === body
+    const sent = items.filter((item) => item.recordId === id)
+    if (!copies.every(same) || !sent.every(same)) continue
+    // Edits and deletes always update the first row. Keep its current version
+    // only if the saved command proves which original row it replaced.
+    if (
+      !same(first) &&
+      !(first.version && first.type === seed.type && sent.some((item) => item.id === first.id))
+    )
+      continue
+    await db.outbox.bulkDelete(copies.map((row) => row.id))
+    if (sent.length > 1) rebuild = true
+  }
+  return rebuild
+}
+
 async function pushOutbox() {
   const scope = localAccountScope()
   const { db } = scope
@@ -377,11 +417,17 @@ async function pushOutbox() {
   await db.transaction('rw', db.outbox, db.mistakes, db.syncMeta, async () => {
     scope.assertCurrent()
     batch = (await db.syncMeta.get(pendingKey))?.value
+    let items = batch?.items ?? (await readyChanges(db))
+    if (await removeBootstrapCopies(db, items)) {
+      batch = undefined
+      items = await readyChanges(db)
+      if (!items.length) await db.syncMeta.delete(pendingKey)
+    }
+    scope.assertCurrent()
     if (batch) {
       replaying = true
       return
     }
-    const items = await readyChanges(db)
     if (!items.length) return
     // 将批次与操作ID持久化；响应丢失或页面重启时重放完全相同的命令。
     batch = { operationId: uid('op-'), items }
