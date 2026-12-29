@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "ROOM-04",
-    "scope": "同账号多端切换后统一房间位置、成员状态与在线人数的可见范围",
+    "task_id": "ROOM-05",
+    "scope": "修复同账号旧设备心跳抢回位置和乱序离线覆盖，保留个人计时与独立成员资格",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/room-position-dec29",
+    "target_branch": "integration/room-takeover-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "762277b33d5249b07ba6793960dcaae1aaacce92",
-    "current_action": "成员卡、房间列表和管理员概览按当前共同房间核对。四项问题已复现并修复，SQLite 98 项、隔离 PostgreSQL 17.12 上 13 项通过。",
-    "next_action": "核验显式位置切换和旧请求乱序。#310 及父级仍待独立审计和集成，保持真实扣费关闭。"
+    "code_base_ref": "e1f818e550d522f5bac849d80a51a1ad1fd7613d",
+    "current_action": "多端共学版本和序号已接入。SQLite 105 项、PostgreSQL 30 项、106 条成员迁移、前端 Node 5 项与 Vitest 959 项、双页面接管通过。",
+    "next_action": "固化隔离 PostgreSQL 接口回归，继续核对计时归属。#311 和父级仍需独立审计，保持真实扣费关闭。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6592,6 +6592,48 @@
       ],
       "code_candidate_sha": "761949a0b19f6b9d714967e016c4a8adb4abeff4",
       "pr": 310,
+      "draft_status": "draft_verified"
+    },
+    {
+      "owner": "codex-current",
+      "workspace": "/workspace/yanshi",
+      "reviewer": null,
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "status": "blocked",
+      "audit_status": "pending",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "正式交付依赖父级验收和独立审计。当前仅对已批准的单位置与隐私边界开展整改和草稿验证。",
+      "id": "ROOM-05",
+      "scope": "修复同账号旧设备心跳抢回位置和乱序离线覆盖，保留个人计时与独立成员资格",
+      "code_base_ref": "e1f818e550d522f5bac849d80a51a1ad1fd7613d",
+      "target_branch": "integration/room-takeover-dec29",
+      "base_branch": "integration/room-position-dec29",
+      "depends_on": [
+        "ROOM-04"
+      ],
+      "write_paths": [
+        "server/alembic/versions/b87ed13f6c02_room_position_epoch.py",
+        "server/app/models/__init__.py",
+        "server/app/models/room.py",
+        "server/app/routers/group.py",
+        "server/app/services/presence.py",
+        "server/app/services/room.py",
+        "server/app/tests/postgres_room_migration_check.py",
+        "server/app/tests/test_room_position_epoch.py",
+        "web/src/components/StudyStatusBar.vue",
+        "web/src/composables/useGroupPresence.js",
+        "web/src/stores/studyRoom.js",
+        "web/src/views/RoomView.vue",
+        "web/tests/group-presence.test.js",
+        "web/tests/study-room-session.test.js",
+        "docs/specification-baseline/evidence/20261229-room-takeover/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "code_candidate_sha": "0d221e7c7e1a5b8e7194079b830bdf8ed62ea369",
+      "pr": 311,
       "draft_status": "draft_verified"
     }
   ],
