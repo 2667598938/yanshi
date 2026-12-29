@@ -6,9 +6,11 @@ import { workspaces } from '../router/navigation'
 
 const route = useRoute()
 const auth = useAuthStore()
-const rooms = computed(() => route.meta.workspaceTab === 'rooms')
+const privateView = computed(() => ['rooms', 'mistakes'].includes(route.meta.workspaceTab))
 const viewKey = computed(() =>
-  rooms.value ? `${route.path}:${auth.user?.id}:${auth.sessionGeneration}` : route.path,
+  privateView.value
+    ? `${route.path}:${route.query?.id || ''}:${auth.user?.id}:${auth.sessionGeneration}`
+    : route.path,
 )
 const workspace = computed(() => workspaces[route.meta.workspace])
 </script>
@@ -30,7 +32,7 @@ const workspace = computed(() => workspaces[route.meta.workspace])
         </router-link>
       </nav>
     </header>
-    <p v-if="rooms && auth.activatingAccount" role="status">
+    <p v-if="privateView && auth.activatingAccount" role="status">
       本次登录的学习数据尚未就绪。若长时间无法载入，请刷新页面重试。
     </p>
     <router-view v-else :key="viewKey" />

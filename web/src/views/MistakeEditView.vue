@@ -1,8 +1,10 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ChevronLeft, Check, X, NotebookPen } from 'lucide-vue-next'
-import BlobImage from '../components/BlobImage.vue'
+import { ChevronLeft, X, NotebookPen } from 'lucide-vue-next'
+import MistakeImages from '../components/MistakeImages.vue'
+import { localAccountScope } from '../db'
+import { useAuthStore } from '../stores/auth'
 import MistakeImageCapture from '../components/MistakeImageCapture.vue'
 import { useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
@@ -20,6 +22,8 @@ const { toast } = useToast()
 const QUICK_TAGS = ['数一', '408', '英语阅读', '政治', '竞赛', '真题', '高频']
 
 const editingId = ref(null)
+const missing = ref(false)
+let original
 const isPrefilled = ref(false)
 const subjectOptions = computed(() => {
   const active = subjects.active
@@ -40,6 +44,23 @@ const sessionId = ref(null)
 const tagInput = ref('')
 const customReasons = ref([])
 const saving = ref(false)
+const processing = ref(false)
+const questionPhotos = ref(null)
+const answerPhotos = ref(null)
+const blocked = computed(() => saving.value || processing.value)
+const auth = useAuthStore()
+const scope = localAccountScope()
+const owner = auth.user?.id
+const generation = auth.sessionGeneration
+let alive = true
+onBeforeUnmount(() => {
+  alive = false
+})
+function current() {
+  return (
+    alive && scope.isCurrent() && auth.user?.id === owner && auth.sessionGeneration === generation
+  )
+}
 
 const reasonOptions = computed(() => {
   const rows = MISTAKE_REASONS.map((r) => ({ value: r.id, name: r.name }))
@@ -72,7 +93,9 @@ onMounted(() => {
   const q = route.query
   if (q.id) {
     const m = mistakes.list.find((x) => x.id === q.id)
+    missing.value = !m
     if (m) {
+      original = { updatedAt: m.updatedAt }
       editingId.value = m.id
       fSubject.value = m.subjectId
       fChapter.value = m.chapter
@@ -124,23 +147,15 @@ function removeTag(t) {
   tags.value = tags.value.filter((x) => x !== t)
 }
 
-function removeImg(i) {
-  images.value.splice(i, 1)
-}
-function removeAnswerImg(i) {
-  answerImages.value.splice(i, 1)
-}
-
 function applyExtraction(extraction) {
   fContent.value = extraction.content
   fReason.value = extraction.reason
 }
 
 async function save() {
-  if (saving.value) return
-  // P2：纯文字记录，不再支持上传新图片；题干必填。
-  if (!fContent.value.trim()) {
-    toast('请先写下题干或笔记')
+  if (blocked.value || missing.value || !current()) return
+  if (!fContent.value.trim() && !images.value.length) {
+    toast('请写下题干或笔记，或添加题目图')
     return
   }
   if (isPrefilled.value && !subjectOptions.value.some((subject) => subject.id === fSubject.value)) {
@@ -163,17 +178,27 @@ async function save() {
       sourceDate: fDate.value,
     }
     if (editingId.value) {
-      await mistakes.update(editingId.value, payload)
+      const result = await mistakes.update(editingId.value, payload, original)
+      if (!current()) return
+      if (result === 'missing' || result === 'changed') {
+        toast(
+          (result === 'missing' ? '原错题已不存在' : '原错题已在其他页面更新') +
+            '，未覆盖。当前草稿仍保留，请先复制需要的内容。',
+        )
+        return
+      }
       toast('已更新错题')
     } else {
       payload.sessionId = sessionId.value
       await mistakes.add(payload)
+      if (!current()) return
       toast(`已收录，将在 ${intervalLabel(REVIEW_INTERVALS[0])}后提醒复习`)
     }
     await router.push('/mistakes')
   } catch (error) {
+    if (!current()) return
     console.error('错题保存失败', error)
-    toast('保存失败，请重试；填写的内容仍保留在当前页')
+    toast('保存失败，请重试。填写的内容仍保留在当前页')
   } finally {
     saving.value = false
   }
@@ -185,17 +210,19 @@ async function save() {
   <div class="nav">
     <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
-      <div class="nav-title">{{ editingId ? '编辑错题' : '记一道错题' }}</div>
-      <div class="nav-sub">文字记录 + 错因 + 标签，按艾宾浩斯提醒</div>
+      <div class="nav-title">{{ editingId || missing ? '编辑错题' : '记一道错题' }}</div>
+      <div class="nav-sub">填写文字或添加题目图，保存后安排复习</div>
     </div>
   </div>
 
-  <div class="page">
+  <div v-if="missing" class="page">
+    <p role="alert">未找到原错题。请确认当前账号，或联网同步后重新打开。</p>
+    <router-link to="/mistakes">返回错题本</router-link>
+  </div>
+  <div v-else class="page">
     <p class="field-hint">
-      错题以纯文字记录。AI 截图识别需启用支持图片的模型，此前已上传的图片仍可查看。<router-link
-        to="/disclaimer"
-        >查看免责声明</router-link
-      >；隐私模式可停止小组查看。
+      题图和解析图仅自己可见。可在对应输入框粘贴截图，或选择 JPG、PNG、WebP，每张不超过 5
+      MB。离线保存后，联网自动同步。<router-link to="/disclaimer">查看免责声明</router-link>
     </p>
     <div class="card">
       <div class="f-label">所属科目</div>
@@ -266,48 +293,31 @@ async function save() {
       </div>
     </div>
 
-    <!-- 此前已上传的图片：只查看、可删除，不再提供上传入口 -->
-    <div v-if="images.length" class="card">
-      <div class="f-label">此前上传的题目图（仅查看）</div>
-      <div class="img-grid">
-        <div v-for="(b, i) in images" :key="i" class="img-cell">
-          <BlobImage
-            :blob="typeof b === 'string' ? null : b"
-            :src="typeof b === 'string' ? b : ''"
-          />
-          <button class="img-del" @click="removeImg(i)"><X :size="14" /></button>
-        </div>
-      </div>
-    </div>
-
-    <div v-if="answerImages.length" class="card">
-      <div class="f-label">此前上传的解析图（仅查看）</div>
-      <div class="img-grid">
-        <div v-for="(b, i) in answerImages" :key="i" class="img-cell">
-          <BlobImage
-            :blob="typeof b === 'string' ? null : b"
-            :src="typeof b === 'string' ? b : ''"
-          />
-          <button class="img-del" @click="removeAnswerImg(i)"><X :size="14" /></button>
-        </div>
-      </div>
-    </div>
-
     <div class="card mk-main-card">
       <MistakeImageCapture :replacing="!!fContent.trim()" @apply="applyExtraction" />
       <div class="f-label">题干摘要 / 笔记</div>
       <textarea
         v-model="fContent"
+        @paste="questionPhotos.paste($event)"
         class="big-input"
         rows="3"
         placeholder="题目、正确思路、自己卡在哪……"
       ></textarea>
 
-      <details class="advanced" :open="!!(fIdea || fAnalysis)">
-        <summary>补充思路与解析（可选）</summary>
+      <MistakeImages
+        ref="questionPhotos"
+        v-model="images"
+        label="题目图"
+        :disabled="blocked"
+        @busy="processing = $event"
+      />
+
+      <details class="advanced" :open="!!(fIdea || fAnalysis || answerImages.length)">
+        <summary>补充思路、解析和解析图（可选）</summary>
         <div class="f-label">主要思路</div>
         <textarea
           v-model="fIdea"
+          @paste="answerPhotos.paste($event)"
           class="big-input"
           rows="2"
           placeholder="这道题的关键切入点、为什么这么做"
@@ -316,10 +326,18 @@ async function save() {
         <div class="f-label">答案解析</div>
         <textarea
           v-model="fAnalysis"
+          @paste="answerPhotos.paste($event)"
           class="big-input"
           rows="3"
           placeholder="标准答案或自己的解析，便于复习时对照"
         ></textarea>
+        <MistakeImages
+          ref="answerPhotos"
+          v-model="answerImages"
+          label="解析图"
+          :disabled="blocked"
+          @busy="processing = $event"
+        />
       </details>
 
       <div class="f-label">归到哪一天</div>
@@ -328,8 +346,15 @@ async function save() {
     </div>
 
     <div class="mk-save-bar">
-      <button class="btn btn-tomato btn-block" :disabled="saving" :aria-busy="saving" @click="save">
-        <NotebookPen :size="18" />{{ saving ? '保存中…' : editingId ? '保存修改' : '收录错题' }}
+      <button
+        class="btn btn-tomato btn-block"
+        :disabled="blocked"
+        :aria-busy="blocked"
+        @click="save"
+      >
+        <NotebookPen :size="18" />{{
+          processing ? '正在处理图片…' : saving ? '保存中…' : editingId ? '保存修改' : '收录错题'
+        }}
       </button>
     </div>
   </div>
@@ -408,53 +433,6 @@ async function save() {
 }
 .pill.used {
   opacity: 0.45;
-}
-.img-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
-}
-.img-cell {
-  position: relative;
-  aspect-ratio: 1;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #f1f5f9;
-}
-.img-cell img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.img-del {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(15, 23, 42, 0.55);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-.img-add {
-  aspect-ratio: 1;
-  border: 1.5px dashed var(--faint);
-  border-radius: 12px;
-  background: #f8fafc;
-  color: var(--faint);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  font-size: 14px;
-  cursor: pointer;
 }
 .big-input {
   width: 100%;

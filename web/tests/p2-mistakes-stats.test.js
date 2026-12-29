@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// P2 回归：错题纯文字、统计口径写死、首页到期提醒、梦校不默认复旦。
+// P2 回归：错题手工收录、统计口径写死、首页到期提醒、梦校不默认复旦。
 // 先写测试再改代码：本文件在改动前应为红（除口径纯函数部分）。
 import { Blob as NativeBlob } from 'node:buffer'
 import Dexie from 'dexie'
@@ -67,7 +67,7 @@ afterEach(async () => {
   await activateAccount(null)
 })
 
-describe('P2 错题：只做文字记录', () => {
+describe('REV-D01 错题：手工收录不依赖 AI', () => {
   function renderEdit() {
     wrapper = mount(MistakeEditView, {
       global: { plugins: [getActivePinia()], stubs: { BlobImage: true } },
@@ -75,17 +75,16 @@ describe('P2 错题：只做文字记录', () => {
     return wrapper
   }
 
-  it('新建错题页全程没有任何拍照/上传入口', async () => {
+  it('没有视觉模型时仍可分组选择题图和解析图，不显示 AI 识别', async () => {
     renderEdit()
     await flushPromises()
-    expect(wrapper.findAll('input[type="file"]')).toHaveLength(0)
-    expect(wrapper.text()).not.toContain('加题目图')
-    expect(wrapper.text()).not.toContain('加解析图')
+    expect(wrapper.findAll('input[type="file"][multiple]')).toHaveLength(2)
+    expect(wrapper.findAll('input[capture="environment"]')).toHaveLength(2)
     expect(wrapper.text()).not.toContain('上传一张题目截图')
     expect(wrapper.text()).toContain('文字')
   })
 
-  it('不写题干点收录会被拦住，不写库、不跳转', async () => {
+  it('无文字且无题目图时收录被拦住，不写库、不跳转', async () => {
     renderEdit()
     await flushPromises()
     await wrapper.get('button.btn-tomato').trigger('click')
@@ -95,7 +94,7 @@ describe('P2 错题：只做文字记录', () => {
     expect(await db.mistakes.toArray()).toHaveLength(0)
   })
 
-  it('此前已上传的图片仍可查看（只读，不可再传）', async () => {
+  it('原有两组图片可查看并可继续添加', async () => {
     const blob = new Blob(['x'], { type: 'image/jpeg' })
     useMistakesStore().list = [
       {
@@ -117,7 +116,7 @@ describe('P2 错题：只做文字记录', () => {
     renderEdit()
     await flushPromises()
     expect(wrapper.findAll('.img-cell')).toHaveLength(3)
-    expect(wrapper.findAll('input[type="file"]')).toHaveLength(0)
+    expect(wrapper.findAll('input[type="file"][multiple]')).toHaveLength(2)
   })
 })
 

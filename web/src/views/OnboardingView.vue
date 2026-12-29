@@ -219,7 +219,7 @@ onMounted(() => {
       <ul class="ob-features">
         <li><strong>专注</strong>：番茄钟一键开始，25 分钟一段，攒下今天的专注时长。</li>
         <li><strong>任务</strong>：每天列三件小事，做完打勾，进度看得见。</li>
-        <li><strong>错题</strong>：纯文字记录，按艾宾浩斯曲线提醒你到期复习。</li>
+        <li><strong>错题</strong>：可用文字或图片收录，题目和解析分开保存，到期提醒复习。</li>
         <li><strong>统计</strong>：今日、本周、连续天数，一眼看到自己走了多远。</li>
         <li><strong>AI</strong>：AI 助教读你的真实学习记录，帮你复盘、给建议。</li>
       </ul>

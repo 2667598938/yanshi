@@ -96,19 +96,33 @@ export const useMistakesStore = defineStore('mistakes', {
       this.list.push(item)
       return item
     },
-    async update(id, patch) {
+    async update(id, patch, original) {
       const scope = localAccountScope()
       const changes = toPlain({ ...patch, updatedAt: Date.now() })
-      await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
-        await db.mistakes.update(id, changes)
-        const row = await db.mistakes.get(id)
-        if (row) await enqueueRecord('mistakes', row)
-      })
+      const saved = await scope.db.transaction(
+        'rw',
+        scope.db.mistakes,
+        scope.db.outbox,
+        scope.db.syncMeta,
+        async () => {
+          scope.assertCurrent()
+          const row = await scope.db.mistakes.get(id)
+          if (!row) return { status: 'missing' }
+          // Don't overwrite an edit received while the user was choosing photos.
+          if (original && original.updatedAt !== row.updatedAt) return { status: 'changed' }
+          const value = { ...row, ...changes }
+          await scope.db.mistakes.put(value)
+          scope.assertCurrent()
+          await enqueueRecord('mistakes', value)
+          scope.assertCurrent()
+          return { status: 'saved', value }
+        },
+      )
       scope.assertCurrent()
+      if (saved.status !== 'saved') return saved.status
       const i = this.list.findIndex((x) => x.id === id)
-      if (i >= 0) {
-        this.list[i] = { ...this.list[i], ...changes }
-      }
+      if (i >= 0) this.list[i] = saved.value
+      return saved.status
     },
     async remove(id) {
       const scope = localAccountScope()

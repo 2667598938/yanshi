@@ -5,6 +5,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { getActivePinia } from 'pinia'
 import MistakeEditView from '../src/views/MistakeEditView.vue'
+import { prepareMistakeImage } from '../src/utils/mistakeImage'
 import { db, activateAccount } from '../src/db'
 import { useSubjectsStore } from '../src/stores/subjects'
 import { useMistakesStore } from '../src/stores/mistakes'
@@ -14,6 +15,7 @@ import { enqueueRecord } from '../src/sync/engine'
 import { readFileSync } from 'node:fs'
 import { todayKey, mdWeekLabel } from '../src/utils/date'
 
+vi.mock('../src/utils/mistakeImage', () => ({ prepareMistakeImage: vi.fn() }))
 const mocks = vi.hoisted(() => ({ push: vi.fn(), toast: vi.fn(), query: {} }))
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: mocks.push, back: vi.fn() }),
@@ -32,6 +34,9 @@ beforeEach(async () => {
   vi.stubGlobal('Blob', NativeBlob)
   await activateAccount(null)
   mocks.query = {}
+  prepareMistakeImage
+    .mockReset()
+    .mockImplementation(async (file) => new NativeBlob([file.name], { type: 'image/jpeg' }))
   useSubjectsStore().list = [{ id: 'math', name: '数学', archived: 0, order: 0 }]
 })
 afterEach(async () => {
@@ -56,7 +61,7 @@ it('支持图片的账号可识别截图，核对并应用后仍要手动保存�
   attachmentApi.uploadImage.mockResolvedValueOnce({ key: 'ai/current-screenshot' })
   render()
   await flushPromises()
-  const picker = wrapper.get('input[type="file"]')
+  const picker = wrapper.get('.capture input[type="file"]')
   Object.defineProperty(picker.element, 'files', {
     value: [new File(['demo'], 'exercise.png', { type: 'image/png' })],
   })
@@ -130,19 +135,18 @@ it('空表单先校验，既不保存也不上传', async () => {
   const add = vi.spyOn(useMistakesStore(), 'add')
   render()
   await saveButton().trigger('click')
-  expect(mocks.toast).toHaveBeenCalledWith('请先写下题干或笔记')
+  expect(mocks.toast).toHaveBeenCalledWith('请写下题干或笔记，或添加题目图')
   expect(add).not.toHaveBeenCalled()
   expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
 })
 
-it('编辑保存修改原记录，保留原图片 key，不可再传新图', async () => {
+it('纯文字编辑保留原图片 key，不重新上传原图', async () => {
   const row = await useMistakesStore().add({ content: '原错题', images: ['mistake/existing-key'] })
   mocks.query = { id: row.id }
   render()
   await flushPromises()
-  // 已上传的图片仍可查看，但全程没有任何上传入口
   expect(wrapper.findAll('.img-cell')).toHaveLength(1)
-  expect(wrapper.findAll('input[type="file"]')).toHaveLength(0)
+  expect(wrapper.findAll('input[type="file"][multiple]')).toHaveLength(2)
   await contentInput().setValue('修改后的错题')
   expect(saveButton().text()).toContain('保存修改')
   await saveButton().trigger('click')
@@ -280,4 +284,169 @@ it('移动端底部留白不被无底栏规则压回 34px，日期提示不被�
   expect(source).toContain(
     '.app-main.no-tab .page { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }',
   )
+})
+
+function choose(label, names, camera = false) {
+  const field = wrapper.get(`[aria-label="${label}"] input[${camera ? 'capture' : 'multiple'}]`)
+  Object.defineProperty(field.element, 'files', {
+    configurable: true,
+    value: names.map((name) => new File(['pic'], name, { type: 'image/png' })),
+  })
+  return field.trigger('change')
+}
+async function paste(target, files) {
+  const event = new Event('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'clipboardData', { value: { files } })
+  wrapper.get(target).element.dispatchEvent(event)
+  await flushPromises()
+  return event.defaultPrevented
+}
+
+it('离线只保存题图也能入库，题图和解析图独立排序，手动收录不调用 AI 或上传', async () => {
+  render()
+  await choose('题目图', ['q1', 'q2'])
+  await flushPromises()
+  await choose('解析图', ['a1'], true)
+  await flushPromises()
+  await wrapper.get('button[aria-label="前移题目图 2"]').trigger('click')
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/mistakes'))
+  const [row] = await db.mistakes.toArray()
+  expect(row.content).toBe('')
+  expect(await Promise.all(row.images.map((b) => b.text()))).toEqual(['q2', 'q1'])
+  expect(await row.answerImages[0].text()).toBe('a1')
+  expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
+  expect(aiApi.extractMistake).not.toHaveBeenCalled()
+})
+
+it('粘贴图片按输入区分组，单独解析图不能替代题目，普通文字粘贴交给浏览器', async () => {
+  render()
+  const img = (name) => new File(['pic'], name, { type: 'image/png' })
+  expect(await paste('textarea[placeholder^="标准答案"]', [img('解题')])).toBe(true)
+  await saveButton().trigger('click')
+  expect(await db.mistakes.count()).toBe(0)
+  expect(await paste('textarea[placeholder^="题目"]', [])).toBe(false)
+  expect(await paste('textarea[placeholder^="题目"]', [img('第一问'), img('第二问')])).toBe(true)
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledTimes(1))
+  const [row] = await db.mistakes.toArray()
+  expect(await Promise.all(row.images.map((b) => b.text()))).toEqual(['第一问', '第二问'])
+  expect(await row.answerImages[0].text()).toBe('解题')
+})
+
+it('编辑移除一张再加新图，保留其他云端附件和原记录', async () => {
+  const row = await useMistakesStore().add({
+    content: '第一稿',
+    images: ['q0', 'q1'],
+    answerImages: ['a0'],
+  })
+  mocks.query = { id: row.id }
+  render()
+  await flushPromises()
+  await wrapper.get('button[aria-label="移除题目图 1"]').trigger('click')
+  await choose('题目图', ['q2'])
+  await flushPromises()
+  await contentInput().setValue('新题干')
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledTimes(1))
+  const saved = await db.mistakes.get(row.id)
+  expect(saved.content).toBe('新题干')
+  expect(saved.images[0]).toBe('q1')
+  expect(await saved.images[1].text()).toBe('q2')
+  expect(saved.answerImages).toEqual(['a0'])
+  expect(attachmentApi.remove).not.toHaveBeenCalled()
+})
+
+it('单图失败保留其余图片并提示，超出备份上限时不截断整批图片', async () => {
+  prepareMistakeImage.mockRejectedValueOnce(new Error('图片已损坏'))
+  render()
+  await choose('题目图', ['坏图', '好图'])
+  await flushPromises()
+  expect(wrapper.text()).toContain('图片已损坏')
+  expect(wrapper.findAll('.img-cell')).toHaveLength(1)
+  await choose('题目图', Array(9).fill('图'))
+  await flushPromises()
+  expect(wrapper.text()).toContain('最多 9 张')
+  expect(wrapper.findAll('.img-cell')).toHaveLength(1)
+  expect(prepareMistakeImage).toHaveBeenCalledTimes(2)
+})
+
+it('图片处理期间不提前保存，切换本地库后丢弃迟到结果，旧表单不能写入新账号', async () => {
+  const gate = Promise.withResolvers()
+  prepareMistakeImage.mockReturnValueOnce(gate.promise)
+  render()
+  await contentInput().setValue('旧账号')
+  await choose('题目图', ['old'])
+  expect(saveButton().element.disabled).toBe(true)
+  await activateAccount(12)
+  gate.resolve(new NativeBlob(['old']))
+  await flushPromises()
+  expect(wrapper.find('.img-cell').exists()).toBe(false)
+  await saveButton().trigger('click')
+  await flushPromises()
+  expect(await db.mistakes.count()).toBe(0)
+  expect(mocks.push).not.toHaveBeenCalled()
+})
+
+it('图片处理完成后恢复保存，入库失败时保留本次选择', async () => {
+  const gate = Promise.withResolvers()
+  prepareMistakeImage.mockReturnValueOnce(gate.promise)
+  render()
+  await choose('题目图', ['q'])
+  expect(saveButton().element.disabled).toBe(true)
+  gate.resolve(new NativeBlob(['q']))
+  await flushPromises()
+  const add = vi.spyOn(useMistakesStore(), 'add').mockRejectedValueOnce(new Error('quota'))
+  await saveButton().trigger('click')
+  await flushPromises()
+  expect(wrapper.findAll('.img-cell')).toHaveLength(1)
+  expect(saveButton().element.disabled).toBe(false)
+  add.mockRestore()
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledTimes(1))
+  expect(await db.mistakes.count()).toBe(1)
+})
+
+it('找不到原题时不把过期的编辑链接当成新题', async () => {
+  mocks.query = { id: 'missing' }
+  render()
+  await flushPromises()
+  expect(wrapper.text()).toContain('未找到原错题')
+  expect(wrapper.find('.mk-save-bar button').exists()).toBe(false)
+  expect(await db.mistakes.count()).toBe(0)
+})
+
+it('原题在编辑期间被其他窗口移除时保留草稿，不提示已更新或复活旧题', async () => {
+  const row = await useMistakesStore().add({ content: '原记录' })
+  mocks.query = { id: row.id }
+  render()
+  await choose('题目图', ['新增图片'])
+  await flushPromises()
+  await db.mistakes.delete(row.id)
+  await saveButton().trigger('click')
+  await vi.waitFor(() =>
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('原错题已不存在')),
+  )
+  expect(wrapper.findAll('.img-cell')).toHaveLength(1)
+  expect(mocks.push).not.toHaveBeenCalled()
+  expect(await db.mistakes.count()).toBe(0)
+})
+
+it('另一窗口先保存了改图时，不把旧图和旧正文覆盖回去', async () => {
+  const row = await useMistakesStore().add({ content: '旧题干', images: ['q1'] })
+  mocks.query = { id: row.id }
+  render()
+  await contentInput().setValue('本页草稿')
+  await db.mistakes.update(row.id, {
+    content: '最新题干',
+    images: ['q2'],
+    updatedAt: row.updatedAt + 1,
+  })
+  await saveButton().trigger('click')
+  await vi.waitFor(() =>
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('其他页面更新')),
+  )
+  expect(contentInput().element.value).toBe('本页草稿')
+  expect(mocks.push).not.toHaveBeenCalled()
+  expect(await db.mistakes.get(row.id)).toMatchObject({ content: '最新题干', images: ['q2'] })
 })
