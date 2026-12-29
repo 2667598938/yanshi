@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SYNC-354-ACTIVATION",
-    "scope": "复核 #354，处理会话切换交叠和迟到的本地账号激活，保护本机待同步记录",
+    "task_id": "SYNC-355-HELD",
+    "scope": "复核 #355 待裁决副本与其他离线版本并存时的编辑和删除",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/session-activation-354",
+    "target_branch": "integration/held-copies-355",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "a56284b11a306a67b7834b197fedd4b8d940b7a0",
-    "current_action": "直接父候选两项合成账号隔离回归失败，在 Chromium 原生 IndexedDB 复现。修复后账号专项 21 项通过，合成账号在隔离 Chromium 和本地 API 回读通过，待同步与已提交内容归属正确。Node 5 项、Vitest 1257 项通过，1 项浏览器条件测试默认跳过。生产构建、改动格式、队列检查和 44 项协作测试通过。已另行启用浏览器条件测试，隔离上游的管理端桌面和移动 Chromium 流程均通过。",
-    "next_action": "复验 #355 离线编辑、删除与待裁决副本并存，跟进 #367 Azure 发布前备份门禁，按 #343 合并验证批次并回读 #366。仍需同版独立审查。"
+    "code_base_ref": "aa8f8687149c8f18e06fa319b15752e9a398c924",
+    "current_action": "直接父候选新增副本测试 23 项失败，后续又复现发送和回执 3 项。修改、删除、推送、回执和冲突裁决核对原版本。Node 5 项、Vitest 1285 项通过，1 项浏览器条件测试跳过。补重复删除后扩展专项 370 项、生产构建、协作 44 项与队列检查通过。断网 Chromium 原生 IndexedDB 三次打开核对七类记录编辑、删除及拒绝过期裁决，保留未展示的分歧版本。仍待同版独立复审。",
+    "next_action": "接续 #367 Azure 发布前核对真实配置、缺库拒绝更新与隔离恢复，合并验证 #368、#369 和发布前整改，回读 #366 同版 CI。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8344,6 +8344,39 @@
       "code_candidate_sha": "ff5fef233d7f491323115cb0325b168631b766a6",
       "draft_status": "draft_verified",
       "delivery_gate_note": "直接父候选两项合成账号隔离回归失败，在 Chromium 原生 IndexedDB 复现。修复后账号专项 21 项通过，合成账号在隔离 Chromium 和本地 API 回读通过，待同步与已提交内容归属正确。Node 5 项、Vitest 1257 项通过，1 项浏览器条件测试默认跳过。生产构建、改动格式、队列检查和 44 项协作测试通过。已另行启用浏览器条件测试，隔离上游的管理端桌面和移动 Chromium 流程均通过。"
+    },
+    {
+      "target_branch": "integration/held-copies-355",
+      "code_base_ref": "aa8f8687149c8f18e06fa319b15752e9a398c924",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "scope": "复核 #355 待裁决副本与其他离线版本并存时的编辑和删除",
+      "issue": 355,
+      "base_branch": "integration/session-activation-354",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "id": "SYNC-355-HELD",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "depends_on": [],
+      "write_paths": [
+        "web/src/sync/engine.js",
+        "web/src/sync/attachments.js",
+        "web/tests/sync-account-copies.test.js",
+        "web/tests/sync.test.js",
+        "web/tests/mistake-delete-retry.test.js",
+        "web/tests/tasks-write-retry.test.js",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "next_action": "接续 #367 Azure 发布前核对真实配置、缺库拒绝更新与隔离恢复，合并验证 #368、#369 和发布前整改，回读 #366 同版 CI。",
+      "pr": 369,
+      "code_candidate_sha": "969ebd6e403dd1da2ac1f060cddd3a1bc0143727",
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "直接父候选新增副本测试 23 项失败，后续又复现发送和回执 3 项。修改、删除、推送、回执和冲突裁决核对原版本。Node 5 项、Vitest 1285 项通过，1 项浏览器条件测试跳过。补重复删除后扩展专项 370 项、生产构建、协作 44 项与队列检查通过。断网 Chromium 原生 IndexedDB 三次打开核对七类记录编辑、删除及拒绝过期裁决，保留未展示的分歧版本。仍待同版独立复审。"
     }
   ],
   "required_workflows_by_pr": {
