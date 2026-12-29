@@ -277,7 +277,12 @@ const invalidSessions = computed(() =>
   timer.sessions.filter((row) => row.conflict_flag || row.validation_issue),
 )
 const invalidMin = computed(() =>
-  Math.round(invalidSessions.value.reduce((a, s) => a + (s.actualSec || 0) / 60, 0)),
+  Math.round(
+    invalidSessions.value.reduce((sum, row) => {
+      const seconds = row.conflict_duration_sec ?? row.actualSec
+      return Number.isFinite(seconds) && seconds > 0 ? sum + seconds : sum
+    }, 0) / 60,
+  ),
 )
 const glossaryEntries = Object.entries(STATS_GLOSSARY)
 

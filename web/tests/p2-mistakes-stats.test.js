@@ -184,6 +184,13 @@ describe('P2 统计口径：规则写死、可查', () => {
     const note = wrapper.get('.invalid-sessions-note')
     expect(note.text()).toContain('1 条')
     expect(note.text()).toContain('30 分钟')
+    timer.sessions.push(
+      { id: 's3', date: today, actualSec: 0, conflict_duration_sec: 600, conflict_flag: true },
+      { id: 's4', date: today, actualSec: 0, conflict_duration_sec: 300, validation_issue: '异常' },
+    )
+    await flushPromises()
+    expect(note.text()).toContain('3 条')
+    expect(note.text()).toContain('45 分钟')
     expect(wrapper.text()).not.toContain('本周期')
   })
 

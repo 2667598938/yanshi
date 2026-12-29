@@ -202,13 +202,10 @@ async function applyRevision(id, revision, record, type) {
 }
 
 // 把一条 40902 冲突移出 outbox、挂起等待用户裁决；其余记录下一轮继续推送
-async function holdConflict(db, conflict) {
+async function holdConflict(db, conflict, local) {
   const { id, revision: serverRevision, record: serverRecord } = conflict
   const { outbox, syncMeta } = db
   const key = `conflict:${id}`
-  // Read the latest edit under the same lock as the pending batch.
-  const local = await outbox.where('recordId').equals(id).first()
-  if (!local) return (await syncMeta.get(key))?.value
   const value = {
     id,
     type: local.type,
@@ -453,7 +450,8 @@ async function pushOutbox() {
       checkServerEntry(conflict, { conflict: true })
     } else if (error.code === 42201 && error.data?.record_id) {
       const id = error.data.record_id
-      if (sentById.get(id)?.type !== 'session') throw error
+      const sent = sentById.get(id)
+      if (sent?.type !== 'session' || !sent.record) throw error
       const cloud = await syncApi.records()
       checkRecordPage(cloud)
       const current = cloud.records.find((row) => row.id === id)
@@ -471,7 +469,23 @@ async function pushOutbox() {
     let entry
     const applied = await finishBatch(scope, batch, async () => {
       if (!conflict) return
-      entry = await holdConflict(db, conflict)
+      const current = await db.outbox.where('recordId').equals(conflict.id).first()
+      if (!current) {
+        entry = (await db.syncMeta.get(`conflict:${conflict.id}`))?.value
+        return
+      }
+      // 版本冲突需要用户裁决最新修改。计时校验只针对送检的那份正文，
+      // 补查云端期间的新编辑或删除留在队列，下一轮单独校验。
+      if (conflict.invalid_session) {
+        const sent = sentById.get(conflict.id)
+        if (
+          current.id !== sent.id ||
+          current.version !== sent.version ||
+          JSON.stringify(current.record) !== JSON.stringify(sent.record)
+        )
+          return
+      }
+      entry = await holdConflict(db, conflict, current)
       if (conflict.invalid_session) {
         const local = await db.sessions.get(conflict.id)
         if (local)

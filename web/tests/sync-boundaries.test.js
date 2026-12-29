@@ -606,6 +606,54 @@ it('首登缺少记录时不宣告初始化完成，也不把本机默认数据�
   expect(syncApi.commands).not.toHaveBeenCalled()
 })
 
+it.each(['edit', 'delete'])('补查云端期间的 %s 不继承旧计时的校验失败', async (action) => {
+  const id = 'session-under-review'
+  const corrected = { startedAt: 1767225600000, endedAt: 1767226200000, actualSec: 600 }
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('sessions', { id, mode: 'stopwatch', status: 'done', actualSec: 300, _rev: 2 })
+  await writeRecord('tasks', { id: 'other', title: '一同发送' })
+  syncApi.commands.mockRejectedValueOnce({
+    code: 42201,
+    data: { record_id: id },
+    message: '缺少起止时间',
+  })
+  syncApi.records.mockImplementationOnce(async () => {
+    if (action === 'edit') await patchRecord('sessions', id, corrected)
+    else await enqueueDelete('sessions', id)
+    return { records: [], cursor: 0 }
+  })
+  expect(await syncNow()).toBe(true)
+  await waitForSync()
+  expect(syncState.pendingConflicts).toEqual([])
+  expect(await db.syncMeta.get('conflict:' + id)).toBeUndefined()
+  const [first, second] = syncApi.commands.mock.calls
+  expect(second[0]).not.toBe(first[0])
+  expect(second[1].find((change) => change.id === id)).toMatchObject({
+    expectedRevision: 2,
+    record: action === 'edit' ? corrected : null,
+  })
+  const session = await db.sessions.get(id)
+  if (action === 'edit') {
+    expect(session).toMatchObject({ ...corrected, _rev: 3 })
+    expect(session).not.toHaveProperty('validation_issue')
+  } else expect(session).toBeUndefined()
+  expect(await db.tasks.get('other')).toMatchObject({ _rev: 1 })
+  expect(await db.outbox.count()).toBe(0)
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+})
+
+it('删除计时收到无关的时长校验错误时原样保留命令', async () => {
+  const id = 'removed'
+  await db.sessions.put({ id, _rev: 3 })
+  await enqueueDelete('sessions', id)
+  syncApi.commands.mockRejectedValueOnce({ code: 42201, data: { record_id: id } })
+  expect(await syncNow()).toBe(false)
+  expect(syncState.pendingConflicts).toEqual([])
+  expect(await syncNow()).toBe(true)
+  expect(syncApi.commands.mock.calls[1]).toEqual(syncApi.commands.mock.calls[0])
+  expect(await db.outbox.count()).toBe(0)
+})
+
 it.each(['conflict', 'invalid'])('异常%s响应不能将正文缺失当成云端已删除', async (kind) => {
   const invalid = kind === 'invalid'
   const table = invalid ? 'sessions' : 'tasks'
