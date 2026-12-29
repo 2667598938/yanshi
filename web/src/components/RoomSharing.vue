@@ -23,7 +23,7 @@ const labels = {
   ranking: '参加本房排行（只计授权后已核实的在房专注）',
 }
 async function save(revoke) {
-  if (saving.value) return
+  if (saving.value || original.expired) return
   saving.value = true
   const selected = revoke ? [] : fields.value
   try {
@@ -60,7 +60,8 @@ async function save(revoke) {
     <p v-if="original.until">
       当前授权到 {{ new Date(original.until).toLocaleString() }}，保存后重新计时。
     </p>
-    <form @submit.prevent="save(false)">
+    <p v-if="original.expired" role="status">额外授权已到期。刷新共享设置后可重新选择。</p>
+    <form v-else @submit.prevent="save(false)">
       <label v-for="(label, key) in labels" :key="key">
         <input v-model="fields" type="checkbox" :value="key" /> {{ label }}
       </label>

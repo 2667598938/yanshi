@@ -292,6 +292,33 @@ def test_kick_and_rejoin_cannot_restore_devices_or_rank(client, monkeypatch):
     assert state(client, ah, rid)["ranking"]["all"] == [{"user_id": uid, "sec": 10}]
 
 
+def test_own_grant_lifetime_is_independent_of_room_cache_and_peers(client):
+    ah, uid, student, rid = pair(client)
+    assert grant(client, ah, rid, "today").is_success
+    assert grant(
+        client, student, rid, "history", history_from="2026-01-01", history_to="2026-01-02"
+    ).is_success
+    with client.app.state.session_factory() as db:
+        member = db.scalar(select(RoomMember).filter_by(room_id=rid, user_id=uid))
+        member.share_until = utcnow() + timedelta(seconds=10)
+        db.commit()
+        viewer = state(client, ah, rid)
+        assert 0 < viewer["sharing_ttl_ms"] <= 10000
+        assert viewer["room"]["sharing"]["remaining_ms"] > 15000
+        assert all("remaining_ms" not in row and "sharing" not in row for row in viewer["members"])
+        own = state(client, student, rid)
+        assert 0 < own["room"]["sharing"]["remaining_ms"] <= 10000
+        assert "history" in own["members"][1]
+        member.share_until = utcnow() - timedelta(seconds=1)
+        db.commit()
+    expired = state(client, student, rid)
+    assert expired["room"]["sharing"]["remaining_ms"] is None
+    assert expired["room"]["sharing"]["fields"] == []
+    assert "history" not in expired["members"][1]
+    assert "today_sec" in expired["members"][1]
+    assert expired["sharing_ttl_ms"] == 15000
+
+
 def test_expired_form_cannot_silently_renew_old_fields(client):
     ah, _, student, rid = pair(client)
     assert grant(client, student, rid, "week").is_success

@@ -21,6 +21,7 @@ import {
 } from 'lucide-vue-next'
 import { useTimerStore } from '../stores/timer'
 import { useRoomSession } from '../composables/useRoomSession'
+import { startRoomRead, useRoomSharingExpiry } from '../composables/useRoomSharingExpiry'
 import { useSchoolsStore } from '../stores/schools'
 import { roomApi } from '../api'
 import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
@@ -260,21 +261,10 @@ async function applyMessages(list, sourceRoomId) {
   }
 }
 
-let sharingTimer = null
-let visibilityVersion = 0
-function discardSharedDetails() {
-  clearTimeout(sharingTimer)
-  ranking.value = { today: [], week: [], all: [] }
-  members.value = members.value.map((member) => {
-    if (member.user_id === auth.user?.id) return member
-    const basic = { ...member, presence: { status: member.presence?.status } }
-    for (const field of ['today_sec', 'week_sec', 'streak', 'history']) delete basic[field]
-    return basic
-  })
-}
+const sharingExpiry = useRoomSharingExpiry({ room, members, ranking, owner: auth.user?.id })
 
 function clearMembership(destination) {
-  clearTimeout(sharingTimer)
+  sharingExpiry.clear()
   membershipVersion++
   if (studyRoom.room?.id === destination && studyRoom.owner === auth.user?.id) studyRoom.leave()
   joined.value = false
@@ -296,15 +286,13 @@ function clearMembership(destination) {
   activePanel.value = 'messages'
 }
 
-async function pullRoom() {
+async function pullRoom(read) {
   const destination = roomId.value
   const version = membershipVersion
-  const visibility = visibilityVersion
-  const requestedAt = Date.now()
+  const elapsed = startRoomRead()
   const data = await roomApi.get(destination)
   if (!isCurrent() || roomId.value !== destination || membershipVersion !== version) return
-  // Returning to the foreground queues a fresh read. Ignore pre-hide responses.
-  if (visibility !== visibilityVersion) return
+  if (read !== activeRead) return
   if (data.joined === false) {
     clearMembership(data.room.id)
     room.value = data.room
@@ -319,42 +307,36 @@ async function pullRoom() {
   loadError.value = ''
   members.value = data.members || []
   ranking.value = data.ranking || { today: [], week: [], all: [] }
-  clearTimeout(sharingTimer)
-  if (document.visibilityState === 'hidden') {
-    discardSharedDetails()
-  } else if (Number.isFinite(data.sharing_ttl_ms)) {
-    // Deduct the whole round trip so a delayed response cannot extend consent.
-    const remaining = data.sharing_ttl_ms - Math.max(0, Date.now() - requestedAt)
-    if (remaining <= 0) discardSharedDetails()
-    else sharingTimer = setTimeout(discardSharedDetails, remaining)
-  }
+  sharingExpiry.apply(data.sharing_ttl_ms, elapsed)
   await applyMessages(data.messages || [], data.room.id)
 }
 
-// 轮询与手动刷新共用一次请求：请求期间再触发会标记后补拉一次，不会并发打接口
-let fetching = null
-let again = false
+// 同一轮前台展示只串行读取。切回时独立刷新，不等待上轮挂起的请求。
+let activeRead = null
+let pageHidden = false
 function fetchRoom() {
-  if (!isCurrent()) return Promise.resolve()
-  if (fetching) {
-    again = true
-    return fetching
+  if (!isCurrent() || pageHidden || document.visibilityState === 'hidden') return Promise.resolve()
+  if (activeRead) {
+    activeRead.again = true
+    return activeRead.promise
   }
-  fetching = (async () => {
+  const read = { again: false }
+  activeRead = read
+  read.promise = (async () => {
     try {
       do {
-        again = false
+        read.again = false
         try {
-          if (!joined.value && preview.value) await loadPreview()
-          else await pullRoom()
+          if (!joined.value && preview.value) await loadPreview(read)
+          else await pullRoom(read)
         } catch (e) {
-          if (!isCurrent()) return
+          if (!isCurrent() || read !== activeRead) return
           if (e.status === 403 || e.status === 404) {
             // 权限已失效。预览可能很慢或失败，不能等它返回后才清除成员数据。
             clearMembership(roomId.value ?? room.value?.id)
           }
           if (e.status === 403) {
-            await loadPreview()
+            await loadPreview(read)
             continue
           }
           if (e.status === 404) {
@@ -362,26 +344,26 @@ function fetchRoom() {
             router.replace('/rooms')
             return
           }
-          discardSharedDetails()
+          sharingExpiry.invalidate()
           loadError.value = e.message || '加载失败，请检查网络后重试'
           break
         }
-      } while (again && isCurrent())
+      } while (read === activeRead && read.again && isCurrent())
     } finally {
-      fetching = null
+      if (read === activeRead) activeRead = null
     }
   })()
-  return fetching
+  return read.promise
 }
 
-async function loadPreview() {
+async function loadPreview(read) {
   const version = membershipVersion
   try {
     const data = await roomApi.preview(roomId.value)
-    if (!isCurrent() || version !== membershipVersion) return
+    if (!isCurrent() || read !== activeRead || version !== membershipVersion) return
     if (data.joined) {
       preview.value = null
-      return await pullRoom()
+      return await pullRoom(read)
     }
     room.value = data.room
     if (route.name === 'room' && data.joined !== false) router.replace(`/rooms/${data.room.id}`)
@@ -389,7 +371,7 @@ async function loadPreview() {
     preview.value = data
     loadError.value = ''
   } catch (e) {
-    if (!isCurrent() || version !== membershipVersion) return
+    if (!isCurrent() || read !== activeRead || version !== membershipVersion) return
     toast(e.message)
     router.replace('/rooms')
   }
@@ -663,7 +645,7 @@ async function saveManage() {
     }
     const updated = await roomApi.update(roomId.value, body)
     if (!isCurrent() || version !== membershipVersion) return
-    room.value = { ...room.value, ...updated }
+    room.value = { ...room.value, ...updated, sharing: room.value.sharing }
     showManage.value = false
     toast('房间信息已更新')
     await fetchRoom()
@@ -681,7 +663,7 @@ async function changeCode() {
   try {
     const next = await roomApi.newCode(roomId.value)
     if (!isCurrent() || version !== membershipVersion) return
-    room.value = { ...room.value, ...next }
+    room.value = { ...room.value, code: next.code }
     toast(`新房间码：${next.code}`)
   } catch (e) {
     toast(e.message)
@@ -732,35 +714,43 @@ async function retryLoad() {
   try {
     await fetchRoom()
   } finally {
-    if (isCurrent()) loading.value = false
+    if (isCurrent() && !activeRead) loading.value = false
   }
 }
 
-onMounted(async () => {
-  loading.value = true
+onMounted(() => {
   document.addEventListener('visibilitychange', onVisibility)
-  await fetchRoom()
-  if (!isCurrent()) return
-  loading.value = false
+  window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pageshow', onPageShow)
   pollTimer = setInterval(fetchRoom, 5000)
-  window.addEventListener('beforeunload', onLeave)
+  void retryLoad()
 })
 
-function onVisibility() {
-  visibilityVersion++
-  if (joined.value) beat()
-  if (document.visibilityState === 'hidden') discardSharedDetails()
-  else if (isCurrent()) fetchRoom()
+function invalidateRead() {
+  activeRead = null
+  loading.value = false
+  sharingExpiry.invalidate()
 }
-function onLeave() {
-  /* App级pagehide按设备上报 */
+
+function onVisibility() {
+  invalidateRead()
+  if (joined.value) beat()
+  if (document.visibilityState === 'visible') void fetchRoom()
+}
+function onPageHide() {
+  pageHidden = true
+  invalidateRead()
+}
+function onPageShow(event) {
+  if (!event.persisted) return
+  pageHidden = false
+  onVisibility()
 }
 onBeforeUnmount(() => {
-  clearTimeout(sharingTimer)
   clearInterval(pollTimer)
   document.removeEventListener('visibilitychange', onVisibility)
-  window.removeEventListener('beforeunload', onLeave)
-  // 在其他页面保持在线，由App级心跳接管；仅关闭/后台才上报离线。
+  window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('pageshow', onPageShow)
 })
 </script>
 

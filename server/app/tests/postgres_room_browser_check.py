@@ -1,18 +1,23 @@
-"""Opt-in browser tests for room presence and session changes on a migrated DB."""
+"""Opt-in browser tests for room presence, sessions and sharing on a migrated DB."""
 
 import os
 import socket
 import time
 from contextlib import contextmanager
+from datetime import timedelta
 from pathlib import Path
 from threading import Thread
 
 import uvicorn
+from sqlalchemy import select
 from starlette.responses import FileResponse
 from starlette.staticfiles import StaticFiles
 
+from app.models import RoomMember
 from app.services.presence import WINDOW
+from app.tests.test_room_scopes import grant
 from app.tests.test_room_sharing import account, admin, join, room
+from app.time import utcnow
 
 
 @contextmanager
@@ -84,7 +89,7 @@ def room_browser(client):
             return page
 
         try:
-            yield open_room
+            yield open_room, target["id"], a, b
             assert not errors, errors
         finally:
             browser.close()
@@ -93,7 +98,7 @@ def room_browser(client):
 def test_room_disconnect_recovery_and_takeover(client):
     from playwright.sync_api import expect
 
-    with room_browser(client) as open_room:
+    with room_browser(client) as (open_room, _, _, _):
 
         def change(page, action):
             with page.expect_response(
@@ -165,7 +170,7 @@ def test_room_disconnect_recovery_and_takeover(client):
 def test_room_same_page_login_switch(client):
     from playwright.sync_api import expect
 
-    with room_browser(client) as open_room:
+    with room_browser(client) as (open_room, _, _, _):
         page = open_room(1, 1280)
         address = page.url
         writes = []
@@ -219,3 +224,116 @@ def test_room_same_page_login_switch(client):
         settings.click()
         expect(page.locator('.room-manage-sheet input[maxlength="20"]')).to_have_value("断线恢复")
         assert not writes, writes
+
+
+def test_room_sharing_expiry_and_return(client):
+    """Hold real room responses to separate local expiry from a successful poll."""
+    from playwright.sync_api import expect
+
+    with room_browser(client) as (open_room, rid, owner, peer):
+        page = open_room(1, 1280)
+        url = f"**/api/v1/rooms/{rid}"
+        mine = page.locator(".seat-card.me")
+        other = page.locator(".seat-card.filled")
+        options = page.locator(".sharing-options")
+        dates = {"history_from": "2026-01-01", "history_to": "2026-01-02"}
+        for user in (owner, peer):
+            assert grant(client, user, rid, "week", "history", **dates).is_success
+
+        def visibility(state):
+            # Headless Chromium keeps pages visible. Exercise the document listener
+            # explicitly, without changing application state or API responses.
+            page.evaluate(
+                """state => {
+                    Object.defineProperty(document, 'visibilityState', { configurable: true, value: state })
+                    document.dispatchEvent(new Event('visibilitychange'))
+                }""",
+                state,
+            )
+
+        # Delay delivery, not the server read. The original responses keep
+        # their payload, including any fields that expire while in flight.
+        page.evaluate(
+            """path => {
+                const send = window.fetch
+                window.held = []
+                window.holdReads = true
+                window.fetch = async (url, options) => {
+                    const wait = window.holdReads && url === path
+                    const response = await send(url, options)
+                    if (wait) {
+                        const {data} = await response.clone().json()
+                        await new Promise(release => held.push({data, release}))
+                    }
+                    return response
+                }
+            }""",
+            f"/api/v1/rooms/{rid}",
+        )
+
+        def read_short_grants(seconds):
+            # Start the clock only when Chromium is ready to make this request.
+            started = None
+
+            def shorten(route):
+                nonlocal started
+                with client.app.state.session_factory() as db:
+                    started = time.monotonic()
+                    deadline = utcnow() + timedelta(seconds=seconds)
+                    for member in db.scalars(select(RoomMember).filter_by(room_id=rid)):
+                        member.share_until = deadline
+                    db.commit()
+                route.continue_()
+
+            page.route(url, shorten, times=1)
+            page.evaluate("window.holdReads = false")
+            with page.expect_response(lambda res: res.url.endswith(f"/rooms/{rid}")) as read:
+                visibility("visible")
+            page.evaluate("window.holdReads = true")
+            assert read.value.ok and started is not None
+            return started
+
+        started = read_short_grants(4)
+        expect(other).to_contain_text("2026-01-01")
+        expect(mine).to_contain_text("2026-01-01")
+        expect(options.locator("input:checked")).to_have_count(2)
+        expect(other).not_to_contain_text("2026-01-01", timeout=6000)
+        expect(mine).not_to_contain_text("2026-01-01", timeout=1000)
+        expect(options.locator("input:checked")).to_have_count(0)
+        expect(options).not_to_contain_text("当前授权到")
+        expect(options.locator("form")).not_to_be_attached()
+        expect(mine.locator(".seat-min")).to_be_visible()
+        expect(other.locator(".seat-state")).to_be_visible()
+        print(
+            f"Four-second grant cleared without a fresh response in {time.monotonic() - started:.2f} s"
+        )
+
+        # A new grant may repopulate only its selected fields. Simulate a
+        # suspended tab whose pre-hide response is still in flight on return.
+        assert grant(client, peer, rid, "week").is_success
+        assert grant(client, owner, rid, "history", **dates).is_success
+        started = read_short_grants(9)
+        expect(other).to_contain_text("本周")
+        expect(other).not_to_contain_text("2026-01-01")
+        expect(mine).to_contain_text("2026-01-01")
+        page.wait_for_function("held.some(({data}) => 'week_sec' in data.members[1])")
+        visibility("hidden")
+        expect(other).not_to_contain_text("本周")
+        # Let both grants lapse while the last successful poll is held.
+        page.wait_for_timeout(max(0, started + 9.2 - time.monotonic()) * 1000)
+        count = page.evaluate("held.length")
+        visibility("visible")
+        expect(mine).not_to_contain_text("2026-01-01", timeout=1000)
+        expect(options.locator("input:checked")).to_have_count(0)
+        page.wait_for_function("count => held.length > count", arg=count, timeout=5000)
+        assert "week_sec" not in page.evaluate("held.at(-1).data.members[1]")
+        page.evaluate("held.pop().release()")
+        expect(options.locator("form")).to_be_attached()
+        page.evaluate("held.forEach(({release}) => release())")
+        page.evaluate(
+            "() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+        )
+        expect(other).not_to_contain_text("本周")
+        expect(mine).not_to_contain_text("2026-01-01")
+        expect(mine.locator(".seat-min")).to_be_visible()
+        print("Fresh read completed before old responses. Expired fields remained absent.")

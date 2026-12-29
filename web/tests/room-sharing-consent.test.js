@@ -27,6 +27,7 @@ let wrapper
 beforeEach(() => {
   vi.useFakeTimers()
   vi.clearAllMocks()
+  roomApi.get.mockReset()
   askConfirm.mockResolvedValue(false)
 })
 afterEach(() => {
@@ -94,7 +95,7 @@ it('按房保存历史区间和有效期，撤销不受未完成编辑影响', a
     fields: ['history', 'ranking'],
     history_from: '2026-02-01',
     history_to: '2026-02-07',
-    until: '2027-01-02T12:00:00Z',
+    until: new Date(Date.now() + 86400000).toISOString(),
   })
   roomApi.get
     .mockResolvedValueOnce(initial)
@@ -130,7 +131,13 @@ it('按房保存历史区间和有效期，撤销不受未完成编辑影响', a
 
 it('另一端已撤销时刷新表单，不重试旧字段', async () => {
   roomApi.get
-    .mockResolvedValueOnce(snapshot({ revision: 'old', fields: ['subject'] }))
+    .mockResolvedValueOnce(
+      snapshot({
+        revision: 'old',
+        fields: ['subject'],
+        until: new Date(Date.now() + 60000).toISOString(),
+      }),
+    )
     .mockResolvedValue(snapshot({ revision: 'new', fields: [] }))
   roomApi.updateSharing.mockRejectedValueOnce({ status: 409, message: '共享设置已改变' })
   wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
@@ -223,4 +230,199 @@ it('切后台立即清除额外字段，回到前台在途旧响应不能恢复�
   await flushPromises()
   expect(wrapper.text()).toContain('隐私中')
   expect(wrapper.text()).not.toContain('旧任务标题')
+})
+
+function timedSnapshot(remaining, ttl = remaining) {
+  return snapshot(
+    {
+      revision: 'live',
+      fields: ['history', 'ranking'],
+      history_from: '2026-01-01',
+      history_to: '2026-01-02',
+      until: new Date(Date.now() + remaining).toISOString(),
+      remaining_ms: remaining,
+    },
+    {
+      sharing_ttl_ms: ttl,
+      members: [
+        {
+          user_id: 2,
+          nickname: '自己',
+          today_sec: 300,
+          history: { from: '2026-01-01', to: '2026-01-02', sec: 600 },
+        },
+        {
+          user_id: 3,
+          nickname: '同伴',
+          today_sec: 120,
+          online: true,
+          presence: {
+            status: 'focusing',
+            subject_name: '数学',
+            task_title: '到期前的任务',
+            focus_sec: 120,
+          },
+        },
+      ],
+      ranking: { today: [{ user_id: 3, sec: 60 }] },
+    },
+  )
+}
+
+async function openRoom() {
+  wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  await flushPromises()
+}
+
+it('前台到期不等轮询，移除授权历史、勾选和排行，保留本人统计与基本状态', async () => {
+  roomApi.get.mockResolvedValueOnce(timedSnapshot(2200)).mockReturnValue(new Promise(() => {}))
+  await openRoom()
+  await wrapper.findAll('.room-secondary-tabs button')[1].trigger('click')
+  expect(wrapper.find('.rank-row').exists()).toBe(true)
+  expect(wrapper.get('.seat-card.me').text()).toContain('2026-01-01')
+  expect(wrapper.findAll('.sharing-options input:checked')).toHaveLength(2)
+  await vi.advanceTimersByTimeAsync(2200)
+  expect(wrapper.find('.rank-row').exists()).toBe(false)
+  expect(wrapper.get('.seat-card.me').text()).not.toContain('2026-01-01')
+  expect(wrapper.findAll('.sharing-options input:checked')).toHaveLength(0)
+  expect(wrapper.find('input[type="date"]').exists()).toBe(false)
+  expect(wrapper.get('.sharing-options').text()).not.toMatch(/当前授权到|2 项额外授权/)
+  expect(wrapper.find('.sharing-options form').exists()).toBe(false)
+  expect(wrapper.get('.seat-card.filled').text()).toContain('专注中')
+  expect(wrapper.get('.seat-card.filled').text()).not.toContain('到期前的任务')
+  expect(wrapper.get('.room-stat').text()).toContain('5m')
+  expect(wrapper.get('.seat-card.me .seat-min').text()).toBe('5m')
+  expect(roomApi.updateSharing).not.toHaveBeenCalled()
+})
+
+it('独立计算本人授权期限，同伴先到期不清空仍有效的编辑，长期授权不溢出', async () => {
+  const duration = 365 * 86400000
+  roomApi.get.mockResolvedValueOnce(timedSnapshot(duration, 1000))
+  await openRoom()
+  await wrapper.get('input[value="today"]').setValue(true)
+  await vi.advanceTimersByTimeAsync(1200)
+  expect(wrapper.text()).not.toContain('到期前的任务')
+  expect(wrapper.findAll('.sharing-options input:checked')).toHaveLength(3)
+  expect(wrapper.get('.seat-card.me').text()).toContain('2026-01-01')
+})
+
+it('切回前台不等后台定时器或挂起请求，旧失败不能覆盖新授权', async () => {
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  const stale = Promise.withResolvers()
+  const fresh = Promise.withResolvers()
+  roomApi.get
+    .mockResolvedValueOnce(timedSnapshot(7500))
+    .mockReturnValueOnce(stale.promise)
+    .mockReturnValueOnce(fresh.promise)
+  await openRoom()
+  await vi.advanceTimersByTimeAsync(5000)
+  visibility.mockReturnValue('hidden')
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('到期前的任务')
+  vi.setSystemTime(Date.now() + 4000)
+  visibility.mockReturnValue('visible')
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flushPromises()
+  expect(roomApi.get).toHaveBeenCalledTimes(3)
+  expect(wrapper.text()).not.toContain('2026-01-01')
+  expect(wrapper.findAll('.sharing-options input:checked')).toHaveLength(0)
+  fresh.resolve(
+    snapshot({
+      revision: 'renewed',
+      fields: ['week'],
+      until: new Date(Date.now() + 50000).toISOString(),
+      remaining_ms: 50000,
+    }),
+  )
+  await flushPromises()
+  expect(wrapper.get('input[value="week"]').element.checked).toBe(true)
+  stale.reject({ status: 403, message: '旧权限' })
+  await flushPromises()
+  expect(roomApi.preview).not.toHaveBeenCalled()
+  expect(wrapper.get('input[value="week"]').element.checked).toBe(true)
+  expect(wrapper.text()).not.toContain('到期前的任务')
+})
+
+it('从页面缓存恢复时，在新快照到达前不显示旧字段', async () => {
+  roomApi.get.mockResolvedValueOnce(timedSnapshot(8000)).mockReturnValue(new Promise(() => {}))
+  await openRoom()
+  expect(wrapper.text()).toContain('到期前的任务')
+  vi.setSystemTime(Date.now() + 9000)
+  window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+  await flushPromises()
+  expect(wrapper.text()).not.toMatch(/到期前的任务|2026-01-01|当前授权到/)
+  expect(roomApi.get).toHaveBeenCalledTimes(2)
+})
+
+it('慢响应跨过本人授权期限，即使本机时钟回拨也不能重新显示', async () => {
+  const response = Promise.withResolvers()
+  roomApi.get.mockReturnValueOnce(response.promise)
+  const data = timedSnapshot(1000)
+  await openRoom()
+  await vi.advanceTimersByTimeAsync(1100)
+  vi.setSystemTime(Date.now() - 10000)
+  response.resolve(data)
+  await flushPromises()
+  expect(wrapper.text()).not.toMatch(/到期前的任务|2026-01-01|当前授权到/)
+  expect(wrapper.get('.seat-card.me .seat-min').text()).toBe('5m')
+})
+
+it.each([null, -1, '15000', undefined])('共享时限 %s 不能让额外字段永久留在页面', async (ttl) => {
+  const data = timedSnapshot(30000)
+  data.sharing_ttl_ms = ttl
+  roomApi.get.mockResolvedValueOnce(data)
+  await openRoom()
+  expect(wrapper.get('.seat-card.filled').text()).not.toContain('到期前的任务')
+  expect(wrapper.get('.seat-card.filled').text()).toContain('专注中')
+})
+
+it('轮询断网立即去掉同伴明细，本人授权仍按时到期，恢复后只用最新版本', async () => {
+  roomApi.get
+    .mockResolvedValueOnce(timedSnapshot(6500))
+    .mockRejectedValueOnce(new Error('离线'))
+    .mockResolvedValueOnce(snapshot({ revision: 'fresh', fields: [], until: null }))
+  await openRoom()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(wrapper.text()).toContain('同步失败')
+  expect(wrapper.text()).not.toContain('到期前的任务')
+  expect(wrapper.get('.seat-card.me').text()).toContain('2026-01-01')
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(wrapper.text()).not.toMatch(/2026-01-01|当前授权到/)
+  expect(wrapper.find('.sharing-options form').exists()).toBe(false)
+  expect(wrapper.get('.seat-card.me .seat-min').text()).toBe('5m')
+  await vi.advanceTimersByTimeAsync(3500)
+  expect(wrapper.find('.sharing-options form').exists()).toBe(true)
+  expect(wrapper.findAll('.sharing-options input:checked')).toHaveLength(0)
+  expect(roomApi.updateSharing).not.toHaveBeenCalled()
+})
+
+it('组装响应时授权刚好到期，不展示成员列表里残留的本人历史', async () => {
+  const data = timedSnapshot(0)
+  data.room.sharing = { revision: 'expired', fields: [], until: null }
+  roomApi.get.mockResolvedValueOnce(data)
+  await openRoom()
+  expect(wrapper.get('.seat-card.me').text()).not.toContain('2026-01-01')
+  expect(wrapper.get('.seat-card.me .seat-min').text()).toBe('5m')
+})
+
+it('初次请求挂起后从页面缓存恢复，离线仍可重试，旧响应不能覆盖重试结果', async () => {
+  const stale = Promise.withResolvers()
+  roomApi.get
+    .mockReturnValueOnce(stale.promise)
+    .mockRejectedValueOnce(new Error('离线'))
+    .mockResolvedValueOnce(snapshot({ revision: 'fresh', fields: [] }))
+  await openRoom()
+  window.dispatchEvent(new Event('pagehide'))
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(roomApi.get).toHaveBeenCalledTimes(1)
+  window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+  await flushPromises()
+  await wrapper.get('.load-error button').trigger('click')
+  await flushPromises()
+  expect(roomApi.get).toHaveBeenCalledTimes(3)
+  stale.resolve(timedSnapshot(5000))
+  await flushPromises()
+  expect(wrapper.get('.sharing-options summary').text()).toContain('仅状态')
+  expect(wrapper.text()).not.toContain('到期前的任务')
 })

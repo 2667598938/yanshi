@@ -40,6 +40,7 @@ it.each([
   roomApi.get.mockResolvedValue({
     room: { id: 4, capacity: 6, my_role: 'member' },
     joined: true,
+    sharing_ttl_ms: 15000,
     members: [{ user_id: 2, nickname: '合成研友', ...presenceFields }],
     ranking: { today: [], week: [], all: [] },
     messages: [],

@@ -36,6 +36,9 @@ def settings(member, now):
         "revision": _revision(member, now),
         "fields": grant.get("fields", []),
         "until": iso(member.share_until) if grant else None,
+        # Only the owner sees this clock. The room's shorter projection TTL
+        # also depends on peers, so it cannot determine when this form expires.
+        "remaining_ms": int((member.share_until - now).total_seconds() * 1000) if grant else None,
         "history_from": grant.get("history_from"),
         "history_to": grant.get("history_to"),
     }
