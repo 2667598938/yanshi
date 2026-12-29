@@ -45,7 +45,7 @@ def _lock_catalogue(db, uid):
 
 def _version(row):
     # Include creation time because SQLite may reuse the last deleted ID.
-    state = f"{row.id}:{row.created_at.isoformat()}:{row.name}"
+    state = f"v2:{row.id}:{row.created_at.isoformat()}:{row.revision}:{row.name}"
     return hashlib.sha256(state.encode()).hexdigest()
 
 
@@ -103,7 +103,10 @@ def rename_error_type(
     db=Depends(get_db),
 ):
     row = _editable(db, user.id, tid, expected_version)
-    row.name = _custom_name(body)
+    name = _custom_name(body)
+    if name != row.name:
+        row.name = name
+        row.revision += 1
     try:
         db.commit()
     except IntegrityError:

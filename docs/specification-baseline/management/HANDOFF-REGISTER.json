@@ -4378,19 +4378,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "修复 #196 备份恢复接受无效每日目标，连带后续任务无法同步",
-    "workspace": "/workspace/yanshi-full",
+    "scope": "修复 #322 错因改名后再改回原名时，旧提交与删除确认重新生效",
+    "workspace": "/workspace/yanshi-revision",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "integration/backup-goal-196",
-    "code_base_ref": "de6a2a9d3944f70b465927295ce93127cb7ab777",
-    "issue": 196,
+    "target_branch": "integration/mistake-revision-322",
+    "code_base_ref": "2357ce5dad9a0c45ec6537546800c808d5cf3fe6",
+    "issue": 322,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "STAT-D02-196-RESTORE-GOAL",
-    "next_action": "对照 #378 与新候选的集成状态和审查，复核 #354、#355、#356 的本地验证和外部条件。",
-    "verification": "在 #378 的 Chromium、IndexedDB 和本机 API 复现。布尔型目标通过备份预览后，资料与下一条正常任务同批收到 400，两条均滞留。修复后预览和导入拒绝错误目标，新任务获 200 并能在服务端回读，待发队列为空。兼容数字字符串、空目标和本人已有的休息日，保留隐私字段隔离。前端专项 58 项、构建、格式、队列与 44 项规则测试通过。390 及 1280 像素下，SQLite 和 PostgreSQL 各 2 项引导、双账号切换、备份拒绝及后续保存通过。",
+    "task_id": "MISTAKE-T17-322-MONOTONIC",
+    "next_action": "核实相对 dev 的完整集成、旧版客户端兼容与 #322 独立复核。原工作树保留在 #379 做验收。",
+    "verification": "在 #379 接口与两个独立 Chromium 上下文复现，错因改回原名后，旧编辑和旧删除分别得到 200。每次有效改名在同一事务内递增修订号，重名失败、同名提交不递增，旧指纹及过期版本返回 409。迁移保留存量条目，在已有改名修订时拒绝删列。未传版本的旧客户端仍可写入，无法保护其自身发出的陈旧请求。SQLite 含浏览器的专项 9 项通过，补充重名回滚后错因文件 7 项通过，两组有重合。SQLite 升级与模型检查、PostgreSQL 存量迁移、44 项队列规则和 Ruff 通过。 PostgreSQL 错因接口及浏览器 7 项通过，仍待同版全量与独立审核。",
     "integration_checks": [
       {
         "pr": 373,

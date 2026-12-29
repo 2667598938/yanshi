@@ -182,6 +182,22 @@ def test_separate_clients_do_not_lose_renamed_reason(client):
         assert rows[0]["id"] == original["id"]
         assert response.value.status == 409
         expect(right.locator(".row-name")).to_have_text("保留新名称")
+        # The confirmation must stay stale even if the name returns to its old text.
+        right.get_by_label("删除保留新名称").click()
+        for before, after in [("保留新名称", "再次改名"), ("再次改名", "保留新名称")]:
+            left.get_by_label("重命名" + before).click()
+            left.locator(".inline-input").fill(after)
+            left.locator(".mini.ok").click()
+            expect(left.locator(".row-name")).to_have_text(after)
+        with right.expect_response(
+            lambda res: res.request.method == "DELETE" and res.url.startswith(origin + base + "/")
+        ) as stale:
+            right.get_by_test_id("confirm-ok").click()
+        assert stale.value.status == 409
+        updated = client.get(base, headers=me).json()["data"]["custom"]
+        assert len(updated) == 1 and updated[0]["id"] == original["id"]
+        assert updated[0]["version"] != rows[0]["version"]
+        expect(right.locator(".add-row button")).to_be_enabled()
         right.context.set_offline(True)
         expect(right.locator(".add-row button")).to_be_disabled()
         expect(right.locator(".row-name")).to_have_text("保留新名称")
