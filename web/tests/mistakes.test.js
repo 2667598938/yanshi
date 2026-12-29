@@ -227,3 +227,38 @@ it('T18 收到云端冲突后不覆盖未裁决的复习历史', async () => {
   expect(enqueueRecord).not.toHaveBeenCalled()
   expect((await db.mistakes.get(row.id)).history).toHaveLength(0)
 })
+
+it('旧时间戳记录未写阶段编号时按首轮复习，保留已有历史且不改写旧编号', async () => {
+  const old = {
+    id: 'implicit',
+    nextReviewAt: Date.now() - 1000,
+    mastered: 0,
+    history: [{ date: '2026-10-24' }],
+  }
+  await db.mistakes.put(old)
+  const store = useMistakesStore()
+  await store.load()
+  expect(store.unreviewedCount()).toBe(1)
+  expect(store.dueReview).toHaveLength(1)
+  expect(await db.mistakes.get(old.id)).toEqual(old)
+  enqueueRecord.mockClear()
+  expect(await store.review(old.id, true, old)).toEqual({ advanced: true })
+  expect(await store.review(old.id, true, old)).toEqual({ advanced: false })
+  const saved = await db.mistakes.get(old.id)
+  expect(saved.stage).toBe(1)
+  expect(saved.history).toEqual([
+    ...old.history,
+    expect.objectContaining({ fromStage: 0, intervalMinutes: 5 }),
+  ])
+  expect(saved.nextReviewAt - saved.history[1].at).toBe(30 * 60000)
+  expect(enqueueRecord).toHaveBeenCalledOnce()
+})
+
+it.each([null, -1, 8, 0.5, '0'])('显式非法阶段 %s 不按首轮处理', async (stage) => {
+  const store = useMistakesStore()
+  await db.mistakes.put({ id: 'malformed', stage, nextReviewAt: Date.now() - 1000, mastered: 0 })
+  await store.load()
+  expect(store.unreviewedCount()).toBe(0)
+  expect(store.dueReview).toHaveLength(0)
+  expect((await store.review('malformed', true)).advanced).toBe(false)
+})

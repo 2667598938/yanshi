@@ -15,7 +15,7 @@ import {
 import BlobImage from '../components/BlobImage.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
 import { useClockStore } from '../stores/clock'
-import { useMistakesStore } from '../stores/mistakes'
+import { reviewStage, useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
 import { REASON_MAP, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
 import { fmtShort } from '../utils/time'
@@ -30,6 +30,7 @@ const { toast } = useToast()
 
 const filterSub = ref('')
 const detail = ref(null)
+const detailStage = computed(() => (detail.value ? reviewStage(detail.value) : 0))
 const showAnswer = ref(false)
 const reviewBusy = ref(false)
 const deleteBusy = ref(false)
@@ -123,7 +124,7 @@ function open(m) {
 async function rate(remembered) {
   const m = detail.value
   if (!m || reviewBusy.value || !isDue(m)) return
-  const stage = m.stage
+  const stage = reviewStage(m)
   reviewBusy.value = true
   try {
     const result = await mistakes.review(m.id, remembered, m)
@@ -282,17 +283,17 @@ function editDetail() {
           </span>
           <template v-else>
             <span class="stage-text"
-              >第 {{ detail.stage + 1 }} / {{ REVIEW_INTERVALS.length }} 轮复习</span
+              >第 {{ detailStage + 1 }} / {{ REVIEW_INTERVALS.length }} 轮复习</span
             >
             <span class="stage-next">{{ scheduleLabel(detail) }}</span>
           </template>
         </div>
-        <div class="stage-track" role="progressbar" aria-label="错题复习周期" aria-valuemin="0" :aria-valuemax="REVIEW_INTERVALS.length" :aria-valuenow="detail.mastered ? REVIEW_INTERVALS.length : Math.max(0, Math.min(REVIEW_INTERVALS.length, detail.stage))">
+        <div class="stage-track" role="progressbar" aria-label="错题复习周期" aria-valuemin="0" :aria-valuemax="REVIEW_INTERVALS.length" :aria-valuenow="detail.mastered ? REVIEW_INTERVALS.length : Math.max(0, Math.min(REVIEW_INTERVALS.length, detailStage))">
           <div
             v-for="n in REVIEW_INTERVALS.length"
             :key="n"
             class="stage-seg"
-            :class="{ on: detail.mastered || n - 1 < detail.stage }"
+            :class="{ on: detail.mastered || n - 1 < detailStage }"
           ></div>
         </div>
 
@@ -345,9 +346,9 @@ function editDetail() {
             @click="rate(true)"
           >
             <Check :size="18" />
-            <span v-if="detail.stage + 1 >= REVIEW_INTERVALS.length">记住了，完成本轮复习</span>
+            <span v-if="detailStage + 1 >= REVIEW_INTERVALS.length">记住了，完成本轮复习</span>
             <span v-else
-              >记住了，{{ intervalLabel(REVIEW_INTERVALS[detail.stage + 1]) }}后复习</span
+              >记住了，{{ intervalLabel(REVIEW_INTERVALS[detailStage + 1]) }}后复习</span
             >
           </button>
           <button
@@ -355,7 +356,7 @@ function editDetail() {
             :disabled="reviewBusy || !isDue(detail)"
             @click="rate(false)"
           >
-            <RefreshCw :size="16" />还没记住，{{ detail.stage > 0 ? '回退上一个节点' : '5 分钟后再试' }}
+            <RefreshCw :size="16" />还没记住，{{ detailStage > 0 ? '回退上一个节点' : '5 分钟后再试' }}
           </button>
         </div>
 

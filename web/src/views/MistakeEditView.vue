@@ -171,8 +171,9 @@ function removeTag(t) {
 }
 
 function applyExtraction(extraction) {
+  if (!current() || blocked.value) return
   fContent.value = extraction.content
-  fReason.value = extraction.reason
+  if (extraction.reason) fReason.value = extraction.reason
 }
 
 async function save() {
@@ -352,7 +353,13 @@ async function save() {
     </div>
 
     <div class="card mk-main-card">
-      <MistakeImageCapture :replacing="!!fContent.trim()" @apply="applyExtraction" />
+      <MistakeImageCapture
+        :replacing="!!fContent.trim()"
+        :disabled="blocked"
+        :images="images"
+        :attach="(file) => questionPhotos.add([file])"
+        @apply="applyExtraction"
+      />
       <div class="f-label">题干摘要 / 笔记</div>
       <textarea
         v-model="fContent"

@@ -57,7 +57,7 @@ const saveButton = () => wrapper.get('button.btn-tomato')
 const contentInput = () => wrapper.get('textarea[placeholder^="题目"]')
 
 it('支持图片的账号可识别截图，核对并应用后仍要手动保存错题', async () => {
-  useAuthStore().user = { id: 1 }
+  await signedIn(1)
   aiApi.enabled.mockResolvedValueOnce({ enabled: true, vision: true, model_vision: true })
   aiApi.extractMistake.mockResolvedValueOnce({ content: '求不定积分', reason: 'method' })
   attachmentApi.uploadImage.mockResolvedValueOnce({ key: 'ai/current-screenshot' })
@@ -65,6 +65,7 @@ it('支持图片的账号可识别截图，核对并应用后仍要手动保存�
   await flushPromises()
   const picker = wrapper.get('.capture input[type="file"]')
   Object.defineProperty(picker.element, 'files', {
+    configurable: true,
     value: [new File(['demo'], 'exercise.png', { type: 'image/png' })],
   })
   await picker.trigger('change')
@@ -664,4 +665,135 @@ it('损坏的草稿不能把外部图片地址放进手工表单', async () => {
   expect(contentInput().element.value).toBe('')
   expect(wrapper.findAll('.img-cell')).toHaveLength(0)
   expect(enqueueRecord).not.toHaveBeenCalled()
+})
+
+async function screenshot() {
+  await signedIn()
+  aiApi.enabled.mockResolvedValueOnce({ enabled: true, vision: true, model_vision: true })
+  render()
+  await flushPromises()
+  const picker = wrapper.get('.capture input[type="file"]')
+  Object.defineProperty(picker.element, 'files', {
+    configurable: true,
+    value: [new File(['demo'], 'exercise.png', { type: 'image/png' })],
+  })
+  await picker.trigger('change')
+  expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
+  return wrapper.get('.capture .recognize')
+}
+
+it('识别稿可对照原图修正符号，用户确认后只写题干，保留原先的错因与解析', async () => {
+  const button = await screenshot()
+  await contentInput().setValue('旧题干')
+  const selected = wrapper.findAll('.pill').find((x) => x.text() === '审题错误')
+  await selected.trigger('click')
+  await wrapper.get('textarea[placeholder^="这道题的关键"]').setValue('我的推导')
+  aiApi.extractMistake.mockResolvedValueOnce({ content: '求 x+1 的［无法识别］', reason: 'method' })
+  attachmentApi.uploadImage.mockResolvedValueOnce({ key: 'ai/preview' })
+  await button.trigger('click')
+  await flushPromises()
+  expect(wrapper.find('.capture .preview').exists()).toBe(true)
+  expect(wrapper.get('.capture .result').text()).toContain('思路/方法')
+  const draft = wrapper.get('.capture .result textarea')
+  await draft.setValue('求 x−1 的平方')
+  expect(contentInput().element.value).toBe('旧题干')
+  await wrapper.get('.capture .result button').trigger('click')
+  expect(contentInput().element.value).toBe('求 x−1 的平方')
+  expect(selected.classes()).toContain('active')
+  expect(wrapper.get('textarea[placeholder^="这道题的关键"]').element.value).toBe('我的推导')
+  expect(await db.mistakes.count()).toBe(0)
+  expect(aiApi.extractMistake).toHaveBeenCalledTimes(1)
+})
+
+it('识别结果按照纯文本核对，可选择应用建议错因，空白不能覆盖已填内容', async () => {
+  const button = await screenshot()
+  const hostile = '<img src=x onerror=alert(1)>'
+  aiApi.extractMistake.mockResolvedValueOnce({ content: hostile, reason: 'method' })
+  attachmentApi.uploadImage.mockResolvedValueOnce({ key: 'ai/hostile' })
+  await button.trigger('click')
+  await flushPromises()
+  const draft = wrapper.get('.capture .result textarea')
+  expect(draft.element.value).toBe(hostile)
+  expect(wrapper.find('.capture .result img').exists()).toBe(false)
+  const apply = wrapper.get('.capture .result button')
+  await draft.setValue('   ')
+  expect(apply.element.disabled).toBe(true)
+  await draft.setValue('已复核的题干')
+  await wrapper.get('.capture .result input[type=checkbox]').setValue(true)
+  await apply.trigger('click')
+  expect(contentInput().element.value).toBe('已复核的题干')
+  expect(
+    wrapper
+      .findAll('.pill')
+      .find((x) => x.text() === '思路/方法')
+      .classes(),
+  ).toContain('active')
+})
+
+it('额度不足时保留原图，允许直接把截图添加到题目图，不再次调用模型', async () => {
+  const button = await screenshot()
+  aiApi.extractMistake.mockRejectedValueOnce(new Error('额度不足'))
+  attachmentApi.uploadImage.mockResolvedValueOnce({ key: 'ai/quota' })
+  await button.trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.capture').text()).toContain('额度不足')
+  expect(wrapper.find('.capture .preview').exists()).toBe(true)
+  await wrapper.get('.capture .keep-image').trigger('click')
+  await flushPromises()
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledOnce())
+  expect((await db.mistakes.toArray())[0].images).toHaveLength(1)
+  expect(aiApi.extractMistake).toHaveBeenCalledTimes(1)
+  expect(attachmentApi.uploadImage).toHaveBeenCalledTimes(1)
+})
+
+it('同一页面切换账号后立即隐藏截图，迟到结果不可写入', async () => {
+  const button = await screenshot()
+  const gate = Promise.withResolvers()
+  aiApi.extractMistake.mockReturnValueOnce(gate.promise)
+  attachmentApi.uploadImage.mockResolvedValueOnce({ key: 'ai/old' })
+  await button.trigger('click')
+  await flushPromises()
+  const auth = useAuthStore()
+  auth.activatingAccount = true
+  auth.sessionGeneration++
+  auth.user = { id: 827 }
+  await activateAccount(827)
+  auth.activatingAccount = false
+  gate.resolve({ content: '上一账号的题干', reason: 'other' })
+  await flushPromises()
+  expect(wrapper.find('.capture').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('上一账号的题干')
+  expect(attachmentApi.remove).not.toHaveBeenCalled()
+})
+
+it('手工录入可放大对照图片，移动或移除时收起，不触发上传与识别', async () => {
+  render()
+  await choose('题目图', ['q1', 'q2'])
+  await flushPromises()
+  await wrapper.get('[aria-label="查看题目图 2"]').trigger('click')
+  expect(wrapper.get('[aria-label="收起题目图 2"]').attributes('aria-expanded')).toBe('true')
+  await wrapper.get('.preview-actions button').trigger('click')
+  expect(wrapper.find('.canvas.zoomed').exists()).toBe(true)
+  await wrapper.get('[aria-label="前移题目图 2"]').trigger('click')
+  expect(wrapper.find('.img-cell.expanded').exists()).toBe(false)
+  await wrapper.get('[aria-label="查看题目图 1"]').trigger('click')
+  expect(wrapper.find('.canvas.zoomed').exists()).toBe(false)
+  await wrapper.get('[aria-label="移除题目图 1"]').trigger('click')
+  expect(wrapper.find('.img-cell.expanded').exists()).toBe(false)
+  expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
+  expect(aiApi.extractMistake).not.toHaveBeenCalled()
+})
+
+it('重新选择无效文件时不保留可发送的旧截图', async () => {
+  await screenshot()
+  const picker = wrapper.get('.capture input[type="file"]')
+  Object.defineProperty(picker.element, 'files', {
+    value: [new File([], 'empty.png', { type: 'image/png' })],
+  })
+  await picker.trigger('change')
+  expect(wrapper.get('.capture [role=alert]').text()).toContain('非空')
+  expect(wrapper.find('.capture .preview').exists()).toBe(false)
+  expect(wrapper.find('.capture .recognize').exists()).toBe(false)
+  expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
 })

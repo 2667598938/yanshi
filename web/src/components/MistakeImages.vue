@@ -1,6 +1,14 @@
 <script setup>
-import { onBeforeUnmount, ref } from 'vue'
-import { Camera, ImagePlus, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
+import { onBeforeUnmount, ref, watch } from 'vue'
+import {
+  Camera,
+  ImagePlus,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  Minimize2,
+  X,
+} from 'lucide-vue-next'
 import { localAccountScope } from '../db'
 import { prepareMistakeImage } from '../utils/mistakeImage'
 import BlobImage from './BlobImage.vue'
@@ -13,6 +21,16 @@ const emit = defineEmits(['busy'])
 const picker = ref(null)
 const camera = ref(null)
 const pending = ref(false)
+const expanded = ref(-1)
+const zoomed = ref(false)
+function toggle(index) {
+  expanded.value = expanded.value === index ? -1 : index
+  zoomed.value = false
+}
+watch(items, () => {
+  expanded.value = -1
+  zoomed.value = false
+})
 const warning = ref('')
 const scope = localAccountScope()
 let alive = true
@@ -35,7 +53,7 @@ function paste(event) {
   event.preventDefault()
   void add(files)
 }
-defineExpose({ paste })
+defineExpose({ paste, add })
 
 async function add(files) {
   if (!current() || pending.value || props.disabled || !files.length) return
@@ -62,6 +80,7 @@ async function add(files) {
     }
     if (ready.length) items.value = [...items.value, ...ready]
     warning.value = failures.join('。')
+    return ready[0]
   } finally {
     pending.value = false
     if (alive) emit('busy', false)
@@ -121,12 +140,39 @@ function change(index, offset) {
     <p v-if="pending" role="status">正在处理{{ label }}…</p>
     <p v-if="warning" class="warning" role="alert">{{ warning }}</p>
     <div v-if="items.length" class="img-grid">
-      <div v-for="(item, i) in items" :key="i" class="img-cell">
-        <BlobImage
-          :blob="typeof item === 'string' ? null : item"
-          :src="typeof item === 'string' ? item : ''"
-          :alt="label + ' ' + (i + 1)"
-        />
+      <div
+        v-for="(item, i) in items"
+        :key="i"
+        class="img-cell"
+        :class="{ expanded: expanded === i }"
+      >
+        <div class="canvas" :class="{ zoomed: expanded === i && zoomed }">
+          <button
+            type="button"
+            class="thumbnail"
+            :aria-expanded="expanded === i"
+            :aria-label="(expanded === i ? '收起' : '查看') + label + ' ' + (i + 1)"
+            @click="toggle(i)"
+          >
+            <BlobImage
+              :blob="typeof item === 'string' ? null : item"
+              :src="typeof item === 'string' ? item : ''"
+              :alt="label + ' ' + (i + 1)"
+            />
+            <component
+              :is="expanded === i ? Minimize2 : Maximize2"
+              class="size-icon"
+              :size="24"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+        <div class="preview-actions" v-if="expanded === i">
+          <button type="button" :aria-pressed="zoomed" @click="zoomed = !zoomed">
+            {{ zoomed ? '适应宽度' : '放大两倍' }}
+          </button>
+          <button type="button" @click="toggle(i)">收起图片</button>
+        </div>
         <div class="order">
           <button
             type="button"
@@ -219,6 +265,46 @@ button:focus-visible {
   border: 1px solid var(--line);
   overflow: hidden;
   min-width: 0;
+}
+.img-cell.expanded {
+  grid-column: 1 / -1;
+}
+.thumbnail {
+  position: relative;
+  padding: 0;
+  width: 100%;
+  border-radius: 0;
+  background: white;
+}
+.size-icon {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  border-radius: 7px;
+  padding: 4px;
+  background: rgba(22, 25, 35, 0.7);
+  color: #fff;
+}
+.expanded .size-icon {
+  display: none;
+}
+.expanded .canvas {
+  overflow: auto;
+  max-height: 52vh;
+  overscroll-behavior: contain;
+}
+.expanded .thumbnail img {
+  height: auto;
+}
+.zoomed .thumbnail {
+  width: 200%;
+  max-width: none;
+}
+.preview-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px;
 }
 .img-cell img {
   width: 100%;

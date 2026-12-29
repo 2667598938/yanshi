@@ -11,12 +11,19 @@ import { legacyMistakePatch } from '../utils/mistakeMigration'
 
 // 错题本：图片以 Blob 存 IndexedDB；艾宾浩斯 8 节点（5min → 15d）
 
+// Some earlier timestamp-based records have no stage field. They entered
+// the first round implicitly. Explicit malformed stages remain ineligible.
+export function reviewStage(row) {
+  return row.stage === undefined ? 0 : row.stage
+}
+
 function due(row, now) {
+  const stage = reviewStage(row)
   return (
     !row.mastered &&
-    Number.isInteger(row.stage) &&
-    row.stage >= 0 &&
-    row.stage < REVIEW_INTERVALS.length &&
+    Number.isInteger(stage) &&
+    stage >= 0 &&
+    stage < REVIEW_INTERVALS.length &&
     Number.isFinite(row.nextReviewAt) &&
     row.nextReviewAt > 0 &&
     row.nextReviewAt <= now
@@ -169,13 +176,19 @@ export const useMistakesStore = defineStore('mistakes', {
       if (!item || !due(item, now)) return { advanced: false }
       // A failed first review stays at stage zero. Stage alone cannot identify
       // the displayed occurrence when a second tab has already rescheduled it.
-      const { stage: fromStage, nextReviewAt: dueAt } = presented || item
+      const shown = presented || item
+      const fromStage = reviewStage(shown)
+      const dueAt = shown.nextReviewAt
       const result = await scope.db.transaction('rw', mistakes, outbox, syncMeta, async () => {
         scope.assertCurrent()
         const current = await mistakes.get(id)
         if (!current) return { advanced: false, missing: true }
         if (await syncMeta.get(`conflict:${id}`)) return { advanced: false, conflict: true }
-        if (!due(current, now) || current.stage !== fromStage || current.nextReviewAt !== dueAt) {
+        if (
+          !due(current, now) ||
+          reviewStage(current) !== fromStage ||
+          current.nextReviewAt !== dueAt
+        ) {
           return { advanced: false, row: current }
         }
         const stage = remembered ? fromStage + 1 : Math.max(0, fromStage - 1)
