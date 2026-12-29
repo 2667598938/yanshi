@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "REL-356-RESTORE",
-    "scope": "发布准备与 #356，按有效业务引用校验 SQLite 备份及恢复完整性，阻止未验证的定时轮转",
+    "task_id": "SYNC-354-ACTIVATION",
+    "scope": "复核 #354，处理会话切换交叠和迟到的本地账号激活，保护本机待同步记录",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/backup-retention-356",
+    "target_branch": "integration/session-activation-354",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "bed7e6a28c0adc8e111b6f3c4b9c60bb9bf016bd",
-    "current_action": "直父复现 4 项失败。补核快照内有效本地附件及仍被业务引用的旧标记，定时任务在轮转前验证恢复。备份、兼容、附件保留和中断恢复 33 项通过，扩展旧库兼容后备份专项 12 项通过，Ruff、脚本语法、协作 44 项通过。#354–356 前端 195 项通过。隔离 PostgreSQL 17.12 迁移后通过 #364 转让 API 与双人 Chromium 共 3 项及 #356 附件引用 4 项。隔离 SQLite 合成订单与转让恢复读回权限、审计、旧标记和凭证原始字节。断网、只读 API 测试容器内用 restore.py 再次验证通过。仅构建期间临时挂载系统 CA 以校验依赖证书，保留依赖哈希，不作发布镜像。合成备份 SHA-256 为 482810eb2d6a1e9953d62007e369e3fbda49a24b80ebc713cb48843150c74598。未触碰真实业务、七牛与生产。",
-    "next_action": "按 #343 回读包含 #364 和 #365 的 dev 集成候选全量 CI，核对 #354–356 的同版审查。跟进 #363，继续按已批准验收清单对账业务缺口和恢复证据，保留主线、云存储与生产门禁。"
+    "code_base_ref": "a56284b11a306a67b7834b197fedd4b8d940b7a0",
+    "current_action": "直接父候选两项合成账号隔离回归失败，在 Chromium 原生 IndexedDB 复现。修复后账号专项 21 项通过，合成账号在隔离 Chromium 和本地 API 回读通过，待同步与已提交内容归属正确。Node 5 项、Vitest 1257 项通过，1 项浏览器条件测试默认跳过。生产构建、改动格式、队列检查和 44 项协作测试通过。已另行启用浏览器条件测试，隔离上游的管理端桌面和移动 Chromium 流程均通过。",
+    "next_action": "复验 #355 离线编辑、删除与待裁决副本并存，跟进 #367 Azure 发布前备份门禁，按 #343 合并验证批次并回读 #366。仍需同版独立审查。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8197,7 +8197,7 @@
       "issue": 196,
       "base_branch": "integration/onboarding-profile-196",
       "audit_status": "pending",
-      "integration_ci": "pending",
+      "integration_ci": "success",
       "release_status": "blocked",
       "id": "EXM-196-PAPERS",
       "owner": "codex-current",
@@ -8222,7 +8222,7 @@
       "pr": 362,
       "code_candidate_sha": "155adde127d574a1114fe1852e8b4884cecfcba3",
       "draft_status": "draft_verified",
-      "delivery_gate_note": "复现原前端 6 项和后端 5 项失败。修复后前端 319 项、后端 20 项、队列 44 项通过，构建和静态检查通过。390 与 1280 像素 Chromium 连接同版 FastAPI 和隔离 SQLite，401 条历史第二页断线，重试保留输入，三刷刷新后 402 条记录，历史星光保持 5。后端另验 501 条本人记录与另一账号隔离。",
+      "delivery_gate_note": "已回读集成 #363 固定提交 7c36a423 的三套工作流，10 项检查通过。独立审查未完成，仍为草稿。",
       "integration_pr": 363,
       "integration_base_sha": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
       "integration_runs": [
@@ -8283,7 +8283,7 @@
       "issue": 356,
       "base_branch": "integration/room-transfer-199",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "pending",
       "release_status": "blocked",
       "id": "REL-356-RESTORE",
       "owner": "codex-current",
@@ -8304,7 +8304,46 @@
       "pr": 365,
       "code_candidate_sha": "92b2300c059c2a43bd9dd75a2c2378301547d563",
       "draft_status": "draft_verified",
-      "delivery_gate_note": "直父复现 4 项失败。补核快照内有效本地附件及仍被业务引用的旧标记，定时任务在轮转前验证恢复。备份、兼容、附件保留和中断恢复 33 项通过，扩展旧库兼容后备份专项 12 项通过，Ruff、脚本语法、协作 44 项通过。#354–356 前端 195 项通过。隔离 PostgreSQL 17.12 迁移后通过 #364 转让 API 与双人 Chromium 共 3 项及 #356 附件引用 4 项。隔离 SQLite 合成订单与转让恢复读回权限、审计、旧标记和凭证原始字节。断网、只读 API 测试容器内用 restore.py 再次验证通过。仅构建期间临时挂载系统 CA 以校验依赖证书，保留依赖哈希，不作发布镜像。合成备份 SHA-256 为 482810eb2d6a1e9953d62007e369e3fbda49a24b80ebc713cb48843150c74598。未触碰真实业务、七牛与生产。"
+      "delivery_gate_note": "直父复现 4 项失败。补核快照内有效本地附件及仍被业务引用的旧标记，定时任务在轮转前验证恢复。备份、兼容、附件保留和中断恢复 33 项通过，扩展旧库兼容后备份专项 12 项通过，Ruff、脚本语法、协作 44 项通过。#354–356 前端 195 项通过。隔离 PostgreSQL 17.12 迁移后通过 #364 转让 API 与双人 Chromium 共 3 项及 #356 附件引用 4 项。隔离 SQLite 合成订单与转让恢复读回权限、审计、旧标记和凭证原始字节。断网、只读 API 测试容器内用 restore.py 再次验证通过。仅构建期间临时挂载系统 CA 以校验依赖证书，保留依赖哈希，不作发布镜像。合成备份 SHA-256 为 482810eb2d6a1e9953d62007e369e3fbda49a24b80ebc713cb48843150c74598。未触碰真实业务、七牛与生产。",
+      "integration_pr": 366,
+      "integration_base_sha": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+      "integration_runs": [
+        52508657817,
+        52508657769,
+        52508657771
+      ],
+      "candidate_sha": "a56284b11a306a67b7834b197fedd4b8d940b7a0"
+    },
+    {
+      "target_branch": "integration/session-activation-354",
+      "code_base_ref": "a56284b11a306a67b7834b197fedd4b8d940b7a0",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "scope": "复核 #354，处理会话切换交叠和迟到的本地账号激活，保护本机待同步记录",
+      "issue": 354,
+      "base_branch": "integration/ci-backup-365",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "id": "SYNC-354-ACTIVATION",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "depends_on": [],
+      "write_paths": [
+        "web/src/stores/auth.js",
+        "web/src/db/index.js",
+        "web/src/sync/account.js",
+        "web/tests/auth-switch.test.js",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "next_action": "复验 #355 离线编辑、删除与待裁决副本并存，跟进 #367 Azure 发布前备份门禁，按 #343 合并验证批次并回读 #366。仍需同版独立审查。",
+      "pr": 368,
+      "code_candidate_sha": "ff5fef233d7f491323115cb0325b168631b766a6",
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "直接父候选两项合成账号隔离回归失败，在 Chromium 原生 IndexedDB 复现。修复后账号专项 21 项通过，合成账号在隔离 Chromium 和本地 API 回读通过，待同步与已提交内容归属正确。Node 5 项、Vitest 1257 项通过，1 项浏览器条件测试默认跳过。生产构建、改动格式、队列检查和 44 项协作测试通过。已另行启用浏览器条件测试，隔离上游的管理端桌面和移动 Chromium 流程均通过。"
     }
   ],
   "required_workflows_by_pr": {
