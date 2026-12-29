@@ -52,7 +52,9 @@ curl --noproxy '*' -fsS http://127.0.0.1:18080/health/ready
 
 deploy "$sha"
 sudo test ! -e /etc/yanshi/previous-release.env
-sudo bash deploy/aliyun/backup.sh
+scheduled_log=$(sudo bash deploy/aliyun/backup.sh)
+printf '%s\n' "$scheduled_log"
+grep -Fq '隔离恢复校验通过' <<<"$scheduled_log"
 dc run -T --rm --no-deps -v /var/backups/yanshi:/backup:ro api python -c '
 import sqlite3
 from pathlib import Path

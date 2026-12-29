@@ -215,6 +215,27 @@ sudo systemctl enable --now yanshi-backup.timer
 sudo systemctl list-timers yanshi-backup.timer
 ```
 
+### 备份和隔离恢复验收
+
+发布前备份和每日定时备份都使用 `--verify-restore`。先在备份目录内临时解压校验，成功后才轮换，最多保留 14 个正式包。按 SQLite 快照、本地附件、压缩包及临时解压副本预留空间。服务失败时检查 `journalctl -u yanshi-backup.service` 和磁盘余量。隔离恢复失败可能留下 `.zip.unverified` 供排查，不能用于回滚或挤掉旧包。定期把已验证的备份另存到受控异地存储。
+
+演练使用已核对镜像和离线备份副本。镜像摘要从该版本发布记录读取，使用空的可写演练目录，避免复用服务卷、生产环境变量和公网。以下命令在隔离主机执行，`BACKUP_DIR` 只放演练副本，`ARCHIVE` 是包文件名，`API_IMAGE` 是已在本机的对应摘要镜像。
+
+```bash
+set -eu
+: "${API_IMAGE:?}" "${BACKUP_DIR:?}" "${ARCHIVE:?}"
+DRILL_DIR=$(mktemp -d)
+sudo chown 10001:10001 "$DRILL_DIR"
+sudo docker run --rm --pull=never --network none --read-only \
+  --mount "type=bind,src=$BACKUP_DIR,dst=/backup,readonly" \
+  --mount "type=bind,src=$DRILL_DIR,dst=/drill" \
+  "$API_IMAGE" python scripts/restore.py "/backup/$ARCHIVE" --target /drill/restored
+```
+
+- 记录演练时间、镜像摘要、备份文件摘要、耗时和命令结果。恢复目录必须为新路径。工具核对 ZIP 清单、SQLite 完整性和外键，并依据快照复核本地附件是否存在、已知大小是否匹配。发现仍被业务引用的旧删除标记时保留文件和原标记。旧库缺少引用表而无法判断时，也要求保留文件。
+- 复核恢复副本中的原房主、接任成员、管理权限及两条转让审计是否一致。抽查订单凭证、错题图片和工单附件，核对原文件摘要。缺失时停止切换，保留原包并从其他已验证副本找回。不得通过清除历史标记或删除业务记录绕过核验。
+- `objects_included=false` 表示还需单独核对对象存储。七牛对象不会打包进 ZIP，应另行保留版本和备份，并在隔离环境核验可读性。演练完成后按数据保留要求处理临时副本。
+
 ## 8. 更新与回滚
 
 更新只能使用新 commit 的新摘要，重复第 6 节。旧摘要和旧 commit 保存在 `/etc/yanshi/previous-release.env`；回滚前必须确认数据库迁移可降级，否则应恢复备份到新目录，不能盲目换镜像。
