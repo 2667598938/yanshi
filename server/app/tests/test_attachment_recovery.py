@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
+from app.errors import ApiError
 from app.models import Attachment, AttachmentWrite
 from app.services import attachments
 from app.services.image_storage import ImageStorage
@@ -41,22 +42,28 @@ class FakeBucket:
         pass
 
 
+@pytest.fixture
+def cloud_storage(tmp_path, monkeypatch):
+    from app.config import Settings
+
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        image_directory=tmp_path,
+        image_storage="qiniu",
+        qiniu_bucket="synthetic",
+        qiniu_access_key="fixture",
+        qiniu_secret_key="fixture",
+        qiniu_s3_region="cn-south-1",
+    )
+    return ImageStorage(settings)
+
+
 @pytest.mark.parametrize("operation", ["save", "read_private", "presigned_url"])
 @pytest.mark.parametrize("failure", ["connect", "request", "close"])
-def test_cloud_client_failure_is_a_storage_error(tmp_path, monkeypatch, operation, failure):
-    from app.config import Settings
-    from app.errors import ApiError
-
-    storage = ImageStorage(
-        Settings(
-            _env_file=None,
-            environment="test",
-            image_directory=tmp_path,
-            image_storage="qiniu",
-            qiniu_access_key="fixture",
-            qiniu_bucket="synthetic",
-        )
-    )
+def test_cloud_client_failure_is_a_storage_error(cloud_storage, monkeypatch, operation, failure):
+    storage = cloud_storage
     key = "mistake/1/" + "a" * 32 + ".jpg"
     events = []
 
@@ -90,9 +97,7 @@ def test_cloud_client_failure_is_a_storage_error(tmp_path, monkeypatch, operatio
 
 
 @pytest.mark.parametrize("failure", ["read", "body_close"])
-def test_cloud_read_always_closes_stream_and_client(tmp_path, monkeypatch, failure):
-    from app.errors import ApiError
-
+def test_cloud_read_always_closes_stream_and_client(cloud_storage, monkeypatch, failure):
     events = []
 
     def step(name):
@@ -105,15 +110,57 @@ def test_cloud_read_always_closes_stream_and_client(tmp_path, monkeypatch, failu
     bucket = SimpleNamespace(
         get_object=lambda **kwargs: {"Body": body}, close=lambda: step("client_close")
     )
-    settings = SimpleNamespace(
-        image_directory=tmp_path, image_max_bytes=10, qiniu_bucket="synthetic"
-    )
-    storage = ImageStorage(settings)
+    storage = cloud_storage
     monkeypatch.setattr(storage, "_s3_client", lambda: bucket)
     with pytest.raises(ApiError) as exc:
         storage.read_private("mistake/1/" + "a" * 32 + ".jpg")
     assert (exc.value.status, exc.value.code) == (502, 50201)
     assert events == ["read", "body_close", "client_close"]
+
+
+def test_s3_adapter_contract_without_network(cloud_storage, monkeypatch):
+    from io import BytesIO
+    from urllib.parse import urlsplit
+
+    from botocore.response import StreamingBody
+    from botocore.stub import Stubber
+
+    storage = cloud_storage
+    key = "mistake/1/" + "a" * 32 + ".jpg"
+    params = {"Bucket": "synthetic", "Key": key}
+    data = jpeg_bytes().getvalue()
+    stream = BytesIO(data)
+    # Use a fresh SDK client per operation, as the adapter closes it even on error.
+    create_client = storage._s3_client
+
+    def stub_client():
+        sdk = create_client()
+        monkeypatch.setattr(storage, "_s3_client", lambda: sdk)
+        return Stubber(sdk)
+
+    with stub_client() as stub:
+        stub.add_response("put_object", {}, {**params, "Body": data, "ContentType": "image/jpeg"})
+        storage.save(key, BytesIO(data), len(data))
+        stub.assert_no_pending_responses()
+    with stub_client() as stub:
+        stub.add_response("get_object", {"Body": StreamingBody(stream, len(data))}, params)
+        assert storage.read_private(key) == data and stream.closed
+        stub.assert_no_pending_responses()
+    with stub_client() as stub:
+        stub.add_response("delete_object", {}, params)
+        storage.delete(key)
+        stub.assert_no_pending_responses()
+    with stub_client() as stub:
+        stub.add_client_error(
+            "get_object", "NoSuchKey", http_status_code=404, expected_params=params
+        )
+        with pytest.raises(ApiError) as exc:
+            storage.read_private(key)
+        assert (exc.value.status, exc.value.code) == (502, 50201)
+        stub.assert_no_pending_responses()
+    with stub_client():
+        url = urlsplit(storage.presigned_url(key))
+        assert url.scheme == "https" and url.path == "/synthetic/" + key
 
 
 def test_upload_shutdown_failure_preserves_intent_and_retry(client, monkeypatch):
