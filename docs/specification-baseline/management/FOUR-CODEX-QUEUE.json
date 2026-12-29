@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SYNC-355-LOCAL-REVIEW",
-    "scope": "补齐 #355 未同步科目与个人时间节点分歧副本的本机核对、确认选择和失败保护",
+    "task_id": "SYNC-355-OUTBOX-IDENTITY",
+    "scope": "修复 #355 核对时复现的待发项类型、编号与正文不一致导致整批重复提交，保留未确认原件与合法命令重放",
     "workspace": "/workspace/yanshi-retention",
-    "target_branch": "integration/local-copy-review-355",
+    "target_branch": "integration/outbox-record-identity-355",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "d1f6381c9a61eef14f864263978ba62e8eb077b0",
-    "current_action": "直父 #389 上新增离线选择回归 4 项失败。修复后同步与设置页 183 项通过，全量 Node 5 项、Vitest 1422 项通过，默认跳过 1 项。浏览器首跑将对照任务误标为科目或节点，导致两项回执类型不匹配超时。修正测试数据后，390 像素 Chromium 复验离线关页、重开、其他任务先同步、取消及确认后服务端只保存选定版本。SQLite 新增 2 项和 PostgreSQL 17.12 同步套件 5 项均通过。生产构建、全量 Prettier、Ruff 和 44 项协作测试通过。默认跳过的管理员浏览器用例首次与其他浏览器并发时两种宽度均输出通过，但子进程触发 85 秒超时。保留原时限，单独重跑 1 项通过。",
-    "next_action": "跟进本版 CI 与独审。在 #355 范围内隔离尚未发出且类型与正文不匹配的队列项，验证保留原件、正常项继续同步及有效在途命令原样重放。"
+    "code_base_ref": "21e88302eee62ea902e085a21a0bf4fe62022fad",
+    "current_action": "在 #390 上新增的 12 项组批、重放与迟到响应回归失败，另在修复过程中复现 2 项旧冲突裁决失败。修正后 6 文件 239 项通过。隔离 PostgreSQL 17.12 同步浏览器 5 项通过，科目和节点两组均验证误标任务在 IndexedDB 原样留存、未发送至服务端、正常任务与用户选定版本均已提交。生产构建、Prettier、Ruff 及协作测试 44 项通过。全量 Node 5 项、Vitest 1436 项通过，默认跳过管理员浏览器 1 项。该管理员用例随后单独启用，1280 和 390 像素流程通过。",
+    "next_action": "回读 #343 和本次候选的同版 CI、独立审查情况。继续核对 #234 旧折扣券的会员显示、人工和沙箱报价、拒绝后无副作用、合法换券取消及管理员归属。仅使用隔离合成账号。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8784,7 +8784,7 @@
       "target_branch": "test/attachment-object-retention-356",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "0b70b57833d5ef49c87f32cbf20e7afba66e3fb9",
-      "next_action": "继续跟进同版 CI 和独审。附件主线复验保留。",
+      "next_action": "跟进同版独审。附件主线复验保留。",
       "id": "ATTACH-356-OBJECT-RETENTION",
       "issue": 356,
       "base_branch": "dev",
@@ -8794,7 +8794,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "server/app/tests/test_attachment_retention.py",
@@ -8802,7 +8802,7 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "补齐 #356 和 #328 的隔离对象存储验收。使用测试应用内的独立临时目录模拟存储和重定向，核对凭证、工单、帮助历史版本的原始字节，以及未引用对象的实际删除。模拟删除后确认丢失和默认后端切换，复验配额、幂等重试及同名本机文件保护。SQLite 附件三组 34 项通过，隔离 PostgreSQL 17.12 专项 8 项通过，Ruff、脚本语法和 44 项协作测试通过。未连接真实存储或生产环境。GitHub CI 已通过 6/7 项，尚未完成，独立审查待完成。",
+      "delivery_gate_note": "补齐 #356 和 #328 的隔离对象存储验收。使用测试应用内的独立临时目录模拟存储和重定向，核对凭证、工单、帮助历史版本的原始字节，以及未引用对象的实际删除。模拟删除后确认丢失和默认后端切换，复验配额、幂等重试及同名本机文件保护。SQLite 附件三组 34 项通过，隔离 PostgreSQL 17.12 专项 8 项通过，Ruff、脚本语法和 44 项协作测试通过。未连接真实存储或生产环境。GitHub CI 7/7 及身份、迁移和任务状态工作流通过，独立审查待完成。",
       "code_candidate_sha": "0ae58d30c5b3111cb505191dd44c927e507ffcff",
       "verification_commands": [
         "(cd server && python -m pytest -q app/tests/test_attachment_retention.py app/tests/test_attachment_recovery.py app/tests/test_attachment.py)",
@@ -8847,8 +8847,41 @@
       "target_branch": "integration/local-copy-review-355",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "d1f6381c9a61eef14f864263978ba62e8eb077b0",
-      "next_action": "跟进本版 CI 与独审。在 #355 范围内隔离尚未发出且类型与正文不匹配的队列项，验证保留原件、正常项继续同步及有效在途命令原样重放。",
+      "next_action": "继续跟进同版 CI 和独审。#355 主线复验保留。",
       "id": "SYNC-355-LOCAL-REVIEW",
+      "issue": 355,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "in_progress",
+      "release_status": "blocked",
+      "write_paths": [
+        "web/src/sync/engine.js",
+        "web/src/components/LocalTaskCopies.vue",
+        "web/tests/sync-boundaries.test.js",
+        "web/tests/settings-data-owner.test.js",
+        "server/app/tests/sync_conflict_browser_check.py",
+        "README.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "直父 #389 上新增离线选择回归 4 项失败。修复后同步与设置页 183 项通过，全量 Node 5 项、Vitest 1422 项通过，默认跳过 1 项。浏览器首跑将对照任务误标为科目或节点，导致两项回执类型不匹配超时。修正测试数据后，390 像素 Chromium 复验离线关页、重开、其他任务先同步、取消及确认后服务端只保存选定版本。SQLite 新增 2 项和 PostgreSQL 17.12 同步套件 5 项均通过。生产构建、全量 Prettier、Ruff 和 44 项协作测试通过。默认跳过的管理员浏览器用例首次与其他浏览器并发时两种宽度均输出通过，但子进程触发 85 秒超时。保留原时限，单独重跑 1 项通过。GitHub CI 已通过 6/7 项，尚未完成，独立审查待完成。",
+      "code_candidate_sha": "78fe30dbd1521ba39b8ee351f790916d2654cf15",
+      "pr": 390,
+      "candidate_sha": "21e88302eee62ea902e085a21a0bf4fe62022fad"
+    },
+    {
+      "scope": "修复 #355 核对时复现的待发项类型、编号与正文不一致导致整批重复提交，保留未确认原件与合法命令重放",
+      "workspace": "/workspace/yanshi-retention",
+      "target_branch": "integration/outbox-record-identity-355",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "21e88302eee62ea902e085a21a0bf4fe62022fad",
+      "next_action": "回读 #343 和本次候选的同版 CI、独立审查情况。继续核对 #234 旧折扣券的会员显示、人工和沙箱报价、拒绝后无副作用、合法换券取消及管理员归属。仅使用隔离合成账号。",
+      "id": "SYNC-355-OUTBOX-IDENTITY",
       "issue": 355,
       "base_branch": "dev",
       "owner": "codex-current",
@@ -8861,16 +8894,13 @@
       "release_status": "blocked",
       "write_paths": [
         "web/src/sync/engine.js",
-        "web/src/components/LocalTaskCopies.vue",
         "web/tests/sync-boundaries.test.js",
-        "web/tests/settings-data-owner.test.js",
         "server/app/tests/sync_conflict_browser_check.py",
-        "README.md",
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "直父 #389 上新增离线选择回归 4 项失败。修复后同步与设置页 183 项通过，全量 Node 5 项、Vitest 1422 项通过，默认跳过 1 项。浏览器首跑将对照任务误标为科目或节点，导致两项回执类型不匹配超时。修正测试数据后，390 像素 Chromium 复验离线关页、重开、其他任务先同步、取消及确认后服务端只保存选定版本。SQLite 新增 2 项和 PostgreSQL 17.12 同步套件 5 项均通过。生产构建、全量 Prettier、Ruff 和 44 项协作测试通过。默认跳过的管理员浏览器用例首次与其他浏览器并发时两种宽度均输出通过，但子进程触发 85 秒超时。保留原时限，单独重跑 1 项通过。",
-      "code_candidate_sha": "78fe30dbd1521ba39b8ee351f790916d2654cf15"
+      "delivery_gate_note": "在 #390 上新增的 12 项组批、重放与迟到响应回归失败，另在修复过程中复现 2 项旧冲突裁决失败。修正后 6 文件 239 项通过。隔离 PostgreSQL 17.12 同步浏览器 5 项通过，科目和节点两组均验证误标任务在 IndexedDB 原样留存、未发送至服务端、正常任务与用户选定版本均已提交。生产构建、Prettier、Ruff 及协作测试 44 项通过。全量 Node 5 项、Vitest 1436 项通过，默认跳过管理员浏览器 1 项。该管理员用例随后单独启用，1280 和 390 像素流程通过。",
+      "code_candidate_sha": "176a0b8b0480bf7adaf051300f6c2bd5637668c9"
     }
   ],
   "required_workflows_by_pr": {
