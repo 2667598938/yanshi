@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ChevronLeft,
@@ -15,14 +15,16 @@ import {
 import BlobImage from '../components/BlobImage.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
 import { useClockStore } from '../stores/clock'
+import { useAuthStore } from '../stores/auth'
 import { reviewStage, useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
 import { REASON_MAP, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
 import { studyTimeLabel } from '../utils/date'
 import { useToast } from '../composables/useToast'
-import { db } from '../db'
+import { activeAccountId, localAccountScope } from '../db'
 
 const router = useRouter()
+const auth = useAuthStore()
 const mistakes = useMistakesStore()
 const clock = useClockStore()
 const subjects = useSubjectsStore()
@@ -34,6 +36,7 @@ const detailStage = computed(() => (detail.value ? reviewStage(detail.value) : 0
 const showAnswer = ref(false)
 const reviewBusy = ref(false)
 const deleteBusy = ref(false)
+const aiBusy = ref(false)
 const aiImageChoice = ref(null)
 const selectedAiImages = ref([])
 const search = ref('')
@@ -85,6 +88,30 @@ function clearFilters() {
   reasonFilter.value = filterSub.value = search.value = ''
 }
 
+// Capture a new scope even when the same account logs in again. A late
+// completion must not navigate, close a new detail or reset its busy state.
+function bookSession() {
+  if (auth.activatingAccount || (auth.user && auth.user.id !== activeAccountId())) return null
+  return localAccountScope()
+}
+const session = shallowRef(bookSession())
+function current(s) {
+  return !!s && session.value === s && s.isCurrent()
+}
+function resetBook() {
+  session.value = auth.user ? bookSession() : null
+  detail.value = aiImageChoice.value = null
+  selectedAiImages.value = []
+  showAnswer.value = reviewBusy.value = deleteBusy.value = aiBusy.value = false
+  clearFilters()
+}
+watch([() => auth.user?.id, () => auth.sessionGeneration, () => auth.activatingAccount], resetBook, {
+  flush: 'sync',
+})
+onBeforeUnmount(() => {
+  session.value = null
+})
+
 function subjOf(id) {
   return subjects.byId[id] || subjects.byId.other
 }
@@ -103,7 +130,7 @@ function scheduleLabel(m) {
 }
 
 async function askAi() {
-  if (!detail.value) return
+  if (!detail.value || aiBusy.value || !current(session.value)) return
   const m = detail.value
   const images = [...(m.images || []), ...(m.answerImages || [])]
   if (images.length > 4) {
@@ -122,8 +149,11 @@ async function confirmAiImages() {
   )
 }
 async function sendAiDraft(m, images) {
+  const s = session.value
+  if (!current(s) || aiBusy.value || detail.value !== m) return
+  aiBusy.value = true
   try {
-    await db.kv.put({
+    await s.db.kv.put({
       key: 'ai:draft',
       value: {
         content:
@@ -134,26 +164,31 @@ async function sendAiDraft(m, images) {
         images,
       },
     })
+    if (!current(s) || detail.value !== m) return
     detail.value = null
     aiImageChoice.value = null
     router.push('/ai')
   } catch (e) {
-    toast(e.message)
+    if (current(s)) toast(e.message)
+  } finally {
+    if (current(s)) aiBusy.value = false
   }
 }
 
 function open(m) {
+  if (!current(session.value) || !mistakes.list.includes(m)) return
   detail.value = m
   showAnswer.value = false
 }
 async function rate(remembered) {
+  const s = session.value
   const m = detail.value
-  if (!m || reviewBusy.value || !isDue(m)) return
+  if (!current(s) || !m || reviewBusy.value || deleteBusy.value || !isDue(m)) return
   const stage = reviewStage(m)
   reviewBusy.value = true
   try {
     const result = await mistakes.review(m.id, remembered, m)
-    if (detail.value !== m) return
+    if (!current(s) || detail.value !== m) return
     if (result?.conflict) return toast('这道题有同步冲突，请先处理后再确认复习。')
     detail.value = mistakes.list.find((x) => x.id === m.id) || null
     if (!detail.value) return toast('这道题已被删除')
@@ -162,18 +197,19 @@ async function rate(remembered) {
     const next = intervalLabel(REVIEW_INTERVALS[detail.value.stage])
     toast(!remembered && stage > 0 ? `已回退一个节点，${next}后再复习` : `${next}后再复习，加油`)
   } catch (e) {
-    if (detail.value === m) toast(e.message || '复习记录未保存')
+    if (current(s) && detail.value === m) toast(e.message || '复习记录未保存')
   } finally {
-    reviewBusy.value = false
+    if (current(s)) reviewBusy.value = false
   }
 }
 async function remove() {
-  if (!detail.value || deleteBusy.value) return
+  const s = session.value
+  if (!current(s) || !detail.value || deleteBusy.value || reviewBusy.value) return
   const shown = detail.value
   deleteBusy.value = true
   try {
     const status = await mistakes.remove(shown.id, shown)
-    if (detail.value !== shown) return
+    if (!current(s) || detail.value !== shown) return
     if (status === 'conflict') return toast('这道题有同步冲突，请先处理后再删除。')
     if (status === 'changed') {
       detail.value = mistakes.list.find((row) => row.id === shown.id) || null
@@ -183,12 +219,13 @@ async function remove() {
     detail.value = null
     toast(status === 'missing' ? '这道题已被删除' : '已删除')
   } catch {
-    if (detail.value === shown) toast('错题删除失败，请重试')
+    if (current(s) && detail.value === shown) toast('错题删除失败，请重试')
   } finally {
-    deleteBusy.value = false
+    if (current(s)) deleteBusy.value = false
   }
 }
 function editDetail() {
+  if (!current(session.value) || !detail.value) return
   router.push({ path: '/mistake/edit', query: { id: detail.value.id } })
   detail.value = null
 }
@@ -203,7 +240,7 @@ function editDetail() {
     </div>
   </div>
 
-  <div class="mistake-workspace unbound-r2">
+  <div v-if="session" class="mistake-workspace unbound-r2">
     <div class="page">
       <!-- 待复习提醒 -->
       <div class="due-card" :class="{ hot: dueList.length }">
@@ -388,7 +425,7 @@ function editDetail() {
           <p v-if="!isDue(detail)">未到下一轮复习时间，可随时自由练习，不推进排期节点。</p>
           <button
             class="btn btn-primary btn-block"
-            :disabled="reviewBusy || !isDue(detail)"
+            :disabled="reviewBusy || deleteBusy || !isDue(detail)"
             @click="rate(true)"
           >
             <Check :size="18" />
@@ -399,17 +436,17 @@ function editDetail() {
           </button>
           <button
             class="btn btn-ghost btn-block mt8"
-            :disabled="reviewBusy || !isDue(detail)"
+            :disabled="reviewBusy || deleteBusy || !isDue(detail)"
             @click="rate(false)"
           >
             <RefreshCw :size="16" />还没记住，{{ detailStage > 0 ? '回退上一个节点' : '5 分钟后再试' }}
           </button>
         </div>
 
-        <button class="btn btn-outline btn-block mt8" @click="askAi">让 AI 讲讲这道题</button>
+        <button class="btn btn-outline btn-block mt8" :disabled="aiBusy" @click="askAi">让 AI 讲讲这道题</button>
         <div class="row-actions">
           <button class="ra-btn" @click="editDetail"><Pencil :size="15" />编辑</button>
-          <button class="ra-btn danger" :disabled="deleteBusy" @click="remove">
+          <button class="ra-btn danger" :disabled="deleteBusy || reviewBusy" @click="remove">
             <Trash2 :size="15" />删除
           </button>
         </div>
@@ -442,7 +479,7 @@ function editDetail() {
           :src="typeof img === 'string' ? img : ''"
         />
       </label>
-      <button class="btn btn-primary" @click="confirmAiImages">携带选中图片去 AI</button>
+      <button class="btn btn-primary" :disabled="aiBusy" @click="confirmAiImages">携带选中图片去 AI</button>
       <button class="btn btn-outline" @click="aiImageChoice = null">取消</button>
     </div>
   </div>
