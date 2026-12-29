@@ -5,7 +5,7 @@
 import { reactive } from 'vue'
 import Dexie from 'dexie'
 import { calibrateClock } from '../utils/clock'
-import { db, localAccountScope, uid } from '../db'
+import { activeAccountId, db, localAccountScope, uid } from '../db'
 import { syncApi } from '../api'
 import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
@@ -115,12 +115,12 @@ function addOutboxChange(outbox, recordId, type, expectedRevision, record) {
   })
 }
 
-function matchesLocalTask({ type, record }, local) {
-  if (type !== 'task') return false
-  if (!record || !local) return record === null && !local
-  const { type: recordType, ...task } = record
-  const { _rev, ...value } = local
-  return recordType === 'task' && JSON.stringify(task) === JSON.stringify(value)
+function matchesLocalCopy(row, type, previous) {
+  if (row.type !== type || previous === undefined) return false
+  if (!row.record || !previous) return row.record === null && !previous
+  const { type: recordType, ...record } = row.record
+  const { type: localType, ...local } = stripLocal(previous, type)
+  return recordType === localType && JSON.stringify(record) === JSON.stringify(local)
 }
 
 async function upsertOutbox(recordId, type, expectedRevision, record, previous) {
@@ -142,10 +142,10 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
   }
   const rows = await outbox.where('recordId').equals(recordId).toArray()
   let existing = rows[0]
-  if (type === 'task' && rows.length > 1) {
-    // The visible task is not necessarily the oldest outbox row. Preserve
+  if (rows.length > 1) {
+    // The visible record is not necessarily the oldest outbox row. Preserve
     // every other version, including when the visible row has no queued copy.
-    existing = rows.find((row) => matchesLocalTask(row, previous))
+    existing = rows.find((row) => matchesLocalCopy(row, type, previous))
     if (existing && redundantSeeds(rows, [])) {
       const batch = (await syncMeta.get(pendingKey))?.value
       const sent = batch?.items.filter((item) => item.recordId === recordId) ?? []
@@ -193,7 +193,7 @@ export async function enqueueDelete(table, id) {
 export async function writeRecord(table, row, { create = false } = {}) {
   const value = plain(row)
   await db.transaction('rw', db[table], db.outbox, db.syncMeta, async () => {
-    const previous = table === 'tasks' && !create ? await db.tasks.get(value.id) : undefined
+    const previous = create ? undefined : await db[table].get(value.id)
     await db[table][create ? 'add' : 'put'](value)
     await enqueueRecord(table, value, previous)
   })
@@ -464,7 +464,7 @@ async function reviewTask(db, group) {
     return
   const local = await db.tasks.get(id)
   if (local?._rev) return
-  const current = rows.find((row) => matchesLocalTask(row, local))
+  const current = rows.find((row) => matchesLocalCopy(row, 'task', local ?? null))
   if (current) return { id, rows, current: current.id }
 }
 
@@ -852,9 +852,22 @@ export async function waitForSync() {
   await syncCompletion
 }
 
-export async function syncNow() {
+function canSyncAccount() {
   const auth = useAuthStore()
-  if (!auth.isLoggedIn || auth.isSuperAdmin || accountSwitches) return
+  const owner = activeAccountId()
+  return (
+    !accountSwitches &&
+    !auth.activatingAccount &&
+    auth.isLoggedIn &&
+    !auth.isSuperAdmin &&
+    owner !== null &&
+    auth.user?.id === owner &&
+    localAccountScope().isCurrent()
+  )
+}
+
+export async function syncNow() {
+  if (!canSyncAccount()) return
   if (syncing) {
     queued = true
     return
@@ -896,8 +909,7 @@ export async function syncNow() {
 }
 
 export function scheduleSync(delay = 1500) {
-  const auth = useAuthStore()
-  if (!auth.isLoggedIn || auth.isSuperAdmin || accountSwitches) return
+  if (!canSyncAccount()) return
   clearTimeout(timer)
   timer = setTimeout(() => syncNow(), delay)
 }

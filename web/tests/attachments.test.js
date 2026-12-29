@@ -82,7 +82,11 @@ it('图片键落库和记录入队同一事务，入队失败时原图仍可重�
   expect(await (await db.mistakes.get('m')).images[0].text()).toBe('offline')
   const accept = vi.fn()
   await flushMistakeImages(accept)
-  expect(accept).toHaveBeenCalledWith('mistakes', { id: 'm', images: ['key/ok'] })
+  expect(accept).toHaveBeenCalledWith(
+    'mistakes',
+    { id: 'm', images: ['key/ok'] },
+    { id: 'm', images: [expect.any(Blob)] },
+  )
 })
 
 it('两个窗口分别成功补传不同图片时，合并已有图片键且不重复上传', async () => {
@@ -97,7 +101,10 @@ it('两个窗口分别成功补传不同图片时，合并已有图片键且不�
   await flushMistakeImages(enqueue)
   const saved = { id: 'm', images: ['key/a', 'key/b'] }
   expect(await db.mistakes.get('m')).toEqual(saved)
-  expect(enqueue).toHaveBeenCalledWith('mistakes', saved)
+  expect(enqueue).toHaveBeenCalledWith('mistakes', saved, {
+    id: 'm',
+    images: ['key/a', expect.any(Blob)],
+  })
   await flushMistakeImages(enqueue)
   expect(attachmentApi.uploadImage).toHaveBeenCalledTimes(2)
 })

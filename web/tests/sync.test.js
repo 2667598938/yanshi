@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import { db } from '../src/db'
+import { db, activateAccount } from '../src/db'
 import { syncApi, attachmentApi } from '../src/api'
 import {
   enqueueRecord,
@@ -18,11 +18,13 @@ vi.mock('../src/api', () => ({
   syncApi: { commands: vi.fn(), records: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() },
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: true }) }))
+vi.mock('../src/stores/auth', () => ({
+  useAuthStore: () => ({ isLoggedIn: true, user: { id: 31 } }),
+}))
 vi.mock('../src/sync/community', () => ({ flushCommunity: vi.fn() }))
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  await db.open()
+  await activateAccount(31)
   syncApi.commands.mockResolvedValue({ changed: [] })
   syncApi.records.mockResolvedValue({ records: [] })
 })

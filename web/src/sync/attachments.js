@@ -94,7 +94,7 @@ export async function flushMistakeImages(enqueue) {
       }
       const failed = fields.some((field) => pending(row[field]))
       await db.mistakes.put(row)
-      if (!failed && enqueue) await enqueue('mistakes', row)
+      if (!failed && enqueue) await enqueue('mistakes', row, now.row)
       scope.assertCurrent()
       return failed ? null : row
     })

@@ -80,9 +80,19 @@ export const useAuthStore = defineStore('auth', {
         const generation = advanceSession(this)
         this.accessToken = access_token
         this.user = user
-        this.persist()
-        await afterLogin(user.id)
-        if (this.sessionGeneration === generation) this.activatingAccount = false
+        try {
+          this.persist()
+          await afterLogin(user.id)
+          if (this.sessionGeneration === generation) this.activatingAccount = false
+        } catch (error) {
+          // The cookie may already be for the new account. Never restore the old
+          // credentials or resume its queue against a half-activated session.
+          if (this.sessionGeneration === generation) {
+            this.clear()
+            await afterLogout()
+          }
+          throw error
+        }
       } finally {
         sync.resumeSyncAfterAccountSwitch()
       }

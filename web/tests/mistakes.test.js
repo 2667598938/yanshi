@@ -56,6 +56,7 @@ it('实际登录载入本人账号的错题时迁移旧日期，待复习可见�
   expect(enqueueRecord).toHaveBeenCalledWith(
     'mistakes',
     expect.objectContaining({ id: 'old', stage: 3 }),
+    expect.objectContaining({ id: 'old', stage: 0, nextReviewAt: '2020-01-01' }),
   )
 })
 

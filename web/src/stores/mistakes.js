@@ -75,10 +75,11 @@ async function loadRows(scope) {
     for (const row of current) {
       if (typeof row.nextReviewAt !== 'string') continue
       scope.assertCurrent()
+      const previous = { ...row }
       Object.assign(row, legacyMistakePatch(row))
       await mistakes.put(row)
       scope.assertCurrent()
-      await enqueueRecord('mistakes', row)
+      await enqueueRecord('mistakes', row, previous)
     }
     scope.assertCurrent()
     return current
@@ -187,7 +188,7 @@ export const useMistakesStore = defineStore('mistakes', {
             value.updatedAt = row.updatedAt + 1
           await scope.db.mistakes.put(value)
           scope.assertCurrent()
-          await enqueueRecord('mistakes', value)
+          await enqueueRecord('mistakes', value, row)
           scope.assertCurrent()
           return { status: 'saved', value }
         },
@@ -271,7 +272,7 @@ export const useMistakesStore = defineStore('mistakes', {
         scope.assertCurrent()
         await mistakes.put(row)
         scope.assertCurrent()
-        await enqueueRecord('mistakes', row)
+        await enqueueRecord('mistakes', row, current)
         scope.assertCurrent()
         return { advanced: true, row }
       })

@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db, localAccountScope } from '../src/db'
+import { db, activateAccount, localAccountScope } from '../src/db'
 import { attachmentApi, syncApi } from '../src/api'
 import {
   inspectLocalCopies,
@@ -19,7 +19,9 @@ vi.mock('../src/api', () => ({
   syncApi: { commands: vi.fn(), records: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() },
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: true }) }))
+vi.mock('../src/stores/auth', () => ({
+  useAuthStore: () => ({ isLoggedIn: true, user: { id: 31 } }),
+}))
 vi.mock('../src/sync/community', () => ({ flushCommunity: vi.fn() }))
 const ack = (changes) => ({
   changed: changes.map((item) => ({
@@ -31,7 +33,7 @@ const ack = (changes) => ({
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
   vi.stubGlobal('document', { addEventListener: vi.fn() })
-  await db.open()
+  await activateAccount(31)
   syncApi.records.mockResolvedValue({ records: [], cursor: 0 })
   syncApi.commands.mockImplementation(async (_id, changes) => ack(changes))
 })
@@ -1298,4 +1300,56 @@ it('裁决写入期间会话失效，事务回滚两份本机记录', async () =
   }
   expect(await db.outbox.toArray()).toEqual(items)
   expect(await db.tasks.get(id)).toEqual({ id, title: '本机原任务' })
+})
+
+it.each(['subject', 'mistake'])(
+  '重开后保留 %s 的非当前副本，修改和删除只涉及当前项',
+  async (type) => {
+    const table = type + 's',
+      id = 'divergent-' + type
+    const field = type === 'subject' ? 'name' : 'content'
+    const row = (value) => ({ id, [field]: value })
+    await db[table].put(row('B'))
+    await db.outbox.bulkAdd(
+      ['A', 'B'].map((name, i) => ({
+        recordId: id,
+        type,
+        expectedRevision: 0,
+        record: { ...row(name), type },
+        opId: '',
+        createdAt: i + 1,
+      })),
+    )
+    if (type === 'subject') {
+      const { useSubjectsStore } = await import('../src/stores/subjects')
+      await useSubjectsStore().update(id, { name: 'C' })
+    } else {
+      const { useMistakesStore } = await import('../src/stores/mistakes')
+      await useMistakesStore().update(id, { content: 'C' })
+    }
+    db.close()
+    await db.open()
+    const values = async () => (await db.outbox.toArray()).map((r) => r.record?.[field] ?? null)
+    expect(await values()).toEqual(['A', 'C'])
+    await enqueueDelete(table, id)
+    expect(await values()).toEqual(['A', null])
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands).not.toHaveBeenCalled()
+  },
+)
+
+it('找不到编辑前的科目副本时另存新版本，保留原两项', async () => {
+  const id = 'invisible'
+  await db.subjects.put({ id, name: 'local' })
+  await db.outbox.bulkAdd(
+    ['A', 'B'].map((name) => ({
+      recordId: id,
+      type: 'subject',
+      expectedRevision: 0,
+      record: { id, name, type: 'subject' },
+      opId: '',
+    })),
+  )
+  await writeRecord('subjects', { id, name: 'C' })
+  expect((await db.outbox.toArray()).map((r) => r.record.name)).toEqual(['A', 'B', 'C'])
 })

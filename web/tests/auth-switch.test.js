@@ -3,7 +3,13 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { db, activateAccount, activeAccountId, LEGACY_SESS_KEY, MIGRATE_FLAG } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
 import { authApi, syncApi } from '../src/api'
-import { enqueueRecord, syncNow, resetSyncRuntime } from '../src/sync/engine'
+import {
+  enqueueRecord,
+  syncNow,
+  resetSyncRuntime,
+  writeRecord,
+  waitForSync,
+} from '../src/sync/engine'
 import {
   askConfirm,
   askInput,
@@ -165,4 +171,55 @@ it('等待同步期间身份变更不再发出旧登出请求', async () => {
   await closing
   expect(authApi.logout).not.toHaveBeenCalled()
   expect(auth.user?.id).toBe(32)
+})
+
+it('激活时缓存空间不足，不得把旧库任务交给新账号，重新登录后可同步', async () => {
+  const auth = useAuthStore()
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('tasks', { id: 'old-only', title: '旧账号离线任务' })
+  const setItem = localStorage.setItem.bind(localStorage)
+  const fault = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+    if (key === 'yanshi:session') throw new DOMException('quota', 'QuotaExceededError')
+    setItem(key, value)
+  })
+  syncApi.commands.mockResolvedValue({ changed: [] })
+  await expect(auth.acceptSession({ access_token: 'account-b', user: { id: 32 } })).rejects.toThrow(
+    'quota',
+  )
+  await vi.advanceTimersByTimeAsync(1)
+  await waitForSync()
+  await syncNow()
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(auth.accessToken).toBe('')
+  expect(auth.isLoggedIn).toBe(false)
+  fault.mockRestore()
+
+  await auth.acceptSession({ access_token: 'account-b', user: { id: 32 } })
+  await syncNow()
+  expect(activeAccountId()).toBe(32)
+  expect(await db.tasks.get('old-only')).toBeUndefined()
+  expect(
+    syncApi.commands.mock.calls.flatMap(([, changes]) => changes).some((c) => c.id === 'old-only'),
+  ).toBe(false)
+  await activateAccount(31)
+  expect(await db.outbox.where('recordId').equals('old-only').count()).toBe(1)
+})
+
+it.each([
+  [31, true],
+  [32, false],
+  [null, false],
+])('账号 %s 激活中或库归属不符时阻止同步', async (id, activating) => {
+  const auth = useAuthStore()
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('tasks', { id: 'pending-owner', title: 'A' })
+  auth.user = { id }
+  auth.activatingAccount = activating
+  syncApi.commands.mockResolvedValue({ changed: [] })
+  await syncNow()
+  await vi.advanceTimersByTimeAsync(2000)
+  await waitForSync()
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(syncApi.records).not.toHaveBeenCalled()
+  expect(await db.outbox.count()).toBe(1)
 })
