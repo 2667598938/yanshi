@@ -117,6 +117,7 @@ function addOutboxChange(outbox, recordId, type, expectedRevision, record) {
 
 function matchesLocalCopy(row, type, previous) {
   if (row.type !== type || previous === undefined) return false
+  if (row.expectedRevision !== (previous?._rev ?? 0)) return false
   if (!row.record || !previous) return row.record === null && !previous
   const { type: recordType, ...record } = row.record
   const { type: localType, ...local } = stripLocal(previous, type)
@@ -174,7 +175,8 @@ export async function enqueueDelete(table, id) {
   await db.transaction('rw', db[table], db.outbox, db.syncMeta, async () => {
     const live = await db[table].get(id)
     const rows = await db.outbox.where('recordId').equals(id).toArray()
-    const expectedRevision = live?._rev || rows[0]?.expectedRevision || 0
+    const recordType = table === 'kv' ? (live?.syncType ?? type) : type
+    const expectedRevision = live?._rev ?? (rows.length === 1 ? rows[0].expectedRevision : 0) ?? 0
     const batch = await db.syncMeta.get(pendingKey)
     const inFlight = batch?.value?.items.some((item) => item.recordId === id)
     await db[table].delete(id)
@@ -185,7 +187,7 @@ export async function enqueueDelete(table, id) {
         return
       }
     }
-    await upsertOutbox(id, type, expectedRevision, null, live)
+    await upsertOutbox(id, recordType, expectedRevision, null, live)
   })
   scheduleSync()
 }
@@ -266,19 +268,22 @@ export async function resolveConflict(id, choice) {
       const saved = (await syncMeta.get(key))?.value
       // 另一窗口已处理或编辑了冲突，不能把旧弹窗中的选择应用到新版本。
       if (!saved || JSON.stringify(saved) !== JSON.stringify(c)) return saved
+      // A held change lives in syncMeta, never in the outbox. A new queue
+      // item is a third version that this dialog did not offer to the user.
+      if (await outbox.where('recordId').equals(id).count()) return 'copies'
       await syncMeta.delete(key)
       if (choice === 'local') {
         await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
         await upsertOutbox(c.id, c.type, c.serverRevision, c.localRecord)
       } else {
         await applyServerRecord(c.id, c.serverRevision, c.serverRecord)
-        await outbox.where('recordId').equals(id).delete()
       }
       await syncMeta.delete('pullCursor')
       scope.assertCurrent()
     },
   )
   scope.assertCurrent()
+  if (updated === 'copies') return updated
   reflectConflict(id, updated)
   if (updated) return 'changed'
   await reloadStores()
@@ -548,8 +553,23 @@ async function pushOutbox(blocked) {
   // A replay or a late response must not decide between divergent copies.
   async function receiptTarget(id) {
     const rows = await db.outbox.where('recordId').equals(id).limit(2).toArray()
-    if (rows.length > 1) blocked.add(id)
-    if (!blocked.has(id)) return rows[0]
+    const current = rows[0]
+    const sent = sentById.get(id)
+    // A matching recordId alone cannot identify a queued version. Old rows
+    // without version tokens also need their original body and revision.
+    if (
+      rows.length > 1 ||
+      (await db.syncMeta.get('conflict:' + id)) ||
+      (current &&
+        (current.id !== sent.id ||
+          current.type !== sent.type ||
+          (!current.version &&
+            (sent.version ||
+              current.expectedRevision !== sent.expectedRevision ||
+              JSON.stringify(current.record) !== JSON.stringify(sent.record)))))
+    )
+      blocked.add(id)
+    if (!blocked.has(id)) return current
   }
 
   let data

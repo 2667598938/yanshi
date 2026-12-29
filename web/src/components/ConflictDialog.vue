@@ -2,16 +2,23 @@
 // 多设备同步冲突裁决：40902 时由 sync/engine 把冲突记录挂起到 syncState.pendingConflicts，
 // 本组件弹层让用户选择「保留本机（覆盖云端）」或「采用云端（丢弃本机改动）」，
 // 保证冲突可收敛、不再无限重试。
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { syncState, resolveConflict } from '../sync/engine'
 import { askConfirm } from '../composables/useConfirm'
 
 const busy = ref(false)
 const error = ref('')
+const deferred = ref(new Set())
+const visible = computed(() => syncState.pendingConflicts.filter((c) => !deferred.value.has(c)))
+const hasCopies = ref(false)
 let confirmation
 watch(
-  () => syncState.pendingConflicts[0],
-  () => confirmation?.abort(),
+  () => visible.value[0],
+  () => {
+    hasCopies.value = false
+    error.value = ''
+    confirmation?.abort()
+  },
 )
 onBeforeUnmount(() => confirmation?.abort())
 
@@ -26,10 +33,13 @@ async function choose(entry, choice) {
         '确认放弃这条本机无效修改？云端有效版本会保留，若云端没有则删除本机记录。',
         { signal: confirmation.signal },
       )
-      if (!accepted || confirmation.signal.aborted || syncState.pendingConflicts[0] !== entry)
-        return
+      if (!accepted || confirmation.signal.aborted || visible.value[0] !== entry) return
     }
     const result = await resolveConflict(entry.id, choice)
+    if (result === 'copies') {
+      hasCopies.value = true
+      error.value = '发现其他本机副本，本次选择未生效。所有版本已保留，请先备份并核对。'
+    }
     if (result === 'changed') error.value = '其他页面更新了内容，请重新核对后选择。'
   } catch {
     error.value = '保存选择失败，两个版本已保留，请重试。'
@@ -41,16 +51,16 @@ async function choose(entry, choice) {
 </script>
 
 <template>
-  <div v-if="syncState.pendingConflicts.length" class="cf-mask">
+  <div v-if="visible.length" class="cf-mask">
     <div
-      v-for="c in syncState.pendingConflicts.slice(0, 1)"
+      v-for="c in visible.slice(0, 1)"
       :key="c.id"
       class="cf-card"
       role="dialog"
       aria-modal="true"
     >
-      <small v-if="syncState.pendingConflicts.length > 1" class="pending-count"
-        >还有 {{ syncState.pendingConflicts.length }} 项需要确认</small
+      <small v-if="visible.length > 1" class="pending-count"
+        >还有 {{ visible.length }} 项需要确认</small
       >
       <div class="cf-title">
         {{ c.invalidSession ? '计时校验未通过' : '同步冲突' }} · {{ c.label }}
@@ -110,7 +120,8 @@ async function choose(entry, choice) {
         }}
       </p>
       <p v-if="error" class="cf-desc" role="alert">{{ error }}</p>
-      <div class="cf-actions">
+      <button v-if="hasCopies" class="cf-btn cloud" @click="deferred.add(c)">稍后处理</button>
+      <div v-else class="cf-actions">
         <button class="cf-btn cloud" :disabled="busy" @click="choose(c, 'cloud')">
           {{ c.invalidSession ? '确认后放弃本机无效修改' : '用云端' }}
           <small>{{

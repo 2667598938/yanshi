@@ -136,11 +136,21 @@ export const useAuthStore = defineStore('auth', {
       try {
         const data = await authApi.refresh()
         if (this.sessionGeneration !== generation) return false
-        advanceSession(this)
-        this.accessToken = data.access_token
-        if (data.user) this.user = data.user
-        this.persist()
-        return true
+        if (!data.user?.id || !data.access_token) throw new Error('无法确认恢复的账号')
+        // Restore can overlap an earlier boot or an active sync. Drain it before
+        // publishing new credentials. Boot activates the matching database next.
+        const sync = await import('../sync/engine')
+        await sync.pauseSyncForAccountSwitch()
+        try {
+          if (this.sessionGeneration !== generation) return false
+          advanceSession(this)
+          this.accessToken = data.access_token
+          this.user = data.user
+          this.persist()
+          return true
+        } finally {
+          sync.resumeSyncAfterAccountSwitch()
+        }
       } catch (error) {
         if (this.sessionGeneration !== generation) return false
         this.accessToken = ''

@@ -47,7 +47,10 @@ async function currentUpload(db, id) {
   const row = await db.mistakes.get(id)
   if (!row || !fields.some((field) => pending(row[field]))) return null
   if (await db.syncMeta.get(`conflict:${id}`)) return null
-  const queued = await db.outbox.where('recordId').equals(id).first()
+  // A concurrent edit to a different copy does not change the first token.
+  // Wait for the sync engine to reconcile duplicates before binding any keys.
+  const [queued, other] = await db.outbox.where('recordId').equals(id).limit(2).toArray()
+  if (other) return null
   if (queued && !queued.record) return null
   return { row, version: queued?.version, queueId: queued?.id }
 }
