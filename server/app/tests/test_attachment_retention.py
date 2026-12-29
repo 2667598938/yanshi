@@ -6,12 +6,14 @@ from threading import Event
 
 import pytest
 from sqlalchemy import select
+from starlette.staticfiles import StaticFiles
 
 from app.models import Attachment
 from app.services import attachments, coupon
 from app.services.image_storage import ImageStorage
 from app.tests.conftest import login
 from app.tests.test_attachment import upload
+from app.tests.test_attachment_recovery import FakeBucket
 from app.tests.test_help_versions import upload_ops
 from app.tests.test_operations import h, member, setup_contact
 from app.time import utcnow
@@ -46,8 +48,33 @@ def manual_order(client):
     return token, admin, buyer, url
 
 
+@pytest.fixture(params=["local", "qiniu"])
+def retention_store(client, request, tmp_path, monkeypatch):
+    settings = client.app.state.settings
+    if request.param == "local":
+        return settings.image_directory
+
+    # Keep simulated cloud bytes separate from local storage. TestClient follows
+    # the application's redirect inside this disposable ASGI app only.
+    root = tmp_path / "synthetic-bucket"
+    root.mkdir()
+    client.app.mount("/synthetic-bucket", StaticFiles(directory=root))
+
+    class RedirectBucket(FakeBucket):
+        def generate_presigned_url(self, operation, *, Params, ExpiresIn):
+            assert operation == "get_object" and Params["Bucket"] == "synthetic"
+            assert ExpiresIn > 0
+            return "/synthetic-bucket/" + Params["Key"]
+
+    monkeypatch.setattr(settings, "image_storage", "qiniu")
+    monkeypatch.setattr(settings, "qiniu_access_key", "fixture")
+    monkeypatch.setattr(settings, "qiniu_bucket", "synthetic")
+    monkeypatch.setattr(ImageStorage, "_s3_client", lambda self: RedirectBucket(root))
+    return root
+
+
 @pytest.mark.parametrize("action", ["delete", "reclaim"])
-def test_business_references_survive_cleanup(client, action):
+def test_business_references_survive_cleanup(client, action, retention_store):
     token, admin, buyer, url = manual_order(client)
     proof, ticket, unused = [
         upload(client, ROOT + "/image", buyer, biz="proof").json()["data"]["key"] for _ in range(3)
@@ -96,6 +123,8 @@ def test_business_references_survive_cleanup(client, action):
         image = view(client, headers, key)
         assert image.is_success
         before[key] = image.content
+        assert before[key] and (retention_store / key).read_bytes() == before[key]
+    assert (retention_store / unused).is_file()
     if action == "delete":
         for headers, key in [*protected, (admin, proof)]:
             assert client.delete(ROOT, headers=headers, params={"key": key}).status_code == 409
@@ -111,8 +140,10 @@ def test_business_references_survive_cleanup(client, action):
                 client.post(ROOT + "/reclaim", headers=headers).json()["data"]["deleted"] == count
             )
     assert view(client, buyer, unused).status_code == 404
+    assert not (retention_store / unused).exists()
     for headers, key in protected:
         assert view(client, headers, key).content == before[key]
+        assert (retention_store / key).read_bytes() == before[key]
     assert client.get(url, headers=buyer).json()["data"]["proof_urls"]
     assert client.get("/api/v1/help/articles/help-user", headers=buyer).json()["data"][
         "image_keys"
@@ -156,25 +187,49 @@ def test_proof_reference_committing_while_delete_waits(client, monkeypatch):
     assert view(client, buyer, proof).is_success
 
 
-def test_reclaim_storage_failure_retains_charged_tombstone_for_retry(client, monkeypatch):
+def test_reclaim_storage_failure_retains_charged_tombstone_for_retry(
+    client, monkeypatch, retention_store
+):
     admin = h(login(client, "admin@test.com", "Admin2028")["access_token"])
     unused = upload(client, ROOT + "/image", admin, biz="proof").json()["data"]["key"]
     age(client, unused)
+    state = client.app.state
+    cloud = state.settings.image_storage == "qiniu"
+    path = retention_store / unused
+    size = path.stat().st_size
+    if cloud:
+        # A later switch of the default backend must not redirect the retry.
+        local = state.settings.image_directory / unused
+        local.parent.mkdir(parents=True, exist_ok=True)
+        local.write_bytes(b"unrelated local file")
+        monkeypatch.setattr(state.settings, "image_storage", "local")
 
-    def fail(storage, key):
+    def unavailable(storage, key):
         raise OSError("local object temporarily unavailable")
 
+    delete_object = FakeBucket.delete_object
+
+    def lost_ack(bucket, **kwargs):
+        delete_object(bucket, **kwargs)
+        raise TimeoutError("object removed but no acknowledgement")
+
     with monkeypatch.context() as patch:
-        patch.setattr(ImageStorage, "delete", fail)
+        if cloud:
+            patch.setattr(FakeBucket, "delete_object", lost_ack)
+        else:
+            patch.setattr(ImageStorage, "delete", unavailable)
         outcome = client.post(ROOT + "/reclaim", headers=admin).json()["data"]
         assert (outcome["failed"], outcome["deleted"], outcome["freed_bytes"]) == (1, 0, 0)
     # A timeout may have removed the bytes. Never reactivate an uncertain key.
+    assert path.exists() == (not cloud)
     assert view(client, admin, unused).status_code == 404
     summary = client.get(ROOT + "/storage", headers=admin).json()["data"]
-    assert summary["used_bytes"] > 0 and summary["orphan_count"] == 0
-    state = client.app.state
+    assert summary["used_bytes"] == size and summary["orphan_count"] == 0
     assert attachments.purge_deleted_attachments(state.session_factory, state.settings) == 1
     assert attachments.purge_deleted_attachments(state.session_factory, state.settings) == 0
+    assert not path.exists()
+    if cloud:
+        assert local.read_bytes() == b"unrelated local file"
     assert client.get(ROOT + "/storage", headers=admin).json()["data"]["used_bytes"] == 0
 
 

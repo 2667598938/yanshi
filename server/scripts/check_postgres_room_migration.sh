@@ -80,6 +80,9 @@ if [[ "$mode" != migration ]]; then
             app/tests/profile_goal_browser_check.py \
             app/tests/mistake_reasons_browser_check.py \
             app/tests/test_room_transfer_readback.py \
+            app/tests/test_attachment_recovery.py::test_recover_object_after_exit_before_commit \
+            app/tests/test_attachment_retention.py::test_business_references_survive_cleanup \
+            app/tests/test_attachment_retention.py::test_reclaim_storage_failure_retains_charged_tombstone_for_retry \
             app/tests/test_attachment_retention.py::test_audit_rollback_cannot_remove_live_bytes \
             app/tests/test_attachment_retention.py::test_proof_reference_committing_while_delete_waits \
             app/tests/test_attachment_retention.py::test_school_ticket_and_learning_images_share_one_retention_rule \
