@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "T17-RECEIPT-ORDER",
-    "scope": "防止多窗口错因回执迟到后恢复已删除名称或误删同编号新项",
+    "task_id": "REV-T06-CLEANUP",
+    "scope": "附件清理遇到云存储客户端初始化或关闭故障时保留失败登记并继续处理其他对象",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/reasons-receipt-order-dec29",
+    "target_branch": "integration/attachment-cleanup-retry-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "39ced9d71c29af0840beae8ac9e711444e2299c1",
-    "current_action": "已回读 #333 和 #334，错因专项及 SQLite、PostgreSQL 浏览器复验通过。",
-    "next_action": "按固定候选复核 #322 的多窗口删除、断网及重连，接续 #328 附件恢复与 #331 复习跨端日期核对。集成 CI、独立审计和真机验收分别记录。"
+    "code_base_ref": "87b6d331e617af3c25c5be6207c4c9ceee6cc58f",
+    "current_action": "已回读 #334 与 #335，模拟存储三种删除故障并完成双库回归。",
+    "next_action": "按草稿最新提交独立复核 #328 的恢复重试、#322 的回执顺序和 #331 的跨端复习时间。真实云存储、真机验收与集成 CI 分别记录。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -7347,7 +7347,43 @@
       "release_status": "blocked",
       "code_candidate_sha": "144c67ac1231a2ad70512ad068890276eb25db1a",
       "pr": 334,
-      "evidence_path": "docs/specification-baseline/evidence/20261229-reasons-receipt-order/README.md"
+      "evidence_path": "docs/specification-baseline/evidence/20261229-reasons-receipt-order/README.md",
+      "candidate_sha": "87b6d331e617af3c25c5be6207c4c9ceee6cc58f",
+      "handoff_id": "H-T17-RECEIPT-ORDER"
+    },
+    {
+      "id": "REV-T06-CLEANUP",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "T17-RECEIPT-ORDER"
+      ],
+      "write_paths": [
+        "server/app/services/image_storage.py",
+        "server/app/tests/test_attachment_recovery.py",
+        "docs/specification-baseline/evidence/20261229-attachment-cleanup-retry/README.md",
+        "docs/specification-baseline/evidence/20261229-attachment-cleanup-retry/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "等待父级验收和独立复核。模拟存储结果仅用于开发回归。",
+      "scope": "附件清理遇到云存储客户端初始化或关闭故障时保留失败登记并继续处理其他对象",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "87b6d331e617af3c25c5be6207c4c9ceee6cc58f",
+      "base_branch": "integration/reasons-receipt-order-dec29",
+      "target_branch": "integration/attachment-cleanup-retry-dec29",
+      "issue": 328,
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "21d81cde8f4b06052c2f69de8363ba256174ee35",
+      "pr": 335,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-attachment-cleanup-retry/README.md"
     }
   ],
   "required_workflows_by_pr": {

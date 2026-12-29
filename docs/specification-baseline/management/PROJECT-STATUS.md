@@ -1,5 +1,9 @@
 # 项目状态 C2
 
+## 2026-12-29 附件清理重试
+
+[草稿 #335](https://github.com/2667598938/yanshi/pull/335) 接续 #328。云存储客户端创建、删除或关闭失败时，保留该对象的重试登记，继续处理同批其他文件。SQLite 与 PostgreSQL 各通过 20 项[附件恢复与配额回归](../evidence/20261229-attachment-cleanup-retry/README.md)。七牛路径使用模拟客户端，实际服务和独立复验仍待核对。
+
 ## 2026-12-29 多窗口错因回执
 
 [台账草稿 #333](https://github.com/2667598938/yanshi/pull/333) 已记录至 #332 的候选和证据。[草稿 #334](https://github.com/2667598938/yanshi/pull/334) 接续 #322，修复另一窗口已删除的错因被旧回执写回、同编号的新错因被旧回执误删的问题。错因专项 17 项通过，Chromium 在 SQLite 和 PostgreSQL 上均完成[多窗口与离线复验](../evidence/20261229-reasons-receipt-order/README.md)。仍待独立复核、集成 CI 和真机验收。
