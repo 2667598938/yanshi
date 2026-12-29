@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "UPLOAD-COMMIT-PROGRESS",
-    "scope": "修复同一事件循环中的第二次图片或头像上传在数据库限流检查处阻塞第一次上传提交的问题",
+    "task_id": "SYNC-CONFLICT-REFRESH",
+    "scope": "防止已在其他窗口处理的冲突阻塞新版本，以及同一账号并发首次同步重复生成待发记录",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/upload-commit-progress-dec29",
+    "target_branch": "integration/sync-conflict-refresh-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "cadb03ef2f333bc30d10a0f05cb0b0a65347cbb2",
-    "current_action": "已回读 #341。SQLite 与 PostgreSQL 测试配置下附件与恢复套件各 21 项通过。SQLite 上错题图片与 AI 草稿浏览器流程通过。",
-    "next_action": "修复其他窗口已经处理冲突时旧页面仍跳过新版本的问题。复核同账号多窗口首登是否重复入队，失败后能否完整恢复。"
+    "code_base_ref": "87d4f26dd9a6a5a2893fb0edfc0b388971c78c5e",
+    "current_action": "已回读 #342。前端 17 个文件 269 项通过。Chromium 双标签页复测在另一页选择云端后，原页面消除旧冲突并显示版本 3。",
+    "next_action": "检查旧版首次并发同步已经留下的重复待发项与未确认命令。仅处理可明确判定为同一内容的副本，保护新编辑、其他待发数据和正常重试操作编号。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -7605,7 +7605,43 @@
       "release_status": "blocked",
       "code_candidate_sha": "7f938af8c022675c2b3cf0f043379bd1a3e0d048",
       "pr": 341,
-      "evidence_path": "docs/specification-baseline/evidence/20261229-upload-commit-progress/README.md"
+      "evidence_path": "docs/specification-baseline/evidence/20261229-upload-commit-progress/README.md",
+      "candidate_sha": "87d4f26dd9a6a5a2893fb0edfc0b388971c78c5e",
+      "handoff_id": "H-UPLOAD-COMMIT-PROGRESS"
+    },
+    {
+      "id": "SYNC-CONFLICT-REFRESH",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "UPLOAD-COMMIT-PROGRESS"
+      ],
+      "write_paths": [
+        "web/src/sync/engine.js",
+        "web/tests/sync-boundaries.test.js",
+        "server/app/tests/sync_conflict_browser_check.py",
+        "docs/specification-baseline/evidence/20261229-sync-conflict-refresh/README.md",
+        "docs/specification-baseline/evidence/20261229-sync-conflict-refresh/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "待父级验收与独立复核，开发自测见证据。",
+      "scope": "防止已在其他窗口处理的冲突阻塞新版本，以及同一账号并发首次同步重复生成待发记录",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "87d4f26dd9a6a5a2893fb0edfc0b388971c78c5e",
+      "base_branch": "integration/upload-commit-progress-dec29",
+      "target_branch": "integration/sync-conflict-refresh-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "ede74289cc6b4c2600dcd7af186a7d734c07d9d5",
+      "pr": 342,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-sync-conflict-refresh/README.md"
     }
   ],
   "required_workflows_by_pr": {
