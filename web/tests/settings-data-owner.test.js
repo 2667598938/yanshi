@@ -1,0 +1,249 @@
+// @vitest-environment happy-dom
+import { mount, flushPromises } from '@vue/test-utils'
+import { Blob as NativeBlob } from 'node:buffer'
+import Dexie from 'dexie'
+import { it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { buildBackup } from '../src/utils/backup'
+import Settings from '../src/views/SettingsCategoryView.vue'
+import { db, activateAccount, currentKey, readCurrentRaw, writeCurrentRaw } from '../src/db'
+import { useAuthStore } from '../src/stores/auth'
+import {
+  pauseSyncForAccountSwitch,
+  resumeSyncAfterAccountSwitch,
+  resetSyncRuntime,
+} from '../src/sync/engine'
+import { useTimerStore } from '../src/stores/timer'
+
+vi.mock('../src/utils/backup', async (original) => ({
+  buildBackup: vi.fn((await original()).buildBackup),
+}))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ params: { category: 'data' }, query: {} }),
+}))
+vi.mock('../src/api', () => ({
+  schoolApi: { list: vi.fn().mockResolvedValue([]) },
+  timerApi: {},
+  authApi: {},
+  publicApi: { config: vi.fn().mockResolvedValue({ enabled_auth_channels: [] }) },
+  attachmentApi: {},
+  messageApi: { unread: vi.fn().mockResolvedValue({ count: 0 }) },
+}))
+vi.mock('../src/sync/engine', async (original) => ({
+  ...(await original()),
+  pauseSyncForAccountSwitch: vi.fn().mockResolvedValue(),
+  resumeSyncAfterAccountSwitch: vi.fn(),
+}))
+const toast = vi.hoisted(() => vi.fn())
+vi.mock('../src/composables/useToast', () => ({ useToast: () => ({ toast }) }))
+vi.mock('../src/composables/useNotificationPreference', () => ({
+  useNotificationPreference: () => ({ toggle: vi.fn(), busy: false }),
+}))
+
+let wrapper, auth
+const button = (label) => wrapper.findAll('button').find((b) => b.text().includes(label))
+const backup = (id) =>
+  JSON.stringify({
+    app: 'yanshi',
+    version: 4,
+    subjects: [],
+    sessions: [],
+    mistakes: [],
+    tasks: [{ id, title: id }],
+  })
+function pending() {
+  let release
+  const promise = new Promise((resolve) => {
+    release = resolve
+  })
+  return { promise, release }
+}
+async function selectFile(text) {
+  const input = wrapper.get('input[type=file]')
+  Object.defineProperty(input.element, 'files', { configurable: true, value: [{ size: 1, text }] })
+  await input.trigger('change')
+  await flushPromises()
+}
+async function switchToB() {
+  auth.setUser({ id: 32, nickname: '乙' })
+  await activateAccount(32)
+  await db.tasks.put({ id: 'stay', title: '乙的任务', _rev: 5 })
+  await db.kv.put({ key: 'profile', value: { nickname: '乙' } })
+  await flushPromises()
+}
+beforeEach(async () => {
+  await activateAccount(31)
+  auth = useAuthStore()
+  auth.setUser({ id: 31, nickname: '甲' })
+  vi.spyOn(auth, 'fetchMe').mockResolvedValue()
+  await db.tasks.add({ id: 'a', title: '甲的任务', _rev: 3 })
+  wrapper = mount(Settings, {
+    global: { stubs: { RouterLink: true, ProfileCard: true, BlobImage: true } },
+  })
+  await flushPromises()
+  await vi.waitFor(() => expect(auth.user.nickname).toBe('甲'))
+})
+afterEach(async () => {
+  wrapper.unmount()
+  resetSyncRuntime()
+  db.close()
+  for (const name of await Dexie.getDatabaseNames()) await Dexie.delete(name)
+  await activateAccount(null)
+})
+
+it('图片打包期间换号不得下载混合备份', async () => {
+  const downloads = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  let finish
+  vi.stubGlobal(
+    'FileReader',
+    class {
+      readAsDataURL() {
+        finish = () => {
+          this.result = 'data:image/png;base64,YQ=='
+          this.onload()
+        }
+      }
+    },
+  )
+  await db.mistakes.add({ id: 'm', images: [new NativeBlob(['a'])] })
+  await button('导出个人学习备份').trigger('click')
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
+  await switchToB()
+  finish()
+  const payload = await buildBackup.mock.results[0].value
+  await flushPromises()
+  expect([payload.ownerId, payload.tasks[0].title, payload.profile?.nickname]).toEqual([
+    '31',
+    '甲的任务',
+    undefined,
+  ])
+  expect(downloads).not.toHaveBeenCalled()
+})
+
+it('导出只使用当前账号资料，不夹带其他窗口写入的共享偏好', async () => {
+  const downloads = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  localStorage.setItem(
+    'yanshi:app',
+    JSON.stringify({ nickname: '别的窗口', dreamSchool: '旧学校' }),
+  )
+  await button('导出个人学习备份').trigger('click')
+  await vi.waitFor(() => expect(downloads).toHaveBeenCalledOnce())
+  const payload = JSON.parse(await downloads.mock.calls[0][0].text())
+  expect(payload).toMatchObject({
+    ownerId: '31',
+    tasks: [{ title: '甲的任务' }],
+    settings: { nickname: '甲' },
+  })
+  expect(JSON.stringify(payload)).not.toContain('旧学校')
+})
+
+it('备份文件读取期间换号不能显示旧预览', async () => {
+  const read = pending()
+  await selectFile(() => read.promise)
+  await switchToB()
+  read.release(backup('A'))
+  await flushPromises()
+  expect(button('合并恢复')).toBeUndefined()
+})
+
+it('两次选文件乱序读取时仅恢复最后选择的版本和时间节点', async () => {
+  const read = pending()
+  await selectFile(() => read.promise)
+  await selectFile(async () =>
+    JSON.stringify({
+      ...JSON.parse(backup('latest')),
+      version: 5,
+      ownerId: '31',
+      timeNodes: [{ id: 'node', value: { title: '考试' } }],
+    }),
+  )
+  read.release(backup('old'))
+  await flushPromises()
+  await button('合并恢复').trigger('click')
+  await vi.waitFor(() => expect(resumeSyncAfterAccountSwitch).toHaveBeenCalledOnce())
+  expect(await db.tasks.get('old')).toBeUndefined()
+  expect(await db.tasks.get('latest')).toMatchObject({ title: 'latest' })
+  expect(await db.timeNodes.get('node')).toMatchObject({ value: { title: '考试' } })
+  expect(await db.outbox.count()).toBe(2)
+  expect(toast).toHaveBeenCalledWith('已恢复2条，跳过0条重复记录')
+})
+
+it.each(['restore', 'clear'])('写入 %s 事务中会话失效则回滚任务和待发队列', async (action) => {
+  const expire = () => {
+    auth.sessionGeneration++
+  }
+  db.outbox.hook('creating', expire)
+  try {
+    if (action === 'restore') {
+      await selectFile(async () => backup('imported'))
+      await button('合并恢复').trigger('click')
+    } else {
+      await button('清空本地记录').trigger('click')
+      await wrapper.get('.sheet input[type=checkbox]').setValue(true)
+      await button('确认清空').trigger('click')
+    }
+    await vi.waitFor(() => expect(resumeSyncAfterAccountSwitch).toHaveBeenCalledOnce())
+    expect(auth.sessionGeneration).toBe(2)
+    expect(await db.tasks.toArray()).toEqual([{ id: 'a', title: '甲的任务', _rev: 3 }])
+    expect(await db.outbox.count()).toBe(0)
+    expect(wrapper.find('.sheet').exists()).toBe(false)
+  } finally {
+    db.outbox.hook('creating').unsubscribe(expire)
+  }
+})
+
+it.each(['restore', 'clear'])('等待同步时换号不会在新库执行 %s', async (action) => {
+  const wait = pending()
+  pauseSyncForAccountSwitch.mockReturnValueOnce(wait.promise)
+  if (action === 'restore') {
+    await selectFile(async () => backup('A'))
+    await button('合并恢复').trigger('click')
+  } else {
+    await button('清空本地记录').trigger('click')
+    await wrapper.get('.sheet input[type=checkbox]').setValue(true)
+    await button('确认清空').trigger('click')
+  }
+  expect(pauseSyncForAccountSwitch).toHaveBeenCalledOnce()
+  await switchToB()
+  wait.release()
+  await vi.waitFor(() => expect(resumeSyncAfterAccountSwitch).toHaveBeenCalledOnce())
+  expect(await db.tasks.toArray()).toEqual([{ id: 'stay', title: '乙的任务', _rev: 5 }])
+  expect(await db.outbox.count()).toBe(0)
+  expect(wrapper.find('.sheet').exists()).toBe(false)
+})
+
+it('清缓存期间重复点击或改选删除云端不扩大原操作范围', async () => {
+  const wait = pending()
+  pauseSyncForAccountSwitch.mockReturnValueOnce(wait.promise)
+  await db.tasks.add({ id: 'local', title: '未同步' })
+  await button('清空本地记录').trigger('click')
+  const submit = button('确认清空')
+  await submit.trigger('click')
+  await wrapper.get('.sheet input[type=checkbox]').setValue(true)
+  await submit.trigger('click')
+  wait.release()
+  await vi.waitFor(() => expect(resumeSyncAfterAccountSwitch).toHaveBeenCalled())
+  expect(await db.tasks.toArray()).toEqual([{ id: 'local', title: '未同步' }])
+  expect(await db.outbox.count()).toBe(0)
+  expect(pauseSyncForAccountSwitch).toHaveBeenCalledOnce()
+})
+
+it('删除记录时保留另一窗口刚开启的计时，按原版本发送墓碑', async () => {
+  const wait = pending()
+  pauseSyncForAccountSwitch.mockReturnValueOnce(wait.promise)
+  const timer = useTimerStore()
+  timer.current = { id: 'old' }
+  writeCurrentRaw(currentKey(), JSON.stringify(timer.current))
+  await button('清空本地记录').trigger('click')
+  await wrapper.get('.sheet input[type=checkbox]').setValue(true)
+  await button('确认清空').trigger('click')
+  writeCurrentRaw(currentKey(), JSON.stringify({ id: 'new' }))
+  wait.release()
+  await vi.waitFor(() => expect(resumeSyncAfterAccountSwitch).toHaveBeenCalledOnce())
+  expect(JSON.parse(readCurrentRaw(currentKey()))).toEqual({ id: 'new' })
+  expect(await db.outbox.toArray()).toMatchObject([
+    { recordId: 'a', expectedRevision: 3, record: null },
+  ])
+})

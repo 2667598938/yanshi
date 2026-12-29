@@ -1,4 +1,4 @@
-import { db, activeAccountId } from '../db'
+import { localAccountScope, activeAccountId } from '../db'
 import { writeRecord } from '../sync/engine'
 import { validateLearningSettings } from '../stores/learningSettings'
 
@@ -62,7 +62,12 @@ function restoreImage(value) {
   return new Blob([bytes], { type: match[1] })
 }
 
-export async function restoreBackup(backup, { overwrite = false } = {}) {
+export async function restoreBackup(
+  backup,
+  { overwrite = false, scope = localAccountScope() } = {},
+) {
+  scope.assertCurrent()
+  const { db } = scope
   inspectBackup(backup)
   // 在进入事务前完成所有图片解码；任何损坏图片都会阻止整次恢复。
   const prepared = {}
@@ -87,6 +92,7 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
     db.outbox,
     db.syncMeta,
     async () => {
+      scope.assertCurrent()
       for (const table of TABLES) {
         for (const row of prepared[table]) {
           const current = await db[table].get(row.id)
@@ -94,6 +100,7 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
             result.skipped += 1
             continue
           }
+          scope.assertCurrent()
           await writeRecord(table, { ...row, _rev: current?._rev || 0 })
           result.imported += 1
         }
@@ -110,6 +117,7 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
         }
         const current = await db.kv.get(key)
         if (current && !overwrite) continue
+        scope.assertCurrent()
         await writeRecord('kv', {
           key,
           id: key,
@@ -119,6 +127,7 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
           updatedAt: Date.now(),
         })
       }
+      scope.assertCurrent()
     },
   )
   return result

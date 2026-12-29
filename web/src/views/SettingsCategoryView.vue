@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   ChevronRight,
@@ -40,7 +40,14 @@ import { useNotificationsStore } from '../stores/notifications'
 import { SCHOOL_MAP } from '../data/schools'
 import { fmtDate } from '../utils/time'
 import { FIGURES, FIGURE_MAP } from '../data/figures'
-import { db, currentKey } from '../db'
+import {
+  db,
+  currentKey,
+  activeAccountId,
+  localAccountScope,
+  readCurrentRaw,
+  writeCurrentRaw,
+} from '../db'
 import {
   syncNow,
   enqueueDelete,
@@ -117,51 +124,116 @@ const overwriteBackup = ref(false)
 const restoring = ref(false)
 const deleteCloudRecords = ref(false)
 const savingSheet = ref(false)
+const clearing = ref(false)
+let clearScope, previewScope
+let dataGeneration = 0
+let fileSelection = 0
+
+// 预览、清空选项及其异步操作只属于打开它们的页面、会话和本地库。
+function captureDataScope() {
+  const scope = localAccountScope()
+  const owner = auth.user?.id
+  const generation = dataGeneration
+  const isCurrent = () =>
+    generation === dataGeneration &&
+    !auth.activatingAccount &&
+    owner === auth.user?.id &&
+    activeAccountId() === (Number(owner) || null) &&
+    scope.isCurrent()
+  return {
+    db: scope.db,
+    isCurrent,
+    assertCurrent() {
+      if (!isCurrent()) throw new Error('账号或页面已切换，请重新操作')
+    },
+  }
+}
+
+function resetDataActions() {
+  dataGeneration++
+  fileSelection++
+  clearScope = previewScope = null
+  restorePreview.value = null
+  overwriteBackup.value = deleteCloudRecords.value = false
+  clearing.value = restoring.value = false
+  sheetType.value = null
+}
+watch(
+  [() => auth.user?.id, () => auth.sessionGeneration, () => auth.activatingAccount, category],
+  resetDataActions,
+  { flush: 'sync' },
+)
+onBeforeUnmount(resetDataActions)
 
 async function readBackup(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
-  if (!file) return
+  if (!file || restoring.value) return
+  const scope = captureDataScope()
+  const selection = ++fileSelection
+  restorePreview.value = null
   try {
     if (file.size > 100 * 1024 * 1024) throw new Error('备份文件不能超过100MB')
-    const backup = JSON.parse(await file.text())
+    const contents = await file.text()
+    if (selection !== fileSelection || !scope.isCurrent()) return
+    const backup = JSON.parse(contents)
     const counts = inspectBackup(backup)
+    previewScope = scope
     restorePreview.value = { backup, counts }
     overwriteBackup.value = false
   } catch (error) {
-    toast(error.message || '备份文件读取失败')
+    if (selection === fileSelection && scope.isCurrent()) toast(error.message || '备份文件读取失败')
   }
 }
 async function importBackup() {
-  if (restoring.value || !restorePreview.value) return
+  const scope = previewScope
+  if (restoring.value || !restorePreview.value || !scope?.isCurrent()) return
+  const { backup } = restorePreview.value
+  const overwrite = overwriteBackup.value
+  let committed = false
   restoring.value = true
-  await pauseSyncForAccountSwitch()
   try {
-    const result = await restoreBackup(restorePreview.value.backup, {
-      overwrite: overwriteBackup.value,
-    })
+    await pauseSyncForAccountSwitch()
+    scope.assertCurrent()
+    const result = await restoreBackup(backup, { overwrite, scope })
+    committed = true
+    scope.assertCurrent()
+    restorePreview.value = null
     const modules = await Promise.all([
       import('../stores/subjects'),
       import('../stores/tasks'),
       import('../stores/mistakes'),
       import('../stores/learningSettings'),
+      import('../stores/timeNodes'),
     ])
+    scope.assertCurrent()
     const ss = modules[0].useSubjectsStore()
     ss.loaded = false
     await ss.load()
+    scope.assertCurrent()
     const ts = modules[1].useTasksStore()
     ts.loaded = false
     await ts.load()
+    scope.assertCurrent()
     await modules[2].useMistakesStore().load(true)
+    scope.assertCurrent()
     await modules[3].useLearningSettingsStore().load(true)
-    timer.sessions = await db.sessions.toArray()
+    scope.assertCurrent()
+    const [sessions, nodes] = await Promise.all([
+      scope.db.sessions.toArray(),
+      scope.db.timeNodes.toArray(),
+    ])
+    scope.assertCurrent()
+    timer.sessions = sessions
+    modules[4].useTimeNodesStore().list = nodes
     await profile.load(true)
-    restorePreview.value = null
+    scope.assertCurrent()
     toast(`已恢复${result.imported}条，跳过${result.skipped}条重复记录`)
   } catch (error) {
-    toast(error.message || '恢复失败，数据未完整写入')
+    if (scope.isCurrent())
+      toast(committed ? '备份已写入，请刷新页面查看' : error.message || '恢复失败，数据未写入')
   } finally {
-    restoring.value = false
+    if (previewScope === scope) restoring.value = false
     resumeSyncAfterAccountSwitch()
   }
 }
@@ -244,7 +316,11 @@ const goals = [
 ]
 
 function open(type) {
-  if (type === 'clear') deleteCloudRecords.value = false
+  if (clearing.value) return
+  if (type === 'clear') {
+    clearScope = captureDataScope()
+    deleteCloudRecords.value = false
+  }
   if (type === 'nickname' || type === 'profile') {
     nickDraft.value = auth.user?.nickname || app.nickname
     signatureDraft.value = auth.user?.signature || ''
@@ -255,6 +331,7 @@ function open(type) {
   sheetType.value = type
 }
 function close() {
+  if (clearing.value) return
   sheetType.value = null
 }
 
@@ -352,8 +429,20 @@ async function openLegal(tab) {
 }
 
 async function exportBackup() {
+  const scope = captureDataScope()
+  if (!scope.isCurrent()) return
   try {
-    const payload = await buildBackup(db, JSON.parse(localStorage.getItem('yanshi:app') || '{}'))
+    // yanshi:app 是多个窗口共享的显示缓存，不能据此判断个人资料归属。
+    const user = auth.user || {}
+    const payload = await buildBackup(scope.db, {
+      nickname: user.nickname,
+      dreamSchool: user.target_school,
+      dailyGoalMin: user.daily_goal_min,
+      examDate: user.exam_date,
+      notifyEnabled: user.notify_enabled,
+      heroCollapsed: app.heroCollapsed,
+    })
+    if (!scope.isCurrent()) return
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -363,7 +452,7 @@ async function exportBackup() {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
     toast('已导出个人学习备份，本机题图和解析图已打包，云端图片仅保存引用')
   } catch {
-    toast('导出失败，图片可能无法读取，请重试')
+    if (scope.isCurrent()) toast('导出失败，图片可能无法读取，请重试')
   }
 }
 
@@ -398,8 +487,17 @@ async function reclaimImages() {
 }
 
 async function clearData() {
-  await pauseSyncForAccountSwitch()
+  const scope = clearScope
+  if (clearing.value || sheetType.value !== 'clear' || !scope?.isCurrent()) return
+  const { db } = scope
+  const deleteCloud = deleteCloudRecords.value
+  const timerId = timer.current?.id
+  const key = currentKey()
+  let committed = false
+  clearing.value = true
   try {
+    await pauseSyncForAccountSwitch()
+    scope.assertCurrent()
     await db.transaction(
       'rw',
       db.sessions,
@@ -408,9 +506,11 @@ async function clearData() {
       db.outbox,
       db.syncMeta,
       async () => {
+        scope.assertCurrent()
         for (const table of ['sessions', 'tasks', 'mistakes']) {
           for (const row of await db[table].toArray()) {
-            if (deleteCloudRecords.value) await enqueueDelete(table, row.id)
+            scope.assertCurrent()
+            if (deleteCloud) await enqueueDelete(table, row.id)
             else {
               const pending = await db.outbox.where('recordId').equals(row.id).first()
               const conflict = await db.syncMeta.get(`conflict:${row.id}`)
@@ -419,25 +519,32 @@ async function clearData() {
           }
         }
         await db.syncMeta.delete('pullCursor')
+        scope.assertCurrent()
       },
     )
-    if (deleteCloudRecords.value) {
+    committed = true
+    scope.assertCurrent()
+    sheetType.value = null
+    if (
+      deleteCloud &&
+      timer.current?.id === timerId &&
+      JSON.parse(readCurrentRaw(key) || 'null')?.id === timerId
+    ) {
       timer.current = null
       timer.rest = null
       timer.saveCycle()
       timer.stopTicker()
-      localStorage.removeItem(currentKey())
+      if (timerId) writeCurrentRaw(key, null)
     }
-    close()
-    toast(
-      deleteCloudRecords.value
-        ? '学习记录已删除，联网后同步删除'
-        : '已清除已同步缓存，未同步内容保留',
-    )
-    setTimeout(() => location.reload(), 600)
+    toast(deleteCloud ? '学习记录已删除，联网后同步删除' : '已清除已同步缓存，未同步内容保留')
+    setTimeout(() => {
+      if (scope.isCurrent()) location.reload()
+    }, 600)
   } catch {
-    toast('删除失败，请重试')
+    if (scope.isCurrent())
+      toast(committed ? '已清空记录，请刷新页面检查当前计时' : '删除失败，请重试')
   } finally {
+    if (clearScope === scope) clearing.value = false
     resumeSyncAfterAccountSwitch()
   }
 }
@@ -493,6 +600,7 @@ function closeAndManageSchools() {
 <template>
   <div class="settings-shell" :class="{ 'account-shell': category === 'account' }">
     <input
+      :key="auth.sessionGeneration"
       ref="backupInput"
       type="file"
       accept="application/json,.json"
@@ -957,13 +1065,15 @@ function closeAndManageSchools() {
             默认清除本机已同步缓存，保留未同步记录；联网后可重新拉取。勾选下方选项会删除所有设备上的学习记录，请先导出备份。
           </div>
           <label
-            ><input v-model="deleteCloudRecords" type="checkbox" />
+            ><input v-model="deleteCloudRecords" type="checkbox" :disabled="clearing" />
             同时删除云端学习记录（所有设备）</label
           >
-          <button class="btn btn-danger btn-block" @click="clearData">
-            <Trash2 :size="17" />确认清空
+          <button class="btn btn-danger btn-block" :disabled="clearing" @click="clearData">
+            <Trash2 :size="17" />{{ clearing ? '正在清空…' : '确认清空' }}
           </button>
-          <button class="btn btn-ghost btn-block mt8" @click="close">取消</button>
+          <button class="btn btn-ghost btn-block mt8" :disabled="clearing" @click="close">
+            取消
+          </button>
         </template>
       </div>
     </div>
