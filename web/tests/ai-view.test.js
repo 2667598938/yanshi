@@ -2768,3 +2768,24 @@ it('停留至最近一笔可用额度到期后，重新读取余额和期限', a
     vi.useRealTimers()
   }
 })
+
+it('当前窗口文字与另一窗口的草稿不一致时，不拼接另一份的图片和文档', async () => {
+  const saved = {
+    key: 'ai:draft',
+    value: {
+      content: '另一窗的问题',
+      images: ['ai/other.jpg'],
+      documents: [{ id: 1, name: '另一窗资料.pdf' }],
+    },
+  }
+  await db.kv.put(saved)
+  sessionStorage.setItem('yanshi:ai-draft-text:null', '我正在写的问题')
+  await render()
+  await vi.waitFor(() =>
+    expect(wrapper.get('.composer textarea').element.value).toBe('我正在写的问题'),
+  )
+  expect(wrapper.find('.pending-images').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('另一窗资料.pdf')
+  expect(await db.kv.get('ai:draft')).toEqual(saved)
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+})

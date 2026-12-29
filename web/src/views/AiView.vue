@@ -39,7 +39,7 @@ import { aiApi, attachmentApi } from '../api'
 import { aiPlatform } from '../api/aiPlatform'
 import { renderMarkdown } from '../utils/markdown'
 import { syncNow, waitForSync } from '../sync/engine'
-import { uid, activeAccountId, localAccountScope } from '../db'
+import { uid, localAccountScope } from '../db'
 import BlobImage from '../components/BlobImage.vue'
 import CopyFallback from '../components/CopyFallback.vue'
 import AiAnswer from '../components/AiAnswer.vue'
@@ -48,13 +48,14 @@ import { useSubjectsStore } from '../stores/subjects'
 import { useAppearanceStore } from '../stores/appearance'
 import { useTasksStore } from '../stores/tasks'
 import { useToast } from '../composables/useToast'
+import { draftTextPrefix } from '../composables/useAiDraftTransfer'
 import { askConfirm } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 
 const router = useRouter()
 const account = localAccountScope()
 const db = account.db
-const draftSessionPrefix = 'yanshi:ai-draft-text:' + activeAccountId()
+const draftSessionPrefix = draftTextPrefix()
 const subjects = useSubjectsStore()
 const appearance = useAppearanceStore()
 const tasksStore = useTasksStore()
@@ -585,7 +586,7 @@ async function uploadRow(row) {
           const images = saved.value.images.map((image) =>
             image?.id === row.id ? { id: row.id, key: row.key, blob: null } : image,
           )
-          await db.kv.put({ key, value: { ...saved.value, images } })
+          await db.kv.put({ key, version: uid('draft-'), value: { ...saved.value, images } })
         })
         .catch(() => {})
     }
@@ -1792,6 +1793,8 @@ async function readDraft(id) {
   } catch {
     /* 使用 IndexedDB 草稿 */
   }
+  // Session text is tab-local. Never attach another tab's files to a different prompt.
+  if (text != null && text !== (saved?.content ?? '')) return { content: text }
   return { ...saved, content: text ?? saved?.content ?? '' }
 }
 function applyDraft(draft) {
@@ -1835,7 +1838,9 @@ function persistDraft() {
   const files = documents.value.map(({ id, name, blob }) => ({ id, name, blob }))
   const key = draftKey(conversationId.value)
   if (content.trim() || images.length || files.length) {
-    db.kv.put({ key, value: { content, images, documents: files } }).catch(() => {})
+    db.kv
+      .put({ key, version: uid('draft-'), value: { content, images, documents: files } })
+      .catch(() => {})
   } else {
     db.kv.delete(key).catch(() => {})
   }

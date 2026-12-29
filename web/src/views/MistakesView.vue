@@ -21,6 +21,7 @@ import { useSubjectsStore } from '../stores/subjects'
 import { REASON_MAP, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
 import { studyTimeLabel } from '../utils/date'
 import { useToast } from '../composables/useToast'
+import { useAiDraftTransfer } from '../composables/useAiDraftTransfer'
 import { activeAccountId, localAccountScope } from '../db'
 
 const router = useRouter()
@@ -36,7 +37,7 @@ const detailStage = computed(() => (detail.value ? reviewStage(detail.value) : 0
 const showAnswer = ref(false)
 const reviewBusy = ref(false)
 const deleteBusy = ref(false)
-const aiBusy = ref(false)
+const { transferring: aiBusy, transfer } = useAiDraftTransfer()
 const aiImageChoice = ref(null)
 const selectedAiImages = ref([])
 const search = ref('')
@@ -102,7 +103,7 @@ function resetBook() {
   session.value = auth.user ? bookSession() : null
   detail.value = aiImageChoice.value = null
   selectedAiImages.value = []
-  showAnswer.value = reviewBusy.value = deleteBusy.value = aiBusy.value = false
+  showAnswer.value = reviewBusy.value = deleteBusy.value = false
   clearFilters()
 }
 watch([() => auth.user?.id, () => auth.sessionGeneration, () => auth.activatingAccount], resetBook, {
@@ -151,28 +152,12 @@ async function confirmAiImages() {
 async function sendAiDraft(m, images) {
   const s = session.value
   if (!current(s) || aiBusy.value || detail.value !== m) return
-  aiBusy.value = true
-  try {
-    await s.db.kv.put({
-      key: 'ai:draft',
-      value: {
-        content:
-          `请讲解这道错题的考点、解题思路和易错点。\n题目：${m.content || ''}\n我的思路：${m.idea || ''}\n已有解析：${m.analysis || ''}`.slice(
-            0,
-            4000,
-          ),
-        images,
-      },
-    })
-    if (!current(s) || detail.value !== m) return
-    detail.value = null
-    aiImageChoice.value = null
-    router.push('/ai')
-  } catch (e) {
-    if (current(s)) toast(e.message)
-  } finally {
-    if (current(s)) aiBusy.value = false
-  }
+  const content = `请讲解这道错题的考点、解题思路和易错点。\n题目：${m.content || ''}\n我的思路：${m.idea || ''}\n已有解析：${m.analysis || ''}`
+  const saved = await transfer(s, { content: content.slice(0, 4000), images })
+  if (!saved || !current(s) || detail.value !== m) return
+  detail.value = null
+  aiImageChoice.value = null
+  router.push('/ai')
 }
 
 function open(m) {

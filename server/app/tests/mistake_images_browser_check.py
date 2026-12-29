@@ -208,6 +208,28 @@ def test_mistake_images_across_devices(client):
             desktop.reload(wait_until="domcontentloaded")
             only = desktop.get_by_role("button", name="复习错题：图片错题", exact=True)
             expect(only.locator("img")).to_have_js_property("naturalWidth", 145, timeout=15000)
+
+            # A draft from this tab must not replace the incoming prompt or borrow its images.
+            session_key = f"yanshi:ai-draft-text:{uid}"
+            desktop.evaluate("key => sessionStorage.setItem(key, '原来的问题')", session_key)
+            detail(desktop, changed, [112, 134])
+            explain = desktop.get_by_role("button", name="让 AI 讲讲这道题")
+            explain.click()
+            desktop.get_by_test_id("confirm-cancel").click()
+            assert (
+                desktop.evaluate("key => sessionStorage.getItem(key)", session_key) == "原来的问题"
+            )
+            expect(desktop.locator(".dk-content")).to_have_text(changed)
+            explain.click()
+            desktop.get_by_test_id("confirm-ok").click()
+            expect(desktop.locator(".composer textarea")).to_have_value(
+                f"请讲解这道错题的考点、解题思路和易错点。\n题目：{changed}\n我的思路：分部积分\n已有解析：代入上下限",
+                timeout=15000,
+            )
+            images = desktop.locator(".pending-images img")
+            expect(images).to_have_count(3)
+            for index, width in enumerate([112, 134, 123]):
+                expect(images.nth(index)).to_have_js_property("naturalWidth", width)
             assert not errors, errors
         finally:
             browser.close()

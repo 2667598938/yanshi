@@ -145,3 +145,35 @@ it('旧表单保存发生冲突时留着草稿，重置可载入最新资料', a
   expect(name.element.value).toBe('另一台修改后的名称')
   expect(wrapper.find('[src="new-photo"]').exists()).toBe(true)
 })
+
+it('院校转到 AI 前保护未发送的文档草稿，离开页面撤销确认', async () => {
+  const { confirmState, confirmOk } = await import('../src/composables/useConfirm')
+  await db.open()
+  const prior = { key: 'ai:draft', value: { documents: [{ name: '原资料.pdf' }] } }
+  await db.kv.put(prior)
+  schoolApi.list.mockResolvedValue([{ key: 'first', name: '第一所学校', info: {}, album_keys: [] }])
+  wrapper = mount(SchoolAdminView, { global: { stubs: { BlobImage: true } } })
+  await vi.waitFor(() =>
+    expect(wrapper.get('input[maxlength="80"]').element.value).toBe('第一所学校'),
+  )
+  const research = () =>
+    wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('AI 帮我整理'))
+      .trigger('click')
+  await research()
+  await vi.waitFor(() => expect(confirmState.visible).toBe(true))
+  wrapper.unmount()
+  expect(confirmState.visible).toBe(false)
+  expect(await db.kv.get('ai:draft')).toEqual(prior)
+  wrapper = mount(SchoolAdminView, { global: { stubs: { BlobImage: true } } })
+  await vi.waitFor(() =>
+    expect(wrapper.get('input[maxlength="80"]').element.value).toBe('第一所学校'),
+  )
+  await research()
+  await vi.waitFor(() => expect(confirmState.visible).toBe(true))
+  confirmOk()
+  await vi.waitFor(async () =>
+    expect((await db.kv.get('ai:draft')).value.content).toContain('第一所学校'),
+  )
+})

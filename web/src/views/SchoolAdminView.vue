@@ -9,7 +9,8 @@ import { useProfileStore } from '../stores/profile'
 import { useAuthStore } from '../stores/auth'
 import { useAppStore } from '../stores/app'
 import BlobImage from '../components/BlobImage.vue'
-import { db, uid, localAccountScope } from '../db'
+import { uid, localAccountScope } from '../db'
+import { useAiDraftTransfer } from '../composables/useAiDraftTransfer'
 import { SCHOOL_MAP } from '../data/schools'
 import {
   ArrowLeft,
@@ -31,6 +32,9 @@ const route = useRoute()
 const { toast } = useToast()
 const profile = useProfileStore()
 const auth = useAuthStore()
+const { transfer, transferring } = useAiDraftTransfer()
+const researchScope = localAccountScope()
+const researchGeneration = auth.sessionGeneration
 const app = useAppStore()
 const catalog = useSchoolsStore()
 const rows = computed(() => catalog.rows)
@@ -273,15 +277,14 @@ async function removeSchool() {
   }
 }
 async function research() {
+  if (auth.sessionGeneration !== researchGeneration || !researchScope.isCurrent())
+    return toast('登录已变更，请重新打开院校资料。')
   if (!form.value.name.trim()) return toast('请先填写学校名称')
-  await db.kv.put({
-    key: 'ai:draft',
-    value: {
-      content: `请辅助整理${form.value.name}的学校简介和可供核实的官方公开信息。只提供文本建议，不自动修改院校；无法联网核实时请明确说明。`,
-      images: [],
-    },
+  const saved = await transfer(researchScope, {
+    content: `请辅助整理${form.value.name}的学校简介和可供核实的官方公开信息。只提供文本建议，不自动修改院校；无法联网核实时请明确说明。`,
+    images: [],
   })
-  router.push('/ai')
+  if (saved && alive && researchScope.isCurrent()) router.push('/ai')
 }
 onMounted(async () => {
   const { isCurrent } = operationAccount()
@@ -400,7 +403,7 @@ onBeforeUnmount(() => {
               ></textarea>
             </label>
           </div>
-          <button type="button" class="text-action" @click="research">
+          <button type="button" class="text-action" :disabled="busy || transferring" @click="research">
             <Sparkles :size="14" />AI 帮我整理简介（手动核实后录入）
           </button>
         </section>
