@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-319",
-    "scope": "补齐 #314 之后的开发台账，并校验任务、交接和证据的一致性",
+    "task_id": "T17-RECEIPT-ORDER",
+    "scope": "防止多窗口错因回执迟到后恢复已删除名称或误删同编号新项",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/delivery-checkpoint-dec29",
+    "target_branch": "integration/reasons-receipt-order-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "8b34305cc01e3855bade2534d3b827ccc687351a",
-    "current_action": "已核对 #315 至 #332 的 14 个草稿，登记代码提交、草稿最新提交和自测边界。",
-    "next_action": "复核 #322 多窗口并发与离线缓存、#328 附件中断恢复、#331 跨端复习日期。独立审计、集成 CI 和真机验证另行登记。"
+    "code_base_ref": "39ced9d71c29af0840beae8ac9e711444e2299c1",
+    "current_action": "已回读 #333 和 #334，错因专项及 SQLite、PostgreSQL 浏览器复验通过。",
+    "next_action": "按固定候选复核 #322 的多窗口删除、断网及重连，接续 #328 附件恢复与 #331 复习跨端日期核对。集成 CI、独立审计和真机验收分别记录。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -7309,7 +7309,45 @@
       "release_status": "blocked",
       "code_candidate_sha": "7fdf55ba20bbb2ef95edbd7551d27fc6b3cbd95c",
       "evidence_path": "docs/specification-baseline/evidence/20261229-delivery-checkpoint/README.md",
-      "pr": 333
+      "pr": 333,
+      "candidate_sha": "39ced9d71c29af0840beae8ac9e711444e2299c1",
+      "handoff_id": "H-GOV-319"
+    },
+    {
+      "id": "T17-RECEIPT-ORDER",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "GOV-319"
+      ],
+      "write_paths": [
+        "server/app/tests/mistake_reasons_browser_check.py",
+        "web/src/composables/useMistakeReasons.js",
+        "web/tests/mistake-reasons.test.js",
+        "docs/specification-baseline/evidence/20261229-reasons-receipt-order/README.md",
+        "docs/specification-baseline/evidence/20261229-reasons-receipt-order/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md",
+        "docs/acceptance-checklist.md"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "等待父级验收与独立复核，开发自测结果见证据。",
+      "scope": "防止多窗口错因回执迟到后恢复已删除名称或误删同编号新项",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "39ced9d71c29af0840beae8ac9e711444e2299c1",
+      "base_branch": "integration/delivery-checkpoint-dec29",
+      "target_branch": "integration/reasons-receipt-order-dec29",
+      "issue": 322,
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "144c67ac1231a2ad70512ad068890276eb25db1a",
+      "pr": 334,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-reasons-receipt-order/README.md"
     }
   ],
   "required_workflows_by_pr": {

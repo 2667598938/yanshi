@@ -57,7 +57,7 @@
 |---|---|---|---|
 | T15 | 错题本→记错题，填“图片同步测试002”、主要思路、答案解析和标签；选2张题图、1张解析图后收录。 | 能保存并返回列表；题图与解析图分开、顺序正确。 | [合成图片分组收录、粘贴和仅图验证，真实相机待验](specification-baseline/evidence/20261229-mistake-photo-entry/README.md) |
 | T16 | 打开刚收录错题，修改文字、移除一张图再加图；同账号另一设备同步查看。 | 修改保留，图片没有丢失、串位或跨账号泄露。 | [浏览器跨端修改与同步验证，真机待验](specification-baseline/evidence/20261229-mistake-photo-entry/README.md) |
-| T17 | 新建自定义错误类型，录入错题时选用；再重命名该类型。 | 能保存和选择，不影响已有错题内容。离线时可继续使用已有类型，新增云端类型需联网。 | [多窗口改名、断网选用和旧题保留，#322 待独立复验](specification-baseline/evidence/20261229-reasons-concurrency/README.md) |
+| T17 | 新建自定义错误类型，录入错题时选用；再重命名该类型。 | 能保存和选择，不影响已有错题内容。离线时可继续使用已有类型，新增云端类型需联网。 | [多窗口改名、断网选用和旧题保留](specification-baseline/evidence/20261229-reasons-concurrency/README.md)、[迟到回执和同编号复用，#322 待独立复验](specification-baseline/evidence/20261229-reasons-receipt-order/README.md) |
 | T18 | 打开错题点“记住了”，再试“还没记住”。 | 复习节点前进/回退，下一次时间更新；8节点为5分钟、30分钟、12小时、1/2/4/7/15天；掌握后退出待复习。 | [八轮前进、回退、断网追补与跨时区验证，#331 待独立复验](specification-baseline/evidence/20261229-review-study-day/README.md) |
 
 ## 同步、离线、冲突与备份
