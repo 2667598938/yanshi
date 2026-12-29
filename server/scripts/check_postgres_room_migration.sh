@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mode=migration
-if [[ "${1:-}" == "--runtime" || "${1:-}" == "--browser" ]]; then
+if [[ "${1:-}" == "--runtime" || "${1:-}" == "--browser" || "${1:-}" == "--wallet" ]]; then
     mode=${1#--}
     shift
 fi
@@ -29,7 +29,9 @@ trap cleanup EXIT
 
 chmod 1777 "$socket_dir"
 database=yanshi_migrations_synthetic
-if [[ "$mode" != migration ]]; then
+if [[ "$mode" == wallet ]]; then
+    database=yanshi_ai_quotas_synthetic
+elif [[ "$mode" != migration ]]; then
     database=yanshi_room_runtime_template
 fi
 container=$(docker run -d --network none --label yanshi.scope=synthetic-migration-ci \
@@ -55,9 +57,21 @@ fi
 git rev-parse HEAD
 docker exec "$container" psql -h /fixture-socket -XtA -U fixture -d "$database" -c 'SHOW server_version'
 if [[ "$mode" != migration ]]; then
-    # Migrate a pristine database once. Every test uses a separate copy and
-    # cannot silently repair missing tables with SQLAlchemy create_all.
+    # Room fixtures clone the migrated template instead of repairing it via create_all.
     DATABASE_URL="postgresql+psycopg://fixture@/$database?host=$socket_dir" python -m alembic upgrade head
+    if [[ "$mode" == wallet ]]; then
+        # The quota fixture checks this database name and socket. Wallet tests
+        # create and drop an isolated schema per case inside the same container.
+        export YANSHI_TEST_POSTGRES_URL="postgresql+psycopg://fixture@/$database?host=$socket_dir"
+        export AI_WALLET_TEST_DATABASE_URL="$YANSHI_TEST_POSTGRES_URL"
+        python -m pytest -q \
+            app/tests/test_ai_free_quota_postgres.py \
+            app/tests/test_ai_dispatch_clock.py::test_postgres_worker_waiting_on_configuration_cannot_dispatch_yesterdays_hold \
+            app/tests/test_ai_wallet_statement_regression.py::test_postgres_cancellation_and_late_reference_use_the_same_lock_order \
+            app/tests/test_wallet_release_races.py::test_postgres_cancel_waiting_for_wallet_lock_crosses_gift_deadline \
+            "$@"
+        exit 0
+    fi
     export YANSHI_TEST_ROOM_SOCKET="$socket_dir"
     if [[ "$mode" == browser ]]; then
         python -m pytest -q app/tests/postgres_room_browser_check.py "$@"
