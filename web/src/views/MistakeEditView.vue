@@ -8,7 +8,7 @@ import { useAuthStore } from '../stores/auth'
 import MistakeImageCapture from '../components/MistakeImageCapture.vue'
 import { useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
-import { errorTypeApi } from '../api'
+import { useMistakeReasons } from '../composables/useMistakeReasons'
 import { MISTAKE_REASONS, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
 import { todayKey, mdWeekLabel } from '../utils/date'
 import { useToast } from '../composables/useToast'
@@ -42,7 +42,7 @@ const fAnalysis = ref('')
 const fDate = ref(todayKey())
 const sessionId = ref(null)
 const tagInput = ref('')
-const customReasons = ref([])
+const { custom: customReasons, notice: reasonNotice } = useMistakeReasons()
 const saving = ref(false)
 const processing = ref(false)
 const questionPhotos = ref(null)
@@ -64,7 +64,10 @@ function current() {
 
 const reasonOptions = computed(() => {
   const rows = MISTAKE_REASONS.map((r) => ({ value: r.id, name: r.name }))
-  for (const r of customReasons.value) rows.push({ value: r.name, name: r.name })
+  for (const r of customReasons.value) {
+    if (!rows.some((x) => x.value === r.name || x.name === r.name))
+      rows.push({ value: r.name, name: r.name })
+  }
   if (fReason.value && !rows.some((r) => r.value === fReason.value)) {
     rows.push({ value: fReason.value, name: fReason.value })
   }
@@ -77,15 +80,6 @@ const dateLabel = computed(() => {
     return mdWeekLabel(fDate.value)
   } catch {
     return ''
-  }
-})
-
-onMounted(async () => {
-  try {
-    const data = await errorTypeApi.list()
-    customReasons.value = data.custom || []
-  } catch {
-    customReasons.value = []
   }
 })
 
@@ -253,6 +247,7 @@ async function save() {
       />
 
       <div class="f-label">错误原因</div>
+      <p v-if="reasonNotice" class="field-hint" role="status">{{ reasonNotice }}</p>
       <div class="pill-row">
         <button
           v-for="r in reasonOptions"

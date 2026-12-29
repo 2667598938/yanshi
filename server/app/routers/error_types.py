@@ -22,6 +22,14 @@ PRESETS = [
 ]
 
 
+def _custom_name(body: ErrorTypeInput) -> str:
+    # Mistakes store a preset ID or a snapshot of the custom label in one field.
+    name = body.name.strip()
+    if any(name in (item["id"], item["name"]) for item in PRESETS):
+        raise ApiError(409, 40901, "名称与系统预置类型重复")
+    return name
+
+
 def _dict(row):
     return {"id": row.id, "name": row.name, "created_at": iso(row.created_at)}
 
@@ -39,7 +47,7 @@ def create_error_type(body: ErrorTypeInput, user=Depends(get_current_user), db=D
     total = len(db.scalars(select(UserErrorType.id).where(UserErrorType.user_id == user.id)).all())
     if total >= 30:
         raise ApiError(400, 40001, "自定义错误类型最多 30 个")
-    row = UserErrorType(user_id=user.id, name=body.name.strip())
+    row = UserErrorType(user_id=user.id, name=_custom_name(body))
     db.add(row)
     try:
         db.commit()
@@ -57,7 +65,7 @@ def rename_error_type(
     row = db.get(UserErrorType, tid)
     if not row or row.user_id != user.id:
         raise ApiError(404, 40401, "错误类型不存在")
-    row.name = body.name.strip()
+    row.name = _custom_name(body)
     try:
         db.commit()
     except IntegrityError:
