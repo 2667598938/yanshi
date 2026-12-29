@@ -19,7 +19,10 @@ vi.mock('../src/api', () => ({
   publicApi: { config: vi.fn(async () => ({ site_name: '研时' })) },
 }))
 vi.mock('../src/sync/account', () => ({ afterLogin: vi.fn(), afterLogout: vi.fn() }))
-vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ resumeOnLoad: vi.fn() }) }))
+vi.mock('../src/stores/timer', () => ({
+  waitForTimerPersistence: vi.fn(),
+  useTimerStore: () => ({ resumeOnLoad: vi.fn() }),
+}))
 vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ load: vi.fn() }) }))
 vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
 vi.mock('../src/stores/notifications', () => ({
