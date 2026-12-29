@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SYNC-355-CROSS-TYPE-COPIES",
-    "scope": "同编号异类学习记录的回执、冲突选择与本机副本保留",
+    "task_id": "GOV-343-RICHTEXT-AUDIT",
+    "scope": "修复依赖审计阻断并复验帮助文章和公告的富文本白名单",
     "workspace": "/workspace/yanshi-revision",
-    "target_branch": "fix/sync-cross-type-copies-355",
+    "target_branch": "fix/richtext-dependency-audit-343",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "cec30bae99bd734c4bd31aca7df472c42471d8e1",
-    "current_action": "8 项新回归先失败后通过。同编号异类记录在发出、回执、裁决和无类型删除时保留原件，拒绝相互覆盖并提示先备份，正常记录继续处理。定向 418 项，前端全量 Node 5、Vitest 1473 通过，管理员浏览器另跑 1 项。构建、格式、Ruff 和 PostgreSQL 浏览器 7 项通过，含两次重开真实 IndexedDB 核对与新任务拉取，JUnit SHA-256 746edab74bfc8c369afcff79aaa50d2e9735c1516e6922682807a2dfbe999155。父提交 #401 依赖审计已阻断，本修复沿用该依赖，下一切片整改。不合并、不发布。",
-    "next_action": "优先整改 #401 主 CI 报出的应用依赖审计阻断，保留原审计规则。之后回读 #398 起的候选整套 CI、混版报告、独审及扩展验收，记录同版证据。"
+    "code_base_ref": "ed624bbaacbcc63d3e020b3520313cb87ea1e7fe",
+    "current_action": "核对 #401 和 #402 主 CI 审计产物原件，应用和固定版本报告均因 bleach 6.4.0 阻断。帮助与公告清洗改用 nh3 0.3.8，沿用原标签、属性和链接协议，剔除样式正文，更新 Python 3.12 哈希锁文件。未豁免告警。干净安装、pip check、图像编解码及后端 Ruff 全量通过。pip-audit 2.10.1 按应用解析 84 项、固定版本 89 项均无已知告警。富文本、帮助、历史版本、公告及消息 40 项通过，JUnit SHA-256 ae68fd8b9c87ea112ef77e588b29adccdb48c2067afcbff5f5e465670c6b0f4f。待新提交同版完整 CI 及独立审查。",
+    "next_action": "核对本候选相对 dev 的完整 CI、两组审计、混版计时及跨类型同步浏览器结果，复核 #398 起的原始日志、独审、保护规则和本地扩展，按实际 SHA 登记验收。保留真机、真实云存储、独立审核与发布门禁。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9226,7 +9226,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "in_progress",
       "release_status": "blocked",
       "write_paths": [
         "web/src/sync/engine.js",
@@ -9237,7 +9237,37 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "8 项新回归先失败后通过。同编号异类记录在发出、回执、裁决和无类型删除时保留原件，拒绝相互覆盖并提示先备份，正常记录继续处理。定向 418 项，前端全量 Node 5、Vitest 1473 通过，管理员浏览器另跑 1 项。构建、格式、Ruff 和 PostgreSQL 浏览器 7 项通过，含两次重开真实 IndexedDB 核对与新任务拉取，JUnit SHA-256 746edab74bfc8c369afcff79aaa50d2e9735c1516e6922682807a2dfbe999155。父提交 #401 依赖审计已阻断，本修复沿用该依赖，下一切片整改。不合并、不发布。"
+      "delivery_gate_note": "8 项新回归先失败后通过。同编号异类记录在发出、回执、裁决和无类型删除时保留原件，拒绝相互覆盖并提示先备份，正常记录继续处理。定向 418 项，前端全量 Node 5、Vitest 1473 通过，管理员浏览器另跑 1 项。构建、格式、Ruff 和 PostgreSQL 浏览器 7 项通过，含两次重开真实 IndexedDB 核对与新任务拉取，JUnit SHA-256 746edab74bfc8c369afcff79aaa50d2e9735c1516e6922682807a2dfbe999155。父提交 #401 依赖审计已阻断，本修复沿用该依赖，下一切片整改。不合并、不发布。",
+      "pr": 402,
+      "code_candidate_sha": "ed624bbaacbcc63d3e020b3520313cb87ea1e7fe"
+    },
+    {
+      "scope": "修复依赖审计阻断并复验帮助文章和公告的富文本白名单",
+      "workspace": "/workspace/yanshi-revision",
+      "target_branch": "fix/richtext-dependency-audit-343",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "ed624bbaacbcc63d3e020b3520313cb87ea1e7fe",
+      "next_action": "核对本候选相对 dev 的完整 CI、两组审计、混版计时及跨类型同步浏览器结果，复核 #398 起的原始日志、独审、保护规则和本地扩展，按实际 SHA 登记验收。保留真机、真实云存储、独立审核与发布门禁。",
+      "id": "GOV-343-RICHTEXT-AUDIT",
+      "issue": 343,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "write_paths": [
+        "server/app/services/richtext.py",
+        "server/app/tests/test_richtext.py",
+        "server/requirements.lock",
+        "server/requirements.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "核对 #401 和 #402 主 CI 审计产物原件，应用和固定版本报告均因 bleach 6.4.0 阻断。帮助与公告清洗改用 nh3 0.3.8，沿用原标签、属性和链接协议，剔除样式正文，更新 Python 3.12 哈希锁文件。未豁免告警。干净安装、pip check、图像编解码及后端 Ruff 全量通过。pip-audit 2.10.1 按应用解析 84 项、固定版本 89 项均无已知告警。富文本、帮助、历史版本、公告及消息 40 项通过，JUnit SHA-256 ae68fd8b9c87ea112ef77e588b29adccdb48c2067afcbff5f5e465670c6b0f4f。待新提交同版完整 CI 及独立审查。"
     }
   ],
   "required_workflows_by_pr": {
