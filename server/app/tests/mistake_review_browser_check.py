@@ -62,8 +62,27 @@ def test_eight_reviews_with_offline_retry(client):
             page.locator(".fab-add").click()
             page.locator(".mk-main-card").wait_for()
             page.context.set_offline(True)
+            # Start in a known local morning, without changing the machine clock.
+            page.clock.fast_forward(
+                page.evaluate(
+                    """() => {
+                        const date = new Date()
+                        date.setDate(date.getDate() + 1)
+                        return date.setHours(9, 0, 0, 0) - Date.now()
+                    }"""
+                )
+            )
+            page.get_by_role("button", name="计算失误", exact=True).click()
             page.locator('textarea[placeholder^="题目"]').fill("复习节点测试")
             page.locator(".mk-save-bar button").click()
+            expect(page.locator(".due-cap")).to_contain_text("今天稍后 1 道")
+            status = page.get_by_label("复习状态", exact=True)
+            status.select_option("due")
+            expect(page.locator(".mk-card")).to_have_count(0)
+            status.select_option("later")
+            page.get_by_label("错误原因", exact=True).select_option("calc")
+            expect(page.locator(".mk-card")).to_have_count(1)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.locator(".mk-card").click()
             yes = page.locator(".review-actions .btn-primary")
             no = page.locator(".review-actions .btn-ghost")
@@ -78,6 +97,9 @@ def test_eight_reviews_with_offline_retry(client):
                 expect(count).to_have_text("0 道待复习")
                 page.clock.fast_forward(minutes[stage] * 60000 + 1000)
                 expect(count).to_have_text("1 道待复习")
+                if index == 0:
+                    # A card opened early is still usable when it leaves the later filter.
+                    expect(page.locator(".mk-card")).to_have_count(0)
                 expect(yes).to_be_enabled()
                 (no if index in (0, 2) else yes).click()
                 expect(count).to_have_text("0 道待复习")

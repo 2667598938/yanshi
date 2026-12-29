@@ -18,7 +18,7 @@ import { useClockStore } from '../stores/clock'
 import { reviewStage, useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
 import { REASON_MAP, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
-import { fmtShort } from '../utils/time'
+import { fmtClock, fmtShort } from '../utils/time'
 import { useToast } from '../composables/useToast'
 import { db } from '../db'
 
@@ -39,32 +39,57 @@ const selectedAiImages = ref([])
 const search = ref('')
 const reviewStatusFilter = ref('all')
 
-const dueList = computed(() => {
-  const arr = mistakes.dueReview
-  return filterSub.value ? arr.filter((x) => x.subjectId === filterSub.value) : arr
+const reasonFilter = ref('')
+const reasonOptions = computed(() => {
+  const values = new Set(mistakes.sorted.map((row) => row.reason).filter(Boolean))
+  // An archived custom label may exist only in the history of a saved mistake.
+  if (reasonFilter.value) values.add(reasonFilter.value)
+  return Array.from(values, (value) => ({ value, label: REASON_MAP[value]?.name || value }))
 })
+
+const subset = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return mistakes.sorted.filter((row) => {
+    if (filterSub.value && row.subjectId !== filterSub.value) return false
+    if (reasonFilter.value && row.reason !== reasonFilter.value) return false
+    if (!q) return true
+    return [row.content, row.chapter, row.idea, row.analysis, ...(row.tags || [])]
+      .join(' ')
+      .toLowerCase()
+      .includes(q)
+  })
+})
+const dueIds = computed(() => new Set(mistakes.dueReview.map((row) => row.id)))
+const laterIds = computed(() => new Set(mistakes.laterToday.map((row) => row.id)))
+const byDue = (a, b) => a.nextReviewAt - b.nextReviewAt
+const dueList = computed(() => subset.value.filter((row) => dueIds.value.has(row.id)).sort(byDue))
+const laterList = computed(() =>
+  subset.value.filter((row) => laterIds.value.has(row.id)).sort(byDue),
+)
 const list = computed(() => {
-  let arr = mistakes.sorted
-  if (filterSub.value) arr = arr.filter((x) => x.subjectId === filterSub.value)
-  if (reviewStatusFilter.value !== 'all')
-    arr = arr.filter((x) => (reviewStatusFilter.value === 'completed' ? x.mastered : !x.mastered))
-  if (search.value.trim()) {
-    const q = search.value.trim().toLowerCase()
-    arr = arr.filter((x) =>
-      [x.content, x.chapter, x.idea, x.analysis, ...(x.tags || [])]
-        .join(' ')
-        .toLowerCase()
-        .includes(q),
-    )
+  switch (reviewStatusFilter.value) {
+    case 'due':
+      return dueList.value
+    case 'later':
+      return laterList.value
+    case 'completed':
+      return subset.value.filter((row) => row.mastered)
+    case 'open':
+      return subset.value.filter((row) => !row.mastered)
+    default:
+      return subset.value
   }
-  return arr
 })
+function clearFilters() {
+  reviewStatusFilter.value = 'all'
+  reasonFilter.value = filterSub.value = search.value = ''
+}
 
 function subjOf(id) {
   return subjects.byId[id] || subjects.byId.other
 }
 function isDue(m) {
-  return !m.mastered && m.nextReviewAt && dueList.value.some((x) => x.id === m.id)
+  return !m.mastered && dueIds.value.has(m.id)
 }
 function dueLabel(ms) {
   return Number.isFinite(ms) && ms > 0 ? fmtShort(ms) : ''
@@ -178,8 +203,11 @@ function editDetail() {
         <div class="due-ic"><AlarmClock :size="22" /></div>
         <div class="due-txt">
           <div class="due-num tnum">{{ dueList.length }} 道待复习</div>
-          <div class="due-cap">
-            {{ dueList.length ? '按艾宾浩斯节奏，今天该看这些' : '今天没有到期的复习，继续保持' }}
+          <div v-if="laterList.length" class="due-cap">
+            今天稍后 {{ laterList.length }} 道，下一次 {{ fmtClock(laterList[0].nextReviewAt) }}
+          </div>
+          <div v-else class="due-cap">
+            {{ dueList.length ? '已到期，含之前尚未复习的题目' : '当前范围今天暂无复习安排' }}
           </div>
         </div>
       </div>
@@ -206,15 +234,25 @@ function editDetail() {
         placeholder="搜索题目、章节、思路或标签"
         aria-label="搜索错题"
       />
-      <select v-model="reviewStatusFilter" class="select mt8" aria-label="复习状态">
-        <option value="all">全部复习状态</option>
-        <option value="open">仍需复习</option>
-        <option value="completed">复习周期已完成</option>
-      </select>
+      <div class="review-filters mt8">
+        <select v-model="reviewStatusFilter" class="select" aria-label="复习状态">
+          <option value="all">全部复习状态</option>
+          <option value="due">现在待复习（{{ dueList.length }}）</option>
+          <option value="later">今天稍后（{{ laterList.length }}）</option>
+          <option value="open">仍需复习</option>
+          <option value="completed">复习周期已完成</option>
+        </select>
+        <select v-model="reasonFilter" class="select" aria-label="错误原因">
+          <option value="">全部错因</option>
+          <option v-for="reason in reasonOptions" :key="reason.value" :value="reason.value">
+            {{ reason.label }}
+          </option>
+        </select>
+      </div>
       <div v-if="!list.length" class="empty-card">
         <Brain :size="30" />
         <div>{{ mistakes.sorted.length ? '没有符合当前筛选的错题' : '还没有错题，专注结束后可一键收录' }}</div>
-        <button v-if="mistakes.sorted.length" type="button" class="btn btn-outline btn-sm ub-clear-filter" @click="filterSub = ''; search = ''; reviewStatusFilter = 'all'">清除筛选</button>
+        <button v-if="mistakes.sorted.length" type="button" class="btn btn-outline btn-sm ub-clear-filter" @click="clearFilters">清除筛选</button>
       </div>
 
       <div class="mk-list">
@@ -466,6 +504,21 @@ function editDetail() {
   font-size: 14px;
   color: var(--sub);
   margin-top: 2px;
+}
+.review-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.review-filters select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+@media (max-width: 380px) {
+  .review-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .filter-row {
   display: flex;

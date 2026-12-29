@@ -17,7 +17,7 @@ export function reviewStage(row) {
   return row.stage === undefined ? 0 : row.stage
 }
 
-function due(row, now) {
+function scheduled(row) {
   const stage = reviewStage(row)
   return (
     !row.mastered &&
@@ -25,9 +25,12 @@ function due(row, now) {
     stage >= 0 &&
     stage < REVIEW_INTERVALS.length &&
     Number.isFinite(row.nextReviewAt) &&
-    row.nextReviewAt > 0 &&
-    row.nextReviewAt <= now
+    row.nextReviewAt > 0
   )
+}
+
+function due(row, now) {
+  return scheduled(row) && row.nextReviewAt <= now
 }
 
 function scheduleAt(stage, base = Math.floor(clockNow())) {
@@ -64,6 +67,14 @@ export const useMistakesStore = defineStore('mistakes', {
     dueReview() {
       const now = useClockStore().now
       return this.sorted.filter((x) => due(x, now))
+    },
+    laterToday() {
+      const now = useClockStore().now
+      // Local midnight can be 23 or 25 hours after the preceding midnight.
+      const tomorrow = new Date(now).setHours(24, 0, 0, 0)
+      return this.sorted.filter(
+        (row) => scheduled(row) && row.nextReviewAt > now && row.nextReviewAt < tomorrow,
+      )
     },
     // 仍在复习周期内（未掌握）
     active: (s) => s.list.filter((x) => !x.mastered),

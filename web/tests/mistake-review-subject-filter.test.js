@@ -130,3 +130,129 @@ it('按科目切换错题卡和到期数量，切回全部后恢复总数', asyn
   await chooseSubject('全部')
   expectCards(3, { ...math, ...english })
 })
+
+it.each([
+  [2, 8],
+  [10, 1],
+])(
+  '按学习日区分逾期、立即到期和今日稍后，按预计时间排序并随时钟移动（月份索引 %i 日 %i）',
+  async (month, day) => {
+    await activateAccount(userId)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const now = new Date(2026, month, day, 0, 1).getTime()
+    const tomorrow = new Date(2026, month, day + 1).getTime()
+    const clock = useClockStore(pinia)
+    clock.now = now
+    const sample = [
+      ['之前', now - 3600000],
+      ['到点', now],
+      ['午前', new Date(2026, month, day, 11, 59).getTime()],
+      ['快到了', now + 120000],
+      ['睡前', tomorrow - 1],
+      ['次日', tomorrow],
+      ['次日稍后', tomorrow + 60000],
+      ['完成', now + 1000, 1],
+      ['无排期', null],
+      ['无效阶段', now + 500, 0, 8],
+    ]
+    await db.mistakes.bulkAdd(
+      sample.map(([content, nextReviewAt, mastered = 0, stage = 0], index) => ({
+        id: 'm' + index,
+        content,
+        nextReviewAt,
+        mastered,
+        stage,
+        createdAt: now + index,
+        subjectId: 'other',
+        tags: [],
+        images: [],
+        answerImages: [],
+        history: [],
+      })),
+    )
+    await useMistakesStore(pinia).load()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/mistakes', component: MistakesView }],
+    })
+    await router.push('/mistakes')
+    wrapper = mount(MistakesView, { global: { plugins: [pinia, router] } })
+    const status = wrapper.get('select[aria-label="复习状态"]')
+    const titles = () => wrapper.findAll('.mk-content').map((x) => x.text())
+    expect(wrapper.get('.due-num').text()).toBe('2 道待复习')
+    expect(wrapper.get('.due-cap').text()).toContain('今天稍后 3 道')
+    expect(wrapper.get('.due-cap').text()).toContain('00:03')
+    await status.setValue('due')
+    expect(titles()).toEqual(['之前', '到点'])
+    await status.setValue('later')
+    expect(titles()).toEqual(['快到了', '午前', '睡前'])
+    clock.now = now + 120000
+    await wrapper.vm.$nextTick()
+    expect(titles()).toEqual(['午前', '睡前'])
+    expect(wrapper.get('.due-num').text()).toBe('3 道待复习')
+    clock.now = tomorrow
+    await wrapper.vm.$nextTick()
+    expect(titles()).toEqual(['次日稍后'])
+    expect(wrapper.get('.due-num').text()).toBe('6 道待复习')
+    expect(wrapper.get('.due-cap').text()).toContain('今天稍后 1 道')
+    expect((await db.mistakes.get('m3')).history).toEqual([])
+  },
+)
+
+it('错因筛选保留历史自定义名称，与科目、关键词和复习状态叠加并可清除', async () => {
+  await activateAccount(userId)
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const now = new Date(2026, 8, 1, 10).getTime()
+  useClockStore(pinia).now = now
+  await db.subjects.bulkAdd([
+    { id: 'math', name: '数学', icon: 'sigma', order: 0, archived: 0 },
+    { id: 'english', name: '英语', icon: 'book', order: 1, archived: 0 },
+  ])
+  await db.mistakes.bulkAdd(
+    [
+      ['甲', 'math', 'calc', now],
+      ['乙', 'math', '历史自定义', now + 1],
+      ['丙', 'english', '历史自定义', now],
+      ['丁', 'math', '历史自定义', now - 1],
+    ].map(([content, subjectId, reason, nextReviewAt], i) => ({
+      id: 'r' + i,
+      content,
+      subjectId,
+      reason,
+      nextReviewAt,
+      stage: 0,
+      mastered: 0,
+      createdAt: now + i,
+      images: [],
+      answerImages: [],
+      tags: [],
+    })),
+  )
+  await useMistakesStore(pinia).load()
+  await useSubjectsStore(pinia).load()
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/mistakes', component: MistakesView }],
+  })
+  await router.push('/mistakes')
+  wrapper = mount(MistakesView, { global: { plugins: [pinia, router] } })
+  const reason = wrapper.get('select[aria-label="错误原因"]')
+  expect(reason.text()).toContain('计算失误')
+  await reason.setValue('历史自定义')
+  expect(wrapper.get('.due-num').text()).toBe('2 道待复习')
+  await wrapper
+    .findAll('.filter-row button')
+    .find((x) => x.text() === '数学')
+    .trigger('click')
+  expect(wrapper.get('.due-num').text()).toBe('1 道待复习')
+  expect(wrapper.get('.due-cap').text()).toContain('今天稍后 1 道')
+  await wrapper.get('select[aria-label="复习状态"]').setValue('later')
+  expect(wrapper.get('.mk-content').text()).toBe('乙')
+  await wrapper.get('[aria-label="搜索错题"]').setValue('甲')
+  await wrapper.get('.ub-clear-filter').trigger('click')
+  expect(reason.element.value).toBe('')
+  expect(wrapper.findAll('.mk-card')).toHaveLength(4)
+  expect(wrapper.get('.due-num').text()).toBe('3 道待复习')
+})
