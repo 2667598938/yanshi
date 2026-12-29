@@ -3210,7 +3210,39 @@
         "docs/specification-baseline/management/PROJECT-STATUS.md"
       ],
       "local_status": "11 个文件 107 项通过，双库同步接口各 17 项通过。Chromium 双窗口离线复习后重连，逆序回执只新增一条历史。",
-      "next_action": "核对云端拉取中缺漏记录、正文编号不符、分页异常时是否误删本机内容或错误推进游标。保留真实外部环境和独立审计门禁。"
+      "next_action": "核对云端拉取中缺漏记录、正文编号不符、分页异常时是否误删本机内容或错误推进游标。保留真实外部环境和独立审计门禁。",
+      "candidate_sha": "e4fd9bb7d9aae10daa579ab9c58c84bf8b9f533a"
+    },
+    {
+      "id": "H-SYNC-PULL-INTEGRITY",
+      "task_id": "SYNC-PULL-INTEGRITY",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "拒绝残缺或无法推进的学习分页与冲突快照，限制云端设置可写的本机键，防止同名任务删除未发 AI 草稿",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "e4fd9bb7d9aae10daa579ab9c58c84bf8b9f533a",
+      "base_branch": "integration/sync-batch-ownership-dec29",
+      "target_branch": "integration/sync-pull-integrity-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "7aacaa9eb2a409026ee8432c848d806c2d182017",
+      "pr": 340,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-sync-pull-integrity/README.md",
+      "evidence_sha256": "4d4f139dc0a6a01cba2d5ab39c1b85e9841d4e36d6d09bc6dd9ff9e2687ea0a1",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "web/src/sync/engine.js",
+        "web/tests/sync-boundaries.test.js",
+        "server/app/tests/mistake_images_browser_check.py",
+        "docs/specification-baseline/evidence/20261229-sync-pull-integrity/README.md",
+        "docs/specification-baseline/evidence/20261229-sync-pull-integrity/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "local_status": "前端 17 个文件 262 项通过。SQLite 与 Chromium 复测同名任务删除后，新标签页仍保留未发送的问题和三张图片。",
+      "next_action": "处理浏览器复验期间遇到的 SQLite 图片上传限流与提交的锁等待。随后处理其他窗口已解决冲突时的同步和首次并发初始化。"
     }
   ],
   "required_fields": [
@@ -3702,18 +3734,18 @@
         "learning": "codex-3"
       }
     },
-    "task_id": "SYNC-BATCH-OWNERSHIP",
-    "next_action": "核对云端拉取中缺漏记录、正文编号不符、分页异常时是否误删本机内容或错误推进游标。保留真实外部环境和独立审计门禁。",
-    "scope": "保证多个窗口重试同一个学习命令，防止旧回执清除新批次、跳过等待上传的错题",
+    "task_id": "SYNC-PULL-INTEGRITY",
+    "next_action": "处理浏览器复验期间遇到的 SQLite 图片上传限流与提交的锁等待。随后处理其他窗口已解决冲突时的同步和首次并发初始化。",
+    "scope": "拒绝残缺或无法推进的学习分页与冲突快照，限制云端设置可写的本机键，防止同名任务删除未发 AI 草稿",
     "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "d329070b9ff5999b6f54cca1bbe524e833300aba",
-    "base_branch": "integration/ai-draft-transfer-dec29",
-    "target_branch": "integration/sync-batch-ownership-dec29",
+    "code_base_ref": "e4fd9bb7d9aae10daa579ab9c58c84bf8b9f533a",
+    "base_branch": "integration/sync-batch-ownership-dec29",
+    "target_branch": "integration/sync-pull-integrity-dec29",
     "audit_status": "pending",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "code_candidate_sha": "713410d366c6880923a5cfcbc2fc34cbe14ff129",
-    "pr": 339
+    "code_candidate_sha": "7aacaa9eb2a409026ee8432c848d806c2d182017",
+    "pr": 340
   }
 }
