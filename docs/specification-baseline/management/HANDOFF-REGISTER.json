@@ -2978,6 +2978,39 @@
       "release_status": "blocked",
       "evidence_path": "docs/specification-baseline/evidence/20261229-review-study-day/README.md",
       "issue": 331
+    },
+    {
+      "id": "H-GOV-319",
+      "task_id": "GOV-319",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "code_candidate_sha": "7fdf55ba20bbb2ef95edbd7551d27fc6b3cbd95c",
+      "evidence_path": "docs/specification-baseline/evidence/20261229-delivery-checkpoint/README.md",
+      "evidence_sha256": "e08071ad672ff1f233d25f7a4bd524a5d17eeb81ce37f8d95aa264b42e7f3484",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "tools/codex_queue.py",
+        "tools/test_codex_queue.py",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/PROJECT-STATUS.md",
+        "docs/acceptance-checklist.md",
+        "docs/specification-baseline/evidence/20261229-delivery-checkpoint/README.md",
+        "docs/specification-baseline/evidence/20261229-delivery-checkpoint/SHA256SUMS.txt"
+      ],
+      "local_status": "草稿 #333 已回读。队列静态检查和 30 项协作工具测试均通过。",
+      "next_action": "复核 #322 多窗口并发与离线缓存、#328 附件中断恢复、#331 跨端复习日期。独立审计、集成 CI 和真机验证另行登记。",
+      "scope": "补齐 #314 之后的开发台账，并校验任务、交接和证据的一致性",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "8b34305cc01e3855bade2534d3b827ccc687351a",
+      "base_branch": "integration/review-study-day-dec29",
+      "target_branch": "integration/delivery-checkpoint-dec29",
+      "issue": 319,
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "pr": 333
     }
   ],
   "required_fields": [
@@ -3480,6 +3513,8 @@
     "issue": 319,
     "audit_status": "pending",
     "integration_ci": "not_run",
-    "release_status": "blocked"
+    "release_status": "blocked",
+    "code_candidate_sha": "7fdf55ba20bbb2ef95edbd7551d27fc6b3cbd95c",
+    "pr": 333
   }
 }

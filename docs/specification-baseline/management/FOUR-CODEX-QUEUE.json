@@ -7295,6 +7295,7 @@
         "docs/specification-baseline/evidence/20261229-delivery-checkpoint/README.md",
         "docs/specification-baseline/evidence/20261229-delivery-checkpoint/SHA256SUMS.txt"
       ],
+      "draft_status": "draft_verified",
       "delivery_gate_note": "等待台账复核及父级验收。草稿自测、独立审计、集成与发布分开登记。",
       "scope": "补齐 #314 之后的开发台账，并校验任务、交接和证据的一致性",
       "workspace": "/workspace/yanshi",
@@ -7305,7 +7306,10 @@
       "issue": 319,
       "audit_status": "pending",
       "integration_ci": "not_run",
-      "release_status": "blocked"
+      "release_status": "blocked",
+      "code_candidate_sha": "7fdf55ba20bbb2ef95edbd7551d27fc6b3cbd95c",
+      "evidence_path": "docs/specification-baseline/evidence/20261229-delivery-checkpoint/README.md",
+      "pr": 333
     }
   ],
   "required_workflows_by_pr": {
