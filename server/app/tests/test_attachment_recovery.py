@@ -136,6 +136,66 @@ def test_recover_object_after_exit_before_commit(client, monkeypatch, backend):
         assert db.scalar(select(AttachmentWrite)) is None
 
 
+@pytest.mark.parametrize("failure", ["connect", "delete", "close"])
+def test_cloud_delete_failure_does_not_block_other_expired_writes(client, failure, monkeypatch):
+    from botocore.exceptions import EndpointConnectionError, InvalidRegionError
+
+    app = client.app.state
+    settings = app.settings.model_copy(
+        update={"qiniu_access_key": "fixture", "qiniu_bucket": "synthetic"}
+    )
+    root = settings.image_directory
+    cloud = f"mistake/1/{'a' * 32}.jpg"
+    local = f"mistake/1/{'b' * 32}.jpg"
+    due = utcnow()
+    with app.session_factory() as db:
+        for key, backend in [(cloud, "qiniu"), (local, "local")]:
+            path = root / key
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"interrupted")
+            db.add(
+                AttachmentWrite(
+                    object_key=key,
+                    storage_backend=backend,
+                    location_tag=attachments._location(settings, backend),
+                    retry_at=due,
+                )
+            )
+        db.commit()
+
+    class FailingBucket(FakeBucket):
+        def delete_object(self, **kwargs):
+            if failure == "delete":
+                raise EndpointConnectionError(endpoint_url="https://synthetic.invalid")
+            super().delete_object(**kwargs)
+
+        def close(self):
+            if failure == "close":
+                raise RuntimeError("client shutdown failed")
+
+    def unavailable(self):
+        if failure == "connect":
+            raise InvalidRegionError(region_name="bad region")
+        return FailingBucket(root)
+
+    monkeypatch.setattr(ImageStorage, "_s3_client", unavailable)
+    assert attachments.recover_interrupted_writes(app.session_factory, settings) == 1
+    assert not (root / local).exists()
+    assert (root / cloud).exists() == (failure != "close")
+    with app.session_factory() as db:
+        assert db.get(AttachmentWrite, local) is None
+        pending = db.get(AttachmentWrite, cloud)
+        assert pending.retry_at > utcnow()
+        pending.retry_at = utcnow()
+        db.commit()
+    monkeypatch.setattr(ImageStorage, "_s3_client", lambda self: FakeBucket(root))
+    assert attachments.recover_interrupted_writes(app.session_factory, settings) == 1
+    assert attachments.recover_interrupted_writes(app.session_factory, settings) == 0
+    assert not (root / cloud).exists()
+    with app.session_factory() as db:
+        assert db.scalar(select(AttachmentWrite)) is None
+
+
 def test_rollback_during_final_commit_and_cleanup_retry(client):
     import asyncio
 

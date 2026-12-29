@@ -85,13 +85,13 @@ class ImageStorage:
         if self.s.image_storage != "qiniu":
             self.path(key).unlink(missing_ok=True)
             return
-        client = self._s3_client()
         try:
-            client.delete_object(Bucket=self.s.qiniu_bucket, Key=key)
+            # Setup and shutdown can fail too. Keep a failed delete retryable
+            # without aborting cleanup for unrelated objects.
+            with contextlib.closing(self._s3_client()) as client:
+                client.delete_object(Bucket=self.s.qiniu_bucket, Key=key)
         except Exception:
             raise ApiError(502, 50201, "图片删除失败，请稍后重试") from None
-        finally:
-            client.close()
 
     def presigned_url(self, key):
         client = self._s3_client()
