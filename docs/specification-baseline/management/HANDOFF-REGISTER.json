@@ -2434,6 +2434,35 @@
       "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
       "next_action": "继续核对个人计时与共学排行归属、断网期间暂停和多端接管。#312 及父级待独立审计，保持真实扣费关闭。",
       "pr": 312
+    },
+    {
+      "id": "H-ROOM-07",
+      "task_id": "ROOM-07",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "修复同一专注跨房切换后排行合计超过个人有效时长",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/room-focus-bounds-dec29",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "328ae809a84e2672a29cee7f86035aaea87d4ebf",
+      "code_candidate_sha": "1ed48e6204ebce23fccc8e5d395bac65e668ba96",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "server/app/services/presence.py",
+        "server/app/services/room_sharing.py",
+        "server/app/tests/test_room_scopes.py",
+        "docs/specification-baseline/evidence/20261229-room-focus-bounds/README.md",
+        "docs/specification-baseline/evidence/20261229-room-focus-bounds/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "evidence_sha256": "47b5b458729a57f6cba444c52bfcb6d2d875ee9b841f5502c46914f5ec7c89a0",
+      "local_status": "同一专注跨房间重复计时已修复。SQLite 117 项、PostgreSQL 74 项通过。两库 2,400 段区间的逐秒对照一致。",
+      "audit_status": "pending",
+      "formal_delivery_gate": "Formal parent delivery/audit gate remains; Owner separately authorized local remediation and stacked drafts.",
+      "next_action": "继续核验离线期间的计时归属和授权到期、换号后迟到响应。#313 和父级仍需独立审计，保持真实扣费关闭。",
+      "pr": 313
     }
   ],
   "required_fields": [
