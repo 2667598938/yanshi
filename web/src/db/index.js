@@ -86,9 +86,21 @@ export function readCurrentRaw(key = currentKey()) {
 export function writeCurrentRaw(key, raw) {
   if (key === CUR_KEY) {
     localStorage.setItem(GUEST_ACTIVE_AUTHORITY, JSON.stringify({ raw }))
+    // The guest update is committed. A full or temporarily unavailable v1
+    // mirror must not turn a started timer or a saved finish into a failure.
+    tryRepairGuestMirror()
+    return
   }
   if (raw === null) localStorage.removeItem(key)
   else localStorage.setItem(key, raw)
+}
+
+function tryRepairGuestMirror() {
+  try {
+    repairGuestCurrentMirror()
+  } catch {
+    // Another storage event or resumeOnLoad can retry from the v2 snapshot.
+  }
 }
 
 // Repair the non-authoritative v1 mirror when a pre-upgrade tab writes it.
@@ -103,11 +115,7 @@ export function repairGuestCurrentMirror() {
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key === CUR_KEY || event.key === GUEST_ACTIVE_AUTHORITY) {
-      try {
-        repairGuestCurrentMirror()
-      } catch {
-        // A failed compatibility mirror must not destroy the authoritative value.
-      }
+      tryRepairGuestMirror()
     }
   })
 }

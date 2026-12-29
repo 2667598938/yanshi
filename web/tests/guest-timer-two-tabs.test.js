@@ -1,7 +1,7 @@
 // 游客计时：两个已打开的标签页不能同时开始同一账号的专注，避免产生重叠记录。
 import { createPinia, setActivePinia } from 'pinia'
-import { expect, it } from 'vitest'
-import { activateAccount, currentKey, db, readCurrentRaw } from '../src/db'
+import { expect, it, vi } from 'vitest'
+import { activateAccount, currentKey, db, readCurrentRaw, writeCurrentRaw } from '../src/db'
 import { useTimerStore } from '../src/stores/timer'
 
 function newTab() {
@@ -15,6 +15,82 @@ function cleanup(store) {
   store.stopTicker()
   localStorage.removeItem(currentKey())
 }
+
+function failStorage(method, key) {
+  const original = localStorage[method].bind(localStorage)
+  return vi.spyOn(localStorage, method).mockImplementation((target, value) => {
+    if (target === key) throw new DOMException('storage unavailable', 'QuotaExceededError')
+    return original(target, value)
+  })
+}
+
+it('旧键写入失败时，已经持久化的游客计时仍能开始、暂停并在重开后接管', async () => {
+  await activateAccount(null)
+  const tab = newTab()
+  const failure = failStorage('setItem', currentKey())
+  let reopened
+  try {
+    expect(await tab.start({ subjectId: 'math', mode: 'stopwatch' })).toBe(true)
+    const first = tab.current.id
+    tab.pause()
+    expect(JSON.parse(readCurrentRaw())).toMatchObject({ id: first, paused: true })
+    expect(localStorage.getItem(currentKey())).toBeNull()
+    failure.mockRestore()
+    reopened = newTab()
+    await reopened.resumeOnLoad()
+    expect(reopened.current).toMatchObject({ id: first, paused: true })
+    expect(localStorage.getItem(currentKey())).toBe(readCurrentRaw())
+  } finally {
+    failure.mockRestore()
+    cleanup(reopened)
+    cleanup(tab)
+  }
+})
+
+it('旧键删除失败不阻塞已落库的结算，重开后清理旧键且允许下一轮', async () => {
+  await activateAccount(null)
+  await db.sessions.clear()
+  const tab = newTab()
+  const failure = failStorage('removeItem', currentKey())
+  let reopened
+  try {
+    expect(await tab.start({ subjectId: 'math', mode: 'stopwatch' })).toBe(true)
+    const first = tab.current.id
+    await tab.finish(false, '', 'abandoned')
+    expect(tab.persisting).toBe(false)
+    expect(readCurrentRaw()).toBeNull()
+    expect(JSON.parse(localStorage.getItem(currentKey())).id).toBe(first)
+    failure.mockRestore()
+    reopened = newTab()
+    await reopened.resumeOnLoad()
+    expect(reopened.current).toBeNull()
+    expect(localStorage.getItem(currentKey())).toBeNull()
+    expect(await reopened.start({ subjectId: 'math', mode: 'stopwatch' })).toBe(true)
+    expect(reopened.current.id).not.toBe(first)
+    expect(await db.sessions.toArray()).toMatchObject([{ id: first }])
+    expect(await db.outbox.count()).toBe(0)
+  } finally {
+    failure.mockRestore()
+    cleanup(reopened)
+    cleanup(tab)
+    await db.sessions.clear()
+  }
+})
+
+it.each(['yanshi:current:guest-v2', 'yanshi:current:u37'])(
+  '主存储 %s 写入失败必须上报，不能只写旧键',
+  (target) => {
+    const failure = failStorage('setItem', target)
+    try {
+      const key = target.endsWith('guest-v2') ? 'yanshi:current' : target
+      expect(() => writeCurrentRaw(key, '{}')).toThrow('storage unavailable')
+      expect(localStorage.getItem(key)).toBeNull()
+      expect(localStorage.getItem(target)).toBeNull()
+    } finally {
+      failure.mockRestore()
+    }
+  },
+)
 
 it('第二个标签页不能在同一游客账号上重复开始计时', async () => {
   await activateAccount(null)
