@@ -33,6 +33,7 @@ export async function afterLogin(userId, generation) {
     const { resetSyncRuntime } = await import('./engine')
     check()
     resetSyncRuntime()
+    auth.awaitingLocalAccount = false
     return
   }
   await initDb()
@@ -40,6 +41,7 @@ export async function afterLogin(userId, generation) {
   const { initSyncForUser, resetSyncRuntime } = await import('./engine')
   check()
   resetSyncRuntime()
+  auth.awaitingLocalAccount = false
   await initSyncForUser()
 }
 

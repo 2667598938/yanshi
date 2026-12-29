@@ -3,6 +3,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { db, activateAccount, activeAccountId, LEGACY_SESS_KEY, MIGRATE_FLAG } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
 import { useTasksStore } from '../src/stores/tasks'
+import { afterLogin } from '../src/sync/account'
 import { authApi, syncApi } from '../src/api'
 import {
   enqueueRecord,
@@ -20,7 +21,7 @@ import {
 } from '../src/composables/useConfirm'
 
 vi.mock('../src/api', () => ({
-  authApi: { login: vi.fn(), logout: vi.fn() },
+  authApi: { login: vi.fn(), logout: vi.fn(), refresh: vi.fn() },
   groupApi: { presence: vi.fn().mockResolvedValue({}) },
   syncApi: { commands: vi.fn(), records: vi.fn() },
   attachmentApi: { uploadImage: vi.fn() },
@@ -378,4 +379,138 @@ it('目标库打开失败后切到游客，重试只发送本人的待同步改�
   expect(sent).not.toContain('only-31')
   await activateAccount(31)
   expect(await db.outbox.where('recordId').equals('only-31').count()).toBe(1)
+})
+
+it.each([31, 32])('启动恢复账号 %i 时缓存写入中断，停止同步并保留原账号待发项', async (id) => {
+  const auth = useAuthStore()
+  auth.persist()
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('tasks', { id: 'saved-31', title: '待同步' })
+  const pending = await db.outbox.toArray()
+  authApi.refresh.mockResolvedValueOnce({ access_token: 'restored', user: { id } })
+  const failure = vi.spyOn(auth, 'persist').mockImplementationOnce(() => {
+    throw new DOMException('cache unavailable', 'QuotaExceededError')
+  })
+  try {
+    await expect(auth.restore({ reportUnavailable: true })).rejects.toThrow('cache unavailable')
+  } finally {
+    failure.mockRestore()
+  }
+  expect(auth.user).toBeNull()
+  expect(auth.accessToken).toBe('')
+  expect(localStorage.getItem('yanshi:session')).toBeNull()
+  await syncNow()
+  await vi.advanceTimersByTimeAsync(10)
+  await waitForSync()
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(syncApi.records).not.toHaveBeenCalled()
+  expect(await db.outbox.toArray()).toEqual(pending)
+})
+
+it('启动重试在本人数据全部载入前不发送，读取中断可再次重试', async () => {
+  const auth = useAuthStore()
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('tasks', { id: 'only-31', title: '缓存中的任务' })
+  const pending = await db.outbox.toArray()
+  authApi.refresh.mockResolvedValue({ access_token: 'restored', user: { id: 31 } })
+  syncApi.commands.mockResolvedValue({ changed: [] })
+  expect(await auth.restore()).toBe(true)
+  await vi.advanceTimersByTimeAsync(10)
+  await waitForSync()
+  expect.soft(syncApi.commands).not.toHaveBeenCalled()
+  expect.soft(syncApi.records).not.toHaveBeenCalled()
+  const failure = vi.spyOn(db.tasks, 'toArray').mockRejectedValueOnce(new Error('read interrupted'))
+  try {
+    await expect(afterLogin(31)).rejects.toThrow('read interrupted')
+  } finally {
+    failure.mockRestore()
+  }
+  await syncNow()
+  expect.soft(syncApi.commands).not.toHaveBeenCalled()
+  expect.soft(syncApi.records).not.toHaveBeenCalled()
+  expect(await db.outbox.toArray()).toEqual(pending)
+
+  expect(await auth.restore()).toBe(true)
+  const gate = Promise.withResolvers()
+  const reading = Promise.withResolvers()
+  const read = db.tasks.toArray.bind(db.tasks)
+  const spy = vi.spyOn(db.tasks, 'toArray').mockImplementationOnce(async () => {
+    reading.resolve()
+    await gate.promise
+    return read()
+  })
+  const activation = afterLogin(31)
+  await reading.promise
+  try {
+    await syncNow()
+    await vi.advanceTimersByTimeAsync(10)
+    await waitForSync()
+    expect.soft(syncApi.commands).not.toHaveBeenCalled()
+    expect.soft(syncApi.records).not.toHaveBeenCalled()
+  } finally {
+    gate.resolve()
+    spy.mockRestore()
+    await activation
+  }
+  expect(syncApi.commands.mock.calls.map(([, items]) => items.map((x) => x.id))).toEqual([
+    ['only-31'],
+  ])
+})
+
+it('断网恢复保留本人缓存，重试完成前不会尝试发送本机改动', async () => {
+  const auth = useAuthStore()
+  auth.persist()
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('tasks', { id: 'offline-31', title: '离线修改' })
+  authApi.refresh.mockRejectedValueOnce(new TypeError('offline'))
+  expect(await auth.restore({ reportUnavailable: true })).toBe(false)
+  expect(auth.user.id).toBe(31)
+  expect(JSON.parse(localStorage.getItem('yanshi:session')).id).toBe(31)
+  await syncNow()
+  await vi.advanceTimersByTimeAsync(2000)
+  await waitForSync()
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(syncApi.records).not.toHaveBeenCalled()
+  expect(await db.outbox.where('recordId').equals('offline-31').count()).toBe(1)
+
+  authApi.refresh.mockResolvedValueOnce({ access_token: 'online', user: { id: 31 } })
+  syncApi.commands.mockResolvedValue({ changed: [] })
+  expect(await auth.restore()).toBe(true)
+  await afterLogin(31)
+  expect(syncApi.commands.mock.calls.map(([, rows]) => rows.map((r) => r.id))).toEqual([
+    ['offline-31'],
+  ])
+})
+
+it('同一账号上一轮恢复的迟到读取不能提前开放新会话的同步', async () => {
+  const auth = useAuthStore()
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('tasks', { id: 'retry-31', title: '再次恢复' })
+  authApi.refresh.mockResolvedValueOnce({ access_token: 'old', user: { id: 31 } })
+  authApi.refresh.mockResolvedValueOnce({ access_token: 'new', user: { id: 31 } })
+  syncApi.commands.mockResolvedValue({ changed: [] })
+  expect(await auth.restore()).toBe(true)
+  const reading = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const spy = vi.spyOn(db.tasks, 'toArray').mockImplementationOnce(async () => {
+    reading.resolve()
+    return release.promise
+  })
+  const late = afterLogin(31).catch((error) => error)
+  await reading.promise
+  try {
+    expect(await auth.restore()).toBe(true)
+  } finally {
+    release.resolve([])
+    spy.mockRestore()
+  }
+  expect(await late).toBeInstanceOf(Error)
+  expect(auth.accessToken).toBe('new')
+  await syncNow()
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(syncApi.records).not.toHaveBeenCalled()
+  await afterLogin(31)
+  expect(syncApi.commands.mock.calls.map(([, rows]) => rows.map((r) => r.id))).toEqual([
+    ['retry-31'],
+  ])
 })

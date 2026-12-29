@@ -179,3 +179,30 @@ it('无缓存身份的暂时服务失败不打开游客库，手动重试明确�
   await vi.waitFor(() => expect(document.getElementById('app').textContent).toContain('账号登录'))
   expect(afterLogout).toHaveBeenCalledOnce()
 })
+
+it('恢复时本机缓存暂不可写，不打开旧账号或新账号，点击重试后只载入本人', async () => {
+  localStorage.setItem('yanshi:session', JSON.stringify(oldUser(98)))
+  const restored = { access_token: 'test', user: oldUser(99) }
+  authApi.refresh.mockResolvedValue(restored)
+  authApi.me.mockResolvedValue(restored.user)
+  const write = localStorage.setItem.bind(localStorage)
+  const fault = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+    if (key === 'yanshi:session') throw new DOMException('quota', 'QuotaExceededError')
+    write(key, value)
+  })
+  const root = document.getElementById('app')
+  try {
+    await import('../src/main.js?startup=cache-retry')
+    await vi.waitFor(() => expect(root.textContent).toContain('重新确认登录状态'))
+    expect(afterLogin).not.toHaveBeenCalled()
+    expect(afterLogout).not.toHaveBeenCalled()
+    expect(authApi.me).not.toHaveBeenCalled()
+    expect(state.router.currentRoute.value.matched).toHaveLength(0)
+  } finally {
+    fault.mockRestore()
+  }
+  root.querySelector('button').click()
+  await vi.waitFor(() => expect(root.textContent).toContain('本人学习工作台'))
+  expect(afterLogin.mock.calls).toEqual([[99]])
+  expect(JSON.parse(localStorage.getItem('yanshi:session')).id).toBe(99)
+})

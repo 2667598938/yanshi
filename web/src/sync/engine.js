@@ -1276,6 +1276,7 @@ function canSyncAccount() {
   return (
     !accountSwitches &&
     !auth.activatingAccount &&
+    !auth.awaitingLocalAccount &&
     auth.isLoggedIn &&
     !auth.isSuperAdmin &&
     owner !== null &&

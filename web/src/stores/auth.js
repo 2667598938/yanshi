@@ -67,6 +67,9 @@ export const useAuthStore = defineStore('auth', {
     avatarRevision: 0,
     sessionGeneration: 0,
     activatingAccount: false,
+    // A restored identity can still be waiting for its local stores, even
+    // when retrying the same account on an already-open database.
+    awaitingLocalAccount: false,
   }),
   getters: {
     isLoggedIn: (s) => !!s.user,
@@ -157,30 +160,39 @@ export const useAuthStore = defineStore('auth', {
       const current = () =>
         this.sessionGeneration === generation && loginRequests.get(this) === login
       localStorage.removeItem(LEGACY_KEY) // 清理旧版本遗留的 token
+      let data
       try {
-        const data = await authApi.refresh()
+        data = await authApi.refresh()
         if (!current()) return false
         if (!data.user?.id || !data.access_token) throw new Error('无法确认恢复的账号')
-        // Restore can overlap an earlier boot or an active sync. Drain it before
-        // publishing new credentials. Boot activates the matching database next.
-        const sync = await import('../sync/engine')
-        await sync.pauseSyncForAccountSwitch()
-        try {
-          if (!current()) return false
-          advanceSession(this)
-          this.accessToken = data.access_token
-          this.user = data.user
-          this.persist()
-          return true
-        } finally {
-          sync.resumeSyncAfterAccountSwitch()
-        }
       } catch (error) {
         if (!current()) return false
         this.accessToken = ''
         if (isSessionRejected(error)) this.clear()
-        else if (reportUnavailable && !this.user) throw error
+        else if (this.user) this.awaitingLocalAccount = true
+        else if (reportUnavailable) throw error
         return false
+      }
+      // Drain old work before publishing a different session. A cache failure
+      // belongs to the new generation, not to the earlier refresh request.
+      const sync = await import('../sync/engine')
+      await sync.pauseSyncForAccountSwitch()
+      try {
+        if (!current()) return false
+        this.awaitingLocalAccount = true
+        const restored = advanceSession(this)
+        this.accessToken = data.access_token
+        this.user = data.user
+        try {
+          this.persist()
+        } catch (error) {
+          if (this.sessionGeneration === restored) this.clear()
+          if (reportUnavailable) throw error
+          return false
+        }
+        return true
+      } finally {
+        sync.resumeSyncAfterAccountSwitch()
       }
     },
     // 用 refresh Cookie 换新 access，成功返回 true
@@ -259,6 +271,7 @@ export const useAuthStore = defineStore('auth', {
       this.accessToken = ''
       this.activatingAccount = false
       this.user = null
+      this.awaitingLocalAccount = false
       localStorage.removeItem(SESSION_KEY)
       localStorage.removeItem(LEGACY_KEY)
     },

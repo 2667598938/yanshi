@@ -77,6 +77,7 @@ if [[ "$mode" != migration ]]; then
         # Exercise attachment row locks and cleanup on the migrated database
         # used by the cross-device image tests, in separate disposable copies.
         python -m pytest -q app/tests/postgres_room_browser_check.py \
+            app/tests/account_restore_browser_check.py \
             app/tests/profile_goal_browser_check.py \
             app/tests/guest_timer_browser_check.py \
             app/tests/legacy_discount_browser_check.py \
