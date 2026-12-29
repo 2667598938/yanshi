@@ -183,12 +183,26 @@ jobs:
         env:
           AI_ADMIN_BROWSER: '1'
         run: npx --no-install vitest run tests/ai-admin-browser.test.js
-      - name: PostgreSQL 房间、同步冲突与错题图片
+      - name: 检出游客计时升级前的固定版本
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: bf11453b745250df9af8fd2da0fd942212fa503d
+          path: .ci/guest-previous
+          sparse-checkout: web
+          persist-credentials: false
+      - name: 按旧版独立锁文件安装计时模块依赖
+        working-directory: .ci/guest-previous/web
+        run: |
+          test "$(git rev-parse HEAD)" = bf11453b745250df9af8fd2da0fd942212fa503d
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: PostgreSQL 房间、游客计时升级、同步冲突与错题图片
+        env:
+          GUEST_PREVIOUS_WEB: ${{ github.workspace }}/.ci/guest-previous/web
         run: |
           bash server/scripts/check_postgres_room_migration.sh --browser \
             app/tests/sync_conflict_browser_check.py app/tests/mistake_review_browser_check.py \
             app/tests/mistake_images_browser_check.py -vv --tb=short --junitxml="$RUNNER_TEMP/browser.xml"
-      - name: 确认两组专项均有执行且没有跳过
+      - name: 确认专项无跳过且游客计时覆盖当前版与升级前旧页
         run: |
           python - <<'PYTHON'
           import os
@@ -198,8 +212,20 @@ jobs:
           for name in ("wallet", "browser"):
               report = ElementTree.parse(Path(os.environ["RUNNER_TEMP"]) / f"{name}.xml")
               cases = report.findall(".//testcase")
-              if not cases or report.findall(".//skipped"):
-                  raise SystemExit(f"{name} suite has missing or skipped tests")
+              if not cases or any(report.find(f".//{tag}") is not None for tag in ("skipped", "failure", "error")):
+                  raise SystemExit(f"{name} suite has missing, skipped or failed tests")
+              if name == "browser":
+                  guest = {c.get("name") for c in cases
+                           if c.get("classname", "").endswith("guest_timer_browser_check")}
+                  required = {"test_guest_timer_survives_interrupted_mirror"}
+                  for version in ("current", "previous"):
+                      required.update(f"test_older_tab_cannot_replace_the_next_round[{action}-{version}]"
+                                      for action in ("pause", "resume", "saveCurrent", "finish"))
+                      required.update(f"test_legacy_migration_across_restarts[{case}-{version}]"
+                                      for case in ("interrupted", "deleted", "success"))
+                  if required - guest:
+                      raise SystemExit(f"missing guest timer cases: {sorted(required - guest)}")
+                  print("guest timer current + previous", len(required), "passed")
               print(name, len(cases), "passed")
           PYTHON
       - name: 保留 PostgreSQL 专项报告

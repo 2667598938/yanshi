@@ -29,13 +29,21 @@ export GUEST_PREVIOUS_WEB=/path/to/bf11453b/web
 (cd server && python -m pytest -q app/tests/guest_timer_browser_check.py -vv --tb=short)
 ```
 
-CI 的隔离浏览器脚本默认执行当前版本的 8 项，不下载旧版。提供旧版目录可额外执行 7 项。也可以通过以下命令单独选择这组检查。该命令会准备临时 PostgreSQL，游客数据始终保存在浏览器本机。
+单独运行隔离浏览器脚本时，未设置 `GUEST_PREVIOUS_WEB` 仅执行当前版本的 8 项。按上文设置旧版目录后会额外执行 7 项。可用以下命令单独选择这组检查。该命令会准备临时 PostgreSQL，游客数据始终保存在浏览器本机。
 
 ```bash
 bash server/scripts/check_postgres_room_migration.sh --browser -k guest_timer_browser_check -vv --tb=short
 ```
 
-## 本轮结果
+## 默认集成的混版检查
+
+[#397 的集成日志](https://github.com/2667598938/yanshi/actions/runs/52602370571)只包含当前版 8 项。以 [#399](https://github.com/2667598938/yanshi/commit/263b863391c9dfe0f57a3c956770ac3188bcf710) 为父提交的补丁在隔离浏览器作业中检出固定旧版 `bf11453b745250df9af8fd2da0fd942212fa503d` 的 `web` 目录，使用该版本的锁文件独立安装依赖，并只为浏览器测试设置旧版路径。候选前端构建仍使用当前锁文件。
+
+检查 `postgres-integration` 产物的 `browser.xml`。暂停、恢复、保存、结束和迁移中断、主动删除、迁移成功七个场景须分别包含 `current` 和 `previous`，再加一项兼容副本写入中断。缺少任一场景、跳过或执行失败都会阻断集成。
+
+本地回放核对了旧版前端树 `d6416e2518b18eb40ff138b4559477cbdb7b7082`。隔离 Chromium 15 项通过，JUnit SHA-256 为 `20b481c348cd0762de266faa16fb91532186b30e629a4427406ec4a130ed18e3`。将原 8 项名称重建为报告、逐一用重复用例替换旧版场景，以及注入跳过、失败和错误，检查均拒绝。正式 CI 需按候选提交另行回读。
+
+## #393 本地结果
 
 | 本地检查 | 结果 | 输出 SHA-256 |
 | --- | --- | --- |

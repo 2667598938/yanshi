@@ -4529,6 +4529,15 @@
         "issue": 343,
         "code_candidate_sha": "a4cdebe8d1dc216528f0191523eea548de8a617d",
         "verification": "在 #397 上新增事件覆盖测试，82 项中 1 项失败，缺少 PostgreSQL migrations。补充只读状态工作流的监听列表后 82 项通过，含迁移最后完成、失败、重新运行与成功，以及排除自身事件。YAML 解析、Ruff 与队列通过。只有进入默认分支后才会生效，暂未实测线上触发。#397 主 CI 七项、迁移和身份专项通过，后端 1162 项通过、5 项跳过，前端 1448 项通过、1 项默认跳过，隔离管理员单跑通过。#382 至 #384 全量检查均通过。没有同版独审，未合并、未部署。"
+      },
+      {
+        "task_id": "SOC-D02-199-TRANSFER-STALE",
+        "target_branch": "fix/room-transfer-late-result-199",
+        "code_base_ref": "a4cdebe8d1dc216528f0191523eea548de8a617d",
+        "pr": 399,
+        "issue": 199,
+        "code_candidate_sha": "263b863391c9dfe0f57a3c956770ac3188bcf710",
+        "verification": "复现 6 项失败。转让响应到达后回读当前身份、房间与邀请，旧确认和旧回执不能干扰重新打开的房主管理面板、房间码、申请列表及新草稿。覆盖撤回、再发、换号、同账号重登与转出再接任。Vitest 房间 13 文件 100 项、后端转让 12 项、PostgreSQL 17.12 与 Chromium 4 项通过（含双窗口延迟真实响应后撤回、并发撤回和角色回读）。构建、Prettier 与 Ruff 通过。隔离 JUnit SHA-256 e8cb44db1b5b3b9023ce66364653edc560229e7e25b281bcbef4698d0386bd18。仅自测，待同版全量 CI 与独审。"
       }
     ],
     "queue_review": {
@@ -4555,19 +4564,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "房主转让多窗口换号、取消与旧回执回读",
+    "scope": "游客计时旧版与候选跨页接管、升级迁移持续回归",
     "workspace": "/workspace/yanshi-revision",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "fix/room-transfer-late-result-199",
-    "code_base_ref": "a4cdebe8d1dc216528f0191523eea548de8a617d",
-    "issue": 199,
+    "target_branch": "fix/guest-timer-upgrade-ci-197",
+    "code_base_ref": "263b863391c9dfe0f57a3c956770ac3188bcf710",
+    "issue": 197,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "SOC-D02-199-TRANSFER-STALE",
-    "next_action": "回读 #398 和本候选相对 dev 的同版 CI 与独审，补齐 #197 在默认隔离集成中未运行的 7 项旧版游客计时升级回归。保留真机和正式发布门禁。",
-    "verification": "复现 6 项失败。转让响应到达后回读当前身份、房间与邀请，旧确认和旧回执不能干扰重新打开的房主管理面板、房间码、申请列表及新草稿。覆盖撤回、再发、换号、同账号重登与转出再接任。Vitest 房间 13 文件 100 项、后端转让 12 项、PostgreSQL 17.12 与 Chromium 4 项通过（含双窗口延迟真实响应后撤回、并发撤回和角色回读）。构建、Prettier 与 Ruff 通过。隔离 JUnit SHA-256 e8cb44db1b5b3b9023ce66364653edc560229e7e25b281bcbef4698d0386bd18。仅自测，待同版全量 CI 与独审。",
+    "task_id": "GUEST-197-MIXED-CI",
+    "next_action": "核实 #398、#399 及当前候选整套 CI、独审、实际报告中的混版用例和扩展 PostgreSQL 结果。继续核对 #354、#355 的跨账号与同步异常处理。保留生产和真实设备门禁。",
+    "verification": "原报告校验接受缺失旧页的 8 项。CI 改为只读检出 #197 指定旧版 bf11453b745250df9af8fd2da0fd942212fa503d 的 web 目录，按各自锁文件安装，逐项核对 7 组混版与当前版场景及兼容副本中断。旧版树已同 GitHub 核对，本机 Chromium 15 项通过，JUnit SHA-256 20b481c348cd0762de266faa16fb91532186b30e629a4427406ec4a130ed18e3。仅当前版、逐一漏旧版场景、跳过、失败、错误的报告均被拦截。YAML、Shell 和只读配置核对通过。待本候选同版 CI 和独审。",
     "integration_checks": [
       {
         "pr": 373,
@@ -7433,6 +7442,128 @@
           }
         ],
         "timestamp": "2026-12-29 23:07:00 UTC"
+      },
+      {
+        "pr": 399,
+        "head": "263b863391c9dfe0f57a3c956770ac3188bcf710",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "fdfaa25bc80e53bbc875491dabc5ea06b4056059",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "263b863391c9dfe0f57a3c956770ac3188bcf710"
+        ],
+        "tree": "5c82046b1aaada846c94868c0320d87ee9b37a06",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52634508255,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52634508255",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162880817793,
+                "name": "legacy-room-migration",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52634508261,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52634508261",
+            "status": "queued",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162880818481,
+                "name": "后端依赖安全审计",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162880818796,
+                "name": "前后端格式与静态检查",
+                "status": "queued",
+                "conclusion": null
+              },
+              {
+                "id": 162880818836,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162880818979,
+                "name": "后端测试",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162880819008,
+                "name": "前端构建",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162880819099,
+                "name": "四人任务队列与审查规则",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162880819326,
+                "name": "Linux容器部署验收",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52634508350,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52634508350",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162880818345,
+                "name": "isolated-postgres",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52634508366,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52634508366",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162880818268,
+                "name": "snapshot",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              }
+            ]
+          }
+        ],
+        "timestamp": "2026-12-29 23:12:46 UTC"
       }
     ]
   }

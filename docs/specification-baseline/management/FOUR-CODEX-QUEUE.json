@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SOC-D02-199-TRANSFER-STALE",
-    "scope": "房主转让多窗口换号、取消与旧回执回读",
+    "task_id": "GUEST-197-MIXED-CI",
+    "scope": "游客计时旧版与候选跨页接管、升级迁移持续回归",
     "workspace": "/workspace/yanshi-revision",
-    "target_branch": "fix/room-transfer-late-result-199",
+    "target_branch": "fix/guest-timer-upgrade-ci-197",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "a4cdebe8d1dc216528f0191523eea548de8a617d",
-    "current_action": "复现 6 项失败。转让响应到达后回读当前身份、房间与邀请，旧确认和旧回执不能干扰重新打开的房主管理面板、房间码、申请列表及新草稿。覆盖撤回、再发、换号、同账号重登与转出再接任。Vitest 房间 13 文件 100 项、后端转让 12 项、PostgreSQL 17.12 与 Chromium 4 项通过（含双窗口延迟真实响应后撤回、并发撤回和角色回读）。构建、Prettier 与 Ruff 通过。隔离 JUnit SHA-256 e8cb44db1b5b3b9023ce66364653edc560229e7e25b281bcbef4698d0386bd18。仅自测，待同版全量 CI 与独审。",
-    "next_action": "回读 #398 和本候选相对 dev 的同版 CI 与独审，补齐 #197 在默认隔离集成中未运行的 7 项旧版游客计时升级回归。保留真机和正式发布门禁。"
+    "code_base_ref": "263b863391c9dfe0f57a3c956770ac3188bcf710",
+    "current_action": "原报告校验接受缺失旧页的 8 项。CI 改为只读检出 #197 指定旧版 bf11453b745250df9af8fd2da0fd942212fa503d 的 web 目录，按各自锁文件安装，逐项核对 7 组混版与当前版场景及兼容副本中断。旧版树已同 GitHub 核对，本机 Chromium 15 项通过，JUnit SHA-256 20b481c348cd0762de266faa16fb91532186b30e629a4427406ec4a130ed18e3。仅当前版、逐一漏旧版场景、跳过、失败、错误的报告均被拦截。YAML、Shell 和只读配置核对通过。待本候选同版 CI 和独审。",
+    "next_action": "核实 #398、#399 及当前候选整套 CI、独审、实际报告中的混版用例和扩展 PostgreSQL 结果。继续核对 #354、#355 的跨账号与同步异常处理。保留生产和真实设备门禁。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9139,7 +9139,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "in_progress",
       "release_status": "blocked",
       "write_paths": [
         "web/src/views/RoomView.vue",
@@ -9148,7 +9148,35 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "复现 6 项失败。转让响应到达后回读当前身份、房间与邀请，旧确认和旧回执不能干扰重新打开的房主管理面板、房间码、申请列表及新草稿。覆盖撤回、再发、换号、同账号重登与转出再接任。Vitest 房间 13 文件 100 项、后端转让 12 项、PostgreSQL 17.12 与 Chromium 4 项通过（含双窗口延迟真实响应后撤回、并发撤回和角色回读）。构建、Prettier 与 Ruff 通过。隔离 JUnit SHA-256 e8cb44db1b5b3b9023ce66364653edc560229e7e25b281bcbef4698d0386bd18。仅自测，待同版全量 CI 与独审。"
+      "delivery_gate_note": "复现 6 项失败。转让响应到达后回读当前身份、房间与邀请，旧确认和旧回执不能干扰重新打开的房主管理面板、房间码、申请列表及新草稿。覆盖撤回、再发、换号、同账号重登与转出再接任。Vitest 房间 13 文件 100 项、后端转让 12 项、PostgreSQL 17.12 与 Chromium 4 项通过（含双窗口延迟真实响应后撤回、并发撤回和角色回读）。构建、Prettier 与 Ruff 通过。隔离 JUnit SHA-256 e8cb44db1b5b3b9023ce66364653edc560229e7e25b281bcbef4698d0386bd18。仅自测，待同版全量 CI 与独审。",
+      "pr": 399,
+      "code_candidate_sha": "263b863391c9dfe0f57a3c956770ac3188bcf710"
+    },
+    {
+      "scope": "游客计时旧版与候选跨页接管、升级迁移持续回归",
+      "workspace": "/workspace/yanshi-revision",
+      "target_branch": "fix/guest-timer-upgrade-ci-197",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "263b863391c9dfe0f57a3c956770ac3188bcf710",
+      "next_action": "核实 #398、#399 及当前候选整套 CI、独审、实际报告中的混版用例和扩展 PostgreSQL 结果。继续核对 #354、#355 的跨账号与同步异常处理。保留生产和真实设备门禁。",
+      "id": "GUEST-197-MIXED-CI",
+      "issue": 197,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "write_paths": [
+        ".github/workflows/ci.yml",
+        "docs/specification-baseline/evidence/20261230-guest-timer-upgrade/README.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "原报告校验接受缺失旧页的 8 项。CI 改为只读检出 #197 指定旧版 bf11453b745250df9af8fd2da0fd942212fa503d 的 web 目录，按各自锁文件安装，逐项核对 7 组混版与当前版场景及兼容副本中断。旧版树已同 GitHub 核对，本机 Chromium 15 项通过，JUnit SHA-256 20b481c348cd0762de266faa16fb91532186b30e629a4427406ec4a130ed18e3。仅当前版、逐一漏旧版场景、跳过、失败、错误的报告均被拦截。YAML、Shell 和只读配置核对通过。待本候选同版 CI 和独审。"
     }
   ],
   "required_workflows_by_pr": {
