@@ -124,6 +124,24 @@ function matchesLocalCopy(row, type, previous) {
   return recordType === localType && JSON.stringify(record) === JSON.stringify(local)
 }
 
+// A held conflict and an outbox item can be different local versions.
+// Invalid sessions are displayed with zero duration until reviewed.
+function matchesHeldCopy(held, type, previous) {
+  if (held.type !== type) return false
+  if (!held.localRecord) return held.localRecord === null && !previous
+  const change = { type, record: held.localRecord, expectedRevision: held.expectedRevision }
+  if (matchesLocalCopy(change, type, previous)) return true
+  if (!held.invalidSession || type !== 'session' || previous?.validation_issue === undefined)
+    return false
+  change.record = {
+    ...held.localRecord,
+    validation_issue: held.message,
+    conflict_duration_sec: held.localRecord.actualSec,
+    actualSec: 0,
+  }
+  return matchesLocalCopy(change, type, previous)
+}
+
 async function upsertOutbox(recordId, type, expectedRevision, record, previous) {
   const scope = localAccountScope()
   const tx = Dexie.currentTransaction
@@ -131,7 +149,7 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
   const clean = record ? plain(record) : null
   const key = `conflict:${recordId}`
   const held = (await syncMeta.get(key))?.value
-  if (held) {
+  if (held && matchesHeldCopy(held, type, previous)) {
     const updated = { ...held, localRecord: clean }
     await syncMeta.put({ key, value: updated })
     const update = () => {
@@ -142,16 +160,12 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
     return
   }
   const rows = await outbox.where('recordId').equals(recordId).toArray()
-  let existing = rows[0]
-  if (rows.length > 1) {
-    // The visible record is not necessarily the oldest outbox row. Preserve
-    // every other version, including when the visible row has no queued copy.
-    existing = rows.find((row) => matchesLocalCopy(row, type, previous))
-    if (existing && redundantSeeds(rows, [])) {
-      const batch = (await syncMeta.get(pendingKey))?.value
-      const sent = batch?.items.filter((item) => item.recordId === recordId) ?? []
-      if (redundantSeeds(rows, sent)) await outbox.bulkDelete(rows.slice(1).map((row) => row.id))
-    }
+  // Even a single queued change can belong to a different offline copy.
+  const existing = rows.find((row) => matchesLocalCopy(row, type, previous ?? null))
+  if (existing && redundantSeeds(rows, [])) {
+    const batch = (await syncMeta.get(pendingKey))?.value
+    const sent = batch?.items.filter((item) => item.recordId === recordId) ?? []
+    if (redundantSeeds(rows, sent)) await outbox.bulkDelete(rows.slice(1).map((row) => row.id))
   }
   if (existing) {
     await outbox.update(existing.id, { record: clean, expectedRevision, version: uid('change-') })
@@ -175,14 +189,26 @@ export async function enqueueDelete(table, id) {
   await db.transaction('rw', db[table], db.outbox, db.syncMeta, async () => {
     const live = await db[table].get(id)
     const rows = await db.outbox.where('recordId').equals(id).toArray()
-    const recordType = table === 'kv' ? (live?.syncType ?? type) : type
-    const expectedRevision = live?._rev ?? (rows.length === 1 ? rows[0].expectedRevision : 0) ?? 0
+    const recordType =
+      table === 'kv'
+        ? (live?.syncType ?? (SETTING_KEYS.get('profile') === id ? 'profile' : type))
+        : type
+    if (!live && rows.some((row) => row.type === recordType && row.record === null)) return
+    const expectedRevision = live
+      ? (live._rev ?? 0)
+      : rows.length === 1
+        ? (rows[0].expectedRevision ?? 0)
+        : 0
     const batch = await db.syncMeta.get(pendingKey)
     const inFlight = batch?.value?.items.some((item) => item.recordId === id)
     await db[table].delete(id)
     if (expectedRevision === 0 && !inFlight && !(await db.syncMeta.get(`conflict:${id}`))) {
       // Deleting just the first row would let another copy recreate the task.
-      if (rows.length <= 1 || redundantSeeds(rows, [])) {
+      if (!rows.length) return
+      if (
+        (rows.length === 1 || redundantSeeds(rows, [])) &&
+        matchesLocalCopy(rows[0], recordType, live)
+      ) {
         await db.outbox.bulkDelete(rows.map((row) => row.id))
         return
       }
@@ -271,6 +297,8 @@ export async function resolveConflict(id, choice) {
       // A held change lives in syncMeta, never in the outbox. A new queue
       // item is a third version that this dialog did not offer to the user.
       if (await outbox.where('recordId').equals(id).count()) return 'copies'
+      const table = TABLE_BY_TYPE[c.type]
+      if (table && !matchesHeldCopy(c, c.type, await scope.db[table].get(id))) return 'copies'
       await syncMeta.delete(key)
       if (choice === 'local') {
         await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
@@ -375,8 +403,13 @@ async function readyChanges(db, blocked) {
         held.has(`conflict:${item.recordId}`)
       )
         continue
+      const table = TABLE_BY_TYPE[item.type]
+      const row = table && (await db[table].get(item.recordId))
+      if (row && !matchesLocalCopy(item, item.type, row)) {
+        blocked.add(item.recordId)
+        continue
+      }
       if (item.type === 'mistake' && item.record) {
-        const row = await db.mistakes.get(item.recordId)
         if (
           ['images', 'answerImages'].some((field) =>
             row?.[field]?.some((image) => typeof image !== 'string'),
@@ -517,7 +550,8 @@ async function pushOutbox(blocked) {
   let batch
   let replaying = false
   let followUp = false
-  await db.transaction('rw', db.outbox, db.mistakes, db.syncMeta, async () => {
+  const tables = [...SYNCABLE_TABLES.map((name) => db[name]), db.outbox, db.syncMeta]
+  await db.transaction('rw', tables, async () => {
     scope.assertCurrent()
     batch = (await db.syncMeta.get(pendingKey))?.value
     for (const group of await outboxCopies(db, batch)) {
@@ -555,10 +589,13 @@ async function pushOutbox(blocked) {
     const rows = await db.outbox.where('recordId').equals(id).limit(2).toArray()
     const current = rows[0]
     const sent = sentById.get(id)
+    const table = TABLE_BY_TYPE[current?.type]
+    const live = table && (await db[table].get(id))
     // A matching recordId alone cannot identify a queued version. Old rows
     // without version tokens also need their original body and revision.
     if (
       rows.length > 1 ||
+      (live && !matchesLocalCopy(current, current.type, live)) ||
       (await db.syncMeta.get('conflict:' + id)) ||
       (current &&
         (current.id !== sent.id ||

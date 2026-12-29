@@ -11,7 +11,7 @@ import {
   writeRecord,
   resetSyncRuntime,
 } from '../src/sync/engine'
-import { syncApi } from '../src/api'
+import { attachmentApi, syncApi } from '../src/api'
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
   vi.stubGlobal('document', { addEventListener: vi.fn() })
@@ -222,4 +222,171 @@ it('拉取一开始会话被恢复，不能把另一个账号的云端数据写�
   await running
   expect(activeAccountId()).toBe(31)
   expect(await db.tasks.get('b-confidential')).toBeUndefined()
+})
+
+function copyFixture(type, table, id, field) {
+  const row = (v) => ({ id, ...(table === 'kv' ? { key: id, syncType: type } : {}), [field]: v })
+  const record = (v) => ({ ...row(v), type })
+  const queue = (v) => ({
+    recordId: id,
+    type,
+    record: record(v),
+    expectedRevision: 0,
+    opId: '',
+    createdAt: 1,
+  })
+  const held = {
+    id,
+    type,
+    expectedRevision: 0,
+    localRecord: record('held'),
+    serverRevision: 2,
+    serverRecord: record('cloud'),
+  }
+  return { row, queue, held }
+}
+
+it.each(cases)(
+  '%s 挂起冲突之外另有正在编辑的版本，离线改删不得替换挂起副本',
+  async (type, table, id, field) => {
+    const { row, queue, held } = copyFixture(type, table, id, field)
+    await db.syncMeta.put({ key: 'conflict:' + id, value: held })
+    syncState.pendingConflicts.push(held)
+    await db[table].put(row('visible'))
+    await db.outbox.add(queue('visible'))
+    await writeRecord(table, row('edited'))
+    db.close()
+    await db.open()
+    expect((await db.syncMeta.get('conflict:' + id)).value).toEqual(held)
+    expect((await db.outbox.toArray()).map((r) => r.record[field])).toEqual(['edited'])
+    expect(await resolveConflict(id, 'local')).toBe('copies')
+    await enqueueDelete(table, id)
+    db.close()
+    await db.open()
+    expect((await db.syncMeta.get('conflict:' + id)).value).toEqual(held)
+    expect((await db.outbox.toArray()).map((r) => r.record)).toEqual([null])
+    expect(await resolveConflict(id, 'cloud')).toBe('copies')
+  },
+)
+
+it.each(cases)('%s 唯一待发记录也可能不是正在修改的版本', async (type, table, id, field) => {
+  const { row, queue } = copyFixture(type, table, id, field)
+  await db[table].put(row('visible'))
+  await db.outbox.add(queue('other'))
+  await writeRecord(table, row('edited'))
+  db.close()
+  await db.open()
+  expect((await db.outbox.toArray()).map((r) => r.record[field])).toEqual(['other', 'edited'])
+})
+
+it.each(cases)(
+  '%s 直接删除不匹配唯一待发副本的本地版本，保留另一份和删除操作',
+  async (type, table, id, field) => {
+    const { row, queue } = copyFixture(type, table, id, field)
+    await db[table].put(row('visible'))
+    await db.outbox.add(queue('other'))
+    await enqueueDelete(table, id)
+    db.close()
+    await db.open()
+    expect((await db.outbox.toArray()).map((r) => r.record?.[field] ?? null)).toEqual([
+      'other',
+      null,
+    ])
+  },
+)
+
+it.each(['local', 'cloud'])('挂起冲突未展示本机现有版本，不得直接选择 %s', async (choice) => {
+  const id = 't-held'
+  const { row, held } = copyFixture('task', 'tasks', id, 'title')
+  await db.syncMeta.put({ key: 'conflict:' + id, value: held })
+  syncState.pendingConflicts.push(held)
+  await db.tasks.put(row('visible'))
+  expect(await resolveConflict(id, choice)).toBe('copies')
+  expect((await db.syncMeta.get('conflict:' + id)).value).toEqual(held)
+  expect(await db.tasks.get(id)).toEqual(row('visible'))
+})
+
+it('同内容但唯一待发版本号不同，删除不改写旧的修改', async () => {
+  const id = 'same-content'
+  await writeRecord('mistakes', { id, content: 'same' })
+  const [pending] = await db.outbox.toArray()
+  await db.mistakes.update(id, { _rev: 3 })
+  await enqueueDelete('mistakes', id)
+  expect(await db.outbox.toArray()).toMatchObject([pending, { expectedRevision: 3, record: null }])
+})
+
+it('部分图片成功后断网重开，可以续传，且不会制造分歧副本', async () => {
+  const id = 'partial'
+  const upload = vi
+    .spyOn(attachmentApi, 'uploadImage')
+    .mockResolvedValueOnce({ key: 'one' })
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ key: 'two' })
+  vi.spyOn(syncApi, 'records').mockResolvedValue({ records: [], cursor: 0 })
+  const commands = vi
+    .spyOn(syncApi, 'commands')
+    .mockImplementation(async (operationId, changes) => ({
+      operationId,
+      changed: changes.map((c) => ({ ...c, revision: 1 })),
+    }))
+  await writeRecord('mistakes', {
+    id,
+    content: 'before',
+    images: [new Blob(['1']), new Blob(['2'])],
+  })
+  await syncNow()
+  expect(commands).not.toHaveBeenCalled()
+  db.close()
+  await db.open()
+  await patchRecord('mistakes', id, { content: 'after' })
+  expect(await db.outbox.count()).toBe(1)
+  await syncNow()
+  expect(upload).toHaveBeenCalledTimes(3)
+  expect(commands).toHaveBeenCalledTimes(1)
+  expect(commands.mock.calls[0][1]).toMatchObject([
+    { id, record: { content: 'after', images: ['one', 'two'] } },
+  ])
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it.each(['before', 'receipt', 'conflict'])(
+  '待发与显示版本分歧（%s）时，保留两份且其他记录仍可推送',
+  async (when) => {
+    const id = 't-delayed'
+    await writeRecord('tasks', { id, title: 'queued' })
+    const local = { id, title: 'visible' }
+    if (when === 'before') await db.tasks.put(local)
+    vi.spyOn(syncApi, 'records').mockResolvedValue({ records: [], cursor: 0 })
+    const commands = vi
+      .spyOn(syncApi, 'commands')
+      .mockImplementation(async (operationId, changes) => {
+        if (changes.some((c) => c.id === id)) {
+          await db.tasks.put(local)
+          if (when === 'conflict')
+            throw { code: 40902, data: { conflicts: [{ id, record: null, revision: 3 }] } }
+        }
+        return { operationId, changed: changes.map((c) => ({ ...c, revision: 2 })) }
+      })
+    expect(await syncNow()).toBe(false)
+    expect(commands).toHaveBeenCalledTimes(when === 'before' ? 0 : 1)
+    db.close()
+    await db.open()
+    await writeRecord('tasks', { id: 'next', title: 'ready' })
+    expect(await syncNow()).toBe(false)
+    expect(commands.mock.calls.at(-1)[1].map((c) => c.id)).toEqual(['next'])
+    expect(await db.tasks.get('next')).toMatchObject({ _rev: 2 })
+    expect(await db.tasks.get(id)).toEqual(local)
+    expect(await db.outbox.toArray()).toMatchObject([{ record: { title: 'queued' } }])
+    expect(await db.syncMeta.get('conflict:' + id)).toBeUndefined()
+  },
+)
+
+it('重复删除已排队的已同步记录，沿用原删除版本', async () => {
+  const id = 'repeat'
+  await db.tasks.put({ id, title: 'current', _rev: 4 })
+  await enqueueDelete('tasks', id)
+  const pending = await db.outbox.toArray()
+  expect(pending).toMatchObject([{ record: null, expectedRevision: 4 }])
+  await enqueueDelete('tasks', id)
+  expect(await db.outbox.toArray()).toEqual(pending)
 })

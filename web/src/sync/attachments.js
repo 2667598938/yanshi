@@ -97,7 +97,14 @@ export async function flushMistakeImages(enqueue) {
       }
       const failed = fields.some((field) => pending(row[field]))
       await db.mistakes.put(row)
-      if (!failed && enqueue) await enqueue('mistakes', row, now.row)
+      // Keep queued keys aligned with partial progress. readyChanges still
+      // waits for every Blob, and a failed retry alone creates no new version.
+      const advanced = Object.keys(patch).some((field) =>
+        row[field].some(
+          (item, i) => typeof item === 'string' && typeof now.row[field][i] !== 'string',
+        ),
+      )
+      if (enqueue && (!failed || advanced)) await enqueue('mistakes', row, now.row)
       scope.assertCurrent()
       return failed ? null : row
     })

@@ -29,6 +29,7 @@ it('错题删除失败时保留详情与解析，原按钮重试后只更新一�
   const store = useMistakesStore(pinia)
   const item = await store.add({ content: '分部积分例题', analysis: '先确定被积函数。' })
   await db.mistakes.update(item.id, { _rev: 3 })
+  await db.outbox.where('recordId').equals(item.id).modify({ expectedRevision: 3 })
   const before = await db.mistakes.get(item.id)
   const pendingBefore = await db.outbox.toArray()
   const router = createRouter({
@@ -148,6 +149,7 @@ it('存在待裁决冲突时，删除不能把本地候选改成空记录', asyn
 it('另一窗已删除时不再次改写待发删除的版本', async () => {
   const { row, other } = await sharedDetail()
   await db.mistakes.update(row.id, { _rev: 8 })
+  await db.outbox.where('recordId').equals(row.id).modify({ expectedRevision: 8 })
   await other.remove(row.id)
   const queued = await db.outbox.toArray()
   expect(queued[0]).toMatchObject({ record: null, expectedRevision: 8 })

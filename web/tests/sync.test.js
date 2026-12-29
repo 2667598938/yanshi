@@ -463,7 +463,16 @@ it('旧窗口复习时保留其他窗口写入的题文、附件和历史，视�
     _rev: 8,
   })
   expect(await store.review(item.id, true)).toEqual({ advanced: true })
-  const queued = await db.outbox.where('recordId').equals(item.id).first()
+  // Only the live record was changed by this fixture. The original queued
+  // version has not been acknowledged, so it must survive the review too.
+  const changes = await db.outbox.where('recordId').equals(item.id).toArray()
+  expect(changes).toHaveLength(2)
+  expect(changes[0]).toMatchObject({
+    expectedRevision: 0,
+    record: { content: '原题', history: [] },
+  })
+  const queued = changes[1]
+  expect(queued.expectedRevision).toBe(8)
   for (const row of [
     await db.mistakes.get(item.id),
     store.list.find((m) => m.id === item.id),

@@ -19,11 +19,12 @@ let wrapper
 async function openTaskPage(task) {
   await activateAccount(745)
   await db.tasks.add(task)
+  const { _rev, ...record } = task
   const pendingId = await db.outbox.add({
     recordId: task.id,
     type: 'task',
-    expectedRevision: revision,
-    record: { type: 'task', id: task.id, done: task.done },
+    expectedRevision: _rev,
+    record: { ...record, type: 'task' },
     version: 'queued-before-edit',
     createdAt: 1,
   })
