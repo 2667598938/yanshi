@@ -20,7 +20,7 @@ import {
   ArrowDown,
 } from 'lucide-vue-next'
 import { useTimerStore } from '../stores/timer'
-import { useAuthStore } from '../stores/auth'
+import { useRoomSession } from '../composables/useRoomSession'
 import { useSchoolsStore } from '../stores/schools'
 import { roomApi } from '../api'
 import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
@@ -28,8 +28,6 @@ import BlobImage from '../components/BlobImage.vue'
 import RoomSharing from '../components/RoomSharing.vue'
 import RoomMedia from '../components/RoomMedia.vue'
 const RoomSfuMedia = defineAsyncComponent(() => import('../components/RoomSfuMedia.vue'))
-import { useToast } from '../composables/useToast'
-import { askConfirm } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 import { useSubjectsStore } from '../stores/subjects'
@@ -39,7 +37,7 @@ import { useStudyRoomStore } from '../stores/studyRoom'
 import { FIGURES, FIGURE_MAP } from '../data/figures'
 
 const timer = useTimerStore()
-const auth = useAuthStore()
+const { auth, isCurrent, sameSession, askConfirm, toast } = useRoomSession()
 const studyRoom = useStudyRoomStore()
 const visiting = computed(() => !!room.value && studyRoom.room?.id === room.value.id)
 const visitLabel = computed(() => {
@@ -50,7 +48,7 @@ const visitLabel = computed(() => {
   return studyRoom.room ? '切换到本房间共学' : '进入共学'
 })
 function toggleVisit() {
-  if (!joined.value || !room.value) return
+  if (!isCurrent() || !joined.value || !room.value) return
   if (visiting.value) studyRoom.leave()
   else studyRoom.enter(room.value, auth.user?.id)
 }
@@ -77,7 +75,7 @@ async function startRoomFocus() {
     })
     if (!started) return toast(timer.startError || '暂时无法开始，请稍后重试')
     if (
-      alive &&
+      isCurrent() &&
       version === membershipVersion &&
       visitRevision === studyRoom.revision &&
       !visiting.value
@@ -100,9 +98,10 @@ function pauseRoomFocus() {
 async function finishRoomFocus() {
   try {
     const saved = await timer.finish(false)
-    if (!saved) return
+    if (!saved || !isCurrent()) return
     activePanel.value = 'ranking'
     const { syncNow } = await import('../sync/engine')
+    if (!isCurrent()) return
     await syncNow().catch(() => {})
     await fetchRoom()
     toast('本次专注已保存')
@@ -112,13 +111,11 @@ async function finishRoomFocus() {
 }
 let membershipVersion = 0
 const schools = useSchoolsStore()
-const { toast } = useToast()
 const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
 const route = useRoute()
 const router = useRouter()
 const roomId = computed(() => (route.params.id ? Number(route.params.id) : null))
 
-let alive = true
 const room = ref(null)
 const joined = ref(false)
 const joining = ref(false)
@@ -305,7 +302,7 @@ async function pullRoom() {
   const visibility = visibilityVersion
   const requestedAt = Date.now()
   const data = await roomApi.get(destination)
-  if (!alive || roomId.value !== destination || membershipVersion !== version) return
+  if (!isCurrent() || roomId.value !== destination || membershipVersion !== version) return
   // Returning to the foreground queues a fresh read. Ignore pre-hide responses.
   if (visibility !== visibilityVersion) return
   if (data.joined === false) {
@@ -338,7 +335,7 @@ async function pullRoom() {
 let fetching = null
 let again = false
 function fetchRoom() {
-  if (!alive) return Promise.resolve()
+  if (!isCurrent()) return Promise.resolve()
   if (fetching) {
     again = true
     return fetching
@@ -351,7 +348,7 @@ function fetchRoom() {
           if (!joined.value && preview.value) await loadPreview()
           else await pullRoom()
         } catch (e) {
-          if (!alive) return
+          if (!isCurrent()) return
           if (e.status === 403 || e.status === 404) {
             // 权限已失效。预览可能很慢或失败，不能等它返回后才清除成员数据。
             clearMembership(roomId.value ?? room.value?.id)
@@ -369,7 +366,7 @@ function fetchRoom() {
           loadError.value = e.message || '加载失败，请检查网络后重试'
           break
         }
-      } while (again && alive)
+      } while (again && isCurrent())
     } finally {
       fetching = null
     }
@@ -381,7 +378,7 @@ async function loadPreview() {
   const version = membershipVersion
   try {
     const data = await roomApi.preview(roomId.value)
-    if (!alive || version !== membershipVersion) return
+    if (!isCurrent() || version !== membershipVersion) return
     if (data.joined) {
       preview.value = null
       return await pullRoom()
@@ -392,18 +389,18 @@ async function loadPreview() {
     preview.value = data
     loadError.value = ''
   } catch (e) {
-    if (!alive || version !== membershipVersion) return
+    if (!isCurrent() || version !== membershipVersion) return
     toast(e.message)
     router.replace('/rooms')
   }
 }
 
 async function join() {
-  if (joining.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
+  if (joining.value || !(await askConfirm(ROOM_SHARING_NOTICE)) || !isCurrent()) return
   joining.value = true
   try {
     await roomApi.join(roomId.value, joinCode.value.trim(), true)
-    if (!alive) return
+    if (!isCurrent()) return
     membershipVersion++
     toast('已加入自习室')
     applyDraft.value = ''
@@ -419,7 +416,7 @@ async function join() {
 async function applyJoin() {
   if (applying.value || (myApply.value?.status === 'pending' && myApply.value?.accept_sharing))
     return
-  if (!(await askConfirm(ROOM_SHARING_NOTICE))) return
+  if (!(await askConfirm(ROOM_SHARING_NOTICE)) || !isCurrent()) return
   applying.value = true
   try {
     await roomApi.apply(roomId.value, applyDraft.value.trim(), true)
@@ -433,7 +430,7 @@ async function applyJoin() {
 }
 
 async function confirmRoomSharing() {
-  if (joining.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
+  if (joining.value || !(await askConfirm(ROOM_SHARING_NOTICE)) || !isCurrent()) return
   joining.value = true
   try {
     await roomApi.confirmSharing(roomId.value)
@@ -452,7 +449,7 @@ async function loadApplies() {
   const version = membershipVersion
   try {
     const data = await roomApi.applies(roomId.value)
-    if (!alive || version !== membershipVersion) return
+    if (!isCurrent() || version !== membershipVersion) return
     applies.value = data.items || []
   } catch {
     applies.value = []
@@ -486,15 +483,17 @@ async function leaveRoom() {
   const destination = roomId.value
   leaving.value = true
   try {
-    if (!(await askConfirm('退出这个自习室？')) || !alive || roomId.value !== destination) return
+    if (!(await askConfirm('退出这个自习室？')) || !isCurrent() || roomId.value !== destination)
+      return
     await roomApi.leave(destination)
+    if (!sameSession()) return
     if (studyRoom.room?.id === destination) studyRoom.leave()
-    if (!alive || roomId.value !== destination) return
+    if (!isCurrent() || roomId.value !== destination) return
     clearMembership(destination)
     toast('已退出自习室')
     router.replace('/rooms')
   } catch (error) {
-    if (alive && roomId.value === destination) toast(error.message)
+    if (isCurrent() && roomId.value === destination) toast(error.message)
   } finally {
     leaving.value = false
   }
@@ -538,10 +537,10 @@ async function sendMessage() {
   await scrollMsgsBottom()
   let saved
   try {
-    if (!alive || version !== membershipVersion) return
+    if (!isCurrent() || version !== membershipVersion) return
     saved = await roomApi.postMessage(content, destination)
   } catch (e) {
-    if (!alive || version !== membershipVersion) return
+    if (!isCurrent() || version !== membershipVersion) return
     pendingMsgs.value = pendingMsgs.value.filter((x) => x.tmpId !== tmp.tmpId)
     if (!msgInput.value) msgInput.value = content
     toast(e.message)
@@ -550,7 +549,7 @@ async function sendMessage() {
     msgSending.value = false
   }
   pendingMsgs.value = pendingMsgs.value.filter((x) => x.tmpId !== tmp.tmpId)
-  if (!alive || roomId.value !== destination || version !== membershipVersion) return
+  if (!isCurrent() || roomId.value !== destination || version !== membershipVersion) return
   if (saved?.id && !messages.value.some((message) => message.id === saved.id)) {
     messageReceipts.set(saved.id, { roomId: room.value?.id ?? destination, message: saved })
     messages.value.push(saved)
@@ -663,7 +662,7 @@ async function saveManage() {
       body.capacity = manageForm.value.capacity
     }
     const updated = await roomApi.update(roomId.value, body)
-    if (!alive || version !== membershipVersion) return
+    if (!isCurrent() || version !== membershipVersion) return
     room.value = { ...room.value, ...updated }
     showManage.value = false
     toast('房间信息已更新')
@@ -678,10 +677,10 @@ async function saveManage() {
 async function changeCode() {
   const version = membershipVersion
   if (!(await askConfirm('更换房间码？旧码会立即失效。'))) return
-  if (!alive || version !== membershipVersion) return
+  if (!isCurrent() || version !== membershipVersion) return
   try {
     const next = await roomApi.newCode(roomId.value)
-    if (!alive || version !== membershipVersion) return
+    if (!isCurrent() || version !== membershipVersion) return
     room.value = { ...room.value, ...next }
     toast(`新房间码：${next.code}`)
   } catch (e) {
@@ -693,7 +692,8 @@ async function dissolve() {
   if (dissolving.value || !isOwner.value) return
   const target = room.value
   const routeRoomId = roomId.value
-  const isCurrentRoom = () => alive && roomId.value === routeRoomId && room.value?.id === target.id
+  const isCurrentRoom = () =>
+    isCurrent() && roomId.value === routeRoomId && room.value?.id === target.id
   dissolving.value = true
   try {
     const confirmed = await askConfirm(
@@ -701,6 +701,7 @@ async function dissolve() {
     )
     if (!confirmed || !isCurrentRoom() || !isOwner.value) return
     await roomApi.dissolve(target.id)
+    if (!sameSession()) return
     if (studyRoom.room?.id === target.id) studyRoom.leave()
     if (!isCurrentRoom()) return
     toast('自习室已解散')
@@ -713,7 +714,7 @@ async function dissolve() {
 }
 
 async function kick(member) {
-  if (!(await askConfirm(`将「${member.nickname}」移出自习室？`))) return
+  if (!(await askConfirm(`将「${member.nickname}」移出自习室？`)) || !isCurrent()) return
   try {
     await roomApi.kick(roomId.value, member.user_id)
     toast('已移出')
@@ -731,7 +732,7 @@ async function retryLoad() {
   try {
     await fetchRoom()
   } finally {
-    if (alive) loading.value = false
+    if (isCurrent()) loading.value = false
   }
 }
 
@@ -739,7 +740,7 @@ onMounted(async () => {
   loading.value = true
   document.addEventListener('visibilitychange', onVisibility)
   await fetchRoom()
-  if (!alive) return
+  if (!isCurrent()) return
   loading.value = false
   pollTimer = setInterval(fetchRoom, 5000)
   window.addEventListener('beforeunload', onLeave)
@@ -749,13 +750,12 @@ function onVisibility() {
   visibilityVersion++
   if (joined.value) beat()
   if (document.visibilityState === 'hidden') discardSharedDetails()
-  else if (alive) fetchRoom()
+  else if (isCurrent()) fetchRoom()
 }
 function onLeave() {
   /* App级pagehide按设备上报 */
 }
 onBeforeUnmount(() => {
-  alive = false
   clearTimeout(sharingTimer)
   clearInterval(pollTimer)
   document.removeEventListener('visibilitychange', onVisibility)

@@ -14,14 +14,13 @@ import {
   RefreshCw,
 } from 'lucide-vue-next'
 import { roomApi, publicApi } from '../api'
-import { useToast } from '../composables/useToast'
+import { useRoomSession } from '../composables/useRoomSession'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
-import { askConfirm } from '../composables/useConfirm'
 
 const router = useRouter()
-const { toast } = useToast()
+const { toast, isCurrent, askConfirm } = useRoomSession()
 const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
 
 const rows = ref([])
@@ -60,6 +59,7 @@ async function load() {
   loadError.value = ''
   try {
     const config = await publicApi.config().catch(() => ({ features: [] }))
+    if (!isCurrent()) return
     features.value = config.features || []
     rows.value = await roomApi.list()
   } catch (e) {
@@ -87,7 +87,7 @@ function openCreate(type = 'text_room') {
 
 async function create() {
   if (form.value.name.trim().length < 2) return toast('房间名至少 2 个字')
-  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
+  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE)) || !isCurrent()) return
   saving.value = true
   try {
     const row = await roomApi.create({
@@ -98,6 +98,7 @@ async function create() {
       capacity: form.value.capacity,
       accept_sharing: true,
     })
+    if (!isCurrent()) return
     toast('自习室已创建')
     sheet.value = null
     router.push(`/rooms/${row.id}`)
@@ -110,10 +111,11 @@ async function create() {
 
 async function joinByCode() {
   if (!codeInput.value.trim()) return toast('请输入房间码')
-  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
+  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE)) || !isCurrent()) return
   saving.value = true
   try {
     const data = await roomApi.joinByCode(codeInput.value.trim(), true)
+    if (!isCurrent()) return
     toast('已加入')
     sheet.value = null
     codeInput.value = ''

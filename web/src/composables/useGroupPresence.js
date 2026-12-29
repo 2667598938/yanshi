@@ -17,19 +17,25 @@ export function useGroupPresence() {
   const subjects = useSubjectsStore()
   const studyRoom = useStudyRoomStore()
 
-  watch(
-    () => auth.user?.id,
-    // Only restore this tab's explicit visit. Membership alone is not a visit.
-    (id) => studyRoom.load(id),
-    { immediate: true },
-  )
-
   let inFlight = false
   let pending = false
   let heartbeatTimer = null
   let delay = BASE_DELAY
   let stopped = false
   let pageHidden = false
+
+  // Invalidate even when logging in again as the same user. A late request
+  // must not release a newer beat, advance its epoch or change its backoff.
+  watch(
+    [() => auth.user?.id, () => auth.sessionGeneration],
+    ([id], previous) => {
+      clearHeartbeat()
+      inFlight = pending = false
+      delay = BASE_DELAY
+      studyRoom.load(id, { newSession: previous.length > 0 })
+    },
+    { immediate: true, flush: 'sync' },
+  )
 
   function payload() {
     const hidden = document.visibilityState !== 'visible'
@@ -79,7 +85,8 @@ export function useGroupPresence() {
   }
 
   async function beat() {
-    if (stopped || pageHidden || !auth.isLoggedIn || auth.isSuperAdmin) return
+    if (stopped || pageHidden || auth.activatingAccount || !auth.isLoggedIn || auth.isSuperAdmin)
+      return
     if (inFlight) {
       pending = true
       return
@@ -88,12 +95,15 @@ export function useGroupPresence() {
     pending = false
     const body = payload()
     const owner = auth.user?.id
+    const generation = auth.sessionGeneration
+    const current = () =>
+      !stopped && owner === auth.user?.id && generation === auth.sessionGeneration
     const revision = studyRoom.revision
     inFlight = true
     try {
       const result = await groupApi.presence(body)
+      if (!current() || pageHidden) return
       delay = BASE_DELAY
-      if (stopped || pageHidden || owner !== auth.user?.id) return
       if (Number.isSafeInteger(result?.positionEpoch)) {
         studyRoom.reconcile(result, revision)
       } else if (
@@ -106,14 +116,17 @@ export function useGroupPresence() {
         studyRoom.leave()
       }
     } catch (error) {
+      if (!current()) return
       delay =
         error?.status === 429
           ? Math.min(MAX_DELAY, delay * 2)
           : Math.min(30000, Math.max(15000, delay))
     } finally {
-      inFlight = false
-      if (pending && delay === BASE_DELAY) void beat()
-      else scheduleHeartbeat()
+      if (current()) {
+        inFlight = false
+        if (pending && delay === BASE_DELAY) void beat()
+        else scheduleHeartbeat()
+      }
     }
   }
 
@@ -148,6 +161,7 @@ export function useGroupPresence() {
   watch(
     () => [
       auth.user?.id,
+      auth.activatingAccount,
       timer.current?.startedAt,
       timer.isPaused,
       timer.isResting,

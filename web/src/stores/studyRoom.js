@@ -21,8 +21,8 @@ export const useStudyRoomStore = defineStore('studyRoom', {
     notice: '',
   }),
   actions: {
-    load(owner) {
-      if (owner === this.owner) return
+    load(owner, { newSession = false } = {}) {
+      if (!newSession && owner === this.owner) return
       forget(this.owner)
       this.owner = owner || null
       this.revision += 1
@@ -30,6 +30,8 @@ export const useStudyRoomStore = defineStore('studyRoom', {
       this.room = this.mirror = this.intent = null
       this.notice = ''
       if (!owner) return
+      // A login inside an already reloaded document is not another reload.
+      if (newSession) return forget(owner)
       try {
         const saved = JSON.parse(sessionStorage.getItem(key(owner)) || 'null')
         // A duplicated tab can inherit storage. Only a reload may restore the

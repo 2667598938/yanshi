@@ -1,11 +1,11 @@
 <script setup>
 import { ref } from 'vue'
 import { roomApi } from '../api'
-import { useToast } from '../composables/useToast'
+import { useRoomSession } from '../composables/useRoomSession'
 
 const props = defineProps({ room: { type: Object, required: true } })
 const emit = defineEmits(['refresh'])
-const { toast } = useToast()
+const { toast, isCurrent } = useRoomSession()
 const original = props.room.sharing
 const fields = ref([...original.fields])
 const first = ref(original.history_from || '')
@@ -35,9 +35,11 @@ async function save(revoke) {
         ? { history_from: first.value, history_to: last.value }
         : {}),
     })
+    if (!isCurrent()) return
     toast(selected.length ? '已更新本房共享' : '已撤销全部额外共享')
     emit('refresh')
   } catch (error) {
+    if (!isCurrent()) return
     toast(error.message || '未能保存，请刷新后重试')
     if (error.status === 409) emit('refresh')
   } finally {

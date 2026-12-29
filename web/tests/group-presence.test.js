@@ -278,3 +278,60 @@ it('进入仍在途中就点击离开，携带刚确认的位置版本补报', a
   expect(study.room).toBeNull()
   expect(study.epoch).toBe(2)
 })
+
+it.each([2, 3])('旧登录的心跳不阻塞或覆盖用户 %i 的新登录', async (id) => {
+  const study = useStudyRoomStore()
+  const target = { id: 7, name: '原房间' }
+  study.enter(target, 2)
+  const old = Promise.withResolvers()
+  const fresh = Promise.withResolvers()
+  mocks.presence.mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise)
+  mountPresence()
+  await flushPromises()
+  mocks.auth.sessionGeneration = 1
+  mocks.auth.user = { id }
+  await flushPromises()
+  expect(study.room).toBeNull()
+  expect(mocks.presence).toHaveBeenCalledTimes(2)
+  expect(mocks.presence.mock.calls[1][0]).toMatchObject({
+    position_action: 'heartbeat',
+    room_id: null,
+    position_epoch: 0,
+  })
+
+  old.resolve({ positionEpoch: 91, positionAccepted: true, roomId: 7, currentRoom: target })
+  await flushPromises()
+  expect(study.epoch).toBe(0)
+  study.enter({ id: 8, name: '新房间' }, id)
+  await flushPromises()
+  expect(mocks.presence).toHaveBeenCalledTimes(2)
+  fresh.resolve({ positionEpoch: 3, roomId: null })
+  await flushPromises()
+  expect(mocks.presence.mock.calls[2][0]).toMatchObject({
+    position_action: 'enter',
+    room_id: 8,
+  })
+  expect(study.room?.id).toBe(8)
+})
+
+it('换号等待本地计时和科目就绪，旧请求限流不能推迟新登录的心跳', async () => {
+  vi.useFakeTimers()
+  const old = Promise.withResolvers()
+  mocks.presence.mockReturnValueOnce(old.promise)
+  mountPresence()
+  mocks.auth.activatingAccount = true
+  mocks.auth.user = { id: 3 }
+  mocks.auth.sessionGeneration = 1
+  await nextTick()
+  window.dispatchEvent(new Event('yanshi:presence'))
+  expect(mocks.presence).toHaveBeenCalledTimes(1)
+  mocks.timer.current = null
+  mocks.auth.activatingAccount = false
+  await flushPromises()
+  expect(mocks.presence).toHaveBeenCalledTimes(2)
+  expect(mocks.presence.mock.calls[1][0]).toMatchObject({ status: 'idle', subject_name: '' })
+  old.reject({ status: 429 })
+  await flushPromises()
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(mocks.presence).toHaveBeenCalledTimes(3)
+})

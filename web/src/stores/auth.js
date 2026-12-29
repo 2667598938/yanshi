@@ -47,6 +47,7 @@ export const useAuthStore = defineStore('auth', {
     vipNow: Date.now(),
     avatarRevision: 0,
     sessionGeneration: 0,
+    activatingAccount: false,
   }),
   getters: {
     isLoggedIn: (s) => !!s.user,
@@ -67,11 +68,15 @@ export const useAuthStore = defineStore('auth', {
       await sync.pauseSyncForAccountSwitch()
       try {
         await waitForGuestActivation()
-        this.sessionGeneration += 1
+        // Do not expose the previous local timer or subjects to the next
+        // login. If activation fails, keep rooms paused until retry or logout.
+        this.activatingAccount = true
+        const generation = ++this.sessionGeneration
         this.accessToken = access_token
         this.user = user
         this.persist()
         await afterLogin(user.id)
+        if (this.sessionGeneration === generation) this.activatingAccount = false
       } finally {
         sync.resumeSyncAfterAccountSwitch()
       }
@@ -201,6 +206,7 @@ export const useAuthStore = defineStore('auth', {
     clear() {
       this.sessionGeneration += 1
       this.accessToken = ''
+      this.activatingAccount = false
       this.user = null
       localStorage.removeItem(SESSION_KEY)
       localStorage.removeItem(LEGACY_KEY)

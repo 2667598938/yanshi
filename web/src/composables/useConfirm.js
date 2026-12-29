@@ -56,7 +56,27 @@ function finish(value) {
 /** 替代 window.confirm(msg)：返回 Promise<boolean> */
 export function askConfirm(message, opts = {}) {
   return new Promise((resolve) => {
-    queue.push({ kind: 'confirm', message, resolve, ...opts })
+    const { signal } = opts
+    if (signal?.aborted) return resolve(false)
+    const item = { kind: 'confirm', message, ...opts, resolve }
+    if (signal) {
+      const cancel = () => {
+        if (current === item) {
+          confirmState.message = ''
+          finish(false)
+        } else {
+          const index = queue.indexOf(item)
+          if (index >= 0) queue.splice(index, 1)
+          resolve(false)
+        }
+      }
+      signal.addEventListener('abort', cancel, { once: true })
+      item.resolve = (value) => {
+        signal.removeEventListener('abort', cancel)
+        resolve(value)
+      }
+    }
+    queue.push(item)
     pump()
   })
 }

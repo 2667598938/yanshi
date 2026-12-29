@@ -188,7 +188,7 @@ watch(
         </button>
       </div>
       <OfflineBanner v-if="route.path !== GUEST_TASK_PATH" />
-      <StudyStatusBar v-if="isLearner" />
+      <StudyStatusBar v-if="isLearner && !auth.activatingAccount" />
     </div>
     <SessionIssues v-if="isLearner" />
     <CommunityIssues v-if="isLearner" />

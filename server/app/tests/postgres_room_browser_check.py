@@ -1,4 +1,4 @@
-"""Opt-in browser test for real heartbeat expiry, recovery and takeover on a migrated DB."""
+"""Opt-in browser tests for room presence and session changes on a migrated DB."""
 
 import os
 import socket
@@ -42,8 +42,9 @@ def local_site(app):
             assert not worker.is_alive()
 
 
-def test_room_disconnect_recovery_and_takeover(client):
-    from playwright.sync_api import expect, sync_playwright
+@contextmanager
+def room_browser(client):
+    from playwright.sync_api import sync_playwright
 
     assert client.app.state.engine.dialect.name == "postgresql"
     owner = admin(client)
@@ -82,6 +83,18 @@ def test_room_disconnect_recovery_and_takeover(client):
             page.locator(".visit-toggle").wait_for()
             return page
 
+        try:
+            yield open_room
+            assert not errors, errors
+        finally:
+            browser.close()
+
+
+def test_room_disconnect_recovery_and_takeover(client):
+    from playwright.sync_api import expect
+
+    with room_browser(client) as open_room:
+
         def change(page, action):
             with page.expect_response(
                 lambda res: (
@@ -99,55 +112,110 @@ def test_room_disconnect_recovery_and_takeover(client):
             assert result["positionAccepted"]
             return result["positionEpoch"]
 
-        try:
-            phone = open_room(1, 390)
-            peer = open_room(2, 1280)
-            seat = peer.locator(".seat-card.filled").filter(has_text="好友1").locator(".seat-state")
-            count = peer.locator(".room-stat .rs-num").first
-            first = change(phone, "enter")
-            started = time.monotonic()
-            phone.context.set_offline(True)
-            expect(seat).to_contain_text("空闲", timeout=15000)
-            expect(count).to_have_text("1")
-            # Real elapsed time, with enough margin for the viewer's 5 s poll.
-            phone.wait_for_timeout(max(0, (WINDOW - 12 - (time.monotonic() - started)) * 1000))
-            expect(seat).to_contain_text("空闲")
-            expect(seat).to_contain_text("待确认", timeout=30000)
-            elapsed = time.monotonic() - started
-            print(f"Peer observed pending after {elapsed:.2f} s")
-            assert WINDOW - 2 <= elapsed <= WINDOW + 18
-            expect(count).to_have_text("0")
-            phone.context.set_offline(False)
-            phone.evaluate("window.dispatchEvent(new Event('yanshi:presence'))")
-            expect(seat).to_contain_text("空闲", timeout=18000)
-            expect(count).to_have_text("1")
-            desktop = open_room(1, 1024)
-            expect(desktop.locator(".visit-toggle")).to_have_text("在此设备接管共学", timeout=15000)
-            assert change(desktop, "enter") == first + 1
-            phone.evaluate("window.dispatchEvent(new Event('yanshi:presence'))")
-            expect(phone.locator(".visit-toggle")).to_have_text("在此设备接管共学", timeout=15000)
-            assert change(desktop, "resume") == first + 2
-            expect(count).to_have_text("1", timeout=15000)
-            assert change(desktop, "leave") == first + 3
-            expect(seat).to_contain_text("离线", timeout=15000)
-            expect(count).to_have_text("0")
-            assert change(desktop, "enter") == first + 4
-            expect(seat).to_contain_text("空闲", timeout=15000)
-            expect(count).to_have_text("1")
-            desktop.evaluate(
-                """() => {
-                    history.pushState({}, '', '/me/data')
-                    window.dispatchEvent(new PopStateEvent('popstate'))
-                }"""
+        phone = open_room(1, 390)
+        peer = open_room(2, 1280)
+        seat = peer.locator(".seat-card.filled").filter(has_text="好友1").locator(".seat-state")
+        count = peer.locator(".room-stat .rs-num").first
+        first = change(phone, "enter")
+        started = time.monotonic()
+        phone.context.set_offline(True)
+        expect(seat).to_contain_text("空闲", timeout=15000)
+        expect(count).to_have_text("1")
+        # Real elapsed time, with enough margin for the viewer's 5 s poll.
+        phone.wait_for_timeout(max(0, (WINDOW - 12 - (time.monotonic() - started)) * 1000))
+        expect(seat).to_contain_text("空闲")
+        expect(seat).to_contain_text("待确认", timeout=30000)
+        elapsed = time.monotonic() - started
+        print(f"Peer observed pending after {elapsed:.2f} s")
+        assert WINDOW - 2 <= elapsed <= WINDOW + 18
+        expect(count).to_have_text("0")
+        phone.context.set_offline(False)
+        phone.evaluate("window.dispatchEvent(new Event('yanshi:presence'))")
+        expect(seat).to_contain_text("空闲", timeout=18000)
+        expect(count).to_have_text("1")
+        desktop = open_room(1, 1024)
+        expect(desktop.locator(".visit-toggle")).to_have_text("在此设备接管共学", timeout=15000)
+        assert change(desktop, "enter") == first + 1
+        phone.evaluate("window.dispatchEvent(new Event('yanshi:presence'))")
+        expect(phone.locator(".visit-toggle")).to_have_text("在此设备接管共学", timeout=15000)
+        assert change(desktop, "resume") == first + 2
+        expect(count).to_have_text("1", timeout=15000)
+        assert change(desktop, "leave") == first + 3
+        expect(seat).to_contain_text("离线", timeout=15000)
+        expect(count).to_have_text("0")
+        assert change(desktop, "enter") == first + 4
+        expect(seat).to_contain_text("空闲", timeout=15000)
+        expect(count).to_have_text("1")
+        desktop.evaluate(
+            """() => {
+                history.pushState({}, '', '/me/data')
+                window.dispatchEvent(new PopStateEvent('popstate'))
+            }"""
+        )
+        with desktop.expect_response(lambda res: res.url.endswith("/auth/logout")) as logout:
+            desktop.get_by_role("button", name="退出登录", exact=True).click()
+        assert logout.value.ok
+        ended = time.monotonic()
+        desktop.wait_for_url("**/login")
+        expect(seat).to_contain_text("离线", timeout=15000)
+        expect(count).to_have_text("0")
+        print(f"Peer observed logout after {time.monotonic() - ended:.2f} s")
+
+
+def test_room_same_page_login_switch(client):
+    from playwright.sync_api import expect
+
+    with room_browser(client) as open_room:
+        page = open_room(1, 1280)
+        address = page.url
+        writes = []
+        page.on(
+            "request",
+            lambda req: (
+                writes.append(req.url)
+                if "/api/v1/rooms" in req.url and req.method != "GET"
+                else None
+            ),
+        )
+        draft = page.locator(".msg-input input")
+        dialog = page.locator(".cf-mask")
+        settings = page.get_by_role("button", name="房间设置", exact=True)
+
+        def switch_to(n):
+            # Invoke the normal login action without navigating or remounting the app.
+            page.evaluate(
+                """async n => {
+                    const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia
+                    const auth = pinia._s.get('auth')
+                    const generation = auth.sessionGeneration
+                    await auth.login('circle-' + n + '@test.com', 'Circle2026!')
+                    if (auth.sessionGeneration !== generation + 1) throw Error('Login did not change')
+                }""",
+                n,
             )
-            with desktop.expect_response(lambda res: res.url.endswith("/auth/logout")) as logout:
-                desktop.get_by_role("button", name="退出登录", exact=True).click()
-            assert logout.value.ok
-            ended = time.monotonic()
-            desktop.wait_for_url("**/login")
-            expect(seat).to_contain_text("离线", timeout=15000)
-            expect(count).to_have_text("0")
-            print(f"Peer observed logout after {time.monotonic() - ended:.2f} s")
-            assert not errors, errors
-        finally:
-            browser.close()
+            expect(page.locator(".seat-card.me")).to_contain_text(f"好友{n}", timeout=15000)
+            expect(dialog).to_have_count(0)
+            expect(page.locator(".room-manage-sheet")).to_have_count(0)
+            expect(draft).to_have_value("")
+            assert page.url == address
+            print(f"Fresh room view after login as member {n}")
+
+        def pending_code_change():
+            draft.fill("旧登录未发送的留言")
+            settings.click()
+            page.locator('.room-manage-sheet input[maxlength="20"]').fill("未保存的房名")
+            page.get_by_role("button", name="更换房间码", exact=True).click()
+            expect(dialog).to_contain_text("更换房间码")
+
+        pending_code_change()
+        switch_to(2)
+        draft.fill("成员自己的草稿")
+        settings.click()
+        page.get_by_role("button", name="退出房间并停止同步").click()
+        expect(dialog).to_contain_text("退出这个自习室")
+        switch_to(1)
+        pending_code_change()
+        switch_to(1)
+        settings.click()
+        expect(page.locator('.room-manage-sheet input[maxlength="20"]')).to_have_value("断线恢复")
+        assert not writes, writes
