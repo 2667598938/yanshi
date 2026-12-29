@@ -335,7 +335,10 @@ export async function resolveConflict(id, choice) {
   const idx = syncState.pendingConflicts.findIndex((c) => c.id === id)
   if (idx < 0) return
   const c = plain(syncState.pendingConflicts[idx])
-  const scope = localAccountScope()
+  const { scope, current } = storeRefreshScope()
+  const assertReady = () => {
+    if (!current() || !canSyncAccount()) throw new Error('账号数据尚未就绪，请稍后重试')
+  }
   const { outbox, syncMeta } = scope.db
   const key = `conflict:${id}`
   const updated = await scope.db.transaction(
@@ -344,7 +347,7 @@ export async function resolveConflict(id, choice) {
     outbox,
     syncMeta,
     async () => {
-      scope.assertCurrent()
+      assertReady()
       const saved = (await syncMeta.get(key))?.value
       // 另一窗口已处理或编辑了冲突，不能把旧弹窗中的选择应用到新版本。
       if (!saved || JSON.stringify(saved) !== JSON.stringify(c)) return saved
@@ -362,15 +365,14 @@ export async function resolveConflict(id, choice) {
         await applyServerRecord(c.id, c.serverRevision, c.serverRecord)
       }
       await syncMeta.delete('pullCursor')
-      scope.assertCurrent()
+      assertReady()
     },
   )
-  scope.assertCurrent()
+  if (!current()) return
   if (updated === 'copies') return updated
   reflectConflict(id, updated)
   if (updated) return 'changed'
-  await reloadStores()
-  scheduleSync()
+  if (await reloadStores({ scope, current })) scheduleSync()
 }
 
 // 只有明确的 null 才是墓碑。冲突时版本 0 表示云端从未保存过该记录。
@@ -1173,31 +1175,54 @@ async function pullAll() {
   return changed
 }
 
-// 拉取合并后刷新 Pinia 内存（动态 import，避免与 store 顶层循环依赖）
-async function reloadStores() {
-  const [s, t, k, m] = await Promise.all([
+// Resolving a conflict can refresh the UI outside the serialized sync batch.
+// A second login to the same account may reuse the very same database.
+function storeRefreshScope() {
+  const scope = localAccountScope()
+  const auth = useAuthStore()
+  const owner = auth.user?.id
+  const generation = auth.sessionGeneration
+  const current = () =>
+    scope.isCurrent() && auth.user?.id === owner && auth.sessionGeneration === generation
+  return { scope, current }
+}
+
+// Publish the three lists together, only after checking the original session.
+async function reloadStores({ scope, current } = storeRefreshScope()) {
+  const [s, t, k, m, settings, profile, nodes] = await Promise.all([
     import('../stores/subjects'),
     import('../stores/timer'),
     import('../stores/tasks'),
     import('../stores/mistakes'),
+    import('../stores/learningSettings'),
+    import('../stores/profile'),
+    import('../stores/timeNodes'),
   ])
+  if (!current()) return false
+  const { subjects, sessions, tasks } = scope.db
+  const [subjectRows, sessionRows, taskRows] = await Promise.all([
+    subjects.toArray(),
+    sessions.toArray(),
+    tasks.toArray(),
+  ])
+  if (!current()) return false
   const ss = s.useSubjectsStore()
-  ss.list = await db.subjects.toArray()
+  ss.list = subjectRows
   ss.loaded = true
   const tm = t.useTimerStore()
-  tm.sessions = await db.sessions.toArray()
+  tm.sessions = sessionRows
   tm.loaded = true
   const tk = k.useTasksStore()
-  tk.list = await db.tasks.toArray()
+  tk.list = taskRows
   tk.loaded = true
-  const ms = m.useMistakesStore()
-  await ms.load(true)
-  const { useLearningSettingsStore } = await import('../stores/learningSettings')
-  await useLearningSettingsStore().load(true)
-  const { useProfileStore } = await import('../stores/profile')
-  await useProfileStore().load(true)
-  const { useTimeNodesStore } = await import('../stores/timeNodes')
-  await useTimeNodesStore().load(true)
+  await m.useMistakesStore().load(true)
+  if (!current()) return false
+  await settings.useLearningSettingsStore().load(true)
+  if (!current()) return false
+  await profile.useProfileStore().load(true)
+  if (!current()) return false
+  await nodes.useTimeNodesStore().load(true)
+  return current()
 }
 
 // 首次登录：把本地所有未同步记录入队（换设备也能恢复）

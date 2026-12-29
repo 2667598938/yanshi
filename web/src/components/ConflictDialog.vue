@@ -11,41 +11,47 @@ const error = ref('')
 const deferred = ref(new Set())
 const visible = computed(() => syncState.pendingConflicts.filter((c) => !deferred.value.has(c)))
 const hasCopies = ref(false)
-let confirmation
+let activeChoice
 watch(
   () => visible.value[0],
   () => {
     hasCopies.value = false
     error.value = ''
-    confirmation?.abort()
+    activeChoice?.abort()
+    busy.value = false
   },
 )
-onBeforeUnmount(() => confirmation?.abort())
+onBeforeUnmount(() => activeChoice?.abort())
 
 async function choose(entry, choice) {
-  if (busy.value) return
+  if (busy.value || visible.value[0] !== entry) return
+  const attempt = new AbortController()
+  activeChoice = attempt
+  const current = () => !attempt.signal.aborted && visible.value[0] === entry
   busy.value = true
   error.value = ''
   try {
     if (entry.invalidSession) {
-      confirmation = new AbortController()
       const accepted = await askConfirm(
         '确认放弃这条本机无效修改？云端有效版本会保留，若云端没有则删除本机记录。',
-        { signal: confirmation.signal },
+        { signal: attempt.signal },
       )
-      if (!accepted || confirmation.signal.aborted || visible.value[0] !== entry) return
+      if (!accepted || !current()) return
     }
     const result = await resolveConflict(entry.id, choice)
+    if (!current()) return
     if (result === 'copies') {
       hasCopies.value = true
       error.value = '发现其他本机副本，本次选择未生效。所有版本已保留，请先备份并核对。'
     }
     if (result === 'changed') error.value = '其他页面更新了内容，请重新核对后选择。'
   } catch {
-    error.value = '保存选择失败，两个版本已保留，请重试。'
+    if (current()) error.value = '保存选择失败，两个版本已保留，请重试。'
   } finally {
-    confirmation = null
-    busy.value = false
+    if (activeChoice === attempt) {
+      activeChoice = null
+      busy.value = false
+    }
   }
 }
 </script>

@@ -8,6 +8,8 @@ import { authApi, syncApi } from '../src/api'
 import {
   enqueueRecord,
   syncNow,
+  resolveConflict,
+  syncState,
   resetSyncRuntime,
   writeRecord,
   waitForSync,
@@ -513,4 +515,70 @@ it('同一账号上一轮恢复的迟到读取不能提前开放新会话的同�
   expect(syncApi.commands.mock.calls.map(([, rows]) => rows.map((r) => r.id))).toEqual([
     ['retry-31'],
   ])
+})
+
+it.each([31, 32])('处理冲突后重新登录账号 %i，迟到的学习列表不覆盖新会话', async (userId) => {
+  const auth = useAuthStore()
+  const id = 'offline-task'
+  const entry = {
+    id,
+    type: 'task',
+    expectedRevision: 0,
+    localRecord: { id, type: 'task', title: '本机' },
+    serverRevision: 2,
+    serverRecord: { id, type: 'task', title: '已确认的版本' },
+  }
+  await db.tasks.put({ id, title: '本机' })
+  await db.syncMeta.put({ key: 'conflict:' + id, value: entry })
+  syncState.pendingConflicts.push(entry)
+  const reading = Promise.withResolvers()
+  const gate = Promise.withResolvers()
+  const toArray = db.tasks.toArray.bind(db.tasks)
+  const spy = vi.spyOn(db.tasks, 'toArray').mockImplementationOnce(async () => {
+    const rows = await toArray()
+    reading.resolve()
+    await gate.promise
+    return rows
+  })
+  const old = resolveConflict(id, 'cloud')
+  await reading.promise
+  try {
+    expect((await db.tasks.get(id)).title).toBe('已确认的版本')
+    await auth.acceptSession({ access_token: 'fresh', user: { id: userId } })
+    if (userId === 32) expect(useTasksStore().list).toEqual([])
+    await writeRecord('tasks', { id: 'fresh', title: '本轮任务' })
+    useTasksStore().list = await db.tasks.toArray()
+  } finally {
+    gate.resolve()
+    spy.mockRestore()
+  }
+  await old
+  expect(activeAccountId()).toBe(userId)
+  expect(useTasksStore().list).toEqual(await db.tasks.toArray())
+  expect((await db.outbox.toArray()).map((row) => row.recordId)).toEqual(['fresh'])
+})
+
+it('本人本机库未就绪时，暂不处理已有冲突，保留两份内容及队列', async () => {
+  const auth = useAuthStore()
+  const id = 'pending-conflict'
+  const entry = {
+    id,
+    type: 'task',
+    expectedRevision: 0,
+    localRecord: { id, type: 'task', title: '本机' },
+    serverRevision: 1,
+    serverRecord: { id, type: 'task', title: '云端' },
+  }
+  await db.tasks.put({ id, title: '本机' })
+  await db.syncMeta.put({ key: 'conflict:' + id, value: entry })
+  syncState.pendingConflicts.push(entry)
+  auth.awaitingLocalAccount = true
+  await expect(resolveConflict(id, 'cloud')).rejects.toThrow()
+  expect((await db.tasks.get(id)).title).toBe('本机')
+  expect((await db.syncMeta.get('conflict:' + id)).value).toEqual(entry)
+  expect(await db.outbox.count()).toBe(0)
+  auth.awaitingLocalAccount = false
+  await resolveConflict(id, 'cloud')
+  expect((await db.tasks.get(id)).title).toBe('云端')
+  expect(await db.syncMeta.get('conflict:' + id)).toBeUndefined()
 })

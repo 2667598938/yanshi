@@ -117,3 +117,52 @@ it('删除冲突仍可辨认另一份任务，计时无效的场景只允许原�
   expect(w.get('.cloud').text()).toContain('确认后放弃本机无效修改')
   w.unmount()
 })
+
+it.each(['copies', 'changed', 'error'])(
+  '已换到同编号的新冲突，旧结果 %s 不改变新弹窗',
+  async (result) => {
+    const first = { id: 'one', type: 'task', label: '任务', localRecord: { title: '第一条' } }
+    syncState.pendingConflicts = [first]
+    const pending = Promise.withResolvers()
+    resolveConflict.mockReturnValueOnce(pending.promise)
+    const w = mount(ConflictDialog)
+    try {
+      await w.get('.cloud').trigger('click')
+      syncState.pendingConflicts = [{ ...first, localRecord: { title: '第二条' } }]
+      await flushPromises()
+      expect(w.text()).toContain('第二条')
+      if (result === 'error') pending.reject(new Error('old'))
+      else pending.resolve(result)
+      await flushPromises()
+      expect(w.find('[role=alert]').exists()).toBe(false)
+      expect(w.get('.local').element.disabled).toBe(false)
+    } finally {
+      w.unmount()
+    }
+  },
+)
+
+it('等待旧冲突的结果不锁住下一条，旧回执也不能释放新操作', async () => {
+  const pending = Promise.withResolvers()
+  const second = Promise.withResolvers()
+  resolveConflict.mockReturnValueOnce(pending.promise).mockReturnValueOnce(second.promise)
+  syncState.pendingConflicts = [{ id: 'first', type: 'task', label: '任务' }]
+  const w = mount(ConflictDialog)
+  try {
+    await w.get('.cloud').trigger('click')
+    syncState.pendingConflicts = [{ id: 'second', type: 'task', label: '任务' }]
+    await flushPromises()
+    expect(w.get('.local').element.disabled).toBe(false)
+    await w.get('.local').trigger('click')
+    pending.resolve('copies')
+    await flushPromises()
+    expect(w.get('.cloud').element.disabled).toBe(true)
+    expect(w.find('[role=alert]').exists()).toBe(false)
+    second.resolve('changed')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toContain('重新核对')
+    expect(w.get('.cloud').element.disabled).toBe(false)
+  } finally {
+    w.unmount()
+  }
+})
