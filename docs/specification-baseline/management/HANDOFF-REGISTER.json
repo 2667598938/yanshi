@@ -3770,6 +3770,20 @@
     "prior_handoffs": "历史状态及旧派工保留供追溯。现有单执行者与任务以中央队列 single_writer 为准。",
     "references": [
       {
+        "task_id": "ONB-PREF-196",
+        "target_branch": "integration/onboarding-profile-196",
+        "code_base_ref": "84fbf6a650835731cd632f004d3fee515cca4e0f",
+        "pr": 361,
+        "issue": 196,
+        "verification": "已复现并修复 7 个场景。前端 25 个文件 287 项通过，含模拟浏览器本地存储重开，离线请求有连接提示。后端 10 项、协作检查 44 项及前端生产构建通过。#360 的队列检查已通过，完整集成和独立审计仍待验。",
+        "code_candidate_sha": "f5bfd624714147f31c6d1f79406a928d0e2e3070",
+        "next_action": "接续 #196 EXM-D01，回放 #166 多刷、分科、401 条分页与失败重试，再对合并后的候选执行同版全量 CI 和独立审查，继续核对 #343 与 #354–356。",
+        "base_branch": "integration/ci-purge-359",
+        "audit_status": "pending",
+        "candidate_sha": "7092f7ba72e1ddbd92b2f9209b43926b0e90c305",
+        "integration_ci": "not_run"
+      },
+      {
         "task_id": "ATTACHMENT-356-PURGE",
         "target_branch": "integration/attachment-purge-progress-358",
         "code_base_ref": "05056f1e92758c68853dd825291db21d59fabfa5",
@@ -4274,20 +4288,20 @@
         "learning": "codex-3"
       }
     },
-    "scope": "ONB-D03、PREF-D01 与 PREF-D08，恢复逐项略过、本人梦校与首页时间节点",
+    "scope": "EXM-D01、EXM-D04，恢复多刷录分、分科统计、分页和重试，保留历史星光",
     "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "integration/onboarding-profile-196",
-    "code_base_ref": "84fbf6a650835731cd632f004d3fee515cca4e0f",
+    "target_branch": "integration/paper-history-196",
+    "code_base_ref": "7092f7ba72e1ddbd92b2f9209b43926b0e90c305",
     "issue": 196,
-    "base_branch": "integration/ci-purge-359",
+    "base_branch": "integration/onboarding-profile-196",
     "audit_status": "pending",
-    "task_id": "ONB-PREF-196",
-    "next_action": "接续 #196 EXM-D01，回放 #166 多刷、分科、401 条分页与失败重试，再对合并后的候选执行同版全量 CI 和独立审查，继续核对 #343 与 #354–356。",
-    "pr": 361,
-    "code_candidate_sha": "f5bfd624714147f31c6d1f79406a928d0e2e3070",
-    "verification": "已复现并修复 7 个场景。前端 25 个文件 287 项通过，含模拟浏览器本地存储重开，离线请求有连接提示。后端 10 项、协作检查 44 项及前端生产构建通过。#360 的队列检查已通过，完整集成和独立审计仍待验。"
+    "task_id": "EXM-196-PAPERS",
+    "next_action": "对 #362 同一提交的 dev 集成候选核对全量 CI 和独立审查，复核 #343、#354–356。#196 保留实际 main 复验。继续核查 #197、#199、#234 及其他已批准的剩余差额。",
+    "pr": 362,
+    "code_candidate_sha": "155adde127d574a1114fe1852e8b4884cecfcba3",
+    "verification": "复现原前端 6 项和后端 5 项失败。修复后前端 319 项、后端 20 项、队列 44 项通过，构建和静态检查通过。390 与 1280 像素 Chromium 连接同版 FastAPI 和隔离 SQLite，401 条历史第二页断线，重试保留输入，三刷刷新后 402 条记录，历史星光保持 5。后端另验 501 条本人记录与另一账号隔离。"
   }
 }
