@@ -18,3 +18,29 @@ def test_error_type_preset_collisions_and_foreign_edits(client):
     assert client.delete(url, headers=two).status_code == 404
     assert client.put(url, headers=one, json={"name": "calc"}).status_code == 409
     assert client.get(base, headers=one).json()["data"]["custom"] == [first]
+
+
+def test_concurrent_creations_share_the_last_slot(client):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.models import UserErrorType
+    from app.tests.test_room_sharing import account, admin
+
+    uid, headers = account(client, admin(client), 1)
+    base = "/api/v1/mistake/error-types"
+    with client.app.state.session_factory() as db:
+        db.add_all(UserErrorType(user_id=uid, name=f"已有{i}") for i in range(29))
+        db.commit()
+    start = Barrier(2)
+
+    def add(name):
+        start.wait(timeout=10)
+        return client.post(base, headers=headers, json={"name": name})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(add, ["末项甲", "末项乙"]))
+    assert sorted(response.status_code for response in results) == [200, 400]
+    items = client.get(base, headers=headers).json()["data"]["custom"]
+    assert len(items) == 30
+    assert items[-1] == next(r.json()["data"] for r in results if r.is_success)

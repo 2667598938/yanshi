@@ -194,3 +194,157 @@ it('离线首次使用仍显示预置项，恢复联网才开放管理', async (
   await ready()
   expect(page.text()).toContain(a.name)
 })
+
+function anotherManager() {
+  return mount(ErrorTypesView, {
+    global: { plugins: [getActivePinia()], stubs: { RouterLink: true } },
+  })
+}
+async function addReason(view, name) {
+  await view.get('.add-row input').setValue(name)
+  await view.get('.add-row button').trigger('click')
+}
+const cached = async () => (await db.kv.get('mistake:reasons:v1')).value
+
+it('同账号两窗口分别成功新增，第一窗迟到的回执不丢失第二项，断网重开能选择两项', async () => {
+  const c = { id: 4, name: '漏写条件' }
+  const d = { id: 5, name: '遗漏单位' }
+  render()
+  await ready()
+  const other = anotherManager()
+  try {
+    await vi.waitFor(() => expect(other.get('.add-row button').element.disabled).toBe(false))
+    let release
+    api.create
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(c)
+          }),
+      )
+      .mockResolvedValueOnce(d)
+    await addReason(page, c.name)
+    await addReason(other, d.name)
+    await vi.waitFor(() => expect(other.text()).toContain(d.name))
+    release()
+    await vi.waitFor(() => expect(page.text()).toContain(c.name))
+    expect(await cached()).toEqual([a, c, d])
+    await network(false)
+    render(MistakeEditView)
+    await vi.waitFor(() => expect(reason(c.name)).toBeTruthy())
+    expect(reason(d.name)).toBeTruthy()
+  } finally {
+    other.unmount()
+  }
+})
+
+it('较慢的完整列表不能把另一窗口刚删除的错因写回本机', async () => {
+  render()
+  await ready()
+  let release
+  api.list.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = () => resolve({ custom: [a] })
+      }),
+  )
+  const other = anotherManager()
+  try {
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+    await page.get('.mini.danger').trigger('click')
+    confirmOk()
+    await vi.waitFor(() => expect(page.find('.row-name').exists()).toBe(false))
+    api.list.mockResolvedValue({ custom: [] })
+    release()
+    await vi.waitFor(() => expect(other.get('.add-row button').element.disabled).toBe(false))
+    expect(await cached()).toEqual([])
+    expect(other.text()).not.toContain(a.name)
+  } finally {
+    other.unmount()
+  }
+})
+
+it.each(['rename', 'remove'])(
+  '同账号一窗 %s，另一窗新增，离线缓存与重连后的服务端一致',
+  async (action) => {
+    const c = { id: 4, name: '漏写条件' }
+    render()
+    await ready()
+    const other = anotherManager()
+    try {
+      await vi.waitFor(() => expect(other.get('.add-row button').element.disabled).toBe(false))
+      if (action === 'rename') {
+        await page.get('.row .mini').trigger('click')
+        await page.get('.inline-input').setValue(b.name)
+        await page.get('.mini.ok').trigger('click')
+        await vi.waitFor(() => expect(page.get('.row-name').text()).toBe(b.name))
+      } else {
+        await page.get('.mini.danger').trigger('click')
+        confirmOk()
+        await vi.waitFor(() => expect(page.find('.row-name').exists()).toBe(false))
+      }
+      const expected = action === 'rename' ? [b, c] : [c]
+      api.create.mockResolvedValueOnce(c)
+      api.list.mockResolvedValue({ custom: expected })
+      await addReason(other, c.name)
+      await vi.waitFor(() => expect(other.text()).toContain(c.name))
+      expect(await cached()).toEqual(expected)
+      await network(false)
+      render(MistakeEditView)
+      await vi.waitFor(() => expect(reason(c.name)).toBeTruthy())
+      expect(reason(a.name)).toBeUndefined()
+      await network(true)
+      await vi.waitFor(() => expect(page.text()).not.toContain('离线中'))
+      expect(await cached()).toEqual(expected)
+    } finally {
+      other.unmount()
+    }
+  },
+)
+
+it('另一窗改名后，旧输入框提交不能覆盖新名称', async () => {
+  render()
+  await ready()
+  const other = anotherManager()
+  try {
+    await vi.waitFor(() => expect(other.get('.add-row button').element.disabled).toBe(false))
+    await page.get('.row .mini').trigger('click')
+    await page.get('.inline-input').setValue('仍在输入的名称')
+    await other.get('.row .mini').trigger('click')
+    await other.get('.inline-input').setValue(b.name)
+    await other.get('.mini.ok').trigger('click')
+    await vi.waitFor(() => expect(other.text()).toContain(b.name))
+    await vi.waitFor(() => expect(page.vm.$.setupState.custom[0].name).toBe(b.name))
+    await page.get('.mini.ok').trigger('click')
+    expect(api.rename).toHaveBeenCalledTimes(1)
+    expect(await cached()).toEqual([b])
+    expect(mocks.toast).toHaveBeenCalledWith('此错因已变更，请核对最新名称。')
+  } finally {
+    other.unmount()
+  }
+})
+
+it('同一错因改名回执迟于删除，不复活已删除的记录', async () => {
+  render()
+  await ready()
+  const other = anotherManager()
+  try {
+    await vi.waitFor(() => expect(other.get('.add-row button').element.disabled).toBe(false))
+    const gate = Promise.withResolvers()
+    api.rename.mockReturnValueOnce(gate.promise)
+    await page.get('.row .mini').trigger('click')
+    await page.get('.inline-input').setValue(b.name)
+    await page.get('.mini.ok').trigger('click')
+    await other.get('.mini.danger').trigger('click')
+    confirmOk()
+    await vi.waitFor(() => expect(other.find('.row-name').exists()).toBe(false))
+    api.list.mockResolvedValue({ custom: [] })
+    gate.resolve(b)
+    await vi.waitFor(() => expect(api.list).toHaveBeenCalledTimes(3))
+    await ready()
+    expect(await cached()).toEqual([])
+    expect(page.find('.row').exists()).toBe(false)
+  } finally {
+    other.unmount()
+  }
+})

@@ -292,7 +292,7 @@ export const routes = [
       {
         path: '/mistakes',
         name: 'mistakes',
-        component: () => import('../views/MistakesView.vue'),
+        component: () => import('./mistakeViews').then((m) => m.list),
         meta: { title: '错题本', workspaceTab: 'mistakes' },
       },
       {
@@ -316,7 +316,7 @@ export const routes = [
       {
         path: '/mistake/edit',
         name: 'mistake-edit',
-        component: () => import('../views/MistakeEditView.vue'),
+        component: () => import('./mistakeViews').then((m) => m.edit),
         meta: { title: '记一道错题', workspaceTab: 'mistakes', hideTabbar: true },
       },
     ],

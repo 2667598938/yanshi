@@ -1,3 +1,4 @@
+import { liveQuery } from 'dexie'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { errorTypeApi } from '../api'
 import { activeAccountId, localAccountScope } from '../db'
@@ -54,15 +55,48 @@ export function useMistakeReasons(resetDraft) {
     )
   }
 
-  async function publish(s, rows) {
-    const data = snapshot(rows)
+  // Reads may finish after another tab has committed a change. Never replace a
+  // newer catalogue with that response. Mutations merge into the latest rows
+  // under the same IndexedDB write lock, regardless of receipt order.
+  function read(s, entry) {
+    if (entry?.owner !== s.id) return null
+    return { rows: snapshot(entry.value), revision: entry.revision ?? 0 }
+  }
+
+  function display(s, cached) {
+    if (!current(s) || !cached?.rows || cached.revision < s.revision) return
+    if (cacheFailed.value && cached.revision === s.revision) return
+    s.revision = cached.revision
+    custom.value = cached.rows
+  }
+
+  async function publish(s, update, valid) {
+    const { db } = s.scope
+    let result
     try {
-      await s.scope.db.kv.put({ key, owner: s.id, value: data })
-      if (current(s)) cacheFailed.value = false
+      result = await db.transaction('rw', db.kv, async () => {
+        const cached = read(s, await db.kv.get(key))
+        if (!valid()) return
+        const revision = cached?.revision ?? s.revision
+        const useLocal = cacheFailed.value && revision === s.revision
+        const source = !useLocal && cached ? cached.rows : snapshot(custom.value)
+        const rows = update(source, revision)
+        if (!rows) return { ...cached, stale: true }
+        await db.kv.put({ key, owner: s.id, value: rows, revision: revision + 1 })
+        return { rows, revision: revision + 1 }
+      })
     } catch {
-      if (current(s)) cacheFailed.value = true
+      if (!valid()) return
+      // A successful response is still usable if the local storage write failed.
+      cacheFailed.value = true
+      const rows = update(snapshot(custom.value), s.revision)
+      if (rows) custom.value = rows
+      return !!rows
     }
-    if (current(s)) custom.value = data
+    if (!valid() || !result) return
+    cacheFailed.value = false
+    display(s, result)
+    return !result.stale
   }
 
   async function refresh() {
@@ -73,20 +107,18 @@ export function useMistakeReasons(resetDraft) {
     loading.value = true
     ready.value = false
     try {
-      if (!s.hydrated) {
-        try {
-          const cached = await s.scope.db.kv.get(key)
-          if (!valid()) return
-          if (cached?.owner === s.id) custom.value = snapshot(cached.value)
-          s.hydrated = true
-        } catch {
-          // Browser storage may be unavailable. Still try the authenticated API.
-        }
+      try {
+        const cached = read(s, await s.scope.db.kv.get(key))
+        if (valid()) display(s, cached)
+      } catch {
+        // Browser storage may be unavailable. Still try the authenticated API.
       }
       if (!valid() || !online.value) return
+      const before = s.revision
       const { custom: rows } = await errorTypeApi.list()
       if (!valid()) return
-      await publish(s, rows)
+      const data = snapshot(rows)
+      await publish(s, (_, version) => (version === before ? data : null), valid)
       if (valid()) ready.value = online.value
     } catch {
       // A failed request is not an empty list. Keep the last verified choices.
@@ -98,22 +130,36 @@ export function useMistakeReasons(resetDraft) {
   async function mutate(action, row, name) {
     const s = session
     if (!current(s) || !writable.value) return false
-    if (row && !custom.value.some((x) => x.id === row.id && x.name === row.name)) return false
+    if (row && !custom.value.some((x) => x.id === row.id && x.name === row.name)) {
+      toast('此错因已变更，请核对最新名称。')
+      return false
+    }
     saving.value = true
     try {
-      let rows
+      let change
       if (action === 'create') {
-        const added = await errorTypeApi.create(name)
-        rows = [...custom.value, added]
+        const [added] = snapshot([await errorTypeApi.create(name)])
+        change = (rows) => {
+          const existing = rows.find((x) => x.id === added.id)
+          if (existing) return existing.name === added.name ? rows : null
+          return [...rows, added].sort((a, b) => a.id - b.id)
+        }
       } else if (action === 'rename') {
-        const renamed = await errorTypeApi.rename(row.id, name)
-        rows = custom.value.map((x) => (x.id === row.id ? renamed : x))
+        const [renamed] = snapshot([await errorTypeApi.rename(row.id, name)])
+        change = (rows) => {
+          const existing = rows.find((x) => x.id === row.id)
+          if (!existing || (existing.name !== row.name && existing.name !== renamed.name))
+            return null
+          return rows.map((x) => (x.id === row.id ? renamed : x))
+        }
       } else if (action === 'remove') {
         await errorTypeApi.remove(row.id)
-        rows = custom.value.filter((x) => x.id !== row.id)
+        change = (rows) => rows.filter((x) => x.id !== row.id)
       } else return false
       if (!current(s)) return false
-      await publish(s, rows)
+      const applied = await publish(s, change, () => current(s))
+      // Conflicting replies for the same ID cannot be ordered locally.
+      if (current(s) && !applied) ready.value = false
       return current(s)
     } catch (error) {
       if (current(s)) {
@@ -132,6 +178,7 @@ export function useMistakeReasons(resetDraft) {
 
   function reset() {
     ++sequence
+    session?.subscription.unsubscribe()
     session = null
     custom.value = []
     ready.value = loading.value = saving.value = cacheFailed.value = false
@@ -142,8 +189,23 @@ export function useMistakeReasons(resetDraft) {
       id,
       generation: auth.sessionGeneration,
       scope: localAccountScope(),
-      hydrated: false,
+      revision: 0,
     }
+    const s = session
+    s.subscription = liveQuery(() => s.scope.db.kv.get(key)).subscribe({
+      next(entry) {
+        if (!current(s)) return
+        try {
+          const cached = read(s, entry)
+          if (cached?.revision > s.revision) display(s, cached)
+        } catch {
+          cacheFailed.value = true
+        }
+      },
+      error() {
+        if (current(s)) cacheFailed.value = true
+      },
+    })
     void refresh()
   }
   function network() {

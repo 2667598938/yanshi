@@ -5,6 +5,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { getActivePinia } from 'pinia'
 import MistakeEditView from '../src/views/MistakeEditView.vue'
+import { draftPrefix } from '../src/utils/mistakeDraft'
 import { prepareMistakeImage } from '../src/utils/mistakeImage'
 import { db, activateAccount } from '../src/db'
 import { useSubjectsStore } from '../src/stores/subjects'
@@ -621,7 +622,12 @@ it('本机草稿空间不足时明确提示，用户仍可直接尝试收录', a
   await signedIn()
   render()
   await flushPromises()
-  const put = vi.spyOn(db.kv, 'put').mockRejectedValueOnce(new Error('quota'))
+  // The reason catalogue also writes to kv while the editor starts.
+  const write = db.kv.put.bind(db.kv)
+  const put = vi.spyOn(db.kv, 'put').mockImplementation((entry, ...args) => {
+    if (entry.key.startsWith(draftPrefix)) return Promise.reject(new Error('quota'))
+    return write(entry, ...args)
+  })
   await contentInput().setValue('可直接收录')
   window.dispatchEvent(new Event('pagehide'))
   await vi.waitFor(() => expect(wrapper.text()).toContain('草稿未能存到本机'))

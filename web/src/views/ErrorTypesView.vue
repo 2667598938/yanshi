@@ -11,7 +11,7 @@ const router = useRouter()
 const { toast } = useToast()
 
 const newName = ref('')
-const editingId = ref(null)
+const editing = ref(null)
 const editName = ref('')
 let confirmation
 const { custom, notice, loading, saving, writable, ready, online, refresh, mutate } =
@@ -19,7 +19,7 @@ const { custom, notice, loading, saving, writable, ready, online, refresh, mutat
     confirmation?.abort()
     confirmation = null
     newName.value = editName.value = ''
-    editingId.value = null
+    editing.value = null
   })
 
 async function add() {
@@ -34,16 +34,16 @@ async function add() {
 
 function startEdit(row) {
   if (!writable.value) return
-  editingId.value = row.id
+  editing.value = row
   editName.value = row.name
 }
 
-async function saveEdit(row) {
+async function saveEdit() {
   if (!writable.value) return
   const name = editName.value.trim()
   if (!name) return toast('名称不能为空')
-  if (await mutate('rename', row, name)) {
-    editingId.value = null
+  if (await mutate('rename', editing.value, name)) {
+    editing.value = null
     toast('已重命名')
   }
 }
@@ -112,24 +112,19 @@ async function remove(row) {
       <div v-else-if="!custom.length" class="empty">还没有自定义类型</div>
       <div v-else class="card list">
         <div v-for="row in custom" :key="row.id" class="row">
-          <template v-if="editingId === row.id">
+          <template v-if="editing?.id === row.id">
             <input
               v-model="editName"
               :disabled="saving"
               aria-label="修改错误类型"
               class="input inline-input"
               maxlength="20"
-              @keyup.enter="saveEdit(row)"
+              @keyup.enter="saveEdit()"
             />
-            <button
-              class="mini ok"
-              :disabled="!writable"
-              aria-label="保存名称"
-              @click="saveEdit(row)"
-            >
+            <button class="mini ok" :disabled="!writable" aria-label="保存名称" @click="saveEdit()">
               <Check :size="15" />
             </button>
-            <button class="mini" :disabled="saving" aria-label="取消修改" @click="editingId = null">
+            <button class="mini" :disabled="saving" aria-label="取消修改" @click="editing = null">
               <X :size="15" />
             </button>
           </template>
