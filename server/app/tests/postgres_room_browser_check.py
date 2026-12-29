@@ -1,0 +1,136 @@
+"""Opt-in browser test for real heartbeat expiry, recovery and takeover on a migrated DB."""
+
+import os
+import socket
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from threading import Thread
+
+import uvicorn
+from starlette.responses import FileResponse
+from starlette.staticfiles import StaticFiles
+
+from app.services.presence import WINDOW
+from app.tests.test_room_sharing import account, admin, join, room
+
+
+@contextmanager
+def local_site(app):
+    dist = Path(__file__).resolve().parents[3] / "web" / "dist"
+    assert (dist / "index.html").is_file(), "Build web with npm run build before this check"
+
+    @app.get("/rooms/{room_id}")
+    def room_page(room_id: int):
+        return FileResponse(dist / "index.html")
+
+    app.mount("/", StaticFiles(directory=dist, html=True))
+    server = uvicorn.Server(uvicorn.Config(app, lifespan="off", access_log=False))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        worker = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        worker.start()
+        try:
+            deadline = time.monotonic() + 15
+            while not server.started:
+                assert worker.is_alive() and time.monotonic() < deadline, "Test server failed"
+                time.sleep(0.05)
+            yield f"http://127.0.0.1:{sock.getsockname()[1]}"
+        finally:
+            server.should_exit = True
+            worker.join(timeout=15)
+            assert not worker.is_alive()
+
+
+def test_room_disconnect_recovery_and_takeover(client):
+    from playwright.sync_api import expect, sync_playwright
+
+    assert client.app.state.engine.dialect.name == "postgresql"
+    owner = admin(client)
+    _, a = account(client, owner, 1)
+    _, b = account(client, owner, 2)
+    for user in (a, b):
+        assert client.put(
+            "/api/v1/users/me", headers=user, json={"onboarding_state": "done"}
+        ).is_success
+    target = room(client, a, "断线恢复")
+    join(client, b, target)
+    errors = []
+
+    with local_site(client.app) as origin, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("ROOM_CHROMIUM"))
+
+        def open_room(n, width):
+            context = browser.new_context(viewport={"width": width, "height": 900}, locale="zh-CN")
+            context.route(
+                "**/*",
+                lambda route: (
+                    route.continue_()
+                    if route.request.url.startswith(origin + "/")
+                    else route.abort()
+                ),
+            )
+            response = context.request.post(
+                origin + "/api/v1/auth/login",
+                data={"email": f"circle-{n}@test.com", "password": "Circle2026!"},
+            )
+            assert response.ok
+            page = context.new_page()
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.set_default_timeout(15000)
+            page.goto(f"{origin}/rooms/{target['id']}", wait_until="domcontentloaded")
+            page.locator(".visit-toggle").wait_for()
+            return page
+
+        def change(page, action):
+            with page.expect_response(
+                lambda res: (
+                    res.request.method == "POST"
+                    and res.url.endswith("/group/presence")
+                    and res.request.post_data_json.get("position_action") == action
+                )
+            ) as receipt:
+                if action == "resume":
+                    page.reload(wait_until="domcontentloaded")
+                else:
+                    page.locator(".visit-toggle").click()
+            assert receipt.value.ok
+            result = receipt.value.json()["data"]
+            assert result["positionAccepted"]
+            return result["positionEpoch"]
+
+        try:
+            phone = open_room(1, 390)
+            peer = open_room(2, 1280)
+            seat = peer.locator(".seat-card.filled").filter(has_text="好友1").locator(".seat-state")
+            count = peer.locator(".room-stat .rs-num").first
+            first = change(phone, "enter")
+            started = time.monotonic()
+            phone.context.set_offline(True)
+            expect(seat).to_contain_text("空闲", timeout=15000)
+            expect(count).to_have_text("1")
+            # Real elapsed time, with enough margin for the viewer's 5 s poll.
+            phone.wait_for_timeout(max(0, (WINDOW - 12 - (time.monotonic() - started)) * 1000))
+            expect(seat).to_contain_text("空闲")
+            expect(seat).to_contain_text("待确认", timeout=30000)
+            elapsed = time.monotonic() - started
+            print(f"Peer observed pending after {elapsed:.2f} s")
+            assert WINDOW - 2 <= elapsed <= WINDOW + 18
+            expect(count).to_have_text("0")
+            phone.context.set_offline(False)
+            phone.evaluate("window.dispatchEvent(new Event('yanshi:presence'))")
+            expect(seat).to_contain_text("空闲", timeout=18000)
+            expect(count).to_have_text("1")
+            desktop = open_room(1, 1024)
+            expect(desktop.locator(".visit-toggle")).to_have_text("在此设备接管共学", timeout=15000)
+            assert change(desktop, "enter") == first + 1
+            phone.evaluate("window.dispatchEvent(new Event('yanshi:presence'))")
+            expect(phone.locator(".visit-toggle")).to_have_text("在此设备接管共学", timeout=15000)
+            assert change(desktop, "resume") == first + 2
+            expect(count).to_have_text("1", timeout=15000)
+            assert change(desktop, "leave") == first + 3
+            expect(seat).to_contain_text("离线", timeout=15000)
+            expect(count).to_have_text("0")
+            assert not errors, errors
+        finally:
+            browser.close()

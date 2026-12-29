@@ -106,6 +106,29 @@ python -m pytest -q app/tests/test_ai_litellm.py app/tests/test_ai_gateway_failo
 
 测试会自建临时数据库并 mock AI，不会访问真实网络。
 
+### 隔离 PostgreSQL 房间回归
+
+在 Linux x86_64、Python 3.12、Docker 可用的环境进入 `server` 并激活虚拟环境。测试使用固定摘要的 PostgreSQL 17.12 镜像，首次拉取镜像及安装依赖需要网络。容器禁用网络，通过临时 Unix 套接字连接，退出时清理容器与数据卷。
+
+```bash
+python -m pip install --require-hashes -r requirements.lock -r requirements-postgresql-ci.lock
+bash scripts/check_postgres_room_migration.sh --tb=short
+bash scripts/check_postgres_room_migration.sh --runtime --tb=short
+```
+
+第一条脚本命令执行 106 条合成成员记录的升级、回退与再升级。第二条先将空库迁移至 Alembic head，再为每个接口测试复制一份独立数据库，验证入房、席位并发、房间类型转换、逐房授权、位置接管、乱序心跳和在线计数。该模式跳过 ORM 自动建表，测试不会补齐迁移遗漏的表。
+
+浏览器专项需要先在 `web` 目录执行 `npm ci` 和 `npm run build`。回到 `server`，在同一虚拟环境中安装 Playwright，指定本机 Chromium。也可用 `python -m playwright install chromium` 安装浏览器后省略 `ROOM_CHROMIUM`。
+
+```bash
+python -m pip install playwright==1.62.0
+ROOM_CHROMIUM=/usr/bin/chromium bash scripts/check_postgres_room_migration.sh --browser -s
+```
+
+浏览器专项启动临时本机服务，用两个合成账号和三个独立浏览器上下文检查断网、恢复、接管、刷新和退出。测试保留真实的 90 秒失联窗口，观察端轮询会带来数秒延迟。运行时无需生产账号或外部服务。
+
+`--runtime` 或 `--browser` 放在首个参数，其余参数传给 pytest。可追加 `--junitxml=/tmp/room-runtime.xml` 保存结果。直接运行普通 pytest 仍使用 SQLite。
+
 ## 上线
 
 当前Azure环境采用[Compose部署手册](../deploy/azure/README.md)：保留已有Nginx/Certbot、私有镜像digest、单worker、持久卷及备份恢复。systemd备选见`deploy/部署步骤.md`。

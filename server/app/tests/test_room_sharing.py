@@ -64,8 +64,11 @@ def test_admin_account_creation_grants_no_room_or_group_even_with_legacy_rows(cl
     with client.app.state.session_factory() as db:
         assert db.scalars(select(RoomMember).where(RoomMember.user_id.in_([aid, bid]))).all() == []
         assert db.scalars(select(StudyGroupMember)).all() == []
-        db.add(StudyGroup(id=1, name="旧全站组"))
-        db.flush()
+        # Migration f9b1d3e5a7c9 already seeds the legacy group. A fresh
+        # create_all database only has its table, so supply that same fixture.
+        if db.get(StudyGroup, 1) is None:
+            db.add(StudyGroup(id=1, name="旧全站组"))
+            db.flush()
         db.add_all([StudyGroupMember(group_id=1, user_id=uid) for uid in [1, aid, bid]])
         db.commit()
     push(client, a, [{"id": "secret", "type": "task", "title": "陌生人的私密任务"}])
