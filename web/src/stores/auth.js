@@ -7,6 +7,19 @@ import { afterLogin, afterLogout, waitForGuestActivation } from '../sync/account
 const SESSION_KEY = 'yanshi:session'
 const LEGACY_KEY = 'yanshi:auth'
 const refreshRequests = new WeakMap()
+const loginRequests = new WeakMap()
+
+// A login can be superseded before it has credentials (even without Web Locks).
+// Recheck after every wait leading up to publication, including A → B → A.
+function beginLogin(store) {
+  const generation = store.sessionGeneration
+  const attempt = Symbol()
+  loginRequests.set(store, attempt)
+  return () => {
+    if (store.sessionGeneration !== generation || loginRequests.get(store) !== attempt)
+      throw new Error('登录状态已改变，请使用当前账号')
+  }
+}
 
 function advanceSession(store) {
   cancelSessionDialogs()
@@ -70,10 +83,12 @@ export const useAuthStore = defineStore('auth', {
       else localStorage.removeItem(SESSION_KEY)
     },
     async acceptSession({ access_token, user }) {
+      const assertLatest = beginLogin(this)
       const sync = await import('../sync/engine')
       await sync.pauseSyncForAccountSwitch()
       try {
         await waitForGuestActivation()
+        assertLatest()
         // Do not expose the previous local timer or subjects to the next
         // login. If activation fails, keep rooms paused until retry or logout.
         this.activatingAccount = true
@@ -82,8 +97,10 @@ export const useAuthStore = defineStore('auth', {
         this.user = user
         try {
           this.persist()
-          await afterLogin(user.id)
-          if (this.sessionGeneration === generation) this.activatingAccount = false
+          await afterLogin(user.id, generation)
+          if (this.sessionGeneration !== generation)
+            throw new Error('登录状态已改变，请使用当前账号')
+          this.activatingAccount = false
         } catch (error) {
           // The cookie may already be for the new account. Never restore the old
           // credentials or resume its queue against a half-activated session.
@@ -104,10 +121,13 @@ export const useAuthStore = defineStore('auth', {
       this.persist()
     },
     async authenticate(request) {
+      const assertLatest = beginLogin(this)
       const sync = await import('../sync/engine')
       await sync.pauseSyncForAccountSwitch()
       try {
+        assertLatest()
         const data = await request()
+        assertLatest()
         await this.acceptSession(data)
         return data
       } finally {
@@ -131,18 +151,22 @@ export const useAuthStore = defineStore('auth', {
     },
     // 启动/刷新时用 httpOnly Cookie 恢复会话；离线时保留本地缓存资料
     async restore({ reportUnavailable = false } = {}) {
+      if (this.activatingAccount) return false
       const generation = this.sessionGeneration
+      const login = loginRequests.get(this)
+      const current = () =>
+        this.sessionGeneration === generation && loginRequests.get(this) === login
       localStorage.removeItem(LEGACY_KEY) // 清理旧版本遗留的 token
       try {
         const data = await authApi.refresh()
-        if (this.sessionGeneration !== generation) return false
+        if (!current()) return false
         if (!data.user?.id || !data.access_token) throw new Error('无法确认恢复的账号')
         // Restore can overlap an earlier boot or an active sync. Drain it before
         // publishing new credentials. Boot activates the matching database next.
         const sync = await import('../sync/engine')
         await sync.pauseSyncForAccountSwitch()
         try {
-          if (this.sessionGeneration !== generation) return false
+          if (!current()) return false
           advanceSession(this)
           this.accessToken = data.access_token
           this.user = data.user
@@ -152,7 +176,7 @@ export const useAuthStore = defineStore('auth', {
           sync.resumeSyncAfterAccountSwitch()
         }
       } catch (error) {
-        if (this.sessionGeneration !== generation) return false
+        if (!current()) return false
         this.accessToken = ''
         if (isSessionRejected(error)) this.clear()
         else if (reportUnavailable && !this.user) throw error
@@ -208,6 +232,7 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     async logout() {
+      loginRequests.delete(this)
       const owner = this.user?.id
       const generation = this.sessionGeneration
       const stillCurrent = () => this.user?.id === owner && this.sessionGeneration === generation

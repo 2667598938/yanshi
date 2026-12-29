@@ -2,6 +2,7 @@ import Dexie from 'dexie'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { db, activateAccount, activeAccountId, LEGACY_SESS_KEY, MIGRATE_FLAG } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
+import { useTasksStore } from '../src/stores/tasks'
 import { authApi, syncApi } from '../src/api'
 import {
   enqueueRecord,
@@ -222,4 +223,159 @@ it.each([
   expect(syncApi.commands).not.toHaveBeenCalled()
   expect(syncApi.records).not.toHaveBeenCalled()
   expect(await db.outbox.count()).toBe(1)
+})
+
+it('先前登录的响应迟到时，不替换已就绪的后续账号', async () => {
+  const auth = useAuthStore()
+  const first = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  authApi.login.mockImplementationOnce(() => {
+    started.resolve()
+    return first.promise
+  })
+  const late = auth.login('old@example.invalid', 'fixture').catch((error) => error)
+  await started.promise
+  await auth.acceptSession({ access_token: 'current', user: { id: 33 } })
+  await writeRecord('tasks', { id: 'current-task', title: '当前离线任务' })
+  first.resolve({ access_token: 'previous', user: { id: 32 } })
+  const result = await late
+  expect(auth.user?.id).toBe(33)
+  expect(auth.accessToken).toBe('current')
+  expect(activeAccountId()).toBe(33)
+  expect(await db.outbox.where('recordId').equals('current-task').count()).toBe(1)
+  expect(result).toBeInstanceOf(Error)
+})
+
+it.each([31, 33])('交叠激活后停在账号 %i，迟到的旧库不能改变当前资料和同步归属', async (target) => {
+  const auth = useAuthStore()
+  await activateAccount(32)
+  await db.kv.put({
+    key: 'profile',
+    id: 'profile',
+    syncType: 'profile',
+    value: { nickname: '旧资料' },
+  })
+  await writeRecord('tasks', { id: 'previous-task', title: '旧离线任务' })
+  await activateAccount(31)
+  const oldOpen = Dexie.prototype.open
+  const first = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  const gate = vi.spyOn(Dexie.prototype, 'open').mockImplementation(function (...args) {
+    if (this.name !== 'yanshi_db_u32') return oldOpen.apply(this, args)
+    started.resolve()
+    return first.promise.then(() => oldOpen.apply(this, args))
+  })
+  const late = auth
+    .acceptSession({ access_token: 'previous', user: { id: 32 } })
+    .catch((error) => error)
+  await started.promise
+  try {
+    await auth.acceptSession({
+      access_token: 'current',
+      user: { id: target, nickname: '当前资料' },
+    })
+  } finally {
+    first.resolve()
+    gate.mockRestore()
+  }
+  expect(await late).toBeInstanceOf(Error)
+  expect.soft(activeAccountId()).toBe(target)
+  expect.soft(auth.user).toMatchObject({ id: target, nickname: '当前资料' })
+  expect
+    .soft(JSON.parse(localStorage.getItem('yanshi:session')))
+    .toMatchObject({ id: target, nickname: '当前资料' })
+  expect.soft(await db.tasks.get('previous-task')).toBeUndefined()
+  expect(auth.activatingAccount).toBe(false)
+  await writeRecord('tasks', { id: 'current-task', title: '当前离线任务' })
+  syncApi.commands.mockResolvedValue({ changed: [] })
+  await syncNow()
+  const sent = syncApi.commands.mock.calls.flatMap(([, rows]) => rows.map((row) => row.id))
+  expect.soft(sent).toContain('current-task')
+  expect.soft(sent).not.toContain('previous-task')
+  await activateAccount(32)
+  expect(await db.outbox.where('recordId').equals('previous-task').count()).toBe(1)
+  expect(await db.tasks.get('current-task')).toBeUndefined()
+})
+
+it('读取旧账号的列表时发生换号，旧查询结果不得写入新页面', async () => {
+  const auth = useAuthStore()
+  await activateAccount(32)
+  await db.tasks.put({ id: 'old-32', title: '旧任务' })
+  await activateAccount(31)
+  await db.tasks.put({ id: 'current-31', title: '当前任务' })
+  const gate = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  const open = Dexie.prototype.open
+  const spy = vi.spyOn(Dexie.prototype, 'open').mockImplementation(async function (...args) {
+    const result = await open.apply(this, args)
+    if (this.name === 'yanshi_db_u32') {
+      const original = this.tasks.toArray.bind(this.tasks)
+      this.tasks.toArray = async () => {
+        const rows = await original()
+        started.resolve()
+        await gate.promise
+        return rows
+      }
+    }
+    return result
+  })
+  const old = auth.acceptSession({ access_token: 'old', user: { id: 32 } }).catch((e) => e)
+  await started.promise
+  try {
+    await auth.acceptSession({ access_token: 'new', user: { id: 31 } })
+  } finally {
+    spy.mockRestore()
+    gate.resolve()
+  }
+  expect(await old).toBeInstanceOf(Error)
+  expect(activeAccountId()).toBe(31)
+  expect(useTasksStore().list.map((x) => x.id)).toEqual(['current-31'])
+})
+
+it('旧登录完成前退出，迟到凭证不得重开已退出账号', async () => {
+  const auth = useAuthStore()
+  const late = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  authApi.login.mockImplementationOnce(() => {
+    started.resolve()
+    return late.promise
+  })
+  const pending = auth.login('early@example.invalid', 'fixture').catch((e) => e)
+  await started.promise
+  await auth.logout()
+  late.resolve({ access_token: 'late', user: { id: 32 } })
+  expect(await pending).toBeInstanceOf(Error)
+  expect(auth.isLoggedIn).toBe(false)
+  expect(activeAccountId()).toBeNull()
+  expect(localStorage.getItem('yanshi:session')).toBeNull()
+})
+
+it('目标库打开失败后切到游客，重试只发送本人的待同步改动', async () => {
+  const auth = useAuthStore()
+  await writeRecord('tasks', { id: 'only-31', title: '当前账号' })
+  const open = Dexie.prototype.open
+  const spy = vi.spyOn(Dexie.prototype, 'open').mockImplementation(function (...args) {
+    if (this.name === 'yanshi_db_u32') return Promise.reject(new Error('open interrupted'))
+    return open.apply(this, args)
+  })
+  try {
+    await expect(auth.acceptSession({ access_token: 'pending', user: { id: 32 } })).rejects.toThrow(
+      'open interrupted',
+    )
+  } finally {
+    spy.mockRestore()
+  }
+  expect(activeAccountId()).toBeNull()
+  expect(auth.user).toBeNull()
+  expect(await db.outbox.count()).toBe(0)
+  expect(useTasksStore().list).toEqual([])
+  await auth.acceptSession({ access_token: 'retry', user: { id: 32 } })
+  await writeRecord('tasks', { id: 'only-32', title: '重试成功' })
+  syncApi.commands.mockResolvedValue({ changed: [] })
+  await syncNow()
+  const sent = syncApi.commands.mock.calls.flatMap(([, changes]) => changes.map((x) => x.id))
+  expect(sent).toContain('only-32')
+  expect(sent).not.toContain('only-31')
+  await activateAccount(31)
+  expect(await db.outbox.where('recordId').equals('only-31').count()).toBe(1)
 })

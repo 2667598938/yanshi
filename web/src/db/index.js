@@ -32,7 +32,7 @@ export const db = new Proxy(
 // 每个账号独立 IndexedDB，避免换号后把上一个账号的未同步记录重新入队
 let currentDb = createDb('yanshi_db')
 let accountId = null
-let switchesInFlight = 0
+let switching = null
 
 function createDb(name) {
   const instance = new Dexie(name)
@@ -160,32 +160,32 @@ async function evictSharedMistakeImages(target, owner) {
 // 登录、登出和启动时切换账号数据源。复制游客数据需要显式传入选项。
 export async function activateAccount(userId, { migrateGuest = false } = {}) {
   const nextId = userId ? Number(userId) : null
-  if (nextId === accountId) {
-    if (!currentDb.isOpen()) await currentDb.open()
-    return
+  if (nextId === accountId && !switching && currentDb.isOpen()) return
+
+  // Opening IndexedDB can take arbitrarily long. Only the newest switch may
+  // publish a handle or close the previous one, even when returning to A.
+  const attempt = Symbol()
+  const assertLatest = () => {
+    if (switching !== attempt) throw new Error('账号已切换，请在当前账号重新操作')
   }
-  switchesInFlight += 1
+  const source = currentDb
+  const next =
+    nextId === accountId && !switching
+      ? source
+      : createDb(nextId ? `yanshi_db_u${nextId}` : 'yanshi_db')
+  switching = attempt
   try {
-    let next
+    await next.open()
+    assertLatest()
     let claimedGuest = false
     if (nextId && migrateGuest && accountId === null) {
-      const target = createDb(`yanshi_db_u${nextId}`)
-      await target.open()
-      try {
-        claimedGuest = await migrateGuestData(currentDb, target)
-      } catch (e) {
-        target.close()
-        throw e
-      }
-      await currentDb.close()
-      next = target
-    } else {
-      await currentDb.close()
-      next = createDb(nextId ? `yanshi_db_u${nextId}` : 'yanshi_db')
-      await next.open()
+      claimedGuest = await migrateGuestData(source, next)
+      assertLatest()
     }
     // A cache failure must not prevent login. Reads and writes check ownership separately.
     await evictSharedMistakeImages(next, nextId).catch(() => {})
+    assertLatest()
+    if (source !== next) source.close()
     currentDb = next
     accountId = nextId
 
@@ -196,7 +196,8 @@ export async function activateAccount(userId, { migrateGuest = false } = {}) {
       if (guestCurrent) writeCurrentRaw(CUR_KEY, null)
     }
   } finally {
-    switchesInFlight -= 1
+    if (next !== currentDb) next.close()
+    if (switching === attempt) switching = null
   }
 }
 
@@ -205,10 +206,9 @@ export function localAccountScope() {
   const source = currentDb
   return {
     db: source,
-    isCurrent: () => source === currentDb && switchesInFlight === 0,
+    isCurrent: () => source === currentDb && !switching,
     assertCurrent() {
-      if (source !== currentDb || switchesInFlight > 0)
-        throw new Error('账号已切换，请在当前账号重新操作')
+      if (source !== currentDb || switching) throw new Error('账号已切换，请在当前账号重新操作')
     },
   }
 }
