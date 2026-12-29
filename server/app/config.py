@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     sms_region: str = "ap-guangzhou"
     sms_provider: str = ""  # 留空 = 未接入短信服务
 
+    room_transfer_ttl: int = Field(default=86400, ge=60, le=604800)
     room_sfu_enabled: bool = False
     room_sfu_url: str = ""
     room_sfu_api_key: str = ""

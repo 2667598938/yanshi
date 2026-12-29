@@ -88,3 +88,14 @@ class ApplyReviewInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     approve: bool
+
+
+class TransferRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    to_account: int = Field(ge=1, le=2147483647, strict=True)
+    expected_revision: int = Field(ge=0, le=2147483647, strict=True)
+
+
+class TransferDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_revision: int = Field(ge=1, le=2147483647, strict=True)

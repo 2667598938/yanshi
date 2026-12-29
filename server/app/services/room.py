@@ -13,6 +13,7 @@ from functools import wraps
 
 from sqlalchemy import delete, func, select, update
 
+from ..database import begin_development_transaction
 from ..errors import ApiError
 from ..models import (
     DevicePresence,
@@ -26,6 +27,7 @@ from ..models import (
     RoomPresence,
     User,
 )
+from ..models.room import RoomTransfer
 from ..serializers import iso
 from ..time import utcnow
 from . import billing, room_sharing
@@ -54,6 +56,11 @@ def room_write(fn):
             try:
                 for value in args:
                     if isinstance(value, Room):
+                        if (
+                            db.get_bind().dialect.name == "sqlite"
+                            and not db.connection().connection.driver_connection.in_transaction
+                        ):
+                            begin_development_transaction(db)
                         db.refresh(value, with_for_update=True)
                         actor = next((arg for arg in args if isinstance(arg, User)), None)
                         guard_room_type(db, actor, value)
@@ -525,10 +532,20 @@ def review_apply(db, user, room, apply_id, approve):
     return _apply_dict(row, applicant)
 
 
+def _cancel_transfers(db, room_id, recipient_id=None):
+    stmt = update(RoomTransfer).where(
+        RoomTransfer.room_id == room_id, RoomTransfer.state == "pending"
+    )
+    if recipient_id is not None:
+        stmt = stmt.where(RoomTransfer.recipient_id == recipient_id)
+    db.execute(stmt.values(state="cancelled", revision=RoomTransfer.revision + 1))
+
+
 def _remove_membership(db, member):
     # Serialize against device projection, including heartbeats from other rooms.
     uid, rid = member.user_id, member.room_id
     db.scalar(select(User.id).where(User.id == uid).with_for_update())
+    _cancel_transfers(db, rid, uid)
     invalidate_position(db, rid, uid)
     db.execute(
         update(DevicePresence)
@@ -545,7 +562,7 @@ def leave_room(db, user, room):
     if member is None:
         raise ApiError(400, 40001, "你还不在这个自习室")
     if room.owner_id == user.id:
-        raise ApiError(400, 40001, "房主不能直接退出，请先解散房间")
+        raise ApiError(400, 40001, "房主不能直接退出，请先转让或解散房间")
     _remove_membership(db, member)
     db.commit()
     return {"left": True}
@@ -634,6 +651,7 @@ def dissolve_room(db, user, room):
     if room.owner_id != user.id:
         raise ApiError(403, 40301, "只有房主可以解散房间")
     room.dissolved_at = utcnow()
+    _cancel_transfers(db, room.id)
     db.execute(delete_room_members(room.id))
     invalidate_position(db, room.id)
     db.execute(

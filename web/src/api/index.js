@@ -98,6 +98,18 @@ export const roomApi = {
   leave: (id) => http.post(`/rooms/${id}/leave`, {}),
   update: (id, body) => http.patch(`/rooms/${id}`, body),
   newCode: (id) => http.post(`/rooms/${id}/code`, {}),
+  offerTransfer: (id, recipient, revision) =>
+    http.post(
+      `/rooms/${id}/transfer`,
+      { to_account: recipient, expected_revision: revision },
+      roomRequestOptions,
+    ),
+  decideTransfer: (id, action, revision) =>
+    http.post(
+      `/room-transfers/${id}/${action}`,
+      { expected_revision: revision },
+      roomRequestOptions,
+    ),
   kick: (id, uid) => http.del(`/rooms/${id}/members/${uid}`),
   dissolve: (id) => http.del(`/rooms/${id}`),
 }

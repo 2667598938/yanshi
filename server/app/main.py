@@ -182,6 +182,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(sync.router)
     app.include_router(room.router)
     app.include_router(rooms.router)
+    app.include_router(rooms.transfers)
     app.include_router(attachments.router)
     app.include_router(schools.router)
     if settings.ai_isolated_wallet_ready:

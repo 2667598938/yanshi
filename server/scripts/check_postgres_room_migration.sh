@@ -77,6 +77,7 @@ if [[ "$mode" != migration ]]; then
         # Exercise attachment row locks and cleanup on the migrated database
         # used by the cross-device image tests, in separate disposable copies.
         python -m pytest -q app/tests/postgres_room_browser_check.py \
+            app/tests/test_room_transfer_readback.py \
             app/tests/test_attachment_retention.py::test_proof_reference_committing_while_delete_waits \
             app/tests/test_attachment_retention.py::test_school_ticket_and_learning_images_share_one_retention_rule \
             app/tests/test_attachment_retention.py::test_interrupted_purge_rejects_late_reference_until_maintenance \

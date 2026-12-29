@@ -16,6 +16,8 @@ vi.mock('../src/api', () => ({
     leave: vi.fn(),
     applies: vi.fn(),
     dissolve: vi.fn(),
+    offerTransfer: vi.fn(),
+    decideTransfer: vi.fn(),
   },
 }))
 vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
@@ -303,6 +305,104 @@ it('退出只保留一个确认和请求，取消或失败后可重试', async (
     expect(roomApi.leave).toHaveBeenCalledTimes(2)
   } finally {
     while (confirmState.visible) confirmCancel()
+    wrapper.unmount()
+  }
+})
+
+function transferRoom(owner, pendingId) {
+  return {
+    room: {
+      id: 1,
+      name: '数学自习室',
+      capacity: 4,
+      my_role: owner ? 'owner' : 'member',
+      sharing_confirmed: true,
+      code: owner ? 'ABCDEF' : '',
+      transfer_revision: owner ? pendingId || 0 : undefined,
+      transfer: pendingId
+        ? {
+            id: pendingId,
+            recipient_id: owner ? 2 : 1,
+            revision: 1,
+            deadline: '2030-01-01T10:20:00Z',
+          }
+        : undefined,
+    },
+    joined: true,
+    members: [
+      { user_id: 1, nickname: '小林', role: owner ? 'owner' : 'member' },
+      { user_id: 2, nickname: '小周', role: owner ? 'member' : 'owner' },
+    ],
+    messages: [],
+  }
+}
+
+it('发起房主转让需本人确认，撤回前保留管理权，原房主在角色变化时关闭管理面板', async () => {
+  roomApi.get.mockResolvedValue(transferRoom(true))
+  roomApi.applies.mockResolvedValue({ items: [] })
+  roomApi.offerTransfer.mockReset().mockResolvedValue({ id: 42 })
+  roomApi.decideTransfer.mockReset().mockResolvedValue({})
+  const wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  try {
+    await flushPromises()
+    await wrapper.get('.gear').trigger('click')
+    const offer = wrapper.findAll('button').find((x) => x.text() === '转让房主')
+    await offer.trigger('click')
+    expect(confirmState.message).toContain('小周')
+    confirmCancel()
+    await flushPromises()
+    expect(roomApi.offerTransfer).not.toHaveBeenCalled()
+    await offer.trigger('click')
+    roomApi.get.mockResolvedValue(transferRoom(true, 42))
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.offerTransfer).toHaveBeenCalledExactlyOnceWith(1, 2, 0)
+    expect(wrapper.get('.transfer-card').text()).toContain('小周')
+    await wrapper.get('.transfer-card button').trigger('click')
+    roomApi.get.mockResolvedValue(transferRoom(true))
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.decideTransfer).toHaveBeenCalledExactlyOnceWith(42, 'cancel', 1)
+    expect(wrapper.find('.transfer-card').exists()).toBe(false)
+    await wrapper.get('.gear').trigger('click')
+    expect(wrapper.text()).toContain('ABCDEF')
+    roomApi.get.mockResolvedValue(transferRoom(false))
+    window.dispatchEvent(new Event('online'))
+    await flushPromises()
+    expect(wrapper.find('.room-manage-sheet').exists()).toBe(false)
+    await wrapper.get('.gear').trigger('click')
+    expect(wrapper.text()).not.toContain('ABCDEF')
+    expect(wrapper.text()).not.toContain('转让房主')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('邀请已变更时旧确认无效，提交响应丢失后回读最新角色', async () => {
+  roomApi.get.mockResolvedValue(transferRoom(false, 42))
+  roomApi.decideTransfer.mockReset().mockRejectedValue(new Error('网络异常'))
+  const wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  try {
+    await flushPromises()
+    const accept = wrapper.get('.transfer-card .btn-primary')
+    await accept.trigger('click')
+    roomApi.get.mockResolvedValue(transferRoom(false, 43))
+    window.dispatchEvent(new Event('online'))
+    await flushPromises()
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.decideTransfer).not.toHaveBeenCalled()
+    await accept.trigger('click')
+    await accept.trigger('click')
+    roomApi.get.mockResolvedValue(transferRoom(true))
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.decideTransfer).toHaveBeenCalledExactlyOnceWith(43, 'accept', 1)
+    expect(confirmState.visible).toBe(false)
+    expect(wrapper.find('.transfer-card').exists()).toBe(false)
+    await wrapper.get('.gear').trigger('click')
+    expect(wrapper.text()).toContain('房间管理')
+  } finally {
     wrapper.unmount()
   }
 })

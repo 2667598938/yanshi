@@ -476,3 +476,61 @@ def test_room_lost_revoke_receipt_and_reconnect(client):
         expect(page.locator(".sync-bar")).not_to_be_attached()
         expect(other).not_to_contain_text("2026-01-01")
         assert receipts == [200]
+
+
+def test_room_transfer_confirmation_and_readback(client):
+    from playwright.sync_api import expect
+
+    with room_browser(client) as (open_room, _, _, _):
+        owner = open_room(1, 390)
+        recipient = open_room(2, 1280)
+
+        def click(page, label):
+            page.get_by_role("button", name=label, exact=True).click()
+
+        def check_owner(name):
+            for page in (owner, recipient):
+                seats = page.locator(".seat-name").filter(has_text="房主")
+                expect(seats).to_have_count(1)
+                expect(seats).to_contain_text(name)
+
+        check_owner("好友1")
+        click(owner, "房间设置")
+        old_code = owner.locator(".room-manage-sheet p").filter(has_text="房间码").inner_text()
+        click(owner, "转让房主")
+        owner.get_by_test_id("confirm-cancel").click()
+        expect(owner.locator(".transfer-card")).to_have_count(0)
+        for action, actor in [
+            ("撤回转让", owner),
+            ("拒绝转让", recipient),
+            ("接受转让", recipient),
+        ]:
+            click(owner, "转让房主")
+            owner.get_by_test_id("confirm-ok").click()
+            expect(owner.locator(".transfer-card")).to_contain_text("好友2")
+            recipient.reload(wait_until="domcontentloaded")
+            expect(recipient.locator(".transfer-card")).to_contain_text("好友1")
+            check_owner("好友1")
+            if action == "接受转让":
+                click(owner, "房间设置")
+                expect(owner.locator(".room-manage-sheet")).to_be_visible()
+            click(actor, action)
+            actor.get_by_test_id("confirm-ok").click()
+            for page in (owner, recipient):
+                expect(page.locator(".transfer-card")).to_have_count(0, timeout=15000)
+            if action != "接受转让":
+                check_owner("好友1")
+                click(owner, "房间设置")
+
+        expect(owner.locator(".room-manage-sheet")).to_have_count(0)
+        check_owner("好友2")
+        for page in (owner, recipient):
+            page.reload(wait_until="domcontentloaded")
+        check_owner("好友2")
+        click(owner, "房间设置")
+        expect(owner.locator(".sheet-title")).to_have_text("房间设置")
+        expect(owner.locator(".room-manage-sheet")).not_to_contain_text("房间码")
+        click(recipient, "房间设置")
+        expect(recipient.locator(".sheet-title")).to_have_text("房间管理")
+        expect(recipient.locator(".room-manage-sheet")).not_to_contain_text(old_code)
+        expect(recipient.locator(".room-manage-sheet")).to_contain_text("复制房间码")

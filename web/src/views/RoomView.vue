@@ -303,6 +303,11 @@ async function pullRoom(current) {
     loadError.value = ''
     return
   }
+  if (joined.value && room.value?.my_role !== data.room.my_role) {
+    showManage.value = false
+    applies.value = []
+    manualCopy.value = null
+  }
   room.value = data.room
   if (route.name === 'room') router.replace(`/rooms/${data.room.id}`)
   joined.value = true
@@ -441,7 +446,7 @@ async function loadApplies() {
   const version = membershipVersion
   try {
     const data = await roomApi.applies(roomId.value)
-    if (!isCurrent() || version !== membershipVersion) return
+    if (!isCurrent() || !isOwner.value || version !== membershipVersion) return
     applies.value = data.items || []
   } catch {
     applies.value = []
@@ -654,7 +659,7 @@ async function saveManage() {
       body.capacity = manageForm.value.capacity
     }
     const updated = await roomApi.update(roomId.value, body)
-    if (!isCurrent() || version !== membershipVersion) return
+    if (!isCurrent() || !isOwner.value || version !== membershipVersion) return
     room.value = { ...room.value, ...updated, sharing: room.value.sharing }
     showManage.value = false
     toast('房间信息已更新')
@@ -672,7 +677,7 @@ async function changeCode() {
   if (!isCurrent() || version !== membershipVersion) return
   try {
     const next = await roomApi.newCode(roomId.value)
-    if (!isCurrent() || version !== membershipVersion) return
+    if (!isCurrent() || !isOwner.value || version !== membershipVersion) return
     room.value = { ...room.value, code: next.code }
     toast(`新房间码：${next.code}`)
   } catch (e) {
@@ -702,6 +707,75 @@ async function dissolve() {
     if (isCurrentRoom()) toast(e.message)
   } finally {
     dissolving.value = false
+  }
+}
+
+const transferring = ref(false)
+const transfer = computed(() => room.value?.transfer)
+const recipientName = computed(
+  () =>
+    members.value.find((m) => m.user_id === transfer.value?.recipient_id)?.nickname || '指定成员',
+)
+async function handleTransfer(action, member) {
+  if (transferring.value || loadError.value || !isCurrent() || !joined.value) return
+  const target = room.value
+  const offer = transfer.value
+  const routeId = roomId.value
+  const version = membershipVersion
+  const current = () =>
+    isCurrent() &&
+    joined.value &&
+    version === membershipVersion &&
+    roomId.value === routeId &&
+    room.value?.id === target.id
+  const prompts = {
+    offer: `邀请「${member?.nickname}」（成员 ${member?.user_id}）接任「${target.name}」房主？对方接受后你将成为普通成员，原房间码立即失效。`,
+    accept: `确认接任「${target.name}」房主？你将负责管理成员和入房申请，系统会更换房间码。`,
+    decline: '拒绝这次转让？房主不变。',
+    cancel: '撤回转让邀请？对方将无法再接受这次邀请。',
+  }
+  transferring.value = true
+  try {
+    if (!(await askConfirm(prompts[action])) || !current()) return
+    if (
+      loadError.value ||
+      room.value.my_role !== target.my_role ||
+      room.value.transfer_revision !== target.transfer_revision ||
+      transfer.value?.id !== offer?.id ||
+      transfer.value?.revision !== offer?.revision
+    ) {
+      return toast('转让状态已改变，请重新查看')
+    }
+    if (action === 'offer') {
+      if (
+        !isOwner.value ||
+        offer ||
+        !members.value.some((m) => m.user_id === member.user_id && m.role === 'member')
+      )
+        return
+      await roomApi.offerTransfer(target.id, member.user_id, target.transfer_revision)
+    } else {
+      if (!offer || (action === 'cancel' ? !isOwner.value : offer.recipient_id !== auth.user?.id))
+        return
+      await roomApi.decideTransfer(offer.id, action, offer.revision)
+    }
+    if (!current()) return
+    showManage.value = false
+    toast(
+      {
+        offer: '已发出邀请，等待对方确认',
+        accept: '你已成为房主，房间码已更换',
+        decline: '已拒绝转让',
+        cancel: '已撤回转让',
+      }[action],
+    )
+    await refreshRoom()
+  } catch (error) {
+    if (!current()) return
+    toast(error.message || '未能确认转让结果，请查看房间最新状态')
+    await refreshRoom()
+  } finally {
+    transferring.value = false
   }
 }
 
@@ -796,6 +870,41 @@ function retryLoad() {
           </div>
         </div>
 
+        <section v-if="joined && transfer" class="card transfer-card" aria-label="房主转让">
+          <strong>{{ isOwner ? '等待对方确认' : '房主转让邀请' }}</strong>
+          <p v-if="isOwner">已邀请「{{ recipientName }}」接任。对方接受前，你仍是房主。</p>
+          <p v-else>「{{ room.owner?.nickname }}」邀请你接任房主。接受后，你将获得房间管理权限。</p>
+          <p>
+            有效期至
+            {{ new Date(transfer.deadline).toLocaleString('zh-CN') }}，转让成功后将更换房间码。
+          </p>
+          <div>
+            <button
+              v-if="isOwner"
+              class="btn btn-outline"
+              :disabled="transferring || !!loadError"
+              @click="handleTransfer('cancel')"
+            >
+              撤回转让
+            </button>
+            <template v-else>
+              <button
+                class="btn btn-primary"
+                :disabled="transferring || !!loadError"
+                @click="handleTransfer('accept')"
+              >
+                接受转让
+              </button>
+              <button
+                class="btn btn-outline"
+                :disabled="transferring || !!loadError"
+                @click="handleTransfer('decline')"
+              >
+                拒绝转让
+              </button>
+            </template>
+          </div>
+        </section>
         <div v-if="joined && room?.sharing_confirmed === false" class="card sharing-consent">
           <strong>旧房间需要重新确认共享</strong>
           <p>确认后仅共享在线与学习状态。其他字段按本房设置授权，可随时开启隐私模式。</p>
@@ -1267,12 +1376,21 @@ function retryLoad() {
                 )"
                 :key="member.user_id"
               >
-                <span>{{ member.nickname }}</span><button
+                <span>{{ member.nickname }}</span>
+                <button
+                  v-if="
+                    room.transfer_revision != null &&
+                    room.sharing_confirmed &&
+                    !transfer &&
+                    member.role === 'member'
+                  "
                   class="btn btn-outline"
-                  @click="kick(member)"
+                  :disabled="transferring || !!loadError"
+                  @click="handleTransfer('offer', member)"
                 >
-                  移出成员
+                  转让房主
                 </button>
+                <button class="btn btn-outline" @click="kick(member)">移出成员</button>
               </div>
             </div>
             <label class="sf"
@@ -1456,8 +1574,28 @@ function retryLoad() {
   grid-column: 1/-1;
   margin-top: 12px;
 }
+.transfer-card {
+  grid-column: 1/-1;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.transfer-card p {
+  margin: 6px 0 10px;
+  font-size: 14px;
+  color: var(--sub);
+}
+.transfer-card > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.manage-members > div > span {
+  flex: 1 1 70px;
+  overflow-wrap: anywhere;
+}
 .manage-members > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
   align-items: center;
