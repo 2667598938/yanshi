@@ -5,7 +5,6 @@ from unittest.mock import Mock
 
 from codex_pr_status import GitHub, summarize
 
-
 SHA = 'a' * 40
 CI = '.github/workflows/ci.yml'
 IDENTITY = '.github/workflows/r1-identity.yml'
@@ -19,8 +18,9 @@ def review(i, state='APPROVED', login='reviewer', **extra):
 
 
 def run(i, path=CI, **extra):
+    link = {key: PR[key] for key in ('number', 'head', 'base')}
     return {'id': i, 'path': path, 'status': 'completed', 'conclusion': 'success', 'head_sha': SHA,
-            'run_number': i, 'run_attempt': 1, 'event': 'pull_request', 'pull_requests': [{'number': 32}], **extra}
+            'run_number': i, 'run_attempt': 1, 'event': 'pull_request', 'pull_requests': [link], **extra}
 
 
 class DispatchTests(unittest.TestCase):
@@ -47,6 +47,21 @@ class DispatchTests(unittest.TestCase):
         state = summarize(PR, [], runs, [CI, IDENTITY])
         self.assertEqual(state['ci_state'], 'missing')
         self.assertEqual(state['workflows'][IDENTITY], {'state': 'missing'})
+
+    def test_same_head_must_be_checked_again_after_base_advances(self):
+        moved = dict(PR, base={'sha': 'c' * 40})
+        state = summarize(moved, [review(1)], [run(1)], [CI])
+        self.assertEqual(state['ci_state'], 'missing')
+        self.assertEqual(state['base_sha'], moved['base']['sha'])
+        current = run(2, pull_requests=[moved])
+        self.assertEqual(summarize(moved, [], [run(1), current], [CI])['ci_state'], 'success')
+
+    def test_run_requires_both_commits_on_the_same_pr_link(self):
+        for link in ({'number': 32}, dict(PR, base=None), dict(PR, head={'sha': 'c' * 40})):
+            with self.subTest(link=link):
+                other = dict(PR, number=345)
+                runs = [run(1, pull_requests=[link, other])]
+                self.assertEqual(summarize(PR, [], runs, [CI])['ci_state'], 'missing')
 
     def test_pending_rerun_supersedes_failure_and_extra_failing_workflow_blocks(self):
         runs = [run(1, run_attempt=2, status='queued', conclusion=None), run(1, conclusion='failure')]
@@ -78,6 +93,16 @@ class DispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'PR changed'):
             api.snapshot(32, [CI])
         self.assertIn('per_page=100&page=2', api.get.call_args_list[2].args[0])
+
+    def test_base_must_be_valid_and_remain_stable_during_read(self):
+        api = GitHub('owner/repo')
+        api.get = Mock(return_value=(dict(PR, base={'sha': 'main'}), ''))
+        with self.assertRaisesRegex(ValueError, 'unexpected base SHA'):
+            api.snapshot(32, [CI])
+        api.get = Mock(side_effect=[(PR, ''), ([], ''), ({'workflow_runs': [run(1)]}, ''),
+                                    (dict(PR, base={'sha': 'd' * 40}), '')])
+        with self.assertRaisesRegex(ValueError, 'PR changed'):
+            api.snapshot(32, [CI])
 
 
 if __name__ == '__main__':

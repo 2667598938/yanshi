@@ -1,12 +1,11 @@
-#!/usr/bin/env python3
 """Read a PR's GitHub review and Actions evidence as a JSON scheduling hint."""
 
 import argparse
 import json
 import os
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -40,7 +39,12 @@ def ci_summary(pr, runs, required):
     for run in runs:
         if run['head_sha'] != pr['head']['sha'] or run['event'] != 'pull_request':
             continue
-        if not any(item['number'] == pr['number'] for item in run['pull_requests']):
+        # Retargeting a PR or advancing its base can change the tested merge
+        # without changing the head. Require one link for the exact pair.
+        if not any(item.get('number') == pr['number']
+                   and (item.get('head') or {}).get('sha') == pr['head']['sha']
+                   and (item.get('base') or {}).get('sha') == pr['base']['sha']
+                   for item in run.get('pull_requests') or []):
             continue
         path = run['path']
         if path == '.github/workflows/codex-coordination.yml':
@@ -90,7 +94,7 @@ def summarize(pr, reviews, runs, required):
         action = 'wait_for_ci'
     else:
         action = 'verify_audit_and_merge_requirements'
-    return {'pr': pr['number'], 'head_sha': pr['head']['sha'], 'pr_state': state,
+    return {'pr': pr['number'], 'head_sha': pr['head']['sha'], 'base_sha': pr['base']['sha'], 'pr_state': state,
             'review_state': review, 'ci_state': ci, 'workflows': workflows, 'next_action': action}
 
 
@@ -121,8 +125,9 @@ class GitHub:
         path = f'/pulls/{number}'
         pr, _ = self.get(path)
         sha = pr['head']['sha']
-        if not re.fullmatch('[0-9a-f]{40}', sha):
-            raise ValueError('unexpected head SHA')
+        for ref in ('head', 'base'):
+            if not re.fullmatch('[0-9a-f]{40}', pr[ref]['sha']):
+                raise ValueError(f'unexpected {ref} SHA')
         reviews = list(self.pages(path + '/reviews'))
         runs = self.pages('/actions/runs?event=pull_request&head_sha=' + sha, 'workflow_runs')
         snapshot = summarize(pr, reviews, runs, required)
