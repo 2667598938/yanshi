@@ -27,27 +27,14 @@ def _minutes(start, end):
 def _resolve_attachment_ids(db, user, ids=None, keys=None):
     ids = list(dict.fromkeys(ids or []))
     keys = [key for key in dict.fromkeys(keys or []) if key]
-    if ids:
-        owned = db.scalars(
-            select(Attachment.id).where(
-                Attachment.id.in_(ids),
-                Attachment.uploader_id == user.id,
-                Attachment.deleted_at.is_(None),
-            )
-        ).all()
-        if set(owned) != set(ids):
+    if ids or keys:
+        from .attachments import lock_attachments
+
+        rows = lock_attachments(db, ids=ids, keys=keys, owner_id=user.id)
+        by_key = {row.object_key: row.id for row in rows}
+        if not set(ids).issubset(by_key.values()) or not set(keys).issubset(by_key):
             raise ApiError(403, 40301, "附件不属于当前用户")
-    if keys:
-        rows = db.scalars(
-            select(Attachment).where(
-                Attachment.object_key.in_(keys),
-                Attachment.uploader_id == user.id,
-                Attachment.deleted_at.is_(None),
-            )
-        ).all()
-        if {row.object_key for row in rows} != set(keys):
-            raise ApiError(403, 40301, "附件不属于当前用户")
-        ids = list(dict.fromkeys([*ids, *[row.id for row in rows]]))
+        ids = list(dict.fromkeys([*ids, *(by_key[key] for key in keys)]))
     if len(ids) > 9:
         raise ApiError(400, 40001, "附件最多九个")
     return ids

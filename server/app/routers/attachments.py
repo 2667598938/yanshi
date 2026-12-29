@@ -129,7 +129,7 @@ def storage(request: Request, user: User = Depends(get_current_user), db=Depends
 
 @router.post("/reclaim")
 def reclaim(request: Request, user: User = Depends(get_current_user), db=Depends(get_db)):
-    rows = logic.orphan_attachments(db, user.id)
+    rows = logic.orphan_attachments(db, user.id, lock=True)
     freed = 0
     deleted = []
     failures = []
@@ -137,7 +137,7 @@ def reclaim(request: Request, user: User = Depends(get_current_user), db=Depends
         try:
             storage = ImageStorage.for_attachment(request.app.state.settings, row)
             storage.delete(row.object_key)
-        except ApiError:
+        except (ApiError, OSError):
             failures.append(row.object_key)
             continue
         db.delete(row)
@@ -161,11 +161,14 @@ def reclaim(request: Request, user: User = Depends(get_current_user), db=Depends
 def delete_attachment(
     key: str, request: Request, user: User = Depends(get_current_user), db=Depends(get_db)
 ):
-    row = db.scalar(select(Attachment).where(Attachment.object_key == key))
+    matches = logic.lock_attachments(db, keys=[key])
+    row = matches[0] if matches else None
     if not row or (
         row.uploader_id != user.id and (user.role != "admin" or row.biz_type in {"mistake", "ai"})
     ):
         raise ApiError(404, 40401, "图片不存在")
+    if logic.protected_business_image(db, row):
+        raise ApiError(409, 40901, "运营素材或已提交的凭证不能通过个人附件接口删除")
     logic.mark_deleted(row)
     if user.avatar_key == key:
         user.avatar_key = ""

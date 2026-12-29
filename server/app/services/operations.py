@@ -311,7 +311,7 @@ def mark_contacted(db, user, order_no):
 
 
 def submit_proof(db, user, order_no, proof_keys, note):
-    from ..models import Attachment
+    from .attachments import lock_attachments
 
     order = _get_manual_order(db, order_no, lock=True)
     if order.user_id != user.id:
@@ -323,7 +323,7 @@ def submit_proof(db, user, order_no, proof_keys, note):
         raise ApiError(400, 40001, "请至少上传一张付款凭证")
     if len(keys) > 6:
         raise ApiError(400, 40001, "付款凭证最多六张")
-    rows = db.scalars(select(Attachment).where(Attachment.object_key.in_(keys))).all()
+    rows = lock_attachments(db, keys=keys)
     if len(rows) != len(keys):
         raise ApiError(400, 40001, "付款凭证不存在")
     for row in rows:

@@ -16,6 +16,7 @@ from ..models import (
     AIMessage,
     Attachment,
     AttachmentWrite,
+    CommerceManualOrder,
     Inspiration,
     LearningRecord,
     School,
@@ -306,6 +307,59 @@ def purge_deleted_attachments(session_factory, settings, limit=100):
 ORPHAN_GRACE_HOURS = 24
 
 
+def lock_attachments(db, *, keys=(), ids=(), owner_id=None):
+    """Serialize business submissions with deletion, in the same order as reclaim."""
+    _write_transaction(db)
+    query = select(Attachment).where(or_(Attachment.object_key.in_(keys), Attachment.id.in_(ids)))
+    if owner_id is not None:
+        query = query.where(Attachment.uploader_id == owner_id, Attachment.deleted_at.is_(None))
+    return db.scalars(
+        query.order_by(Attachment.id).with_for_update().execution_options(populate_existing=True)
+    ).all()
+
+
+def proof_keys_in_use(db, user_id):
+    # Keep every retained order's evidence, including cancelled and settled ones.
+    keys = {
+        key
+        for items in db.scalars(
+            select(CommerceManualOrder.proof_keys).where(CommerceManualOrder.user_id == user_id)
+        )
+        for key in items or []
+    }
+    ticket_ids = [
+        int(item)
+        for ids in db.scalars(
+            select(SupportTicket.attachment_ids).where(SupportTicket.user_id == user_id)
+        ).all()
+        for item in (ids or [])
+    ]
+    if ticket_ids:
+        keys.update(
+            db.scalars(select(Attachment.object_key).where(Attachment.id.in_(ticket_ids))).all()
+        )
+    message_ids = [
+        int(item)
+        for ids in db.scalars(
+            select(SupportMessage.attachment_ids).where(SupportMessage.author_id == user_id)
+        ).all()
+        for item in (ids or [])
+    ]
+    if message_ids:
+        keys.update(
+            db.scalars(select(Attachment.object_key).where(Attachment.id.in_(message_ids))).all()
+        )
+    return keys
+
+
+def protected_business_image(db, row):
+    # Shared operations assets can be embedded as URLs in rich text, revisions
+    # and order snapshots. A personal space scan cannot establish their lifetime.
+    return row.biz_type == "ops" or (
+        row.biz_type == "proof" and row.object_key in proof_keys_in_use(db, row.uploader_id)
+    )
+
+
 def referenced_keys(db, user_id):
     """仍在题目、相册、聊天、头像、励志投稿中被引用的本人附件 key。"""
     keys = set()
@@ -333,28 +387,7 @@ def referenced_keys(db, user_id):
     for row in db.scalars(select(Inspiration).where(Inspiration.user_id == user_id)).all():
         if row.image_key:
             keys.add(row.image_key)
-    ticket_ids = [
-        int(item)
-        for ids in db.scalars(
-            select(SupportTicket.attachment_ids).where(SupportTicket.user_id == user_id)
-        ).all()
-        for item in (ids or [])
-    ]
-    if ticket_ids:
-        keys.update(
-            db.scalars(select(Attachment.object_key).where(Attachment.id.in_(ticket_ids))).all()
-        )
-    message_ids = [
-        int(item)
-        for ids in db.scalars(
-            select(SupportMessage.attachment_ids).where(SupportMessage.author_id == user_id)
-        ).all()
-        for item in (ids or [])
-    ]
-    if message_ids:
-        keys.update(
-            db.scalars(select(Attachment.object_key).where(Attachment.id.in_(message_ids))).all()
-        )
+    keys.update(proof_keys_in_use(db, user_id))
     for image_keys in db.scalars(
         select(AIMessage.image_keys)
         .join(AIConversation, AIConversation.id == AIMessage.conversation_id)
@@ -365,13 +398,27 @@ def referenced_keys(db, user_id):
     return keys
 
 
-def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS):
+def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS, lock=False):
     cutoff = utcnow() - timedelta(hours=grace_hours)
+    query = select(Attachment).where(
+        Attachment.uploader_id == user_id,
+        Attachment.deleted_at.is_(None),
+        Attachment.biz_type != "ops",
+        Attachment.created_at <= cutoff,
+    )
+    if lock:
+        _write_transaction(db)
+        query = (
+            query.order_by(Attachment.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    rows = db.scalars(query).all()
+    if not rows:
+        return []
+    # A submitter that committed while we waited for the lock must be visible.
     used = referenced_keys(db, user_id)
-    rows = db.scalars(
-        select(Attachment).where(Attachment.uploader_id == user_id, Attachment.deleted_at.is_(None))
-    ).all()
-    return [row for row in rows if row.object_key not in used and row.created_at <= cutoff]
+    return [row for row in rows if row.object_key not in used]
 
 
 def storage_summary(db, user_id, quota_bytes, *, grace_hours=ORPHAN_GRACE_HOURS):

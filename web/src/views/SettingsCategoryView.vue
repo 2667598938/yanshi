@@ -476,7 +476,7 @@ async function reclaimImages() {
   if (storageBusy.value) return
   if (
     !(await askConfirm(
-      '只回收超过 24 小时且未被题目、相册、聊天、头像或励志投稿引用的图片。确认回收？',
+      '只回收超过 24 小时且未被引用的个人图片。已提交的凭证和运营素材会保留。确认回收？',
     ))
   )
     return
@@ -1062,7 +1062,7 @@ function closeAndManageSchools() {
             <p class="about-h">回收规则</p>
             <p>
               只处理上传超过 {{ imageSpace.grace_hours }} 小时、且未被错题图片、梦校相册/校徽、AI
-              对话、头像或励志投稿引用的本人附件；仍被使用的图片不会被删除。
+              对话、头像、励志投稿、订单或工单引用的本人附件。运营素材不参与个人空间回收。
             </p>
             <button
               class="btn btn-outline btn-block"
