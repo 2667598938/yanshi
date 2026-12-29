@@ -81,6 +81,7 @@ if [[ "$mode" != migration ]]; then
             app/tests/mistake_reasons_browser_check.py \
             app/tests/test_room_transfer_readback.py \
             app/tests/test_attachment_recovery.py::test_recover_object_after_exit_before_commit \
+            app/tests/test_attachment_recovery.py::test_upload_shutdown_failure_preserves_intent_and_retry \
             app/tests/test_attachment_retention.py::test_business_references_survive_cleanup \
             app/tests/test_attachment_retention.py::test_reclaim_storage_failure_retains_charged_tombstone_for_retry \
             app/tests/test_attachment_retention.py::test_audit_rollback_cannot_remove_live_bytes \

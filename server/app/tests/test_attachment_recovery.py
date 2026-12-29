@@ -41,6 +41,117 @@ class FakeBucket:
         pass
 
 
+@pytest.mark.parametrize("operation", ["save", "read_private", "presigned_url"])
+@pytest.mark.parametrize("failure", ["connect", "request", "close"])
+def test_cloud_client_failure_is_a_storage_error(tmp_path, monkeypatch, operation, failure):
+    from app.config import Settings
+    from app.errors import ApiError
+
+    storage = ImageStorage(
+        Settings(
+            _env_file=None,
+            environment="test",
+            image_directory=tmp_path,
+            image_storage="qiniu",
+            qiniu_access_key="fixture",
+            qiniu_bucket="synthetic",
+        )
+    )
+    key = "mistake/1/" + "a" * 32 + ".jpg"
+    events = []
+
+    def step(name):
+        events.append(name)
+        if name == failure:
+            raise RuntimeError("synthetic provider detail")
+
+    def request(*args, **kwargs):
+        step("request")
+        return {"Body": jpeg_bytes()}
+
+    def connect():
+        step("connect")
+        return SimpleNamespace(
+            put_object=request,
+            get_object=request,
+            generate_presigned_url=request,
+            close=lambda: step("close"),
+        )
+
+    monkeypatch.setattr(storage, "_s3_client", connect)
+    with pytest.raises(ApiError) as exc:
+        if operation == "save":
+            storage.save(key, jpeg_bytes(), 1)
+        else:
+            getattr(storage, operation)(key)
+    assert (exc.value.status, exc.value.code) == (502, 50201)
+    assert "synthetic provider detail" not in exc.value.message
+    assert events == (["connect"] if failure == "connect" else ["connect", "request", "close"])
+
+
+@pytest.mark.parametrize("failure", ["read", "body_close"])
+def test_cloud_read_always_closes_stream_and_client(tmp_path, monkeypatch, failure):
+    from app.errors import ApiError
+
+    events = []
+
+    def step(name):
+        events.append(name)
+        if name == failure:
+            raise OSError("synthetic stream failure")
+        return b"data"
+
+    body = SimpleNamespace(read=lambda limit: step("read"), close=lambda: step("body_close"))
+    bucket = SimpleNamespace(
+        get_object=lambda **kwargs: {"Body": body}, close=lambda: step("client_close")
+    )
+    settings = SimpleNamespace(
+        image_directory=tmp_path, image_max_bytes=10, qiniu_bucket="synthetic"
+    )
+    storage = ImageStorage(settings)
+    monkeypatch.setattr(storage, "_s3_client", lambda: bucket)
+    with pytest.raises(ApiError) as exc:
+        storage.read_private("mistake/1/" + "a" * 32 + ".jpg")
+    assert (exc.value.status, exc.value.code) == (502, 50201)
+    assert events == ["read", "body_close", "client_close"]
+
+
+def test_upload_shutdown_failure_preserves_intent_and_retry(client, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    uid, me = account(client, admin(client), 1)
+    state = client.app.state
+    settings = state.settings
+    root = settings.image_directory
+    monkeypatch.setattr(settings, "image_storage", "qiniu")
+    monkeypatch.setattr(settings, "qiniu_access_key", "fixture")
+    monkeypatch.setattr(settings, "qiniu_bucket", "synthetic")
+
+    class LostAck(FakeBucket):
+        def close(self):
+            raise RuntimeError("synthetic provider detail")
+
+    monkeypatch.setattr(ImageStorage, "_s3_client", lambda self: LostAck(root))
+    result = retry_upload(TestClient(client.app, raise_server_exceptions=False), me)
+    assert result.status_code == 502 and result.json()["code"] == 50201
+    assert "synthetic provider detail" not in result.text
+    with state.session_factory() as db:
+        [intent] = db.scalars(select(AttachmentWrite)).all()
+        abandoned = root / intent.object_key
+        assert abandoned.is_file() and attachments.used_bytes(db, uid) == 0
+        intent.retry_at = utcnow()
+        db.commit()
+    monkeypatch.setattr(ImageStorage, "_s3_client", lambda self: FakeBucket(root))
+    saved = retry_upload(client, me).json()["data"]
+    assert retry_upload(client, me).json()["data"] == saved
+    assert attachments.recover_interrupted_writes(state.session_factory, settings) == 1
+    assert not abandoned.exists()
+    assert (root / saved["key"]).stat().st_size == saved["size"]
+    with state.session_factory() as db:
+        assert attachments.used_bytes(db, uid) == saved["size"]
+        assert db.scalar(select(AttachmentWrite)) is None
+
+
 def interrupted_write(url, directory, uid, backend):
     from app.config import Settings
     from app.database import make_database
