@@ -11,6 +11,7 @@ vi.mock('../src/api', () => ({
     campaigns: vi.fn(),
     claims: vi.fn(),
     coupons: vi.fn(),
+    revokeCoupon: vi.fn(),
     patchCampaign: vi.fn(),
     setStatus: vi.fn(),
   },
@@ -127,5 +128,68 @@ it('在活动编辑区和发布确认中区分直接赠额与额度券的有效�
   await flushPromises()
   expect(w.text()).toContain('额度有效期（天）')
   expect(w.text()).toContain('额度自发放起有效 30 天')
+  w.unmount()
+})
+
+it('旧折扣活动和待审快照缺少比例时给出原因，保留编辑和驳回入口', async () => {
+  const reward = { kind: 'discount', days: 1, units: 1 }
+  const issue = '折扣券配置不完整或无效'
+  const legacy = { ...item, reward_type: 'coupon', reward_value: reward, reward_issue: issue }
+  m.campaigns.mockResolvedValue([
+    { ...legacy, id: 8, status: 'draft' },
+    { ...legacy, id: 9, status: 'paused' },
+    { ...legacy, id: 10, status: 'published' },
+  ])
+  m.claims.mockResolvedValue([
+    {
+      claim_no: 'legacy',
+      status: 'pending',
+      campaign_id: 10,
+      user_id: 21,
+      reward_snapshot: { type: 'coupon', value: reward },
+      reward_issue: issue,
+    },
+  ])
+  m.coupons.mockResolvedValue([])
+  const w = mount(Marketing)
+  await flushPromises()
+  expect(w.text()).not.toContain('undefined%')
+  for (const card of w.findAll('.campaign')) expect(card.text()).toContain('折扣券')
+  const disabled = (label) => w.findAll('button').find((b) => b.text() === label).element.disabled
+  for (const label of ['发布', '恢复', '通过']) expect(disabled(label)).toBe(true)
+  for (const label of ['编辑', '暂停', '驳回']) expect(disabled(label)).toBe(false)
+  await click(w, '编辑')
+  expect(w.vm.form.discount_percent).toBe('')
+  w.unmount()
+})
+
+it('撤销前核对券码和实际归属，取消时不改变历史券', async () => {
+  m.campaigns.mockResolvedValue([])
+  m.claims.mockResolvedValue([])
+  m.coupons.mockResolvedValue([
+    {
+      id: 91,
+      code: 'OLD234',
+      kind: 'discount',
+      user_id: 21,
+      status: 'unavailable',
+      unavailable_reason: '请核对原活动和领取记录',
+    },
+    { id: 92, code: 'FREE', user_id: null, status: 'used' },
+    { id: 93, code: 'UNKNOWN', status: 'used' },
+  ])
+  const w = mount(Marketing)
+  await flushPromises()
+  for (const label of ['用户 #21', '未绑定', '归属未知', '待处理', '请核对原活动和领取记录'])
+    expect(w.text()).toContain(label)
+  askConfirm.mockResolvedValueOnce(false)
+  await click(w, '撤销')
+  expect(askConfirm).toHaveBeenLastCalledWith(
+    expect.stringMatching(/OLD234.*用户 #21.*无法恢复/),
+    expect.objectContaining({ danger: true }),
+  )
+  expect(m.revokeCoupon).not.toHaveBeenCalled()
+  await click(w, '撤销')
+  expect(m.revokeCoupon).toHaveBeenCalledExactlyOnceWith(91)
   w.unmount()
 })

@@ -87,6 +87,20 @@ def _reward_days(days):
     return max(int(days or 30), 1)
 
 
+def _invalid_discount_reward(reward_type, value):
+    return (
+        reward_type == "coupon"
+        and isinstance(value, dict)
+        and value.get("kind") == "discount"
+        and coupon_service.invalid_discount(value)
+    )
+
+
+def _require_discount_terms(reward_type, value):
+    if _invalid_discount_reward(reward_type, value):
+        raise ApiError(409, 40908, coupon_service.INVALID_DISCOUNT_MESSAGE)
+
+
 def campaign_payload(row, *, admin=False):
     data = {
         "id": row.id,
@@ -122,6 +136,8 @@ def campaign_payload(row, *, admin=False):
     elif row.reward_type == "coupon" and data["reward_value"].get("kind") == "token_units":
         data["token_valid_days"] = REDEEMED_CREDIT_DAYS
     if admin:
+        if _invalid_discount_reward(row.reward_type, row.reward_value):
+            data["reward_issue"] = coupon_service.INVALID_DISCOUNT_REASON
         data["created_by"] = row.created_by
         data["audience_value"] = list(row.audience_value or [])
         data["unit_cost_cents"] = row.unit_cost_cents
@@ -144,11 +160,15 @@ def _claim_payload(row, *, admin=False):
         "granted_at": iso(row.granted_at),
         "created_at": iso(row.created_at),
     }
+    snapshot = data["reward_snapshot"]
     if admin:
         data.update(cost_cents=row.cost_cents, user_id=row.user_id)
+        if row.status == "pending" and _invalid_discount_reward(
+            snapshot.get("type"), snapshot.get("value")
+        ):
+            data["reward_issue"] = coupon_service.INVALID_DISCOUNT_REASON
     # Older grants stored naive UTC in their JSON snapshot. Normalize only
     # the response, without moving the deadline or rewriting history.
-    snapshot = data["reward_snapshot"]
     if snapshot.get("type") == "token_units" and snapshot.get("token_expires_at"):
         try:
             snapshot["token_expires_at"] = iso(
@@ -210,6 +230,8 @@ def coupon_payloads(db, rows, *, admin=False):
 
 def coupon_payload(row, *, admin=False, token_expires_at=None):
     reason = coupon_service.unavailable_reason(row)
+    if reason and admin:
+        reason = coupon_service.INVALID_DISCOUNT_REASON + "，请核对原活动和领取记录"
     data = {
         "id": row.id,
         "campaign_id": row.campaign_id,
@@ -341,6 +363,8 @@ def list_user_campaigns(db, user, placement="all", campaign_id=None):
         eligible, reason = _eligible(db, row, user)
         if not eligible and row.audience != "all":
             continue
+        if eligible and _invalid_discount_reward(row.reward_type, row.reward_value):
+            eligible, reason = False, coupon_service.INVALID_DISCOUNT_MESSAGE
         if eligible and participation.get(row.id, 0) >= row.per_user_limit:
             eligible, reason = False, "已达到每人参与次数"
         items.append({**campaign_payload(row), "eligible": eligible, "reason": reason})
@@ -407,11 +431,8 @@ def _validate_reward_fields(reward_type, reward_value):
             raise ApiError(400, 40004, "会员优惠券必须填写正的天数")
         if kind == "token_units" and int(value.get("units") or 0) <= 0:
             raise ApiError(400, 40004, "Token 优惠券必须填写正的数量")
-        if kind == "discount":
-            try:
-                coupon_service.discount_terms(value)
-            except (ValueError, TypeError, OverflowError) as exc:
-                raise ApiError(400, 40004, "折扣券减免比例或金额配置无效") from exc
+        if kind == "discount" and coupon_service.invalid_discount(value):
+            raise ApiError(400, 40004, "折扣券减免比例或金额配置无效")
     if reward_type == "feature" and not str(value.get("feature") or "").strip():
         raise ApiError(400, 40006, "功能权益必须填写标识")
 
@@ -462,6 +483,9 @@ def claim_campaign(db, user, campaign_id, idempotency_key, expected_version=None
     eligible, reason = _eligible(db, row, user)
     if not eligible:
         raise ApiError(403, 40301, reason)
+    # Legacy published campaigns predate discount validation. Keep existing
+    # idempotency receipts readable, but never reserve another invalid award.
+    _require_discount_terms(row.reward_type, row.reward_value)
     user_claims = int(
         db.scalar(
             select(func.count(MarketingClaim.id)).where(
@@ -527,13 +551,15 @@ def claim_campaign(db, user, campaign_id, idempotency_key, expected_version=None
 
 
 def _grant_reward(db, campaign, claim, user):
-    claim.status = "granted"
-    claim.granted_at = utcnow()
     snapshot = dict(claim.reward_snapshot or {})
     if not {"value", "type", "valid_days"} <= snapshot.keys():
         raise ApiError(409, 40901, "缺少领取时的奖励信息，请先核对原记录")
     value = dict(snapshot["value"])
     kind = snapshot["type"]
+    # A later edit to the campaign cannot change the terms of a pending claim.
+    _require_discount_terms(kind, value)
+    claim.status = "granted"
+    claim.granted_at = utcnow()
     if kind in {"membership_days", "vip_trial"}:
         days = int(value.get("days") or (1 if kind == "vip_trial" else 0))
         if days <= 0:
@@ -783,6 +809,7 @@ def set_status(db, row, status):
     if status not in STATUSES:
         raise ApiError(400, 40001, "活动状态无效")
     if status == "published":
+        _require_discount_terms(row.reward_type, row.reward_value)
         if row.ends_at and _naive(row.ends_at) <= utcnow():
             raise ApiError(409, 40901, "活动结束时间已过期，不能发布")
         if not row.audience_value and row.audience == "user":

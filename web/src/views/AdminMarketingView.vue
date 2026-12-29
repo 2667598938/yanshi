@@ -347,12 +347,15 @@ async function openStats(item) {
 function rewardSummary(kind, value = {}) {
   if (kind === 'token_units') return 'AI 额度 ' + value.units
   if (['membership_days', 'vip_trial'].includes(kind)) return '会员 ' + (value.days || 1) + ' 天'
-  if (kind === 'coupon')
-    return value.kind === 'discount'
-      ? '优惠券减免 ' + value.percent_off + '%'
-      : value.kind === 'token_units'
-        ? 'AI 额度券 ' + value.units
-        : '会员券 ' + value.days + ' 天'
+  if (kind === 'coupon') {
+    if (value.kind === 'discount')
+      return value.percent_off == null
+        ? '折扣券缺少减免比例'
+        : '优惠券减免 ' + value.percent_off + '%'
+    return value.kind === 'token_units'
+      ? 'AI 额度券 ' + value.units
+      : '会员券 ' + value.days + ' 天'
+  }
   return optionLabel(rewards, kind)
 }
 async function review(item, decision) {
@@ -383,7 +386,18 @@ async function review(item, decision) {
   }
 }
 
+function couponOwner(item) {
+  if (item.user_id === null) return '未绑定'
+  return item.user_id === undefined ? '归属未知' : '用户 #' + item.user_id
+}
 async function revokeCoupon(item) {
+  if (
+    !(await askConfirm(
+      `确认撤销优惠券「${item.code}」（${couponOwner(item)}）？撤销后无法恢复，也不会自动补发。`,
+      { confirmLabel: '确认撤销', danger: true },
+    ))
+  )
+    return
   try {
     await adminMarketingApi.revokeCoupon(item.id)
     toast('优惠券已撤销')
@@ -629,7 +643,13 @@ onMounted(load)
                 >{{ optionLabel(audiences, item.audience) }} ·
                 {{ optionLabel(types, item.activity_type) }}</span
               >
+              <span v-if="item.reward_issue">{{ item.reward_issue }}，请编辑并核对折扣条件</span>
               <span
+                v-else-if="item.reward_type === 'coupon' && item.reward_value?.kind === 'discount'"
+              >
+                {{ rewardSummary(item.reward_type, item.reward_value) }}
+              </span>
+              <span v-else
                 >{{ optionLabel(rewards, item.reward_type) }} ·
                 {{ item.reward_value?.days || item.reward_value?.units || '' }}</span
               >
@@ -643,6 +663,7 @@ onMounted(load)
               <button
                 v-if="item.status === 'draft'"
                 class="primary"
+                :disabled="!!item.reward_issue"
                 @click="setStatus(item, 'published')"
               >
                 发布
@@ -657,6 +678,7 @@ onMounted(load)
               <button
                 v-if="item.status === 'paused'"
                 class="primary"
+                :disabled="!!item.reward_issue"
                 @click="setStatus(item, 'published')"
               >
                 恢复
@@ -686,15 +708,25 @@ onMounted(load)
             <div>
               <strong
                 >{{ item.reward_snapshot?.campaign_title || campaignTitle(item.campaign_id) }} ·
-                {{ rewardSummary(item.reward_snapshot?.type, item.reward_snapshot?.value) }}</strong
+                {{
+                  item.reward_issue ||
+                  rewardSummary(item.reward_snapshot?.type, item.reward_snapshot?.value)
+                }}</strong
               >
+              <small v-if="item.reward_issue">无法发放。编辑活动不会更改这份申请的原始条件。</small>
               <small v-if="claimTerms(item, Date.now())">{{ claimTerms(item, Date.now()) }}</small>
               <small
                 >{{ item.claim_no }} · 用户 #{{ item.user_id }} · {{ fmt(item.cost_cents) }}</small
               >
             </div>
             <div class="actions">
-              <button class="primary" @click="review(item, 'approve')">通过</button>
+              <button
+                class="primary"
+                :disabled="!!item.reward_issue"
+                @click="review(item, 'approve')"
+              >
+                通过
+              </button>
               <button class="ghost" @click="review(item, 'reject')">驳回</button>
             </div>
           </div>
@@ -710,17 +742,10 @@ onMounted(load)
               }}</small>
               <small
                 >{{ item.kind === 'discount' ? '折扣券' : optionLabel(rewards, item.kind) }} ·
-                {{ statusLabel(item.status) }} ·
-                {{
-                  item.user_id == null
-                    ? item.user_id === null
-                      ? '未绑定'
-                      : '归属未知'
-                    : `用户 #${item.user_id}`
-                }}</small
+                {{ statusLabel(item.status) }} · {{ couponOwner(item) }}</small
               >
+              <small v-if="item.unavailable_reason">{{ item.unavailable_reason }}</small>
             </div>
-            <small v-if="item.unavailable_reason">{{ item.unavailable_reason }}</small>
             <button
               v-if="['active', 'unavailable'].includes(item.status)"
               class="ghost"
@@ -878,6 +903,10 @@ onMounted(load)
   background: #2f6b4f;
   color: #fff;
 }
+.primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .ghost {
   background: transparent;
   border-color: var(--line, #e6e8e2);
@@ -899,6 +928,10 @@ onMounted(load)
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.row > button {
+  flex-shrink: 0;
 }
 .row strong {
   display: block;

@@ -19,7 +19,8 @@ ONLINE_LOCK_MINUTES = 30
 MANUAL_LOCK_MINUTES = 60 * 24 * 7
 
 
-INVALID_DISCOUNT_MESSAGE = "折扣券配置不完整或无效，请联系管理员处理"
+INVALID_DISCOUNT_REASON = "折扣券配置不完整或无效"
+INVALID_DISCOUNT_MESSAGE = INVALID_DISCOUNT_REASON + "，请联系管理员处理"
 
 
 def _integer_field(value, key, default=None):
@@ -47,13 +48,18 @@ def discount_terms(value):
     return percent, minimum, maximum
 
 
+def invalid_discount(value):
+    try:
+        discount_terms(value)
+    except (ValueError, TypeError, OverflowError):
+        return True
+    return False
+
+
 def unavailable_reason(row):
     """Expose a derived availability state, leaving persisted lifecycle intact."""
-    if row.kind == "discount" and row.status == "active":
-        try:
-            discount_terms(row.value)
-        except (ValueError, TypeError, OverflowError):
-            return INVALID_DISCOUNT_MESSAGE
+    if row.kind == "discount" and row.status == "active" and invalid_discount(row.value):
+        return INVALID_DISCOUNT_MESSAGE
     return ""
 
 

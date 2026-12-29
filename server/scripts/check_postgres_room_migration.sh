@@ -78,6 +78,7 @@ if [[ "$mode" != migration ]]; then
         # used by the cross-device image tests, in separate disposable copies.
         python -m pytest -q app/tests/postgres_room_browser_check.py \
             app/tests/profile_goal_browser_check.py \
+            app/tests/legacy_discount_browser_check.py \
             app/tests/mistake_reasons_browser_check.py \
             app/tests/test_room_transfer_readback.py \
             app/tests/test_attachment_recovery.py::test_recover_object_after_exit_before_commit \
