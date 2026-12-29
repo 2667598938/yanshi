@@ -9,7 +9,7 @@ from codex_merge_gate import assess, branch_status, inspect, query
 HEAD, BASE = "a" * 40, "b" * 40
 
 
-class GateTests(unittest.TestCase):
+class GateFixture(unittest.TestCase):
     def setUp(self):
         self.rule = {
             "requiredApprovingReviewCount": 0,
@@ -62,6 +62,8 @@ class GateTests(unittest.TestCase):
     def result(self):
         return assess(self.pr, self.status, self.branches)
 
+
+class GateTests(GateFixture):
     def test_clean_merge_does_not_override_draft(self):
         self.pr["isDraft"] = True
         self.status["pr_state"] = "draft"
@@ -147,3 +149,223 @@ class GateTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "changed during inspection"):
             inspect(Mock(), "example/project", 352, HEAD, BASE)
+
+
+class RulesetTests(GateFixture):
+    def setUp(self):
+        super().setUp()
+        self.check.update(isRequired=True, checkSuite={"app": {"databaseId": 17}})
+        self.ref = {"name": "dev", "target": {"oid": BASE}, "refUpdateRule": None}
+        self.required = {
+            "type": "required_status_checks",
+            "ruleset_id": 41,
+            "parameters": {
+                "strict_required_status_checks_policy": True,
+                "required_status_checks": [
+                    {"context": "backend", "integration_id": 17}
+                ],
+            },
+        }
+
+    def result(self, rules, protection=None, classic=None):
+        api = Mock()
+        api.pages.return_value = rules
+        full = (
+            (protection, "")
+            if protection is not None
+            else HTTPError("url", 403, "Forbidden", {}, None)
+        )
+        api.get.side_effect = [({"protected": True, "commit": {"sha": BASE}}, ""), full]
+        ref = dict(self.ref, refUpdateRule=classic)
+        self.branches["dev"] = branch_status(api, ref)
+        return assess(self.pr, self.status, self.branches)
+
+    def test_capture_required_source_even_without_admin_access(self):
+        result = self.result([self.required])
+        target = result["branches"]["dev"]
+        self.assertEqual(target["protection_http"], 403)
+        self.assertEqual(target["active_rules"], [self.required])
+        self.assertFalse(result["blockers"])
+
+    def test_successful_name_from_another_app_does_not_count(self):
+        for suite in (None, {"app": None}, {"app": {"databaseId": 50}}):
+            with self.subTest(suite=suite):
+                self.check["checkSuite"] = suite
+                result = self.result([self.required])
+                self.assertIn("required_check_missing", result["blockers"])
+
+    def test_each_rule_adds_requirements_without_overwriting_classic_checks(self):
+        other = {
+            "type": "required_status_checks",
+            "ruleset_id": 45,
+            "parameters": {"required_status_checks": [{"context": "identity"}]},
+        }
+        classic = {
+            "requiredStatusCheckContexts": ["migration"],
+            "requiredApprovingReviewCount": 0,
+            "requiresCodeOwnerReviews": False,
+        }
+        result = self.result([self.required, other], classic=classic)
+        self.assertEqual(
+            result["missing_checks"],
+            [
+                {"context": "identity", "app_id": None},
+                {"context": "migration", "app_id": None},
+            ],
+        )
+        self.assertEqual(result["blockers"], ["required_check_missing"])
+
+    def test_classic_protection_app_binding_also_applies(self):
+        full = {
+            "required_status_checks": {
+                "strict": True,
+                "contexts": ["backend"],
+                "checks": [{"context": "backend", "app_id": 50}],
+            }
+        }
+        self.assertIn(
+            "required_check_missing", self.result([self.required], full)["blockers"]
+        )
+
+    def test_optional_check_or_omitted_status_rollup_cannot_satisfy_requirement(self):
+        self.check["isRequired"] = False
+        self.assertIn(
+            "required_check_missing", self.result([self.required])["blockers"]
+        )
+        commit = self.pr["commits"]["nodes"][0]["commit"]
+        commit["statusCheckRollup"] = None
+        self.assertIn(
+            "required_check_missing", self.result([self.required])["blockers"]
+        )
+
+    def test_active_pull_request_rules_require_both_platform_and_current_review(self):
+        for key, value in [
+            ("required_approving_review_count", 2),
+            ("require_code_owner_review", True),
+            ("require_last_push_approval", True),
+        ]:
+            with self.subTest(key=key):
+                params = {"required_approving_review_count": 0, key: value}
+                rules = [
+                    {"type": "pull_request", "ruleset_id": 22, "parameters": params}
+                ]
+                self.status["review_state"] = "approved"
+                self.pr["reviewDecision"] = None
+                self.assertIn(
+                    "missing_current_approval", self.result(rules)["blockers"]
+                )
+                self.pr["reviewDecision"] = "APPROVED"
+                self.assertFalse(self.result(rules)["blockers"])
+                self.status["review_state"] = "awaiting_review"
+                self.assertIn(
+                    "missing_current_approval", self.result(rules)["blockers"]
+                )
+
+    def test_unreadable_required_parameters_cannot_clear_a_gate(self):
+        for kind in ("pull_request", "required_status_checks"):
+            for parameters in (None, {}):
+                with self.subTest(kind=kind, parameters=parameters):
+                    rule = {"type": kind, "ruleset_id": 23, "parameters": parameters}
+                    self.assertIn(
+                        "unknown_target_rules", self.result([rule])["blockers"]
+                    )
+
+    def test_no_approval_requirement_and_unrelated_rules(self):
+        self.assertFalse(
+            self.result([{"type": "non_fast_forward", "ruleset_id": 4}])["blockers"]
+        )
+        self.assertFalse(
+            self.result(
+                [
+                    {
+                        "type": "pull_request",
+                        "parameters": {"required_approving_review_count": 0},
+                    }
+                ]
+            )["blockers"]
+        )
+
+    @patch("codex_merge_gate.branch_status")
+    @patch("codex_merge_gate.query")
+    def test_changed_rest_rules_invalidate_snapshot_even_if_graphql_did_not_change(
+        self, lookup, branch
+    ):
+        self.pr["baseRef"] = self.ref
+        lookup.return_value = {"pullRequest": self.pr, "defaultBranchRef": self.ref}
+        old = self.branches["dev"]
+        branch.side_effect = [old, dict(old, active_rules=[self.required])]
+        api = Mock()
+        api.snapshot.return_value = self.status
+        with self.assertRaisesRegex(ValueError, "changed during inspection"):
+            inspect(api, "example/project", 42, HEAD, BASE)
+
+    def test_named_context_and_source_bound_requirement_report_one_missing_check(self):
+        self.check["name"] = "other"
+        full = {
+            "required_status_checks": {
+                "contexts": ["backend"],
+                "checks": [{"context": "backend", "app_id": 17}],
+            }
+        }
+        result = self.result([self.required], full)
+        self.assertEqual(
+            result["missing_checks"], [{"context": "backend", "app_id": 17}]
+        )
+
+    def test_status_context_may_satisfy_unbound_check_only(self):
+        self.check.clear()
+        self.check.update(name="backend", state="SUCCESS", isRequired=True)
+        full = {
+            "required_status_checks": {
+                "contexts": ["backend"],
+                "checks": [{"context": "backend", "app_id": -1}],
+            }
+        }
+        self.assertFalse(self.result([], full, self.rule)["blockers"])
+        self.assertIn(
+            "required_check_missing", self.result([self.required], full)["blockers"]
+        )
+
+    def test_confirmation_of_last_push_in_classic_rule_and_hidden_identities(self):
+        full = {
+            "required_pull_request_reviews": {
+                "require_last_push_approval": True,
+                "dismissal_restrictions": {"users": [{"login": "not-for-output"}]},
+            }
+        }
+        result = self.result([], full, self.rule)
+        self.assertNotIn("not-for-output", str(result))
+        self.assertIn("missing_current_approval", result["blockers"])
+
+    def test_required_source_parameters_must_be_well_formed(self):
+        entries = self.required["parameters"]["required_status_checks"]
+        for value in (
+            None,
+            {},
+            {"context": "  "},
+            {"context": "backend", "integration_id": True},
+        ):
+            with self.subTest(value=value):
+                entries[:] = [value]
+                self.assertIn(
+                    "unknown_target_rules", self.result([self.required])["blockers"]
+                )
+
+    def test_reader_compares_effective_rules_twice_and_retains_draft(self):
+        self.pr.update(isDraft=True, baseRef=self.ref)
+        self.status["pr_state"] = "draft"
+        api = Mock()
+        api.snapshot.return_value = self.status
+        api.get.side_effect = [
+            ({"protected": True, "commit": {"sha": BASE}}, ""),
+            HTTPError("url", 403, "Forbidden", {}, None),
+        ] * 2
+        api.pages.return_value = [self.required]
+        with patch(
+            "codex_merge_gate.query",
+            return_value={"pullRequest": self.pr, "defaultBranchRef": self.ref},
+        ):
+            result = inspect(api, "example/project", 42, HEAD, BASE)
+        self.assertEqual(api.pages.call_count, 2)
+        self.assertEqual(result["blockers"], ["draft"])
+        self.assertEqual(result["assessment"], "blocked")

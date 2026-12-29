@@ -24,7 +24,10 @@ query($owner:String!, $repo:String!, $number:Int!) {
       commits(last:1) { nodes { commit { oid statusCheckRollup {
         contexts(first:100) {
           totalCount nodes {
-            ... on CheckRun { name conclusion isRequired(pullRequestNumber:$number) }
+            ... on CheckRun {
+              name conclusion isRequired(pullRequestNumber:$number)
+              checkSuite { app { databaseId } }
+            }
             ... on StatusContext { name:context state isRequired(pullRequestNumber:$number) }
           }
         }
@@ -60,6 +63,29 @@ def query(api, repo, number):
     return result["data"]["repository"]
 
 
+def rule_summary(rule):
+    """Keep the gate parameters, without copying bypass lists or reviewer identities."""
+    kind = rule["type"]
+    result = {"type": kind, "ruleset_id": rule.get("ruleset_id")}
+    params = rule.get("parameters")
+    fields = {
+        "required_status_checks": (
+            "required_status_checks",
+            "strict_required_status_checks_policy",
+        ),
+        "pull_request": (
+            "required_approving_review_count",
+            "require_code_owner_review",
+            "require_last_push_approval",
+            "required_review_thread_resolution",
+            "dismiss_stale_reviews_on_push",
+        ),
+    }
+    if kind in fields and isinstance(params, dict):
+        result["parameters"] = {k: params[k] for k in fields[kind] if k in params}
+    return result
+
+
 def branch_status(api, ref):
     name = quote(ref["name"], safe="")
     path = "/branches/" + name
@@ -71,9 +97,7 @@ def branch_status(api, ref):
         "sha": ref["target"]["oid"],
         "protected": branch["protected"],
         "ref_update_rule": ref["refUpdateRule"],
-        "active_rules": [
-            {"type": r["type"], "ruleset_id": r["ruleset_id"]} for r in rules
-        ],
+        "active_rules": [rule_summary(r) for r in rules],
     }
     # A missing administrative permission is not evidence that protection is off.
     try:
@@ -85,13 +109,99 @@ def branch_status(api, ref):
     else:
         result["protection_http"] = 200
         result["enforce_admins"] = (full.get("enforce_admins") or {}).get("enabled")
-        result["strict_checks"] = (full.get("required_status_checks") or {}).get(
-            "strict"
-        )
-        result["dismiss_stale_reviews"] = (
-            full.get("required_pull_request_reviews") or {}
-        ).get("dismiss_stale_reviews")
+        status = full.get("required_status_checks") or {}
+        result["strict_checks"] = status.get("strict")
+        result["status_checks"] = status.get("checks", [])
+        result["status_contexts"] = status.get("contexts", [])
+        reviews = full.get("required_pull_request_reviews") or {}
+        result["dismiss_stale_reviews"] = reviews.get("dismiss_stale_reviews")
+        result["review_requirements"] = {
+            k: reviews[k]
+            for k in (
+                "required_approving_review_count",
+                "require_code_owner_reviews",
+                "require_last_push_approval",
+            )
+            if k in reviews
+        }
     return result
+
+
+def check_binding(entry, source):
+    if not isinstance(entry, dict):
+        return None
+    name, app = entry.get("context"), entry.get(source)
+    if not isinstance(name, str) or not name.strip():
+        return None
+    if app is not None:
+        if type(app) is not int:
+            return None
+        if source == "app_id" and app == -1:
+            app = None  # Classic branch protection allows any source.
+        elif app <= 0:
+            return None
+    return name, app
+
+
+def requirements(target):
+    """Accumulate classic protection and all matching rulesets for this target only."""
+    classic = target["ref_update_rule"] or {}
+    reviews = target.get("review_requirements", {})
+    needs_approval = bool(
+        classic.get("requiredApprovingReviewCount")
+        or classic.get("requiresCodeOwnerReviews")
+        or any(reviews.values())
+    )
+    known = not (target["protected"] and not classic and not target["active_rules"])
+    contexts = classic.get("requiredStatusCheckContexts") or []
+    bindings = [
+        check_binding({"context": name}, "app_id")
+        for name in contexts + target.get("status_contexts", [])
+    ]
+    bindings.extend(check_binding(c, "app_id") for c in target.get("status_checks", []))
+    for rule in target["active_rules"]:
+        params = rule.get("parameters", {})
+        if rule["type"] == "pull_request":
+            count = params.get("required_approving_review_count")
+            if type(count) is not int or count < 0:
+                known = False
+            elif (
+                count
+                or params.get("require_code_owner_review")
+                or params.get("require_last_push_approval")
+            ):
+                needs_approval = True
+        elif rule["type"] == "required_status_checks":
+            entries = params.get("required_status_checks")
+            if not isinstance(entries, list):
+                known = False
+                continue
+            bindings.extend(check_binding(c, "integration_id") for c in entries)
+    if None in bindings:
+        known = False
+    checks = {binding for binding in bindings if binding is not None}
+    # Classic contexts duplicate the names in checks, without the app binding.
+    bound_names = {name for name, app in checks if app is not None}
+    checks.difference_update((name, None) for name in bound_names)
+    return known, needs_approval, checks
+
+
+def missing_checks(expected, required):
+    # A status context has no verified GitHub App identity. Only a check
+    # run from the configured integration can satisfy a source-bound rule.
+    present = set()
+    for check in required:
+        name = check["name"]
+        app = (check.get("checkSuite") or {}).get("app") or {}
+        present.add((name, None))
+        if type(app.get("databaseId")) is int:
+            present.add((name, app["databaseId"]))
+    return [
+        {"context": name, "app_id": app}
+        for name, app in sorted(
+            expected - present, key=lambda pair: (pair[0], pair[1] or 0)
+        )
+    ]
 
 
 def assess(pr, status, branches):
@@ -122,13 +232,11 @@ def assess(pr, status, branches):
         blockers.append(pr["reviewDecision"].lower())
     if status["review_state"] == "changes_requested":
         blockers.append("current_revision_changes_requested")
-    rule = target["ref_update_rule"]
-    if target["protected"] and not rule and not target["active_rules"]:
+    known, needs_approval, expected = requirements(target)
+    if not known:
         blockers.append("unknown_target_rules")
-    if (
-        rule
-        and (rule["requiredApprovingReviewCount"] or rule["requiresCodeOwnerReviews"])
-        and (pr["reviewDecision"] != "APPROVED" or status["review_state"] != "approved")
+    if needs_approval and (
+        pr["reviewDecision"] != "APPROVED" or status["review_state"] != "approved"
     ):
         blockers.append("missing_current_approval")
     threads = pr["reviewThreads"]
@@ -142,9 +250,8 @@ def assess(pr, status, branches):
     required = [c for c in checks["nodes"] if c["isRequired"]]
     if any(c.get("conclusion", c.get("state")) != "SUCCESS" for c in required):
         blockers.append("required_check_not_successful")
-    if rule and set(rule["requiredStatusCheckContexts"]) - {
-        c["name"] for c in required
-    }:
+    missing = missing_checks(expected, required)
+    if missing:
         blockers.append("required_check_missing")
     return {
         **status,
@@ -158,6 +265,7 @@ def assess(pr, status, branches):
         "review_requests": pr["reviewRequests"]["totalCount"],
         "threads": threads,
         "head_checks": checks,
+        "missing_checks": missing,
         "branches": branches,
         "blockers": blockers,
         "assessment": "blocked"
@@ -174,7 +282,9 @@ def inspect(api, repo, number, expected_head, expected_base):
     refs = {r["name"]: r for r in (before["defaultBranchRef"], pr["baseRef"])}
     branches = {name: branch_status(api, ref) for name, ref in refs.items()}
     status = api.snapshot(number, required_workflows(repo, number, []))
-    if query(api, repo, number) != before:
+    if query(api, repo, number) != before or any(
+        branch_status(api, ref) != branches[name] for name, ref in refs.items()
+    ):
         raise ValueError("PR, checks or branch rules changed during inspection")
     return assess(pr, status, branches)
 
