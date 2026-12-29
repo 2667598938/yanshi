@@ -18,7 +18,7 @@ import { useClockStore } from '../stores/clock'
 import { reviewStage, useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
 import { REASON_MAP, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
-import { fmtClock, fmtShort } from '../utils/time'
+import { studyTimeLabel } from '../utils/date'
 import { useToast } from '../composables/useToast'
 import { db } from '../db'
 
@@ -92,7 +92,7 @@ function isDue(m) {
   return !m.mastered && dueIds.value.has(m.id)
 }
 function dueLabel(ms) {
-  return Number.isFinite(ms) && ms > 0 ? fmtShort(ms) : ''
+  return studyTimeLabel(ms, { withDate: true })
 }
 function scheduleLabel(m) {
   if (isDue(m)) return '现在该复习'
@@ -192,7 +192,7 @@ function editDetail() {
     <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
       <div class="nav-title">错题本</div>
-      <div class="nav-sub">错题不是失败，是下次上岸的台阶</div>
+      <div class="nav-sub">复习安排按北京时间显示</div>
     </div>
   </div>
 
@@ -204,7 +204,8 @@ function editDetail() {
         <div class="due-txt">
           <div class="due-num tnum">{{ dueList.length }} 道待复习</div>
           <div v-if="laterList.length" class="due-cap">
-            今天稍后 {{ laterList.length }} 道，下一次 {{ fmtClock(laterList[0].nextReviewAt) }}
+            今天稍后 {{ laterList.length }} 道，下一次
+            {{ studyTimeLabel(laterList[0].nextReviewAt) }}
           </div>
           <div v-else class="due-cap">
             {{ dueList.length ? '已到期，含之前尚未复习的题目' : '当前范围今天暂无复习安排' }}

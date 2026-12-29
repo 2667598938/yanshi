@@ -5,6 +5,7 @@ import { afterEach, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { activateAccount, db } from '../src/db'
 import { useClockStore } from '../src/stores/clock'
+import { studyTimeLabel } from '../src/utils/date'
 import { useMistakesStore } from '../src/stores/mistakes'
 import { useSubjectsStore } from '../src/stores/subjects'
 import MistakesView from '../src/views/MistakesView.vue'
@@ -131,23 +132,20 @@ it('按科目切换错题卡和到期数量，切回全部后恢复总数', asyn
   expectCards(3, { ...math, ...english })
 })
 
-it.each([
-  [2, 8],
-  [10, 1],
-])(
-  '按学习日区分逾期、立即到期和今日稍后，按预计时间排序并随时钟移动（月份索引 %i 日 %i）',
-  async (month, day) => {
+it.each(['2026-03-08', '2026-11-01'])(
+  '纽约夏令时切换日 %s 按北京时间区分逾期、立即到期和今日稍后，按预计时间排序并随时钟移动',
+  async (day) => {
     await activateAccount(userId)
     const pinia = createPinia()
     setActivePinia(pinia)
-    const now = new Date(2026, month, day, 0, 1).getTime()
-    const tomorrow = new Date(2026, month, day + 1).getTime()
+    const now = Date.parse(`${day}T00:01:00+08:00`)
+    const tomorrow = Date.parse(`${day}T16:00:00Z`)
     const clock = useClockStore(pinia)
     clock.now = now
     const sample = [
       ['之前', now - 3600000],
       ['到点', now],
-      ['午前', new Date(2026, month, day, 11, 59).getTime()],
+      ['午前', Date.parse(`${day}T11:59:00+08:00`)],
       ['快到了', now + 120000],
       ['睡前', tomorrow - 1],
       ['次日', tomorrow],
@@ -204,7 +202,7 @@ it('错因筛选保留历史自定义名称，与科目、关键词和复习状�
   await activateAccount(userId)
   const pinia = createPinia()
   setActivePinia(pinia)
-  const now = new Date(2026, 8, 1, 10).getTime()
+  const now = Date.parse('2026-09-01T10:00:00+08:00')
   useClockStore(pinia).now = now
   await db.subjects.bulkAdd([
     { id: 'math', name: '数学', icon: 'sigma', order: 0, archived: 0 },
@@ -255,4 +253,34 @@ it('错因筛选保留历史自定义名称，与科目、关键词和复习状�
   expect(reason.element.value).toBe('')
   expect(wrapper.findAll('.mk-card')).toHaveLength(4)
   expect(wrapper.get('.due-num').text()).toBe('3 道待复习')
+})
+
+it.each([
+  ['2026-03-08T01:59:00-05:00', '2026-03-08T03:00:00-04:00', '15:00'],
+  ['2026-11-01T01:30:00-04:00', '2026-11-01T01:30:00-05:00', '14:30'],
+  ['2026-12-29T14:00:00Z', '2026-12-29T15:00:00Z', '23:00'],
+])('同一 UTC 到期时刻仅进入一个队列，跨设备重读保留历史（%s）', async (start, end, label) => {
+  await activateAccount(userId)
+  const clock = useClockStore()
+  const store = useMistakesStore()
+  clock.now = Date.parse(start)
+  const row = {
+    id: 'saved',
+    nextReviewAt: Date.parse(end),
+    stage: 1,
+    mastered: 0,
+    sourceDate: '2026-01-02',
+    history: [{ date: '2026-01-03', at: Date.parse('2026-01-02T23:00:00Z') }],
+  }
+  await db.mistakes.add(row)
+  await store.load()
+  expect(store.dueReview).toEqual([])
+  expect(store.laterToday).toEqual([row])
+  expect(studyTimeLabel(row.nextReviewAt)).toBe(label)
+  clock.now = row.nextReviewAt
+  expect(store.dueReview).toEqual([row])
+  expect(store.laterToday).toEqual([])
+  await store.load(true)
+  expect(await db.mistakes.get(row.id)).toEqual(row)
+  expect(await db.outbox.count()).toBe(0)
 })

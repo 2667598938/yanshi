@@ -62,13 +62,13 @@ def test_eight_reviews_with_offline_retry(client):
             page.locator(".fab-add").click()
             page.locator(".mk-main-card").wait_for()
             page.context.set_offline(True)
-            # Start in a known local morning, without changing the machine clock.
+            # Start at 09:00 Beijing time regardless of the browser's timezone.
             page.clock.fast_forward(
                 page.evaluate(
                     """() => {
                         const date = new Date()
-                        date.setDate(date.getDate() + 1)
-                        return date.setHours(9, 0, 0, 0) - Date.now()
+                        date.setUTCDate(date.getUTCDate() + 1)
+                        return date.setUTCHours(1, 0, 0, 0) - Date.now()
                     }"""
                 )
             )
@@ -129,5 +129,117 @@ def test_eight_reviews_with_offline_retry(client):
             expect(desktop.locator(".mk-ok")).to_have_text("复习周期已完成", timeout=15000)
             expect(desktop.locator(".due-num")).to_have_text("0 道待复习")
             assert errors == []
+        finally:
+            browser.close()
+
+
+def test_review_study_day_across_devices_and_offline_restart(client, monkeypatch):
+    """REV-T36/T37: two devices, one account and one server clock across Beijing midnight."""
+    from datetime import UTC, datetime
+
+    from playwright.sync_api import expect, sync_playwright
+
+    from app.tests.test_sync import op_id, send
+
+    _, me = account(client, admin(client), 1)
+    assert client.put("/api/v1/users/me", headers=me, json={"onboarding_state": "done"}).is_success
+    now = datetime(2026, 12, 29, 14, tzinfo=UTC)
+    monkeypatch.setattr("app.services.sync.utcnow", lambda: now.replace(tzinfo=None))
+    changes = []
+    for hour in (14, 15, 16, 17):
+        key = f"mk_hour_{hour}"
+        record = {
+            "id": key,
+            "type": "mistake",
+            "stage": 0,
+            "mastered": 0,
+            "content": f"{hour} UTC",
+            "subjectId": "other",
+            "createdAt": int(now.replace(hour=12).timestamp() * 1000),
+            "nextReviewAt": int(now.replace(hour=hour).timestamp() * 1000),
+        }
+        changes.append({"id": key, "expectedRevision": 0, "record": record})
+    assert send(client, me, op_id(), changes).is_success
+
+    @client.app.get("/mistakes")
+    def mistakes():
+        return FileResponse(Path(__file__).resolve().parents[3] / "web/dist/index.html")
+
+    with local_site(client.app) as origin, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("MISTAKE_CHROMIUM"))
+
+        def set_zone(page, zone):
+            # Use the same CDP session for a live zone change on an open page.
+            session = page.context.new_cdp_session(page)
+            session.send("Emulation.setTimezoneOverride", {"timezoneId": zone})
+            return session
+
+        def device(zone, width, *, workers="block"):
+            ctx = browser.new_context(
+                viewport={"width": width, "height": 844}, locale="zh-CN", service_workers=workers
+            )
+            ctx.route(
+                "**/*",
+                lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort(),
+            )
+            assert ctx.request.post(
+                origin + "/api/v1/auth/login",
+                data={"email": "circle-1@test.com", "password": "Circle2026!"},
+            ).ok
+            ctx.clock.install(time=now)
+            page = ctx.new_page()
+            set_zone(page, zone)
+            page.goto(origin + "/mistakes", wait_until="domcontentloaded")
+            assert page.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone") == zone
+            expect(page.locator(".mk-card")).to_have_count(4, timeout=15000)
+            page.wait_for_function("localStorage.getItem('yanshi:clock-offset') !== null")
+            page.evaluate("window.dispatchEvent(new Event('focus'))")
+            return page
+
+        def check_evening(page):
+            expect(page.locator(".due-num")).to_have_text("1 道待复习")
+            expect(page.locator(".due-cap")).to_contain_text("今天稍后 1 道，下一次 23:00")
+            future = page.locator(".mk-card").filter(has_text="17 UTC")
+            expect(future.locator(".mk-next")).to_have_text("12-30 01:00")
+            future.click()
+            expect(page.locator(".stage-next")).to_contain_text("12-30 01:00")
+            page.get_by_role("button", name="关闭错题详情").click()
+            status = page.get_by_label("复习状态", exact=True)
+            status.select_option("later")
+            expect(page.locator(".mk-content")).to_have_text(["15 UTC"])
+            status.select_option("all")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        try:
+            east = device("Asia/Shanghai", 390)
+            west = device("America/New_York", 1280, workers="allow")
+            assert east.locator(".due-cap").inner_text() == west.locator(".due-cap").inner_text()
+            check_evening(east)
+            check_evening(west)
+            west.wait_for_function("!!navigator.serviceWorker.controller")
+            context = west.context
+            context.set_offline(True)
+            # Also reject all requests at the network boundary, including worker fetches.
+            context.route("**/*", lambda r: r.abort("internetdisconnected"))
+            west.close()
+            reopened = context.new_page()
+            response = reopened.goto(origin + "/mistakes", wait_until="domcontentloaded")
+            assert response.from_service_worker
+            cdp = set_zone(reopened, "America/New_York")
+            reopened.wait_for_function("!!navigator.serviceWorker.controller")
+            assert not reopened.evaluate("navigator.onLine")
+            check_evening(reopened)
+            assert reopened.evaluate("new Date().getTimezoneOffset()") == 300
+            cdp.send("Emulation.setTimezoneOverride", {"timezoneId": "Pacific/Auckland"})
+            assert reopened.evaluate("new Date().getTimezoneOffset()") == -780
+            reopened.evaluate("window.dispatchEvent(new Event('focus'))")
+            check_evening(reopened)
+            east.context.set_offline(True)
+            for page in (east, reopened):
+                page.clock.fast_forward(2 * 3600000 + 1000)
+                expect(page.locator(".due-num")).to_have_text("3 道待复习")
+                expect(page.locator(".due-cap")).to_contain_text("今天稍后 1 道，下一次 01:00")
+                page.get_by_label("复习状态", exact=True).select_option("later")
+                expect(page.locator(".mk-content")).to_have_text(["17 UTC"])
         finally:
             browser.close()

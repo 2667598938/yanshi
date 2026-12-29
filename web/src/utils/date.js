@@ -1,13 +1,29 @@
 // 学习业务日期统一 UTC+8，与后端 session、房间和 AI 摘要一致。
 import { clockNow } from './clock.js'
 
-// 本地日期 key：YYYY-MM-DD
+const STUDY_OFFSET_MS = 8 * 3600000
+
+// 学习日 key：YYYY-MM-DD
 export function dayKey(d = new Date()) {
-  const cn = new Date(d.getTime() + 8 * 3600000)
+  const cn = new Date(d.getTime() + STUDY_OFFSET_MS)
   const y = cn.getUTCFullYear()
   const m = String(cn.getUTCMonth() + 1).padStart(2, '0')
   const day = String(cn.getUTCDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
+}
+
+// 返回下一学习日零点的 UTC 时间戳，不受设备时区和夏令时影响。
+export function nextStudyMidnight(ms) {
+  return new Date(ms + STUDY_OFFSET_MS).setUTCHours(24, 0, 0, 0) - STUDY_OFFSET_MS
+}
+
+export function studyTimeLabel(ms, { withDate = false } = {}) {
+  if (!Number.isFinite(ms) || ms <= 0) return ''
+  const date = new Date(ms + STUDY_OFFSET_MS)
+  if (Number.isNaN(date.getTime())) return ''
+  const iso = date.toISOString()
+  const time = iso.slice(11, 16)
+  return withDate ? `${iso.slice(5, 10)} ${time}` : time
 }
 
 export function todayKey() {
@@ -81,7 +97,7 @@ export function calcStreak(activeDaySet, today = todayKey()) {
 // 星期几（中文）
 export function weekLabel(d = new Date()) {
   return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][
-    new Date(d.getTime() + 8 * 3600000).getUTCDay()
+    new Date(d.getTime() + STUDY_OFFSET_MS).getUTCDay()
   ]
 }
 

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { activeAccountId, localAccountScope, uid } from '../db'
-import { dayKey, todayKey } from '../utils/date'
+import { dayKey, nextStudyMidnight, todayKey } from '../utils/date'
 import { clockNow } from '../utils/clock'
 import { REVIEW_INTERVALS } from '../data/subjects'
 import { enqueueRecord, enqueueDelete } from '../sync/engine'
@@ -70,8 +70,7 @@ export const useMistakesStore = defineStore('mistakes', {
     },
     laterToday() {
       const now = useClockStore().now
-      // Local midnight can be 23 or 25 hours after the preceding midnight.
-      const tomorrow = new Date(now).setHours(24, 0, 0, 0)
+      const tomorrow = nextStudyMidnight(now)
       return this.sorted.filter(
         (row) => scheduled(row) && row.nextReviewAt > now && row.nextReviewAt < tomorrow,
       )
