@@ -15,6 +15,8 @@ const { toast } = useToast()
 const rows = shallowRef([])
 const busy = ref(false)
 const error = ref('')
+const cleared = ref(new Set())
+const fieldId = (item, key) => `${item.version || item.id}:${key}`
 
 const subscription = liveQuery(() => inspectRejectedDates(scope.db)).subscribe({
   next(value) {
@@ -29,6 +31,13 @@ onBeforeUnmount(() => subscription.unsubscribe())
 async function save(item, event) {
   if (busy.value || !scope.isCurrent()) return
   const patch = Object.fromEntries(new FormData(event.currentTarget))
+  for (const key of item.dateIssue) {
+    if (item.type === 'task' && cleared.value.has(fieldId(item, key))) patch[key] = ''
+    else if (!patch[key]) {
+      error.value = '请逐项修正日期'
+      return
+    }
+  }
   busy.value = true
   error.value = ''
   try {
@@ -54,16 +63,29 @@ async function save(item, event) {
     <p>原记录已保留在本机，其他记录可继续同步。</p>
     <form v-for="item in rows" :key="item.version || item.id" @submit.prevent="save(item, $event)">
       <strong>{{ item.type === 'task' ? item.record.title : item.record.value.node_name }}</strong>
-      <label v-for="key in item.dateIssue" :key="key">
-        {{ dateLabels[key] }}
-        <small
-          >本机原值
-          {{
-            JSON.stringify(item.type === 'task' ? item.record[key] : item.record.value[key])
-          }}</small
-        >
-        <input type="date" :name="key" :aria-label="dateLabels[key]" required />
-      </label>
+      <div v-for="key in item.dateIssue" :key="key" class="field">
+        <label>
+          {{ dateLabels[key] }}
+          <small>
+            本机原值
+            {{ JSON.stringify(item.type === 'task' ? item.record[key] : item.record.value[key]) }}
+          </small>
+          <input
+            type="date"
+            :name="key"
+            :aria-label="dateLabels[key]"
+            :disabled="cleared.has(fieldId(item, key))"
+            :required="!cleared.has(fieldId(item, key))"
+          />
+        </label>
+        <label v-if="item.type === 'task'" class="clear">
+          <input v-model="cleared" type="checkbox" :value="fieldId(item, key)" />
+          清除{{ key === 'originalScheduledDay' ? '本机原排期日期' : dateLabels[key] }}
+        </label>
+        <small v-if="key === 'originalScheduledDay'">
+          同步时会保留已有的原排期。没有历史排期时，首次排期会成为原排期。
+        </small>
+      </div>
       <button type="submit" :disabled="busy">确认修正日期并同步</button>
     </form>
   </section>
@@ -86,6 +108,7 @@ small {
   color: var(--sub);
 }
 form,
+.field,
 label {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -95,7 +118,7 @@ form {
   border-top: 1px solid var(--line);
   padding: 12px 0;
 }
-input,
+input[type='date'],
 button {
   min-height: 44px;
   background: transparent;
@@ -103,6 +126,15 @@ button {
   color: inherit;
   border: 1px solid var(--line);
   border-radius: 10px;
+}
+.clear {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+input:disabled {
+  opacity: 0.55;
 }
 button {
   color: var(--primary-deep);

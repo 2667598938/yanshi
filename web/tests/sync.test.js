@@ -793,6 +793,8 @@ it.each([
       repairRejectedDates(scope, row, { ...patch, [fields[0]]: '2031-02-29' }),
     ).rejects.toThrow('有效日期')
     await expect(repairRejectedDates(scope, row, { ...patch, id: 'other' })).rejects.toThrow('逐项')
+    if (type === 'timeNode')
+      await expect(repairRejectedDates(scope, row, { target_date: '' })).rejects.toThrow()
     expect(await db[table].get(record.id)).toEqual(record)
     await repairRejectedDates(scope, row, patch)
     await expect(repairRejectedDates(scope, row, patch)).rejects.toThrow('已变化')
@@ -802,6 +804,41 @@ it.each([
     expect(await db.outbox.count()).toBe(0)
   },
 )
+
+it('任务的三个日期可明确清空，缺项、非字符串或空白输入不能替代清除确认', async () => {
+  const record = {
+    id: 'legacy-dates',
+    title: '保留任务',
+    _rev: 7,
+    dueDate: '2026-02-30',
+    scheduledDay: 'bad',
+    originalScheduledDay: '2026-13-01',
+  }
+  const clear = { dueDate: '', scheduledDay: '', originalScheduledDay: '' }
+  await writeRecord('tasks', record)
+  syncApi.commands
+    .mockRejectedValueOnce({
+      status: 400,
+      code: 40004,
+      data: { record_id: record.id, record_type: 'task', fields: Object.keys(clear) },
+    })
+    .mockImplementation(acceptChanges)
+  expect(await syncNow()).toBe(false)
+  const [row] = await inspectRejectedDates(db)
+  const scope = localAccountScope()
+  for (const patch of [{ dueDate: '' }, { ...clear, dueDate: null }, { ...clear, dueDate: ' ' }])
+    await expect(repairRejectedDates(scope, row, patch)).rejects.toThrow()
+  expect(await db.tasks.get(record.id)).toEqual(record)
+  expect(await inspectRejectedDates(db)).toEqual([row])
+  await repairRejectedDates(scope, row, clear)
+  await expect(repairRejectedDates(scope, row, clear)).rejects.toThrow('已变化')
+  expect(await syncNow()).toBe(true)
+  expect(syncApi.commands.mock.calls.at(-1)[1]).toMatchObject([
+    { id: record.id, expectedRevision: 7, record: clear },
+  ])
+  expect(await db.tasks.get(record.id)).toMatchObject({ ...record, ...clear, _rev: 8 })
+  expect(await db.outbox.count()).toBe(0)
+})
 
 it('字段与本机不符的日期错误保留原操作号', async () => {
   await writeRecord('tasks', { id: 'bad', title: '测试', dueDate: '2026-02-30' })

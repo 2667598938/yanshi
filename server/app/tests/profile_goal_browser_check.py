@@ -69,7 +69,8 @@ def check_legacy_profile(page, app, uid, client, headers):
                 }
                 const revision = settings.result?._rev || 0
                 tx.objectStore('kv').put({...preferences, _rev: revision})
-                const dated = {...local, id:'legacy-date', title:'旧版待修正任务', dueDate:'2026-02-30'}
+                const dated = {...local, id:'legacy-date', title:'旧版待修正任务',
+                  dueDate:'2026-02-30', scheduledDay:'2026-13-01', originalScheduledDay:'bad'}
                 tx.objectStore('tasks').add(dated)
                 const items = [
                   {id: 101, type, recordId: task.id, expectedRevision: 0, record: task, createdAt: 1},
@@ -152,14 +153,30 @@ def check_legacy_profile(page, app, uid, client, headers):
     assert record["record"]["value"]["bulletText"] == "坚持练习"
     assert record["record"]["value"]["focusMin"] == 45
     expect(dates).to_contain_text("2026-02-30")
-    dates.get_by_label("截止日期", exact=True).fill("2032-02-29")
+    due = dates.get_by_label("截止日期", exact=True)
+    due.fill("2032-02-29")
+    clear_due = dates.get_by_role("checkbox", name="清除截止日期")
+    clear_due.check()
+    expect(due).to_be_disabled()
+    clear_due.uncheck()
+    expect(due).to_have_value("2032-02-29")
+    dates.get_by_role("checkbox", name="清除排期日期").check()
+    submit_dates = dates.get_by_role("button", name="确认修正日期并同步")
+    submit_dates.click()
+    expect(dates).to_contain_text("2026-13-01")
+    expect(dates).to_contain_text("bad")
+    assert not dates.locator("form").evaluate("form => form.checkValidity()")
+    assert not any(ids == ["legacy-date"] for _, ids, _ in posted)
+    dates.get_by_role("checkbox", name="清除本机原排期日期").check()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
     with page.expect_response("**/api/v1/sync/commands") as result:
-        dates.get_by_role("button", name="确认修正日期并同步").click()
+        submit_dates.click()
     assert result.value.ok and posted[-1][1:] == (["legacy-date"], 200)
     expect(dates).not_to_be_visible()
     snapshot = client.get("/api/v1/sync/records", headers=headers).json()["data"]
     record = next(r for r in snapshot["records"] if r["id"] == "legacy-date")
     assert record["record"]["dueDate"] == "2032-02-29"
+    assert record["record"]["scheduledDay"] == record["record"]["originalScheduledDay"] == ""
     assert record["record"]["title"] == "旧版待修正任务"
     page.remove_listener("response", observe)
 

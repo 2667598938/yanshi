@@ -92,6 +92,41 @@ afterEach(async () => {
   await activateAccount(null)
 })
 
+it('清除日期只对勾选的任务版本生效，不影响其他任务或必填节点，也不提前写入本机', async () => {
+  const tasks = ['first', 'second'].map((id) => ({ id, title: id, dueDate: 'bad' }))
+  const node = { id: 'node', value: { node_name: '考试', target_date: 'bad' } }
+  await db.tasks.bulkAdd(tasks)
+  await db.timeNodes.add(node)
+  await db.outbox.bulkAdd(
+    [...tasks, node].map((record) => {
+      const type = record === node ? 'timeNode' : 'task'
+      return {
+        recordId: record.id,
+        type,
+        record: { ...record, type },
+        expectedRevision: 0,
+        version: record.id,
+        dateIssue: [record === node ? 'target_date' : 'dueDate'],
+      }
+    }),
+  )
+  const forms = () => wrapper.findAll('[aria-label="修正待同步日期"] form')
+  await vi.waitFor(() => expect(forms()).toHaveLength(3))
+  const [first, second, exam] = forms()
+  await first.get('input[type=checkbox]').setValue(true)
+  expect(first.get('input[type=date]').element.disabled).toBe(true)
+  expect(second.get('input[type=date]').element.required).toBe(true)
+  expect(second.get('input[type=checkbox]').element.checked).toBe(false)
+  expect(exam.find('input[type=checkbox]').exists()).toBe(false)
+  expect(exam.get('input[type=date]').element.required).toBe(true)
+  await second.trigger('submit')
+  expect(wrapper.text()).toContain('请逐项修正日期')
+  expect(await db.tasks.bulkGet(['first', 'second'])).toEqual(tasks)
+  await db.outbox.where('recordId').equals('first').modify({ version: 'new-version' })
+  await vi.waitFor(() => expect(forms()[0].get('input[type=checkbox]').element.checked).toBe(false))
+  expect(forms()[0].get('input[type=date]').element.required).toBe(true)
+})
+
 it('图片打包期间换号不得下载混合备份', async () => {
   const downloads = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})

@@ -676,9 +676,7 @@ export async function repairRejectedDates(scope, snapshot, patch) {
     if (
       !keys.length ||
       Object.keys(patch).length !== keys.length ||
-      keys.some(
-        (key) => !Object.hasOwn(patch, key) || typeof patch[key] !== 'string' || !patch[key],
-      )
+      keys.some((key) => !Object.hasOwn(patch, key) || typeof patch[key] !== 'string')
     )
       throw new Error('请逐项修正日期')
     const table = TABLE_BY_TYPE[item.type]
