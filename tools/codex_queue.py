@@ -222,8 +222,10 @@ def display_queue(queue: dict, owner: str | None = None) -> str:
             "原并行派工已暂停。任务卡按当前串行领取显示写入范围。",
         ])
         if owner is None or owner == writer["executor"]:
-            current_action = writer.get("current_action") or "核对当前领取的合同、远端候选及交接记录。"
-            lines.append(f"  当前领取下一动作: {current_action}")
+            if writer.get("next_action") and writer.get("current_action"):
+                lines.append(f"  当前进展: {writer['current_action']}")
+            next_action = writer.get("next_action") or writer.get("current_action")
+            lines.append(f"  当前领取下一动作: {next_action or '核对当前领取的合同、远端候选及交接记录。'}")
     for role, description in ROLES.items():
         if owner is None or role == owner:
             lines.append(f"{role}: {description}")
@@ -233,7 +235,7 @@ def display_queue(queue: dict, owner: str | None = None) -> str:
         lines.append("当前没有分配任务。")
     for task in selected:
         lines.append("")
-        lines.append(f"{task['id']} [{task['status']}] {task.get('title', '')}")
+        lines.append(f"{task['id']} [{task['status']}] {task.get('title') or task.get('scope', '')}")
         reviewer = task.get("reviewer") or "待指派"
         lines.append(f"  负责人: {task['owner']}；审查者: {reviewer}")
         unmet = [dep for dep in task["depends_on"] if not dependency_completed(by_id[dep])]

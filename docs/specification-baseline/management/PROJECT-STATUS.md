@@ -1,5 +1,19 @@
 # 项目状态 C2
 
+## 2026-12-29 自习室、错题与复习进展
+
+截至 [#332](https://github.com/2667598938/yanshi/pull/332)，已逐一核对 #314 后 14 个草稿的父分支、代码提交、草稿最新提交及复验记录。对应的 PR 均未合并，未见独立审查通过或项目集成 CI 通过的记录。下表仅列各候选的开发自测，跨批次数量有重合。
+
+| 流程 | 复验记录 | 尚待验证 |
+|---|---|---|
+| 房间换号、到期及撤权 | [#315 换号](../evidence/20261229-room-session-switch/README.md)、[#316 到期](../evidence/20261229-room-sharing-expiry/README.md)、[#317 多端撤权](../evidence/20261229-room-sharing-revoke/README.md)、[#318 断网与回执丢失](../evidence/20261229-room-network-recovery/README.md) | 真机休眠、弱网和多设备 |
+| 错题图文与离线草稿 | [#320 新建和编辑图片](../evidence/20261229-mistake-photo-entry/README.md)、[#323 离线重开](../evidence/20261229-mistake-local-drafts/README.md)、[#327 放大和识别稿校对](../evidence/20261229-mistake-image-proofread/README.md) | 真实剪贴板、拍照、系统强杀及实际识别 |
+| 自定义错因 | [#321 缓存与改名](../evidence/20261229-mistake-reasons/README.md)、[#325 并发修改](../evidence/20261229-reasons-concurrency/README.md) | #322 双窗口、并发越限独立复验 |
+| 复习与到期 | [#324 八轮排期](../evidence/20261229-review-clock/README.md)、[#329 筛选](../evidence/20261229-review-today/README.md)、[#332 跨端时区](../evidence/20261229-review-study-day/README.md) | #331 现行规则独立复验，档案时区参数另定 |
+| 附件重试与配额 | [#326 回执丢失](../evidence/20261229-mistake-upload-receipts/README.md)、[#330 写入中断](../evidence/20261229-attachment-recovery/README.md) | #328 实际存储服务与独立复验 |
+
+[中央队列](FOUR-CODEX-QUEUE.json)与[交接台账](HANDOFF-REGISTER.json)均记录代码提交 `code_candidate_sha` 和包含证据的草稿最新提交 `candidate_sha`。当时的自测以各草稿的证据为准。下方为较早的检查点。
+
 ## 2026-12-29 研时交付检查点
 
 本次核对的 main 为 `89aee4c75d0fcfc61aec987359e27d28b3112d67`。以下工作沿 [#300](https://github.com/2667598938/yanshi/pull/300) 的草稿分支继续，尚待独立审查、集成和发布验证。
