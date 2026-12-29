@@ -4403,6 +4403,18 @@
         "verification": "直父 #386 新增的 6 个用例均复现导入不同类型同标识记录。修正后，备份预览与写入事务都核对本机各表、待发删除、在途及冲突记录。保留无关缓存与同类合并逻辑，预览后另一窗口写入会阻止恢复。5 个文件 276 项测试、生产构建、变更文件格式检查和 Ruff 通过。 390 和 1280 像素 Chromium 均完成了时间节点与备份任务标识冲突、原数据保留及账号切换流程。全量首跑有 1 项 AI 自动路由等待断言失败，独立重跑该文件 119 项通过，再次全量 Node 5 项、Vitest 1403 项通过，默认跳过 1 项。全量 Prettier 通过。 默认跳过的管理员浏览器用例已在同版另跑通过。",
         "integration_ci": "in_progress",
         "audit_status": "pending"
+      },
+      {
+        "task_id": "ATTACH-356-OBJECT-RETENTION",
+        "target_branch": "test/attachment-object-retention-356",
+        "code_base_ref": "0b70b57833d5ef49c87f32cbf20e7afba66e3fb9",
+        "pr": 388,
+        "issue": 356,
+        "code_candidate_sha": "0ae58d30c5b3111cb505191dd44c927e507ffcff",
+        "candidate_sha": "ba68d93f78bbc6e8576d86af5ce505cd4789ee94",
+        "verification": "补齐 #356 和 #328 的隔离对象存储验收。使用测试应用内的独立临时目录模拟存储和重定向，核对凭证、工单、帮助历史版本的原始字节，以及未引用对象的实际删除。模拟删除后确认丢失和默认后端切换，复验配额、幂等重试及同名本机文件保护。SQLite 附件三组 34 项通过，隔离 PostgreSQL 17.12 专项 8 项通过，Ruff、脚本语法和 44 项协作测试通过。未连接真实存储或生产环境。",
+        "integration_ci": "in_progress",
+        "audit_status": "pending"
       }
     ],
     "queue_review": {
@@ -4429,19 +4441,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "把 #356 引用保护和 #328 中断恢复的模拟对象存储回归纳入隔离验收",
+    "scope": "修正云存储初始化、流读取及关闭异常处理，复验失败上传的登记、重试和回收",
     "workspace": "/workspace/yanshi-retention",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "test/attachment-object-retention-356",
-    "code_base_ref": "0b70b57833d5ef49c87f32cbf20e7afba66e3fb9",
-    "issue": 356,
+    "target_branch": "integration/attachment-cloud-errors-328",
+    "code_base_ref": "ba68d93f78bbc6e8576d86af5ce505cd4789ee94",
+    "issue": 328,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "ATTACH-356-OBJECT-RETENTION",
-    "next_action": "核对本候选和 #386、#387 的同版全量 CI 与独立复审。真实存储、目标环境恢复和主线验收仍待完成。",
-    "verification": "补齐 #356 和 #328 的隔离对象存储验收。使用测试应用内的独立临时目录模拟存储和重定向，核对凭证、工单、帮助历史版本的原始字节，以及未引用对象的实际删除。模拟删除后确认丢失和默认后端切换，复验配额、幂等重试及同名本机文件保护。SQLite 附件三组 34 项通过，隔离 PostgreSQL 17.12 专项 8 项通过，Ruff、脚本语法和 44 项协作测试通过。未连接真实存储或生产环境。",
+    "task_id": "ATTACH-328-CLOUD-ERRORS",
+    "next_action": "回读 #386 至本候选同版 CI 与独立审查，检查 #328 和 #356 剩余验收，继续修复开放问题。保留真实存储、目标环境和主线验收。",
+    "verification": "旧版 12 个新增用例中 8 个失败，含上传关闭异常返回 500。修复后 SQLite 附件及部署兼容套件 51 项通过，整理夹具后复跑云存储专项 13 项通过，隔离 PostgreSQL 17.12 专项 9 项通过。上述套件有重叠。全量 Ruff、脚本语法和 44 项协作测试通过。SDK 测试使用本地模拟响应，未连接真实云资源。",
     "integration_checks": [
       {
         "pr": 373,
@@ -5829,8 +5841,140 @@
           "docs/specification-baseline/management/HANDOFF-REGISTER.json"
         ],
         "timestamp": "2026-12-29 18:31:16 UTC"
+      },
+      {
+        "pr": 388,
+        "head": "ba68d93f78bbc6e8576d86af5ce505cd4789ee94",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "0a4228f5a7fc3aacf35e212c82d13b7cea3a47ef",
+        "matching_tree": true,
+        "tree": "ee1756db8c4626d39e666aae95f5a5d6b9c46f6f",
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52586509433,
+            "name": "R1 identity acceptance",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162716668585,
+                "name": "isolated-postgres",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ]
+              }
+            ],
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52586509433"
+          },
+          {
+            "id": 52586509313,
+            "name": "Codex task status",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162716668169,
+                "name": "snapshot",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ],
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52586509313"
+          },
+          {
+            "id": 52586509389,
+            "name": "CI",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162716668651,
+                "name": "前端构建",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162716668942,
+                "name": "四人任务队列与审查规则",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162716669165,
+                "name": "前后端格式与静态检查",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162716669332,
+                "name": "Linux容器部署验收",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162716669365,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162716669403,
+                "name": "后端依赖安全审计",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162716669404,
+                "name": "后端测试",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              }
+            ],
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52586509389"
+          },
+          {
+            "id": 52586509337,
+            "name": "PostgreSQL migrations",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162716668323,
+                "name": "legacy-room-migration",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ],
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52586509337"
+          }
+        ],
+        "branch": "test/attachment-object-retention-356",
+        "draft": true,
+        "source_parent": "0b70b57833d5ef49c87f32cbf20e7afba66e3fb9",
+        "files": [
+          "server/app/tests/test_attachment_retention.py",
+          "server/scripts/check_postgres_room_migration.sh",
+          "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+          "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+        ],
+        "timestamp": "2026-12-29 18:36:39 UTC"
       }
     ],
-    "code_candidate_sha": "0ae58d30c5b3111cb505191dd44c927e507ffcff"
+    "code_candidate_sha": "ee4aed6351e354ec65d1cdc1baf52b4c0f3f746e"
   }
 }

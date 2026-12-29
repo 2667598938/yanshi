@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "ATTACH-356-OBJECT-RETENTION",
-    "scope": "把 #356 引用保护和 #328 中断恢复的模拟对象存储回归纳入隔离验收",
+    "task_id": "ATTACH-328-CLOUD-ERRORS",
+    "scope": "修正云存储初始化、流读取及关闭异常处理，复验失败上传的登记、重试和回收",
     "workspace": "/workspace/yanshi-retention",
-    "target_branch": "test/attachment-object-retention-356",
+    "target_branch": "integration/attachment-cloud-errors-328",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "0b70b57833d5ef49c87f32cbf20e7afba66e3fb9",
-    "current_action": "补齐 #356 和 #328 的隔离对象存储验收。使用测试应用内的独立临时目录模拟存储和重定向，核对凭证、工单、帮助历史版本的原始字节，以及未引用对象的实际删除。模拟删除后确认丢失和默认后端切换，复验配额、幂等重试及同名本机文件保护。SQLite 附件三组 34 项通过，隔离 PostgreSQL 17.12 专项 8 项通过，Ruff、脚本语法和 44 项协作测试通过。未连接真实存储或生产环境。",
-    "next_action": "核对本候选和 #386、#387 的同版全量 CI 与独立复审。真实存储、目标环境恢复和主线验收仍待完成。"
+    "code_base_ref": "ba68d93f78bbc6e8576d86af5ce505cd4789ee94",
+    "current_action": "旧版 12 个新增用例中 8 个失败，含上传关闭异常返回 500。修复后 SQLite 附件及部署兼容套件 51 项通过，整理夹具后复跑云存储专项 13 项通过，隔离 PostgreSQL 17.12 专项 9 项通过。上述套件有重叠。全量 Ruff、脚本语法和 44 项协作测试通过。SDK 测试使用本地模拟响应，未连接真实云资源。",
+    "next_action": "回读 #386 至本候选同版 CI 与独立审查，检查 #328 和 #356 剩余验收，继续修复开放问题。保留真实存储、目标环境和主线验收。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8784,7 +8784,7 @@
       "target_branch": "test/attachment-object-retention-356",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "0b70b57833d5ef49c87f32cbf20e7afba66e3fb9",
-      "next_action": "核对本候选和 #386、#387 的同版全量 CI 与独立复审。真实存储、目标环境恢复和主线验收仍待完成。",
+      "next_action": "继续跟进同版 CI 和独审。附件 主线复验保留。",
       "id": "ATTACH-356-OBJECT-RETENTION",
       "issue": 356,
       "base_branch": "dev",
@@ -8794,7 +8794,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "in_progress",
       "release_status": "blocked",
       "write_paths": [
         "server/app/tests/test_attachment_retention.py",
@@ -8807,7 +8807,37 @@
       "verification_commands": [
         "(cd server && python -m pytest -q app/tests/test_attachment_retention.py app/tests/test_attachment_recovery.py app/tests/test_attachment.py)",
         "bash server/scripts/check_postgres_room_migration.sh --browser -k 'test_business_references_survive_cleanup or test_recover_object_after_exit_before_commit or test_reclaim_storage_failure_retains_charged_tombstone_for_retry'"
-      ]
+      ],
+      "pr": 388,
+      "candidate_sha": "ba68d93f78bbc6e8576d86af5ce505cd4789ee94"
+    },
+    {
+      "scope": "修正云存储初始化、流读取及关闭异常处理，复验失败上传的登记、重试和回收",
+      "workspace": "/workspace/yanshi-retention",
+      "target_branch": "integration/attachment-cloud-errors-328",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "ba68d93f78bbc6e8576d86af5ce505cd4789ee94",
+      "next_action": "回读 #386 至本候选同版 CI 与独立审查，检查 #328 和 #356 剩余验收，继续修复开放问题。保留真实存储、目标环境和主线验收。",
+      "id": "ATTACH-328-CLOUD-ERRORS",
+      "issue": 328,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "write_paths": [
+        "server/app/services/image_storage.py",
+        "server/app/tests/test_attachment_recovery.py",
+        "server/scripts/check_postgres_room_migration.sh",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "旧版 12 个新增用例中 8 个失败，含上传关闭异常返回 500。修复后 SQLite 附件及部署兼容套件 51 项通过，整理夹具后复跑云存储专项 13 项通过，隔离 PostgreSQL 17.12 专项 9 项通过。上述套件有重叠。全量 Ruff、脚本语法和 44 项协作测试通过。SDK 测试使用本地模拟响应，未连接真实云资源。",
+      "code_candidate_sha": "ee4aed6351e354ec65d1cdc1baf52b4c0f3f746e"
     }
   ],
   "required_workflows_by_pr": {
