@@ -1,6 +1,8 @@
 import { localAccountScope, activeAccountId } from '../db'
 import { writeRecord } from '../sync/engine'
 import { validateLearningSettings } from '../stores/learningSettings'
+import { useAuthStore } from '../stores/auth'
+import { parseGoalMinutes } from '../composables/useStudyGoal'
 
 const TABLES = ['subjects', 'sessions', 'tasks', 'mistakes', 'timeNodes']
 const PROFILE_FIELDS = new Set([
@@ -15,6 +17,28 @@ const PROFILE_FIELDS = new Set([
   'custom_motto',
   'onboarding_state',
 ])
+
+function restoreProfile(profile) {
+  if (
+    typeof profile !== 'object' ||
+    Array.isArray(profile) ||
+    Object.keys(profile).some((key) => !PROFILE_FIELDS.has(key))
+  )
+    throw new Error('个人资料字段无效')
+  const { privacy_mode, ...value } = profile
+  if (value.daily_goal_min != null) {
+    const minutes = parseGoalMinutes(value.daily_goal_min)
+    if (minutes === null) throw new Error('备份中的每日专注目标无效，请检查分钟数')
+    // 服务端仅允许本人已有的休息日原样回传，不能通过旧备份新设 0 分钟。
+    if (minutes === 0) {
+      const { user } = useAuthStore()
+      if (!user || user.id !== activeAccountId() || parseGoalMinutes(user.daily_goal_min) !== 0)
+        throw new Error('当前账号并非休息日，无法恢复备份中的零分钟目标')
+    }
+    value.daily_goal_min = minutes
+  }
+  return value
+}
 
 export function inspectBackup(backup) {
   if (!backup || backup.app !== 'yanshi' || ![3, 4, 5].includes(backup.version))
@@ -37,8 +61,7 @@ export function inspectBackup(backup) {
   }
   if (ids.size > 20000) throw new Error('单次恢复最多20000条记录')
   if (backup.learningSettings) validateLearningSettings(backup.learningSettings)
-  if (backup.profile && Object.keys(backup.profile).some((key) => !PROFILE_FIELDS.has(key)))
-    throw new Error('个人资料字段无效')
+  if (backup.profile != null) restoreProfile(backup.profile)
   return counts
 }
 
@@ -110,11 +133,7 @@ export async function restoreBackup(
         ['profile', 'profile', backup.profile],
       ]) {
         if (!value) continue
-        if (type === 'profile') {
-          value = Object.fromEntries(
-            Object.entries(value).filter(([key]) => key !== 'privacy_mode'),
-          )
-        }
+        if (type === 'profile') value = restoreProfile(value)
         const current = await db.kv.get(key)
         if (current && !overwrite) continue
         scope.assertCurrent()

@@ -1,7 +1,8 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db } from '../src/db'
+import { activateAccount, db } from '../src/db'
 import { restoreBackup, inspectBackup } from '../src/utils/restore'
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ isLoggedIn: true }) }))
+const auth = vi.hoisted(() => ({ isLoggedIn: true, user: null }))
+vi.mock('../src/stores/auth', () => ({ useAuthStore: () => auth }))
 vi.mock('../src/api', () => ({ syncApi: {}, attachmentApi: {} }))
 vi.mock('../src/sync/community', () => ({ flushCommunity: vi.fn() }))
 const backup = () => ({
@@ -19,6 +20,8 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.clearAllTimers()
   await db.delete()
+  auth.user = null
+  await activateAccount(null)
 })
 
 it('恢复两类本地图片及云端引用，数据与队列一起提交', async () => {
@@ -107,4 +110,50 @@ it('V5备份恢复个人时间节点并同步，旧备份隐私字段不会覆�
     type: 'timeNode',
   })
   expect((await db.kv.get('profile')).value).not.toHaveProperty('privacy_mode')
+})
+
+it.each([true, false, -1, 1441, 0.25, '', '1e2', '3.5', {}, []])(
+  '预览及恢复拒绝无效目标 %j，任务、资料和待发记录均不受影响',
+  async (value) => {
+    const source = {
+      ...backup(),
+      tasks: [{ id: 'incoming', title: '备份任务' }],
+      profile: { daily_goal_min: value },
+    }
+    await db.kv.put({ key: 'profile', value: { daily_goal_min: 95 } })
+    expect(() => inspectBackup(source)).toThrow('每日专注目标')
+    await expect(restoreBackup(source, { overwrite: true })).rejects.toThrow('每日专注目标')
+    expect((await db.kv.get('profile')).value.daily_goal_min).toBe(95)
+    expect(await db.tasks.count()).toBe(0)
+    expect(await db.outbox.count()).toBe(0)
+  },
+)
+
+it.each([
+  [1, 1],
+  ['95', 95],
+  [1440, 1440],
+  [null, null],
+])('恢复合法目标 %s，不修改原备份，资料与待发记录保持一致', async (value, expected) => {
+  const source = { ...backup(), profile: { daily_goal_min: value } }
+  await restoreBackup(source)
+  expect(source.profile.daily_goal_min).toBe(value)
+  expect((await db.kv.get('profile')).value.daily_goal_min).toBe(expected)
+  expect((await db.outbox.toArray())[0].record.value.daily_goal_min).toBe(expected)
+})
+
+it('旧休息日只可由同账号原样回传，预览之后更改目标也会重新检查', async () => {
+  await activateAccount(823)
+  auth.user = { id: 823, daily_goal_min: 0 }
+  const source = { ...backup(), ownerId: 823, profile: { daily_goal_min: '0' } }
+  expect(inspectBackup(source)).toMatchObject({ tasks: 0 })
+  auth.user.daily_goal_min = 120
+  await expect(restoreBackup(source)).rejects.toThrow('休息日')
+  auth.user = { id: 824, daily_goal_min: 0 }
+  expect(() => inspectBackup(source)).toThrow('休息日')
+  expect(await db.outbox.count()).toBe(0)
+  auth.user = { id: 823, daily_goal_min: '0' }
+  await restoreBackup(source)
+  expect((await db.kv.get('profile')).value.daily_goal_min).toBe(0)
+  expect((await db.outbox.toArray())[0].record.value.daily_goal_min).toBe(0)
 })

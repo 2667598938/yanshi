@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "MISTAKE-T17-322-VERSION",
-    "scope": "修复 #322 分离浏览器中基于旧名称的错因修改或删除覆盖其他端已提交改名",
+    "task_id": "STAT-D02-196-RESTORE-GOAL",
+    "scope": "修复 #196 备份恢复接受无效每日目标，连带后续任务无法同步",
     "workspace": "/workspace/yanshi-full",
-    "target_branch": "integration/mistake-version-322",
+    "target_branch": "integration/backup-goal-196",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "d8433f02cf34a431213fc4f6ffb8cc407f877f1c",
-    "current_action": "复现 #322。两个独立 Chromium 上下文使用同一合成账号。先打开删除确认，另一端改名后原端确认，#377 对应版本误删了改名后的条目。新前端带上所见条目的版本，服务端在账号目录锁内校验。旧版本的改名或删除返回 409，前端刷新并保留改名草稿，已有错题不改标签。沿用旧客户端无版本请求的兼容行为。错题前端 132 项、SQLite 接口 5 项和浏览器 2 项、PostgreSQL 接口与浏览器 6 项通过。#354 换号与 #355 七类离线副本复测通过。仅合成数据，未在两台物理设备独立验收。",
-    "next_action": "复核同一提交相对 dev 的全量 CI、#343 及 #322 等待独立审查项，核对候选与交接。"
+    "code_base_ref": "de6a2a9d3944f70b465927295ce93127cb7ab777",
+    "current_action": "在 #378 的 Chromium、IndexedDB 和本机 API 复现。布尔型目标通过备份预览后，资料与下一条正常任务同批收到 400，两条均滞留。修复后预览和导入拒绝错误目标，新任务获 200 并能在服务端回读，待发队列为空。兼容数字字符串、空目标和本人已有的休息日，保留隐私字段隔离。前端专项 58 项、构建、格式、队列与 44 项规则测试通过。390 及 1280 像素下，SQLite 和 PostgreSQL 各 2 项引导、双账号切换、备份拒绝及后续保存通过。",
+    "next_action": "对照 #378 与新候选的集成状态和审查，复核 #354、#355、#356 的本地验证和外部条件。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8519,7 +8519,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "pending",
       "release_status": "blocked",
       "write_paths": [
         "server/app/routers/error_types.py",
@@ -8533,7 +8533,37 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "复现 #322。两个独立 Chromium 上下文使用同一合成账号。先打开删除确认，另一端改名后原端确认，#377 对应版本误删了改名后的条目。新前端带上所见条目的版本，服务端在账号目录锁内校验。旧版本的改名或删除返回 409，前端刷新并保留改名草稿，已有错题不改标签。沿用旧客户端无版本请求的兼容行为。错题前端 132 项、SQLite 接口 5 项和浏览器 2 项、PostgreSQL 接口与浏览器 6 项通过。#354 换号与 #355 七类离线副本复测通过。仅合成数据，未在两台物理设备独立验收。"
+      "delivery_gate_note": "复现 #322。两个独立 Chromium 上下文使用同一合成账号。先打开删除确认，另一端改名后原端确认，#377 对应版本误删了改名后的条目。新前端带上所见条目的版本，服务端在账号目录锁内校验。旧版本的改名或删除返回 409，前端刷新并保留改名草稿，已有错题不改标签。沿用旧客户端无版本请求的兼容行为。错题前端 132 项、SQLite 接口 5 项和浏览器 2 项、PostgreSQL 接口与浏览器 6 项通过。#354 换号与 #355 七类离线副本复测通过。仅合成数据，未在两台物理设备独立验收。 本地 Node 5 项通过，Vitest 1311 通过、1 跳过。远端合并树与 #378 源树一致，独立身份与迁移工作流通过，CI 52533509208 仍待全量回读。另以本机隔离 S3 兼容服务验证中断后恢复、重试与私有读取，SQLite 和 PostgreSQL 均通过，未使用七牛生产账号。",
+      "pr": 378,
+      "code_candidate_sha": "de6a2a9d3944f70b465927295ce93127cb7ab777"
+    },
+    {
+      "scope": "修复 #196 备份恢复接受无效每日目标，连带后续任务无法同步",
+      "workspace": "/workspace/yanshi-full",
+      "target_branch": "integration/backup-goal-196",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "de6a2a9d3944f70b465927295ce93127cb7ab777",
+      "next_action": "对照 #378 与新候选的集成状态和审查，复核 #354、#355、#356 的本地验证和外部条件。",
+      "id": "STAT-D02-196-RESTORE-GOAL",
+      "issue": 196,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "write_paths": [
+        "web/src/composables/useStudyGoal.js",
+        "web/src/utils/restore.js",
+        "web/tests/restore.test.js",
+        "server/app/tests/profile_goal_browser_check.py",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "在 #378 的 Chromium、IndexedDB 和本机 API 复现。布尔型目标通过备份预览后，资料与下一条正常任务同批收到 400，两条均滞留。修复后预览和导入拒绝错误目标，新任务获 200 并能在服务端回读，待发队列为空。兼容数字字符串、空目标和本人已有的休息日，保留隐私字段隔离。前端专项 58 项、构建、格式、队列与 44 项规则测试通过。390 及 1280 像素下，SQLite 和 PostgreSQL 各 2 项引导、双账号切换、备份拒绝及后续保存通过。"
     }
   ],
   "required_workflows_by_pr": {

@@ -5,6 +5,7 @@ bash server/scripts/check_postgres_room_migration.sh --browser -k test_goal_scho
 """
 
 import io
+import json
 import os
 import time
 from contextlib import closing, redirect_stdout
@@ -151,6 +152,29 @@ def test_goal_school_and_exam_survive_account_switch(client, width):
         expect(minutes).to_have_value("95")
         page.get_by_role("button", name="2 小时", exact=True).click()
         wait_for_profile(page, app, first, daily_goal_min=120)
+        # A malformed backup must not enqueue a profile that blocks the next edit.
+        go("/me/data")
+        backup = {
+            "app": "yanshi",
+            "version": 5,
+            "ownerId": first,
+            "profile": {"daily_goal_min": True},
+            "subjects": [],
+            "tasks": [],
+            "sessions": [],
+            "mistakes": [],
+            "timeNodes": [],
+        }
+        page.locator('input[accept*="json"]').set_input_files(
+            {
+                "name": "goal.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(backup).encode(),
+            }
+        )
+        expect(page.get_by_text("备份中的每日专注目标无效，请检查分钟数")).to_be_visible()
+        expect(page.get_by_text("合并恢复", exact=True)).not_to_be_visible()
+        go("/me/learning")
         row.click()
         expect(minutes).to_have_value("120")
         minutes.fill("1441")
