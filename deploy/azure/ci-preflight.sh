@@ -79,17 +79,37 @@ PY
 url=sqlite:////var/lib/yanshi
 export DATABASE_URL=$url/prod.sqlite
 deploy stop,migrate,seed
+# Genuine initial and current schemas, including the migration ledger.
+api python -m alembic upgrade b964f68e6489
+api cp /var/lib/yanshi/prod.sqlite /var/lib/yanshi/custom.sqlite
+api python -m alembic upgrade head
 api python - <<'PY'
 from pathlib import Path
 import sqlite3
+import shutil
 
 root = Path("/var/lib/yanshi")
 (root / "uploads").mkdir()
 (root / "uploads" / "proof").write_bytes(b"fixture")
-for name in ("prod", "custom", "broken"):
+for name in ("broken", "unknown", "unversioned", "multiple", "partial"):
+    shutil.copyfile(root / "custom.sqlite", root / (name + ".sqlite"))
+with sqlite3.connect(root / "partial.sqlite") as db:
+    db.execute("ALTER TABLE users RENAME COLUMN daily_goal_min TO unrelated")
+with sqlite3.connect(root / "views.sqlite") as db:
+    db.execute("CREATE VIEW unrelated AS SELECT 1")
+with sqlite3.connect(root / "unknown.sqlite") as db:
+    db.execute("UPDATE alembic_version SET version_num = 'unknown'")
+with sqlite3.connect(root / "unversioned.sqlite") as db:
+    db.execute("DROP TABLE alembic_version")
+with sqlite3.connect(root / "multiple.sqlite") as db:
+    db.execute("INSERT INTO alembic_version VALUES ('other')")
+for name in ("prod", "custom", "broken", "foreign", "version-only"):
     with sqlite3.connect(root / (name + ".sqlite")) as db:
         db.execute("CREATE TABLE marker (name TEXT PRIMARY KEY)")
         db.execute("INSERT INTO marker VALUES (?)", (name,))
+        if name == "version-only":
+            db.execute("CREATE TABLE alembic_version (version_num TEXT)")
+            db.execute("INSERT INTO alembic_version VALUES ('b964f68e6489')")
         if name == "broken":
             db.execute("CREATE TABLE child (name TEXT REFERENCES marker(name))")
             db.execute("INSERT INTO child VALUES ('missing')")
@@ -105,6 +125,15 @@ api mv /var/lib/yanshi/prod.sqlite /tmp/old-default.sqlite
 export DATABASE_URL=$url/custom.sqlite
 deploy stop,verified,migrate
 snapshot 2 custom
+reject_wrong_database() {
+  local name
+  for name in foreign version-only unknown unversioned multiple partial views; do
+    export DATABASE_URL=$url/$name.sqlite
+    deploy reject "wrong database $name"
+    grep -Eq 'Database does not match the Yanshi schema|Unsupported Yanshi migration revision' /tmp/log
+  done
+}
+reject_wrong_database
 for invalid in "$url/missing.sqlite" "$url/empty.sqlite" "$url/no-tables.sqlite" "$url/outside.sqlite" \
                "sqlite:////tmp/old-default.sqlite" "sqlite:///:memory:" "postgresql://localhost/fixture"; do
   export DATABASE_URL=$invalid
@@ -113,6 +142,7 @@ done
 # With no release marker, importing an existing DB still requires a verified snapshot.
 mv /etc/yanshi/release.env /tmp/last-release
 mv /etc/yanshi/previous-release.env /tmp/older-release
+reject_wrong_database
 export DATABASE_URL=$url/custom.sqlite
 deploy stop,verified,migrate,seed
 snapshot 3 custom

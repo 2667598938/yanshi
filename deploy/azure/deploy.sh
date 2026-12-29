@@ -57,11 +57,30 @@ elif not database.is_file():
 else:
     # Even a nonzero SQLite file can be a newly initialized, empty catalog.
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
-        table = db.execute(
-            "SELECT 1 FROM sqlite_schema WHERE type=? AND name NOT GLOB ? LIMIT 1",
-            ("table", "sqlite_*"),
-        ).fetchone()
-    print("present" if table else "empty")')
+        db.execute("BEGIN")
+        objects = dict(db.execute(
+            "SELECT name, type FROM sqlite_schema WHERE name NOT GLOB ?", ("sqlite_*",)
+        ))
+        if objects:
+            from alembic.config import Config
+            from alembic.script import ScriptDirectory
+
+            required = {
+                "users": {"id", "email", "password_hash", "daily_goal_min", "target_school"},
+                "official_events": {"id", "title", "event_date", "year"},
+                "alembic_version": {"version_num"},
+            }
+            for name, columns in required.items():
+                if objects.get(name) != "table" or not columns.issubset(
+                    row[1] for row in db.execute(f"PRAGMA table_info({name})")
+                ):
+                    raise SystemExit("Database does not match the Yanshi schema")
+            revisions = db.execute("SELECT version_num FROM alembic_version LIMIT 2").fetchall()
+            scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+            supported = {revision.revision for revision in scripts.walk_revisions()}
+            if len(revisions) != 1 or revisions[0][0] not in supported:
+                raise SystemExit("Unsupported Yanshi migration revision")
+    print("present" if objects else "empty")')
 first_release=true
 if [[ -e /etc/yanshi/release.env || -e /etc/yanshi/previous-release.env ]]; then
   first_release=false
