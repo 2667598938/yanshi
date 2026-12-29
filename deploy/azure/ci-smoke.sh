@@ -28,6 +28,12 @@ dc config --quiet
 source_revision=$(git rev-parse HEAD)
 docker build --build-arg "SOURCE_REVISION=$source_revision" -f deploy/azure/Dockerfile.api -t "$API_IMAGE" .
 docker build --build-arg "SOURCE_REVISION=$source_revision" -f deploy/azure/Dockerfile.web -t "$WEB_IMAGE" .
+# Isolate even the simulated deployment paths from the runner and its Docker socket.
+docker run --rm --network none --read-only --user 0:0 --entrypoint bash \
+  --tmpfs /run/lock --tmpfs /etc/yanshi --tmpfs /opt/yanshi --tmpfs /tmp \
+  --tmpfs /var/lib/yanshi:uid=10001,gid=10001 --tmpfs /backup:uid=10001,gid=10001 \
+  --mount "type=bind,src=$PWD/deploy/azure,dst=/fixture,readonly" \
+  -e YANSHI_AZURE_CI=1 "$API_IMAGE" /fixture/ci-preflight.sh
 docker run --rm -i --network none "$API_IMAGE" python - <<'PY'
 import subprocess
 

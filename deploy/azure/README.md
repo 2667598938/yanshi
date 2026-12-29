@@ -76,6 +76,14 @@ sudoedit /etc/yanshi/server.env
 
 不在首次发布脚本自动导入任何本地预览数据，不会清空服务器卷。不要在用户仍写入时直接复制SQLite主文件而漏掉WAL，应使用一致性快照。
 
+### 发布前核对数据库
+
+更新宿主脚本时要一起替换 `yanshi-deploy` 和 `yanshi-backup`。单独更新 API 镜像不会替换宿主脚本。发布预检使用迁移和备份读取的 `Settings().database_url`，支持卷内绝对路径的 SQLite 文件，例如 `sqlite:////var/lib/yanshi/prod.sqlite` 或 `sqlite:////var/lib/yanshi/custom.sqlite`。文件所在目录应已创建，并允许容器用户 10001 访问。内存库、SQLite URI、文件符号链接、卷外路径和其他数据库后端不适用此发布流程。
+
+- 在 `release.env` 或 `previous-release.env` 存在时，配置的库缺失、为空或没有任何应用表时，脚本会在停服前中止更新。先核对配置、卷和原库，禁止通过移除发布记录或新建空库绕过检查。
+- 首次空卷允许初始化。首次导入已有文件、日后更新均先停写并对实际配置的数据库做快照，在隔离目录恢复校验通过后才进入迁移。若此时失败，服务可能已停，须先核实故障、数据库版本和恢复点，再决定重启原版本或恢复。保留日志和故障包。
+- Linux 容器 CI 通过 `ci-preflight.sh` 在断网、只读根文件系统和临时卷内运行发布控制脚本。测试模拟 Compose 调用、迁移入口和健康探针，实际运行数据库预检、快照、恢复和附件回读。后续 Compose 冒烟另行执行真实迁移和服务启动。
+
 ## 4. 获取镜像并首次发布
 
 GitHub构建job使用GITHUB_TOKEN推GHCR。服务器拉私有镜像时，使用专用、限期、仅`read:packages`的PAT classic，通过`sudo docker login ghcr.io --username 2667598938 --password-stdin`输入。不要把Token写进命令参数、仓库或工作流正文；限制root Docker凭据文件权限并轮换，条件允许时使用凭据助手。[官方认证说明](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-the-container-registry)。
@@ -126,7 +134,7 @@ sudo docker compose --env-file /etc/yanshi/release.env -p yanshi -f /opt/yanshi/
 df -h
 ```
 
-每日UTC03:15左右备份，保留14份，与发布共用锁。容器日志各10MB×3轮转；仍需监控64GiB盘空间、备份失败和证书续期。不要运行全局volume prune清空间。
+每日UTC03:15左右备份，与发布共用锁。定时任务同样在隔离恢复校验成功后轮转，保留最近14份备份。容器日志各10MB×3轮转；仍需监控64GiB盘空间、备份失败和证书续期。不要运行全局volume prune清空间。
 
 备份时按数据库快照核对仍有效的本地附件。对象缺失或实际写入字节数与已登记大小不符时，备份退出失败，保留之前的备份。ZIP 清单记录实际写入包内的字节数和 SHA-256。
 
