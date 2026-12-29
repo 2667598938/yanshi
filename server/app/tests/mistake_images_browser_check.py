@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy import select
 from starlette.responses import FileResponse
 
-from app.models import LearningRecord
+from app.models import Attachment, LearningRecord
 from app.tests.postgres_room_browser_check import local_site
 from app.tests.test_room_sharing import account, admin
 
@@ -144,8 +144,32 @@ def test_mistake_images_across_devices(client):
             expect(small.locator(".draft-restore")).to_have_count(0)
             small.locator(".back-btn").click()
             assert records() == []
+            lost = []
+
+            def drop_receipt(route):
+                # The server has stored and committed the image. Only its response is lost.
+                response = route.fetch()
+                assert response.ok and "mistake_slot" not in route.request.url
+                lost.append(response.json()["data"]["key"])
+                route.abort()
+
+            small.route("**/api/v1/attachments/image?biz=mistake", drop_receipt, times=1)
             small.context.set_offline(False)
+            deadline = time.monotonic() + 15
+            while not lost and time.monotonic() < deadline:
+                small.wait_for_timeout(100)
+            assert len(lost) == 1
+            # Foregrounding the tab triggers another sync, even if the failed one is still busy.
+            small.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
             first = synced(small, original)
+            assert first["images"][0] == lost[0]
+            with client.app.state.session_factory() as db:
+                stored = db.scalars(
+                    select(Attachment.object_key).where(
+                        Attachment.uploader_id == uid, Attachment.biz_type == "mistake"
+                    )
+                ).all()
+                assert sorted(stored) == sorted(first["images"] + first["answerImages"])
             assert first["tags"] == ["真题"]
             assert len(first["images"]) == 2 and len(first["answerImages"]) == 1
             assert len(set(first["images"] + first["answerImages"])) == 3

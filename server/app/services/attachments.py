@@ -1,6 +1,7 @@
 """图片处理与附件编排（私有学习图片：无审核，统一转 JPEG，按用户配额）。"""
 
 import contextlib
+import hashlib
 import json
 import secrets
 import tempfile
@@ -38,8 +39,8 @@ AVATAR_SIZE = 512
 MAX_EDGE = 2048
 
 
-def transform(upload, *, avatar, max_bytes):
-    """读取上传图片，校验后统一转为 JPEG；头像居中裁剪为方形。返回 (file,size,w,h)。"""
+def transform(upload, *, avatar, max_bytes, mistake_slot=None):
+    """读取上传图片，校验后统一转为 JPEG；头像居中裁剪为方形。可选计算错题图片的重试标识。"""
     if not PROCESS_SLOTS.acquire(timeout=1):
         raise ApiError(429, 42901, "图片正在处理中，请稍后重试")
     result = None
@@ -49,6 +50,16 @@ def transform(upload, *, avatar, max_bytes):
         upload.file.seek(0)
         if size <= 0 or size > max_bytes:
             raise ApiError(400, 40001, "图片为空或超出大小限制")
+        fingerprint = None
+        if mistake_slot:
+            # Hash the original bounded input, not a re-encoded JPEG. Identical
+            # dimensions or lossy output need not imply identical submissions.
+            slot = mistake_slot.encode("utf-8")
+            digest = hashlib.sha256(len(slot).to_bytes(4, "big") + slot)
+            for chunk in iter(lambda: upload.file.read(65536), b""):
+                digest.update(chunk)
+            fingerprint = digest.hexdigest()
+            upload.file.seek(0)
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(upload.file) as probe:
@@ -84,7 +95,7 @@ def transform(upload, *, avatar, max_bytes):
                 image.save(result, format="JPEG", quality=88)
                 size = result.tell()
                 result.seek(0)
-                return result, size, image.width, image.height
+                return result, size, image.width, image.height, fingerprint
     except ApiError:
         raise
     except Exception:
@@ -164,7 +175,8 @@ def can_view(row, user, db=None):
     return row.biz_type == "avatar"  # 头像在自习室互相可见，其余仅本人
 
 
-def create_attachment(db, settings, user, biz_type, processed, size, width, height):
+def create_attachment(db, settings, user, biz_type, size, width, height, fingerprint):
+    """Return the row and whether its bytes still need to be saved."""
     from ..database import begin_development_transaction
 
     if (
@@ -173,11 +185,26 @@ def create_attachment(db, settings, user, biz_type, processed, size, width, heig
     ):
         begin_development_transaction(db)
     db.scalar(select(User).where(User.id == user.id).with_for_update())
+    if fingerprint is not None:
+        prior = db.scalar(
+            select(Attachment)
+            .where(
+                Attachment.uploader_id == user.id,
+                Attachment.biz_type == "mistake",
+                Attachment.mistake_fingerprint == fingerprint,
+            )
+            .with_for_update()
+        )
+        if prior is not None:
+            if prior.deleted_at:
+                raise ApiError(409, 40901, "旧图片正在清理，请稍后重试")
+            return prior, False
     if used_bytes(db, user.id, lock=True) + size > settings.storage_quota_bytes:
         raise ApiError(403, 40301, "图片存储配额不足（每人 200MB）")
     key = f"{biz_type}/{user.id}/{secrets.token_hex(16)}.jpg"
     row = Attachment(
         object_key=key,
+        mistake_fingerprint=fingerprint,
         storage_backend=settings.image_storage,
         uploader_id=user.id,
         biz_type=biz_type,
@@ -189,12 +216,13 @@ def create_attachment(db, settings, user, biz_type, processed, size, width, heig
     )
     db.add(row)
     db.flush()
-    return row
+    return row, True
 
 
 def mark_deleted(row):
     if not row.deleted_at:
         row.deleted_at = utcnow()
+        row.mistake_fingerprint = None
 
 
 def purge_deleted_attachments(session_factory, settings, limit=100):

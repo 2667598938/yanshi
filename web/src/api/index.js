@@ -117,9 +117,10 @@ export const attachmentApi = {
       return result
     })
   },
-  uploadImage: (file, biz) => {
+  uploadImage: (file, biz, mistakeSlot) => {
     const fd = new FormData()
     fd.append('file', file)
+    if (biz === 'mistake' && mistakeSlot) fd.append('mistake_slot', mistakeSlot)
     const scope = localAccountScope()
     return http.post('/attachments/image', fd, { query: { biz } }).then(async (result) => {
       await cacheImage(result.key, file, scope)

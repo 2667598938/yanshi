@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
@@ -26,16 +26,17 @@ def _payload(row):
     }
 
 
-async def _save(db, settings, user, biz_type, file, avatar, max_bytes):
-    processed, size, w, h = await run_in_threadpool(
-        logic.transform, file, avatar=avatar, max_bytes=max_bytes
+async def _save(db, settings, user, biz_type, file, avatar, max_bytes, mistake_slot=None):
+    processed, size, w, h, fingerprint = await run_in_threadpool(
+        logic.transform, file, avatar=avatar, max_bytes=max_bytes, mistake_slot=mistake_slot
     )
     try:
-        row = await run_in_threadpool(
-            logic.create_attachment, db, settings, user, biz_type, processed, size, w, h
+        row, created = await run_in_threadpool(
+            logic.create_attachment, db, settings, user, biz_type, size, w, h, fingerprint
         )
-        storage = ImageStorage(settings)
-        await run_in_threadpool(storage.save, row.object_key, processed, size)
+        if created:
+            storage = ImageStorage(settings)
+            await run_in_threadpool(storage.save, row.object_key, processed, size)
         return row
     except Exception:
         db.rollback()
@@ -72,11 +73,14 @@ async def upload_image(
     request: Request,
     biz: Literal["mistake", "school", "inspiration", "ai", "ops", "proof"] = "mistake",
     file: UploadFile = File(...),
+    mistake_slot: str | None = Form(None, min_length=1, max_length=540),
     user: User = Depends(get_current_user),
     db=Depends(get_db),
 ):
     if user.status != "active":
         raise ApiError(403, 40301, "当前账号状态不能上传")
+    if mistake_slot is not None and biz != "mistake":
+        raise ApiError(400, 40001, "重试位置仅用于错题图片")
     if biz == "ops" and user.role != "admin":
         raise ApiError(403, 40301, "仅管理员可上传运营图片")
     request.app.state.transient.limit(f"upload:{user.id}", 30, 60)
@@ -87,7 +91,7 @@ async def upload_image(
         require_feature(db, user, "ai")
         if not settings.ai_vision_enabled:
             raise ApiError(403, 40310, "AI图片功能暂未开放")
-    row = await _save(db, settings, user, biz, file, False, settings.image_max_bytes)
+    row = await _save(db, settings, user, biz, file, False, settings.image_max_bytes, mistake_slot)
     db.commit()
     return ok(_payload(row))
 

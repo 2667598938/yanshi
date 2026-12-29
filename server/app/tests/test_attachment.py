@@ -213,3 +213,124 @@ def test_cannot_delete_others_image(client):
     assert client.delete("/api/v1/attachments", params={"key": key}, headers=g).status_code == 404
     # 本人删除成功
     assert client.delete("/api/v1/attachments", params={"key": key}, headers=f).status_code == 200
+
+
+def retry_upload(client, headers, slot="images:0:mk-1", *, body=None, biz="mistake"):
+    return client.post(
+        "/api/v1/attachments/image",
+        params={"biz": biz},
+        headers=headers,
+        data={"mistake_slot": slot},
+        files={"file": ("x.jpg", body if body is not None else jpeg_bytes(), "image/jpeg")},
+    )
+
+
+def test_lost_image_receipt_reuses_storage_even_at_quota(client, monkeypatch):
+    from app.services.image_storage import ImageStorage
+    from app.tests.test_room_sharing import account, admin
+
+    owner = admin(client)
+    uid, one = account(client, owner, 1)
+    _, two = account(client, owner, 2)
+    saved = []
+    original = ImageStorage.save
+
+    def save(self, key, file, size):
+        saved.append(key)
+        return original(self, key, file, size)
+
+    monkeypatch.setattr(ImageStorage, "save", save)
+    initial = retry_upload(client, one).json()["data"]
+    assert set(initial) == {"key", "biz_type", "width", "height", "size"}
+    monkeypatch.setattr(client.app.state.settings, "storage_quota_bytes", initial["size"])
+    assert retry_upload(client, one).json()["data"] == initial
+    assert retry_upload(client, one, "answerImages:0:mk-1").status_code == 403
+    assert retry_upload(client, one, body=b"not a valid image").status_code == 400
+    assert saved == [initial["key"]]
+    foreign = retry_upload(client, two).json()["data"]
+    assert foreign["key"] != initial["key"]
+    assert (
+        client.get(
+            "/api/v1/attachments/view", params={"key": initial["key"]}, headers=two
+        ).status_code
+        == 404
+    )
+    with client.app.state.session_factory() as db:
+        rows = db.scalars(select(Attachment).where(Attachment.uploader_id == uid)).all()
+        assert len(rows) == 1 and rows[0].size_bytes == initial["size"]
+
+
+def test_retries_separate_slots_replacements_and_deleted_objects(client):
+    from app.tests.test_room_sharing import account, admin
+
+    _, me = account(client, admin(client), 1)
+    url = "/api/v1/attachments/image"
+    assert retry_upload(client, me, biz="school").status_code == 400
+    invalid = retry_upload(client, me, slot="x" * 600)
+    assert invalid.status_code == 400 and invalid.json()["code"] == 40001
+    assert "x" * 600 not in invalid.text
+    first = retry_upload(client, me).json()["data"]["key"]
+    keys = {
+        first,
+        retry_upload(client, me, body=jpeg_bytes(color=(40, 30, 120))).json()["data"]["key"],
+        retry_upload(client, me, "images:1:mk-1").json()["data"]["key"],
+        retry_upload(client, me, "images:0:mk-2").json()["data"]["key"],
+        retry_upload(client, me, "answerImages:0:mk-1").json()["data"]["key"],
+        upload(client, url, me, "mistake").json()["data"]["key"],
+        upload(client, url, me, "mistake").json()["data"]["key"],
+    }
+    assert len(keys) == 7
+    assert client.delete("/api/v1/attachments", params={"key": first}, headers=me).is_success
+    assert retry_upload(client, me).json()["data"]["key"] not in keys
+
+
+def test_concurrent_identical_mistake_uploads_save_only_once(client):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.tests.test_room_sharing import account, admin
+
+    uid, me = account(client, admin(client), 1)
+    start = Barrier(2)
+
+    def send(_):
+        start.wait(timeout=10)
+        return retry_upload(client, me)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = list(pool.map(send, range(2)))
+    assert all(r.is_success for r in replies)
+    assert replies[0].json()["data"] == replies[1].json()["data"]
+    with client.app.state.session_factory() as db:
+        rows = db.scalars(select(Attachment).where(Attachment.uploader_id == uid)).all()
+        assert len(rows) == 1
+
+
+def test_storage_failure_does_not_create_a_false_receipt(client, monkeypatch):
+    from app.errors import ApiError
+    from app.services.image_storage import ImageStorage
+    from app.tests.test_room_sharing import account, admin
+
+    uid, me = account(client, admin(client), 1)
+
+    def unavailable(*args):
+        raise ApiError(503, 50301, "storage unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ImageStorage, "save", unavailable)
+        assert retry_upload(client, me).status_code == 503
+    with client.app.state.session_factory() as db:
+        assert db.scalar(select(Attachment).where(Attachment.uploader_id == uid)) is None
+    uploaded = retry_upload(client, me).json()["data"]
+    with monkeypatch.context() as patch:
+        patch.setattr(ImageStorage, "delete", unavailable)
+        assert client.delete(
+            "/api/v1/attachments", params={"key": uploaded["key"]}, headers=me
+        ).is_success
+    assert (
+        client.get(
+            "/api/v1/attachments/view", params={"key": uploaded["key"]}, headers=me
+        ).status_code
+        == 404
+    )
+    assert retry_upload(client, me).json()["data"]["key"] != uploaded["key"]

@@ -115,3 +115,31 @@ it.each([
   expect(file.type).toBe(type)
   expect(biz).toBe('mistake')
 })
+
+it('回执丢失和队列回滚后复用相同位置，题目图、解析图和其他题的位置各自独立', async () => {
+  const photo = () => new Blob(['same content'], { type: 'image/png' })
+  await db.mistakes.bulkAdd([
+    { id: 'm1', images: [photo(), photo()], answerImages: [photo()] },
+    { id: 'm2', images: [photo()] },
+  ])
+  const receipts = new Map()
+  const attempts = []
+  attachmentApi.uploadImage.mockImplementation(async (file, biz, slot) => {
+    attempts.push(slot)
+    if (!receipts.has(slot)) receipts.set(slot, 'key/' + receipts.size)
+    if (attempts.length === 1) throw new Error('回执丢失')
+    return { key: receipts.get(slot) }
+  })
+  expect(await flushMistakeImages()).toEqual([])
+  await expect(
+    flushMistakeImages(async () => {
+      throw new Error('回滚')
+    }),
+  ).rejects.toThrow('回滚')
+  const [a, b] = await flushMistakeImages()
+  expect(attempts[0]).toBeTruthy()
+  expect(attempts.filter((slot) => slot === attempts[0])).toHaveLength(3)
+  expect(receipts.size).toBe(4)
+  expect(new Set([...a.images, ...a.answerImages, ...b.images]).size).toBe(4)
+  expect(a.images[0]).toBe('key/0')
+})

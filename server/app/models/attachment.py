@@ -5,6 +5,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -27,6 +28,12 @@ class Attachment(Base):
     """
 
     __tablename__ = "attachments"
+    __table_args__ = (
+        Index("uq_attachment_mistake_upload", "uploader_id", "mistake_fingerprint", unique=True),
+    )
+
+    # Null for legacy requests and other image categories.
+    mistake_fingerprint = Column(String(64))
 
     id = Column(Integer, primary_key=True)
     object_key = Column(String(255), unique=True, nullable=False, index=True)

@@ -10,7 +10,7 @@ function uploadFile(item) {
   return new File([item], `mistake.${extension}`, { type })
 }
 
-async function uploadList(list, scope) {
+async function uploadList(list, scope, id, field) {
   const out = []
   let stop = false
   for (const [index, item] of list.entries()) {
@@ -19,7 +19,11 @@ async function uploadList(list, scope) {
       continue
     }
     try {
-      const res = await attachmentApi.uploadImage(uploadFile(item), 'mistake')
+      scope.assertCurrent()
+      // Stable across reloads, concurrent tabs and outbox rollbacks. The server
+      // binds this slot to the authenticated uploader and the submitted bytes.
+      const slot = `${field}:${index}:${id}`
+      const res = await attachmentApi.uploadImage(uploadFile(item), 'mistake', slot)
       scope.assertCurrent()
       out.push(res.key)
     } catch (e) {
@@ -65,7 +69,7 @@ export async function flushMistakeImages(enqueue) {
     // 上传期间不持有 IndexedDB 写锁，允许继续编辑、复习和删除。
     for (const field of fields) {
       if (!pending(before.row[field])) continue
-      const res = await uploadList(before.row[field], scope)
+      const res = await uploadList(before.row[field], scope, id, field)
       patch[field] = res.out
       stop ||= res.stop
     }
