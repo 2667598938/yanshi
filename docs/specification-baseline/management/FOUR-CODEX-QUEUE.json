@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "ROOM-07",
-    "scope": "修复同一专注跨房切换后排行合计超过个人有效时长",
+    "task_id": "ROOM-08",
+    "scope": "修复退出登录未终止共学位置、迟到心跳和旧登出回执影响新会话",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/room-focus-bounds-dec29",
+    "target_branch": "integration/room-session-end-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "328ae809a84e2672a29cee7f86035aaea87d4ebf",
-    "current_action": "同一专注跨房间重复计时已修复。SQLite 117 项、PostgreSQL 74 项通过。两库 2,400 段区间的逐秒对照一致。",
-    "next_action": "继续核验离线期间的计时归属和授权到期、换号后迟到响应。#313 和父级仍需独立审计，保持真实扣费关闭。"
+    "code_base_ref": "0db1104fa103abbe1464db8a6d36383539b7c126",
+    "current_action": "草稿 #314 已回读。SQLite 162 项、PostgreSQL 17.12 接口 85 项、Node 5 项及 Vitest 963 项通过。Chromium 退出后旁观者 3.50 秒看到离线且人数归零。",
+    "next_action": "按 T118 复核同一路由快速换号、未完成确认和旧心跳，再核对前台授权过期。#314 及父级仍待独立审计，保持真实扣费关闭。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -6700,6 +6700,46 @@
       ],
       "code_candidate_sha": "1ed48e6204ebce23fccc8e5d395bac65e668ba96",
       "pr": 313,
+      "draft_status": "draft_verified"
+    },
+    {
+      "owner": "codex-current",
+      "workspace": "/workspace/yanshi",
+      "reviewer": null,
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "status": "blocked",
+      "audit_status": "pending",
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "delivery_gate_note": "正式交付依赖父级验收和独立审计。当前仅对已批准的单位置与隐私边界开展整改和草稿验证。",
+      "id": "ROOM-08",
+      "scope": "修复退出登录未终止共学位置、迟到心跳和旧登出回执影响新会话",
+      "code_base_ref": "0db1104fa103abbe1464db8a6d36383539b7c126",
+      "target_branch": "integration/room-session-end-dec29",
+      "base_branch": "integration/room-focus-bounds-dec29",
+      "depends_on": [
+        "ROOM-07"
+      ],
+      "write_paths": [
+        "server/app/deps.py",
+        "server/app/services/session_security.py",
+        "server/app/services/presence.py",
+        "server/app/routers/auth.py",
+        "server/app/tests/test_room_position_epoch.py",
+        "web/src/stores/auth.js",
+        "web/tests/auth-switch.test.js",
+        "web/src/api/index.js",
+        "web/src/components/AdminNav.vue",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/tests/http-account.test.js",
+        "server/app/tests/postgres_room_browser_check.py",
+        "docs/specification-baseline/evidence/20261229-room-session-end/",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/DELIVERY-CROSSWALK.tsv",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "code_candidate_sha": "6090adcbe1a959ec156e1509ce0dac0e7b2d6d60",
+      "pr": 314,
       "draft_status": "draft_verified"
     }
   ],
