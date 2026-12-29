@@ -3242,7 +3242,39 @@
         "docs/specification-baseline/management/PROJECT-STATUS.md"
       ],
       "local_status": "前端 17 个文件 262 项通过。SQLite 与 Chromium 复测同名任务删除后，新标签页仍保留未发送的问题和三张图片。",
-      "next_action": "处理浏览器复验期间遇到的 SQLite 图片上传限流与提交的锁等待。随后处理其他窗口已解决冲突时的同步和首次并发初始化。"
+      "next_action": "处理浏览器复验期间遇到的 SQLite 图片上传限流与提交的锁等待。随后处理其他窗口已解决冲突时的同步和首次并发初始化。",
+      "candidate_sha": "cadb03ef2f333bc30d10a0f05cb0b0a65347cbb2"
+    },
+    {
+      "id": "H-UPLOAD-COMMIT-PROGRESS",
+      "task_id": "UPLOAD-COMMIT-PROGRESS",
+      "state": "bounded_remediation_candidate_formal_parent_gate_pending",
+      "scope": "修复同一事件循环中的第二次图片或头像上传在数据库限流检查处阻塞第一次上传提交的问题",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "cadb03ef2f333bc30d10a0f05cb0b0a65347cbb2",
+      "base_branch": "integration/sync-pull-integrity-dec29",
+      "target_branch": "integration/upload-commit-progress-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "7f938af8c022675c2b3cf0f043379bd1a3e0d048",
+      "pr": 341,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-upload-commit-progress/README.md",
+      "evidence_sha256": "25a563a1f28bdf95efd6dae4839a344278c947c21bbe9e1d2c9b6f195bcc577d",
+      "authorization": "AUTH-OWNER-SINGLE-20261207",
+      "paths": [
+        "server/app/routers/attachments.py",
+        "server/app/tests/test_attachment.py",
+        "server/app/tests/test_attachment_recovery.py",
+        "docs/specification-baseline/evidence/20261229-upload-commit-progress/README.md",
+        "docs/specification-baseline/evidence/20261229-upload-commit-progress/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "local_status": "SQLite 与 PostgreSQL 测试配置下附件与恢复套件各 21 项通过。SQLite 上错题图片与 AI 草稿浏览器流程通过。",
+      "next_action": "修复其他窗口已经处理冲突时旧页面仍跳过新版本的问题。复核同账号多窗口首登是否重复入队，失败后能否完整恢复。"
     }
   ],
   "required_fields": [
@@ -3734,18 +3766,18 @@
         "learning": "codex-3"
       }
     },
-    "task_id": "SYNC-PULL-INTEGRITY",
-    "next_action": "处理浏览器复验期间遇到的 SQLite 图片上传限流与提交的锁等待。随后处理其他窗口已解决冲突时的同步和首次并发初始化。",
-    "scope": "拒绝残缺或无法推进的学习分页与冲突快照，限制云端设置可写的本机键，防止同名任务删除未发 AI 草稿",
+    "task_id": "UPLOAD-COMMIT-PROGRESS",
+    "next_action": "修复其他窗口已经处理冲突时旧页面仍跳过新版本的问题。复核同账号多窗口首登是否重复入队，失败后能否完整恢复。",
+    "scope": "修复同一事件循环中的第二次图片或头像上传在数据库限流检查处阻塞第一次上传提交的问题",
     "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "e4fd9bb7d9aae10daa579ab9c58c84bf8b9f533a",
-    "base_branch": "integration/sync-batch-ownership-dec29",
-    "target_branch": "integration/sync-pull-integrity-dec29",
+    "code_base_ref": "cadb03ef2f333bc30d10a0f05cb0b0a65347cbb2",
+    "base_branch": "integration/sync-pull-integrity-dec29",
+    "target_branch": "integration/upload-commit-progress-dec29",
     "audit_status": "pending",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "code_candidate_sha": "7aacaa9eb2a409026ee8432c848d806c2d182017",
-    "pr": 340
+    "code_candidate_sha": "7f938af8c022675c2b3cf0f043379bd1a3e0d048",
+    "pr": 341
   }
 }
