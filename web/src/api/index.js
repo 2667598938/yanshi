@@ -68,9 +68,10 @@ export const syncApi = {
 }
 
 // ------------------------------------------------------------ 自习室
+// A timeout bounds each fetch attempt. A lost write response still needs a fresh read.
+const roomRequestOptions = { timeoutMs: 15000 }
 export const roomApi = {
-  // Bound a stalled read so the next poll can observe permission changes.
-  get: (id) => http.get(id ? `/rooms/${id}` : '/room', { timeoutMs: 15000 }),
+  get: (id) => http.get(id ? `/rooms/${id}` : '/room', roomRequestOptions),
   heartbeat: (body, id) => http.post(id ? `/rooms/${id}/heartbeat` : '/room/heartbeat', body),
   ranking: (range, id) =>
     http.get(id ? `/rooms/${id}/ranking` : '/room/ranking', { query: { range } }),
@@ -85,9 +86,9 @@ export const roomApi = {
     http.post(`/rooms/${id}/join`, { code, accept_sharing: acceptSharing }),
   joinByCode: (code, acceptSharing = false) =>
     http.post('/rooms/join-by-code', { code, accept_sharing: acceptSharing }),
-  updateSharing: (id, data) => http.put(`/rooms/${id}/sharing`, data),
+  updateSharing: (id, data) => http.put(`/rooms/${id}/sharing`, data, roomRequestOptions),
   confirmSharing: (id) => http.post(`/rooms/${id}/sharing/confirm`, { accept_sharing: true }),
-  preview: (id) => http.get(`/rooms/${id}/preview`),
+  preview: (id) => http.get(`/rooms/${id}/preview`, roomRequestOptions),
   sfuToken: (id) => http.get(`/rooms/${id}/sfu-token`),
   apply: (id, message = '', acceptSharing = false) =>
     http.post(`/rooms/${id}/apply`, { message, accept_sharing: acceptSharing }),

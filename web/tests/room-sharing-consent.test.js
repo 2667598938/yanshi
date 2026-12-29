@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import RoomView from '../src/views/RoomView.vue'
 import { roomApi } from '../src/api'
+import { toastState } from '../src/composables/useToast'
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: '7' }, name: 'room-detail' }),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }),
@@ -567,4 +568,186 @@ it('授权变更后的新读取失败时，迟到的旧请求不能撤下重试�
   await flushPromises()
   expect(wrapper.get('.sharing-options summary').text()).toContain('仅状态')
   expect(roomApi.updateSharing).toHaveBeenCalledTimes(1)
+})
+
+it('断网即清理同伴明细和排行，重连不等旧轮询，旧响应不能恢复可见范围', async () => {
+  const old = timedSnapshot(60000)
+  old.room.online_count = 2
+  const poll = Promise.withResolvers()
+  const fresh = Promise.withResolvers()
+  roomApi.get
+    .mockResolvedValueOnce(old)
+    .mockReturnValueOnce(poll.promise)
+    .mockReturnValueOnce(fresh.promise)
+  await openRoom()
+  await wrapper.findAll('.room-secondary-tabs button')[1].trigger('click')
+  await wrapper.get('input[value="week"]').setValue(true)
+  await vi.advanceTimersByTimeAsync(5000)
+  window.dispatchEvent(new Event('offline'))
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('到期前的任务')
+  expect(wrapper.find('.rank-row').exists()).toBe(false)
+  expect(wrapper.get('.seat-card.filled .seat-state').text()).toBe('待确认')
+  expect(wrapper.find('.state-dot.live').exists()).toBe(false)
+  expect(wrapper.get('.room-stat .rs-num').text()).toBe('待确认')
+  expect(wrapper.get('.seat-card.me .seat-min').text()).toBe('5m')
+  expect(wrapper.get('input[value="week"]').element.checked).toBe(true)
+  expect(wrapper.get('.visit-toggle').element.disabled).toBe(true)
+  window.dispatchEvent(new Event('online'))
+  expect(roomApi.get).toHaveBeenCalledTimes(3)
+  poll.resolve(old)
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('到期前的任务')
+  expect(wrapper.get('.visit-toggle').element.disabled).toBe(true)
+  fresh.resolve(snapshot({ revision: 'revoked', fields: [] }))
+  await flushPromises()
+  expect(wrapper.get('.sharing-options summary').text()).toContain('仅状态')
+  expect(wrapper.get('.visit-toggle').element.disabled).toBe(false)
+  expect(wrapper.find('.sync-bar').exists()).toBe(false)
+  expect(roomApi.updateSharing).not.toHaveBeenCalled()
+})
+
+it('断网期间仍可离开共学，后台重连等到前台才更新，卸载后不再发请求', async () => {
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  roomApi.get.mockResolvedValue(timedSnapshot(60000))
+  await openRoom()
+  await wrapper.get('.visit-toggle').trigger('click')
+  window.dispatchEvent(new Event('offline'))
+  await flushPromises()
+  expect(wrapper.get('.visit-toggle').text()).toBe('离开共学')
+  await wrapper.get('.visit-toggle').trigger('click')
+  expect(wrapper.get('.visit-toggle').element.disabled).toBe(true)
+  visibility.mockReturnValue('hidden')
+  document.dispatchEvent(new Event('visibilitychange'))
+  window.dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(roomApi.get).toHaveBeenCalledTimes(1)
+  visibility.mockReturnValue('visible')
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flushPromises()
+  expect(roomApi.get).toHaveBeenCalledTimes(2)
+  expect(wrapper.get('.visit-toggle').element.disabled).toBe(false)
+  wrapper.unmount()
+  wrapper = null
+  window.dispatchEvent(new Event('offline'))
+  window.dispatchEvent(new Event('online'))
+  expect(roomApi.get).toHaveBeenCalledTimes(2)
+})
+
+it.each([new TypeError('Failed to fetch'), { status: 504 }, { status: 200 }])(
+  '撤销回执不确定时先收起旧设置，重读失败不宣称已撤销，也不重发 %o',
+  async (error) => {
+    const stale = Promise.withResolvers()
+    roomApi.get
+      .mockResolvedValueOnce(timedSnapshot(60000))
+      .mockReturnValueOnce(stale.promise)
+      .mockRejectedValueOnce(new Error('重读失败'))
+      .mockResolvedValueOnce(snapshot({ revision: 'next', fields: [] }))
+    roomApi.updateSharing.mockRejectedValueOnce(error)
+    await openRoom()
+    await vi.advanceTimersByTimeAsync(5000)
+    await wrapper.get('.sharing-options button[type="button"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.sharing-options form').exists()).toBe(false)
+    expect(wrapper.text()).not.toMatch(/2026-01-01|设置已更改|已撤销/)
+    expect(toastState.list.at(-1)?.msg).toContain('无法确认保存结果')
+    expect(wrapper.get('.sharing-options').text()).toContain('确认')
+    expect(wrapper.get('.sync-bar').text()).toContain('重读失败')
+    stale.resolve(timedSnapshot(60000))
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('2026-01-01')
+    await wrapper.get('.sync-bar button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.sharing-options summary').text()).toContain('仅状态')
+    expect(roomApi.updateSharing).toHaveBeenCalledTimes(1)
+  },
+)
+
+it.each([401, 403, 404])('保存返回 %i 时立刻撤下成员资料，不等刷新成功', async (status) => {
+  const stale = Promise.withResolvers()
+  roomApi.get
+    .mockResolvedValueOnce(timedSnapshot(60000))
+    .mockReturnValueOnce(stale.promise)
+    .mockRejectedValueOnce(new Error('暂时无法读取'))
+  roomApi.updateSharing.mockRejectedValueOnce({ status })
+  await openRoom()
+  await vi.advanceTimersByTimeAsync(5000)
+  await wrapper.get('.sharing-options form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.find('.seat-card').exists()).toBe(false)
+  expect(wrapper.find('.sharing-options').exists()).toBe(false)
+  expect(wrapper.get('.load-error').text()).toContain('暂时无法读取')
+  stale.resolve(timedSnapshot(60000))
+  await flushPromises()
+  expect(wrapper.text()).not.toMatch(/同伴|2026-01-01/)
+  expect(roomApi.updateSharing).toHaveBeenCalledTimes(1)
+})
+
+it('预览短暂断网不丢申请草稿，恢复后只刷新预览', async () => {
+  const preview = {
+    room: { id: 7, name: '公开房间', visibility: 'public' },
+    joined: false,
+    join_required: true,
+  }
+  roomApi.get.mockResolvedValueOnce(preview)
+  roomApi.preview
+    .mockResolvedValueOnce(preview)
+    .mockRejectedValueOnce(new Error('暂时不可达'))
+    .mockResolvedValueOnce(preview)
+  await openRoom()
+  await wrapper.get('textarea').setValue('一起学习')
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(wrapper.get('.sync-bar').text()).toContain('暂时不可达')
+  window.dispatchEvent(new Event('online'))
+  await flushPromises()
+  expect(wrapper.get('textarea').element.value).toBe('一起学习')
+  expect(wrapper.find('.sync-bar').exists()).toBe(false)
+  expect(roomApi.get).toHaveBeenCalledTimes(1)
+  expect(roomApi.preview).toHaveBeenCalledTimes(3)
+  expect(roomApi.apply).not.toHaveBeenCalled()
+})
+
+it('撤销请求未到达服务端时重新展示实际授权，用户可主动再撤销', async () => {
+  const old = timedSnapshot(60000)
+  roomApi.get
+    .mockResolvedValueOnce(old)
+    .mockResolvedValueOnce(old)
+    .mockResolvedValueOnce(snapshot({ revision: 'new', fields: [] }))
+  roomApi.updateSharing
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValueOnce({})
+  await openRoom()
+  const revoke = () => wrapper.get('.sharing-options button[type="button"]').trigger('click')
+  await revoke()
+  await flushPromises()
+  expect(roomApi.updateSharing).toHaveBeenCalledTimes(1)
+  expect(wrapper.findAll('.sharing-options input:checked')).toHaveLength(2)
+  expect(wrapper.get('.seat-card.me').text()).toContain('2026-01-01')
+  await revoke()
+  await flushPromises()
+  expect(roomApi.updateSharing).toHaveBeenCalledTimes(2)
+  expect(wrapper.get('.sharing-options summary').text()).toContain('仅状态')
+})
+
+it('漏掉重连通知时靠轮询恢复，重试中的超时不能把旧人数当成当前值', async () => {
+  const old = timedSnapshot(60000)
+  old.room.online_count = 2
+  const retry = Promise.withResolvers()
+  roomApi.get
+    .mockResolvedValueOnce(old)
+    .mockReturnValueOnce(retry.promise)
+    .mockResolvedValueOnce(old)
+  await openRoom()
+  window.dispatchEvent(new Event('offline'))
+  await flushPromises()
+  await wrapper.get('.sync-bar button').trigger('click')
+  expect(wrapper.get('.room-stat .rs-num').text()).toBe('待确认')
+  expect(wrapper.get('.sync-bar button').element.disabled).toBe(true)
+  retry.reject(new DOMException('aborted', 'AbortError'))
+  await flushPromises()
+  expect(wrapper.get('.sync-bar').text()).toContain('同步超时')
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(wrapper.get('.room-stat .rs-num').text()).toBe('2')
+  expect(wrapper.get('.seat-card.filled .seat-state').text()).toContain('专注中')
+  expect(wrapper.find('.sync-bar').exists()).toBe(false)
 })

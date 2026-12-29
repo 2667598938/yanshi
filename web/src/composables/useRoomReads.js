@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 // Polls and ordinary refreshes share one request and at most one queued read.
 // A visibility or permission change makes the previous request unusable.
-export function useRoomReads({ isCurrent, read, onVisibility }) {
+export function useRoomReads({ isCurrent, read, onVisibility, onOffline }) {
   const loading = ref(false)
   let active = null
   let pageHidden = false
@@ -42,6 +42,13 @@ export function useRoomReads({ isCurrent, read, onVisibility }) {
     return fetchRoom()
   }
 
+  // Network events are hints. Fence pre-disconnect responses immediately, but
+  // keep polling in case the browser misses the subsequent online event.
+  function disconnected() {
+    invalidate()
+    if (isCurrent()) onOffline?.()
+  }
+
   function visibilityChanged() {
     invalidate()
     if (!isCurrent()) return
@@ -64,6 +71,8 @@ export function useRoomReads({ isCurrent, read, onVisibility }) {
     document.addEventListener('visibilitychange', visibilityChanged)
     window.addEventListener('pagehide', hide)
     window.addEventListener('pageshow', show)
+    window.addEventListener('offline', disconnected)
+    window.addEventListener('online', refreshRoom)
     pollTimer = setInterval(fetchRoom, 5000)
     void fetchRoom()
   })
@@ -74,6 +83,8 @@ export function useRoomReads({ isCurrent, read, onVisibility }) {
     document.removeEventListener('visibilitychange', visibilityChanged)
     window.removeEventListener('pagehide', hide)
     window.removeEventListener('pageshow', show)
+    window.removeEventListener('offline', disconnected)
+    window.removeEventListener('online', refreshRoom)
   })
 
   return { fetchRoom, refreshRoom, loading }

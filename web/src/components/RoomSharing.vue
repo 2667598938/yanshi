@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { roomApi } from '../api'
+import { roomAccessDenied } from '../utils/roomSharing'
 import { useRoomSession } from '../composables/useRoomSession'
 
 const props = defineProps({ room: { type: Object, required: true } })
@@ -40,8 +41,21 @@ async function save(revoke) {
     emit('changed', original.revision)
   } catch (error) {
     if (!isCurrent()) return
-    toast(error.message || '未能保存，请刷新后重试')
-    if (error.status === 409) emit('changed', original.revision)
+    const status = error?.status
+    // A failed transport cannot tell us whether the server committed the write.
+    // Only retry the read. Keep correctable input on a definite validation failure.
+    if ([400, 422, 429].includes(status)) {
+      toast(error.message || '未能保存，请检查设置后重试')
+      return
+    }
+    if (roomAccessDenied(status)) {
+      toast('房间访问权限已变化，正在重新确认')
+    } else if (status === 409) {
+      toast(error.message || '共享设置已改变，请核对后重新选择')
+    } else {
+      toast('暂时无法确认保存结果，请核对最新共享设置')
+    }
+    emit('changed', original.revision, status)
   } finally {
     saving.value = false
   }

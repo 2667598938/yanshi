@@ -421,3 +421,58 @@ def test_room_sharing_revoke_during_save(client):
         print(
             "Revoke 200, delayed edit 409. Both devices rejected the old poll and kept new drafts."
         )
+
+
+def test_room_lost_revoke_receipt_and_reconnect(client):
+    """Commit a real revoke but drop its response, then disconnect the reader."""
+    from playwright.sync_api import expect
+
+    with room_browser(client) as (open_room, rid, owner, peer):
+        for user in (owner, peer):
+            assert grant(
+                client, user, rid, "history", history_from="2026-01-01", history_to="2026-01-02"
+            ).is_success
+
+        page = open_room(1, 390)
+        mine = page.locator(".seat-card.me")
+        other = page.locator(".seat-card.filled")
+        expect(mine).to_contain_text("2026-01-01")
+        expect(other).to_contain_text("2026-01-01")
+        receipts = []
+
+        def drop_receipt(route):
+            assert route.request.method == "PUT"
+            receipts.append(route.fetch().status)
+            route.abort("failed")
+
+        page.route(f"**/api/v1/rooms/{rid}/sharing", drop_receipt)
+        hold_room_reads(page, rid)
+        page.locator(".sharing-options summary").click()
+        page.wait_for_function("held.length === 1")
+        assert "history" in page.evaluate("held[0].data.room.sharing.fields")
+        page.locator('.sharing-options button[type="button"]').click()
+        expect(mine).not_to_contain_text("2026-01-01", timeout=2500)
+        expect(page.locator(".sharing-options form")).not_to_be_attached()
+        expect(page.locator(".visit-toggle")).to_be_disabled()
+        assert receipts == [200]
+        assert "history" not in state(client, peer, rid)["members"][0]
+        page.wait_for_function("held.length >= 2")
+        assert page.evaluate("held[1].data.room.sharing.fields") == []
+        page.evaluate("held[0].release()")
+        expect(page.locator(".sharing-options form")).not_to_be_attached()
+        page.evaluate("holdReads = false; held[1].release()")
+        expect(page.locator(".sharing-options summary")).to_contain_text("仅状态")
+        expect(other).to_contain_text("2026-01-01")
+
+        page.context.set_offline(True)
+        expect(other).not_to_contain_text("2026-01-01", timeout=2000)
+        expect(page.locator(".room-stat .rs-num").first).to_have_text("待确认")
+        expect(page.locator(".visit-toggle")).to_be_disabled()
+        expect(mine.locator(".seat-min")).to_be_visible()
+        assert grant(client, peer, rid).is_success
+        assert "history" not in state(client, owner, rid)["members"][1]
+        page.context.set_offline(False)
+        expect(page.locator(".visit-toggle")).to_be_enabled(timeout=4000)
+        expect(page.locator(".sync-bar")).not_to_be_attached()
+        expect(other).not_to_contain_text("2026-01-01")
+        assert receipts == [200]

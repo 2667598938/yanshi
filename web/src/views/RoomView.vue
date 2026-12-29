@@ -25,7 +25,7 @@ import { useRoomSession } from '../composables/useRoomSession'
 import { startRoomRead, useRoomSharingExpiry } from '../composables/useRoomSharingExpiry'
 import { useSchoolsStore } from '../stores/schools'
 import { roomApi } from '../api'
-import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
+import { ROOM_SHARING_NOTICE, roomAccessDenied } from '../utils/roomSharing'
 import BlobImage from '../components/BlobImage.vue'
 import RoomSharing from '../components/RoomSharing.vue'
 import RoomMedia from '../components/RoomMedia.vue'
@@ -50,7 +50,7 @@ const visitLabel = computed(() => {
   return studyRoom.room ? '切换到本房间共学' : '进入共学'
 })
 const sharingUnavailable = computed(
-  () => room.value?.sharing?.pending || room.value?.sharing?.expired,
+  () => !!loadError.value || room.value?.sharing?.pending || room.value?.sharing?.expired,
 )
 function toggleVisit() {
   if (!isCurrent() || !joined.value || !room.value) return
@@ -185,6 +185,7 @@ function presenceText(m) {
   const p = m.presence || {}
   if (p.status === 'private') return { label: '隐私中', color: '#8d7fa3' }
   if (p.status === 'unshared') return { label: '未确认本房间共享', color: '#8d7fa3' }
+  if (loadError.value) return { label: '待确认', color: '#8d8f96' }
   if (p.status === 'offline') return { label: '离线', color: '#b6bfcc' }
   if (m.online !== true) return { label: '待确认', color: '#8d8f96' }
   if (p.status === 'resting') return { label: '休息中', color: '#8b5cf6' }
@@ -216,7 +217,7 @@ const seats = computed(() => {
 })
 
 const todayTotal = computed(() => members.value.reduce((a, m) => a + (m.today_sec || 0), 0))
-const onlineCount = computed(() => room.value?.online_count || 0)
+const onlineCount = computed(() => (loadError.value ? '待确认' : room.value?.online_count || 0))
 const isFull = computed(
   () =>
     room.value?.capacity > 0 &&
@@ -316,17 +317,28 @@ async function pullRoom(current) {
 const { fetchRoom, refreshRoom, loading } = useRoomReads({
   isCurrent,
   read: readRoom,
+  onOffline() {
+    sharingExpiry.invalidate()
+    loadError.value = '网络已断开，恢复连接后将自动更新'
+  },
   onVisibility(pageHidden) {
     sharingExpiry.invalidate()
     if (!pageHidden && joined.value) beat()
   },
 })
 
-function onSharingChanged(revision) {
+function onSharingChanged(revision, status) {
   if (!isCurrent() || !joined.value || room.value?.sharing?.revision !== revision) return
-  // A save or revision conflict invalidates the old form and any earlier poll.
-  sharingExpiry.invalidateGrant()
+  // An access denial invalidates the whole membership, even if the next read stalls.
+  if (roomAccessDenied(status)) clearMembership(room.value.id)
+  else sharingExpiry.invalidateGrant()
   void refreshRoom()
+}
+
+function roomReadError(error) {
+  if (error.name === 'AbortError') return '房间同步超时，请重试'
+  if (error instanceof TypeError) return '暂时无法连接自习室，请检查网络后重试'
+  return error.message || '加载失败，请检查网络后重试'
 }
 
 async function readRoom(current) {
@@ -336,7 +348,7 @@ async function readRoom(current) {
     await pullRoom(current)
   } catch (e) {
     if (!current() || version !== membershipVersion) return
-    if (e.status === 403 || e.status === 404) {
+    if (roomAccessDenied(e.status)) {
       // 权限已失效。预览可能很慢或失败，不能等它返回后才清除成员数据。
       clearMembership(roomId.value ?? room.value?.id)
       if (e.status === 403) return loadPreview(current)
@@ -345,7 +357,7 @@ async function readRoom(current) {
       return
     }
     sharingExpiry.invalidate()
-    loadError.value = e.message || '加载失败，请检查网络后重试'
+    loadError.value = roomReadError(e)
   }
 }
 
@@ -365,8 +377,13 @@ async function loadPreview(current) {
     loadError.value = ''
   } catch (e) {
     if (!current() || version !== membershipVersion) return
-    toast(e.message)
-    router.replace('/rooms')
+    if (roomAccessDenied(e.status)) {
+      clearMembership(roomId.value)
+      toast(e.message)
+      router.replace('/rooms')
+      return
+    }
+    loadError.value = roomReadError(e)
   }
 }
 
@@ -701,7 +718,6 @@ async function kick(member) {
 
 function retryLoad() {
   if (loading.value) return
-  loadError.value = ''
   void fetchRoom()
 }
 </script>
@@ -743,9 +759,9 @@ function retryLoad() {
         </button>
       </div>
       <template v-else>
-        <div v-if="loadError" class="sync-bar">
+        <div v-if="loadError" class="sync-bar" role="status">
           <span>同步失败：{{ loadError }}</span>
-          <button @click="retryLoad">重试</button>
+          <button :disabled="loading" @click="retryLoad">{{ loading ? '同步中…' : '重试' }}</button>
         </div>
         <!-- 房间头卡 -->
         <div class="room-head">
@@ -790,7 +806,11 @@ function retryLoad() {
           </button>
         </div>
         <p v-if="joined && room?.sharing?.pending" class="card sharing-options" role="status">
-          共享设置已更改，同步后可重新选择。
+          {{
+            loadError
+              ? '暂时无法确认共享设置，请重试同步。'
+              : '正在确认本房共享设置，稍后可重新选择。'
+          }}
         </p>
         <RoomSharing
           v-else-if="joined && room?.sharing"
@@ -986,7 +1006,7 @@ function retryLoad() {
                 <div class="seat-state">
                   <span
                     class="state-dot"
-                    :class="{ live: seat.online && seat.presence?.status === 'focusing' }"
+                    :class="{ live: !loadError && seat.online && seat.presence?.status === 'focusing' }"
                     :style="{ background: presenceText(seat).color }"
                   ></span>
                   {{ presenceText(seat).label }}

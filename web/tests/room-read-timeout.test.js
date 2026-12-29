@@ -46,3 +46,22 @@ it('挂起的房间读取在 15 秒后中止，期间多个轮询合并为一次
     vi.useRealTimers()
   }
 })
+
+it.each([
+  ['预览', () => roomApi.preview(7)],
+  ['共享保存', () => roomApi.updateSharing(7, { revision: 'current', fields: [], days: 1 })],
+])('%s 的网络请求挂起时到时中止，不自动重发', async (_, request) => {
+  vi.useFakeTimers()
+  const fetch = vi.fn(
+    (url, { signal }) =>
+      new Promise((resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason))
+      }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const result = request().catch((error) => error)
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true)
+  expect((await result).name).toBe('AbortError')
+})
