@@ -18,6 +18,7 @@ from ..models import (
     AIConversation,
     AIMessage,
     Attachment,
+    AttachmentWrite,
     Inspiration,
     LearningRecord,
     School,
@@ -175,8 +176,7 @@ def can_view(row, user, db=None):
     return row.biz_type == "avatar"  # 头像在自习室互相可见，其余仅本人
 
 
-def create_attachment(db, settings, user, biz_type, size, width, height, fingerprint):
-    """Return the row and whether its bytes still need to be saved."""
+def _write_transaction(db):
     from ..database import begin_development_transaction
 
     if (
@@ -184,7 +184,27 @@ def create_attachment(db, settings, user, biz_type, size, width, height, fingerp
         and not db.connection().connection.driver_connection.in_transaction
     ):
         begin_development_transaction(db)
-    db.scalar(select(User).where(User.id == user.id).with_for_update())
+
+
+def _location(settings, backend):
+    # Never run an old cleanup against a replacement bucket or upload root.
+    source = (
+        settings.qiniu_bucket if backend == "qiniu" else str(settings.image_directory.resolve())
+    )
+    return hashlib.sha256(source.encode()).hexdigest()
+
+
+def _check_upload(db, settings, user, size, fingerprint):
+    _write_transaction(db)
+    owner = db.scalar(
+        select(User.id)
+        .where(
+            User.id == user.id, User.status == "active", User.token_version == user.token_version
+        )
+        .with_for_update()
+    )
+    if owner is None:
+        raise ApiError(403, 40301, "当前账号状态不能上传")
     if fingerprint is not None:
         prior = db.scalar(
             select(Attachment)
@@ -198,14 +218,46 @@ def create_attachment(db, settings, user, biz_type, size, width, height, fingerp
         if prior is not None:
             if prior.deleted_at:
                 raise ApiError(409, 40901, "旧图片正在清理，请稍后重试")
-            return prior, False
+            return prior
     if used_bytes(db, user.id, lock=True) + size > settings.storage_quota_bytes:
         raise ApiError(403, 40301, "图片存储配额不足（每人 200MB）")
+    return None
+
+
+def create_attachment(db, settings, user, biz_type, size, width, height, fingerprint):
+    """Commit a write intent first. Only the route can commit a visible receipt."""
+    prior = _check_upload(db, settings, user, size, fingerprint)
+    if prior is not None:
+        return prior, False
     key = f"{biz_type}/{user.id}/{secrets.token_hex(16)}.jpg"
+    backend = settings.image_storage
+    db.add(
+        AttachmentWrite(
+            object_key=key,
+            storage_backend=backend,
+            location_tag=_location(settings, backend),
+            retry_at=utcnow() + timedelta(hours=24),
+        )
+    )
+    db.commit()
+
+    # The first commit released the account lock. Check again before charging or
+    # writing. Hold the journal lock through storage.save and the final commit.
+    prior = _check_upload(db, settings, user, size, fingerprint)
+    intent = db.get(AttachmentWrite, key, with_for_update=True, populate_existing=True)
+    if (
+        intent is None
+        or settings.image_storage != backend
+        or intent.location_tag != _location(settings, backend)
+    ):
+        raise ApiError(409, 40901, "上传环境已变化，请重试")
+    db.delete(intent)
+    if prior is not None:
+        return prior, False
     row = Attachment(
         object_key=key,
         mistake_fingerprint=fingerprint,
-        storage_backend=settings.image_storage,
+        storage_backend=backend,
         uploader_id=user.id,
         biz_type=biz_type,
         content_type="image/jpeg",
@@ -215,8 +267,49 @@ def create_attachment(db, settings, user, biz_type, size, width, height, fingerp
         created_at=utcnow(),
     )
     db.add(row)
+    # This transaction includes deleting the intent. A failed PUT, rollback or
+    # hard exit leaves the committed intent visible and the receipt invisible.
     db.flush()
     return row, True
+
+
+def recover_interrupted_writes(session_factory, settings, limit=100):
+    """Reap only expired write intents. Never scan or delete other storage keys."""
+    from .image_storage import ImageStorage
+
+    recovered = 0
+    cutoff = utcnow()
+    for _ in range(limit):
+        with session_factory() as db:
+            _write_transaction(db)
+            intent = db.scalar(
+                select(AttachmentWrite)
+                .where(AttachmentWrite.retry_at <= cutoff)
+                .order_by(AttachmentWrite.retry_at, AttachmentWrite.object_key)
+                .limit(1)
+                .with_for_update(skip_locked=True)
+            )
+            if intent is None:
+                break
+            key = intent.object_key
+            if db.scalar(select(Attachment.id).where(Attachment.object_key == key)) is not None:
+                # Even a stale duplicate intent must never remove a committed attachment.
+                db.delete(intent)
+            else:
+                try:
+                    if intent.location_tag != _location(settings, intent.storage_backend) or (
+                        intent.storage_backend == "qiniu" and not settings.qiniu_access_key
+                    ):
+                        raise ApiError(503, 50301, "原附件存储位置不可用")
+                    ImageStorage.for_attachment(settings, intent).delete(key)
+                except (ApiError, OSError):
+                    # Keep the recovery entry and let other pending keys proceed.
+                    intent.retry_at = utcnow() + timedelta(hours=1)
+                else:
+                    db.delete(intent)
+                    recovered += 1
+            db.commit()
+    return recovered
 
 
 def mark_deleted(row):

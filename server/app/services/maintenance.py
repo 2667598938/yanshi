@@ -235,8 +235,9 @@ def run_maintenance(session_factory, settings, secret=None):
     with session_factory() as db:
         db.execute(delete(TransientState).where(TransientState.expires_at < time.time()))
         db.commit()
-    from .attachments import purge_deleted_attachments
+    from .attachments import purge_deleted_attachments, recover_interrupted_writes
 
+    recover_interrupted_writes(session_factory, settings)
     purge_deleted_attachments(session_factory, settings)
     enqueue_expiry_notifications(session_factory, settings)
     deliver_email_jobs(session_factory, settings)

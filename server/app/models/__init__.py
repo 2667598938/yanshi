@@ -2,7 +2,7 @@ from .account import Invite, LoginLog, RefreshToken, User, UserAuth, UserErrorTy
 from .admission import GroupApply, GroupInvite
 from .ai import AIConversation, AIMessage, AIModelCache, AIUsageDaily, UserAIKey
 from .appearance import SiteThemeVersion
-from .attachment import Attachment, DeletedBuiltinSchool, School
+from .attachment import Attachment, AttachmentWrite, DeletedBuiltinSchool, School
 from .commerce import (
     CommerceLedger,
     CommerceOrder,
@@ -80,6 +80,7 @@ __all__ = [
     "AdmissionProfile",
     "Announcement",
     "Attachment",
+    "AttachmentWrite",
     "Audit",
     "BioClockCheck",
     "Checkin",

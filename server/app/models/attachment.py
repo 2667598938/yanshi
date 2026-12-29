@@ -48,6 +48,17 @@ class Attachment(Base):
     deleted_at = Column(DateTime)
 
 
+class AttachmentWrite(Base):
+    """Durable, never user-visible intent for one random storage key."""
+
+    __tablename__ = "attachment_writes"
+
+    object_key = Column(String(255), primary_key=True)
+    storage_backend = Column(String(12), nullable=False)
+    location_tag = Column(String(64), nullable=False)
+    retry_at = Column(DateTime, nullable=False, index=True)
+
+
 class School(Base):
     """共享梦校示例及个人自建、编辑后的梦校资料。"""
 
