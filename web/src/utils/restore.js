@@ -2,40 +2,23 @@ import { localAccountScope, activeAccountId } from '../db'
 import { writeRecord } from '../sync/engine'
 import { validateLearningSettings } from '../stores/learningSettings'
 import { useAuthStore } from '../stores/auth'
+import { checkProfile } from './profileValidation'
 import { parseGoalMinutes } from '../composables/useStudyGoal'
 
 const TABLES = ['subjects', 'sessions', 'tasks', 'mistakes', 'timeNodes']
-const PROFILE_FIELDS = new Set([
-  'nickname',
-  'target_school',
-  'signature',
-  'figure_id',
-  'daily_goal_min',
-  'exam_date',
-  'notify_enabled',
-  'privacy_mode',
-  'custom_motto',
-  'onboarding_state',
-])
 
 function restoreProfile(profile) {
-  if (
-    typeof profile !== 'object' ||
-    Array.isArray(profile) ||
-    Object.keys(profile).some((key) => !PROFILE_FIELDS.has(key))
-  )
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile))
     throw new Error('个人资料字段无效')
-  const { privacy_mode, ...value } = profile
-  if (value.daily_goal_min != null) {
-    const minutes = parseGoalMinutes(value.daily_goal_min)
-    if (minutes === null) throw new Error('备份中的每日专注目标无效，请检查分钟数')
-    // 服务端仅允许本人已有的休息日原样回传，不能通过旧备份新设 0 分钟。
-    if (minutes === 0) {
-      const { user } = useAuthStore()
-      if (!user || user.id !== activeAccountId() || parseGoalMinutes(user.daily_goal_min) !== 0)
-        throw new Error('当前账号并非休息日，无法恢复备份中的零分钟目标')
-    }
-    value.daily_goal_min = minutes
+  const { privacy_mode, ...fields } = profile
+  const { value, errors } = checkProfile(fields)
+  const problem = Object.values(errors)[0]
+  if (problem) throw new Error('备份中的' + problem)
+  // 服务端仅允许本人已有的休息日原样回传，不能通过旧备份新设 0 分钟。
+  if (value.daily_goal_min === 0) {
+    const { user } = useAuthStore()
+    if (!user || user.id !== activeAccountId() || parseGoalMinutes(user.daily_goal_min) !== 0)
+      throw new Error('当前账号并非休息日，无法恢复备份中的零分钟目标')
   }
   return value
 }

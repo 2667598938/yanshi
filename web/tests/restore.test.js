@@ -157,3 +157,48 @@ it('旧休息日只可由同账号原样回传，预览之后更改目标也会�
   expect((await db.kv.get('profile')).value.daily_goal_min).toBe(0)
   expect((await db.outbox.toArray())[0].record.value.daily_goal_min).toBe(0)
 })
+
+it.each([
+  ['exam_date', '2026-02-30'],
+  ['exam_date', '2100-02-29'],
+  ['exam_date', '2028-2-29'],
+  ['exam_date', '2028-13-01'],
+  ['exam_date', true],
+  ['nickname', '  甲  '],
+  ['nickname', '张'.repeat(41)],
+  ['target_school', 'a'.repeat(33)],
+  ['signature', {}],
+  ['signature', '签'.repeat(81)],
+  ['figure_id', 'a'.repeat(25)],
+  ['notify_enabled', '2'],
+  ['notify_enabled', []],
+  ['custom_motto', '好'.repeat(501)],
+  ['onboarding_state', 'unknown'],
+  ['unknown', 'x'],
+])('备份预览及恢复均拒绝非法 %s（%#），不写入同批任务', async (field, invalid) => {
+  const source = { ...backup(), profile: { [field]: invalid }, tasks: [{ id: 'safe' }] }
+  expect(() => inspectBackup(source)).toThrow('备份中的')
+  await expect(restoreBackup(source, { overwrite: true })).rejects.toThrow('备份中的')
+  expect(await db.kv.get('profile')).toBeUndefined()
+  expect(await db.tasks.get('safe')).toBeUndefined()
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('备份接受闰日与多字节字符，规范化通知且不改原文件', async () => {
+  const profile = {
+    exam_date: ' 2000-02-29 ',
+    nickname: '🦊'.repeat(40),
+    signature: null,
+    notify_enabled: 'OFF',
+    onboarding_state: ' done ',
+    custom_motto: '字'.repeat(500),
+  }
+  await restoreBackup({ ...backup(), profile })
+  expect((await db.kv.get('profile')).value).toEqual({
+    ...profile,
+    exam_date: '2000-02-29',
+    notify_enabled: false,
+    onboarding_state: 'done',
+  })
+  expect(profile.notify_enabled).toBe('OFF')
+})

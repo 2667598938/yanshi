@@ -4,18 +4,10 @@ import { writeRecord } from '../sync/engine'
 import { useAuthStore } from './auth'
 import { useAppStore } from './app'
 import { EXAM_DATE } from '../data/schools'
+import { parseGoalMinutes } from '../composables/useStudyGoal'
+import { checkProfile, profileLabels } from '../utils/profileValidation'
 
-const FIELDS = [
-  'nickname',
-  'target_school',
-  'signature',
-  'figure_id',
-  'daily_goal_min',
-  'exam_date',
-  'notify_enabled',
-  'custom_motto',
-  'onboarding_state',
-]
+const FIELDS = Object.keys(profileLabels)
 export const useProfileStore = defineStore('profile', {
   state: () => ({ value: {}, loaded: false }),
   actions: {
@@ -32,12 +24,12 @@ export const useProfileStore = defineStore('profile', {
           auth.user[field],
         ]),
       )
-      this.value = {
-        ...base,
-        ...Object.fromEntries(
-          Object.entries(row?.value || {}).filter(([key]) => FIELDS.includes(key)),
-        ),
-      }
+      // A stale local rest day cannot authorize another zero-minute import.
+      // Preserve the original body in kv and the outbox until explicitly repaired.
+      const local = checkProfile(row?.value || {}).value
+      if (local.daily_goal_min === 0 && parseGoalMinutes(base.daily_goal_min) !== 0)
+        delete local.daily_goal_min
+      this.value = { ...base, ...local }
       if (auth.user && auth.setUser) auth.setUser({ ...auth.user, ...this.value })
       const app = useAppStore()
       app.$patch({
@@ -55,13 +47,10 @@ export const useProfileStore = defineStore('profile', {
       const auth = useAuthStore()
       const owner = auth.user?.id
       if (!auth.user) throw new Error('请先登录')
-      if (Object.keys(patch).some((key) => !FIELDS.includes(key))) throw new Error('资料字段无效')
-      if (
-        patch.nickname !== undefined &&
-        (patch.nickname.trim().length < 2 || patch.nickname.length > 40)
-      )
-        throw new Error('昵称需为2–40个字')
-      if (patch.signature?.length > 80) throw new Error('签名最多80个字')
+      const checked = checkProfile(patch)
+      if (Object.keys(checked.errors).length) throw new Error(Object.values(checked.errors)[0])
+      if (checked.value.daily_goal_min === 0 && parseGoalMinutes(auth.user.daily_goal_min) !== 0)
+        throw new Error('每日专注目标应为1–1440分钟')
       // 多窗口可能同时编辑不同字段，读取最新资料、合并和入队须同属一个写事务。
       const { kv, outbox, syncMeta } = scope.db
       await scope.db.transaction('rw', kv, outbox, syncMeta, async () => {
@@ -78,7 +67,7 @@ export const useProfileStore = defineStore('profile', {
           ...Object.fromEntries(
             Object.entries(old?.value || {}).filter(([key]) => FIELDS.includes(key)),
           ),
-          ...patch,
+          ...checked.value,
         }
         await writeRecord('kv', {
           key: 'profile',

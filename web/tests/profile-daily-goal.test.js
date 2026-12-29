@@ -337,3 +337,23 @@ it('两个窗口同时修改目标和梦校，资料与待同步版本都保留�
   expect(pending).toHaveLength(1)
   expect(pending[0].record.value).toMatchObject(expected)
 })
+
+it('历史错误资料不污染账号显示和零分钟导入权限，原值保留待修正', async () => {
+  await activateAccount(userId)
+  await openProfile('/me/learning')
+  const auth = useAuthStore()
+  auth.user = { ...auth.user, daily_goal_min: 95, exam_date: '2030-02-01' }
+  const value = { daily_goal_min: 0, exam_date: '2030-02-30', nickname: '仍可显示' }
+  await db.kv.put({ key: 'profile', value })
+  const profile = useProfileStore()
+  await profile.load(true)
+  expect(auth.user).toMatchObject({
+    daily_goal_min: 95,
+    exam_date: '2030-02-01',
+    nickname: '仍可显示',
+  })
+  await expect(profile.save({ daily_goal_min: 0 })).rejects.toThrow('每日专注目标')
+  await expect(profile.save({ exam_date: '2030-02-30' })).rejects.toThrow('考试日期')
+  expect((await db.kv.get('profile')).value).toEqual(value)
+  expect(await db.outbox.count()).toBe(0)
+})

@@ -19,6 +19,7 @@ from app.models import User
 from app.tests.postgres_room_browser_check import local_site
 from app.tests.test_group_v1 import push
 from app.tests.test_onboarding_register import _register
+from app.tests.test_sync import op_id, task
 
 DIST = Path(__file__).resolve().parents[3] / "web" / "dist"
 
@@ -35,6 +36,90 @@ def wait_for_profile(page, app, uid, **values):
             assert found == values
         # Pump Playwright events while the local outbox is syncing.
         page.wait_for_timeout(150)
+
+
+def check_legacy_profile(page, app, uid, client, headers):
+    # Simulate a restart with a persisted, previously rejected command.
+    operation = op_id()
+    page.evaluate(
+        """async ({name, task, operationId}) => {
+          const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open(name)
+            request.onsuccess = () => resolve(request.result)
+            request.onerror = () => reject(request.error)
+          })
+          try {
+            const tx = db.transaction(['kv','tasks','outbox','syncMeta'], 'readwrite')
+            await new Promise((resolve, reject) => {
+              tx.oncomplete = resolve
+              tx.onabort = () => reject(tx.error)
+              const request = tx.objectStore('kv').get('profile')
+              request.onsuccess = () => {
+                const profile = request.result
+                profile.value.exam_date = '2026-02-30'
+                profile.value.signature = '原有签名'
+                tx.objectStore('kv').put(profile)
+                const {_rev, ...record} = profile
+                const {type, ...local} = task
+                tx.objectStore('tasks').add(local)
+                const items = [
+                  {id: 101, type, recordId: task.id, expectedRevision: 0, record: task, createdAt: 1},
+                  {id: 102, type: 'profile', recordId: 'profile', expectedRevision: _rev,
+                    record: {...record, type:'profile'}, createdAt: 2},
+                ]
+                for (const item of items) tx.objectStore('outbox').add(item)
+                tx.objectStore('syncMeta').put({
+                  key: 'pendingLearningCommand', value: {operationId, items}
+                })
+              }
+            })
+          } finally { db.close() }
+        }""",
+        {
+            "name": f"yanshi_db_u{uid}",
+            "task": task("legacy-task", "仍可同步"),
+            "operationId": operation,
+        },
+    )
+    posted = []
+
+    def observe(response):
+        if response.url.endswith("/api/v1/sync/commands"):
+            body = response.request.post_data_json
+            posted.append(
+                (body["operationId"], [c["id"] for c in body["changes"]], response.status)
+            )
+
+    page.on("response", observe)
+    # Wait for the task-only retry to complete before testing a second restart.
+    with page.expect_response(
+        lambda r: r.url.endswith("/api/v1/sync/commands") and r.ok, timeout=15000
+    ):
+        page.reload()
+    repair = page.get_by_role("form", name="修正个人资料")
+    expect(repair).to_contain_text("2026-02-30", timeout=15000)
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+    with page.expect_request("**/api/v1/sync/records*"):
+        page.reload()
+    expect(repair).to_contain_text("2026-02-30", timeout=15000)
+    assert len(posted) == 2
+    assert posted[0] == (operation, ["legacy-task", "profile"], 400)
+    assert posted[1][0] != operation and posted[1][1:] == (["legacy-task"], 200)
+    snapshot = client.get("/api/v1/sync/records", headers=headers).json()["data"]
+    assert any(r["id"] == "legacy-task" and r["revision"] == 1 for r in snapshot["records"])
+    wait_for_profile(page, app, uid, exam_date="2030-12-21")
+    submit = repair.get_by_role("button", name="保存修正并同步")
+    submit.click()
+    expect(page.get_by_role("alert").filter(has_text="考试日期无效")).to_be_visible()
+    repair.get_by_label("考试日期", exact=True).fill("2032-02-29")
+    with page.expect_response("**/api/v1/sync/commands") as result:
+        submit.click()
+    assert result.value.ok
+    expect(repair).not_to_be_visible()
+    wait_for_profile(
+        page, app, uid, exam_date="2032-02-29", signature="原有签名", daily_goal_min=120
+    )
+    page.remove_listener("response", observe)
 
 
 @pytest.mark.parametrize("width", [390, 1280])
@@ -174,6 +259,17 @@ def test_goal_school_and_exam_survive_account_switch(client, width):
         )
         expect(page.get_by_text("备份中的每日专注目标无效，请检查分钟数")).to_be_visible()
         expect(page.get_by_text("合并恢复", exact=True)).not_to_be_visible()
+        backup["profile"] = {"exam_date": "2026-02-30"}
+        page.locator('input[accept*="json"]').set_input_files(
+            {
+                "name": "exam.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(backup).encode(),
+            }
+        )
+        expect(page.get_by_text("备份中的考试日期无效，请使用正确的年-月-日")).to_be_visible()
+        expect(page.get_by_text("合并恢复", exact=True)).not_to_be_visible()
+        check_legacy_profile(page, app, first, client, headers)
         go("/me/learning")
         row.click()
         expect(minutes).to_have_value("120")
@@ -184,7 +280,7 @@ def test_goal_school_and_exam_survive_account_switch(client, width):
         minutes.fill("95")
         page.locator(".goal-custom button").click()
         expect(minutes).not_to_be_visible()
-        wait_for_profile(page, app, first, daily_goal_min=95, exam_date="2030-12-21")
+        wait_for_profile(page, app, first, daily_goal_min=95, exam_date="2032-02-29")
         page.reload()
         row.click()
         expect(minutes).to_have_value("95")
@@ -219,5 +315,5 @@ def test_goal_school_and_exam_survive_account_switch(client, width):
         go("/me/account")
         expect(page.locator(".school-chip")).to_have_text("选择你的梦校")
         expect(goal).to_have_text(expected_goal)
-        wait_for_profile(page, app, first, daily_goal_min=95, exam_date="2030-12-21")
+        wait_for_profile(page, app, first, daily_goal_min=95, exam_date="2032-02-29")
         assert not errors, errors

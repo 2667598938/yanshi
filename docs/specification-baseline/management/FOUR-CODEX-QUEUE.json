@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "MISTAKE-T17-322-MONOTONIC",
-    "scope": "修复 #322 错因改名后再改回原名时，旧提交与删除确认重新生效",
+    "task_id": "STAT-D02-196-PROFILE-RECOVERY",
+    "scope": "修复 #196 资料备份字段校验与既有无效待发资料阻塞其他记录",
     "workspace": "/workspace/yanshi-revision",
-    "target_branch": "integration/mistake-revision-322",
+    "target_branch": "integration/profile-recovery-196",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "2357ce5dad9a0c45ec6537546800c808d5cf3fe6",
-    "current_action": "截至 #380，源提交 5d3e439166867b27b85538e2bbeb629ee6ebedcb 与面向 dev 的合并测试提交树一致。CI 7 项作业、PostgreSQL 迁移和 R1 身份专项通过。后端 1138 项通过、5 项跳过、46 条警告，Vitest 1326 项通过、1 项默认跳过，管理员浏览器单跑 1 项通过。隔离钱包 5 项、浏览器 25 项、身份 73 项和本地扩展 146 项通过。未取得同版独立审查，未合并、未部署。",
-    "next_action": "按 Owner 指令，当前交接后暂停。恢复时复核 #380 同版独审和 #196 的其他资料字段及历史无效待发记录，后两项由静态检查提出，尚待复现。保留 #322 无版本旧客户端限制、真机和真实对象存储验收。"
+    "code_base_ref": "3125afe9d03de7528e73e0b90059928f46456bee",
+    "current_action": "已在 #381 的 Chromium、IndexedDB 和本机 API 复现，2026-02-30 通过预览并与正常任务同批返回 400。修改后预览拒绝，下一条任务返回 200 并从待发队列移除。资料导入与编辑共用字段校验，明确拒绝并核对版本后保留原件，正常任务可重发，数据页可修正指定字段。未确认的请求仍按旧操作编号重放，重复副本与迟到回执不能覆盖新版本。 SQLite 同步接口 10 项通过，双宽浏览器初测 1 项通过、1 项重载失败，固定构建后 2 项通过。PostgreSQL 迁移库同步接口及双宽浏览器共 12 项通过。前端 Node 5 项、Vitest 1352 项通过，1 项默认跳过，管理员浏览器单跑通过。全套启动后追加过期休息日保护，最终专项 89 项通过。生产构建、Ruff 与 44 项协作规则通过。",
+    "next_action": "回读同版 dev 集成 CI 和独立审核，接续 #196 的学习偏好备份规范化。合成寄语含大量首尾空格，前端预览通过，实际入队原值后与有效任务同批返回 400。继续保留真机、对象存储、独审和生产验收。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8599,6 +8599,42 @@
       "delivery_gate_note": "在 #379 接口与两个独立 Chromium 上下文复现，错因改回原名后，旧编辑和旧删除分别得到 200。每次有效改名在同一事务内递增修订号，重名失败、同名提交不递增，旧指纹及过期版本返回 409。迁移保留存量条目，在已有改名修订时拒绝删列。未传版本的旧客户端仍可写入，无法保护其自身发出的陈旧请求。SQLite 含浏览器的专项 9 项通过，补充重名回滚后错因文件 7 项通过，两组有重合。SQLite 升级与模型检查、PostgreSQL 存量迁移、44 项队列规则和 Ruff 通过。 PostgreSQL 错因接口及浏览器 7 项通过，仍待同版全量与独立审核。 最终回读本提交三项正式工作流均通过，合并树与各作业编号见交接台账。独审待完成。",
       "pr": 380,
       "code_candidate_sha": "5d3e439166867b27b85538e2bbeb629ee6ebedcb"
+    },
+    {
+      "scope": "修复 #196 资料备份字段校验与既有无效待发资料阻塞其他记录",
+      "workspace": "/workspace/yanshi-revision",
+      "target_branch": "integration/profile-recovery-196",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "3125afe9d03de7528e73e0b90059928f46456bee",
+      "next_action": "回读同版 dev 集成 CI 和独立审核，接续 #196 的学习偏好备份规范化。合成寄语含大量首尾空格，前端预览通过，实际入队原值后与有效任务同批返回 400。继续保留真机、对象存储、独审和生产验收。",
+      "id": "STAT-D02-196-PROFILE-RECOVERY",
+      "issue": 196,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "write_paths": [
+        "server/app/services/sync.py",
+        "server/app/tests/test_sync.py",
+        "server/app/tests/profile_goal_browser_check.py",
+        "web/src/utils/restore.js",
+        "web/src/utils/profileValidation.js",
+        "web/src/sync/engine.js",
+        "web/src/stores/profile.js",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/src/components/PendingProfileRepair.vue",
+        "web/tests/restore.test.js",
+        "web/tests/sync.test.js",
+        "web/tests/profile-daily-goal.test.js",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "已在 #381 的 Chromium、IndexedDB 和本机 API 复现，2026-02-30 通过预览并与正常任务同批返回 400。修改后预览拒绝，下一条任务返回 200 并从待发队列移除。资料导入与编辑共用字段校验，明确拒绝并核对版本后保留原件，正常任务可重发，数据页可修正指定字段。未确认的请求仍按旧操作编号重放，重复副本与迟到回执不能覆盖新版本。 SQLite 同步接口 10 项通过，双宽浏览器初测 1 项通过、1 项重载失败，固定构建后 2 项通过。PostgreSQL 迁移库同步接口及双宽浏览器共 12 项通过。前端 Node 5 项、Vitest 1352 项通过，1 项默认跳过，管理员浏览器单跑通过。全套启动后追加过期休息日保护，最终专项 89 项通过。生产构建、Ruff 与 44 项协作规则通过。"
     }
   ],
   "required_workflows_by_pr": {

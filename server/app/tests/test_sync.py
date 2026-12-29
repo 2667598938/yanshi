@@ -362,3 +362,33 @@ def test_legacy_rest_day_does_not_block_profile_edits_or_command_replay(client):
     assert send(client, h, op_id(), [profile(latest, 0)]).status_code == 400
     assert send(client, h, operation, changes).json()["data"] == saved
     assert client.get(me, headers=h).json()["data"]["daily_goal_min"] == 120
+
+
+def test_profile_rejection_identifies_fields_without_echoing_values_or_extra_keys(client):
+    h = headers(client)
+    value = {
+        "nickname": "短",
+        "exam_date": "2026-02-30",
+        "notify_enabled": "secret",
+        "unexpected-key": "private",
+        "privacy_mode": [],
+    }
+    record = {"id": "profile", "type": "profile", "key": "profile", "value": value}
+    safe = {"id": "safe", "expectedRevision": 0, "record": task("safe")}
+    changes = [safe, {"id": "profile", "expectedRevision": 0, "record": record}]
+    result = send(client, h, op_id(), changes)
+    assert result.status_code == 400
+    assert result.json() == {
+        "code": 40004,
+        "message": "个人设置内容无效",
+        "detail": "",
+        "data": {
+            "record_type": "profile",
+            "record_id": "profile",
+            "fields": ["nickname", "exam_date", "notify_enabled"],
+        },
+    }
+    # The complete failed batch was rolled back. Retrying the other record is safe.
+    assert send(client, h, op_id(), [safe]).status_code == 200
+    record["value"] = {"nickname": "修复资料", "exam_date": "2028-02-29"}
+    assert send(client, h, op_id(), changes[1:]).status_code == 200

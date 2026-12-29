@@ -1,9 +1,12 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import { db, activateAccount } from '../src/db'
+import { db, activateAccount, localAccountScope } from '../src/db'
 import { syncApi, attachmentApi } from '../src/api'
 import {
   enqueueRecord,
+  writeRecord,
+  inspectRejectedProfile,
+  repairRejectedProfile,
   initSyncForUser,
   syncNow,
   resetSyncRuntime,
@@ -521,4 +524,164 @@ it('同一毫秒替换等长题图，旧窗口不能删除新图', async () => {
   const [image] = (await db.mistakes.get(item.id)).images
   expect(await image.text()).toBe('new')
   expect(await db.outbox.toArray()).toEqual(pending)
+})
+
+const badProfile = {
+  key: 'profile',
+  id: 'profile',
+  syncType: 'profile',
+  _rev: 7,
+  value: { nickname: '保留昵称', exam_date: '2026-02-30' },
+}
+const rejection = {
+  status: 400,
+  code: 40004,
+  message: '个人设置内容无效',
+  data: { record_id: 'profile', record_type: 'profile', fields: ['exam_date'] },
+}
+const acceptChanges = async (operationId, changes) => ({
+  operationId,
+  changed: changes.map((c) => ({ ...c, revision: c.expectedRevision + 1 })),
+})
+
+it.each([rejection.data, null])(
+  '历史资料积压经明确拒绝后只隔离原版本，重启后可修正并补发 %#',
+  async (data) => {
+    await writeRecord('kv', badProfile)
+    await writeRecord('tasks', { id: 'ok', title: '正常任务' })
+    syncApi.commands
+      .mockRejectedValueOnce(new Error('网络中断'))
+      .mockRejectedValueOnce({ ...rejection, data })
+      .mockImplementation(acceptChanges)
+    expect(await syncNow()).toBe(false)
+    const pending = (await db.syncMeta.get('pendingLearningCommand')).value
+    expect(pending.items).toHaveLength(2)
+    resetSyncRuntime()
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands.mock.calls[1]).toEqual(syncApi.commands.mock.calls[0])
+    const [operation, changes] = syncApi.commands.mock.calls[2]
+    expect(operation).not.toBe(pending.operationId)
+    expect(changes.map((change) => change.id)).toEqual(['ok'])
+    expect((await db.tasks.get('ok'))._rev).toBe(1)
+    expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+    expect(await db.syncMeta.get('lastSyncAt')).toBeUndefined()
+    const row = await inspectRejectedProfile(db)
+    expect(row.profileIssue).toEqual(['exam_date'])
+    expect(row.record.value).toEqual(badProfile.value)
+    resetSyncRuntime()
+    syncApi.records.mockResolvedValue({
+      records: [
+        {
+          id: 'profile',
+          revision: 8,
+          record: {
+            id: 'profile',
+            type: 'profile',
+            key: 'profile',
+            value: { nickname: '云端昵称' },
+          },
+        },
+      ],
+    })
+    expect(await syncNow()).toBe(false)
+    expect(await db.kv.get('profile')).toEqual(badProfile)
+    expect(syncApi.commands).toHaveBeenCalledTimes(3)
+    const scope = localAccountScope()
+    await expect(repairRejectedProfile(scope, row, { exam_date: '2027-02-29' })).rejects.toThrow(
+      '考试日期',
+    )
+    await expect(repairRejectedProfile(scope, row, { nickname: '不应变更' })).rejects.toThrow(
+      '逐项',
+    )
+    expect(await db.kv.get('profile')).toEqual(badProfile)
+    await repairRejectedProfile(scope, row, { exam_date: '2028-02-29' })
+    expect(await inspectRejectedProfile(db)).toBeUndefined()
+    expect(await syncNow()).toBe(true)
+    expect(syncApi.commands.mock.calls[3][1][0]).toMatchObject({
+      expectedRevision: 7,
+      record: { value: { nickname: '保留昵称', exam_date: '2028-02-29' } },
+    })
+    expect(await db.outbox.count()).toBe(0)
+  },
+)
+
+it.each([
+  { ...rejection, status: 503 },
+  { ...rejection, data: { ...rejection.data, record_id: 'another' } },
+  { ...rejection, data: { ...rejection.data, fields: ['unknown'] } },
+  { ...rejection, message: '任务字段无效', data: null },
+])('不明确的资料拒绝不改变原批次 %#', async (error) => {
+  await writeRecord('kv', badProfile)
+  syncApi.commands.mockRejectedValue(error)
+  expect(await syncNow()).toBe(false)
+  expect(await syncNow()).toBe(false)
+  expect(syncApi.commands.mock.calls[1]).toEqual(syncApi.commands.mock.calls[0])
+  expect(await inspectRejectedProfile(db)).toBeUndefined()
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeDefined()
+})
+
+it('晚到的拒绝不隔离已更正资料或覆盖新版本', async () => {
+  await writeRecord('kv', badProfile)
+  const next = { ...badProfile, value: { ...badProfile.value, exam_date: '2030-12-01' } }
+  syncApi.commands
+    .mockImplementationOnce(async () => {
+      await writeRecord('kv', next)
+      throw rejection
+    })
+    .mockImplementation(acceptChanges)
+  await syncNow()
+  await waitForSync()
+  expect((await db.kv.get('profile')).value).toEqual(next.value)
+  expect(syncApi.commands.mock.calls[1][1][0].record.value).toEqual(next.value)
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('同账号其他窗口修改昵称后不重发坏日期，过期表单、重复副本和换号均不得覆盖', async () => {
+  await writeRecord('kv', badProfile)
+  syncApi.commands.mockRejectedValue(rejection)
+  await syncNow()
+  const scope = localAccountScope()
+  const original = await inspectRejectedProfile(db)
+  const next = { ...badProfile, value: { ...badProfile.value, nickname: '新昵称' } }
+  await writeRecord('kv', next)
+  await syncNow()
+  expect(syncApi.commands).toHaveBeenCalledTimes(1)
+  const patch = { exam_date: '2030-12-01' }
+  await expect(repairRejectedProfile(scope, original, patch)).rejects.toThrow('已变化')
+  const current = await inspectRejectedProfile(db)
+  const duplicate = await db.outbox.add({ ...current, id: undefined, version: 'other' })
+  expect(await inspectRejectedProfile(db)).toBeUndefined()
+  await expect(repairRejectedProfile(scope, current, patch)).rejects.toThrow('已变化')
+  await db.outbox.delete(duplicate)
+  await activateAccount(32)
+  await expect(repairRejectedProfile(scope, current, patch)).rejects.toThrow('切换')
+  expect(await db.kv.get('profile')).toBeUndefined()
+  await db.delete()
+  await activateAccount(31)
+  expect(await db.kv.get('profile')).toEqual(next)
+})
+
+it('服务端拒绝过期休息日和其他字段时保留全部原值，可一次修正多项', async () => {
+  const value = { daily_goal_min: 0, notify_enabled: 'nope', target_school: 'own-school' }
+  await writeRecord('kv', { ...badProfile, value })
+  const fields = ['daily_goal_min', 'notify_enabled']
+  syncApi.commands
+    .mockRejectedValueOnce({ ...rejection, data: { ...rejection.data, fields } })
+    .mockImplementation(acceptChanges)
+  expect(await syncNow()).toBe(false)
+  const row = await inspectRejectedProfile(db)
+  expect(row.record.value).toEqual(value)
+  expect(row.profileIssue).toEqual(fields)
+  const scope = localAccountScope()
+  await expect(
+    repairRejectedProfile(scope, row, { daily_goal_min: '0', notify_enabled: false }),
+  ).rejects.toThrow('每日专注目标')
+  await repairRejectedProfile(scope, row, { daily_goal_min: '115', notify_enabled: false })
+  expect(await syncNow()).toBe(true)
+  expect((await db.kv.get('profile')).value).toEqual({
+    daily_goal_min: 115,
+    notify_enabled: false,
+    target_school: 'own-school',
+  })
+  expect(await db.outbox.count()).toBe(0)
 })

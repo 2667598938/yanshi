@@ -4,6 +4,7 @@
 // - 错题图片 Blob 不进同步体，只同步附件 key（图片上传见 api/attachment）
 import { reactive } from 'vue'
 import Dexie from 'dexie'
+import { checkProfile, profileLabels } from '../utils/profileValidation'
 import { calibrateClock } from '../utils/clock'
 import { activeAccountId, db, localAccountScope, uid } from '../db'
 import { syncApi } from '../api'
@@ -168,7 +169,17 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
     if (redundantSeeds(rows, sent)) await outbox.bulkDelete(rows.slice(1).map((row) => row.id))
   }
   if (existing) {
-    await outbox.update(existing.id, { record: clean, expectedRevision, version: uid('change-') })
+    const changes = { record: clean, expectedRevision, version: uid('change-') }
+    if (existing.profileIssue) {
+      // An unrelated edit or timestamp change is not a correction.
+      const remaining = existing.profileIssue.filter(
+        (field) =>
+          clean &&
+          JSON.stringify(clean.value?.[field]) === JSON.stringify(existing.record.value?.[field]),
+      )
+      changes.profileIssue = remaining.length ? remaining : undefined
+    }
+    await outbox.update(existing.id, changes)
   } else {
     await addOutboxChange(outbox, recordId, type, expectedRevision, clean)
   }
@@ -403,6 +414,10 @@ async function readyChanges(db, blocked) {
         held.has(`conflict:${item.recordId}`)
       )
         continue
+      if (item.type === 'profile' && item.profileIssue) {
+        blocked.add(item.recordId)
+        continue
+      }
       const table = TABLE_BY_TYPE[item.type]
       const row = table && (await db[table].get(item.recordId))
       if (row && !matchesLocalCopy(item, item.type, row)) {
@@ -544,7 +559,81 @@ export async function resolveLocalTaskCopy(scope, snapshot, rowId) {
   return saved
 }
 
-async function pushOutbox(blocked) {
+// A repair form addresses a particular rejected copy, never whichever account
+// or revision happens to be open when the user presses Save.
+async function currentRejectedProfile(db) {
+  const rows = await db.outbox.where('recordId').equals('profile').limit(2).toArray()
+  if (rows.length !== 1 || !rows[0].profileIssue || rows[0].type !== 'profile') return
+  if (
+    (await db.syncMeta.get('conflict:profile')) ||
+    (await db.syncMeta.get(pendingKey))?.value?.items.some((item) => item.recordId === 'profile')
+  )
+    return
+  if (matchesLocalCopy(rows[0], 'profile', await db.kv.get('profile'))) return rows[0]
+}
+
+export function inspectRejectedProfile(db) {
+  return db.transaction('r', db.kv, db.syncMeta, db.outbox, () => currentRejectedProfile(db))
+}
+
+export async function repairRejectedProfile(scope, snapshot, patch) {
+  const { db } = scope
+  scope.assertCurrent()
+  await db.transaction('rw', db.kv, db.syncMeta, db.outbox, async () => {
+    const row = await currentRejectedProfile(db)
+    if (!row || JSON.stringify(row) !== JSON.stringify(snapshot))
+      throw new Error('本机资料已变化，请重新核对')
+    if (
+      Object.keys(patch).length !== row.profileIssue.length ||
+      row.profileIssue.some((key) => !Object.hasOwn(patch, key) || patch[key] == null)
+    )
+      throw new Error('请逐项修正个人资料')
+    const { value, errors } = checkProfile(patch)
+    if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
+    if (value.daily_goal_min === 0) throw new Error('每日专注目标应为1–1440分钟')
+    const live = await db.kv.get('profile')
+    scope.assertCurrent()
+    await writeRecord('kv', { ...live, value: { ...live.value, ...value }, updatedAt: Date.now() })
+    scope.assertCurrent()
+  })
+  if (scope.isCurrent()) scheduleSync(0)
+}
+
+function rejectedProfileFields(error, sent) {
+  if (
+    error.status !== 400 ||
+    error.code !== 40004 ||
+    sent?.type !== 'profile' ||
+    sent.record?.type !== 'profile' ||
+    sent.record.key !== 'profile' ||
+    sent.record.id !== 'profile'
+  )
+    return
+  const { errors } = checkProfile(sent.record.value)
+  const local = Object.keys(errors).filter((field) => Object.hasOwn(profileLabels, field))
+  // Old servers did not identify the record. Never split an ambiguous failed command.
+  if (error.data == null) {
+    if (error.message === '个人设置内容无效' && local.length) return local
+    return
+  }
+  const { record_id, record_type, fields } = error.data
+  if (
+    record_id !== 'profile' ||
+    record_type !== 'profile' ||
+    !Array.isArray(fields) ||
+    !fields.length ||
+    !fields.every(
+      (key) =>
+        typeof key === 'string' &&
+        Object.hasOwn(profileLabels, key) &&
+        Object.hasOwn(sent.record.value ?? {}, key),
+    )
+  )
+    return
+  return [...new Set(fields)]
+}
+
+async function pushOutbox(blocked, retryOthers = true) {
   const scope = localAccountScope()
   const { db } = scope
   let batch
@@ -614,6 +703,30 @@ async function pushOutbox(blocked) {
     data = await syncApi.commands(batch.operationId, changes)
   } catch (error) {
     scope.assertCurrent()
+    const profile = sentById.get('profile')
+    const fields = rejectedProfileFields(error, profile)
+    if (fields) {
+      const applied = await finishBatch(scope, batch, async () => {
+        const current = await receiptTarget('profile')
+        if (!current) return
+        if (
+          current.version !== profile.version ||
+          current.expectedRevision !== profile.expectedRevision ||
+          JSON.stringify(current.record) !== JSON.stringify(profile.record)
+        ) {
+          queued = true
+          return
+        }
+        await db.outbox.update(current.id, { profileIssue: fields })
+      })
+      // The server rejected the entire command before committing. Only now
+      // may the other records receive a fresh operation ID.
+      if (applied && retryOthers) {
+        blocked.add('profile')
+        await pushOutbox(blocked, false)
+      }
+      return true
+    }
     let conflict
     if (error.code === 40902) {
       conflict = error.data?.conflicts?.[0]
