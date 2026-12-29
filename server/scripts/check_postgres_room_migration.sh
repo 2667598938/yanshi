@@ -74,7 +74,14 @@ if [[ "$mode" != migration ]]; then
     fi
     export YANSHI_TEST_ROOM_SOCKET="$socket_dir"
     if [[ "$mode" == browser ]]; then
-        python -m pytest -q app/tests/postgres_room_browser_check.py "$@"
+        # Exercise attachment row locks and cleanup on the migrated database
+        # used by the cross-device image tests, in separate disposable copies.
+        python -m pytest -q app/tests/postgres_room_browser_check.py \
+            app/tests/test_attachment_retention.py::test_proof_reference_committing_while_delete_waits \
+            app/tests/test_attachment_retention.py::test_school_ticket_and_learning_images_share_one_retention_rule \
+            app/tests/test_attachment_retention.py::test_interrupted_purge_rejects_late_reference_until_maintenance \
+            app/tests/test_attachment_retention.py::test_avatar_rotation_keeps_existing_ticket_reference \
+            "$@"
         exit 0
     fi
     python -m pytest -q \

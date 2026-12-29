@@ -156,7 +156,7 @@ def test_proof_reference_committing_while_delete_waits(client, monkeypatch):
     assert view(client, buyer, proof).is_success
 
 
-def test_reclaim_storage_failure_preserves_unsubmitted_proof_for_retry(client, monkeypatch):
+def test_reclaim_storage_failure_retains_charged_tombstone_for_retry(client, monkeypatch):
     admin = h(login(client, "admin@test.com", "Admin2028")["access_token"])
     unused = upload(client, ROOT + "/image", admin, biz="proof").json()["data"]["key"]
     age(client, unused)
@@ -168,5 +168,147 @@ def test_reclaim_storage_failure_preserves_unsubmitted_proof_for_retry(client, m
         patch.setattr(ImageStorage, "delete", fail)
         outcome = client.post(ROOT + "/reclaim", headers=admin).json()["data"]
         assert (outcome["failed"], outcome["deleted"], outcome["freed_bytes"]) == (1, 0, 0)
-    assert view(client, admin, unused).is_success
-    assert client.post(ROOT + "/reclaim", headers=admin).json()["data"]["deleted"] == 1
+    # A timeout may have removed the bytes. Never reactivate an uncertain key.
+    assert view(client, admin, unused).status_code == 404
+    summary = client.get(ROOT + "/storage", headers=admin).json()["data"]
+    assert summary["used_bytes"] > 0 and summary["orphan_count"] == 0
+    state = client.app.state
+    assert attachments.purge_deleted_attachments(state.session_factory, state.settings) == 1
+    assert attachments.purge_deleted_attachments(state.session_factory, state.settings) == 0
+    assert client.get(ROOT + "/storage", headers=admin).json()["data"]["used_bytes"] == 0
+
+
+def test_school_ticket_and_learning_images_share_one_retention_rule(client):
+    _, _, buyer, _ = manual_order(client)
+    campus, ticket, solution = [
+        upload(client, ROOT + "/image", buyer, biz=kind).json()["data"]["key"]
+        for kind in ("school", "mistake", "mistake")
+    ]
+    assert client.post(
+        "/api/v1/schools",
+        headers=buyer,
+        json={
+            "key": "xjtu",
+            "name": "西安交通大学",
+            "logo_key": campus,
+            "album_keys": [campus],
+        },
+    ).is_success
+    assert client.post(
+        "/api/v1/support/tickets",
+        headers=buyer,
+        json={
+            "category": "learning",
+            "subject": "错题附件",
+            "description": "请确认已收到这份学习资料",
+            "attachment_keys": [ticket],
+        },
+    ).is_success
+    command = {
+        "operationId": "retain-mistake-image",
+        "changes": [
+            {
+                "id": "academic",
+                "expectedRevision": 0,
+                "record": {
+                    "id": "academic",
+                    "type": "mistake",
+                    "answerImages": [solution],
+                },
+            }
+        ],
+    }
+    assert client.post("/api/v1/sync/commands", headers=buyer, json=command).is_success
+    age(client, campus, ticket, solution)
+    assert client.post(ROOT + "/reclaim", headers=buyer).json()["data"]["deleted"] == 0
+    for key in (campus, ticket, solution):
+        assert client.delete(ROOT, headers=buyer, params={"key": key}).status_code == 409
+        assert view(client, buyer, key).is_success
+
+
+@pytest.mark.parametrize("action", ["delete", "reclaim"])
+def test_audit_rollback_cannot_remove_live_bytes(client, tmp_path, action):
+    from fastapi.testclient import TestClient
+
+    from app.services.backup import create_backup
+
+    admin = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    key = upload(client, ROOT + "/image", admin, biz="proof").json()["data"]["key"]
+    age(client, key)
+    before = view(client, admin, key)
+    assert before.is_success
+    with client.app.state.engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TRIGGER fail_audit BEFORE INSERT ON audit_logs "
+            "WHEN NEW.action IN ('image.reclaim','image.delete') "
+            "BEGIN SELECT RAISE(ABORT, 'synthetic audit write failed'); END;"
+        )
+    probe = TestClient(client.app, raise_server_exceptions=False)
+    result = (
+        probe.post(ROOT + "/reclaim", headers=admin)
+        if action == "reclaim"
+        else probe.delete(ROOT, headers=admin, params={"key": key})
+    )
+    assert result.status_code == 500
+    assert view(client, admin, key).content == before.content
+    create_backup(client.app.state.settings, tmp_path / "verified", verify_restore=True)
+
+
+def test_interrupted_purge_rejects_late_reference_until_maintenance(client, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    _, _, buyer, _ = manual_order(client)
+    key = upload(client, ROOT + "/image", buyer, biz="mistake").json()["data"]["key"]
+    state = client.app.state
+    path = state.settings.image_directory / key
+
+    def interrupt(*_args, **_kwargs):
+        raise RuntimeError("interrupted after audit commit")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(attachments, "purge_marked", interrupt)
+        probe = TestClient(client.app, raise_server_exceptions=False)
+        assert probe.delete(ROOT, headers=buyer, params={"key": key}).status_code == 500
+    assert path.is_file()
+    assert view(client, buyer, key).status_code == 404
+    result = client.post(
+        "/api/v1/sync/commands",
+        headers=buyer,
+        json={
+            "operationId": "late-reference",
+            "changes": [
+                {
+                    "id": "late",
+                    "expectedRevision": 0,
+                    "record": {
+                        "id": "late",
+                        "type": "mistake",
+                        "images": [key],
+                    },
+                }
+            ],
+        },
+    )
+    assert result.status_code == 400
+    assert attachments.purge_deleted_attachments(state.session_factory, state.settings) == 1
+    assert not path.exists()
+
+
+def test_avatar_rotation_keeps_existing_ticket_reference(client):
+    _, _, buyer, _ = manual_order(client)
+    key = upload(client, ROOT + "/avatar", buyer).json()["data"]["key"]
+    assert client.post(
+        "/api/v1/support/tickets",
+        headers=buyer,
+        json={
+            "category": "learning",
+            "subject": "更换头像",
+            "description": "请核对此前上传的头像",
+            "attachment_keys": [key],
+        },
+    ).is_success
+    assert upload(client, ROOT + "/avatar", buyer).is_success
+    assert client.delete(ROOT, headers=buyer, params={"key": key}).status_code == 409
+    state = client.app.state
+    assert attachments.purge_deleted_attachments(state.session_factory, state.settings) == 0
+    assert view(client, buyer, key).is_success

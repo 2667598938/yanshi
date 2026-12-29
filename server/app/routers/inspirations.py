@@ -5,7 +5,7 @@ from sqlalchemy import select, update
 
 from ..deps import audit, get_admin, get_current_user, get_db, require_enabled_feature
 from ..errors import ApiError, ok
-from ..models import Attachment, Inspiration, User
+from ..models import Inspiration, User
 from ..schemas.community import (
     InspirationInput,
     InspirationNote,
@@ -97,16 +97,9 @@ def submit_inspiration(
         raise ApiError(409, 40901, "已有投稿在审核中，请等待结果")
     image_key = body.image_key.strip()
     if image_key:
-        attachment = db.scalar(
-            select(Attachment).where(
-                Attachment.object_key == image_key,
-                Attachment.uploader_id == user.id,
-                Attachment.biz_type == "inspiration",
-                Attachment.deleted_at.is_(None),
-            )
-        )
-        if attachment is None:
-            raise ApiError(400, 40001, "请使用本人上传的励志配图")
+        from ..services.attachments import require_images
+
+        require_images(db, [image_key], {"inspiration"}, owner_id=user.id)
     row = Inspiration(
         user_id=user.id,
         content=body.content.strip(),

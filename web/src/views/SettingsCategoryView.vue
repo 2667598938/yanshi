@@ -483,7 +483,8 @@ async function reclaimImages() {
   storageBusy.value = true
   try {
     const result = await attachmentApi.reclaim()
-    toast(`已回收 ${result.deleted} 张，释放 ${fmtBytes(result.freed_bytes)}`)
+    const pending = result.failed ? `，另有 ${result.failed} 张待系统重试，暂未释放空间` : ''
+    toast(`已回收 ${result.deleted} 张，释放 ${fmtBytes(result.freed_bytes)}${pending}`)
     imageSpace.value = await attachmentApi.storage()
   } catch (e) {
     toast(e.message)

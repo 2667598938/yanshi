@@ -511,6 +511,10 @@ def prepare_chat(
             db.add(convo)
             db.flush()
         if convo:
+            # Image decoding happened before the lease. Recheck at persistence.
+            from ..services.attachments import require_images
+
+            require_images(db, body.image_keys, {"ai", "mistake"}, owner_id=user.id)
             db.add(
                 AIMessage(
                     conversation_id=convo.id,

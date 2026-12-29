@@ -8,7 +8,7 @@ import tempfile
 import threading
 from datetime import timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 
 from ..errors import ApiError
 from ..models import (
@@ -19,6 +19,7 @@ from ..models import (
     CommerceManualOrder,
     Inspiration,
     LearningRecord,
+    Notice,
     School,
     SupportMessage,
     SupportTicket,
@@ -281,27 +282,42 @@ def mark_deleted(row):
         row.mistake_fingerprint = None
 
 
-def purge_deleted_attachments(session_factory, settings, limit=100):
-    """Retry physical deletion before releasing quota; active attachments are excluded."""
+def purge_marked(db, settings, *, keys=None, limit=100):
+    """Only process committed tombstones. A crash leaves a retryable, charged row."""
     from .image_storage import ImageStorage
 
+    _write_transaction(db)
+    query = select(Attachment).where(
+        Attachment.deleted_at.is_not(None), Attachment.biz_type != "ops"
+    )
+    if keys is not None:
+        query = query.where(Attachment.object_key.in_(keys))
+    rows = db.scalars(
+        query.order_by(Attachment.id)
+        .limit(limit)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    # Pre-upgrade tombstones may still have references. Do not destroy their bytes.
+    used = {uid: referenced_keys(db, uid) for uid in {row.uploader_id for row in rows}}
+    purged = freed = 0
+    for row in rows:
+        if row.object_key in used[row.uploader_id]:
+            continue
+        try:
+            ImageStorage.for_attachment(settings, row).delete(row.object_key)
+        except (ApiError, OSError):
+            continue
+        db.delete(row)
+        freed += int(row.size_bytes or 0)
+        purged += 1
+    db.commit()
+    return purged, freed
+
+
+def purge_deleted_attachments(session_factory, settings, limit=100):
     with session_factory() as db:
-        rows = db.scalars(
-            select(Attachment)
-            .where(Attachment.deleted_at.is_not(None))
-            .order_by(Attachment.id)
-            .limit(limit)
-        ).all()
-        purged = 0
-        for row in rows:
-            try:
-                ImageStorage.for_attachment(settings, row).delete(row.object_key)
-            except (ApiError, OSError):
-                continue
-            db.delete(row)
-            purged += 1
-        db.commit()
-        return purged
+        return purge_marked(db, settings, limit=limit)[0]
 
 
 ORPHAN_GRACE_HOURS = 24
@@ -318,7 +334,16 @@ def lock_attachments(db, *, keys=(), ids=(), owner_id=None):
     ).all()
 
 
-def proof_keys_in_use(db, user_id):
+def require_images(db, keys, kinds, *, owner_id=None):
+    if not keys:
+        return
+    rows = lock_attachments(db, keys=keys, owner_id=owner_id)
+    valid = {row.object_key for row in rows if not row.deleted_at and row.biz_type in kinds}
+    if valid != set(keys):
+        raise ApiError(400, 40001, "图片不存在、已删除或不属于指定用途")
+
+
+def business_keys_in_use(db, user_id):
     # Keep every retained order's evidence, including cancelled and settled ones.
     keys = {
         key
@@ -352,20 +377,17 @@ def proof_keys_in_use(db, user_id):
     return keys
 
 
-def protected_business_image(db, row):
-    # Shared operations assets can be embedded as URLs in rich text, revisions
-    # and order snapshots. A personal space scan cannot establish their lifetime.
-    return row.biz_type == "ops" or (
-        row.biz_type == "proof" and row.object_key in proof_keys_in_use(db, row.uploader_id)
-    )
+def referenced_keys(db, user_id, *, withdraw=None):
+    """Include every retained business reference, irrespective of upload category.
 
-
-def referenced_keys(db, user_id):
-    """仍在题目、相册、聊天、头像、励志投稿中被引用的本人附件 key。"""
+    Only the author may explicitly withdraw an avatar or inspiration image.
+    Other references to that object still take precedence.
+    """
     keys = set()
-    user = db.get(User, user_id)
-    if user and user.avatar_key:
-        keys.add(user.avatar_key)
+    if withdraw != "avatar":
+        avatar = db.scalar(select(User.avatar_key).where(User.id == user_id))
+        if avatar:
+            keys.add(avatar)
     for record in db.scalars(
         select(LearningRecord).where(LearningRecord.user_id == user_id, LearningRecord.deleted == 0)
     ).all():
@@ -373,21 +395,21 @@ def referenced_keys(db, user_id):
             body = json.loads(record.body or "{}")
         except (TypeError, ValueError):
             continue
-        if body.get("type") == "mistake":
-            keys.update(key for key in body.get("images", []) if key)
-            keys.update(key for key in body.get("answerImages", []) if key)
-    schools_with_references = select(School).where(
-        or_(School.owner_id == user_id, School.owner_id.is_(None))
-    )
-    for school in db.scalars(schools_with_references):
+        if isinstance(body, dict) and body.get("type") == "mistake":
+            for field in ("images", "answerImages"):
+                images = body.get(field)
+                if isinstance(images, list):
+                    keys.update(key for key in images if isinstance(key, str))
+    # Personal overrides can inherit catalog images uploaded by a different owner.
+    for school in db.execute(select(School.logo_key, School.album_keys)):
         if school.logo_key:
             keys.add(school.logo_key)
         with contextlib.suppress(TypeError, ValueError):
             keys.update(key for key in json.loads(school.album_keys or "[]") if key)
-    for row in db.scalars(select(Inspiration).where(Inspiration.user_id == user_id)).all():
-        if row.image_key:
-            keys.add(row.image_key)
-    keys.update(proof_keys_in_use(db, user_id))
+    if withdraw != "inspiration":
+        keys.update(db.scalars(select(Inspiration.image_key).where(Inspiration.user_id == user_id)))
+    keys.update(db.scalars(select(Notice.image_key).where(Notice.image_key != "")))
+    keys.update(business_keys_in_use(db, user_id))
     for image_keys in db.scalars(
         select(AIMessage.image_keys)
         .join(AIConversation, AIConversation.id == AIMessage.conversation_id)
@@ -396,6 +418,30 @@ def referenced_keys(db, user_id):
         with contextlib.suppress(TypeError, ValueError):
             keys.update(key for key in json.loads(image_keys or "[]") if key)
     return keys
+
+
+def mark_personal_delete(db, row, user):
+    # Shared assets can also live in rich text, revisions and order snapshots.
+    withdraw = row.biz_type if row.uploader_id == user.id else None
+    if row.biz_type == "ops" or row.object_key in referenced_keys(
+        db, row.uploader_id, withdraw=withdraw
+    ):
+        raise ApiError(409, 40901, "图片仍在使用或属于共享运营素材，不能通过个人附件接口删除")
+    if withdraw == "avatar":
+        # A replacement may have committed while this request waited.
+        db.execute(
+            update(User)
+            .where(User.id == user.id, User.avatar_key == row.object_key)
+            .values(avatar_key="")
+        )
+    elif withdraw == "inspiration":
+        for item in db.scalars(
+            select(Inspiration).where(
+                Inspiration.user_id == user.id, Inspiration.image_key == row.object_key
+            )
+        ):
+            item.image_key = ""
+    mark_deleted(row)
 
 
 def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS, lock=False):

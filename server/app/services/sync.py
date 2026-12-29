@@ -244,6 +244,23 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                     raise ApiError(409, 40903, "同一操作 ID 不能提交不同内容")
                 return json.loads(previous.result)
 
+            # Lock in attachment ID order across the whole batch before saving
+            # references. A reclaim that wins the race must reject a stale key.
+            images = set()
+            for change in changes:
+                record = change["record"]
+                if isinstance(record, dict) and record.get("type") == "mistake":
+                    for field in ("images", "answerImages"):
+                        values = record.get(field, [])
+                        if not isinstance(values, list) or not all(
+                            isinstance(v, str) and v for v in values
+                        ):
+                            raise ApiError(400, 40004, "错题图片列表无效")
+                        images.update(values)
+            if images:
+                from .attachments import require_images
+
+                require_images(db, images, {"mistake"}, owner_id=user_id)
             changed = []
             for change in changes:
                 record_id = change["id"]

@@ -62,9 +62,9 @@ def upload_avatar(
     row = _save(db, settings, user, "avatar", file, True, settings.image_max_avatar_bytes)
     user.avatar_key = row.object_key
     if old_key:
-        old = db.scalar(select(Attachment).where(Attachment.object_key == old_key))
-        if old:
-            logic.mark_deleted(old)
+        old = logic.lock_attachments(db, keys=[old_key], owner_id=user.id)
+        if old and old_key not in logic.referenced_keys(db, user.id, withdraw="avatar"):
+            logic.mark_deleted(old[0])
     audit(db, request, "avatar.update", user_id=user.id)
     db.commit()
     return ok(_payload(row))
@@ -130,28 +130,17 @@ def storage(request: Request, user: User = Depends(get_current_user), db=Depends
 @router.post("/reclaim")
 def reclaim(request: Request, user: User = Depends(get_current_user), db=Depends(get_db)):
     rows = logic.orphan_attachments(db, user.id, lock=True)
-    freed = 0
-    deleted = []
-    failures = []
+    keys = [row.object_key for row in rows]
     for row in rows:
-        try:
-            storage = ImageStorage.for_attachment(request.app.state.settings, row)
-            storage.delete(row.object_key)
-        except (ApiError, OSError):
-            failures.append(row.object_key)
-            continue
-        db.delete(row)
-        freed += int(row.size_bytes or 0)
-        deleted.append(row.object_key)
-    audit(
-        db, request, "image.reclaim", user_id=user.id, detail=f"{len(deleted)} items {freed} bytes"
-    )
+        logic.mark_deleted(row)
+    audit(db, request, "image.reclaim", user_id=user.id, detail=f"marked {len(keys)} items")
     db.commit()
+    deleted, freed = logic.purge_marked(db, request.app.state.settings, keys=keys, limit=None)
     return ok(
         {
-            "deleted": len(deleted),
+            "deleted": deleted,
             "freed_bytes": freed,
-            "failed": len(failures),
+            "failed": len(keys) - deleted,
             "grace_hours": logic.ORPHAN_GRACE_HOURS,
         }
     )
@@ -163,21 +152,17 @@ def delete_attachment(
 ):
     matches = logic.lock_attachments(db, keys=[key])
     row = matches[0] if matches else None
-    if not row or (
-        row.uploader_id != user.id and (user.role != "admin" or row.biz_type in {"mistake", "ai"})
+    if (
+        not row
+        or row.deleted_at
+        or (
+            row.uploader_id != user.id
+            and (user.role != "admin" or row.biz_type in {"mistake", "ai"})
+        )
     ):
         raise ApiError(404, 40401, "图片不存在")
-    if logic.protected_business_image(db, row):
-        raise ApiError(409, 40901, "运营素材或已提交的凭证不能通过个人附件接口删除")
-    logic.mark_deleted(row)
-    if user.avatar_key == key:
-        user.avatar_key = ""
-    try:
-        ImageStorage.for_attachment(request.app.state.settings, row).delete(key)
-    except (ApiError, OSError):
-        pass  # Keep charged metadata for the maintenance retry.
-    else:
-        db.delete(row)
+    logic.mark_personal_delete(db, row, user)
     audit(db, request, "image.delete", user_id=user.id, detail=key)
     db.commit()
+    logic.purge_marked(db, request.app.state.settings, keys=[key])
     return ok()

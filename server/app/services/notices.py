@@ -10,6 +10,7 @@ from ..serializers import iso
 from ..time import utcnow
 from . import scheduled_inbox
 from . import segments as segment_service
+from .attachments import require_images
 from .richtext import html_to_text, normalize_content, sanitize_html
 
 STATUSES = {"draft", "published", "revoked"}
@@ -194,6 +195,8 @@ def create(db, body, actor_id):
     values["ends_at"] = ends_at
     values["audience_value"] = list(values["audience_value"] or [])
     values["placements"] = list(values["placements"] or [])
+    if values.get("image_key"):
+        require_images(db, [values["image_key"]], {"ops"})
     row = Notice(**values, status="draft", created_by=actor_id)
     db.add(row)
     db.commit()
@@ -203,6 +206,8 @@ def create(db, body, actor_id):
 
 def patch(db, row, body):
     values = body.model_dump(exclude_none=True, exclude={"status"})
+    if values.get("image_key") and values["image_key"] != row.image_key:
+        require_images(db, [values["image_key"]], {"ops"})
     scheduled_inbox.configure(values, row, body)
     content_format = values.get("content_format", row.content_format or "plain")
     if "content" in values or "content_format" in values:
