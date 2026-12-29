@@ -1,11 +1,17 @@
 import { defineStore } from 'pinia'
 import { authApi } from '../api'
+import { cancelSessionDialogs } from '../composables/useConfirm'
 import { afterLogin, afterLogout, waitForGuestActivation } from '../sync/account'
 
 // 只缓存非敏感的展示资料；access token 常驻内存，refresh token 在 httpOnly Cookie
 const SESSION_KEY = 'yanshi:session'
 const LEGACY_KEY = 'yanshi:auth'
 const refreshRequests = new WeakMap()
+
+function advanceSession(store) {
+  cancelSessionDialogs()
+  return ++store.sessionGeneration
+}
 
 export function isSessionRejected(error) {
   return error?.status === 401 || error?.status === 403
@@ -71,7 +77,7 @@ export const useAuthStore = defineStore('auth', {
         // Do not expose the previous local timer or subjects to the next
         // login. If activation fails, keep rooms paused until retry or logout.
         this.activatingAccount = true
-        const generation = ++this.sessionGeneration
+        const generation = advanceSession(this)
         this.accessToken = access_token
         this.user = user
         this.persist()
@@ -82,7 +88,7 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     setUser(user) {
-      if (this.user?.id !== user?.id) this.sessionGeneration += 1
+      if (this.user?.id !== user?.id) advanceSession(this)
       this.vipNow = Date.now()
       this.user = user
       this.persist()
@@ -120,7 +126,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         const data = await authApi.refresh()
         if (this.sessionGeneration !== generation) return false
-        this.sessionGeneration += 1
+        advanceSession(this)
         this.accessToken = data.access_token
         if (data.user) this.user = data.user
         this.persist()
@@ -204,7 +210,7 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     clear() {
-      this.sessionGeneration += 1
+      advanceSession(this)
       this.accessToken = ''
       this.activatingAccount = false
       this.user = null

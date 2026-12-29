@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { syncState, resolveConflict } from '../src/sync/engine'
 import ConflictDialog from '../src/components/ConflictDialog.vue'
+import { confirmOk, confirmState } from '../src/composables/useConfirm'
 
 vi.mock('../src/sync/engine', async () => {
   const { reactive } = await import('vue')
@@ -63,6 +64,35 @@ it('对照本机和云端的任务内容，保存期间不重复提交，失败�
   await flushPromises()
   expect(w.get('[role=alert]').text()).toContain('重新核对')
   expect(resolveConflict).toHaveBeenCalledWith('one', 'local')
+  w.unmount()
+})
+
+it.each(['replace', 'unmount'])('失效的放弃确认不能操作同名的新冲突（%s）', async (action) => {
+  const entry = { id: 's', type: 'session', invalidSession: true, message: '起止时间缺失' }
+  syncState.pendingConflicts = [entry]
+  const w = mount(ConflictDialog)
+  await w.get('.cloud').trigger('click')
+  expect(confirmState.visible).toBe(true)
+  if (action === 'replace') syncState.pendingConflicts = [{ ...entry, serverRevision: 4 }]
+  else w.unmount()
+  await flushPromises()
+  const closed = !confirmState.visible
+  confirmOk()
+  await flushPromises()
+  if (action === 'replace') w.unmount()
+  expect(resolveConflict).not.toHaveBeenCalled()
+  expect(closed).toBe(true)
+})
+
+it('原冲突仍在时确认放弃仅提交一次', async () => {
+  syncState.pendingConflicts = [{ id: 's', type: 'session', invalidSession: true }]
+  const w = mount(ConflictDialog)
+  await w.get('.cloud').trigger('click')
+  expect(w.get('.cloud').element.disabled).toBe(true)
+  expect(resolveConflict).not.toHaveBeenCalled()
+  confirmOk()
+  await flushPromises()
+  expect(resolveConflict).toHaveBeenCalledExactlyOnceWith('s', 'cloud')
   w.unmount()
 })
 

@@ -4,6 +4,13 @@ import { db, activateAccount, activeAccountId, LEGACY_SESS_KEY, MIGRATE_FLAG } f
 import { useAuthStore } from '../src/stores/auth'
 import { authApi, syncApi } from '../src/api'
 import { enqueueRecord, syncNow, resetSyncRuntime } from '../src/sync/engine'
+import {
+  askConfirm,
+  askInput,
+  confirmCancel,
+  confirmOk,
+  confirmState,
+} from '../src/composables/useConfirm'
 
 vi.mock('../src/api', () => ({
   authApi: { login: vi.fn(), logout: vi.fn() },
@@ -59,6 +66,39 @@ it.each(['login', 'logout'])('%s 等待旧同步批次结束，再切换凭证�
   expect((await db.tasks.get('a-pending')).title).toBe('A 的未同步任务')
   expect(await db.outbox.where('recordId').equals('a-pending').count()).toBe(1)
 })
+
+it.each(['login', 'logout', 'replace', 'relogin'])(
+  '%s 取消当前和排队的旧会话对话框，清空输入且不影响新会话',
+  async (action) => {
+    const auth = useAuthStore()
+    const abort = new AbortController()
+    const active = askInput('旧账号编辑', { initialValue: '旧账号内容', placeholder: '旧提示' })
+    const queued = askConfirm('旧账号删除', { signal: abort.signal })
+    const another = askInput('待编辑')
+    try {
+      auth.setUser({ ...auth.user, nickname: '只更新资料' })
+      expect(confirmState.inputValue).toBe('旧账号内容')
+      if (action === 'replace') auth.setUser({ id: 32 })
+      if (action === 'login') await auth.login('new@example.invalid', 'fixture')
+      if (action === 'logout') await auth.logout()
+      if (action === 'relogin') await auth.acceptSession({ access_token: 'new', user: { id: 31 } })
+      expect(confirmState).toMatchObject({
+        visible: false,
+        message: '',
+        inputValue: '',
+        inputPlaceholder: '',
+      })
+      await expect(Promise.all([active, queued, another])).resolves.toEqual([null, false, null])
+      const next = askConfirm('当前账号确认')
+      abort.abort()
+      expect(confirmState.message).toBe('当前账号确认')
+      confirmOk()
+      await expect(next).resolves.toBe(true)
+    } finally {
+      while (confirmState.visible) confirmCancel()
+    }
+  },
+)
 
 it('游客登录后，未确认导入的任务仍只在游客库中', async () => {
   const auth = useAuthStore()

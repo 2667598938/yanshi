@@ -14,6 +14,7 @@ const auth = useAuthStore(),
   hidden = ref(false)
 let alive = true,
   generation = 0
+let confirmation
 const group = computed(() => groups.value[0] || null)
 const kept = computed(() =>
   group.value ? group.value.items.filter((row) => !abandoned.value.includes(row.id)) : [],
@@ -34,9 +35,9 @@ const selectionHint = computed(() => {
   return '可保留多条互不重叠的记录；只会删除你勾选放弃的记录。'
 })
 async function load() {
-  if (!auth.isLoggedIn || busy.value) return
+  if (!alive || !auth.isLoggedIn || busy.value) return
   const who = auth.user?.id,
-    seq = generation
+    seq = ++generation
   try {
     const data = await timerApi.conflicts()
     if (alive && seq === generation && who === auth.user?.id) {
@@ -47,9 +48,12 @@ async function load() {
   } catch {}
 }
 watch(
-  () => auth.user?.id,
+  [() => auth.user?.id, () => auth.sessionGeneration],
   () => {
     generation++
+    confirmation?.abort()
+    busy.value = false
+    error.value = ''
     groups.value = []
     invalid.value = []
     abandoned.value = []
@@ -62,58 +66,60 @@ const interval = setInterval(load, 15000)
 onBeforeUnmount(() => {
   alive = false
   generation++
+  confirmation?.abort()
   clearInterval(interval)
 })
 function fmt(ms) {
   return new Date(ms).toLocaleString()
 }
-async function resolve() {
-  if (!group.value || busy.value || !selectionValid.value || !abandonedCount.value) return
-  if (
-    !(await askConfirm(
-      `将删除勾选放弃的 ${abandonedCount.value} 条记录，保留 ${kept.value.length} 条互不重叠记录，并同步到所有设备。确认处理？`,
-    ))
-  )
-    return
+async function confirmChange(message, submit) {
+  if (busy.value || !auth.isLoggedIn) return
+  // 从展示提示时锁住选择，同时让在途的轮询结果失效。
+  const seq = ++generation
+  const owner = auth.user?.id
+  const session = auth.sessionGeneration
+  const current = () =>
+    alive && seq === generation && owner === auth.user?.id && session === auth.sessionGeneration
+  confirmation = new AbortController()
   busy.value = true
   error.value = ''
-  const owner = auth.user?.id
+  let submitted = false
   try {
+    if (!(await askConfirm(message, { signal: confirmation.signal })) || !current()) return
     await waitForSync()
-    if (owner !== auth.user?.id) return
-    await timerApi.resolve({
-      group_id: group.value.id,
-      keep_ids: keptIds.value,
-      versions: Object.fromEntries(group.value.items.map((i) => [i.id, i.revision])),
-      confirmed: true,
-    })
+    if (!current()) return
+    submitted = true
+    await submit()
+    if (!current()) return
     abandoned.value = []
     await syncNow()
   } catch (e) {
-    error.value = e.message
+    if (current()) error.value = e.message
   } finally {
-    busy.value = false
-    await load()
+    if (current()) {
+      confirmation = null
+      busy.value = false
+      if (submitted) await load()
+    }
   }
 }
-async function discard(row) {
-  if (busy.value || !(await askConfirm('删除这条不符合校验的历史计时？将同步到所有设备。'))) return
-  busy.value = true
-  error.value = ''
-  const owner = auth.user?.id
-  try {
-    await waitForSync()
-    if (owner !== auth.user?.id) return
-    await syncApi.commands(uid('discard-'), [
-      { id: row.id, expectedRevision: row.revision, record: null },
-    ])
-    await syncNow()
-  } catch (e) {
-    error.value = e.message
-  } finally {
-    busy.value = false
-    await load()
+function resolve() {
+  if (!group.value || !selectionValid.value || !abandonedCount.value) return
+  const decision = {
+    group_id: group.value.id,
+    keep_ids: keptIds.value,
+    versions: Object.fromEntries(group.value.items.map((i) => [i.id, i.revision])),
+    confirmed: true,
   }
+  return confirmChange(
+    `将删除勾选放弃的 ${abandonedCount.value} 条记录，保留 ${kept.value.length} 条互不重叠记录，并同步到所有设备。确认处理？`,
+    () => timerApi.resolve(decision),
+  )
+}
+function discard({ id, revision }) {
+  return confirmChange('删除这条不符合校验的历史计时？将同步到所有设备。', () =>
+    syncApi.commands(uid('discard-'), [{ id, expectedRevision: revision, record: null }]),
+  )
 }
 </script>
 <template>

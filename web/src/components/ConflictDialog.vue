@@ -2,28 +2,39 @@
 // 多设备同步冲突裁决：40902 时由 sync/engine 把冲突记录挂起到 syncState.pendingConflicts，
 // 本组件弹层让用户选择「保留本机（覆盖云端）」或「采用云端（丢弃本机改动）」，
 // 保证冲突可收敛、不再无限重试。
-import { ref } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { syncState, resolveConflict } from '../sync/engine'
 import { askConfirm } from '../composables/useConfirm'
 
 const busy = ref(false)
 const error = ref('')
+let confirmation
+watch(
+  () => syncState.pendingConflicts[0],
+  () => confirmation?.abort(),
+)
+onBeforeUnmount(() => confirmation?.abort())
 
 async function choose(entry, choice) {
   if (busy.value) return
-  if (
-    entry.invalidSession &&
-    !(await askConfirm('确认放弃这条本机无效修改？云端有效版本会保留，若云端没有则删除本机记录。'))
-  )
-    return
   busy.value = true
   error.value = ''
   try {
+    if (entry.invalidSession) {
+      confirmation = new AbortController()
+      const accepted = await askConfirm(
+        '确认放弃这条本机无效修改？云端有效版本会保留，若云端没有则删除本机记录。',
+        { signal: confirmation.signal },
+      )
+      if (!accepted || confirmation.signal.aborted || syncState.pendingConflicts[0] !== entry)
+        return
+    }
     const result = await resolveConflict(entry.id, choice)
     if (result === 'changed') error.value = '其他页面更新了内容，请重新核对后选择。'
   } catch {
     error.value = '保存选择失败，两个版本已保留，请重试。'
   } finally {
+    confirmation = null
     busy.value = false
   }
 }

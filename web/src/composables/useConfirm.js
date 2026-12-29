@@ -11,7 +11,7 @@
 // 实现同样的“确认/取消/输入”语义，返回 Promise，不依赖原生弹窗。
 import { reactive } from 'vue'
 
-export const confirmState = reactive({
+const initialState = {
   visible: false,
   // 'confirm' | 'input'
   kind: 'confirm',
@@ -23,10 +23,21 @@ export const confirmState = reactive({
   confirmLabel: '确认',
   cancelLabel: '取消',
   danger: false,
-})
+}
+export const confirmState = reactive({ ...initialState })
 
 let current = null
 const queue = []
+
+// 全局弹窗比页面活得更久。切换会话时同时取消正在显示和排队的操作，
+// 避免把旧消息、输入内容或删除确认带给下一个账号。
+export function cancelSessionDialogs() {
+  const pending = queue.splice(0)
+  if (current) pending.unshift(current)
+  current = null
+  Object.assign(confirmState, initialState)
+  for (const item of pending) item.resolve(item.kind === 'input' ? null : false)
+}
 
 function pump() {
   if (current || !queue.length) return

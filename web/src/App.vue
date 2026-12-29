@@ -190,7 +190,7 @@ watch(
       <OfflineBanner v-if="route.path !== GUEST_TASK_PATH" />
       <StudyStatusBar v-if="isLearner && !auth.activatingAccount" />
     </div>
-    <SessionIssues v-if="isLearner" />
+    <SessionIssues v-if="isLearner && !auth.activatingAccount" />
     <CommunityIssues v-if="isLearner" />
     <main
       id="main-content"
@@ -223,7 +223,7 @@ watch(
     <ToastLayer />
     <NoticePopup v-if="isLearner" />
     <ConfirmDialog />
-    <ConflictDialog v-if="isLearner" />
+    <ConflictDialog v-if="isLearner && !auth.activatingAccount" />
   </div>
 </template>
 
