@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "AI-DRAFT-TRANSFER",
-    "scope": "从错题和院校转入 AI 前核对未发送草稿，阻止混入另一窗口的图片和文档",
+    "task_id": "SYNC-BATCH-OWNERSHIP",
+    "scope": "保证多个窗口重试同一个学习命令，防止旧回执清除新批次、跳过等待上传的错题",
     "workspace": "/workspace/yanshi",
-    "target_branch": "integration/ai-draft-transfer-dec29",
+    "target_branch": "integration/sync-batch-ownership-dec29",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "618a38910f405e456e16c4ef6357b6ee4a90e7e8",
-    "current_action": "已回读 #338。4 文件 136 项通过，SQLite 与 Chromium 验证取消、替换和三张图片的顺序。",
-    "next_action": "检查同一账号多窗口重试学习同步时，旧回执能否清除其他窗口的新批次或回退基准版本。另行核对 T16、T18 和 AI 草稿独立复验。"
+    "code_base_ref": "d329070b9ff5999b6f54cca1bbe524e833300aba",
+    "current_action": "已回读 #339。11 个文件 107 项通过，双库同步接口各 17 项通过。Chromium 双窗口离线复习后重连，逆序回执只新增一条历史。",
+    "next_action": "核对云端拉取中缺漏记录、正文编号不符、分页异常时是否误删本机内容或错误推进游标。保留真实外部环境和独立审计门禁。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -7497,7 +7497,43 @@
       "release_status": "blocked",
       "code_candidate_sha": "f467a48f8d87af9a3b95c0c31f4798be62ed52d7",
       "pr": 338,
-      "evidence_path": "docs/specification-baseline/evidence/20261229-ai-draft-transfer/README.md"
+      "evidence_path": "docs/specification-baseline/evidence/20261229-ai-draft-transfer/README.md",
+      "candidate_sha": "d329070b9ff5999b6f54cca1bbe524e833300aba",
+      "handoff_id": "H-AI-DRAFT-TRANSFER"
+    },
+    {
+      "id": "SYNC-BATCH-OWNERSHIP",
+      "owner": "codex-current",
+      "reviewer": null,
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "status": "blocked",
+      "depends_on": [
+        "AI-DRAFT-TRANSFER"
+      ],
+      "write_paths": [
+        "web/src/sync/engine.js",
+        "web/tests/sync-boundaries.test.js",
+        "server/app/tests/mistake_review_browser_check.py",
+        "docs/specification-baseline/evidence/20261229-sync-batch-ownership/README.md",
+        "docs/specification-baseline/evidence/20261229-sync-batch-ownership/SHA256SUMS.txt",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/PROJECT-STATUS.md"
+      ],
+      "draft_status": "draft_verified",
+      "delivery_gate_note": "待父级验收与独立复核，开发自测见证据。",
+      "scope": "保证多个窗口重试同一个学习命令，防止旧回执清除新批次、跳过等待上传的错题",
+      "workspace": "/workspace/yanshi",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "d329070b9ff5999b6f54cca1bbe524e833300aba",
+      "base_branch": "integration/ai-draft-transfer-dec29",
+      "target_branch": "integration/sync-batch-ownership-dec29",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "code_candidate_sha": "713410d366c6880923a5cfcbc2fc34cbe14ff129",
+      "pr": 339,
+      "evidence_path": "docs/specification-baseline/evidence/20261229-sync-batch-ownership/README.md"
     }
   ],
   "required_workflows_by_pr": {
