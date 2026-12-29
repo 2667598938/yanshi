@@ -354,6 +354,10 @@ export async function resolveConflict(id, choice) {
       // A held change lives in syncMeta, never in the outbox. A new queue
       // item is a third version that this dialog did not offer to the user.
       if (await outbox.where('recordId').equals(id).count()) return 'copies'
+      // A server revision belongs to its original record type. Neither
+      // choice may turn an unrelated subject into a task (or vice versa).
+      if (c.ambiguousTypes || (c.serverRecord !== null && c.serverRecord?.type !== c.type))
+        return 'copies'
       const table = TABLE_BY_TYPE[c.type]
       if (await occupiedByOtherType(scope.db, id, table)) return 'copies'
       if (table && !matchesHeldCopy(c, c.type, await scope.db[table].get(id))) return 'copies'
@@ -481,9 +485,9 @@ async function queuedTarget(db, item) {
   const table = TABLE_BY_TYPE[item.type]
   const live = table && (await db[table].get(item.recordId))
   if (live && !matchesLocalCopy(item, item.type, live)) return
-  // In particular, a tombstone has no type on the server. Never let it
-  // remove an unrelated local record that now owns the same ID.
-  if (!live && (await occupiedByOtherType(db, item.recordId, table))) return
+  // Both the queue and the server identify a revision by ID alone. A
+  // matching live row does not rule out a second, unrelated local copy.
+  if (await occupiedByOtherType(db, item.recordId, table)) return
   return { live }
 }
 
@@ -1137,14 +1141,29 @@ async function pullAll() {
         if (await syncMeta.get(`conflict:${id}`)) continue
         if (await outbox.where('recordId').equals(id).first()) continue
         if (record === null) {
-          // 删除也有版本。旧响应不能删除本机刚获提交回执的更新版本。
+          // The server sends no type with a deletion. Never guess which
+          // local record it referred to, even when only one revision is older.
+          const matches = []
           for (const name of deletionTargets(id)) {
             const row = await localDb[name].get(id)
-            if (row && (row._rev || 0) < revision) {
-              await localDb[name].delete(id)
-              changed = true
-            }
+            if (row) matches.push({ name, revision: row._rev || 0 })
           }
+          if (!matches.some((row) => row.revision < revision)) continue
+          if (matches.length > 1) {
+            await syncMeta.put({
+              key: `conflict:${id}`,
+              value: {
+                id,
+                label: '学习记录',
+                ambiguousTypes: true,
+                serverRevision: revision,
+                serverRecord: null,
+              },
+            })
+            continue
+          }
+          await localDb[matches[0].name].delete(id)
+          changed = true
           continue
         }
         const name = TABLE_BY_TYPE[record.type]

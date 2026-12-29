@@ -265,3 +265,63 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
             {"name": f"yanshi_db_u{uid}", "id": mislabeled["id"]},
         )
         assert retained == mislabeled
+
+
+def test_cross_type_tombstone_preserves_local_versions(client, task_site):
+    """An untyped deletion must not fan out across tables of a legacy device."""
+    from playwright.sync_api import expect
+
+    uid, me, _, open_tasks = task_site
+    key = "same-id"
+    assert send(
+        client, me, op_id(), [{"id": key, "expectedRevision": 0, "record": task(key, "原任务")}]
+    ).is_success
+    first = open_tasks()
+    expect(first.get_by_role("button", name="完成任务：原任务")).to_be_visible(timeout=15000)
+    # Simulate an older backup with a subject sharing the task's ID.
+    check = """async ({name, id, seed}) => {
+        const result = req => new Promise((resolve, reject) => {
+            req.onsuccess = () => resolve(req.result)
+            req.onerror = () => reject(req.error)
+        })
+        const db = await result(indexedDB.open(name))
+        try {
+            const tx = db.transaction(['subjects','tasks'], seed ? 'readwrite' : 'readonly')
+            const subjects = tx.objectStore('subjects')
+            if (seed) {
+                subjects.add({id, name:'原科目', _rev:1, tags:[]})
+                return await new Promise((resolve,reject) => {
+                    tx.oncomplete = () => resolve(true)
+                    tx.onabort = () => reject(tx.error)
+                })
+            }
+            const [a,b] = await Promise.all([
+                result(subjects.get(id)), result(tx.objectStore('tasks').get(id))
+            ])
+            return [a?.name,b?.title]
+        } finally {
+            db.close()
+        }
+    }"""
+    params = {"name": f"yanshi_db_u{uid}", "id": key}
+    assert first.evaluate(check, {**params, "seed": True})
+    first.close()
+    assert send(
+        client,
+        me,
+        op_id(),
+        [
+            {"id": key, "expectedRevision": 1, "record": None},
+            {"id": "another", "expectedRevision": 0, "record": task("another", "新任务")},
+        ],
+    ).is_success
+    for _ in range(2):
+        page = open_tasks()
+        card = page.locator(".cf-card")
+        expect(card).to_contain_text("不同类型", timeout=15000)
+        expect(card).to_contain_text(key)
+        expect(card.get_by_role("button")).to_have_count(1)
+        card.get_by_role("button", name="稍后处理").click()
+        expect(page.get_by_role("button", name="完成任务：新任务")).to_be_visible()
+        assert page.evaluate(check, params) == ["原科目", "原任务"]
+        page.close()

@@ -11,6 +11,11 @@ const error = ref('')
 const deferred = ref(new Set())
 const visible = computed(() => syncState.pendingConflicts.filter((c) => !deferred.value.has(c)))
 const hasCopies = ref(false)
+function incompatibleTypes(entry) {
+  return (
+    entry.ambiguousTypes || (entry.serverRecord?.type && entry.serverRecord.type !== entry.type)
+  )
+}
 let activeChoice
 watch(
   () => visible.value[0],
@@ -71,79 +76,92 @@ async function choose(entry, choice) {
       <div class="cf-title">
         {{ c.invalidSession ? '计时校验未通过' : '同步冲突' }} · {{ c.label }}
       </div>
-      <p class="cf-desc">
-        <template v-if="c.invalidSession"
-          >{{ c.message }}。本机记录已挂起且不计入统计，其他记录仍可同步。</template
-        ><template v-else
-          >这条{{
-            c.label
-          }}在另一台设备上被改动过，与本机待同步内容不一致。请选择保留哪一份。</template
-        >
-      </p>
-      <div v-if="c.type === 'task'" class="versions">
-        <div v-for="(version, label) in { 本机: c.localRecord, 云端: c.serverRecord }" :key="label">
-          <b>{{ label }}</b>
-          <div v-if="version">
-            <strong>{{ version.title }}</strong>
-            <small
-              >{{ version.done ? '已完成' : '未完成' }} ·
-              {{ version.dueDate ? '截止 ' + version.dueDate : '无截止日' }} ·
-              {{ version.scheduledDay ? '排期 ' + version.scheduledDay : '待排' }}</small
-            >
-            <small v-if="version.estimatedMin">预计 {{ version.estimatedMin }} 分钟</small>
-            <small v-if="version.acceptCriteria">验收要求 · {{ version.acceptCriteria }}</small>
+      <div v-if="incompatibleTypes(c)">
+        <p class="cf-desc" role="alert">
+          不同类型的学习记录使用了同一编号「{{
+            c.id
+          }}」。已保留原有内容，请先备份并核对。其他记录可继续同步。
+        </p>
+        <button class="cf-btn cloud" @click="deferred.add(c)">稍后处理</button>
+      </div>
+      <template v-else>
+        <p class="cf-desc">
+          <template v-if="c.invalidSession"
+            >{{ c.message }}。本机记录已挂起且不计入统计，其他记录仍可同步。</template
+          ><template v-else
+            >这条{{
+              c.label
+            }}在另一台设备上被改动过，与本机待同步内容不一致。请选择保留哪一份。</template
+          >
+        </p>
+        <div v-if="c.type === 'task'" class="versions">
+          <div
+            v-for="(version, label) in { 本机: c.localRecord, 云端: c.serverRecord }"
+            :key="label"
+          >
+            <b>{{ label }}</b>
+            <div v-if="version">
+              <strong>{{ version.title }}</strong>
+              <small
+                >{{ version.done ? '已完成' : '未完成' }} ·
+                {{ version.dueDate ? '截止 ' + version.dueDate : '无截止日' }} ·
+                {{ version.scheduledDay ? '排期 ' + version.scheduledDay : '待排' }}</small
+              >
+              <small v-if="version.estimatedMin">预计 {{ version.estimatedMin }} 分钟</small>
+              <small v-if="version.acceptCriteria">验收要求 · {{ version.acceptCriteria }}</small>
+            </div>
+            <span v-else>已删除</span>
           </div>
-          <span v-else>已删除</span>
         </div>
-      </div>
-      <div v-else class="cf-hint">
-        <span class="chip" :class="{ del: !c.localRecord }">
-          本机：{{ c.localRecord ? '已修改' : '已删除' }}
-        </span>
-        <span class="chip" :class="{ del: !c.serverRecord }">
-          云端：{{ c.serverRecord ? '已修改' : '已删除' }}
-        </span>
-      </div>
-      <p
-        v-if="
-          c.type === 'preferences' &&
-          (c.localRecord?.value?.planningBudgetMin || 0) !==
-            (c.serverRecord?.value?.planningBudgetMin || 0)
-        "
-        class="cf-desc"
-      >
-        每日时间预算 · 本机
-        {{
-          c.localRecord?.value?.planningBudgetMin
-            ? `${c.localRecord.value.planningBudgetMin} 分钟`
-            : '未设置'
-        }}
-        · 云端
-        {{
-          c.serverRecord?.value?.planningBudgetMin
-            ? `${c.serverRecord.value.planningBudgetMin} 分钟`
-            : '未设置'
-        }}
-      </p>
-      <p v-if="error" class="cf-desc" role="alert">{{ error }}</p>
-      <button v-if="hasCopies" class="cf-btn cloud" @click="deferred.add(c)">稍后处理</button>
-      <div v-else class="cf-actions">
-        <button class="cf-btn cloud" :disabled="busy" @click="choose(c, 'cloud')">
-          {{ c.invalidSession ? '确认后放弃本机无效修改' : '用云端' }}
-          <small>{{
-            c.invalidSession ? '云端有效版本保留；云端无此项则删除本机记录' : '丢弃本机改动'
-          }}</small>
-        </button>
-        <button
-          v-if="!c.invalidSession"
-          class="cf-btn local"
-          :disabled="busy"
-          @click="choose(c, 'local')"
+        <div v-else class="cf-hint">
+          <span class="chip" :class="{ del: !c.localRecord }">
+            本机：{{ c.localRecord ? '已修改' : '已删除' }}
+          </span>
+          <span class="chip" :class="{ del: !c.serverRecord }">
+            云端：{{ c.serverRecord ? '已修改' : '已删除' }}
+          </span>
+        </div>
+        <p
+          v-if="
+            c.type === 'preferences' &&
+            (c.localRecord?.value?.planningBudgetMin || 0) !==
+              (c.serverRecord?.value?.planningBudgetMin || 0)
+          "
+          class="cf-desc"
         >
-          保留本机
-          <small>覆盖云端</small>
-        </button>
-      </div>
+          每日时间预算 · 本机
+          {{
+            c.localRecord?.value?.planningBudgetMin
+              ? `${c.localRecord.value.planningBudgetMin} 分钟`
+              : '未设置'
+          }}
+          · 云端
+          {{
+            c.serverRecord?.value?.planningBudgetMin
+              ? `${c.serverRecord.value.planningBudgetMin} 分钟`
+              : '未设置'
+          }}
+        </p>
+        <p v-if="error" class="cf-desc" role="alert">{{ error }}</p>
+        <button v-if="hasCopies" class="cf-btn cloud" @click="deferred.add(c)">稍后处理</button>
+        <div v-else class="cf-actions">
+          <button class="cf-btn cloud" :disabled="busy" @click="choose(c, 'cloud')">
+            {{ c.invalidSession ? '确认后放弃本机无效修改' : '用云端' }}
+            <small>{{
+              c.invalidSession ? '云端有效版本保留；云端无此项则删除本机记录' : '丢弃本机改动'
+            }}</small>
+          </button>
+          <button
+            v-if="!c.invalidSession"
+            class="cf-btn local"
+            :disabled="busy"
+            @click="choose(c, 'local')"
+          >
+            保留本机
+            <small>覆盖云端</small>
+          </button>
+        </div>
+      </template>
     </div>
   </div>
 </template>

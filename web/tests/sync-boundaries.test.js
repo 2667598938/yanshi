@@ -1580,3 +1580,97 @@ it('找不到编辑前的科目副本时另存新版本，保留原两项', asyn
   await writeRecord('subjects', { id, name: 'C' })
   expect((await db.outbox.toArray()).map((r) => r.record.name)).toEqual(['A', 'B', 'C'])
 })
+
+it.each(['before', 'receipt', 'conflict'])(
+  '同编号的科目和任务都在本机时保留两份正文及排队版本（%s）',
+  async (when) => {
+    const id = 'shared-id'
+    const subject = { id, name: '原有科目', _rev: 2 }
+    const task = { id, title: '离线任务' }
+    await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+    await writeRecord('tasks', task)
+    const pending = await db.outbox.toArray()
+    if (when === 'before') await db.subjects.put(subject)
+    else
+      syncApi.commands.mockImplementationOnce(async (_, changes) => {
+        await db.subjects.put(subject)
+        if (when === 'conflict')
+          throw { code: 40902, data: { conflicts: [{ id, revision: 3, record: null }] } }
+        return ack(changes)
+      })
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands).toHaveBeenCalledTimes(when === 'before' ? 0 : 1)
+    db.close()
+    await db.open()
+    await writeRecord('tasks', { id: 'other', title: '正常任务' })
+    syncApi.records.mockResolvedValue({ records: [pulledTask('pulled', 3)], cursor: 3 })
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands.mock.calls.at(-1)[1].map((item) => item.id)).toEqual(['other'])
+    expect((await db.tasks.get('pulled'))._rev).toBe(3)
+    expect(await db.tasks.get(id)).toEqual(task)
+    expect(await db.subjects.get(id)).toEqual(subject)
+    expect(await db.outbox.toArray()).toEqual(pending)
+    expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+  },
+)
+
+it.each(['local', 'cloud'])(
+  '云端科目与本机任务同编号，重开后的 %s 选择不能混用两种类型',
+  async (choice) => {
+    const id = 'cross-type'
+    const local = { id, title: '本机任务' }
+    const remote = { id, type: 'subject', name: '云端科目' }
+    await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+    await writeRecord('tasks', local)
+    syncApi.commands.mockRejectedValueOnce({
+      code: 40902,
+      data: { conflicts: [{ id, revision: 4, record: remote }] },
+    })
+    await syncNow()
+    const held = await db.syncMeta.get('conflict:' + id)
+    expect(held.value.serverRecord).toEqual(remote)
+    resetSyncRuntime()
+    db.close()
+    await db.open()
+    await syncNow()
+    expect(await resolveConflict(id, choice)).toBe('copies')
+    expect(await db.tasks.get(id)).toEqual(local)
+    expect(await db.subjects.get(id)).toBeUndefined()
+    expect(await db.outbox.count()).toBe(0)
+    expect(await db.syncMeta.get('conflict:' + id)).toEqual(held)
+  },
+)
+
+it('未指明类型的云端删除不能同时删除同编号的科目与任务，重开仍可核对', async () => {
+  const id = 'ambiguous-delete'
+  const subject = { id, name: '高数', _rev: 1 }
+  const task = { id, title: '整理错题', _rev: 2 }
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await db.tasks.put(task)
+  await db.subjects.put(subject)
+  syncApi.records.mockResolvedValueOnce({
+    records: [{ id, record: null, revision: 3 }, pulledTask('normal', 4)],
+    cursor: 9,
+  })
+  await syncNow()
+  expect(await db.tasks.get(id)).toEqual(task)
+  expect(await db.subjects.get(id)).toEqual(subject)
+  expect((await db.tasks.get('normal'))._rev).toBe(4)
+  expect((await db.syncMeta.get('pullCursor')).value).toBe(9)
+  const held = await db.syncMeta.get('conflict:' + id)
+  expect(held.value).toMatchObject({
+    id,
+    serverRecord: null,
+    serverRevision: 3,
+    ambiguousTypes: true,
+  })
+  resetSyncRuntime()
+  db.close()
+  await db.open()
+  await syncNow()
+  expect(await resolveConflict(id, 'cloud')).toBe('copies')
+  expect(await resolveConflict(id, 'local')).toBe('copies')
+  expect(await db.tasks.get(id)).toEqual(task)
+  expect(await db.subjects.get(id)).toEqual(subject)
+  expect(await db.syncMeta.get('conflict:' + id)).toEqual(held)
+})

@@ -166,3 +166,23 @@ it('等待旧冲突的结果不锁住下一条，旧回执也不能释放新操�
     w.unmount()
   }
 })
+
+it.each([
+  { type: 'task', serverRecord: { type: 'subject', name: '科目' } },
+  { ambiguousTypes: true, serverRecord: null },
+])('不同类型共用编号时只提示保留与核对，不提供相互覆盖按钮 %o', async (entry) => {
+  syncState.pendingConflicts = [{ id: 'reused', label: '学习记录', ...entry }]
+  const w = mount(ConflictDialog)
+  try {
+    expect(w.text()).toContain('不同类型')
+    expect(w.text()).not.toContain('已删除')
+    expect(w.find('.local').exists()).toBe(false)
+    expect(w.get('button').text()).toBe('稍后处理')
+    await w.get('button').trigger('click')
+    expect(w.find('[role=dialog]').exists()).toBe(false)
+    expect(syncState.pendingConflicts).toHaveLength(1)
+    expect(resolveConflict).not.toHaveBeenCalled()
+  } finally {
+    w.unmount()
+  }
+})
