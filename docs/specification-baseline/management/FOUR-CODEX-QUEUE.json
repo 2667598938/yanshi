@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-343-MIGRATION-REFRESH",
-    "scope": "#343 迁移工作流最后结束时刷新协作状态，保留只读权限和自身事件排除",
+    "task_id": "SOC-D02-199-TRANSFER-STALE",
+    "scope": "房主转让多窗口换号、取消与旧回执回读",
     "workspace": "/workspace/yanshi-revision",
-    "target_branch": "fix/coordination-migrations-343",
+    "target_branch": "fix/room-transfer-late-result-199",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "553709696de2b8d6295673bba4e39cda9de9dce6",
-    "current_action": "在 #397 上新增事件覆盖测试，82 项中 1 项失败，缺少 PostgreSQL migrations。补充只读状态工作流的监听列表后 82 项通过，含迁移最后完成、失败、重新运行与成功，以及排除自身事件。YAML 解析、Ruff 与队列通过。只有进入默认分支后才会生效，暂未实测线上触发。#397 主 CI 七项、迁移和身份专项通过，后端 1162 项通过、5 项跳过，前端 1448 项通过、1 项默认跳过，隔离管理员单跑通过。#382 至 #384 全量检查均通过。没有同版独审，未合并、未部署。",
-    "next_action": "核对同版远端检查和独审，随后接续 #199 的房主转让、多窗口换号及迟到确认复验。保留真实分支保护、设备和对象存储验收。"
+    "code_base_ref": "a4cdebe8d1dc216528f0191523eea548de8a617d",
+    "current_action": "复现 6 项失败。转让响应到达后回读当前身份、房间与邀请，旧确认和旧回执不能干扰重新打开的房主管理面板、房间码、申请列表及新草稿。覆盖撤回、再发、换号、同账号重登与转出再接任。Vitest 房间 13 文件 100 项、后端转让 12 项、PostgreSQL 17.12 与 Chromium 4 项通过（含双窗口延迟真实响应后撤回、并发撤回和角色回读）。构建、Prettier 与 Ruff 通过。隔离 JUnit SHA-256 e8cb44db1b5b3b9023ce66364653edc560229e7e25b281bcbef4698d0386bd18。仅自测，待同版全量 CI 与独审。",
+    "next_action": "回读 #398 和本候选相对 dev 的同版 CI 与独审，补齐 #197 在默认隔离集成中未运行的 7 项旧版游客计时升级回归。保留真机和正式发布门禁。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9111,7 +9111,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "in_progress",
       "release_status": "blocked",
       "write_paths": [
         ".github/workflows/codex-coordination.yml",
@@ -9119,7 +9119,36 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "在 #397 上新增事件覆盖测试，82 项中 1 项失败，缺少 PostgreSQL migrations。补充只读状态工作流的监听列表后 82 项通过，含迁移最后完成、失败、重新运行与成功，以及排除自身事件。YAML 解析、Ruff 与队列通过。只有进入默认分支后才会生效，暂未实测线上触发。#397 主 CI 七项、迁移和身份专项通过，后端 1162 项通过、5 项跳过，前端 1448 项通过、1 项默认跳过，隔离管理员单跑通过。#382 至 #384 全量检查均通过。没有同版独审，未合并、未部署。"
+      "delivery_gate_note": "在 #397 上新增事件覆盖测试，82 项中 1 项失败，缺少 PostgreSQL migrations。补充只读状态工作流的监听列表后 82 项通过，含迁移最后完成、失败、重新运行与成功，以及排除自身事件。YAML 解析、Ruff 与队列通过。只有进入默认分支后才会生效，暂未实测线上触发。#397 主 CI 七项、迁移和身份专项通过，后端 1162 项通过、5 项跳过，前端 1448 项通过、1 项默认跳过，隔离管理员单跑通过。#382 至 #384 全量检查均通过。没有同版独审，未合并、未部署。",
+      "pr": 398,
+      "code_candidate_sha": "a4cdebe8d1dc216528f0191523eea548de8a617d"
+    },
+    {
+      "scope": "房主转让多窗口换号、取消与旧回执回读",
+      "workspace": "/workspace/yanshi-revision",
+      "target_branch": "fix/room-transfer-late-result-199",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "a4cdebe8d1dc216528f0191523eea548de8a617d",
+      "next_action": "回读 #398 和本候选相对 dev 的同版 CI 与独审，补齐 #197 在默认隔离集成中未运行的 7 项旧版游客计时升级回归。保留真机和正式发布门禁。",
+      "id": "SOC-D02-199-TRANSFER-STALE",
+      "issue": 199,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "integration_ci": "not_run",
+      "release_status": "blocked",
+      "write_paths": [
+        "web/src/views/RoomView.vue",
+        "web/tests/room-lifecycle.test.js",
+        "server/app/tests/postgres_room_browser_check.py",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "复现 6 项失败。转让响应到达后回读当前身份、房间与邀请，旧确认和旧回执不能干扰重新打开的房主管理面板、房间码、申请列表及新草稿。覆盖撤回、再发、换号、同账号重登与转出再接任。Vitest 房间 13 文件 100 项、后端转让 12 项、PostgreSQL 17.12 与 Chromium 4 项通过（含双窗口延迟真实响应后撤回、并发撤回和角色回读）。构建、Prettier 与 Ruff 通过。隔离 JUnit SHA-256 e8cb44db1b5b3b9023ce66364653edc560229e7e25b281bcbef4698d0386bd18。仅自测，待同版全量 CI 与独审。"
     }
   ],
   "required_workflows_by_pr": {

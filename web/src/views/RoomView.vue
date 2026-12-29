@@ -115,6 +115,7 @@ async function finishRoomFocus() {
   }
 }
 let membershipVersion = 0
+let roomReadVersion = 0
 const schools = useSchoolsStore()
 const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
 const route = useRoute()
@@ -309,6 +310,7 @@ async function pullRoom(current) {
     manualCopy.value = null
   }
   room.value = data.room
+  roomReadVersion++
   if (route.name === 'room') router.replace(`/rooms/${data.room.id}`)
   joined.value = true
   preview.value = null
@@ -440,29 +442,49 @@ async function confirmRoomSharing() {
   }
 }
 
+// A former owner can regain ownership while an old confirmation is still open.
+// Bind management work to the original panel and the last observed transfer.
+function managementGuard() {
+  const form = manageForm.value
+  const destination = roomId.value
+  const target = room.value
+  const version = membershipVersion
+  return () =>
+    isCurrent() &&
+    joined.value &&
+    version === membershipVersion &&
+    roomId.value === destination &&
+    room.value?.id === target.id &&
+    isOwner.value &&
+    showManage.value &&
+    manageForm.value === form &&
+    room.value.transfer_revision === target.transfer_revision
+}
+
 async function loadApplies() {
   applies.value = []
   if (!isOwner.value) return
-  const version = membershipVersion
+  const current = managementGuard()
   try {
     const data = await roomApi.applies(roomId.value)
-    if (!isCurrent() || !isOwner.value || version !== membershipVersion) return
-    applies.value = data.items || []
+    if (current()) applies.value = data.items || []
   } catch {
-    applies.value = []
+    if (current()) applies.value = []
   }
 }
 
 async function reviewApply(row, approve) {
-  if (applyBusyId.value) return
+  const current = managementGuard()
+  if (applyBusyId.value || !current()) return
   applyBusyId.value = row.id
   try {
     await roomApi.reviewApply(roomId.value, row.id, approve)
+    if (!current()) return
     toast(approve ? `已通过，${row.nickname} 已加入` : '已驳回该申请')
     applies.value = applies.value.filter((x) => x.id !== row.id)
     if (approve) await fetchRoom()
   } catch (e) {
-    toast(e.message)
+    if (current()) toast(e.message)
   } finally {
     applyBusyId.value = 0
   }
@@ -613,8 +635,8 @@ function openManage() {
     capacity: room.value?.capacity ?? 50,
     media_mode: room.value?.media_mode === 'sfu' ? 'sfu' : 'mesh',
   }
-  loadApplies()
   showManage.value = true
+  loadApplies()
 }
 
 function changeManageType() {
@@ -632,8 +654,8 @@ function changeMediaMode() {
 }
 
 async function saveManage() {
-  const version = membershipVersion
-  if (manageSaving.value) return
+  const current = managementGuard()
+  if (manageSaving.value || !current()) return
   if (manageForm.value.name.trim().length < 2) return toast('房间名至少 2 个字')
   manageSaving.value = true
   try {
@@ -659,52 +681,49 @@ async function saveManage() {
       body.capacity = manageForm.value.capacity
     }
     const updated = await roomApi.update(roomId.value, body)
-    if (!isCurrent() || !isOwner.value || version !== membershipVersion) return
+    if (!current()) return
     room.value = { ...room.value, ...updated, sharing: room.value.sharing }
     showManage.value = false
     toast('房间信息已更新')
     await fetchRoom()
   } catch (e) {
-    toast(e.message)
+    if (current()) toast(e.message)
   } finally {
     manageSaving.value = false
   }
 }
 
 async function changeCode() {
-  const version = membershipVersion
-  if (!(await askConfirm('更换房间码？旧码会立即失效。'))) return
-  if (!isCurrent() || version !== membershipVersion) return
+  const current = managementGuard()
+  if (!(await askConfirm('更换房间码？旧码会立即失效。')) || !current()) return
   try {
     const next = await roomApi.newCode(roomId.value)
-    if (!isCurrent() || !isOwner.value || version !== membershipVersion) return
+    if (!current()) return
     room.value = { ...room.value, code: next.code }
     toast(`新房间码：${next.code}`)
   } catch (e) {
-    toast(e.message)
+    if (current()) toast(e.message)
   }
 }
 
 async function dissolve() {
   if (dissolving.value || !isOwner.value) return
   const target = room.value
-  const routeRoomId = roomId.value
-  const isCurrentRoom = () =>
-    isCurrent() && roomId.value === routeRoomId && room.value?.id === target.id
+  const current = managementGuard()
   dissolving.value = true
   try {
     const confirmed = await askConfirm(
       `解散「${target.name}」后成员会被移出，且不可恢复，确定解散？`,
     )
-    if (!confirmed || !isCurrentRoom() || !isOwner.value) return
+    if (!confirmed || !current()) return
     await roomApi.dissolve(target.id)
     if (!sameSession()) return
     if (studyRoom.room?.id === target.id) studyRoom.leave()
-    if (!isCurrentRoom()) return
+    if (!current()) return
     toast('自习室已解散')
     await router.replace('/rooms')
   } catch (e) {
-    if (isCurrentRoom()) toast(e.message)
+    if (current()) toast(e.message)
   } finally {
     dissolving.value = false
   }
@@ -728,6 +747,12 @@ async function handleTransfer(action, member) {
     version === membershipVersion &&
     roomId.value === routeId &&
     room.value?.id === target.id
+  const form = manageForm.value
+  const unchanged = () =>
+    room.value.my_role === target.my_role &&
+    room.value.transfer_revision === target.transfer_revision &&
+    transfer.value?.id === offer?.id &&
+    transfer.value?.revision === offer?.revision
   const prompts = {
     offer: `邀请「${member?.nickname}」（成员 ${member?.user_id}）接任「${target.name}」房主？对方接受后你将成为普通成员，原房间码立即失效。`,
     accept: `确认接任「${target.name}」房主？你将负责管理成员和入房申请，系统会更换房间码。`,
@@ -737,15 +762,8 @@ async function handleTransfer(action, member) {
   transferring.value = true
   try {
     if (!(await askConfirm(prompts[action])) || !current()) return
-    if (
-      loadError.value ||
-      room.value.my_role !== target.my_role ||
-      room.value.transfer_revision !== target.transfer_revision ||
-      transfer.value?.id !== offer?.id ||
-      transfer.value?.revision !== offer?.revision
-    ) {
-      return toast('转让状态已改变，请重新查看')
-    }
+    if (loadError.value || !unchanged()) return toast('转让状态已改变，请重新查看')
+    let result
     if (action === 'offer') {
       if (
         !isOwner.value ||
@@ -753,14 +771,35 @@ async function handleTransfer(action, member) {
         !members.value.some((m) => m.user_id === member.user_id && m.role === 'member')
       )
         return
-      await roomApi.offerTransfer(target.id, member.user_id, target.transfer_revision)
+      result = await roomApi.offerTransfer(target.id, member.user_id, target.transfer_revision)
     } else {
       if (!offer || (action === 'cancel' ? !isOwner.value : offer.recipient_id !== auth.user?.id))
         return
-      await roomApi.decideTransfer(offer.id, action, offer.revision)
+      result = await roomApi.decideTransfer(offer.id, action, offer.revision)
     }
     if (!current()) return
-    showManage.value = false
+    // Another window may have already withdrawn or superseded this offer.
+    const before = roomReadVersion
+    await refreshRoom()
+    if (!current() || loadError.value || before === roomReadVersion) return
+    if (action === 'offer') {
+      if (
+        !isOwner.value ||
+        !transfer.value ||
+        transfer.value.id !== result.id ||
+        transfer.value.recipient_id !== member.user_id
+      )
+        return
+      if (manageForm.value === form) showManage.value = false
+    } else {
+      if (transfer.value || result.id !== offer.id) return
+      if (
+        action === 'decline'
+          ? isOwner.value
+          : !isOwner.value || room.value.transfer_revision !== offer.id
+      )
+        return
+    }
     toast(
       {
         offer: '已发出邀请，等待对方确认',
@@ -769,24 +808,26 @@ async function handleTransfer(action, member) {
         cancel: '已撤回转让',
       }[action],
     )
-    await refreshRoom()
   } catch (error) {
     if (!current()) return
-    toast(error.message || '未能确认转让结果，请查看房间最新状态')
     await refreshRoom()
+    if (current() && unchanged()) toast(error.message || '未能确认转让结果，请查看房间最新状态')
   } finally {
     transferring.value = false
   }
 }
 
 async function kick(member) {
-  if (!(await askConfirm(`将「${member.nickname}」移出自习室？`)) || !isCurrent()) return
+  const current = managementGuard()
+  if (!(await askConfirm(`将「${member.nickname}」移出自习室？`)) || !current()) return
+  if (!members.value.some((m) => m.user_id === member.user_id && m.role === 'member')) return
   try {
     await roomApi.kick(roomId.value, member.user_id)
+    if (!current()) return
     toast('已移出')
     await fetchRoom()
   } catch (e) {
-    toast(e.message)
+    if (current()) toast(e.message)
   }
 }
 

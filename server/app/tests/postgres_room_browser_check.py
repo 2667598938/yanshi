@@ -549,3 +549,44 @@ def test_room_transfer_confirmation_and_readback(client):
         expect(recipient.locator(".sheet-title")).to_have_text("房间管理")
         expect(recipient.locator(".room-manage-sheet")).not_to_contain_text(old_code)
         expect(recipient.locator(".room-manage-sheet")).to_contain_text("复制房间码")
+
+
+def test_room_transfer_late_offer_after_cancel(client):
+    """A second window withdraws the committed offer before the first sees its receipt."""
+    from playwright.sync_api import expect
+
+    with room_browser(client) as (open_room, rid, _, _):
+        first = open_room(1, 1280)
+        other = open_room(1, 390)
+        first.evaluate(
+            """path => {
+                const send = window.fetch
+                window.fetch = async (url, options) => {
+                    const response = await send(url, options)
+                    if (url === path && response.ok) {
+                        await new Promise(resolve => window.releaseOffer = resolve)
+                    }
+                    return response
+                }
+                const layer = document.querySelector('.toast-layer')
+                window.notices = []
+                new MutationObserver(() => notices.push(layer.textContent))
+                    .observe(layer, {childList: true, subtree: true})
+            }""",
+            f"/api/v1/rooms/{rid}/transfer",
+        )
+        first.get_by_role("button", name="房间设置").click()
+        offer = first.get_by_role("button", name="转让房主", exact=True)
+        offer.click()
+        first.get_by_test_id("confirm-ok").click()
+        first.wait_for_function("!!window.releaseOffer")
+        other.evaluate("window.dispatchEvent(new Event('online'))")
+        other.get_by_role("button", name="撤回转让").click()
+        other.get_by_test_id("confirm-ok").click()
+        expect(other.locator(".transfer-card")).to_have_count(0)
+        with first.expect_response(f"**/api/v1/rooms/{rid}") as detail:
+            first.evaluate("releaseOffer()")
+        assert "transfer" not in detail.value.json()["data"]["room"]
+        expect(offer).to_be_enabled()
+        expect(first.locator(".transfer-card")).to_have_count(0)
+        assert not any("等待对方确认" in text for text in first.evaluate("notices"))

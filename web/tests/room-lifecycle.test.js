@@ -2,6 +2,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
 import RoomView from '../src/views/RoomView.vue'
+import { toastState } from '../src/composables/useToast'
 import { roomApi } from '../src/api'
 import { confirmState, confirmCancel, confirmOk } from '../src/composables/useConfirm'
 vi.mock('vue-router', () => ({
@@ -16,11 +17,14 @@ vi.mock('../src/api', () => ({
     leave: vi.fn(),
     applies: vi.fn(),
     dissolve: vi.fn(),
+    newCode: vi.fn(),
+    kick: vi.fn(),
     offerTransfer: vi.fn(),
     decideTransfer: vi.fn(),
   },
 }))
-vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 1 }, isAdmin: false }) }))
+const session = vi.hoisted(() => ({ user: { id: 1 }, sessionGeneration: 1, isAdmin: false }))
+vi.mock('../src/stores/auth', () => ({ useAuthStore: () => session }))
 vi.mock('../src/stores/timer', () => ({ useTimerStore: () => ({ current: null }) }))
 vi.mock('../src/stores/subjects', () => ({ useSubjectsStore: () => ({ byId: {} }) }))
 it('房间首屏请求在离开页面后返回，不重建轮询和心跳', async () => {
@@ -402,6 +406,181 @@ it('邀请已变更时旧确认无效，提交响应丢失后回读最新角色'
     expect(wrapper.find('.transfer-card').exists()).toBe(false)
     await wrapper.get('.gear').trigger('click')
     expect(wrapper.text()).toContain('房间管理')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+async function openTransferRoom(data) {
+  toastState.list.splice(0)
+  roomApi.get.mockResolvedValue(data)
+  roomApi.applies.mockResolvedValue({ items: [] })
+  const wrapper = mount(RoomView, { global: { stubs: { BlobImage: true } } })
+  await flushPromises()
+  return wrapper
+}
+
+async function receiveRoom(data) {
+  roomApi.get.mockResolvedValue(data)
+  window.dispatchEvent(new Event('online'))
+  await flushPromises()
+}
+
+it('发出邀请后另一窗口已撤回，回执不能提示仍在等待确认', async () => {
+  const pending = Promise.withResolvers()
+  roomApi.offerTransfer.mockReset().mockReturnValue(pending.promise)
+  const wrapper = await openTransferRoom(transferRoom(true))
+  try {
+    await wrapper.get('.gear').trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((x) => x.text() === '转让房主')
+      .trigger('click')
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.offerTransfer).toHaveBeenCalledExactlyOnceWith(1, 2, 0)
+    const cancelled = transferRoom(true)
+    cancelled.room.transfer_revision = 42
+    roomApi.get.mockResolvedValue(cancelled)
+    roomApi.get.mockClear()
+    pending.resolve({ id: 42, state: 'pending', revision: 1 })
+    await flushPromises()
+    expect(roomApi.get).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('.transfer-card').exists()).toBe(false)
+    expect(toastState.list.map((t) => t.msg)).not.toContain('已发出邀请，等待对方确认')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it.each(['成功', '失败'])(
+  '接任后已发出下一份邀请，迟到的%s回执不能打断新的管理操作',
+  async (outcome) => {
+    const pending = Promise.withResolvers()
+    roomApi.decideTransfer.mockReset().mockReturnValue(pending.promise)
+    const wrapper = await openTransferRoom(transferRoom(false, 42))
+    try {
+      await wrapper.get('.transfer-card .btn-primary').trigger('click')
+      confirmOk()
+      await flushPromises()
+      expect(roomApi.decideTransfer).toHaveBeenCalledExactlyOnceWith(42, 'accept', 1)
+      await receiveRoom(transferRoom(true, 43))
+      await wrapper.get('.gear').trigger('click')
+      const name = '.room-manage-sheet input[maxlength="20"]'
+      await wrapper.get(name).setValue('新房间名称')
+      if (outcome === '成功') pending.resolve({ id: 42, state: 'accepted', revision: 2 })
+      else pending.reject(new Error('过期请求超时'))
+      await flushPromises()
+      expect(wrapper.get(name).element.value).toBe('新房间名称')
+      expect(wrapper.get('.transfer-card').text()).toContain('小周')
+      expect(toastState.list).toEqual([])
+    } finally {
+      wrapper.unmount()
+    }
+  },
+)
+
+it.each(['确认前换号', '提交后重新登录'])('%s时不跨会话提交或回读转让', async (phase) => {
+  const pending = Promise.withResolvers()
+  roomApi.decideTransfer.mockReset().mockReturnValue(pending.promise)
+  const wrapper = await openTransferRoom(transferRoom(false, 42))
+  try {
+    await wrapper.get('.transfer-card .btn-primary').trigger('click')
+    if (phase === '确认前换号') session.user.id = 3
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.decideTransfer).toHaveBeenCalledTimes(phase === '确认前换号' ? 0 : 1)
+    roomApi.get.mockClear()
+    session.sessionGeneration++
+    pending.resolve({ id: 42, state: 'accepted', revision: 2 })
+    await flushPromises()
+    expect(roomApi.get).not.toHaveBeenCalled()
+    expect(toastState.list).toEqual([])
+  } finally {
+    wrapper.unmount()
+    session.user.id = 1
+    session.sessionGeneration = 1
+  }
+})
+
+it.each([
+  ['解散自习室', 'dissolve'],
+  ['更换房间码', 'newCode'],
+  ['移出成员', 'kick'],
+])('房主转出再接任后，旧的「%s」确认失效', async (label, method) => {
+  roomApi[method].mockReset().mockResolvedValue({})
+  const wrapper = await openTransferRoom(transferRoom(true))
+  try {
+    await wrapper.get('.gear').trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((x) => x.text() === label)
+      .trigger('click')
+    expect(confirmState.visible).toBe(true)
+    await receiveRoom(transferRoom(false))
+    const back = transferRoom(true)
+    back.room.transfer_revision = 44
+    await receiveRoom(back)
+    confirmOk()
+    await flushPromises()
+    expect(roomApi[method]).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('确认接任后等最新角色回读完成才提示成功', async () => {
+  const detail = Promise.withResolvers()
+  roomApi.decideTransfer.mockReset().mockResolvedValue({ id: 42, state: 'accepted', revision: 2 })
+  const wrapper = await openTransferRoom(transferRoom(false, 42))
+  try {
+    roomApi.get.mockReturnValueOnce(detail.promise)
+    await wrapper.get('.transfer-card .btn-primary').trigger('click')
+    confirmOk()
+    await flushPromises()
+    expect(toastState.list).toEqual([])
+    const accepted = transferRoom(true)
+    accepted.room.transfer_revision = 42
+    detail.resolve(accepted)
+    await flushPromises()
+    expect(toastState.list.map((t) => t.msg)).toEqual(['你已成为房主，房间码已更换'])
+    await wrapper.get('.gear').trigger('click')
+    expect(wrapper.get('.sheet-title').text()).toBe('房间管理')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('管理面板重开后，旧申请列表的错误和旧房间码不得写入新面板', async () => {
+  const previous = Promise.withResolvers()
+  const code = Promise.withResolvers()
+  roomApi.newCode.mockReset().mockReturnValue(code.promise)
+  const wrapper = await openTransferRoom(transferRoom(true))
+  try {
+    roomApi.applies
+      .mockReturnValueOnce(previous.promise)
+      .mockResolvedValue({ items: [{ id: 9, nickname: '新申请' }] })
+    await wrapper.get('.gear').trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((x) => x.text() === '更换房间码')
+      .trigger('click')
+    confirmOk()
+    await flushPromises()
+    expect(roomApi.newCode).toHaveBeenCalledExactlyOnceWith(1)
+    await receiveRoom(transferRoom(false))
+    const back = transferRoom(true)
+    back.room.transfer_revision = 44
+    await receiveRoom(back)
+    await wrapper.get('.gear').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.am-name').text()).toContain('新申请')
+    previous.reject(new Error('旧申请读取失败'))
+    code.resolve({ code: 'OLD123' })
+    await flushPromises()
+    expect(wrapper.get('.am-name').text()).toContain('新申请')
+    expect(wrapper.get('.room-manage-sheet').text()).not.toContain('OLD123')
+    expect(toastState.list).toEqual([])
   } finally {
     wrapper.unmount()
   }
