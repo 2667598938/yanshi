@@ -87,6 +87,22 @@ class QueueTests(unittest.TestCase):
         writer["task_id"] = "missing"
         self.assertIn("single_writer.task_id", "\n".join(codex_queue.validate_queue(queue)))
 
+    def test_serial_task_must_match_writer_before_handoff(self):
+        fields = dict(target_branch="fix/queue", workspace="/workspace/yanshi",
+                      spec_ref="a" * 40, code_base_ref="b" * 40)
+        writer = dict(mode="serial", previous_dispatch="suspended_by_owner",
+                      executor="codex-current", task_id="A", **fields)
+        record = task(owner="codex-current", **fields)
+        queue = {"tasks": [record], "single_writer": writer}
+        self.assertEqual(codex_queue.validate_queue(queue), [])
+        for key in fields:
+            with self.subTest(key=key):
+                queue["tasks"] = [{**record, key: "c" * 40}]
+                self.assertIn(f"single_writer.{key}", "\n".join(codex_queue.validate_queue(queue)))
+        record["branch"] = record.pop("target_branch")
+        queue["tasks"] = [record]
+        self.assertIn("single_writer.target_branch", "\n".join(codex_queue.validate_queue(queue)))
+
     def test_serial_checkpoint_matches_queue(self):
         queue = json.loads(codex_queue.DEFAULT_QUEUE.read_text(encoding="utf-8"))
         register = codex_queue.DEFAULT_QUEUE.with_name("HANDOFF-REGISTER.json")

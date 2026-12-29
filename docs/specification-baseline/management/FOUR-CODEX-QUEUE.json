@@ -16,8 +16,8 @@
     "target_branch": "integration/attachment-purge-progress-358",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "code_base_ref": "05056f1e92758c68853dd825291db21d59fabfa5",
-    "current_action": "接续 #358，合成订单凭证分页回归在父版本失败，修复后通过，附件专项 31 项及 Ruff 通过。",
-    "next_action": "对包含 #359 的新候选执行完整 CI 和独立审查，继续跟踪 #343、#354–356，不合并或发布。"
+    "current_action": "接续 #358，合成订单凭证分页回归在父版本失败，修复后通过，附件专项 31 项及 Ruff 通过。 #360 首次队列测试失败，修正任务分支字段并补充领取信息一致性检查。",
+    "next_action": "回读 #359 与 #360 的同版 CI，复核 #343、#354–356 并继续 #196 验收，待独立审查，不合并或发布。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8125,17 +8125,23 @@
         "server/app/services/attachments.py",
         "server/app/tests/test_attachment_retention.py",
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
-        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "tools/codex_queue.py",
+        "tools/test_codex_queue.py"
       ],
       "draft_status": "draft_verified",
-      "delivery_gate_note": "对包含 #359 的新候选执行完整 CI 和独立审查，继续跟踪 #343、#354–356，不合并或发布。",
+      "delivery_gate_note": "回读 #359 与 #360 的同版 CI，复核 #343、#354–356 并继续 #196 验收，待独立审查，不合并或发布。",
       "scope": "附件维护清理分页及配额回收回归",
       "workspace": "/workspace/yanshi",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "05056f1e92758c68853dd825291db21d59fabfa5",
-      "branch": "integration/attachment-purge-progress-358",
       "pr": 359,
-      "issue": 356
+      "issue": 356,
+      "target_branch": "integration/attachment-purge-progress-358",
+      "base_branch": "integration/ci-repair-352-dec29",
+      "code_candidate_sha": "5877379e3a666ea883f1373264ac0174fc4fed53",
+      "audit_status": "pending",
+      "release_status": "blocked"
     }
   ],
   "required_workflows_by_pr": {

@@ -139,6 +139,13 @@ def validate_queue(queue: object) -> list[str]:
             if (not isinstance(writer.get("task_id"), str)
                     or writer["task_id"] not in by_id):
                 errors.append("single_writer.task_id 必须关联现有任务")
+            else:
+                # Legacy assignments keep the original owner's branch and workspace.
+                current = by_id[writer["task_id"]]
+                if current.get("owner") == "codex-current":
+                    for field in ("target_branch", "workspace", "spec_ref", "code_base_ref"):
+                        if current.get(field) != writer.get(field):
+                            errors.append(f"{current['id']}: {field} 必须与 single_writer.{field} 一致")
             for field in ("executor", "workspace", "target_branch"):
                 if not isinstance(writer.get(field), str) or not writer[field].strip():
                     errors.append(f"single_writer.{field} 必须为非空字符串")
