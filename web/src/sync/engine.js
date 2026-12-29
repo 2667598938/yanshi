@@ -261,6 +261,8 @@ async function applyServerRecord(id, revision, record) {
 
 async function pushOutbox() {
   let batch = (await db.syncMeta.get('pendingLearningCommand'))?.value
+  const replaying = !!batch
+  let followUp = false
   if (!batch) {
     await db.transaction('rw', db.outbox, db.mistakes, db.syncMeta, async () => {
       const all = await db.outbox
@@ -317,11 +319,15 @@ async function pushOutbox() {
             // 请求期间又有本机修改：仅更新基准版本，不覆盖新内容或删除新队列。
             await applyRevision(ch.id, ch.revision, ch.record, sent.type)
             await db.outbox.update(current.id, { expectedRevision: ch.revision })
+            // The debounce for an offline edit can have expired while replaying
+            // an older batch. Flush the rebased record once the receipt commits.
+            if (replaying) followUp = true
           }
         }
         await db.syncMeta.delete('pendingLearningCommand')
       },
     )
+    if (followUp) queued = true
     return true
   } catch (e) {
     if (e.code === 40902) {

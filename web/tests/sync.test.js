@@ -472,3 +472,29 @@ it('旧窗口复习时保留其他窗口写入的题文、附件和历史，视�
     expect(row.history[0]).toEqual(previous)
   }
 })
+
+it('T18 重连后先原样确认断网前的批次，随即推送后续复习，无需等下一次定时轮询', async () => {
+  const store = useMistakesStore()
+  const row = await store.add({ content: '断网后的复习' })
+  syncApi.commands.mockRejectedValueOnce(new Error('offline'))
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  expect(await syncNow()).toBe(false)
+  const first = syncApi.commands.mock.calls[0]
+  await store.update(row.id, { nextReviewAt: Date.now() - 1 })
+  expect((await store.review(row.id, true)).advanced).toBe(true)
+  syncApi.commands.mockImplementation(async (_id, changes) => ({
+    changed: changes.map((change) => ({ ...change, revision: change.expectedRevision + 1 })),
+  }))
+  expect(await syncNow()).toBe(true)
+  await waitForSync()
+  expect(syncApi.commands.mock.calls[1]).toEqual(first)
+  expect(syncApi.commands).toHaveBeenCalledTimes(3)
+  const [op, changes] = syncApi.commands.mock.calls[2]
+  expect(op).not.toBe(first[0])
+  expect(changes[0]).toMatchObject({
+    id: row.id,
+    expectedRevision: 1,
+    record: { stage: 1, history: [{ remembered: true }] },
+  })
+  expect(await db.outbox.count()).toBe(0)
+})

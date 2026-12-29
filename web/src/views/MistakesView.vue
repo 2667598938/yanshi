@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next'
 import BlobImage from '../components/BlobImage.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
+import { useClockStore } from '../stores/clock'
 import { useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
 import { REASON_MAP, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
@@ -23,6 +24,7 @@ import { db } from '../db'
 
 const router = useRouter()
 const mistakes = useMistakesStore()
+const clock = useClockStore()
 const subjects = useSubjectsStore()
 const { toast } = useToast()
 
@@ -63,14 +65,15 @@ function subjOf(id) {
 function isDue(m) {
   return !m.mastered && m.nextReviewAt && dueList.value.some((x) => x.id === m.id)
 }
-function nextLabel(m) {
-  if (m.mastered) return null
-  const stage = Math.min(m.stage || 0, REVIEW_INTERVALS.length - 1)
-  return intervalLabel(REVIEW_INTERVALS[stage])
-}
 function dueLabel(ms) {
-  if (!ms) return ''
-  return fmtShort(new Date(ms).toISOString())
+  return Number.isFinite(ms) && ms > 0 ? fmtShort(ms) : ''
+}
+function scheduleLabel(m) {
+  if (isDue(m)) return '现在该复习'
+  const when = dueLabel(m.nextReviewAt)
+  if (!when) return '尚无排期'
+  const remaining = Math.ceil((m.nextReviewAt - clock.now) / 60000)
+  return remaining > 0 && remaining < 60 ? `${remaining} 分钟后复习` : `${when} 复习`
 }
 
 async function askAi() {
@@ -117,42 +120,26 @@ function open(m) {
   detail.value = m
   showAnswer.value = false
 }
-async function remember() {
-  if (!detail.value || reviewBusy.value) return
+async function rate(remembered) {
   const m = detail.value
-  const willCompleteCycle = m.stage + 1 >= REVIEW_INTERVALS.length
-  const next = willCompleteCycle ? null : intervalLabel(REVIEW_INTERVALS[m.stage + 1])
+  if (!m || reviewBusy.value || !isDue(m)) return
+  const stage = m.stage
   reviewBusy.value = true
-  let result
   try {
-    result = await mistakes.review(m.id, true)
+    const result = await mistakes.review(m.id, remembered, m)
+    if (detail.value !== m) return
+    if (result?.conflict) return toast('这道题有同步冲突，请先处理后再确认复习。')
+    detail.value = mistakes.list.find((x) => x.id === m.id) || null
+    if (!detail.value) return toast('这道题已被删除')
+    if (!result?.advanced) return toast('本轮已变更或尚未到期，请核对最新排期。')
+    if (detail.value.mastered) return toast('复习周期已完成')
+    const next = intervalLabel(REVIEW_INTERVALS[detail.value.stage])
+    toast(!remembered && stage > 0 ? `已回退一个节点，${next}后再复习` : `${next}后再复习，加油`)
   } catch (e) {
-    toast(e.message || '复习记录未保存')
-    return
+    if (detail.value === m) toast(e.message || '复习记录未保存')
   } finally {
     reviewBusy.value = false
   }
-  if (!result?.advanced) return toast('本轮已确认或尚未到期，可自由练习；下次到期再推进节点')
-  detail.value = mistakes.list.find((x) => x.id === m.id) || null
-  toast(willCompleteCycle ? '复习周期已完成' : `${next}后再复习，加油`)
-}
-async function forget() {
-  if (!detail.value || reviewBusy.value) return
-  const m = detail.value
-  reviewBusy.value = true
-  let result
-  try {
-    result = await mistakes.review(m.id, false)
-  } catch (e) {
-    toast(e.message || '复习记录未保存')
-    return
-  } finally {
-    reviewBusy.value = false
-  }
-  if (!result?.advanced) return toast('本轮尚未到期，可先自由练习')
-  detail.value = mistakes.list.find((x) => x.id === m.id) || null
-  const next = detail.value ? nextLabel(detail.value) : null
-  toast(next ? `已回退一个节点，${next}后再复习` : '已回退一个复习节点')
 }
 async function remove() {
   if (!detail.value || deleteBusy.value) return
@@ -297,9 +284,7 @@ function editDetail() {
             <span class="stage-text"
               >第 {{ detail.stage + 1 }} / {{ REVIEW_INTERVALS.length }} 轮复习</span
             >
-            <span class="stage-next">{{
-              isDue(detail) ? '现在该复习' : `${nextLabel(detail)}后复习`
-            }}</span>
+            <span class="stage-next">{{ scheduleLabel(detail) }}</span>
           </template>
         </div>
         <div class="stage-track" role="progressbar" aria-label="错题复习周期" aria-valuemin="0" :aria-valuemax="REVIEW_INTERVALS.length" :aria-valuenow="detail.mastered ? REVIEW_INTERVALS.length : Math.max(0, Math.min(REVIEW_INTERVALS.length, detail.stage))">
@@ -357,7 +342,7 @@ function editDetail() {
           <button
             class="btn btn-primary btn-block"
             :disabled="reviewBusy || !isDue(detail)"
-            @click="remember"
+            @click="rate(true)"
           >
             <Check :size="18" />
             <span v-if="detail.stage + 1 >= REVIEW_INTERVALS.length">记住了，完成本轮复习</span>
@@ -368,9 +353,9 @@ function editDetail() {
           <button
             class="btn btn-ghost btn-block mt8"
             :disabled="reviewBusy || !isDue(detail)"
-            @click="forget"
+            @click="rate(false)"
           >
-            <RefreshCw :size="16" />还没记住，回退上一个节点
+            <RefreshCw :size="16" />还没记住，{{ detail.stage > 0 ? '回退上一个节点' : '5 分钟后再试' }}
           </button>
         </div>
 

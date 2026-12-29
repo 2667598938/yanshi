@@ -143,3 +143,87 @@ it('编辑入队失败时原始内容仍在，内存与数据库保持一致', a
   expect((await db.mistakes.get(row.id)).content).toBe('原始内容')
   expect(store.list[0].content).toBe('原始内容')
 })
+
+it.each([-3600000, 3600000])(
+  'T18 设备时钟偏移 %i 毫秒，建题、到期、历史和八节点使用同一校准时间',
+  async (offset) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const base = Date.parse('2026-12-29T23:58:00+08:00')
+    localStorage.setItem('yanshi:clock-offset', String(offset))
+    vi.setSystemTime(base - offset)
+    const store = useMistakesStore()
+    const { useClockStore } = await import('../src/stores/clock')
+    const clock = useClockStore()
+    const row = await store.add({ content: '校时后复习' })
+    const minutes = [5, 30, 720, 1440, 2880, 5760, 10080, 21600]
+    let previous = base
+    for (const [stage, delay] of minutes.entries()) {
+      const due = previous + delay * 60000
+      expect(store.list[0].nextReviewAt).toBe(due)
+      vi.setSystemTime(due - offset - 1)
+      clock.tick()
+      expect(store.dueReview).toHaveLength(0)
+      expect(store.unreviewedCount()).toBe(0)
+      expect((await store.review(row.id, true)).advanced).toBe(false)
+      vi.setSystemTime(due - offset)
+      clock.tick()
+      expect(store.dueReview).toHaveLength(1)
+      expect(store.unreviewedCount()).toBe(1)
+      expect((await store.review(row.id, true)).advanced).toBe(true)
+      const saved = await db.mistakes.get(row.id)
+      expect(saved.history.at(-1)).toMatchObject({
+        fromStage: stage,
+        at: due,
+        intervalMinutes: delay,
+        remembered: true,
+      })
+      if (!stage) expect(saved.history[0].date).toBe('2026-12-30')
+      previous = due
+    }
+    await store.load(true)
+    expect(store.list[0]).toMatchObject({ stage: 8, mastered: 1, nextReviewAt: null })
+    expect(store.unreviewedCount()).toBe(0)
+    expect((await store.review(row.id, false)).advanced).toBe(false)
+    expect(store.list[0].history).toHaveLength(8)
+  },
+)
+
+it('T18 同阶段下一轮也到期后，旧窗口不能替新一轮确认', async () => {
+  const store = useMistakesStore()
+  const row = await store.add({ content: '第一轮未记住' })
+  const due = Date.now() - 600000
+  await store.update(row.id, { nextReviewAt: due })
+  await db.mistakes.update(row.id, {
+    nextReviewAt: due + 300000,
+    history: [{ at: due, fromStage: 0, remembered: false }],
+  })
+  enqueueRecord.mockClear()
+  expect((await store.review(row.id, true)).advanced).toBe(false)
+  expect((await db.mistakes.get(row.id)).history).toHaveLength(1)
+  expect(store.list[0].nextReviewAt).toBe(due + 300000)
+  expect(enqueueRecord).not.toHaveBeenCalled()
+})
+
+it.each([null, 0, Number.NaN, -1])(
+  'T18 没有有效到期时间 %s 时不能推进节点',
+  async (nextReviewAt) => {
+    const store = useMistakesStore()
+    const row = await store.add({ content: '没有排期' })
+    await store.update(row.id, { nextReviewAt })
+    expect(store.unreviewedCount()).toBe(0)
+    expect(store.dueReview).toHaveLength(0)
+    expect((await store.review(row.id, true)).advanced).toBe(false)
+    expect((await db.mistakes.get(row.id)).history).toHaveLength(0)
+  },
+)
+
+it('T18 收到云端冲突后不覆盖未裁决的复习历史', async () => {
+  const store = useMistakesStore()
+  const row = await store.add({ content: '两端冲突' })
+  await store.update(row.id, { nextReviewAt: Date.now() - 100 })
+  await db.syncMeta.put({ key: 'conflict:' + row.id, record: { stage: 3 } })
+  enqueueRecord.mockClear()
+  expect(await store.review(row.id, false)).toMatchObject({ advanced: false, conflict: true })
+  expect(enqueueRecord).not.toHaveBeenCalled()
+  expect((await db.mistakes.get(row.id)).history).toHaveLength(0)
+})

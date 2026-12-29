@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { activeAccountId, db, localAccountScope, uid } from '../db'
-import { todayKey } from '../utils/date'
+import { activeAccountId, localAccountScope, uid } from '../db'
+import { dayKey, todayKey } from '../utils/date'
+import { clockNow } from '../utils/clock'
 import { REVIEW_INTERVALS } from '../data/subjects'
 import { enqueueRecord, enqueueDelete } from '../sync/engine'
 import { toPlain } from '../utils/plain'
@@ -10,7 +11,19 @@ import { legacyMistakePatch } from '../utils/mistakeMigration'
 
 // 错题本：图片以 Blob 存 IndexedDB；艾宾浩斯 8 节点（5min → 15d）
 
-function scheduleAt(stage, base = Date.now()) {
+function due(row, now) {
+  return (
+    !row.mastered &&
+    Number.isInteger(row.stage) &&
+    row.stage >= 0 &&
+    row.stage < REVIEW_INTERVALS.length &&
+    Number.isFinite(row.nextReviewAt) &&
+    row.nextReviewAt > 0 &&
+    row.nextReviewAt <= now
+  )
+}
+
+function scheduleAt(stage, base = Math.floor(clockNow())) {
   return base + REVIEW_INTERVALS[Math.min(stage, REVIEW_INTERVALS.length - 1)] * 60000
 }
 
@@ -43,7 +56,7 @@ export const useMistakesStore = defineStore('mistakes', {
     // 今日待复习（含已逾期）
     dueReview() {
       const now = useClockStore().now
-      return this.sorted.filter((x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now)
+      return this.sorted.filter((x) => due(x, now))
     },
     // 仍在复习周期内（未掌握）
     active: (s) => s.list.filter((x) => !x.mastered),
@@ -146,53 +159,59 @@ export const useMistakesStore = defineStore('mistakes', {
       this.list = this.list.filter((x) => x.id !== id)
     },
     // 复习：记住进入下一节点；需巩固回退上一节点（不再重置到 0）
-    async review(id, remembered = true) {
+    async review(id, remembered = true, presented) {
       const scope = localAccountScope()
-      const m = this.list.find((x) => x.id === id)
-      if (!m) return
-      const now = Date.now()
-      // A due review advances at most once. Free practice remains available in
-      // the detail view; it cannot compress spaced repetition into eight taps.
-      if (m.mastered || (m.nextReviewAt && m.nextReviewAt > now)) return { advanced: false }
-      let stage = m.stage || 0
-      let mastered = 0
-      let nextReviewAt
-      if (remembered) {
-        stage = stage + 1
-        if (stage >= REVIEW_INTERVALS.length) {
-          mastered = 1
-          nextReviewAt = null
-        } else {
-          nextReviewAt = scheduleAt(stage, now)
+      const { mistakes, outbox, syncMeta } = scope.db
+      const item = this.list.find((x) => x.id === id)
+      const clock = useClockStore()
+      clock.tick()
+      const now = Math.floor(clock.now)
+      if (!item || !due(item, now)) return { advanced: false }
+      // A failed first review stays at stage zero. Stage alone cannot identify
+      // the displayed occurrence when a second tab has already rescheduled it.
+      const { stage: fromStage, nextReviewAt: dueAt } = presented || item
+      const result = await scope.db.transaction('rw', mistakes, outbox, syncMeta, async () => {
+        scope.assertCurrent()
+        const current = await mistakes.get(id)
+        if (!current) return { advanced: false, missing: true }
+        if (await syncMeta.get(`conflict:${id}`)) return { advanced: false, conflict: true }
+        if (!due(current, now) || current.stage !== fromStage || current.nextReviewAt !== dueAt) {
+          return { advanced: false, row: current }
         }
-      } else {
-        stage = Math.max(0, stage - 1)
-        nextReviewAt = scheduleAt(stage, now)
-      }
-      const fromStage = m.stage
-      const saved = await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
-        const current = await db.mistakes.get(id)
-        if (!current || current.mastered || (current.nextReviewAt && current.nextReviewAt > now))
-          return
-        if (current.stage !== fromStage) return
+        const stage = remembered ? fromStage + 1 : Math.max(0, fromStage - 1)
+        const mastered = Number(stage === REVIEW_INTERVALS.length)
         const history = [
           ...(current.history || []),
           {
-            date: todayKey(),
+            date: dayKey(new Date(now)),
             remembered,
             at: now,
             fromStage,
             intervalMinutes: REVIEW_INTERVALS[fromStage],
           },
         ]
-        const row = { ...current, stage, mastered, nextReviewAt, history }
-        await db.mistakes.put(row)
+        const row = {
+          ...current,
+          stage,
+          mastered,
+          nextReviewAt: mastered ? null : scheduleAt(stage, now),
+          history,
+        }
+        scope.assertCurrent()
+        await mistakes.put(row)
+        scope.assertCurrent()
         await enqueueRecord('mistakes', row)
-        return row
+        scope.assertCurrent()
+        return { advanced: true, row }
       })
       scope.assertCurrent()
-      if (saved) Object.assign(m, saved)
-      return { advanced: !!saved }
+      // Never bring back a removed record or replace a newer in-memory snapshot.
+      if (this.list.includes(item)) {
+        if (result.missing) this.list = this.list.filter((x) => x !== item)
+        else if (result.row) Object.assign(item, result.row)
+      }
+      if (result.conflict) return { advanced: false, conflict: true }
+      return { advanced: result.advanced }
     },
     // 某日期新增错题数（仪表盘用）
     countByDateRange(startKey, endKey) {
@@ -205,8 +224,8 @@ export const useMistakesStore = defineStore('mistakes', {
       return this.list.length
     },
     unreviewedCount() {
-      const now = Date.now()
-      return this.list.filter((x) => !x.mastered && x.nextReviewAt && x.nextReviewAt <= now).length
+      const now = clockNow()
+      return this.list.filter((x) => due(x, now)).length
     },
   },
 })
