@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia'
-import { db, localAccountScope, uid } from '../db'
+import { activeAccountId, db, localAccountScope, uid } from '../db'
 import { todayKey } from '../utils/date'
 import { REVIEW_INTERVALS } from '../data/subjects'
 import { enqueueRecord, enqueueDelete } from '../sync/engine'
 import { toPlain } from '../utils/plain'
 import { useClockStore } from './clock'
+import { checkDraft, MistakeDraftConflict } from '../utils/mistakeDraft'
 import { legacyMistakePatch } from '../utils/mistakeMigration'
 
 // 错题本：图片以 Blob 存 IndexedDB；艾宾浩斯 8 节点（5min → 15d）
@@ -66,7 +67,7 @@ export const useMistakesStore = defineStore('mistakes', {
       this.list = rows
       this.loaded = true
     },
-    async add(payload) {
+    async add(payload, draft) {
       const scope = localAccountScope()
       const item = toPlain({
         id: uid('mk_'),
@@ -88,10 +89,24 @@ export const useMistakesStore = defineStore('mistakes', {
         createdAt: Date.now(),
         updatedAt: Date.now(),
       })
-      await db.transaction('rw', db.mistakes, db.outbox, db.syncMeta, async () => {
-        await db.mistakes.add(item)
-        await enqueueRecord('mistakes', item)
-      })
+      const { mistakes, outbox, syncMeta, kv } = scope.db
+      await scope.db.transaction(
+        'rw',
+        [mistakes, outbox, syncMeta, ...(draft ? [kv] : [])],
+        async () => {
+          scope.assertCurrent()
+          if (draft) {
+            if (draft.owner !== activeAccountId() || !draft.revision)
+              throw new MistakeDraftConflict()
+            await checkDraft(kv, draft)
+            await kv.delete(draft.key)
+          }
+          await mistakes.add(item)
+          scope.assertCurrent()
+          await enqueueRecord('mistakes', item)
+          scope.assertCurrent()
+        },
+      )
       scope.assertCurrent()
       this.list.push(item)
       return item

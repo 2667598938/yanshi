@@ -14,6 +14,7 @@ import { aiApi, attachmentApi } from '../src/api'
 import { enqueueRecord } from '../src/sync/engine'
 import { readFileSync } from 'node:fs'
 import { todayKey, mdWeekLabel } from '../src/utils/date'
+import { confirmOk, confirmCancel } from '../src/composables/useConfirm'
 
 vi.mock('../src/utils/mistakeImage', () => ({ prepareMistakeImage: vi.fn() }))
 const mocks = vi.hoisted(() => ({ push: vi.fn(), toast: vi.fn(), query: {} }))
@@ -47,7 +48,7 @@ afterEach(async () => {
 })
 function render() {
   wrapper = mount(MistakeEditView, {
-    global: { plugins: [getActivePinia()], stubs: { BlobImage: true } },
+    global: { plugins: [getActivePinia()], stubs: { BlobImage: true, RouterLink: true } },
   })
   return wrapper
 }
@@ -449,4 +450,212 @@ it('另一窗口先保存了改图时，不把旧图和旧正文覆盖回去', a
   expect(contentInput().element.value).toBe('本页草稿')
   expect(mocks.push).not.toHaveBeenCalled()
   expect(await db.mistakes.get(row.id)).toMatchObject({ content: '最新题干', images: ['q2'] })
+})
+
+async function signedIn(id = 810) {
+  await activateAccount(id)
+  useAuthStore().user = { id }
+}
+
+async function reopenDraft() {
+  wrapper.unmount()
+  render()
+  await vi.waitFor(() => expect(wrapper.find('.draft-restore').exists()).toBe(true))
+  await wrapper.get('.draft-restore').trigger('click')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('已恢复本机草稿'))
+}
+
+it('未收录时自动保留两组图片、标签、文字，恢复不自动入库或上传，正式收录清理草稿', async () => {
+  await signedIn()
+  render()
+  await contentInput().setValue('中途离开的新题')
+  await wrapper.get('.tag-input').setValue('待补充')
+  await wrapper.get('.quick button').trigger('click')
+  await choose('题目图', ['A', 'B'])
+  await flushPromises()
+  await choose('解析图', ['C'])
+  await flushPromises()
+  await wrapper.get('textarea[placeholder^="标准答案"]').setValue('解析草稿')
+  await wrapper.get('.tag-input').setValue('还没按回车')
+  window.dispatchEvent(new Event('pagehide'))
+  await vi.waitFor(() => expect(wrapper.text()).toContain('草稿已存到本机'))
+  await reopenDraft()
+  expect(contentInput().element.value).toBe('中途离开的新题')
+  expect(wrapper.get('.tag-input').element.value).toBe('还没按回车')
+  expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe('解析草稿')
+  expect(wrapper.findAll('.img-cell')).toHaveLength(3)
+  expect(await db.mistakes.count()).toBe(0)
+  expect(enqueueRecord).not.toHaveBeenCalled()
+  expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledOnce())
+  const [row] = await db.mistakes.toArray()
+  expect(row.tags).toEqual(['数一'])
+  expect(await Promise.all(row.images.map((b) => b.text()))).toEqual(['A', 'B'])
+  expect(await row.answerImages[0].text()).toBe('C')
+  expect(await db.kv.where('key').startsWith('mistake:draft:').count()).toBe(0)
+  expect(enqueueRecord).toHaveBeenCalledOnce()
+})
+
+it('空题拒绝后保留解析草稿，直接返回也能恢复，确认丢弃后不会复活', async () => {
+  await signedIn()
+  render()
+  await wrapper.get('textarea[placeholder^="标准答案"]').setValue('未写题干')
+  await saveButton().trigger('click')
+  expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('请写下题干'))
+  await reopenDraft()
+  expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe('未写题干')
+  await wrapper.get('.draft-discard').trigger('click')
+  confirmCancel()
+  await flushPromises()
+  expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe('未写题干')
+  await wrapper.get('.draft-discard').trigger('click')
+  confirmOk()
+  await vi.waitFor(() =>
+    expect(wrapper.get('textarea[placeholder^="标准答案"]').element.value).toBe(''),
+  )
+  wrapper.unmount()
+  render()
+  await flushPromises()
+  expect(wrapper.find('.draft-restore').exists()).toBe(false)
+  expect(await db.kv.where('key').startsWith('mistake:draft:').count()).toBe(0)
+})
+
+it('换号与来源预填不读旧草稿，用户已经输入的内容不被异步加载覆盖', async () => {
+  await signedIn()
+  render()
+  await contentInput().setValue('仅账户甲可见')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('草稿已存到本机'))
+  wrapper.unmount()
+  await signedIn(811)
+  render()
+  await flushPromises()
+  expect(wrapper.find('.draft-restore').exists()).toBe(false)
+  expect(contentInput().element.value).toBe('')
+  wrapper.unmount()
+  await signedIn()
+  mocks.query = { content: '任务预填' }
+  render()
+  await flushPromises()
+  expect(wrapper.find('.draft-restore').exists()).toBe(false)
+  expect(contentInput().element.value).toBe('任务预填')
+  wrapper.unmount()
+  mocks.query = {}
+  render()
+  await contentInput().setValue('全新的题')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('草稿已存到本机'))
+  expect(wrapper.find('.draft-restore').exists()).toBe(false)
+  expect(await db.kv.where('key').startsWith('mistake:draft:').count()).toBe(2)
+  useAuthStore().sessionGeneration++
+  await flushPromises()
+  expect(wrapper.find('textarea').exists()).toBe(false)
+})
+
+it('两个窗口恢复同一草稿，已收录的草稿不能被另一个窗口重复收录或写回', async () => {
+  await signedIn()
+  render()
+  await contentInput().setValue('只应收录一次')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('草稿已存到本机'))
+  const first = wrapper
+  try {
+    render()
+    await vi.waitFor(() => expect(wrapper.find('.draft-restore').exists()).toBe(true))
+    await wrapper.get('.draft-restore').trigger('click')
+    await vi.waitFor(() => expect(contentInput().element.value).toBe('只应收录一次'))
+    await first.get('button.btn-tomato').trigger('click')
+    await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledOnce())
+    await saveButton().trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('草稿已在其他页面变更'))
+    expect(await db.mistakes.count()).toBe(1)
+    expect(await db.kv.where('key').startsWith('mistake:draft:').count()).toBe(0)
+    expect(enqueueRecord).toHaveBeenCalledOnce()
+  } finally {
+    first.unmount()
+  }
+})
+
+it('收录写入队列失败时，草稿与图片在同一事务中回滚并可重试', async () => {
+  await signedIn()
+  render()
+  await choose('题目图', ['可恢复'])
+  await vi.waitFor(() => expect(wrapper.text()).toContain('草稿已存到本机'))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  enqueueRecord.mockRejectedValueOnce(new Error('测试队列失败'))
+  await saveButton().trigger('click')
+  await vi.waitFor(() =>
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('保存失败')),
+  )
+  expect(await db.mistakes.count()).toBe(0)
+  await reopenDraft()
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledOnce())
+  expect(await (await db.mistakes.toArray())[0].images[0].text()).toBe('可恢复')
+})
+
+it('新题默认未分类，草稿中的科目已归档时不暗中改选其他科目', async () => {
+  await signedIn()
+  render()
+  await flushPromises()
+  const selected = () =>
+    wrapper
+      .findAll('.pill-row')[0]
+      .findAll('.active')
+      .map((x) => x.text())
+  expect(selected()).toEqual(['其他／未分类'])
+  await wrapper.get('.pill-row button').trigger('click')
+  await contentInput().setValue('曾经属于数学')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('草稿已存到本机'))
+  useSubjectsStore().list[0].archived = 1
+  await reopenDraft()
+  expect(selected()).toEqual([])
+  await saveButton().trigger('click')
+  expect(mocks.toast).toHaveBeenCalledWith('请先选择所属科目')
+  expect(await db.mistakes.count()).toBe(0)
+  await wrapper.get('.pill-row button').trigger('click')
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledOnce())
+  expect((await db.mistakes.toArray())[0].subjectId).toBe('other')
+})
+
+it('本机草稿空间不足时明确提示，用户仍可直接尝试收录', async () => {
+  await signedIn()
+  render()
+  await flushPromises()
+  const put = vi.spyOn(db.kv, 'put').mockRejectedValueOnce(new Error('quota'))
+  await contentInput().setValue('可直接收录')
+  window.dispatchEvent(new Event('pagehide'))
+  await vi.waitFor(() => expect(wrapper.text()).toContain('草稿未能存到本机'))
+  put.mockRestore()
+  await saveButton().trigger('click')
+  await vi.waitFor(() => expect(mocks.push).toHaveBeenCalledOnce())
+  expect((await db.mistakes.toArray())[0].content).toBe('可直接收录')
+})
+
+it('连续切到后台及修改时只恢复最后输入的版本', async () => {
+  await signedIn()
+  render()
+  for (const text of ['第一个版本', '第二个版本', '最后一个版本']) {
+    await contentInput().setValue(text)
+    window.dispatchEvent(new Event('pagehide'))
+  }
+  await reopenDraft()
+  expect(contentInput().element.value).toBe('最后一个版本')
+})
+
+it('损坏的草稿不能把外部图片地址放进手工表单', async () => {
+  await signedIn()
+  render()
+  await contentInput().setValue('不能覆盖空表单')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('草稿已存到本机'))
+  wrapper.unmount()
+  const row = await db.kv.where('key').startsWith('mistake:draft:').first()
+  row.value.images = ['https://example.invalid/foreign.png']
+  await db.kv.put(row)
+  render()
+  await vi.waitFor(() => expect(wrapper.find('.draft-restore').exists()).toBe(true))
+  await wrapper.get('.draft-restore').trigger('click')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('该草稿已不可用'))
+  expect(contentInput().element.value).toBe('')
+  expect(wrapper.findAll('.img-cell')).toHaveLength(0)
+  expect(enqueueRecord).not.toHaveBeenCalled()
 })

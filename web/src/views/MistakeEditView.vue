@@ -8,6 +8,8 @@ import { useAuthStore } from '../stores/auth'
 import MistakeImageCapture from '../components/MistakeImageCapture.vue'
 import { useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
+import { useMistakeDraft } from '../composables/useMistakeDraft'
+import { MistakeDraftConflict } from '../utils/mistakeDraft'
 import { useMistakeReasons } from '../composables/useMistakeReasons'
 import { MISTAKE_REASONS, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
 import { todayKey, mdWeekLabel } from '../utils/date'
@@ -27,8 +29,8 @@ let original
 const isPrefilled = ref(false)
 const subjectOptions = computed(() => {
   const active = subjects.active
-  if (!isPrefilled.value || active.length) return active
-  return [{ id: 'other', name: '其他／未分类', color: '#64748b' }]
+  if (active.some((subject) => subject.id === 'other')) return active
+  return [...active, { id: 'other', name: '其他／未分类', color: '#64748b' }]
 })
 const fSubject = ref('')
 const fChapter = ref('')
@@ -47,7 +49,6 @@ const saving = ref(false)
 const processing = ref(false)
 const questionPhotos = ref(null)
 const answerPhotos = ref(null)
-const blocked = computed(() => saving.value || processing.value)
 const auth = useAuthStore()
 const scope = localAccountScope()
 const owner = auth.user?.id
@@ -115,9 +116,7 @@ onMounted(() => {
     ]
     isPrefilled.value = prefillFields.some((field) => Object.hasOwn(q, field))
     const matchedSubject = subjects.active.find((subject) => subject.id === q.subjectId)
-    fSubject.value = isPrefilled.value
-      ? matchedSubject?.id || ''
-      : subjects.active[0]?.id || 'other'
+    fSubject.value = isPrefilled.value ? matchedSubject?.id || '' : 'other'
     fDate.value = q.date || todayKey()
     sessionId.value = q.sessionId || null
     fContent.value = String(q.content || '').slice(0, 4000)
@@ -126,6 +125,36 @@ onMounted(() => {
     fAnalysis.value = String(q.analysis || '').slice(0, 4000)
   }
 })
+
+const sameSession = computed(() => auth.user?.id === owner && auth.sessionGeneration === generation)
+const {
+  state: draft,
+  restore,
+  discard,
+  prepare,
+  failure,
+  stop,
+} = useMistakeDraft(
+  {
+    fSubject,
+    fChapter,
+    fReason,
+    tags,
+    images,
+    answerImages,
+    fContent,
+    fIdea,
+    fAnalysis,
+    fDate,
+    tagInput,
+  },
+  { scope, auth, saving, manual: () => !route.query.id && !isPrefilled.value },
+)
+
+const blocked = computed(() => saving.value || processing.value || draft.busy || draft.conflict)
+const invalidSubject = computed(
+  () => !editingId.value && !subjectOptions.value.some((subject) => subject.id === fSubject.value),
+)
 
 function addTag(t) {
   const v = (t || '').trim()
@@ -152,7 +181,7 @@ async function save() {
     toast('请写下题干或笔记，或添加题目图')
     return
   }
-  if (isPrefilled.value && !subjectOptions.value.some((subject) => subject.id === fSubject.value)) {
+  if (invalidSubject.value) {
     toast('请先选择所属科目')
     return
   }
@@ -184,13 +213,21 @@ async function save() {
       toast('已更新错题')
     } else {
       payload.sessionId = sessionId.value
-      await mistakes.add(payload)
+      const handle = draft.active ? await prepare() : undefined
+      if (!current()) return
+      if (handle) await mistakes.add(payload, handle)
+      else await mistakes.add(payload)
+      stop()
       if (!current()) return
       toast(`已收录，将在 ${intervalLabel(REVIEW_INTERVALS[0])}后提醒复习`)
     }
     await router.push('/mistakes')
   } catch (error) {
     if (!current()) return
+    if (error instanceof MistakeDraftConflict) {
+      failure(error)
+      return
+    }
     console.error('错题保存失败', error)
     toast('保存失败，请重试。填写的内容仍保留在当前页')
   } finally {
@@ -209,11 +246,37 @@ async function save() {
     </div>
   </div>
 
-  <div v-if="missing" class="page">
+  <div v-if="!sameSession" class="page" role="alert">登录已变更，请重新打开错题本。</div>
+  <div v-else-if="missing" class="page">
     <p role="alert">未找到原错题。请确认当前账号，或联网同步后重新打开。</p>
     <router-link to="/mistakes">返回错题本</router-link>
   </div>
-  <div v-else class="page">
+  <div v-else class="page" :inert="saving || draft.busy">
+    <div v-if="draft.message || (!draft.active && draft.choices.length)" class="draft-box">
+      <span role="status">{{ draft.message }}</span>
+      <button
+        v-if="draft.active && !draft.conflict"
+        type="button"
+        class="draft-discard"
+        :disabled="blocked"
+        @click="discard"
+      >
+        丢弃草稿
+      </button>
+      <template v-if="!draft.active">
+        <div v-for="entry in draft.choices" :key="entry.key" class="draft-choice">
+          <span>本机草稿 · {{ entry.date }}</span>
+          <button
+            type="button"
+            class="draft-restore"
+            :disabled="blocked"
+            @click="restore(entry.key)"
+          >
+            继续填写
+          </button>
+        </div>
+      </template>
+    </div>
     <p class="field-hint">
       题图和解析图仅自己可见。可在对应输入框粘贴截图，或选择 JPG、PNG、WebP，每张不超过 5
       MB。离线保存后，联网自动同步。<router-link to="/disclaimer">查看免责声明</router-link>
@@ -236,7 +299,7 @@ async function save() {
         </button>
       </div>
 
-      <p v-if="isPrefilled && !fSubject" class="field-hint">请先选择所属科目，再保存错题。</p>
+      <p v-if="invalidSubject" class="field-hint">请先选择所属科目，再保存错题。</p>
 
       <div class="f-label">章节 / 知识点</div>
       <input
@@ -356,6 +419,38 @@ async function save() {
 </template>
 
 <style scoped>
+.draft-box,
+.draft-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.draft-box {
+  font-size: 13px;
+  padding: 6px 14px;
+  background: var(--card, white);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+.draft-choice {
+  width: 100%;
+}
+.draft-box button {
+  font: inherit;
+  font-weight: 600;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--primary);
+  padding: 10px 0;
+}
+.draft-box .draft-discard {
+  color: var(--tomato);
+}
+
 .back-btn {
   width: 36px;
   height: 36px;
