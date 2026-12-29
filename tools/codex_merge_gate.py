@@ -115,15 +115,16 @@ def branch_status(api, ref):
         result["status_contexts"] = status.get("contexts", [])
         reviews = full.get("required_pull_request_reviews") or {}
         result["dismiss_stale_reviews"] = reviews.get("dismiss_stale_reviews")
-        result["review_requirements"] = {
-            k: reviews[k]
-            for k in (
-                "required_approving_review_count",
-                "require_code_owner_reviews",
-                "require_last_push_approval",
-            )
-            if k in reviews
-        }
+        if full.get("required_pull_request_reviews") is not None:
+            result["review_requirements"] = {
+                k: reviews[k]
+                for k in (
+                    "required_approving_review_count",
+                    "require_code_owner_reviews",
+                    "require_last_push_approval",
+                )
+                if k in reviews
+            }
     return result
 
 
@@ -143,47 +144,76 @@ def check_binding(entry, source):
     return name, app
 
 
+def approval_conditions(params, owner_field):
+    count = params.get("required_approving_review_count")
+    owner = params.get(owner_field)
+    last = params.get("require_last_push_approval")
+    valid_count = type(count) is int and count >= 0
+    complete = valid_count and isinstance(owner, bool) and isinstance(last, bool)
+    required = (valid_count and count > 0) or owner is True or last is True
+    return complete, required
+
+
 def requirements(target):
-    """Accumulate classic protection and all matching rulesets for this target only."""
+    """Keep observed requirements separate from conditions we could not verify."""
     classic = target["ref_update_rule"] or {}
-    reviews = target.get("review_requirements", {})
+    unknown = set()
+    visible = classic or target["active_rules"]
+    if (target["protected"] and not visible) or (
+        visible and target.get("protection_http") != 200
+    ):
+        # A readable ruleset does not establish what classic protection adds.
+        unknown.update(("check_sources", "approval_conditions"))
     needs_approval = bool(
         classic.get("requiredApprovingReviewCount")
         or classic.get("requiresCodeOwnerReviews")
-        or any(reviews.values())
     )
-    known = not (target["protected"] and not classic and not target["active_rules"])
+    if "review_requirements" in target or needs_approval:
+        complete, required = approval_conditions(
+            target.get("review_requirements", {}), "require_code_owner_reviews"
+        )
+        if not complete:
+            unknown.add("approval_conditions")
+        needs_approval |= required
     contexts = classic.get("requiredStatusCheckContexts") or []
     bindings = [
         check_binding({"context": name}, "app_id")
         for name in contexts + target.get("status_contexts", [])
     ]
-    bindings.extend(check_binding(c, "app_id") for c in target.get("status_checks", []))
+    # Only classic checks can resolve classic name-only contexts. A ruleset
+    # with the same name may require an entirely different application.
+    sourced_names = set()
+    for entry in target.get("status_checks", []):
+        binding = check_binding(entry, "app_id")
+        if binding is None or "app_id" not in entry:
+            unknown.add("check_sources")
+        else:
+            sourced_names.add(binding[0])
+        bindings.append(binding)
+    if any(b and b[0] not in sourced_names for b in bindings):
+        unknown.add("check_sources")
     for rule in target["active_rules"]:
         params = rule.get("parameters", {})
         if rule["type"] == "pull_request":
-            count = params.get("required_approving_review_count")
-            if type(count) is not int or count < 0:
-                known = False
-            elif (
-                count
-                or params.get("require_code_owner_review")
-                or params.get("require_last_push_approval")
-            ):
-                needs_approval = True
+            complete, required = approval_conditions(
+                params, "require_code_owner_review"
+            )
+            if not complete:
+                unknown.add("approval_conditions")
+            needs_approval |= required
         elif rule["type"] == "required_status_checks":
             entries = params.get("required_status_checks")
             if not isinstance(entries, list):
-                known = False
+                unknown.add("check_sources")
                 continue
             bindings.extend(check_binding(c, "integration_id") for c in entries)
     if None in bindings:
-        known = False
+        unknown.add("check_sources")
     checks = {binding for binding in bindings if binding is not None}
     # Classic contexts duplicate the names in checks, without the app binding.
     bound_names = {name for name, app in checks if app is not None}
     checks.difference_update((name, None) for name in bound_names)
-    return known, needs_approval, checks
+    return sorted(unknown), needs_approval, checks
 
 
 def missing_checks(expected, required):
@@ -232,8 +262,9 @@ def assess(pr, status, branches):
         blockers.append(pr["reviewDecision"].lower())
     if status["review_state"] == "changes_requested":
         blockers.append("current_revision_changes_requested")
-    known, needs_approval, expected = requirements(target)
-    if not known:
+    rules = {name: requirements(branch) for name, branch in branches.items()}
+    unknown, needs_approval, expected = rules[pr["baseRefName"]]
+    if unknown:
         blockers.append("unknown_target_rules")
     if needs_approval and (
         pr["reviewDecision"] != "APPROVED" or status["review_state"] != "approved"
@@ -266,6 +297,7 @@ def assess(pr, status, branches):
         "threads": threads,
         "head_checks": checks,
         "missing_checks": missing,
+        "unverified_requirements": {name: values[0] for name, values in rules.items()},
         "branches": branches,
         "blockers": blockers,
         "assessment": "blocked"

@@ -7,6 +7,11 @@ from urllib.error import HTTPError
 from codex_merge_gate import assess, branch_status, inspect, query
 
 HEAD, BASE = "a" * 40, "b" * 40
+NO_APPROVAL = {
+    "required_approving_review_count": 0,
+    "require_code_owner_review": False,
+    "require_last_push_approval": False,
+}
 
 
 class GateFixture(unittest.TestCase):
@@ -77,7 +82,16 @@ class GateTests(GateFixture):
         )
 
     def test_required_reviews_need_github_decision_and_current_sha(self):
-        self.branches["dev"].update(protected=True, ref_update_rule=self.rule)
+        self.branches["dev"].update(
+            protected=True,
+            ref_update_rule=self.rule,
+            protection_http=200,
+            review_requirements={
+                "required_approving_review_count": 2,
+                "require_code_owner_reviews": False,
+                "require_last_push_approval": False,
+            },
+        )
         self.rule["requiredApprovingReviewCount"] = 2
         self.status["review_state"] = "approved"
         self.assertIn("missing_current_approval", self.result()["blockers"])
@@ -167,13 +181,13 @@ class RulesetTests(GateFixture):
             },
         }
 
-    def result(self, rules, protection=None, classic=None):
+    def result(self, rules, protection=None, classic=None, *, denied=None):
         api = Mock()
         api.pages.return_value = rules
         full = (
-            (protection, "")
-            if protection is not None
-            else HTTPError("url", 403, "Forbidden", {}, None)
+            (protection or {}, "")
+            if denied is None
+            else HTTPError("url", denied, "Unavailable", {}, None)
         )
         api.get.side_effect = [({"protected": True, "commit": {"sha": BASE}}, ""), full]
         ref = dict(self.ref, refUpdateRule=classic)
@@ -181,11 +195,16 @@ class RulesetTests(GateFixture):
         return assess(self.pr, self.status, self.branches)
 
     def test_capture_required_source_even_without_admin_access(self):
-        result = self.result([self.required])
+        result = self.result([self.required], denied=403)
         target = result["branches"]["dev"]
         self.assertEqual(target["protection_http"], 403)
         self.assertEqual(target["active_rules"], [self.required])
-        self.assertFalse(result["blockers"])
+        self.assertEqual(result["blockers"], ["unknown_target_rules"])
+        self.assertEqual(result["missing_checks"], [])
+        self.assertCountEqual(
+            result["unverified_requirements"]["dev"],
+            ["check_sources", "approval_conditions"],
+        )
 
     def test_successful_name_from_another_app_does_not_count(self):
         for suite in (None, {"app": None}, {"app": {"databaseId": 50}}):
@@ -213,7 +232,9 @@ class RulesetTests(GateFixture):
                 {"context": "migration", "app_id": None},
             ],
         )
-        self.assertEqual(result["blockers"], ["required_check_missing"])
+        self.assertCountEqual(
+            result["blockers"], ["unknown_target_rules", "required_check_missing"]
+        )
 
     def test_classic_protection_app_binding_also_applies(self):
         full = {
@@ -245,7 +266,7 @@ class RulesetTests(GateFixture):
             ("require_last_push_approval", True),
         ]:
             with self.subTest(key=key):
-                params = {"required_approving_review_count": 0, key: value}
+                params = {**NO_APPROVAL, key: value}
                 rules = [
                     {"type": "pull_request", "ruleset_id": 22, "parameters": params}
                 ]
@@ -279,7 +300,7 @@ class RulesetTests(GateFixture):
                 [
                     {
                         "type": "pull_request",
-                        "parameters": {"required_approving_review_count": 0},
+                        "parameters": NO_APPROVAL,
                     }
                 ]
             )["blockers"]
@@ -367,5 +388,107 @@ class RulesetTests(GateFixture):
         ):
             result = inspect(api, "example/project", 42, HEAD, BASE)
         self.assertEqual(api.pages.call_count, 2)
-        self.assertEqual(result["blockers"], ["draft"])
+        self.assertCountEqual(result["blockers"], ["draft", "unknown_target_rules"])
         self.assertEqual(result["assessment"], "blocked")
+
+    def test_name_only_success_when_protection_is_unreadable_is_not_verified(self):
+        classic = dict(self.rule, requiredStatusCheckContexts=["backend"])
+        for status in (403, 404):
+            with self.subTest(status=status):
+                result = self.result([], classic=classic, denied=status)
+                self.assertEqual(result["assessment"], "blocked")
+                self.assertEqual(result["missing_checks"], [])
+                self.assertCountEqual(
+                    result["unverified_requirements"]["dev"],
+                    ["check_sources", "approval_conditions"],
+                )
+
+    def test_classic_context_needs_explicit_app_or_explicit_unbound_entry(self):
+        classic = dict(self.rule, requiredStatusCheckContexts=["backend"])
+        for checks in (
+            [],
+            [{"context": "backend"}],
+            [{"context": "unrelated", "app_id": 17}],
+        ):
+            with self.subTest(checks=checks):
+                full = {
+                    "required_status_checks": {
+                        "contexts": ["backend"],
+                        "checks": checks,
+                    }
+                }
+                result = self.result([self.required], full, classic)
+                self.assertIn("unknown_target_rules", result["blockers"])
+                self.assertEqual(
+                    result["unverified_requirements"]["dev"], ["check_sources"]
+                )
+        for app_id in (None, -1, 17):
+            with self.subTest(app_id=app_id):
+                full = {
+                    "required_status_checks": {
+                        "contexts": ["backend"],
+                        "checks": [{"context": "backend", "app_id": app_id}],
+                    }
+                }
+                self.assertFalse(self.result([], full, classic)["blockers"])
+
+    def test_partial_approval_rule_remains_unknown_after_an_approval(self):
+        self.status["review_state"] = "approved"
+        self.pr["reviewDecision"] = "APPROVED"
+        for field in NO_APPROVAL:
+            for value in (None, "false"):
+                with self.subTest(field=field, value=value):
+                    params = dict(NO_APPROVAL)
+                    if value is None:
+                        del params[field]
+                    else:
+                        params[field] = value
+                    result = self.result(
+                        [{"type": "pull_request", "parameters": params}]
+                    )
+                    self.assertIn("unknown_target_rules", result["blockers"])
+                    self.assertEqual(
+                        result["unverified_requirements"]["dev"],
+                        ["approval_conditions"],
+                    )
+
+    def test_incomplete_classic_review_and_known_blockers_are_both_reported(self):
+        classic = dict(self.rule, requiredApprovingReviewCount=1)
+        incomplete = {
+            "required_pull_request_reviews": {"required_approving_review_count": 1}
+        }
+        result = self.result([], incomplete, classic)
+        self.assertCountEqual(
+            result["blockers"], ["missing_current_approval", "unknown_target_rules"]
+        )
+        self.assertEqual(
+            result["unverified_requirements"]["dev"], ["approval_conditions"]
+        )
+
+    def test_partial_default_protection_does_not_block_a_different_target(self):
+        self.branches["main"]["protection_http"] = 403
+        result = self.result([self.required])
+        self.assertTrue(result["unverified_requirements"]["main"])
+        self.assertFalse(result["unverified_requirements"]["dev"])
+        self.assertFalse(result["blockers"])
+
+    def test_invalid_approval_flag_is_unknown_without_inventing_a_requirement(self):
+        params = dict(NO_APPROVAL, require_last_push_approval="false")
+        result = self.result([{"type": "pull_request", "parameters": params}])
+        self.assertEqual(result["blockers"], ["unknown_target_rules"])
+        classic = {
+            "required_pull_request_reviews": {"require_code_owner_reviews": "no"}
+        }
+        self.assertEqual(
+            self.result([], classic, self.rule)["blockers"], ["unknown_target_rules"]
+        )
+
+    def test_partial_protection_preserves_a_missing_source_bound_check(self):
+        self.check["checkSuite"]["app"]["databaseId"] = 18
+        result = self.result([self.required], denied=403)
+        self.assertEqual(
+            result["missing_checks"], [{"context": "backend", "app_id": 17}]
+        )
+        self.assertCountEqual(
+            result["blockers"], ["unknown_target_rules", "required_check_missing"]
+        )
