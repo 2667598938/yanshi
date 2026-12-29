@@ -498,3 +498,16 @@ it('T18 重连后先原样确认断网前的批次，随即推送后续复习，
   })
   expect(await db.outbox.count()).toBe(0)
 })
+
+it('同一毫秒替换等长题图，旧窗口不能删除新图', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  const store = useMistakesStore()
+  const item = await store.add({ content: '图题', images: [new Blob(['old'])] })
+  const shown = store.list[0]
+  await store.update(item.id, { images: [new Blob(['new'])] })
+  const pending = await db.outbox.toArray()
+  expect(await store.remove(item.id, shown)).toBe('changed')
+  const [image] = (await db.mistakes.get(item.id)).images
+  expect(await image.text()).toBe('new')
+  expect(await db.outbox.toArray()).toEqual(pending)
+})

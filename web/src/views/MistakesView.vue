@@ -169,14 +169,21 @@ async function rate(remembered) {
 }
 async function remove() {
   if (!detail.value || deleteBusy.value) return
-  const id = detail.value.id
+  const shown = detail.value
   deleteBusy.value = true
   try {
-    await mistakes.remove(id)
-    if (detail.value?.id === id) detail.value = null
-    toast('已删除')
+    const status = await mistakes.remove(shown.id, shown)
+    if (detail.value !== shown) return
+    if (status === 'conflict') return toast('这道题有同步冲突，请先处理后再删除。')
+    if (status === 'changed') {
+      detail.value = mistakes.list.find((row) => row.id === shown.id) || null
+      showAnswer.value = false
+      return toast('错题已变更，请核对最新内容和复习进度后再删除。')
+    }
+    detail.value = null
+    toast(status === 'missing' ? '这道题已被删除' : '已删除')
   } catch {
-    toast('错题删除失败，请重试')
+    if (detail.value === shown) toast('错题删除失败，请重试')
   } finally {
     deleteBusy.value = false
   }

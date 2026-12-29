@@ -33,6 +33,32 @@ function due(row, now) {
   return scheduled(row) && row.nextReviewAt <= now
 }
 
+// Compare the detail the learner actually opened. A sync acknowledgement can
+// change _rev alone, and a review changes the schedule without touching updatedAt.
+function deletionVersion(row) {
+  if (!row) return null
+  return JSON.stringify([
+    row.id,
+    row.createdAt,
+    row.updatedAt,
+    row.subjectId,
+    row.chapter,
+    row.reason,
+    row.tags,
+    row.sourceDate,
+    row.sessionId,
+    row.content,
+    row.idea,
+    row.analysis,
+    row.images,
+    row.answerImages,
+    row.stage,
+    row.mastered,
+    row.nextReviewAt,
+    row.history,
+  ])
+}
+
 function scheduleAt(stage, base = Math.floor(clockNow())) {
   return base + REVIEW_INTERVALS[Math.min(stage, REVIEW_INTERVALS.length - 1)] * 60000
 }
@@ -156,6 +182,9 @@ export const useMistakesStore = defineStore('mistakes', {
           // Don't overwrite an edit received while the user was choosing photos.
           if (original && original.updatedAt !== row.updatedAt) return { status: 'changed' }
           const value = { ...row, ...changes }
+          // Two tabs may save different blobs in the same millisecond.
+          if (Number.isSafeInteger(row.updatedAt) && value.updatedAt <= row.updatedAt)
+            value.updatedAt = row.updatedAt + 1
           await scope.db.mistakes.put(value)
           scope.assertCurrent()
           await enqueueRecord('mistakes', value)
@@ -169,11 +198,30 @@ export const useMistakesStore = defineStore('mistakes', {
       if (i >= 0) this.list[i] = saved.value
       return saved.status
     },
-    async remove(id) {
+    async remove(id, presented) {
       const scope = localAccountScope()
-      await enqueueDelete('mistakes', id)
+      const { mistakes, outbox, syncMeta } = scope.db
+      const item = this.list.find((row) => row.id === id)
+      const shown = deletionVersion(presented || item)
+      const result = await scope.db.transaction('rw', mistakes, outbox, syncMeta, async () => {
+        scope.assertCurrent()
+        if (await syncMeta.get(`conflict:${id}`)) return { status: 'conflict' }
+        const current = await mistakes.get(id)
+        if (!current) return { status: 'missing' }
+        if (deletionVersion(current) !== shown) return { status: 'changed', row: current }
+        scope.assertCurrent()
+        // Dexie nests the delete and outbox change under this same write lock.
+        await enqueueDelete('mistakes', id)
+        scope.assertCurrent()
+        return { status: 'deleted' }
+      })
       scope.assertCurrent()
-      this.list = this.list.filter((x) => x.id !== id)
+      const index = this.list.indexOf(item)
+      if (index >= 0) {
+        if (result.status === 'changed') this.list[index] = result.row
+        if (result.status === 'deleted' || result.status === 'missing') this.list.splice(index, 1)
+      }
+      return result.status
     },
     // 复习：记住进入下一节点；需巩固回退上一节点（不再重置到 0）
     async review(id, remembered = true, presented) {

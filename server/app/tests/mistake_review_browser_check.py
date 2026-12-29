@@ -243,3 +243,70 @@ def test_review_study_day_across_devices_and_offline_restart(client, monkeypatch
                 expect(page.locator(".mk-content")).to_have_text(["17 UTC"])
         finally:
             browser.close()
+
+
+def test_stale_tab_cannot_delete_new_review(client):
+    """Two tabs share IndexedDB. An offline review must survive a stale delete and reconnect."""
+    from playwright.sync_api import expect, sync_playwright
+
+    from app.tests.test_sync import op_id, send
+
+    uid, me = account(client, admin(client), 1)
+    assert client.put("/api/v1/users/me", headers=me, json={"onboarding_state": "done"}).is_success
+    key = "mk_stale_delete"
+    record = {
+        "id": key,
+        "type": "mistake",
+        "content": "离线复习不能被旧窗口删除",
+        "subjectId": "other",
+        "stage": 0,
+        "mastered": 0,
+        "createdAt": 1700000000000,
+        "nextReviewAt": 1700000300000,
+    }
+    assert send(
+        client, me, op_id(), [{"id": key, "expectedRevision": 0, "record": record}]
+    ).is_success
+
+    @client.app.get("/mistakes")
+    def mistakes():
+        return FileResponse(Path(__file__).resolve().parents[3] / "web/dist/index.html")
+
+    with local_site(client.app) as origin, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("MISTAKE_CHROMIUM"))
+        try:
+            ctx = browser.new_context(locale="zh-CN", service_workers="block")
+            ctx.route(
+                "**/*",
+                lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort(),
+            )
+            assert ctx.request.post(
+                origin + "/api/v1/auth/login",
+                data={"email": "circle-1@test.com", "password": "Circle2026!"},
+            ).ok
+            old, active = ctx.new_page(), ctx.new_page()
+            for page in (old, active):
+                page.goto(origin + "/mistakes", wait_until="domcontentloaded")
+                page.locator(".mk-card").click(timeout=15000)
+                expect(page.locator(".stage-text")).to_have_text("第 1 / 8 轮复习")
+            ctx.set_offline(True)
+            active.locator(".review-actions .btn-primary").click()
+            expect(active.locator(".stage-text")).to_have_text("第 2 / 8 轮复习")
+            old.locator(".mistake-detail-mask .ra-btn.danger").click()
+            expect(old.locator(".stage-text")).to_have_text("第 2 / 8 轮复习")
+            expect(old.locator(".review-actions .btn-primary")).to_be_disabled()
+            ctx.set_offline(False)
+            deadline = time.monotonic() + 20
+            while True:
+                with client.app.state.session_factory() as db:
+                    row = db.get(LearningRecord, (uid, key))
+                    assert row is not None and not row.deleted
+                    saved = json.loads(row.body)
+                if saved.get("stage") == 1 or time.monotonic() >= deadline:
+                    break
+                active.wait_for_timeout(100)
+            assert saved["content"] == record["content"]
+            assert saved["stage"] == 1 and len(saved["history"]) == 1
+            assert saved["history"][0]["remembered"] is True
+        finally:
+            browser.close()
