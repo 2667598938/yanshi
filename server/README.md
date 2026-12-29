@@ -146,6 +146,8 @@ bash scripts/check_postgres_room_migration.sh --browser \
 
 浏览器专项启动临时本机服务，用两个合成账号和三个独立浏览器上下文检查断网、恢复、接管、刷新和退出。测试保留真实的 90 秒失联窗口，观察端轮询会带来数秒延迟。运行时无需生产账号或外部服务。
 
+同一套件在 390 和 1280 像素宽度下复用浏览器本地存储，验证两名用户切换前后的每日目标、休息日、考试日期、自建节点和梦校目录恢复。仅复测这些场景可执行 `bash scripts/check_postgres_room_migration.sh --browser -k test_goal_school_and_exam_survive_account_switch`。
+
 `--runtime`、`--wallet` 或 `--browser` 放在首个参数，其余参数传给 pytest。可追加 `--junitxml=/tmp/room-runtime.xml` 保存结果。直接运行普通 pytest 仍使用 SQLite。
 
 ## 上线

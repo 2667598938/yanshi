@@ -223,3 +223,24 @@ it('设置仅勾选本人目标，保存后重开仍显示并勾选新值', asyn
   expect(wrapper.get('.goal-opt.on').text()).toContain('2 小时')
   expect(await db.outbox.count()).toBe(1)
 })
+
+it.each([
+  [1, '1 分钟', '1m'],
+  [95, '1 小时 35 分', '1h 35m'],
+  [1440, '24 小时', '24h'],
+])('两处名片的 %i 分钟目标与学习设置一致', async (minutes, label, compact) => {
+  await activateAccount(userId)
+  const router = await openProfile('/me')
+  const auth = useAuthStore()
+  auth.user = { ...auth.user, daily_goal_min: minutes }
+  for (const path of ['/me', '/me/account']) {
+    if (path !== '/me') await router.push(path)
+    await flushPromises()
+    expect(wrapper.get('.goal-head strong').text()).toBe(`0m / ${compact}`)
+    expect(wrapper.get('.today-goal small').text()).toBe(`0% · 目标 ${label}`)
+  }
+  await router.push('/me/learning')
+  await flushPromises()
+  expect(goalRow().get('.row-val').text()).toBe(label)
+  expect(await db.outbox.count()).toBe(0)
+})

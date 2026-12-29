@@ -1,0 +1,177 @@
+"""Opt-in #196 browser regression against the built app and a disposable database.
+
+Build web/dist and run from the repository root:
+bash server/scripts/check_postgres_room_migration.sh --browser -k test_goal_school_and_exam_survive_account_switch
+"""
+
+import io
+import os
+import time
+from contextlib import closing, redirect_stdout
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect, sync_playwright
+from starlette.responses import FileResponse
+
+from app.models import User
+from app.tests.postgres_room_browser_check import local_site
+from app.tests.test_group_v1 import push
+from app.tests.test_onboarding_register import _register
+
+DIST = Path(__file__).resolve().parents[3] / "web" / "dist"
+
+
+def wait_for_profile(page, app, uid, **values):
+    deadline = time.monotonic() + 15
+    while True:
+        with app.state.session_factory() as db:
+            user = db.get(User, uid)
+            found = {k: getattr(user, k) for k in values}
+        if found == values:
+            return
+        if time.monotonic() > deadline:
+            assert found == values
+        # Pump Playwright events while the local outbox is syncing.
+        page.wait_for_timeout(150)
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_goal_school_and_exam_survive_account_switch(client, width):
+    app = client.app
+
+    def frontend():
+        return FileResponse(DIST / "index.html")
+
+    for route in (
+        "/onboarding",
+        "/login",
+        "/me",
+        "/me/account",
+        "/me/data",
+        "/me/content",
+        "/me/learning",
+    ):
+        app.add_api_route(route, frontend, include_in_schema=False)
+    with redirect_stdout(io.StringIO()):
+        a, b = (_register(client, f"synthetic-{x}@test.com") for x in ("first", "second"))
+    first, second = a["user"]["id"], b["user"]["id"]
+    with app.state.session_factory.begin() as db:
+        u = db.get(User, second)
+        u.daily_goal_min = 0
+        u.onboarding_state = "done"
+        u.target_school = "own-school"
+    headers = {"Authorization": "Bearer " + a["access_token"]}
+    push(
+        client,
+        headers,
+        [
+            {
+                "id": "node-check",
+                "type": "timeNode",
+                "value": {
+                    "node_name": "自建模拟考试",
+                    "target_date": "2030-12-21",
+                    "show_on_home": True,
+                    "custom_msg": "自建提醒",
+                },
+            }
+        ],
+    )
+    errors = []
+    with (
+        local_site(app) as origin,
+        sync_playwright() as pw,
+        closing(pw.chromium.launch(executable_path=os.getenv("ROOM_CHROMIUM"))) as browser,
+    ):
+        context = browser.new_context(
+            viewport={"width": width, "height": 844}, locale="zh-CN", service_workers="block"
+        )
+        context.route(
+            "**/*", lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort()
+        )
+
+        def login(which):
+            result = context.request.post(
+                origin + "/api/v1/auth/login",
+                data={"email": f"synthetic-{which}@test.com", "password": "Friend2028"},
+            )
+            assert result.ok
+            return {"Authorization": "Bearer " + result.json()["data"]["access_token"]}
+
+        login("first")
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.set_default_timeout(12000)
+
+        def go(path):
+            page.goto(origin + path, wait_until="domcontentloaded")
+
+        def signout():
+            go("/me/data")
+            page.get_by_text("退出登录", exact=True).click()
+            page.wait_for_url("**/login*")
+
+        # A new user skips the date and school, then saves a non-hour goal.
+        go("/")
+        expect(page.locator("#ob-exam-date")).to_have_value("")
+        page.get_by_text("暂不设置考试日期", exact=True).click()
+        page.get_by_text("暂不选择梦校", exact=True).click()
+        page.locator("#ob-daily-goal").fill("95")
+        page.locator(".ob-next").click()
+        page.locator(".ob-finish").click()
+        expect(page.locator(".exam-strip")).to_contain_text("初试日期未设置")
+        expect(page.locator(".time-node h3")).to_have_text(["自建模拟考试"])
+        wait_for_profile(
+            page, app, first, daily_goal_min=95, onboarding_state="done", exam_date=None
+        )
+        page.locator(".exam-edit-btn").click()
+        page.locator(".exam-date-input").fill("2030-12-21")
+        page.locator(".exam-save-btn").click()
+        wait_for_profile(page, app, first, exam_date="2030-12-21")
+        page.reload()
+        expect(page.locator(".exam-date")).to_have_text("2030-12-21")
+        page.locator(".home-more > summary").click()
+        expect(page.locator(".goal-card")).to_contain_text("0 分钟 / 1 小时 35 分 (0%)")
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        expect(page.locator(".time-node h3").filter(has_text="自建模拟考试")).to_be_visible()
+        go("/me/account")
+        expect(page.locator(".school-chip")).to_have_text("选择你的梦校")
+        goal = page.locator(".today-goal small")
+        expect(goal).to_be_visible()
+        expected_goal = "0% · 目标 1 小时 35 分"
+        expect(goal).to_have_text(expected_goal)
+        expect(page.locator(".goal-head strong")).to_have_text("0m / 1h 35m")
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        go("/me/learning")
+        expect(
+            page.locator("button.row").filter(has_text="每日专注目标").locator(".row-val")
+        ).to_have_text("1 小时 35 分")
+        signout()
+        # The second account has a rest day and an initially missing school.
+        other = login("second")
+        go("/me/account")
+        expect(goal).to_have_text("休息日")
+        expect(page.locator(".school-chip")).to_have_text("梦校资料暂不可用")
+        go("/me/content")
+        school = page.locator("button.row").filter(has_text="我的梦校").locator(".row-val")
+        expect(school).to_have_text("梦校资料暂不可用")
+        wait_for_profile(page, app, second, target_school="own-school", daily_goal_min=0)
+        result = client.post(
+            "/api/v1/schools",
+            headers=other,
+            json={"key": "own-school", "name": "自建示例大学", "short": "示例大学"},
+        )
+        assert result.is_success
+        page.reload()
+        expect(school).to_have_text("示例大学")
+        go("/me/account")
+        expect(page.locator(".school-chip")).to_have_text("自建示例大学")
+        # Reuse this browser and its IndexedDB on the way back.
+        signout()
+        login("first")
+        go("/me/account")
+        expect(page.locator(".school-chip")).to_have_text("选择你的梦校")
+        expect(goal).to_have_text(expected_goal)
+        wait_for_profile(page, app, first, daily_goal_min=95, exam_date="2030-12-21")
+        assert not errors, errors
