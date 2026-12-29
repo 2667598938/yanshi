@@ -4399,7 +4399,7 @@
     "scope": "修复 #196 任务与个人时间节点备份校验遗漏及同批阻塞",
     "workspace": "/workspace/yanshi-revision",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "integration_ci": "not_run",
+    "integration_ci": "in_progress",
     "release_status": "blocked",
     "target_branch": "integration/backup-records-196",
     "code_base_ref": "a6ad756bc5b67756e27fa0cee7466b173bb5d9d8",
@@ -4407,8 +4407,8 @@
     "base_branch": "dev",
     "audit_status": "pending",
     "task_id": "SYNC-196-BACKUP-RECORDS",
-    "next_action": "回读本提交和 #382、#383 的 dev 合并树、全量 CI 和独立审查，核对 #354、#355、#356、#367、#322、#196，复验后按中央队列交接。保留无版本老客户端、多项未识别校验失败、真机、真实对象存储和发布环境的限制。",
-    "verification": "合成备份中截止日 2026-02-30 在 Chromium、IndexedDB 和本机 API 复现，异常任务、资料和其他有效任务同批返回 400。补丁拒绝无效日期、内容和占用设置标识的记录，重放原用例后正常任务入库且无待发。历史批次仅在明确收到日期字段错误且与本机相符时才隔离，用户可在数据页修正。多字段混杂或未确认的错误不擅自改动。前端首次 329 项通过、1 项失败，原因是文件乱序用例中时间节点只有标题，缺少必填名称和日期。改用合法节点且保留乱序检查，新增旧格式拒绝用例后 22 个文件、331 项通过。 SQLite 接口与双宽 Chromium 13 项、双账号服务端回读 1 项通过。另用 Chromium 验证离线 7 类 14 条待发副本重开保留，双窗口资料并发 40 轮无丢失。前端生产构建、全量格式检查、Ruff、44 项协作规则通过，PostgreSQL 扩展专项和正式集成待回读。",
+    "next_action": "仅在 Owner 恢复开发后继续。先读 HANDOFF-382-384.md，按三个精确 SHA 回读 GitHub Actions 后端全量结论和独审，再按需重跑主动中止的本地扩展 PostgreSQL 套件。若 dev 或候选变动，重新核对合并测试树。保留主线保护、实机、真实对象存储及发布验收。",
+    "verification": "按 Owner 要求，#382 至 #384 交接后暂停，不继续派工。最终代码为 #384 cffbece5e7f27e6780b523da4339adb27d8bf4db。三个候选与各自 dev 合并测试树一致，主 CI 各通过 6/7 项，后端全量仍在运行。PostgreSQL 迁移、R1 身份、隔离浏览器与容器作业成功。同版独审均为 0。未合并或部署。",
     "integration_checks": [
       {
         "pr": 373,
@@ -5041,7 +5041,490 @@
           }
         ],
         "timestamp": "2026-12-29 17:10:24 UTC"
+      },
+      {
+        "pr": 382,
+        "head": "76d3c29951fd9bfe1fd764ab7307761fd505669b",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "1e18e2ece55c5f7bce9a3012cf0f14fcbb39778c",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "76d3c29951fd9bfe1fd764ab7307761fd505669b"
+        ],
+        "tree": "938096fad289fda347440ec8b3260c363d191f1f",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52576007117,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52576007117",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162680237758,
+                "name": "snapshot",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52576007533,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52576007533",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162680239214,
+                "name": "前端构建",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Test Files  162 passed | 1 skipped (163)",
+                  "Tests  1353 passed | 1 skipped (1354)"
+                ]
+              },
+              {
+                "id": 162680239613,
+                "name": "后端测试",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162680239747,
+                "name": "前后端格式与静态检查",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162680239811,
+                "name": "四人任务队列与审查规则",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162680239817,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 12.87s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 25951ms",
+                  "Test Files  1 passed (1)",
+                  "Tests  1 passed (1)",
+                  "================== 25 passed, 1 warning in 356.55s (0:05:56) ==================="
+                ]
+              },
+              {
+                "id": 162680239893,
+                "name": "Linux容器部署验收",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162680239914,
+                "name": "后端依赖安全审计",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52576007110,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52576007110",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162680237930,
+                "name": "legacy-room-migration",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52576007087,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52576007087",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162680238736,
+                "name": "isolated-postgres",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 52.33s"
+                ]
+              }
+            ]
+          }
+        ],
+        "timestamp": "2026-12-29 17:53:32 UTC",
+        "branch": "integration/profile-recovery-196",
+        "source_parent": "3125afe9d03de7528e73e0b90059928f46456bee",
+        "files": [
+          "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+          "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+          "server/app/services/sync.py",
+          "server/app/tests/profile_goal_browser_check.py",
+          "server/app/tests/test_sync.py",
+          "web/src/components/PendingProfileRepair.vue",
+          "web/src/stores/profile.js",
+          "web/src/sync/engine.js",
+          "web/src/utils/profileValidation.js",
+          "web/src/utils/restore.js",
+          "web/src/views/SettingsCategoryView.vue",
+          "web/tests/profile-daily-goal.test.js",
+          "web/tests/restore.test.js",
+          "web/tests/sync.test.js"
+        ]
+      },
+      {
+        "pr": 383,
+        "head": "a6ad756bc5b67756e27fa0cee7466b173bb5d9d8",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "393c0f5fcb45d32303ef85d89c35a8bfc0d9fef8",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "a6ad756bc5b67756e27fa0cee7466b173bb5d9d8"
+        ],
+        "tree": "c9cb0266c0e80c3ed860b0826fe94685dfb7772c",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52577020372,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52577020372",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162683789911,
+                "name": "legacy-room-migration",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52577020414,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52577020414",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162683789830,
+                "name": "isolated-postgres",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 43.22s"
+                ]
+              }
+            ]
+          },
+          {
+            "id": 52577020328,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52577020328",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162683789702,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 13.77s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 23347ms",
+                  "Test Files  1 passed (1)",
+                  "Tests  1 passed (1)",
+                  "================== 25 passed, 1 warning in 370.53s (0:06:10) ==================="
+                ]
+              },
+              {
+                "id": 162683790139,
+                "name": "前端构建",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Test Files  162 passed | 1 skipped (163)",
+                  "Tests  1366 passed | 1 skipped (1367)"
+                ]
+              },
+              {
+                "id": 162683790214,
+                "name": "Linux容器部署验收",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162683790312,
+                "name": "前后端格式与静态检查",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162683790322,
+                "name": "四人任务队列与审查规则",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162683790343,
+                "name": "后端测试",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162683790360,
+                "name": "后端依赖安全审计",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52577020304,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52577020304",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162683789541,
+                "name": "snapshot",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          }
+        ],
+        "timestamp": "2026-12-29 17:53:32 UTC",
+        "branch": "integration/preferences-recovery-196",
+        "source_parent": "76d3c29951fd9bfe1fd764ab7307761fd505669b",
+        "files": [
+          "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+          "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+          "server/app/services/sync.py",
+          "server/app/tests/profile_goal_browser_check.py",
+          "server/app/tests/test_preferences_contract.py",
+          "web/src/components/PendingPreferencesRepair.vue",
+          "web/src/stores/learningSettings.js",
+          "web/src/sync/engine.js",
+          "web/src/utils/restore.js",
+          "web/src/views/SettingsCategoryView.vue",
+          "web/tests/restore.test.js",
+          "web/tests/sync.test.js"
+        ]
+      },
+      {
+        "pr": 384,
+        "head": "cffbece5e7f27e6780b523da4339adb27d8bf4db",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "5522d3fab9727475a08f66c2eaaf0284eacd40e0",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "cffbece5e7f27e6780b523da4339adb27d8bf4db"
+        ],
+        "tree": "5d76ed4b453025d11e6245c3e359ce4c40bbe5b3",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52578051266,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52578051266",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162687380237,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 12.57s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 28569ms",
+                  "Test Files  1 passed (1)",
+                  "Tests  1 passed (1)",
+                  "================== 25 passed, 1 warning in 355.63s (0:05:55) ==================="
+                ]
+              },
+              {
+                "id": 162687380663,
+                "name": "四人任务队列与审查规则",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162687380844,
+                "name": "Linux容器部署验收",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162687380851,
+                "name": "后端依赖安全审计",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162687380854,
+                "name": "前端构建",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Test Files  162 passed | 1 skipped (163)",
+                  "Tests  1392 passed | 1 skipped (1393)"
+                ]
+              },
+              {
+                "id": 162687380885,
+                "name": "后端测试",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162687381035,
+                "name": "前后端格式与静态检查",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52578051239,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52578051239",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162687379563,
+                "name": "snapshot",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52578051236,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52578051236",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162687379062,
+                "name": "legacy-room-migration",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52578051218,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52578051218",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162687379035,
+                "name": "isolated-postgres",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 32.09s"
+                ]
+              }
+            ]
+          }
+        ],
+        "timestamp": "2026-12-29 17:53:32 UTC",
+        "branch": "integration/backup-records-196",
+        "source_parent": "a6ad756bc5b67756e27fa0cee7466b173bb5d9d8",
+        "files": [
+          "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+          "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+          "server/app/services/sync.py",
+          "server/app/tests/profile_goal_browser_check.py",
+          "server/app/tests/test_sync.py",
+          "web/src/components/PendingDateRepair.vue",
+          "web/src/sync/engine.js",
+          "web/src/utils/learningRecordValidation.js",
+          "web/src/utils/profileValidation.js",
+          "web/src/utils/restore.js",
+          "web/src/views/SettingsCategoryView.vue",
+          "web/tests/restore.test.js",
+          "web/tests/settings-data-owner.test.js",
+          "web/tests/sync.test.js"
+        ]
       }
-    ]
+    ],
+    "pr": 384,
+    "code_candidate_sha": "cffbece5e7f27e6780b523da4339adb27d8bf4db"
   }
 }
