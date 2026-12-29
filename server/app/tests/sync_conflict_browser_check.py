@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from urllib.parse import urljoin
 
 import pytest
 from starlette.responses import FileResponse
@@ -18,6 +19,7 @@ def task_site(client):
     uid, me = account(client, admin(client), 1)
     assert client.put("/api/v1/users/me", headers=me, json={"onboarding_state": "done"}).is_success
 
+    @client.app.get("/me/data")
     @client.app.get("/tasks")
     def tasks():
         return FileResponse(Path(__file__).resolve().parents[3] / "web/dist/index.html")
@@ -86,7 +88,8 @@ def test_resolving_elsewhere_allows_next_task_edit(client, task_site):
     assert saved["revision"] == 3 and saved["record"]["done"] == 0
 
 
-def test_reopen_legacy_duplicate_first_login(client, task_site):
+@pytest.mark.parametrize("divergent", [False, True])
+def test_reopen_legacy_duplicate_first_login(client, task_site, divergent):
     from playwright.sync_api import expect
 
     uid, me, ctx, open_tasks = task_site
@@ -94,7 +97,9 @@ def test_reopen_legacy_duplicate_first_login(client, task_site):
     original = task(key, "旧版首登任务")
     command = {"id": key, "expectedRevision": 0, "record": original}
     old_id = op_id()
-    rejected = send(client, me, old_id, [command, command])
+    other = task(key, "另一窗口的早读任务") if divergent else original
+    later = task("next-task", "核对期间正常同步")
+    rejected = send(client, me, old_id, [command, {**command, "record": other}])
     assert rejected.status_code == 400 and rejected.json()["code"] == 40004
 
     # Wait for a real initial account sync, not simply the existence of an IndexedDB name.
@@ -106,7 +111,7 @@ def test_reopen_legacy_duplicate_first_login(client, task_site):
         first.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     ctx.set_offline(True)
     first.evaluate(
-        """async ({name, record, operationId}) => {
+        """async ({name, record, other, later, operationId}) => {
             const db = await new Promise((resolve, reject) => {
               const request = indexedDB.open(name)
               request.onsuccess = () => resolve(request.result)
@@ -124,6 +129,12 @@ def test_reopen_legacy_duplicate_first_login(client, task_site):
                 const items = [101, 102].map(id => ({
                   id, recordId: local.id, type, record, opId: '', expectedRevision: 0, createdAt: id
                 }))
+                items[1].record = other
+                if (later) {
+                  const {type, ...newTask} = later
+                  tx.objectStore('tasks').add(newTask)
+                  items.push({...items[0], id: 103, recordId: later.id, record: later, createdAt: 103})
+                }
                 for (const item of items) tx.objectStore('outbox').add(item)
                 tx.objectStore('syncMeta').put({
                   key: 'pendingLearningCommand', value: {operationId, items}
@@ -133,7 +144,13 @@ def test_reopen_legacy_duplicate_first_login(client, task_site):
               db.close()
             }
         }""",
-        {"name": f"yanshi_db_u{uid}", "record": original, "operationId": old_id},
+        {
+            "name": f"yanshi_db_u{uid}",
+            "record": original,
+            "other": other,
+            "later": later if divergent else None,
+            "operationId": old_id,
+        },
     )
     first.close()
     ctx.set_offline(False)
@@ -155,8 +172,34 @@ def test_reopen_legacy_duplicate_first_login(client, task_site):
     with reopened.expect_request("**/api/v1/sync/records*"):
         reopened.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     assert len(posted) == 1
-    assert posted[0]["operationId"] != old_id and posted[0]["changes"] == [command]
+    assert posted[0]["operationId"] != old_id
+    if divergent:
+        assert posted[0]["changes"] == [{"id": later["id"], "expectedRevision": 0, "record": later}]
+        before = client.get("/api/v1/sync/records", headers=me).json()["data"]
+        assert not any(r["id"] == key for r in before["records"])
+        assert any(r["id"] == later["id"] for r in before["records"])
+        reopened.set_viewport_size({"width": 390, "height": 844})
+        reopened.goto(urljoin(reopened.url, "/me/data"))
+        review = reopened.get_by_role("region", name="本机版本核对")
+        expect(review).to_be_visible(timeout=15000)
+        review.locator("summary").click()
+        expect(review).to_contain_text(original["title"])
+        expect(review).to_contain_text(other["title"])
+        assert reopened.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        review.get_by_role("button", name="保留版本 2").click()
+        reopened.get_by_test_id("confirm-cancel").click()
+        expect(review).to_be_visible()
+        review.get_by_role("button", name="保留版本 2").click()
+        with reopened.expect_response("**/api/v1/sync/commands") as confirmed:
+            reopened.get_by_test_id("confirm-ok").click()
+        assert confirmed.value.ok
+        expect(review).to_have_count(0)
+        assert len(posted) == 2
+        assert posted[1]["operationId"] not in (old_id, posted[0]["operationId"])
+        assert posted[1]["changes"] == [{**command, "record": other}]
+    else:
+        assert posted[0]["changes"] == [command]
     snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
     rows = [r for r in snapshot["records"] if r["id"] == key]
     assert len(rows) == 1 and rows[0]["revision"] == 1
-    assert rows[0]["record"]["title"] == original["title"]
+    assert rows[0]["record"]["title"] == other["title"]

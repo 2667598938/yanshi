@@ -1,0 +1,164 @@
+<script setup>
+import { onBeforeUnmount, ref, watch } from 'vue'
+import { liveQuery } from 'dexie'
+import { inspectLocalCopies, resolveLocalTaskCopy } from '../sync/engine'
+import { useTasksStore } from '../stores/tasks'
+import { useSubjectsStore } from '../stores/subjects'
+import { PHASE_MAP } from '../data/subjects'
+import { askConfirm } from '../composables/useConfirm'
+import { useToast } from '../composables/useToast'
+
+const props = defineProps({ captureScope: { type: Function, required: true } })
+const scope = props.captureScope()
+const tasks = useTasksStore()
+const subjects = useSubjectsStore()
+const { toast } = useToast()
+const groups = ref([])
+const busy = ref(false)
+const error = ref('')
+let confirmation
+
+const subscription = liveQuery(() => inspectLocalCopies(scope.db)).subscribe({
+  next(value) {
+    if (scope.isCurrent()) groups.value = value
+  },
+  error() {
+    if (scope.isCurrent()) error.value = '未能读取本机待同步版本，请重新打开此页。'
+  },
+})
+onBeforeUnmount(() => {
+  subscription.unsubscribe()
+  confirmation?.abort()
+})
+
+const labels = {
+  subjectId: '科目',
+  phase: '阶段',
+  scheduledDay: '排期',
+  originalScheduledDay: '原排期',
+  dayPeriod: '时段',
+  estimatedMin: '预计分钟',
+  acceptCriteria: '验收要求',
+  dueDate: '截止日',
+  createdAt: '创建时间',
+  doneAt: '完成时间',
+  source: '来源',
+}
+function details(record) {
+  return Object.entries(record).filter(
+    ([key, value]) =>
+      !['type', 'id', 'title', 'done'].includes(key) &&
+      value != null &&
+      value !== '' &&
+      !(key === 'doneAt' && !value),
+  )
+}
+function display(key, value) {
+  if (key === 'subjectId') return subjects.byId[value]?.name || value
+  if (key === 'phase') return PHASE_MAP[value]?.name || value
+  if (key === 'source' && value === 'guest_local') return '游客记录'
+  if (['createdAt', 'doneAt'].includes(key) && typeof value === 'number' && value > 0)
+    return new Date(value).toLocaleString('zh-CN')
+  if (key === 'dayPeriod')
+    return { morning: '上午', afternoon: '下午', evening: '晚上' }[value] || value
+  return value
+}
+
+async function choose(group, row) {
+  if (busy.value || !scope.isCurrent()) return
+  busy.value = true
+  confirmation = new AbortController()
+  const stop = watch(groups, (value) => {
+    const next = value.find((item) => item.id === group.id)
+    if (JSON.stringify(next) !== JSON.stringify(group)) confirmation.abort()
+  })
+  try {
+    const action = row.record ? '保留「' + row.record.title + '」' : '保持删除'
+    const accepted = await askConfirm(
+      '确认' + action + '？此任务的其他本机版本将被丢弃。若云端已有更改，同步时会再请你核对。',
+      { signal: confirmation.signal, confirmLabel: '确认选择', danger: true },
+    )
+    if (!accepted || confirmation.signal.aborted || !scope.isCurrent()) return
+    const saved = await resolveLocalTaskCopy(scope, group, row.id)
+    if (!scope.isCurrent()) return
+    if (!saved) return toast('内容已变化，请重新核对。')
+    const rows = await scope.db.tasks.toArray()
+    if (!scope.isCurrent()) return
+    tasks.list = rows
+    toast('已保留所选版本，待同步')
+  } catch {
+    if (scope.isCurrent()) toast('请重新打开此页核对本机版本')
+  } finally {
+    stop()
+    confirmation = null
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <p v-if="error" role="alert">{{ error }}</p>
+  <section v-if="groups.length" class="card copies" aria-label="本机版本核对">
+    <h3>{{ groups.length }} 条记录有多个本机版本</h3>
+    <p>其他记录可继续同步。请展开任务，核对后选择要保留的版本。</p>
+    <template v-for="group in groups" :key="group.id">
+      <details v-if="group.rows">
+        <summary>
+          {{ group.rows.find((row) => row.record)?.record.title || '已删除的任务' }} ·
+          {{ group.rows.length }} 个版本
+        </summary>
+        <div v-for="(row, index) in group.rows" :key="row.id" class="version">
+          <small>版本 {{ index + 1 }}{{ row.id === group.current ? ' · 本机当前版本' : '' }}</small>
+          <template v-if="row.record">
+            <strong>{{ row.record.title }} · {{ row.record.done ? '已完成' : '未完成' }}</strong>
+            <span v-for="[key, value] in details(row.record)" :key="key">
+              {{ labels[key] || key }} · {{ display(key, value) }}
+            </span>
+          </template>
+          <strong v-else>已删除</strong>
+          <button type="button" class="btn btn-ghost" :disabled="busy" @click="choose(group, row)">
+            {{ row.record ? '保留版本 ' + (index + 1) : '保持删除' }}
+          </button>
+        </div>
+      </details>
+      <p v-else>{{ group.label }}的本机版本已保留，暂时无法在此选择。请勿清除本机数据。</p>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.copies {
+  margin-bottom: 12px;
+  padding: 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.copies h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.copies p,
+.version small {
+  color: var(--sub);
+}
+.copies summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--primary-deep);
+  font-weight: 600;
+}
+.version {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  line-height: 1.5;
+  border-top: 1px solid var(--line);
+}
+.version span {
+  font-size: 13px;
+}
+.version button {
+  justify-self: start;
+  min-height: 44px;
+}
+</style>

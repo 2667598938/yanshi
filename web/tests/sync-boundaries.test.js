@@ -1,7 +1,9 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db } from '../src/db'
+import { db, localAccountScope } from '../src/db'
 import { attachmentApi, syncApi } from '../src/api'
 import {
+  inspectLocalCopies,
+  resolveLocalTaskCopy,
   writeRecord,
   patchRecord,
   enqueueDelete,
@@ -1023,4 +1025,277 @@ it('同名同内容但有独立编辑版本的记录不当成旧首登副本', a
   const before = await db.outbox.toArray()
   expect(await syncNow()).toBe(false)
   expect(await db.outbox.toArray()).toEqual(before)
+})
+
+async function divergentCopies(mode = 'unsent') {
+  const { id, items } = await seedLegacyCopies(mode)
+  items[1].record.title = '另一窗口的任务'
+  await db.outbox.put(items[1])
+  if (mode === 'duplicate') {
+    await db.syncMeta.put({
+      key: 'pendingLearningCommand',
+      value: { operationId: 'old-command', items },
+    })
+  }
+  return { id, items }
+}
+
+it.each(['unsent', 'duplicate'])(
+  '分歧副本 %s 保留原文，不影响后续上传、云端拉取及断网重试',
+  async (mode) => {
+    const { id, items } = await divergentCopies(mode)
+    await writeRecord('tasks', { id: 'next', title: '另一项' })
+    syncApi.records.mockResolvedValue({
+      records: [pulledTask(id, 2), pulledTask('remote', 3)],
+      cursor: 3,
+    })
+    syncApi.commands.mockRejectedValueOnce(new Error('响应丢失'))
+    expect(await syncNow()).toBe(false)
+    const command = syncApi.commands.mock.calls[0]
+    expect(command[0]).not.toBe('old-command')
+    expect(command[1].map((change) => change.id)).toEqual(['next'])
+    db.close()
+    await db.open()
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands.mock.calls[1]).toEqual(command)
+    expect(await db.tasks.get('next')).toMatchObject({ _rev: 1 })
+    expect(await db.tasks.get('remote')).toMatchObject({ _rev: 3 })
+    expect(await db.tasks.get(id)).toEqual({ id, title: '本机原任务' })
+    expect(await db.outbox.toArray()).toEqual(items)
+    expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands).toHaveBeenCalledTimes(2)
+  },
+)
+
+it('分歧副本跨越 200 条批次边界，不能先发其中一份', async () => {
+  const { items } = await divergentCopies()
+  items[1].createdAt = 300
+  await db.outbox.put(items[1])
+  const next = Array.from({ length: 200 }, (_, i) => ({
+    recordId: 'later-' + i,
+    type: 'task',
+    createdAt: 2 + i,
+    expectedRevision: 0,
+    record: { type: 'task', id: 'later-' + i, title: '后续任务' },
+    version: 'v1',
+  }))
+  await db.outbox.bulkAdd(next)
+  await syncNow()
+  expect(syncApi.commands.mock.calls[0][1].map((row) => row.id)).toEqual(
+    next.map((row) => row.recordId),
+  )
+  expect(await db.outbox.toArray()).toEqual(items)
+})
+
+it.each(['ack', 'conflict'])('单条旧命令重放收到 %s，不能覆盖或丢弃分歧副本', async (result) => {
+  const { id, items } = await divergentCopies('single')
+  if (result === 'conflict') {
+    syncApi.commands.mockRejectedValueOnce({
+      code: 40902,
+      data: { conflicts: [pulledTask(id, 2)] },
+    })
+  }
+  await syncNow()
+  expect(syncApi.commands.mock.calls[0]).toEqual([
+    'old-command',
+    [{ id, expectedRevision: 0, record: items[0].record }],
+  ])
+  expect(await db.outbox.toArray()).toEqual(items)
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+  expect(await db.syncMeta.get('conflict:' + id)).toBeUndefined()
+  expect(await db.tasks.get(id)).toEqual({ id, title: '本机原任务' })
+  await syncNow()
+  expect(syncApi.commands).toHaveBeenCalledTimes(1)
+})
+
+it('删除未同步任务不能让旧副本单独出队复活', async () => {
+  const { id, items } = await divergentCopies()
+  await enqueueDelete('tasks', id)
+  await syncNow()
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(await db.tasks.get(id)).toBeUndefined()
+  expect(await db.outbox.toArray()).toMatchObject([{ record: null }, items[1]])
+})
+
+it('仅剩无效分歧批次时清理命令，保留副本并继续拉取', async () => {
+  const { items } = await divergentCopies('duplicate')
+  expect(await syncNow()).toBe(false)
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(syncApi.records).toHaveBeenCalled()
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+  expect(await db.outbox.toArray()).toEqual(items)
+})
+
+it.each(['original', 'alternate', 'deleted'])(
+  '选择本机版本 %s 后只发选定的任务或删除',
+  async (choice) => {
+    const { id, items } = await divergentCopies()
+    if (choice === 'deleted') await enqueueDelete('tasks', id)
+    const [group] = await inspectLocalCopies(db)
+    const selected = group.rows[choice === 'alternate' ? 1 : 0]
+    expect(await resolveLocalTaskCopy(localAccountScope(), group, selected.id)).toBe(true)
+    expect(await inspectLocalCopies(db)).toEqual([])
+    const saved = await db.outbox.toArray()
+    expect(saved).toHaveLength(1)
+    expect(saved[0].version).toBeTruthy()
+    expect(saved[0].record).toEqual(selected.record)
+    if (choice === 'deleted') expect(await db.tasks.get(id)).toBeUndefined()
+    else
+      expect((await db.tasks.get(id)).title).toBe(
+        items[choice === 'alternate' ? 1 : 0].record.title,
+      )
+    expect(await syncNow()).toBe(true)
+    expect(syncApi.commands.mock.calls[0][1]).toEqual([
+      { id, record: selected.record, expectedRevision: 0 },
+    ])
+    expect(await db.outbox.count()).toBe(0)
+  },
+)
+
+it.each(['edit', 'live', 'replay', 'conflict', 'another-tab'])(
+  '核对期间发生 %s 后旧选择不能覆盖新状态',
+  async (action) => {
+    const { id, items } = await divergentCopies()
+    const [group] = await inspectLocalCopies(db)
+    if (action === 'edit') await patchRecord('tasks', id, { title: '新改动' })
+    if (action === 'live') await db.tasks.update(id, { title: '仅本地改动' })
+    if (action === 'replay')
+      await db.syncMeta.put({
+        key: 'pendingLearningCommand',
+        value: { operationId: 'old', items: [items[0]] },
+      })
+    if (action === 'conflict') await db.syncMeta.put({ key: 'conflict:' + id, value: { id } })
+    if (action === 'another-tab')
+      await resolveLocalTaskCopy(localAccountScope(), group, items[0].id)
+    const before = [
+      await db.outbox.toArray(),
+      await db.tasks.toArray(),
+      await db.syncMeta.toArray(),
+    ]
+    expect(await resolveLocalTaskCopy(localAccountScope(), group, items[1].id)).toBe(false)
+    expect([
+      await db.outbox.toArray(),
+      await db.tasks.toArray(),
+      await db.syncMeta.toArray(),
+    ]).toEqual(before)
+  },
+)
+
+it('本机版本裁决遇到写入中断时，副本和任务全部回滚', async () => {
+  const { id, items } = await divergentCopies()
+  const [group] = await inspectLocalCopies(db)
+  const fail = () => {
+    throw new Error('本机队列写入失败')
+  }
+  db.outbox.hook('creating', fail)
+  try {
+    await expect(resolveLocalTaskCopy(localAccountScope(), group, items[1].id)).rejects.toThrow(
+      '写入失败',
+    )
+  } finally {
+    db.outbox.hook('creating').unsubscribe(fail)
+  }
+  expect(await db.outbox.toArray()).toEqual(items)
+  expect(await db.tasks.get(id)).toEqual({ id, title: '本机原任务' })
+})
+
+it('未确认的云端版本仍按原流程裁决，不把本机选择当作允许覆盖云端', async () => {
+  const { id, items } = await divergentCopies('single')
+  const [locked] = await inspectLocalCopies(db)
+  expect(locked.rows).toBeUndefined()
+  await syncNow()
+  const [group] = await inspectLocalCopies(db)
+  await resolveLocalTaskCopy(localAccountScope(), group, items[1].id)
+  syncApi.commands.mockRejectedValueOnce({
+    code: 40902,
+    data: { conflicts: [{ id, revision: 1, record: items[0].record }] },
+  })
+  await syncNow()
+  expect(syncState.pendingConflicts).toMatchObject([
+    {
+      id,
+      serverRecord: items[0].record,
+      localRecord: items[1].record,
+      serverRevision: 1,
+    },
+  ])
+})
+
+it.each(['edit', 'delete', 'restore'])('本机是第二份时 %s 不覆盖第一份', async (mode) => {
+  const { id, items } = await divergentCopies()
+  await db.tasks.put({ id, title: items[1].record.title })
+  if (mode === 'edit') await patchRecord('tasks', id, { title: '修改后的任务' })
+  if (mode === 'restore') await writeRecord('tasks', { id, title: '修改后的任务' })
+  if (mode === 'delete') await enqueueDelete('tasks', id)
+  const rows = await db.outbox.toArray()
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toEqual(items[0])
+  expect(rows[1].record).toEqual(
+    mode === 'delete' ? null : { id, title: '修改后的任务', type: 'task' },
+  )
+  expect((await inspectLocalCopies(db))[0].current).toBe(items[1].id)
+})
+
+it('直接编辑未发出的相同旧副本无需重复选择', async () => {
+  const { id } = await seedLegacyCopies('unsent')
+  await patchRecord('tasks', id, { title: '最新任务' })
+  expect(await syncNow()).toBe(true)
+  expect(syncApi.commands.mock.calls[0][1]).toEqual([
+    { id, expectedRevision: 0, record: { id, title: '最新任务', type: 'task' } },
+  ])
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it('请求发出后其他窗口才追加的副本也不能被回执覆盖', async () => {
+  const id = 'late-copy'
+  await writeRecord('tasks', { id, title: '原任务' })
+  syncApi.commands.mockImplementationOnce(async (_key, changes) => {
+    const { id: key, ...first } = await db.outbox.toCollection().first()
+    await db.outbox.add({ ...first, version: 'late', record: { ...first.record, title: '另一份' } })
+    return ack(changes)
+  })
+  expect(await syncNow()).toBe(false)
+  expect(await db.tasks.get(id)).toEqual({ id, title: '原任务' })
+  expect((await inspectLocalCopies(db))[0].rows).toHaveLength(2)
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+})
+
+it('其他类型的分歧内容只隔离，不作为任务裁决', async () => {
+  const { id, items } = await divergentCopies()
+  await db.outbox.update(items[1].id, {
+    type: 'session',
+    record: { id, type: 'session', actualSec: 900 },
+  })
+  const before = await db.outbox.toArray()
+  await writeRecord('tasks', { id: 'normal', title: '独立任务' })
+  expect(await syncNow()).toBe(false)
+  expect((await db.tasks.get('normal'))._rev).toBe(1)
+  const [group] = await inspectLocalCopies(db)
+  expect(group.rows).toBeUndefined()
+  expect(await resolveLocalTaskCopy(localAccountScope(), group, items[0].id)).toBe(false)
+  expect(await db.outbox.toArray()).toEqual(before)
+})
+
+it('裁决写入期间会话失效，事务回滚两份本机记录', async () => {
+  const { id, items } = await divergentCopies()
+  const [group] = await inspectLocalCopies(db)
+  let active = true
+  const scope = {
+    ...localAccountScope(),
+    assertCurrent() {
+      if (!active) throw new Error('会话已失效')
+    },
+  }
+  const expire = () => {
+    active = false
+  }
+  db.outbox.hook('creating', expire)
+  try {
+    await expect(resolveLocalTaskCopy(scope, group, items[1].id)).rejects.toThrow('会话已失效')
+  } finally {
+    db.outbox.hook('creating').unsubscribe(expire)
+  }
+  expect(await db.outbox.toArray()).toEqual(items)
+  expect(await db.tasks.get(id)).toEqual({ id, title: '本机原任务' })
 })

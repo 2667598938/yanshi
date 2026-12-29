@@ -50,6 +50,7 @@ import {
 } from '../db'
 import {
   syncNow,
+  inspectLocalCopies,
   enqueueDelete,
   pauseSyncForAccountSwitch,
   resumeSyncAfterAccountSwitch,
@@ -61,6 +62,7 @@ import { authApi, publicApi, attachmentApi, messageApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
 import BlobImage from '../components/BlobImage.vue'
 import ProfileCard from '../components/ProfileCard.vue'
+import LocalTaskCopies from '../components/LocalTaskCopies.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
 import { useToast } from '../composables/useToast'
 import { askConfirm } from '../composables/useConfirm'
@@ -155,7 +157,8 @@ function resetDataActions() {
   clearScope = previewScope = null
   restorePreview.value = null
   overwriteBackup.value = deleteCloudRecords.value = false
-  clearing.value = restoring.value = false
+  clearing.value = restoring.value = syncing.value = false
+  lastSyncAt.value = 0
   sheetType.value = null
 }
 watch(
@@ -248,25 +251,28 @@ const lastSyncText = computed(() => {
 
 async function manualSync() {
   if (syncing.value) return
+  const scope = captureDataScope()
+  if (!scope.isCurrent()) return
+  const { db } = scope
   syncing.value = true
   try {
     const ok = await syncNow()
+    scope.assertCurrent()
     const meta = await db.syncMeta.get('lastSyncAt')
-    lastSyncAt.value = meta?.value || 0
     const pending =
       (await db.outbox.count()) +
       (await db.syncMeta.filter((row) => row.key.startsWith('conflict:')).count())
-    toast(
-      ok === false
-        ? '同步失败，请稍后再试'
-        : pending
-          ? `本轮同步完成，仍有${pending}项待同步或待处理`
-          : '已同步',
-    )
+    const copies = ok === false && pending ? await inspectLocalCopies(db) : []
+    scope.assertCurrent()
+    lastSyncAt.value = meta?.value || 0
+    if (copies.length) return toast('同步未完成，仍有多个本机版本需要核对')
+    if (ok === false) return toast('同步失败，请稍后再试')
+    if (ok !== true) return toast('本轮同步尚未完成，请稍后查看')
+    toast(pending ? `本轮同步完成，仍有${pending}项待同步或待处理` : '已同步')
   } catch {
-    toast('同步失败，请稍后再试')
+    if (scope.isCurrent()) toast('同步失败，请稍后再试')
   } finally {
-    syncing.value = false
+    if (scope.isCurrent()) syncing.value = false
   }
 }
 
@@ -579,18 +585,23 @@ onMounted(() => {
   if (route.query.edit === 'profile') open('profile')
   catalog.load()
   notifications.refresh()
-  db.syncMeta
-    .get('lastSyncAt')
-    .then((m) => {
-      lastSyncAt.value = m?.value || 0
-    })
-    .catch(() => {})
+
   if (auth.user) {
     app.setNickname(auth.user.nickname)
     if (auth.user.target_school) app.setDreamSchool(auth.user.target_school)
     if (auth.user.daily_goal_min) app.setDailyGoal(auth.user.daily_goal_min)
   }
 })
+watch(
+  [category, () => auth.sessionGeneration, () => auth.activatingAccount],
+  async () => {
+    if (category.value !== 'data' || auth.activatingAccount) return
+    const scope = captureDataScope()
+    const meta = await scope.db.syncMeta.get('lastSyncAt').catch(() => null)
+    if (scope.isCurrent()) lastSyncAt.value = meta?.value || 0
+  },
+  { immediate: true },
+)
 function closeAndManageSchools() {
   close()
   router.push('/schools/manage')
@@ -854,6 +865,11 @@ function closeAndManageSchools() {
         </div>
       </section>
       <section v-if="category === 'data'" class="group">
+        <LocalTaskCopies
+          v-if="auth.user && !auth.activatingAccount && !auth.isSuperAdmin"
+          :key="auth.sessionGeneration"
+          :capture-scope="captureDataScope"
+        />
         <div class="card menu">
           <button type="button" class="row" @click="manualSync">
             <span class="row-ic c-blue"><RefreshCw :size="18" /></span>

@@ -115,7 +115,15 @@ function addOutboxChange(outbox, recordId, type, expectedRevision, record) {
   })
 }
 
-async function upsertOutbox(recordId, type, expectedRevision, record) {
+function matchesLocalTask({ type, record }, local) {
+  if (type !== 'task') return false
+  if (!record || !local) return record === null && !local
+  const { type: recordType, ...task } = record
+  const { _rev, ...value } = local
+  return recordType === 'task' && JSON.stringify(task) === JSON.stringify(value)
+}
+
+async function upsertOutbox(recordId, type, expectedRevision, record, previous) {
   const scope = localAccountScope()
   const tx = Dexie.currentTransaction
   const { outbox, syncMeta } = tx?.db ?? scope.db
@@ -132,7 +140,18 @@ async function upsertOutbox(recordId, type, expectedRevision, record) {
     else update()
     return
   }
-  const existing = await outbox.where('recordId').equals(recordId).first()
+  const rows = await outbox.where('recordId').equals(recordId).toArray()
+  let existing = rows[0]
+  if (type === 'task' && rows.length > 1) {
+    // The visible task is not necessarily the oldest outbox row. Preserve
+    // every other version, including when the visible row has no queued copy.
+    existing = rows.find((row) => matchesLocalTask(row, previous))
+    if (existing && redundantSeeds(rows, [])) {
+      const batch = (await syncMeta.get(pendingKey))?.value
+      const sent = batch?.items.filter((item) => item.recordId === recordId) ?? []
+      if (redundantSeeds(rows, sent)) await outbox.bulkDelete(rows.slice(1).map((row) => row.id))
+    }
+  }
   if (existing) {
     await outbox.update(existing.id, { record: clean, expectedRevision, version: uid('change-') })
   } else {
@@ -141,10 +160,10 @@ async function upsertOutbox(recordId, type, expectedRevision, record) {
 }
 
 // 记录新增/修改后调用
-export async function enqueueRecord(table, row) {
+export async function enqueueRecord(table, row, previous) {
   const type = table === 'kv' ? row?.syncType : TYPE_BY_TABLE[table]
   if (!type || !row || !row.id) return
-  await upsertOutbox(row.id, type, row._rev || 0, stripLocal(row, type))
+  await upsertOutbox(row.id, type, row._rev || 0, stripLocal(row, type), previous)
   scheduleSync()
 }
 
@@ -154,16 +173,19 @@ export async function enqueueDelete(table, id) {
   if (!type || !id) return
   await db.transaction('rw', db[table], db.outbox, db.syncMeta, async () => {
     const live = await db[table].get(id)
-    const existing = await db.outbox.where('recordId').equals(id).first()
-    const expectedRevision = live?._rev || existing?.expectedRevision || 0
+    const rows = await db.outbox.where('recordId').equals(id).toArray()
+    const expectedRevision = live?._rev || rows[0]?.expectedRevision || 0
     const batch = await db.syncMeta.get(pendingKey)
     const inFlight = batch?.value?.items.some((item) => item.recordId === id)
     await db[table].delete(id)
     if (expectedRevision === 0 && !inFlight && !(await db.syncMeta.get(`conflict:${id}`))) {
-      if (existing) await db.outbox.delete(existing.id)
-    } else {
-      await upsertOutbox(id, type, expectedRevision, null)
+      // Deleting just the first row would let another copy recreate the task.
+      if (rows.length <= 1 || redundantSeeds(rows, [])) {
+        await db.outbox.bulkDelete(rows.map((row) => row.id))
+        return
+      }
     }
+    await upsertOutbox(id, type, expectedRevision, null, live)
   })
   scheduleSync()
 }
@@ -171,8 +193,9 @@ export async function enqueueDelete(table, id) {
 export async function writeRecord(table, row, { create = false } = {}) {
   const value = plain(row)
   await db.transaction('rw', db[table], db.outbox, db.syncMeta, async () => {
+    const previous = table === 'tasks' && !create ? await db.tasks.get(value.id) : undefined
     await db[table][create ? 'add' : 'put'](value)
-    await enqueueRecord(table, value)
+    await enqueueRecord(table, value, previous)
   })
   return value
 }
@@ -186,7 +209,7 @@ export async function patchRecord(table, id, patch) {
     if (!changes) return
     value = { ...current, ...plain(changes) }
     await db[table].put(value)
-    await enqueueRecord(table, value)
+    await enqueueRecord(table, value, current)
   })
   return value
 }
@@ -335,13 +358,18 @@ async function finishBatch(scope, batch, apply) {
 
 // The server limit applies to ready changes, not the first 200 outbox rows.
 // This scan and the saved command share a write transaction, so offsets are stable.
-async function readyChanges(db) {
+async function readyChanges(db, blocked) {
   const items = []
   const held = new Set(await db.syncMeta.where('key').startsWith('conflict:').primaryKeys())
   for (let offset = 0; ; offset += batchLimit) {
     const page = await db.outbox.orderBy('createdAt').offset(offset).limit(batchLimit).toArray()
     for (const item of page) {
-      if (COMMUNITY_TYPES.has(item.type) || held.has(`conflict:${item.recordId}`)) continue
+      if (
+        blocked.has(item.recordId) ||
+        COMMUNITY_TYPES.has(item.type) ||
+        held.has(`conflict:${item.recordId}`)
+      )
+        continue
       if (item.type === 'mistake' && item.record) {
         const row = await db.mistakes.get(item.recordId)
         if (
@@ -379,33 +407,106 @@ function legacySeed(item) {
   )
 }
 
-async function removeBootstrapCopies(db, items) {
-  const seen = new Set()
-  let rebuild = false
-  for (const seed of items) {
-    const id = seed.recordId
-    if (!legacySeed(seed) || seen.has(id)) continue
-    seen.add(id)
-    const [first, ...copies] = await db.outbox.where('recordId').equals(id).toArray()
-    if (!copies.length) continue
-    const body = JSON.stringify(seed.record)
-    const same = (row) => legacySeed(row) && JSON.stringify(row.record) === body
-    const sent = items.filter((item) => item.recordId === id)
-    if (!copies.every(same) || !sent.every(same)) continue
-    // Edits and deletes always update the first row. Keep its current version
-    // only if the saved command proves which original row it replaced.
-    if (
-      !same(first) &&
-      !(first.version && first.type === seed.type && sent.some((item) => item.id === first.id))
-    )
-      continue
-    await db.outbox.bulkDelete(copies.map((row) => row.id))
-    if (sent.length > 1) rebuild = true
-  }
-  return rebuild
+function redundantSeeds([first, ...copies], sent) {
+  const seed = copies[0]
+  if (!seed || !legacySeed(seed)) return false
+  const body = JSON.stringify(seed.record)
+  const same = (row) => legacySeed(row) && JSON.stringify(row.record) === body
+  // An edit or a tombstone can replace the first row. Only the saved command
+  // can prove that its original value was identical to all the other copies.
+  return (
+    copies.every(same) &&
+    sent.every(same) &&
+    (same(first) ||
+      (first.version && first.type === seed.type && sent.some((item) => item.id === first.id)))
+  )
 }
 
-async function pushOutbox() {
+async function copyGroup(db, batch, id) {
+  const rows = await db.outbox.where('recordId').equals(id).toArray()
+  if (rows.length < 2 || rows.every((row) => COMMUNITY_TYPES.has(row.type))) return
+  const sent = batch?.items.filter((item) => item.recordId === id) ?? []
+  return { id, rows, sent, redundant: redundantSeeds(rows, sent) }
+}
+
+// Scan the ID index, not just the first batch. Even the 201st row can make
+// the first row ambiguous. Read full records only for repeated keys.
+async function outboxCopies(db, batch) {
+  const keys = await db.outbox.orderBy('recordId').keys()
+  const groups = []
+  for (let i = 1; i < keys.length; i++) {
+    if (keys[i] !== keys[i - 1] || keys[i] === keys[i - 2]) continue
+    const group = await copyGroup(db, batch, keys[i])
+    if (group) groups.push(group)
+  }
+  return groups
+}
+
+// Only unsynced task copies with a matching local row can be selected here.
+// A replay, server conflict, or unrepresented edit needs its own reconciliation.
+async function reviewTask(db, group) {
+  if (!group || group.redundant || group.sent.length) return
+  const { id, rows } = group
+  if (await db.syncMeta.get('conflict:' + id)) return
+  if (
+    !rows.every(
+      ({ type, record, expectedRevision }) =>
+        type === 'task' &&
+        expectedRevision === 0 &&
+        (record === null ||
+          (record?.type === 'task' &&
+            record.id === id &&
+            typeof record.title === 'string' &&
+            record.title.trim() &&
+            !Object.hasOwn(record, '_rev'))),
+    )
+  )
+    return
+  const local = await db.tasks.get(id)
+  if (local?._rev) return
+  const current = rows.find((row) => matchesLocalTask(row, local))
+  if (current) return { id, rows, current: current.id }
+}
+
+export function inspectLocalCopies(db) {
+  return db.transaction('r', db.outbox, db.syncMeta, db.tasks, async () => {
+    const batch = (await db.syncMeta.get(pendingKey))?.value
+    const result = []
+    for (const group of await outboxCopies(db, batch)) {
+      if (group.redundant) continue
+      const task = await reviewTask(db, group)
+      result.push(task || { id: group.id, label: TYPE_LABEL[group.rows[0].type] || '学习记录' })
+    }
+    return result
+  })
+}
+
+export async function resolveLocalTaskCopy(scope, snapshot, rowId) {
+  const { db } = scope
+  const saved = await db.transaction('rw', db.outbox, db.syncMeta, db.tasks, async () => {
+    scope.assertCurrent()
+    const batch = (await db.syncMeta.get(pendingKey))?.value
+    const group = await copyGroup(db, batch, snapshot.id)
+    const current = await reviewTask(db, group)
+    if (!current || JSON.stringify(current) !== JSON.stringify(snapshot)) return false
+    const selected = current.rows.find((row) => row.id === rowId)
+    if (!selected) return false
+    if (selected.record) {
+      const { type, ...task } = selected.record
+      await db.tasks.put(task)
+    } else {
+      await db.tasks.delete(current.id)
+    }
+    await db.outbox.bulkDelete(current.rows.map((row) => row.id))
+    await addOutboxChange(db.outbox, current.id, 'task', 0, selected.record)
+    scope.assertCurrent()
+    return true
+  })
+  if (saved && scope.isCurrent()) scheduleSync(0)
+  return saved
+}
+
+async function pushOutbox(blocked) {
   const scope = localAccountScope()
   const { db } = scope
   let batch
@@ -414,18 +515,24 @@ async function pushOutbox() {
   await db.transaction('rw', db.outbox, db.mistakes, db.syncMeta, async () => {
     scope.assertCurrent()
     batch = (await db.syncMeta.get(pendingKey))?.value
-    let items = batch?.items ?? (await readyChanges(db))
-    if (await removeBootstrapCopies(db, items)) {
-      batch = undefined
-      items = await readyChanges(db)
-      if (!items.length) await db.syncMeta.delete(pendingKey)
+    for (const group of await outboxCopies(db, batch)) {
+      if (group.redundant) await db.outbox.bulkDelete(group.rows.slice(1).map((row) => row.id))
+      else blocked.add(group.id)
     }
     scope.assertCurrent()
-    if (batch) {
+    // A valid command may already have committed. Only a repeated ID *in the
+    // command* proves the server could not have applied any of its changes.
+    if (batch && new Set(batch.items.map((item) => item.recordId)).size === batch.items.length) {
       replaying = true
       return
     }
-    if (!items.length) return
+    const items = await readyChanges(db, blocked)
+    if (!items.length) {
+      if (batch) await db.syncMeta.delete(pendingKey)
+      batch = undefined
+      scope.assertCurrent()
+      return
+    }
     // 将批次与操作ID持久化；响应丢失或页面重启时重放完全相同的命令。
     batch = { operationId: uid('op-'), items }
     await db.syncMeta.put({ key: pendingKey, value: plain(batch) })
@@ -438,6 +545,13 @@ async function pushOutbox() {
     record: it.record,
   }))
   const sentById = new Map(batch.items.map((item) => [item.recordId, item]))
+  // A replay or a late response must not decide between divergent copies.
+  async function receiptTarget(id) {
+    const rows = await db.outbox.where('recordId').equals(id).limit(2).toArray()
+    if (rows.length > 1) blocked.add(id)
+    if (!blocked.has(id)) return rows[0]
+  }
+
   let data
   try {
     data = await syncApi.commands(batch.operationId, changes)
@@ -469,7 +583,7 @@ async function pushOutbox() {
     let entry
     const applied = await finishBatch(scope, batch, async () => {
       if (!conflict) return
-      const current = await db.outbox.where('recordId').equals(conflict.id).first()
+      const current = await receiptTarget(conflict.id)
       if (!current) {
         entry = (await db.syncMeta.get(`conflict:${conflict.id}`))?.value
         return
@@ -520,7 +634,7 @@ async function pushOutbox() {
   await finishBatch(scope, batch, async () => {
     for (const ch of data.changed) {
       const sent = sentById.get(ch.id)
-      const current = await db.outbox.where('recordId').equals(ch.id).first()
+      const current = await receiptTarget(ch.id)
       if (current && current.version === sent.version) {
         await applyServerRecord(ch.id, ch.revision, ch.record)
         await db.outbox.delete(current.id)
@@ -758,12 +872,14 @@ export async function syncNow() {
     // 先把离线拍的错题图补传为附件 key，再推送记录
     const uploaded = await flushMistakeImages(enqueueRecord)
     await flushCommunity()
-    const pushed = await pushOutbox()
+    const blocked = new Set()
+    const pushed = await pushOutbox(blocked)
     const changed = await pullAll()
     // 首登预拉取后刷新一次：云端默认科目进入 UI，旧数据迁移在 push 之后入队，等下一轮发送。
     const resolvedElsewhere = await refreshConflictList()
     if (changed || pushed || uploaded.length || bootstrap.pulled || resolvedElsewhere)
       await reloadStores()
+    if (blocked.size) return false
     await db.syncMeta.put({ key: 'lastSyncAt', value: Date.now() })
     return true
   } catch (e) {

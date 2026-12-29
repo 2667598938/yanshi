@@ -12,6 +12,7 @@ import {
   resumeSyncAfterAccountSwitch,
   resetSyncRuntime,
 } from '../src/sync/engine'
+import { confirmOk, confirmState, confirmCancel } from '../src/composables/useConfirm'
 import { useTimerStore } from '../src/stores/timer'
 
 vi.mock('../src/utils/backup', async (original) => ({
@@ -246,4 +247,52 @@ it('删除记录时保留另一窗口刚开启的计时，按原版本发送墓�
   expect(await db.outbox.toArray()).toMatchObject([
     { recordId: 'a', expectedRevision: 3, record: null },
   ])
+})
+
+async function addLocalVersions() {
+  await db.tasks.add({ id: 'dup', title: '原任务' })
+  await db.outbox.bulkAdd(
+    ['原任务', '另一份待核对任务'].map((title, i) => ({
+      recordId: 'dup',
+      type: 'task',
+      record: { id: 'dup', title, type: 'task' },
+      opId: '',
+      expectedRevision: 0,
+      createdAt: i,
+    })),
+  )
+  await vi.waitFor(() => expect(button('保留版本 2')).toBeDefined())
+  await button('保留版本 2').trigger('click')
+  expect(confirmState.visible).toBe(true)
+}
+
+it('核对本机任务时取消选择保留原文和副本', async () => {
+  await addLocalVersions()
+  expect(confirmState.message).toContain('另一份待核对任务')
+  confirmCancel()
+  await flushPromises()
+  expect(await db.outbox.count()).toBe(2)
+  expect((await db.tasks.get('dup')).title).toBe('原任务')
+})
+
+it('核对本机任务时换号，旧确认立即取消且不带入其他账号', async () => {
+  await addLocalVersions()
+  await switchToB()
+  expect(confirmState.visible).toBe(false)
+  confirmOk()
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('另一份待核对任务')
+  expect(await db.outbox.count()).toBe(0)
+  expect(await db.tasks.get('dup')).toBeUndefined()
+  await activateAccount(31)
+  expect(await db.outbox.count()).toBe(2)
+})
+
+it('另一窗口改动本机版本时取消旧确认并展示新内容', async () => {
+  await addLocalVersions()
+  const other = (await db.outbox.toArray())[1]
+  await db.outbox.update(other.id, { record: { ...other.record, title: '窗口的新内容' } })
+  await vi.waitFor(() => expect(confirmState.visible).toBe(false))
+  expect(wrapper.text()).toContain('窗口的新内容')
+  expect(await db.outbox.count()).toBe(2)
 })
