@@ -11,13 +11,13 @@
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
     "task_id": "REL-367-AZURE",
-    "scope": "整改 #367 Azure 发布前数据库预检、备份恢复与异常阻断",
-    "workspace": "/workspace/yanshi",
-    "target_branch": "integration/azure-db-367",
+    "scope": "核验 #367 数据库身份并回读 #343 累积候选门禁",
+    "workspace": "/workspace/yanshi-full",
+    "target_branch": "integration/azure-db-identity-367",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "4750a8070c0a32b6a56f2d55ce6a6b8724f54107",
-    "current_action": "断网 API 容器在直接父候选复现先停服务才报缺库、自定义路径漏备份。修复后两轮通过。七种无效配置在停服前拒绝，恢复外键失败中止迁移，保留故障包和此前备份。默认、自定义、首次导入及定时备份均恢复并核对库内标记与本地附件。合成自定义库备份 SHA-256 c6df025a4f3e2a2a2e3f07f7ed7cba3d02c5b36029159a5c63bfd6122d8021ef。模拟 Compose、迁移入口与健康检查，真实快照和恢复，未部署。备份专项 12 项、脚本语法、协作 44 项及队列通过。#366 后端尚运行，仍需独立复审。",
-    "next_action": "以 #370 最终提交为 #343 集成候选，合并验证 #368、#369、#370，回读 #366 及新候选 CI。跟进同版独立复审与 #196 的业务验收对账。"
+    "code_base_ref": "820c861ab028450dd7a073e77ece64afad94f78e",
+    "current_action": "承接 #370、#371，经 #372、#373 修复目标状态与布尔值输入。#374 在断网容器复现无关库进入模拟迁移，修复后 26 次发布断言通过。首次导入及已有发布均拒绝七类错误库，真实 Alembic 初始与当前库、快照、恢复及轮转通过。#373、#374 三项工作流均通过，详见 integration_checks。独立审查待补，未合并、未部署。",
+    "next_action": "按 #374 提交复核 #354、#355、#356、#367 与 #196，取得独立审核记录。核对主线保护和合并后回归，保留真实环境恢复与发布门禁。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8379,15 +8379,15 @@
       "delivery_gate_note": "直接父候选新增副本测试 23 项失败，后续又复现发送和回执 3 项。修改、删除、推送、回执和冲突裁决核对原版本。Node 5 项、Vitest 1285 项通过，1 项浏览器条件测试跳过。补重复删除后扩展专项 370 项、生产构建、协作 44 项与队列检查通过。断网 Chromium 原生 IndexedDB 三次打开核对七类记录编辑、删除及拒绝过期裁决，保留未展示的分歧版本。仍待同版独立复审。"
     },
     {
-      "target_branch": "integration/azure-db-367",
-      "code_base_ref": "4750a8070c0a32b6a56f2d55ce6a6b8724f54107",
-      "workspace": "/workspace/yanshi",
+      "target_branch": "integration/azure-db-identity-367",
+      "code_base_ref": "820c861ab028450dd7a073e77ece64afad94f78e",
+      "workspace": "/workspace/yanshi-full",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-      "scope": "整改 #367 Azure 发布前数据库预检、备份恢复与异常阻断",
+      "scope": "核验 #367 数据库身份并回读 #343 累积候选门禁",
       "issue": 367,
-      "base_branch": "integration/held-copies-355",
+      "base_branch": "dev",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "success",
       "release_status": "blocked",
       "id": "REL-367-AZURE",
       "owner": "codex-current",
@@ -8404,11 +8404,11 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "next_action": "以 #370 最终提交为 #343 集成候选，合并验证 #368、#369、#370，回读 #366 及新候选 CI。跟进同版独立复审与 #196 的业务验收对账。",
-      "pr": 370,
-      "code_candidate_sha": "ab0b12bc1ce8608957816a2d0aee158e8a392e92",
+      "next_action": "按 #374 提交复核 #354、#355、#356、#367 与 #196，取得独立审核记录。核对主线保护和合并后回归，保留真实环境恢复与发布门禁。",
+      "pr": 374,
+      "code_candidate_sha": "80136d1a0c7f2eb27f392de36ee176685089bd6f",
       "draft_status": "draft_verified",
-      "delivery_gate_note": "断网 API 容器在直接父候选复现先停服务才报缺库、自定义路径漏备份。修复后两轮通过。七种无效配置在停服前拒绝，恢复外键失败中止迁移，保留故障包和此前备份。默认、自定义、首次导入及定时备份均恢复并核对库内标记与本地附件。合成自定义库备份 SHA-256 c6df025a4f3e2a2a2e3f07f7ed7cba3d02c5b36029159a5c63bfd6122d8021ef。模拟 Compose、迁移入口与健康检查，真实快照和恢复，未部署。备份专项 12 项、脚本语法、协作 44 项及队列通过。#366 后端尚运行，仍需独立复审。"
+      "delivery_gate_note": "承接 #370、#371，经 #372、#373 修复目标状态与布尔值输入。#374 在断网容器复现无关库进入模拟迁移，修复后 26 次发布断言通过。首次导入及已有发布均拒绝七类错误库，真实 Alembic 初始与当前库、快照、恢复及轮转通过。#373、#374 三项工作流均通过，详见 integration_checks。独立审查待补，未合并、未部署。"
     }
   ],
   "required_workflows_by_pr": {
@@ -8427,6 +8427,16 @@
       ".github/workflows/r1-identity.yml"
     ],
     "352": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/postgres-migrations.yml",
+      ".github/workflows/r1-identity.yml"
+    ],
+    "373": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/postgres-migrations.yml",
+      ".github/workflows/r1-identity.yml"
+    ],
+    "374": [
       ".github/workflows/ci.yml",
       ".github/workflows/postgres-migrations.yml",
       ".github/workflows/r1-identity.yml"
