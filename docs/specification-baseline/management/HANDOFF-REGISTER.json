@@ -4575,6 +4575,15 @@
         "issue": 343,
         "code_candidate_sha": "536ebe0e8e52db5eda084347c93f3ab850b7b8df",
         "verification": "核对 #401 和 #402 主 CI 审计产物原件，应用和固定版本报告均因 bleach 6.4.0 阻断。帮助与公告清洗改用 nh3 0.3.8，沿用原标签、属性和链接协议，剔除样式正文，更新 Python 3.12 哈希锁文件。未豁免告警。干净安装、pip check、图像编解码及后端 Ruff 全量通过。pip-audit 2.10.1 按应用解析 84 项、固定版本 89 项均无已知告警。富文本、帮助、历史版本、公告及消息 40 项通过，JUnit SHA-256 ae68fd8b9c87ea112ef77e588b29adccdb48c2067afcbff5f5e465670c6b0f4f。待新提交同版完整 CI 及独立审查。"
+      },
+      {
+        "task_id": "GOV-343-HELP-SEARCH-PG",
+        "target_branch": "test/help-search-postgres-343",
+        "code_base_ref": "536ebe0e8e52db5eda084347c93f3ab850b7b8df",
+        "pr": 404,
+        "issue": 343,
+        "code_candidate_sha": "e79f3926678a6510c070738099c045f32b9f5302",
+        "verification": "累计候选 #404 e79f3926678a6510c070738099c045f32b9f5302 相对 dev 的主 CI 7/7、迁移、R1 身份与 248 项扩展验收通过。#401、#402 各有依赖审计失败，#403、#404 同版复核两份报告均无已知告警。完整证据见 HANDOFF-398-404.md。未合并，独审待办。"
       }
     ],
     "queue_review": {
@@ -4601,19 +4610,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "帮助搜索与公告在 PostgreSQL 与 SQLite 的持续验收",
+    "scope": "个人时间节点延迟刷新与换号保护",
     "workspace": "/workspace/yanshi-revision",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "integration_ci": "success",
+    "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "test/help-search-postgres-343",
-    "code_base_ref": "536ebe0e8e52db5eda084347c93f3ab850b7b8df",
-    "issue": 343,
+    "target_branch": "fix/time-node-refresh-354",
+    "code_base_ref": "31287f8daa7583eb5349ebf7fa3d67f4b46493ba",
+    "issue": 354,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "GOV-343-HELP-SEARCH-PG",
-    "next_action": "以 #404 的精确 SHA 接续独立审查、真实设备和对象存储复验，核实实际分支规则及默认分支迁移事件。刷新远端与授权队列，按新反馈继续整改，不重复合入前序候选。",
-    "verification": "累计候选 #404 e79f3926678a6510c070738099c045f32b9f5302 相对 dev 的主 CI 7/7、迁移、R1 身份与 248 项扩展验收通过。#401、#402 各有依赖审计失败，#403、#404 同版复核两份报告均无已知告警。完整证据见 HANDOFF-398-404.md。未合并，独审待办。",
+    "task_id": "GOV-354-TIME-NODE-REFRESH",
+    "next_action": "核对同版 CI 与独立审查，继续 #355 跨类型同步回归。",
+    "verification": "个人时间节点的旧列表回写在修复前 4 项复现。刷新绑定账号库、用户、登录代次和最新请求，事务中比较请求前后记录并保护未同步、待发、在途与冲突数据；正常新增、更新、删除及无效响应均有对照。时间节点、设置、换号和同步 9 文件 262 项通过，JUnit SHA-256 55b2da2c932482d959b5e34cc98b2d42fdba9a0023dfe9866d3612e7ef050eee。",
     "integration_checks": [
       {
         "pr": 373,
@@ -8429,10 +8438,6 @@
         ],
         "timestamp": "2026-12-30 00:05:55 UTC"
       }
-    ],
-    "pr": 404,
-    "code_candidate_sha": "e79f3926678a6510c070738099c045f32b9f5302",
-    "evidence_branch": "docs/acceptance-398-404",
-    "evidence_path": "docs/specification-baseline/management/HANDOFF-398-404.md"
+    ]
   }
 }

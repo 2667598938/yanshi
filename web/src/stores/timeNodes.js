@@ -1,8 +1,53 @@
 import { defineStore } from 'pinia'
-import { db, localAccountScope, uid, activeAccountId } from '../db'
+import { localAccountScope, uid, activeAccountId } from '../db'
 import { writeRecord, enqueueDelete } from '../sync/engine'
 import { timeNodeApi } from '../api'
 import { useAuthStore } from './auth'
+
+const refreshes = new WeakMap()
+
+// 接口返回完整列表，但网络等待期间其他窗口可能已经完成了增删改及出队。
+// 仅对请求前后未变且已同步的行应用更新或删除，未入队的首次同步数据也要保留。
+async function mergeNodes(db, local, rows, current) {
+  const before = new Map(local.map((row) => [row.id, row]))
+  const incoming = new Map()
+  for (const { id, _rev, ...value } of rows) {
+    if (
+      typeof id !== 'string' ||
+      !id ||
+      !Number.isSafeInteger(_rev) ||
+      _rev < 1 ||
+      incoming.has(id)
+    )
+      throw new Error('时间节点列表不完整')
+    incoming.set(id, { id, _rev, value })
+  }
+  const { timeNodes, outbox, syncMeta } = db
+  await db.transaction('rw', timeNodes, outbox, syncMeta, async () => {
+    const pending = new Set(await outbox.orderBy('recordId').keys())
+    const batch = (await syncMeta.get('pendingLearningCommand'))?.value
+    for (const item of batch?.items || []) pending.add(item.recordId)
+    for (const key of await syncMeta.where('key').startsWith('conflict:').keys())
+      pending.add(key.slice('conflict:'.length))
+    const latest = new Map((await timeNodes.toArray()).map((row) => [row.id, row]))
+    for (const [id, row] of latest) {
+      const original = before.get(id)
+      if (
+        !original ||
+        !row._rev ||
+        pending.has(id) ||
+        JSON.stringify(original) !== JSON.stringify(row)
+      )
+        continue
+      const next = incoming.get(id)
+      if (!next) await timeNodes.delete(id)
+      else if (next._rev > row._rev) await timeNodes.put(next)
+    }
+    for (const [id, row] of incoming)
+      if (!before.has(id) && !latest.has(id) && !pending.has(id)) await timeNodes.add(row)
+    if (!current()) throw new Error('时间节点刷新已过期')
+  })
+}
 
 export const useTimeNodesStore = defineStore('timeNodes', {
   state: () => ({ list: [], loaded: false }),
@@ -10,35 +55,31 @@ export const useTimeNodesStore = defineStore('timeNodes', {
     async load(force = false) {
       const scope = localAccountScope()
       if (this.loaded && !force) return
-      const account = activeAccountId()
+      const auth = useAuthStore()
+      const owner = auth.user?.id
+      const generation = auth.sessionGeneration
+      const current = () =>
+        scope.isCurrent() &&
+        auth.user?.id === owner &&
+        auth.sessionGeneration === generation &&
+        refreshes.get(this) === current
+      refreshes.set(this, current)
       const local = await scope.db.timeNodes.toArray()
-      if (!scope.isCurrent()) return
+      if (!current()) return
       this.list = local
-      if (useAuthStore().isLoggedIn) {
+      if (auth.isLoggedIn && owner === activeAccountId()) {
         try {
           const rows = await timeNodeApi.list()
-          if (!scope.isCurrent() || account !== activeAccountId()) return
-          await db.transaction('rw', db.timeNodes, db.outbox, db.syncMeta, async () => {
-            const pending = new Set((await db.outbox.toArray()).map((row) => row.recordId))
-            for (const row of await db.syncMeta.toArray())
-              if (row.key.startsWith('conflict:')) pending.add(row.key.slice(9))
-            const ids = new Set(rows.map((row) => row.id))
-            for (const local of await db.timeNodes.toArray())
-              if (!ids.has(local.id) && !pending.has(local.id)) await db.timeNodes.delete(local.id)
-            for (const row of rows)
-              if (!pending.has(row.id)) {
-                const { id, _rev, ...value } = row
-                await db.timeNodes.put({ id, _rev, value })
-              }
-          })
+          if (!current()) return
+          await mergeNodes(scope.db, local, rows, current)
           const latest = await scope.db.timeNodes.toArray()
-          if (!scope.isCurrent()) return
+          if (!current()) return
           this.list = latest
         } catch {
           /* 离线保留本人缓存 */
         }
       }
-      if (!scope.isCurrent()) return
+      if (!current()) return
       this.loaded = true
     },
     async save(id, value) {

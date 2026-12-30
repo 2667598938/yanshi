@@ -1,0 +1,101 @@
+import { beforeEach, afterEach, expect, it, vi } from 'vitest'
+import { activateAccount, db } from '../src/db'
+import { useAuthStore } from '../src/stores/auth'
+import { useTimeNodesStore } from '../src/stores/timeNodes'
+import { timeNodeApi } from '../src/api'
+
+vi.mock('../src/api', () => ({ timeNodeApi: { list: vi.fn() } }))
+
+const local = (id, _rev = 1) => ({ id, _rev, value: { node_name: id + _rev } })
+const remote = (id, _rev) => ({ id, _rev, ...local(id, _rev).value })
+
+beforeEach(async () => {
+  await activateAccount(354)
+  useAuthStore().user = { id: 354 }
+})
+
+afterEach(async () => {
+  await db.delete()
+  await activateAccount(null)
+})
+
+async function delayList() {
+  const { promise, resolve } = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  timeNodeApi.list.mockImplementationOnce(() => {
+    started.resolve()
+    return promise
+  })
+  const loading = useTimeNodesStore().load(true)
+  await started.promise
+  return (rows) => {
+    resolve(rows)
+    return loading
+  }
+}
+
+it('旧列表不能删除其他窗口已同步的新节点、回退新版或复活刚删除的节点', async () => {
+  await db.timeNodes.bulkPut([local('edited'), local('removed'), local('obsolete')])
+  const finish = await delayList()
+  await db.timeNodes.bulkPut([local('added'), local('edited', 3)])
+  await db.timeNodes.delete('removed')
+  await finish([remote('edited', 2), remote('removed', 1), remote('incoming', 1)])
+  const expected = [local('added'), local('edited', 3), local('incoming')]
+  expect(await db.timeNodes.toArray()).toEqual(expected)
+  expect(useTimeNodesStore().list).toEqual(expected)
+})
+
+it('同号重登后旧响应不能写入复用的数据库或覆盖新页面', async () => {
+  await db.timeNodes.put(local('current'))
+  const finish = await delayList()
+  useAuthStore().sessionGeneration++
+  const nodes = useTimeNodesStore()
+  nodes.$reset()
+  await finish([remote('stale', 2)])
+  expect(await db.timeNodes.toArray()).toEqual([local('current')])
+  expect(nodes.list).toEqual([])
+  expect(nodes.loaded).toBe(false)
+})
+
+it('重叠强制刷新以最新请求为准，即使先发的响应包含独有记录', async () => {
+  const finish = await delayList()
+  timeNodeApi.list.mockResolvedValueOnce([remote('latest', 1)])
+  await useTimeNodesStore().load(true)
+  await finish([remote('stale', 1)])
+  expect(await db.timeNodes.toArray()).toEqual([local('latest')])
+  expect(useTimeNodesStore().list).toEqual([local('latest')])
+})
+
+it('未首次入队、待发、在途和冲突记录保留，已确认版本不能被低版本回退', async () => {
+  const expected = [
+    local('conflict'),
+    local('draft', 0),
+    local('flight'),
+    local('newer', 4),
+    local('queued'),
+  ]
+  await db.timeNodes.bulkPut(expected)
+  await db.outbox.add({ recordId: 'queued', type: 'timeNode' })
+  await db.syncMeta.bulkPut([
+    { key: 'conflict:conflict', value: { id: 'conflict' } },
+    { key: 'pendingLearningCommand', value: { items: [{ recordId: 'flight', type: 'timeNode' }] } },
+  ])
+  timeNodeApi.list.mockResolvedValueOnce([remote('newer', 3), remote('flight', 2)])
+  await useTimeNodesStore().load(true)
+  expect(await db.timeNodes.toArray()).toEqual(expected)
+})
+
+it('正常合并更高版本并删除云端不再存在的已同步节点', async () => {
+  await db.timeNodes.bulkPut([local('old'), local('updated')])
+  timeNodeApi.list.mockResolvedValueOnce([remote('updated', 2)])
+  await useTimeNodesStore().load(true)
+  expect(useTimeNodesStore().list).toEqual([local('updated', 2)])
+  expect(await db.timeNodes.toArray()).toEqual([local('updated', 2)])
+})
+
+it('不完整的列表不能用作云端删除凭据', async () => {
+  await db.timeNodes.put(local('old'))
+  timeNodeApi.list.mockResolvedValueOnce([{ id: 'invalid' }])
+  await useTimeNodesStore().load(true)
+  expect(await db.timeNodes.toArray()).toEqual([local('old')])
+})
