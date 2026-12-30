@@ -24,6 +24,7 @@ ROLES = {
 STATUSES = {"assigned", "working", "review", "fixing", "blocked", "done"}
 ACTIVE = {"assigned", "working", "review", "fixing"}
 REQUIRES_READY = {"working", "review", "fixing", "done"}
+CLAIM_FIELDS = ("task_id", "target_branch", "workspace", "spec_ref", "code_base_ref")
 SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 
 
@@ -136,7 +137,20 @@ def validate_queue(queue: object) -> list[str]:
                 errors.append("single_writer.mode 必须为 serial")
             if writer.get("previous_dispatch") != "suspended_by_owner":
                 errors.append("single_writer 必须记录原并行派工已暂停")
-            if (not isinstance(writer.get("task_id"), str)
+            if not isinstance(writer.get("executor"), str) or not writer["executor"].strip():
+                errors.append("single_writer.executor 必须为非空字符串")
+            # Older serial queues omitted state. Only explicit idle releases a claim.
+            state = writer.get("state", "claimed")
+            if state not in ("idle", "claimed"):
+                errors.append("single_writer.state 必须为 idle 或 claimed")
+            if state == "idle":
+                for field in CLAIM_FIELDS:
+                    if field not in writer or writer[field] is not None:
+                        errors.append(f"空闲时 single_writer.{field} 必须显式为 null")
+                for field in ("scope", "current_action", "next_action"):
+                    if writer.get(field) is not None:
+                        errors.append(f"空闲时不得保留 single_writer.{field}")
+            elif (not isinstance(writer.get("task_id"), str)
                     or writer["task_id"] not in by_id):
                 errors.append("single_writer.task_id 必须关联现有任务")
             else:
@@ -146,12 +160,13 @@ def validate_queue(queue: object) -> list[str]:
                     for field in ("target_branch", "workspace", "spec_ref", "code_base_ref"):
                         if current.get(field) != writer.get(field):
                             errors.append(f"{current['id']}: {field} 必须与 single_writer.{field} 一致")
-            for field in ("executor", "workspace", "target_branch"):
-                if not isinstance(writer.get(field), str) or not writer[field].strip():
-                    errors.append(f"single_writer.{field} 必须为非空字符串")
-            for field in ("spec_ref", "code_base_ref"):
-                if not valid_sha(writer.get(field)):
-                    errors.append(f"single_writer.{field} 必须是完整 40 位 Git SHA")
+            if state != "idle":
+                for field in ("workspace", "target_branch"):
+                    if not isinstance(writer.get(field), str) or not writer[field].strip():
+                        errors.append(f"single_writer.{field} 必须为非空字符串")
+                for field in ("spec_ref", "code_base_ref"):
+                    if not valid_sha(writer.get(field)):
+                        errors.append(f"single_writer.{field} 必须是完整 40 位 Git SHA")
 
     for task in valid_tasks:
         task_id = task["id"]
@@ -185,7 +200,9 @@ def validate_queue(queue: object) -> list[str]:
     writer = queue.get("single_writer")
     if isinstance(writer, dict) and writer.get("mode") == "serial":
         for task in valid_tasks:
-            if (task.get("owner") == "codex-current"
+            if writer.get("state") == "idle" and task.get("status") in ("assigned", "working", "fixing"):
+                errors.append(f"{task['id']}: 空闲时不得存在已分配或正在写入的任务")
+            elif (task.get("owner") == "codex-current"
                     and task.get("status") in ("working", "fixing")
                     and task["id"] != writer.get("task_id")):
                 errors.append(f"{task['id']}: 串行模式只允许当前领取任务处于写入状态")
@@ -222,7 +239,9 @@ def display_queue(queue: dict, owner: str | None = None) -> str:
     by_id = {task["id"]: task for task in queue["tasks"]}
     writer = queue.get("single_writer")
     lines = ["研时任务队列（静态卡片）"]
-    if writer is not None:
+    if writer is not None and writer.get("state") == "idle":
+        lines.append("当前空闲，未领取任务，无可写分支。原并行派工已暂停。")
+    elif writer is not None:
         lines.extend([
             f"当前唯一执行者：{writer['executor']}｜{writer['task_id']}｜{writer['target_branch']}",
             f"当前工作目录：{writer['workspace']}",
@@ -249,7 +268,7 @@ def display_queue(queue: dict, owner: str | None = None) -> str:
         lines.append("  依赖: " + (", ".join(task["depends_on"]) or "无队列内依赖"))
         if unmet:
             lines.append("  等待依赖: " + ", ".join(f"{dep} ({by_id[dep]['status']})" for dep in unmet))
-        claimed = writer is not None and (
+        claimed = writer is not None and writer.get("state") != "idle" and (
             (owner is None or owner == writer["executor"])
             and task["id"] == writer["task_id"]
             and task.get("target_branch") == writer["target_branch"]

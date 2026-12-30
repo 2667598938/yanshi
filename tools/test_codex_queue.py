@@ -35,6 +35,12 @@ def done_task(task_id="A", owner="codex-2", **updates):
     return result
 
 
+def idle_writer():
+    return dict(mode="serial", state="idle", executor="codex-current",
+                previous_dispatch="suspended_by_owner", task_id=None,
+                workspace=None, target_branch=None, spec_ref=None, code_base_ref=None)
+
+
 class QueueTests(unittest.TestCase):
     def errors(self, *tasks):
         return "\n".join(codex_queue.validate_queue({"tasks": list(tasks)}))
@@ -107,13 +113,86 @@ class QueueTests(unittest.TestCase):
         queue = json.loads(codex_queue.DEFAULT_QUEUE.read_text(encoding="utf-8"))
         register = codex_queue.DEFAULT_QUEUE.with_name("HANDOFF-REGISTER.json")
         checkpoint = json.loads(register.read_text(encoding="utf-8"))["current_checkpoint"]
+        self.assertEqual(codex_queue.validate_queue(queue), [])
+        self.assert_checkpoint_matches(queue, checkpoint)
+
+    def assert_checkpoint_matches(self, queue, checkpoint):
         writer = queue["single_writer"]
+        self.assertEqual(checkpoint.get("state", "claimed"), writer.get("state", "claimed"))
+        if writer.get("state") == "idle":
+            for key in ("task_id", "target_branch", "workspace", "spec_ref", "code_base_ref"):
+                self.assertIsNone(writer[key], key)
+                self.assertIsNone(checkpoint[key], key)
+            self.assertIsNone(checkpoint["next_action"])
+            return
         task = next(t for t in queue["tasks"] if t["id"] == writer["task_id"])
         self.assertEqual(checkpoint.get("task_id"), task["id"])
         for key in ("target_branch", "spec_ref", "code_base_ref", "workspace"):
             self.assertEqual(checkpoint[key], writer[key], key)
             self.assertEqual(task[key], writer[key], key)
         self.assertEqual(checkpoint["next_action"], writer["next_action"])
+
+    def test_idle_can_resume_only_with_a_consistent_claim(self):
+        fields = dict(target_branch="fix/next", workspace="/work", spec_ref="a" * 40,
+                      code_base_ref="b" * 40)
+        record = task(owner="codex-current", status="working", **fields)
+        writer = dict(idle_writer(), state="claimed", task_id="A", next_action="检查", **fields)
+        queue = {"tasks": [record], "single_writer": writer}
+        self.assertEqual(codex_queue.validate_queue(queue), [])
+        self.assert_checkpoint_matches(queue, dict(writer))
+        self.assertIn("可写路径:", codex_queue.display_queue(queue))
+        for key in ("state", "target_branch", "task_id", "workspace", "spec_ref",
+                    "code_base_ref", "next_action"):
+            with self.subTest(key=key), self.assertRaises(AssertionError):
+                self.assert_checkpoint_matches(queue, {**writer, key: None})
+
+    def test_idle_has_no_claim_even_with_review_history(self):
+        queue = {"tasks": [task(owner="codex-current", status="review",
+                                audit_status="pending", target_branch="fix/old")],
+                 "single_writer": idle_writer()}
+        self.assertEqual(codex_queue.validate_queue(queue), [])
+        for owner in (None, "codex-current", "codex-3"):
+            output = codex_queue.display_queue(queue, owner)
+            self.assertIn("当前空闲", output)
+            self.assertIn("原并行派工已暂停", output)
+            for label in ("当前唯一执行者", "当前工作目录", "可写路径:", "下一动作:", "fix/old"):
+                self.assertNotIn(label, output)
+        self.assertFalse(codex_queue.dependency_completed(queue["tasks"][0]))
+        self.assertIn("历史范围:", codex_queue.display_queue(queue))
+
+    def test_idle_rejects_stale_fields_and_implicit_release(self):
+        writer = idle_writer()
+        queue = {"tasks": [task(status="review")], "single_writer": writer}
+        self.assert_checkpoint_matches(queue, dict(writer, next_action=None))
+        for field in ("task_id", "workspace", "target_branch", "spec_ref", "code_base_ref"):
+            with self.subTest(field=field):
+                for value in ("", "a" * 40):
+                    queue["single_writer"] = {**writer, field: value}
+                    self.assertIn("single_writer." + field, "\n".join(codex_queue.validate_queue(queue)))
+                queue["single_writer"] = {k: v for k, v in writer.items() if k != field}
+                self.assertTrue(codex_queue.validate_queue(queue))
+                queue["single_writer"] = writer
+                with self.assertRaises(AssertionError):
+                    self.assert_checkpoint_matches(queue, {**writer, "next_action": None, field: "old"})
+        for key, value in (("state", "typo"), ("state", None), ("state", "claimed"),
+                           ("mode", "parallel"), ("previous_dispatch", "running"),
+                           ("executor", ""), ("current_action", "write"), ("scope", "old"),
+                           ("next_action", "write")):
+            with self.subTest(key=key, value=value):
+                queue["single_writer"] = {**writer, key: value}
+                self.assertTrue(codex_queue.validate_queue(queue))
+        queue["single_writer"] = {k: v for k, v in writer.items() if k != "state"}
+        self.assertTrue(codex_queue.validate_queue(queue))
+
+    def test_idle_preserves_exclusivity_and_audit_gates(self):
+        queue = {"single_writer": idle_writer()}
+        for owner in ("codex-current", "codex-2"):
+            for status in ("assigned", "working", "fixing"):
+                with self.subTest(owner=owner, status=status):
+                    queue["tasks"] = [task(owner=owner, status=status)]
+                    self.assertIn("空闲时不得", "\n".join(codex_queue.validate_queue(queue)))
+        queue["tasks"] = [task(status="done", audit_status="pending")]
+        self.assertIn("未审计卡不能释放", "\n".join(codex_queue.validate_queue(queue)))
 
     def test_stacked_draft_handoffs(self):
         queue = json.loads(codex_queue.DEFAULT_QUEUE.read_text(encoding="utf-8"))
