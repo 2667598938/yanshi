@@ -4826,6 +4826,20 @@
         "code_candidate_sha": "01e00c7d76f4772b2540179458617af203984d60",
         "candidate_sha": "01e00c7d76f4772b2540179458617af203984d60",
         "integration_ci": "success"
+      },
+      {
+        "task_id": "GOV-355-REOPEN-CLOUD-CONFLICTS",
+        "target_branch": "fix/reopen-sync-conflicts-355",
+        "code_base_ref": "01e00c7d76f4772b2540179458617af203984d60",
+        "issue": 355,
+        "verification": "接续 #423 01e00c7d（10/10 自动检查通过，尚无独审）。从数据与关于重新核对暂缓冲突，按副本身份避免重登沿用旧选择。补齐同名任务科目、时段、阶段、原排期等字段。新增 2 例修复前失败，修复后定向 50 项、Vitest 全量 1648 项、Node 5 项、管理 82 项、独立启动的管理员浏览器双宽度、构建和格式检查通过。SQLite 浏览器 3 项、隔离 PostgreSQL 17.12 浏览器 8 项通过，含两份离线版本、409、暂缓、重新核图和按第 2 版提交回读第 3 版。均为自测，独审及真实环境另计。",
+        "next_action": "继续按 #343 核对累计候选 CI 与独审，保持 #354、#355 和 #356 回归，检查其余已批准模块与共学本机验收。",
+        "base_branch": "dev",
+        "audit_status": "pending",
+        "pr": 424,
+        "code_candidate_sha": "9fc37f157d1daa49624c7c32298c54459b81b125",
+        "candidate_sha": "9fc37f157d1daa49624c7c32298c54459b81b125",
+        "integration_ci": "in_progress"
       }
     ],
     "queue_review": {
@@ -4852,19 +4866,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "从数据设置重新核对暂缓处理的同步冲突，补全任务科目与排期等对照，切换账号不复用旧选择",
+    "scope": "接续 SFU-01，复核 25 人媒体回环，修正共学房重连时已失败订阅的恢复及过期错误提示",
     "workspace": "/workspace/yanshi-candidate",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "fix/reopen-sync-conflicts-355",
-    "code_base_ref": "01e00c7d76f4772b2540179458617af203984d60",
-    "issue": 355,
+    "target_branch": "fix/sfu-subscription-reconnect",
+    "code_base_ref": "9fc37f157d1daa49624c7c32298c54459b81b125",
+    "issue": 343,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "GOV-355-REOPEN-CLOUD-CONFLICTS",
-    "next_action": "继续按 #343 核对累计候选 CI 与独审，保持 #354、#355 和 #356 回归，检查其余已批准模块与共学本机验收。",
-    "verification": "接续 #423 01e00c7d（10/10 自动检查通过，尚无独审）。从数据与关于重新核对暂缓冲突，按副本身份避免重登沿用旧选择。补齐同名任务科目、时段、阶段、原排期等字段。新增 2 例修复前失败，修复后定向 50 项、Vitest 全量 1648 项、Node 5 项、管理 82 项、独立启动的管理员浏览器双宽度、构建和格式检查通过。SQLite 浏览器 3 项、隔离 PostgreSQL 17.12 浏览器 8 项通过，含两份离线版本、409、暂缓、重新核图和按第 2 版提交回读第 3 版。均为自测，独审及真实环境另计。",
+    "task_id": "SFU-01-SUBSCRIPTION-RECOVERY",
+    "next_action": "按 #343 回读当前候选检查与独审，保持共学、离线与附件回归，核实已批准模块的后续验收。真实设备与跨网验收另计。",
+    "verification": "接续 #424 9fc37f15（8/10，后端与隔离 PostgreSQL 浏览器仍在运行，尚无独审）。共学房信令或媒体重连后按轨道补订暂时失败的内容，撤回、设备错误与切房分开处理。修复前 3 项失败，最终定向 104 项、Vitest 全量 1652 项、另启管理员浏览器双宽度、Node 5 项、管理 82 项、后端 20 项及构建格式检查通过。双 Chromium 本机信令中断后恢复播放与音量，屏幕共享、重入通过。另测 #424 未改动的 Python 回环脚本，在四核配额下 25 人全互订仅 1078/1200 路，未通过。仍需容量复测、跨网真机与独立审查。",
     "integration_checks": [
       {
         "pr": 373,

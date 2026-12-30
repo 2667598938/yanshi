@@ -1,3 +1,5 @@
+import time
+
 from playwright.sync_api import sync_playwright
 
 from scripts.check_sfu_loopback import URL, grants
@@ -17,10 +19,17 @@ with sync_playwright() as pw:
     )
     pages = []
     errors = []
+    signal_connections = []
+
+    def monitor_signal(ws):
+        signal_connections.append((ws, ws.connect_to_server()))
+
     tokens = grants()
     try:
         for t in tokens[:2]:
             p = browser.new_page(viewport={"width": 390, "height": 800})
+            if pages:
+                p.route_web_socket("ws://127.0.0.1:17880/rtc*", monitor_signal)
             pages.append(p)
             p.on("pageerror", lambda e: errors.append(str(e)[:100]))
             p.goto("http://127.0.0.1:17885/localcheck")
@@ -48,6 +57,33 @@ with sync_playwright() as pw:
         b.locator("input[type=range]").fill("40")
         b.wait_for_function("document.querySelector('audio').volume===0.4")
         print("mute, camera, volume OK", flush=True)
+        # Disconnect only the second page's local signaling socket, without
+        # reloading the page, replacing the component, or obtaining a new grant.
+        before = len(signal_connections)
+        assert before
+        page_side, server_side = signal_connections[-1]
+        page_side.close(code=4001, reason="local reconnect check")
+        server_side.close()
+        deadline = time.monotonic() + 20
+        while len(signal_connections) <= before and time.monotonic() < deadline:
+            b.wait_for_timeout(100)
+        assert len(signal_connections) > before
+        b.wait_for_function(
+            """document.querySelector('header span').textContent.includes('2 / 25') &&
+            document.querySelectorAll('video').length === 2 &&
+            document.querySelectorAll('audio').length === 1 &&
+            document.querySelector('audio').volume === 0.4""",
+            timeout=20000,
+        )
+        b.wait_for_function(
+            """times => [...document.querySelectorAll('audio,video')].length === 3 &&
+            [...document.querySelectorAll('audio,video')].every((el,i) => el.currentTime > times[i])""",
+            arg=b.evaluate(
+                "[...document.querySelectorAll('audio,video')].map(el => el.currentTime)"
+            ),
+            timeout=15000,
+        )
+        print("signaling reconnect, playback and volume OK", flush=True)
         a.get_by_text("共享屏幕").click()
         b.wait_for_function(
             "document.querySelectorAll('video').length===3 && document.querySelector('.screen video')?.videoWidth>0",

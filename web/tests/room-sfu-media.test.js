@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, it, vi, expect } from 'vitest'
-import { RoomEvent, Track } from 'livekit-client'
+import {
+  ConnectionState,
+  RoomEvent,
+  SubscriptionError,
+  Track,
+  TrackPublication,
+} from 'livekit-client'
 import RoomSfuMedia from '../src/components/RoomSfuMedia.vue'
 
 vi.mock('../src/api', () => ({
@@ -106,6 +112,156 @@ it('paces the initial subscription burst and drops unpublished tracks', async ()
     expect(calls).toEqual([4, 0])
     vi.advanceTimersByTime(800)
     expect(calls).toEqual([4, 0, 1, 2, 5])
+  } finally {
+    w.unmount()
+    vi.useRealTimers()
+  }
+})
+
+async function subscriptionFixture(count) {
+  const w = mount(RoomSfuMedia, { props: { roomId: 1 } })
+  await w.findAll('button')[1].trigger('click')
+  await flushPromises()
+  const pubs = Array.from({ length: count }, (_, i) => ({
+    trackSid: 'track-' + i,
+    kind: Track.Kind.Video,
+    isSubscribed: false,
+    setSubscribed: vi.fn(),
+    permissionStatus: TrackPublication.PermissionStatus.Allowed,
+  }))
+  const tracks = new Map(pubs.map((pub) => [pub.trackSid, pub]))
+  const member = { identity: 'remote', trackPublications: tracks, videoTrackPublications: tracks }
+  client.remoteParticipants.set(member.identity, member)
+  vi.useFakeTimers()
+  try {
+    for (const pub of pubs) client.emit(RoomEvent.TrackPublished, pub, member)
+    vi.advanceTimersByTime(1000)
+    for (const pub of pubs) expect(pub.setSubscribed).toHaveBeenCalledExactlyOnceWith(true)
+    return { w, pubs, member }
+  } catch (error) {
+    w.unmount()
+    vi.useRealTimers()
+    throw error
+  }
+}
+
+it('重连仅重试暂时失败的订阅，成功、撤权、编码不支持或已撤回的轨道不会重发', async () => {
+  const { w, pubs, member } = await subscriptionFixture(6)
+  try {
+    const [failed, playing, denied, unsupported, removed, missing] = pubs
+    playing.isSubscribed = true
+    for (const pub of [failed, denied, removed])
+      client.emit(RoomEvent.TrackSubscriptionFailed, pub.trackSid, member)
+    denied.permissionStatus = TrackPublication.PermissionStatus.NotAllowed
+    client.emit(
+      RoomEvent.TrackSubscriptionFailed,
+      unsupported.trackSid,
+      member,
+      SubscriptionError.SE_CODEC_UNSUPPORTED,
+    )
+    client.emit(
+      RoomEvent.TrackSubscriptionFailed,
+      missing.trackSid,
+      member,
+      SubscriptionError.SE_TRACK_NOTFOUND,
+    )
+    member.trackPublications.delete(removed.trackSid)
+    client.emit(RoomEvent.TrackUnpublished, removed, member)
+    for (const state of [ConnectionState.SignalReconnecting, ConnectionState.Reconnecting]) {
+      client.emit(RoomEvent.ConnectionStateChanged, state)
+      await w.vm.$nextTick()
+      expect(w.text()).toContain('正在重新连接')
+    }
+    client.emit(RoomEvent.ConnectionStateChanged, ConnectionState.Connected)
+    client.emit(RoomEvent.Reconnected)
+    client.emit(RoomEvent.Reconnected)
+    vi.advanceTimersByTime(2000)
+    expect(failed.setSubscribed).toHaveBeenCalledTimes(2)
+    for (const pub of pubs.slice(1)) expect(pub.setSubscribed).toHaveBeenCalledTimes(1)
+  } finally {
+    w.unmount()
+    vi.useRealTimers()
+  }
+})
+
+it('研友轨道恢复或撤回时仅清理对应警告，不覆盖设备错误', async () => {
+  const {
+    w,
+    pubs: [a, b],
+    member,
+  } = await subscriptionFixture(2)
+  try {
+    client.emit(RoomEvent.MediaDevicesError)
+    for (const pub of [a, b]) client.emit(RoomEvent.TrackSubscriptionFailed, pub.trackSid, member)
+    await w.vm.$nextTick()
+    expect(w.text()).toContain('无法访问摄像头')
+    expect(w.text()).toContain('暂时无法接收')
+    a.isSubscribed = true
+    client.emit(RoomEvent.TrackSubscribed, { kind: Track.Kind.Video }, a, member)
+    await w.vm.$nextTick()
+    expect(w.text()).toContain('暂时无法接收')
+    member.trackPublications.delete(b.trackSid)
+    client.emit(RoomEvent.TrackUnpublished, b, member)
+    client.emit(RoomEvent.TrackSubscriptionFailed, b.trackSid, member)
+    await w.vm.$nextTick()
+    expect(w.text()).not.toContain('暂时无法接收')
+    expect(w.text()).toContain('无法访问摄像头')
+  } finally {
+    w.unmount()
+    vi.useRealTimers()
+  }
+})
+
+it('切房丢弃旧房间的失败记录和待重试订阅', async () => {
+  const {
+    w,
+    pubs: [pub],
+    member,
+  } = await subscriptionFixture(1)
+  try {
+    const old = client
+    old.emit(RoomEvent.TrackSubscriptionFailed, pub.trackSid, member)
+    old.emit(RoomEvent.Reconnected)
+    await w.setProps({ roomId: 2 })
+    old.emit(RoomEvent.TrackSubscriptionFailed, pub.trackSid, member)
+    vi.advanceTimersByTime(1000)
+    expect(pub.setSubscribed).toHaveBeenCalledTimes(1)
+    expect(w.text()).not.toContain('暂时无法接收')
+  } finally {
+    w.unmount()
+    vi.useRealTimers()
+  }
+})
+
+it('重连排队期间收到确定失败或研友离开时，取消重试和已失效的警告', async () => {
+  const {
+    w,
+    pubs: [a, b],
+    member,
+  } = await subscriptionFixture(2)
+  try {
+    for (const pub of [a, b])
+      client.emit(
+        RoomEvent.TrackSubscriptionFailed,
+        pub.trackSid,
+        member,
+        SubscriptionError.SE_UNKNOWN,
+      )
+    client.emit(RoomEvent.Reconnected)
+    client.emit(
+      RoomEvent.TrackSubscriptionFailed,
+      a.trackSid,
+      member,
+      SubscriptionError.SE_CODEC_UNSUPPORTED,
+    )
+    vi.advanceTimersByTime(350)
+    expect(a.setSubscribed).toHaveBeenCalledTimes(1)
+    expect(b.setSubscribed).toHaveBeenCalledTimes(2)
+    client.remoteParticipants.delete(member.identity)
+    client.emit(RoomEvent.ParticipantDisconnected, member)
+    client.emit(RoomEvent.TrackSubscriptionFailed, b.trackSid, member)
+    await w.vm.$nextTick()
+    expect(w.text()).not.toContain('暂时无法接收')
   } finally {
     w.unmount()
     vi.useRealTimers()

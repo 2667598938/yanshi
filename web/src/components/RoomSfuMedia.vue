@@ -1,12 +1,23 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { ConnectionState, Room, RoomEvent, Track, VideoPresets } from 'livekit-client'
+import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, shallowRef, watch } from 'vue'
+import {
+  ConnectionState,
+  Room,
+  RoomEvent,
+  SubscriptionError,
+  Track,
+  TrackPublication,
+  VideoPresets,
+} from 'livekit-client'
 import { roomApi } from '../api'
 
 const props = defineProps({ roomId: { type: Number, required: true } })
 const active = ref(false)
 const connecting = ref(false)
 const error = ref('')
+// A device warning and a remote subscription failure can coexist. Keep SDK
+// publication identities intact so late events cannot clear a replacement.
+const subscriptionFailures = shallowReactive(new Map())
 const connectionState = ref('disconnected')
 const muted = ref(false)
 const cameraOff = ref(true)
@@ -45,7 +56,12 @@ function subscriptions(client, current) {
       .slice(0, 2)
     for (const pub of batch) {
       pending.delete(pub.trackSid)
-      if (pub.isSubscribed || requested.has(pub)) continue
+      if (
+        pub.isSubscribed ||
+        requested.has(pub) ||
+        pub.permissionStatus === TrackPublication.PermissionStatus.NotAllowed
+      )
+        continue
       requested.add(pub)
       pub.setSubscribed(true)
     }
@@ -55,18 +71,52 @@ function subscriptions(client, current) {
     if (!pub.isSubscribed && !requested.has(pub)) pending.set(pub.trackSid, pub)
     if (!subscriptionTimer && pending.size) subscriptionTimer = setTimeout(drain, 0)
   }
-  function sync() {
-    pending.clear()
-    for (const participant of client.remoteParticipants.values()) {
-      for (const pub of participant.trackPublications.values()) enqueue(pub)
+  function failed(sid, participant, reason) {
+    if (!participant || client.remoteParticipants.get(participant.identity) !== participant) return
+    const pub = participant.trackPublications.get(sid)
+    if (!pub || pub.isSubscribed) return
+    const retryable = reason == null || reason === SubscriptionError.SE_UNKNOWN
+    if (!retryable) {
+      // A definitive failure can arrive while a retry is waiting in the queue.
+      pending.delete(sid)
+      requested.add(pub)
     }
+    subscriptionFailures.set(pub, retryable)
   }
-  return { enqueue, sync, remove: (pub) => pending.delete(pub.trackSid) }
+  function remove(pub) {
+    if (pending.get(pub.trackSid) === pub) pending.delete(pub.trackSid)
+    subscriptionFailures.delete(pub)
+    requested.delete(pub)
+  }
+  function sync(reconnected = false) {
+    pending.clear()
+    const gone = new Set(subscriptionFailures.keys())
+    for (const participant of client.remoteParticipants.values()) {
+      for (const pub of participant.trackPublications.values()) {
+        gone.delete(pub)
+        if (pub.isSubscribed) subscriptionFailures.delete(pub)
+        if (reconnected && subscriptionFailures.get(pub)) {
+          // One retry per transient failure, even if Reconnected fires twice.
+          subscriptionFailures.set(pub, false)
+          requested.delete(pub)
+        }
+        enqueue(pub)
+      }
+    }
+    for (const pub of gone) remove(pub)
+  }
+  return { enqueue, sync, failed, remove }
 }
 
 const statusText = computed(() => {
   if (connectionState.value === ConnectionState.Connected)
     return `${participantCount.value} / ${capacity.value} 在线`
+  if (
+    [ConnectionState.SignalReconnecting, ConnectionState.Reconnecting].includes(
+      connectionState.value,
+    )
+  )
+    return '正在重新连接…'
   if (connecting.value) return '正在连接…'
   return '未连接'
 })
@@ -234,11 +284,9 @@ async function connect(withCamera = true) {
     })
     const queue = subscriptions(client, current)
     listen(RoomEvent.TrackPublished, queue.enqueue)
-    listen(RoomEvent.TrackSubscriptionFailed, () => {
-      error.value = '部分研友的音视频暂时无法接收，请重新加入'
-    })
+    listen(RoomEvent.TrackSubscriptionFailed, queue.failed)
     listen(RoomEvent.TrackUnpublished, queue.remove)
-    listen(RoomEvent.Reconnected, queue.sync)
+    listen(RoomEvent.Reconnected, () => queue.sync(true))
     listen(RoomEvent.ParticipantConnected, refreshParticipants)
     listen(RoomEvent.ParticipantDisconnected, (participant) => {
       for (const [track, entry] of remoteAudio)
@@ -247,7 +295,8 @@ async function connect(withCamera = true) {
       queue.sync()
       refreshParticipants()
     })
-    listen(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+    listen(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+      subscriptionFailures.delete(publication)
       if (track.kind === Track.Kind.Audio) attachAudio(track, participant)
       refreshParticipants()
     })
@@ -336,6 +385,7 @@ function stop() {
   if (stopping) return
   stopping = true
   generation += 1
+  subscriptionFailures.clear()
   clearTimeout(subscriptionTimer)
   subscriptionTimer = null
   for (const row of videos.value) clearRemote(row)
@@ -378,6 +428,9 @@ onBeforeUnmount(() => {
     </header>
     <p v-if="!active">25 人 SFU 房间按需开启摄像头或仅开麦，离开页面时自动关闭设备。</p>
     <p v-if="error" role="alert" class="media-error">{{ error }}</p>
+    <p v-if="subscriptionFailures.size" role="status" class="media-error">
+      部分研友的音视频暂时无法接收，若持续未恢复，请重新加入。
+    </p>
     <div v-show="active || connecting" class="media-grid">
       <figure class="self-video">
         <video ref="selfVideo" autoplay muted playsinline aria-label="我的画面"></video>
