@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db, activateAccount, localAccountScope } from '../src/db'
+import { db, activateAccount, currentKey, localAccountScope } from '../src/db'
 import { attachmentApi, syncApi } from '../src/api'
 import {
   inspectLocalCopies,
@@ -2092,3 +2092,119 @@ it.each(['same-size', 'not-viewed', 'wrong-file', 'duplicate', 'held', 'broken',
     expect(await (await db.mistakes.get(id)).answerImages[1].text()).toBe('answer')
   },
 )
+
+async function sessionVersions() {
+  const id = 'offline-session'
+  const startedAt = Date.UTC(2026, 0, 2, 15, 58)
+  const first = {
+    id,
+    startedAt,
+    endedAt: startedAt + 630000,
+    date: '2026-01-02',
+    actualSec: 600,
+    pauseAccum: 30000,
+    maxPauseMs: 30000,
+    mode: 'stopwatch',
+    plannedMin: 0,
+    status: 'done',
+    end_reason: 'completed',
+    subjectId: 'math',
+    learningContent: '二重积分',
+    note: '第一份记录',
+  }
+  const second = {
+    ...first,
+    mode: 'timer',
+    plannedMin: 25,
+    status: 'quit',
+    end_reason: 'abandoned',
+    actualSec: 300,
+    endedAt: startedAt + 330000,
+    note: '第二份记录',
+  }
+  await db.sessions.put(first)
+  await db.outbox.bulkAdd(
+    [first, second].map((row, index) => ({
+      recordId: id,
+      type: 'session',
+      expectedRevision: 0,
+      record: { ...row, type: 'session' },
+      version: 'local-' + index,
+      createdAt: index,
+    })),
+  )
+  return { id, first, second, rows: await db.outbox.toArray() }
+}
+
+it.each(['current', 'other', 'delete'])(
+  '专注副本 %s 经断网重开和用户选择后只同步一次',
+  async (choice) => {
+    const { id, first, second, rows } = await sessionVersions()
+    await patchRecord('sessions', id, { note: '断网订正' })
+    if (choice === 'delete') await enqueueDelete('sessions', id)
+    resetSyncRuntime()
+    db.close()
+    await db.open()
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands).not.toHaveBeenCalled()
+    const [group] = await inspectLocalCopies(db)
+    expect(group).toMatchObject({ type: 'session', current: rows[0].id })
+    expect(group.rows[1].record).toEqual(rows[1].record)
+    const expected =
+      choice === 'other' ? second : choice === 'current' ? { ...first, note: '断网订正' } : null
+    expect(
+      await resolveLocalCopy(localAccountScope(), group, rows[choice === 'other' ? 1 : 0].id),
+    ).toBe(true)
+    expect(await db.sessions.get(id)).toEqual(expected ?? undefined)
+    expect(await syncNow()).toBe(true)
+    expect(syncApi.commands).toHaveBeenCalledTimes(1)
+    expect(syncApi.commands.mock.calls[0][1]).toEqual([
+      { id, expectedRevision: 0, record: expected && { ...expected, type: 'session' } },
+    ])
+    expect(await db.outbox.count()).toBe(0)
+  },
+)
+
+it.each([
+  { actualSec: 301 },
+  { startedAt: 0 },
+  { endedAt: Date.now() + 3600000 },
+  { mode: 'timer', plannedMin: 0 },
+  { pauseAccum: 400000 },
+  { maxPauseMs: 1800000 },
+  { date: '2026-01-03' },
+  { status: 'running' },
+  { end_reason: 'pause_timeout' },
+  { unknown: '未展示的原始信息' },
+  { conflict_flag: true },
+  { note: { text: '旧记录' } },
+])('存在无法确认的专注信息 %j 时禁止丢弃其他版本', async (patch) => {
+  const { rows } = await sessionVersions()
+  const [snapshot] = await inspectLocalCopies(db)
+  expect(snapshot.rows).toHaveLength(2)
+  await db.outbox.update(rows[1].id, { record: { ...rows[1].record, ...patch } })
+  const before = await db.outbox.toArray()
+  expect((await inspectLocalCopies(db))[0].rows).toBeUndefined()
+  expect(await resolveLocalCopy(localAccountScope(), snapshot, rows[0].id)).toBe(false)
+  expect(await db.outbox.toArray()).toEqual(before)
+})
+
+it('核对期间另一窗口更改专注记录后不得使用过期选择', async () => {
+  const { id, rows } = await sessionVersions()
+  const [snapshot] = await inspectLocalCopies(db)
+  await patchRecord('sessions', id, { note: '新批注' })
+  expect(await resolveLocalCopy(localAccountScope(), snapshot, rows[1].id)).toBe(false)
+  expect((await db.sessions.get(id)).note).toBe('新批注')
+  expect(await db.outbox.count()).toBe(2)
+})
+
+it('确认专注副本时又发现同编号计时快照，保留计时和全部记录', async () => {
+  const { id, rows } = await sessionVersions()
+  const [snapshot] = await inspectLocalCopies(db)
+  const timer = JSON.stringify({ id, startedAt: Date.now() })
+  localStorage.setItem(currentKey(), timer)
+  expect((await inspectLocalCopies(db))[0].rows).toBeUndefined()
+  expect(await resolveLocalCopy(localAccountScope(), snapshot, rows[1].id)).toBe(false)
+  expect(localStorage.getItem(currentKey())).toBe(timer)
+  expect(await db.outbox.count()).toBe(2)
+})

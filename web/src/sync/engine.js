@@ -8,12 +8,13 @@ import { RECORD_TABLES, SETTING_KEYS, conflictingIds } from './recordTypes'
 import { invalidDates, validateTimedRecord } from '../utils/learningRecordValidation'
 import { checkProfile, profileLabels } from '../utils/profileValidation'
 import { calibrateClock } from '../utils/clock'
-import { activeAccountId, db, localAccountScope, uid } from '../db'
+import { activeAccountId, db, localAccountScope, readCurrentRaw, uid } from '../db'
 import { syncApi } from '../api'
 import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
 import { useAuthStore } from '../stores/auth'
 import { toPlain as plain } from '../utils/plain'
+import { reviewableSession } from '../utils/sessionCopy'
 import { reviewableMistake, sameOriginals } from '../utils/mistakeCopy'
 import { isProvenMissedLegacyMigration } from '../utils/mistakeMigration'
 
@@ -613,6 +614,7 @@ const subjectFields = [
 function reviewableRecord(type, id, record) {
   if (record === null) return type !== 'subject'
   if (record?.type !== type || record.id !== id || Object.hasOwn(record, '_rev')) return false
+  if (type === 'session') return reviewableSession(record)
   if (type === 'mistake') return reviewableMistake(record, activeAccountId())
   if (type === 'subject')
     return (
@@ -652,11 +654,21 @@ async function reviewCopies(db, group) {
   const { id, rows } = group
   const { type } = rows[0]
   if (
-    !['task', 'subject', 'timeNode', 'mistake'].includes(type) ||
+    !['task', 'subject', 'timeNode', 'mistake', 'session'].includes(type) ||
     !rows.every((row) => row.type === type && row.expectedRevision === 0 && consistentChange(row))
   )
     return
   if (await db.syncMeta.get('conflict:' + id)) return
+  if (type === 'session') {
+    // A completed row can share an ID with a still-persisted timer after a
+    // crash. Let timer recovery settle it before offering a destructive choice.
+    try {
+      const raw = readCurrentRaw()
+      if (raw !== null && JSON.parse(raw)?.id === id) return
+    } catch {
+      return
+    }
+  }
   const table = TABLE_BY_TYPE[type]
   if (await occupiedByOtherType(db, id, table)) return
   const local = await db[table].get(id)

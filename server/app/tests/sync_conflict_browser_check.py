@@ -94,6 +94,7 @@ def test_resolving_elsewhere_allows_next_task_edit(client, task_site):
         pytest.param("tasks", False, id="False"),
         pytest.param("tasks", True, id="True"),
         pytest.param("subjects", True, id="subject"),
+        pytest.param("sessions", True, id="session"),
         pytest.param("mistakes", True, id="mistake"),
         pytest.param("mistakes", "images", id="mistake-images"),
         pytest.param("mistakes", "original", id="mistake-local-image"),
@@ -110,6 +111,41 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
         original = {"id": key, "type": "subject", "name": "高数", "archived": 0}
         other = {**original, "archived": 1}
         details = ("高数 · 使用中", "高数 · 已归档")
+    elif table == "sessions":
+        start = 1767369480000  # 2026-01-02 23:58 in the study timezone
+        original = {
+            "id": key,
+            "type": "session",
+            "mode": "stopwatch",
+            "plannedMin": 0,
+            "startedAt": start,
+            "endedAt": start + 630000,
+            "pauseAccum": 30000,
+            "maxPauseMs": 30000,
+            "date": "2026-01-02",
+            "status": "done",
+            "end_reason": "completed",
+            "actualSec": 600,
+            "note": "计入十分钟",
+        }
+        other = {
+            **original,
+            "mode": "timer",
+            "plannedMin": 25,
+            "endedAt": start + 330000,
+            "actualSec": 300,
+            "status": "quit",
+            "end_reason": "abandoned",
+            "note": "提前五分钟结束",
+        }
+        details = (
+            "正计时 · 10:00",
+            "倒计时 · 05:00",
+            "计入十分钟",
+            "提前五分钟结束",
+            "主动结束",
+            "北京时间",
+        )
     elif table == "mistakes":
         original = {"id": key, "type": "mistake", "content": "极限计算", "analysis": "先代入"}
         other = {**original, "content": "另一版极限计算", "analysis": "先做等价替换"}
@@ -304,7 +340,8 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
     snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
     rows = [r for r in snapshot["records"] if r["id"] == key]
     assert len(rows) == 1 and rows[0]["revision"] == 1
-    assert rows[0]["record"] == other
+    expected = {**other, "conflict_flag": False} if table == "sessions" else other
+    assert rows[0]["record"] == expected
     if mislabeled:
         assert not any(r["id"] == mislabeled["recordId"] for r in snapshot["records"])
         retained = reopened.evaluate(

@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-355-MISTAKE-LOCAL-ORIGINALS",
-    "scope": "错题多版本核对本机未上传的题图与解析图，保留选中原件",
+    "task_id": "GOV-355-SESSION-COPY-REVIEW",
+    "scope": "专注记录离线分歧核对、有效时长与删除选择",
     "workspace": "/workspace/yanshi-candidate",
-    "target_branch": "fix/offline-mistake-originals-355",
+    "target_branch": "fix/session-copy-review-355",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "a3cf9e90aa888547f198846b1730e059f76faa21",
-    "current_action": "接续 #418 a3cf9e90（CI 8/10，后端与隔离浏览器运行中，尚无独审）。本机原图仅限能唯一匹配的错题版本，确认时逐字节复核。新增 9 项先复现后修复，前端定向 202 通过，构建与格式通过，Chromium 在 SQLite 下 2 通过、隔离 PostgreSQL 17.12 下 8 通过。",
-    "next_action": "按 #355 和 #354 验证其他学习记录以及账号恢复时本机版本保护，持续回读 #343 的 CI 与独立审查。"
+    "code_base_ref": "2539374e4911433b3c9f0d644adcd67336a52841",
+    "current_action": "接续 #419 2539374e（CI 7/10，后端、隔离浏览器及容器运行中，无独审）。核对已结束的计时副本、学习日与暂停，保留计时快照和歧义版本。定向 326 通过，构建及格式通过，跨午夜版本核对在 SQLite 和隔离 PostgreSQL 17.12 的 Chromium 各 1 通过。",
+    "next_action": "继续核查 #355 学习偏好和个人档案的离线分歧，回读 #343 精确累计候选 CI 和独立审查。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9770,6 +9770,38 @@
         "web/tests/sync-boundaries.test.js"
       ],
       "delivery_gate_note": "接续 #418 a3cf9e90（CI 8/10，后端与隔离浏览器运行中，尚无独审）。本机原图仅限能唯一匹配的错题版本，确认时逐字节复核。新增 9 项先复现后修复，前端定向 202 通过，构建与格式通过，Chromium 在 SQLite 下 2 通过、隔离 PostgreSQL 17.12 下 8 通过。",
+      "integration_ci": "in_progress",
+      "pr": 419,
+      "code_candidate_sha": "2539374e4911433b3c9f0d644adcd67336a52841",
+      "candidate_sha": "2539374e4911433b3c9f0d644adcd67336a52841"
+    },
+    {
+      "scope": "专注记录离线分歧核对、有效时长与删除选择",
+      "workspace": "/workspace/yanshi-candidate",
+      "target_branch": "fix/session-copy-review-355",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "2539374e4911433b3c9f0d644adcd67336a52841",
+      "next_action": "继续核查 #355 学习偏好和个人档案的离线分歧，回读 #343 精确累计候选 CI 和独立审查。",
+      "id": "GOV-355-SESSION-COPY-REVIEW",
+      "issue": 355,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "release_status": "blocked",
+      "write_paths": [
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "server/app/tests/sync_conflict_browser_check.py",
+        "web/src/components/LocalTaskCopies.vue",
+        "web/src/sync/engine.js",
+        "web/src/utils/sessionCopy.js",
+        "web/tests/sync-boundaries.test.js"
+      ],
+      "delivery_gate_note": "接续 #419 2539374e（CI 7/10，后端、隔离浏览器及容器运行中，无独审）。核对已结束的计时副本、学习日与暂停，保留计时快照和歧义版本。定向 326 通过，构建及格式通过，跨午夜版本核对在 SQLite 和隔离 PostgreSQL 17.12 的 Chromium 各 1 通过。",
       "integration_ci": "not_run"
     }
   ],
