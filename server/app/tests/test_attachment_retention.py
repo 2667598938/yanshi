@@ -520,3 +520,34 @@ def test_published_campaign_hides_legacy_images_without_changing_ownership(clien
     assert not updated.get("unavailable_images")
     assert listed(reader)[campaign["id"]]["cover_key"] == public
     assert view(client, admin, private).is_success
+
+
+def test_reclaim_only_confirmed_images_still_unreferenced(client, retention_store):
+    admin = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    reader = h(member(client, admin)["access_token"])
+    free, reserved, later = [
+        upload(client, ROOT + "/image", admin, biz="mistake").json()["data"]["key"]
+        for _ in range(3)
+    ]
+    foreign = upload(client, ROOT + "/image", reader, biz="mistake").json()["data"]["key"]
+    age(client, free, reserved, foreign)
+    assert "candidates" not in client.get(ROOT + "/storage", headers=admin).json()["data"]
+    preview = client.get(ROOT + "/storage?include_candidates=true", headers=admin).json()["data"]
+    assert {entry["key"] for entry in preview["candidates"]} == {free, reserved}
+    assert sum(entry["size"] for entry in preview["candidates"]) == preview["orphan_bytes"]
+    # One candidate has since been submitted and another just aged into the
+    # grace cutoff. Neither the new orphan nor a different owner is approved.
+    age(client, later)
+    campaign = create_campaign(client, admin)
+    with client.app.state.session_factory() as db:
+        db.get(MarketingCampaign, campaign["id"]).cover_key = reserved
+        db.commit()
+    endpoint = ROOT + "/reclaim-selected"
+    assert client.post(endpoint, headers=admin, json=[]).status_code == 400
+    request = [free, foreign, reserved, free]
+    result = client.post(endpoint, headers=admin, json=request).json()["data"]
+    assert result["deleted"] == 1 and result["failed"] == 0
+    assert client.post(endpoint, headers=admin, json=request).json()["data"]["deleted"] == 0
+    assert not (retention_store / free).exists()
+    for key in (reserved, foreign, later):
+        assert (retention_store / key).is_file()

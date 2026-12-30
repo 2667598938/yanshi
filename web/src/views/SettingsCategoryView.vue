@@ -58,6 +58,7 @@ import {
   pauseSyncForAccountSwitch,
   resumeSyncAfterAccountSwitch,
 } from '../sync/engine'
+import { reclaimPreview } from '../utils/imageReclaim'
 import { buildBackup } from '../utils/backup'
 import { previewBackup, restoreBackup } from '../utils/restore'
 import { fmtMinutes, todayKey } from '../utils/date'
@@ -159,6 +160,7 @@ function captureDataScope() {
 }
 
 function resetDataActions() {
+  resetStorage()
   dataGeneration++
   fileSelection++
   clearScope = previewScope = null
@@ -294,6 +296,22 @@ const catalog = useSchoolsStore()
 const schoolCatalog = computed(() => catalog.rows)
 const imageSpace = ref(null)
 const storageBusy = ref(false)
+const storageError = ref('')
+let storageSession
+function resetStorage() {
+  storageSession?.controller.abort()
+  storageSession = null
+  imageSpace.value = null
+  storageBusy.value = false
+  storageError.value = ''
+}
+watch(
+  sheetType,
+  (type) => {
+    if (type !== 'storage') resetStorage()
+  },
+  { flush: 'sync' },
+)
 function fmtBytes(n) {
   const value = Number(n) || 0
   if (value >= 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + 'MB'
@@ -501,34 +519,58 @@ async function exportBackup() {
   }
 }
 
-async function openStorage() {
-  sheetType.value = 'storage'
-  imageSpace.value = null
+async function loadStorage(session) {
   try {
-    imageSpace.value = await attachmentApi.storage()
-  } catch (e) {
-    toast(e.message)
+    const summary = await attachmentApi.storage()
+    if (!session.current()) return
+    const preview = await reclaimPreview(session.db, summary)
+    if (session.current()) imageSpace.value = preview
+  } catch (error) {
+    if (!session.current()) return
+    imageSpace.value = null
+    storageError.value = error.message || '图片空间读取失败，请重试'
   }
 }
 
+async function openStorage() {
+  const scope = captureDataScope()
+  if (!scope.isCurrent() || !auth.user || auth.awaitingLocalAccount)
+    return toast('请先完成账号登录')
+  resetStorage()
+  sheetType.value = 'storage'
+  const controller = new AbortController()
+  storageSession = {
+    controller,
+    db: scope.db,
+    current: () => !controller.signal.aborted && scope.isCurrent() && !auth.awaitingLocalAccount,
+  }
+  await loadStorage(storageSession)
+}
+
 async function reclaimImages() {
-  if (storageBusy.value) return
-  if (
-    !(await askConfirm(
-      '只回收超过 24 小时且未被引用的个人图片。已提交的凭证和运营素材会保留。确认回收？',
-    ))
-  )
-    return
+  const session = storageSession
+  const preview = imageSpace.value
+  if (storageBusy.value || !session?.current() || !preview?.orphan_count) return
   storageBusy.value = true
   try {
-    const result = await attachmentApi.reclaim()
-    const pending = result.failed ? `，另有 ${result.failed} 张待系统重试，暂未释放空间` : ''
-    toast(`已回收 ${result.deleted} 张，释放 ${fmtBytes(result.freed_bytes)}${pending}`)
-    imageSpace.value = await attachmentApi.storage()
-  } catch (e) {
-    toast(e.message)
+    const confirmed = await askConfirm(
+      `确认回收本次清单中的 ${preview.orphan_count} 张图片？仅处理上传超过 ${preview.grace_hours} 小时、复查后仍未引用的本人图片。其他设备未同步的更改无法核对，回收后无法恢复。`,
+      { signal: session.controller.signal, danger: true, confirmLabel: '确认回收' },
+    )
+    if (!confirmed || !session.current()) return
+    const latest = await reclaimPreview(session.db, preview)
+    if (!session.current()) return
+    if (latest.orphan_count) {
+      const result = await attachmentApi.reclaim(latest.candidates.map((item) => item.key))
+      if (!session.current()) return
+      const pending = result.failed ? `，另有 ${result.failed} 张待系统重试，暂未释放空间` : ''
+      toast(`已回收 ${result.deleted} 张，释放 ${fmtBytes(result.freed_bytes)}${pending}`)
+    } else toast('图片已被本机记录引用，本次未回收')
+    await loadStorage(session)
+  } catch (error) {
+    if (session.current()) toast(error.message || '请重新读取图片清单')
   } finally {
-    storageBusy.value = false
+    if (session.current()) storageBusy.value = false
   }
 }
 
@@ -1126,19 +1168,29 @@ function closeAndManageSchools() {
 
         <template v-else-if="sheetType === 'storage'">
           <div class="sheet-title">图片空间与回收</div>
-          <div v-if="!imageSpace" class="sheet-sub">正在读取空间用量…</div>
+          <div v-if="storageError" role="alert" class="sheet-sub">
+            {{ storageError }}
+            <button class="btn btn-outline btn-block" @click="openStorage">重新读取</button>
+          </div>
+          <div v-else-if="!imageSpace" class="sheet-sub">正在读取空间用量…</div>
           <div v-else class="about-body">
             <p>
               已用 {{ fmtBytes(imageSpace.used_bytes) }} / {{ fmtBytes(imageSpace.quota_bytes) }}
             </p>
             <p>
-              可安全回收：{{ imageSpace.orphan_count }} 张，约
+              本次可回收：{{ imageSpace.orphan_count }} 张，约
               {{ fmtBytes(imageSpace.orphan_bytes) }}。
+            </p>
+            <p v-if="imageSpace.held">
+              已保留本机错题、待同步记录或 AI 草稿引用的 {{ imageSpace.held }} 张图片。
+            </p>
+            <p v-if="imageSpace.remaining">
+              每次最多回收 500 张，另外 {{ imageSpace.remaining }} 张需分批核对。
             </p>
             <p class="about-h">回收规则</p>
             <p>
               只处理上传超过 {{ imageSpace.grace_hours }} 小时、且未被错题图片、梦校相册/校徽、AI
-              对话、头像、励志投稿、订单或工单引用的本人附件。运营素材不参与个人空间回收。
+              对话、头像、励志投稿、订单或工单引用的本人附件。运营素材不参与个人空间回收。请先同步其他设备上的记录。
             </p>
             <button
               class="btn btn-outline btn-block"

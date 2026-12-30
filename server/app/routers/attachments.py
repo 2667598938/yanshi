@@ -1,9 +1,10 @@
 """图片附件接口（头像 / 错题 / 梦校相册）。"""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response
+from pydantic import Field
 from sqlalchemy import select
 
 from ..deps import audit, get_current_user, get_db
@@ -122,14 +123,44 @@ def view(key: str, request: Request, user: User = Depends(get_current_user), db=
 
 
 @router.get("/storage")
-def storage(request: Request, user: User = Depends(get_current_user), db=Depends(get_db)):
+def storage(
+    request: Request,
+    include_candidates: bool = False,
+    user: User = Depends(get_current_user),
+    db=Depends(get_db),
+):
     settings = request.app.state.settings
-    return ok(logic.storage_summary(db, user.id, settings.storage_quota_bytes))
+    return ok(
+        logic.storage_summary(
+            db, user.id, settings.storage_quota_bytes, include_candidates=include_candidates
+        )
+    )
 
 
 @router.post("/reclaim")
 def reclaim(request: Request, user: User = Depends(get_current_user), db=Depends(get_db)):
+    return _reclaim(request, user, db, None)
+
+
+@router.post("/reclaim-selected")
+def reclaim_selected(
+    request: Request,
+    keys: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=255)]],
+        Body(min_length=1, max_length=500),
+    ],
+    user: User = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    # A separate route prevents older servers from silently ignoring a filter
+    # and reclaiming all orphans when a new client confirms just a subset.
+    return _reclaim(request, user, db, set(keys))
+
+
+def _reclaim(request, user, db, selected):
     rows = logic.orphan_attachments(db, user.id, lock=True)
+    if selected is not None:
+        rows = [row for row in rows if row.object_key in selected]
     keys = [row.object_key for row in rows]
     for row in rows:
         logic.mark_deleted(row)

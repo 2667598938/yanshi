@@ -37,9 +37,9 @@ def task_site(client):
                 data={"email": "circle-1@test.com", "password": "Circle2026!"},
             ).ok
 
-            def open_tasks():
+            def open_tasks(path="/tasks"):
                 page = ctx.new_page()
-                page.goto(origin + "/tasks", wait_until="domcontentloaded")
+                page.goto(origin + path, wait_until="domcontentloaded")
                 return page
 
             yield uid, me, ctx, open_tasks
@@ -470,3 +470,43 @@ def test_rejected_legacy_command_keeps_original_and_syncs_other_task(client, tas
         timeout=15000,
     )
     assert pending.json_value() == [old]
+
+
+def test_reclaim_rechecks_offline_draft_after_confirmation(client, task_site):
+    from playwright.sync_api import expect
+
+    from app.tests.test_attachment import upload
+    from app.tests.test_attachment_retention import ROOT, age, view
+
+    uid, me, _, open_tasks = task_site
+    first, second = [
+        upload(client, ROOT + "/image", me, biz="mistake").json()["data"]["key"] for _ in range(2)
+    ]
+    age(client, first, second)
+    page = open_tasks("/me/data")
+    page.get_by_role("button", name="图片空间与回收").click()
+    page.get_by_role("button", name="回收 2 张未引用图片").click()
+    expect(page.get_by_role("dialog")).to_contain_text("复查后仍未引用")
+    # Commit the same IndexedDB draft write while the dialog is showing.
+    page.evaluate(
+        """({name, key}) => new Promise((resolve, reject) => {
+            const request = indexedDB.open(name)
+            request.onerror = () => reject(request.error)
+            request.onsuccess = () => {
+                const db = request.result
+                const tx = db.transaction("kv", "readwrite")
+                tx.oncomplete = () => resolve(true)
+                tx.onabort = () => reject(tx.error)
+                tx.objectStore("kv").put({key:"ai:draft:1",value:{images:[{key}]}})
+                db.close()
+            }
+        })""",
+        {"name": f"yanshi_db_u{uid}", "key": first},
+    )
+    with page.expect_response("**/attachments/reclaim-selected") as result:
+        page.get_by_test_id("confirm-ok").click()
+    assert result.value.ok and result.value.request.post_data_json == [second]
+    assert result.value.json()["data"]["deleted"] == 1
+    expect(page.get_by_role("button", name="回收 0 张未引用图片")).to_be_disabled()
+    assert view(client, me, first).is_success
+    assert view(client, me, second).status_code == 404

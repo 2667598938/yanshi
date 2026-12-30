@@ -493,13 +493,20 @@ def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS, lock=Fals
     return [row for row in rows if row.object_key not in used]
 
 
-def storage_summary(db, user_id, quota_bytes, *, grace_hours=ORPHAN_GRACE_HOURS):
+def storage_summary(
+    db, user_id, quota_bytes, *, grace_hours=ORPHAN_GRACE_HOURS, include_candidates=False
+):
     used = used_bytes(db, user_id)
     orphans = orphan_attachments(db, user_id, grace_hours=grace_hours)
-    return {
+    summary = {
         "used_bytes": used,
         "quota_bytes": int(quota_bytes),
         "orphan_count": len(orphans),
         "orphan_bytes": sum(int(row.size_bytes or 0) for row in orphans),
         "grace_hours": grace_hours,
     }
+    if include_candidates:
+        summary["candidates"] = [
+            {"key": row.object_key, "size": int(row.size_bytes or 0)} for row in orphans
+        ]
+    return summary

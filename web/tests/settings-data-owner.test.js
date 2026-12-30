@@ -7,6 +7,7 @@ import { buildBackup } from '../src/utils/backup'
 import Settings from '../src/views/SettingsCategoryView.vue'
 import { db, activateAccount, currentKey, readCurrentRaw, writeCurrentRaw } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
+import { attachmentApi } from '../src/api'
 import {
   pauseSyncForAccountSwitch,
   resumeSyncAfterAccountSwitch,
@@ -30,7 +31,7 @@ vi.mock('../src/api', () => ({
   timerApi: {},
   authApi: {},
   publicApi: { config: vi.fn().mockResolvedValue({ enabled_auth_channels: [] }) },
-  attachmentApi: {},
+  attachmentApi: { storage: vi.fn(), reclaim: vi.fn() },
   messageApi: { unread: vi.fn().mockResolvedValue({ count: 0 }) },
 }))
 vi.mock('../src/sync/engine', async (original) => ({
@@ -491,4 +492,108 @@ it.each(['confirm', 'switch'])('同题不同解析展示全部复习记录，核
     expect(useMistakesStore().list.find((row) => row.id === id)).toEqual(other),
   )
   expect(await db.outbox.toArray()).toMatchObject([{ record: { ...other, type: 'mistake' } }])
+})
+
+function storageWith(...keys) {
+  return {
+    used_bytes: 2048,
+    quota_bytes: 4096,
+    grace_hours: 24,
+    orphan_count: keys.length,
+    orphan_bytes: keys.length * 512,
+    candidates: keys.map((key) => ({ key, size: 512 })),
+  }
+}
+async function showStorage(...keys) {
+  attachmentApi.storage.mockResolvedValue(storageWith(...keys))
+  await button('图片空间与回收').trigger('click')
+  await vi.waitFor(() => expect(button('张未引用图片')).toBeDefined())
+}
+it.each(['switch', 'relogin', 'close'])('图片回收的确认失效后不继续执行 %s', async (action) => {
+  await showStorage('mistake/31/a.jpg')
+  await button('张未引用图片').trigger('click')
+  expect(confirmState.visible).toBe(true)
+  if (action === 'switch') await switchToB()
+  if (action === 'relogin') auth.sessionGeneration++
+  if (action === 'close') await wrapper.get('.sheet .btn-ghost').trigger('click')
+  const expired = !confirmState.visible
+  confirmOk()
+  await flushPromises()
+  expect(attachmentApi.reclaim).not.toHaveBeenCalled()
+  expect(expired).toBe(true)
+})
+
+it('确认成功和发请求之间重登，原确认不能继续回收', async () => {
+  await showStorage('mistake/31/a.jpg')
+  await button('张未引用图片').trigger('click')
+  confirmOk()
+  auth.sessionGeneration++
+  await flushPromises()
+  expect(attachmentApi.reclaim).not.toHaveBeenCalled()
+})
+
+it('关闭重开后旧的图片用量不能覆盖新清单', async () => {
+  const read = pending()
+  attachmentApi.storage.mockReturnValueOnce(read.promise)
+  await button('图片空间与回收').trigger('click')
+  await wrapper.get('.sheet .btn-ghost').trigger('click')
+  await showStorage('new-1', 'new-2')
+  read.release(storageWith('old'))
+  await flushPromises()
+  expect(button('回收 2 张未引用图片')).toBeDefined()
+})
+
+it('图片回收排除本机记录、离线副本、待确认命令、冲突和 AI 草稿，确认时重新核对', async () => {
+  const keys = ['local', 'offline', 'inflight', 'held', 'draft', 'new', 'free'].map(
+    (x) => 'mistake/31/' + x + '.jpg',
+  )
+  await db.mistakes.put({ id: 'm', images: [keys[0]] })
+  await db.outbox.add({ type: 'mistake', recordId: 'm', record: { answerImages: [keys[1]] } })
+  await db.syncMeta.put({
+    key: 'pendingLearningCommand',
+    value: { items: [{ record: { images: [keys[2]] } }] },
+  })
+  await db.syncMeta.put({ key: 'conflict:m', value: { localRecord: { images: [keys[3]] } } })
+  await db.kv.put({ key: 'ai:draft:7', value: { images: [{ key: keys[4] }] } })
+  await showStorage(...keys)
+  expect(button('回收 2 张未引用图片')).toBeDefined()
+  await button('张未引用图片').trigger('click')
+  await db.kv.put({ key: 'ai:draft', value: { images: [keys[5]] } })
+  attachmentApi.reclaim.mockResolvedValue({ deleted: 1, freed_bytes: 512, failed: 0 })
+  confirmOk()
+  await vi.waitFor(() => expect(attachmentApi.reclaim).toHaveBeenCalledWith([keys[6]]))
+})
+
+it('旧服务端未提供确认清单时不执行全量回收，可重新读取后分批确认', async () => {
+  attachmentApi.storage.mockResolvedValueOnce({ orphan_count: 501 })
+  await button('图片空间与回收').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('暂时无法核对图片清单')
+  expect(button('张未引用图片')).toBeUndefined()
+  const keys = Array.from({ length: 501 }, (_, i) => 'key' + i)
+  attachmentApi.storage.mockResolvedValueOnce(storageWith(...keys))
+  await button('重新读取').trigger('click')
+  await vi.waitFor(() => expect(button('回收 500 张未引用图片')).toBeDefined())
+  expect(wrapper.text()).toContain('另外 1 张需分批核对')
+  await button('张未引用图片').trigger('click')
+  confirmCancel()
+  await flushPromises()
+  expect(attachmentApi.reclaim).not.toHaveBeenCalled()
+})
+
+it('回收响应迟到时不刷新新账号的空间或显示旧结果', async () => {
+  const response = pending()
+  attachmentApi.reclaim.mockReturnValueOnce(response.promise)
+  await showStorage('old')
+  await button('张未引用图片').trigger('click')
+  confirmOk()
+  await vi.waitFor(() => expect(attachmentApi.reclaim).toHaveBeenCalledOnce())
+  await switchToB()
+  await showStorage('new-a', 'new-b')
+  toast.mockClear()
+  response.release({ deleted: 1, freed_bytes: 512, failed: 0 })
+  await flushPromises()
+  expect(attachmentApi.storage).toHaveBeenCalledTimes(2)
+  expect(button('回收 2 张未引用图片').element.disabled).toBe(false)
+  expect(toast).not.toHaveBeenCalled()
 })

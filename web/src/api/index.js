@@ -140,8 +140,8 @@ export const attachmentApi = {
     })
   },
   remove: (key) => http.del('/attachments', { query: { key } }),
-  storage: () => http.get('/attachments/storage'),
-  reclaim: () => http.post('/attachments/reclaim', {}),
+  storage: () => http.get('/attachments/storage', { query: { include_candidates: true } }),
+  reclaim: (keys) => http.post('/attachments/reclaim-selected', keys),
 }
 
 // ------------------------------------------------------------ 院校

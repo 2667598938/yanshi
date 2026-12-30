@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-355-MISTAKE-TEXT-REVIEW",
-    "scope": "纯文字错题本机分歧副本的展示、选择与原子回写，保留无法完整核对的含图版本",
+    "task_id": "GOV-354-RECLAIM-PREVIEW",
+    "scope": "图片回收绑定原会话、确认清单，保护本机错题和 AI 草稿引用",
     "workspace": "/workspace/yanshi-candidate",
-    "target_branch": "fix/offline-mistake-review-355",
+    "target_branch": "fix/storage-reclaim-scope-354",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2",
-    "current_action": "新增 13 项本机核对及 2 项旧窗口测试在实现前失败。初版误拦无展示快照的同轮复习，已恢复原行为。最终 Vitest 1558 通过、1 跳过，Node 5 项、构建、管理工具 82 项通过。Chromium 断线重开和实际同步回读在 SQLite 及隔离 PostgreSQL 17.12 各通过 1 项。含图、未知字段及无法证明归属的版本保留，不提供破坏性选择。#415 当前候选与模拟合并树一致，8 项成功，2 项进行中，未独审。",
-    "next_action": "先补 #354 图片回收的会话隔离和 #356 本机引用保护，再接续 #355 含图错题核对，跟进 #343 累计 CI 与独立复审。"
+    "code_base_ref": "99bcafb7d00f0f263add39818cf00a70b32094ef",
+    "current_action": "改动前 5 项界面测试和 2 项接口测试失败。整改后前端定向 296 项、构建、SQLite 附件 33 项通过。Chromium 验证确认期间写入的草稿引用仍受保护。首次 PostgreSQL 浏览器测试跳转时未找到设置入口，改为直接打开数据页后，隔离 PostgreSQL 17.12 的 3 项和 SQLite 浏览器 1 项通过。#416 模拟合并树与候选一致，8 项检查成功，2 项进行中，独审待办。",
+    "next_action": "接续 #355 含图错题版本核对，回读 #343 累计候选检查及独立复审。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9662,6 +9662,43 @@
         "web/tests/sync-boundaries.test.js"
       ],
       "delivery_gate_note": "新增 13 项本机核对及 2 项旧窗口测试在实现前失败。初版误拦无展示快照的同轮复习，已恢复原行为。最终 Vitest 1558 通过、1 跳过，Node 5 项、构建、管理工具 82 项通过。Chromium 断线重开和实际同步回读在 SQLite 及隔离 PostgreSQL 17.12 各通过 1 项。含图、未知字段及无法证明归属的版本保留，不提供破坏性选择。#415 当前候选与模拟合并树一致，8 项成功，2 项进行中，未独审。",
+      "integration_ci": "in_progress",
+      "pr": 416,
+      "code_candidate_sha": "99bcafb7d00f0f263add39818cf00a70b32094ef",
+      "candidate_sha": "99bcafb7d00f0f263add39818cf00a70b32094ef"
+    },
+    {
+      "scope": "图片回收绑定原会话、确认清单，保护本机错题和 AI 草稿引用",
+      "workspace": "/workspace/yanshi-candidate",
+      "target_branch": "fix/storage-reclaim-scope-354",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "99bcafb7d00f0f263add39818cf00a70b32094ef",
+      "next_action": "接续 #355 含图错题版本核对，回读 #343 累计候选检查及独立复审。",
+      "id": "GOV-354-RECLAIM-PREVIEW",
+      "issue": 354,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "release_status": "blocked",
+      "write_paths": [
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/support-attachment-operation.md",
+        "server/app/routers/attachments.py",
+        "server/app/services/attachments.py",
+        "server/app/tests/sync_conflict_browser_check.py",
+        "server/app/tests/test_attachment_retention.py",
+        "server/scripts/check_postgres_room_migration.sh",
+        "web/src/api/index.js",
+        "web/src/utils/imageReclaim.js",
+        "web/src/views/SettingsCategoryView.vue",
+        "web/tests/settings-data-owner.test.js"
+      ],
+      "delivery_gate_note": "改动前 5 项界面测试和 2 项接口测试失败。整改后前端定向 296 项、构建、SQLite 附件 33 项通过。Chromium 验证确认期间写入的草稿引用仍受保护。首次 PostgreSQL 浏览器测试跳转时未找到设置入口，改为直接打开数据页后，隔离 PostgreSQL 17.12 的 3 项和 SQLite 浏览器 1 项通过。#416 模拟合并树与候选一致，8 项检查成功，2 项进行中，独审待办。",
       "integration_ci": "not_run"
     }
   ],
