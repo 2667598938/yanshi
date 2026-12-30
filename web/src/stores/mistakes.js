@@ -35,7 +35,7 @@ function due(row, now) {
 
 // Compare the detail the learner actually opened. A sync acknowledgement can
 // change _rev alone, and a review changes the schedule without touching updatedAt.
-function deletionVersion(row) {
+export function mistakeVersion(row) {
   if (!row) return null
   return JSON.stringify([
     row.id,
@@ -180,8 +180,8 @@ export const useMistakesStore = defineStore('mistakes', {
           scope.assertCurrent()
           const row = await scope.db.mistakes.get(id)
           if (!row) return { status: 'missing' }
-          // Don't overwrite an edit received while the user was choosing photos.
-          if (original && original.updatedAt !== row.updatedAt) return { status: 'changed' }
+          // Two offline versions can have the same modification time.
+          if (original && original !== mistakeVersion(row)) return { status: 'changed' }
           const value = { ...row, ...changes }
           // Two tabs may save different blobs in the same millisecond.
           if (Number.isSafeInteger(row.updatedAt) && value.updatedAt <= row.updatedAt)
@@ -203,13 +203,13 @@ export const useMistakesStore = defineStore('mistakes', {
       const scope = localAccountScope()
       const { mistakes, outbox, syncMeta } = scope.db
       const item = this.list.find((row) => row.id === id)
-      const shown = deletionVersion(presented || item)
+      const shown = mistakeVersion(presented || item)
       const result = await scope.db.transaction('rw', mistakes, outbox, syncMeta, async () => {
         scope.assertCurrent()
         if (await syncMeta.get(`conflict:${id}`)) return { status: 'conflict' }
         const current = await mistakes.get(id)
         if (!current) return { status: 'missing' }
-        if (deletionVersion(current) !== shown) return { status: 'changed', row: current }
+        if (mistakeVersion(current) !== shown) return { status: 'changed', row: current }
         scope.assertCurrent()
         // Dexie nests the delete and outbox change under this same write lock.
         await enqueueDelete('mistakes', id)
@@ -238,6 +238,9 @@ export const useMistakesStore = defineStore('mistakes', {
       const shown = presented || item
       const fromStage = reviewStage(shown)
       const dueAt = shown.nextReviewAt
+      // An explicit answer belongs to the displayed copy. A caller without
+      // a presentation snapshot reviews the latest row of the same round.
+      const version = mistakeVersion(presented)
       const result = await scope.db.transaction('rw', mistakes, outbox, syncMeta, async () => {
         scope.assertCurrent()
         const current = await mistakes.get(id)
@@ -246,7 +249,8 @@ export const useMistakesStore = defineStore('mistakes', {
         if (
           !due(current, now) ||
           reviewStage(current) !== fromStage ||
-          current.nextReviewAt !== dueAt
+          current.nextReviewAt !== dueAt ||
+          (version !== null && mistakeVersion(current) !== version)
         ) {
           return { advanced: false, row: current }
         }
@@ -280,7 +284,11 @@ export const useMistakesStore = defineStore('mistakes', {
       // Never bring back a removed record or replace a newer in-memory snapshot.
       if (this.list.includes(item)) {
         if (result.missing) this.list = this.list.filter((x) => x !== item)
-        else if (result.row) Object.assign(item, result.row)
+        else if (result.row) {
+          // A different copy may omit fields that were set on the old one.
+          if (!result.advanced) this.list[this.list.indexOf(item)] = result.row
+          else Object.assign(item, result.row)
+        }
       }
       if (result.conflict) return { advanced: false, conflict: true }
       return { advanced: result.advanced }

@@ -14,6 +14,7 @@ import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
 import { useAuthStore } from '../stores/auth'
 import { toPlain as plain } from '../utils/plain'
+import { textMistakeCopy } from '../utils/mistakeCopy'
 import { isProvenMissedLegacyMigration } from '../utils/mistakeMigration'
 
 const TYPE_BY_TABLE = {
@@ -612,6 +613,7 @@ const subjectFields = [
 function reviewableRecord(type, id, record) {
   if (record === null) return type !== 'subject'
   if (record?.type !== type || record.id !== id || Object.hasOwn(record, '_rev')) return false
+  if (type === 'mistake') return textMistakeCopy(record)
   if (type === 'subject')
     return (
       typeof record.name === 'string' &&
@@ -650,7 +652,7 @@ async function reviewCopies(db, group) {
   const { id, rows } = group
   const { type } = rows[0]
   if (
-    !['task', 'subject', 'timeNode'].includes(type) ||
+    !['task', 'subject', 'timeNode', 'mistake'].includes(type) ||
     !rows.every(
       (row) =>
         row.type === type &&
@@ -665,6 +667,10 @@ async function reviewCopies(db, group) {
   if (await occupiedByOtherType(db, id, table)) return
   const local = await db[table].get(id)
   if (local?._rev) return
+  if (type === 'mistake' && local) {
+    const { _rev, ...live } = local
+    if (!textMistakeCopy(live)) return
+  }
   const current = rows.find((row) => matchesLocalCopy(row, type, local ?? null))
   if (current) return { id, type, label: TYPE_LABEL[type], rows, current: current.id }
 }

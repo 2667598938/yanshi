@@ -1852,3 +1852,102 @@ it.each([
   expect(await db.syncMeta.get(saved.key)).toEqual(saved)
   expect(await db.outbox.toArray()).toEqual(items)
 })
+
+async function mistakeVersions() {
+  const id = 'offline-mistake'
+  const original = {
+    id,
+    content: '求极限',
+    reason: 'method',
+    idea: '比较阶数',
+    images: [],
+    answerImages: [],
+    stage: 0,
+    mastered: 0,
+    nextReviewAt: 1800000000000,
+    history: [],
+  }
+  const other = {
+    ...original,
+    analysis: '先做等价替换',
+    stage: 1,
+    nextReviewAt: 1800001800000,
+    history: [
+      { date: '2027-01-15', at: 1800000000000, fromStage: 0, remembered: true, intervalMinutes: 5 },
+    ],
+  }
+  await db.mistakes.put(original)
+  await db.outbox.bulkAdd(
+    [original, other].map((record, i) => ({
+      recordId: id,
+      type: 'mistake',
+      expectedRevision: 0,
+      record: { ...record, type: 'mistake' },
+      version: 'mistake-' + i,
+      createdAt: i,
+    })),
+  )
+  return { id, original, other, rows: await db.outbox.toArray() }
+}
+
+it.each(['original', 'alternate', 'deleted'])(
+  '核对离线错题并重开，只提交选中的 %s',
+  async (choice) => {
+    const { id, original, other, rows } = await mistakeVersions()
+    if (choice === 'deleted') await enqueueDelete('mistakes', id)
+    const [group] = await inspectLocalCopies(db)
+    expect(group).toMatchObject({ type: 'mistake', current: rows[0].id })
+    const selected = choice === 'alternate' ? other : choice === 'deleted' ? null : original
+    expect(
+      await resolveLocalCopy(localAccountScope(), group, rows[choice === 'alternate' ? 1 : 0].id),
+    ).toBe(true)
+    resetSyncRuntime()
+    db.close()
+    await db.open()
+    expect(await db.mistakes.get(id)).toEqual(selected ?? undefined)
+    expect(await syncNow()).toBe(true)
+    expect(syncApi.commands.mock.calls[0][1]).toEqual([
+      { id, expectedRevision: 0, record: selected && { ...selected, type: 'mistake' } },
+    ])
+    expect(await db.outbox.count()).toBe(0)
+    expect(await db.mistakes.get(id)).toEqual(selected ? { ...selected, _rev: 1 } : undefined)
+  },
+)
+
+it.each([
+  'images',
+  'answerImages',
+  'unknown',
+  'history',
+  'date',
+  'text',
+  'stage',
+  'other',
+  'attachment',
+  'late-review',
+])('错题核对遇到 %s 变化时保留整组和本机数据', async (change) => {
+  const { id, rows } = await mistakeVersions()
+  const [snapshot] = await inspectLocalCopies(db)
+  expect(snapshot.rows).toHaveLength(2)
+  const patch = {
+    unknown: { extra: '不可隐藏的字段' },
+    history: { history: [{ remembered: 'false' }] },
+    date: { nextReviewAt: '2027-01-01' },
+    text: { content: '  ' },
+    stage: { stage: 999 },
+    attachment: { answerImages: ['mistake/31/old.jpg'] },
+  }
+  if (['images', 'answerImages'].includes(change))
+    await db.mistakes.update(id, { [change]: [new Blob(['original'])] })
+  else if (change === 'other') await db.tasks.put({ id, title: '同编号任务' })
+  else if (change === 'late-review') await db.mistakes.update(id, { nextReviewAt: 1800000010000 })
+  else await db.outbox.update(rows[1].id, { record: { ...rows[1].record, ...patch[change] } })
+  const before = await db.outbox.toArray()
+  expect((await inspectLocalCopies(db))[0].rows).toBeUndefined()
+  expect(await resolveLocalCopy(localAccountScope(), snapshot, rows[1].id)).toBe(false)
+  expect(await db.outbox.toArray()).toEqual(before)
+  const live = await db.mistakes.get(id)
+  expect(live.content).toBe('求极限')
+  if (['images', 'answerImages'].includes(change))
+    expect(await live[change][0].text()).toBe('original')
+})

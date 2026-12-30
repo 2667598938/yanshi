@@ -6,7 +6,7 @@ import MistakeImages from '../components/MistakeImages.vue'
 import { localAccountScope } from '../db'
 import { useAuthStore } from '../stores/auth'
 import MistakeImageCapture from '../components/MistakeImageCapture.vue'
-import { useMistakesStore } from '../stores/mistakes'
+import { useMistakesStore, mistakeVersion } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
 import { useMistakeDraft } from '../composables/useMistakeDraft'
 import { MistakeDraftConflict } from '../utils/mistakeDraft'
@@ -90,7 +90,7 @@ onMounted(() => {
     const m = mistakes.list.find((x) => x.id === q.id)
     missing.value = !m
     if (m) {
-      original = { updatedAt: m.updatedAt }
+      original = mistakeVersion(m)
       editingId.value = m.id
       fSubject.value = m.subjectId
       fChapter.value = m.chapter

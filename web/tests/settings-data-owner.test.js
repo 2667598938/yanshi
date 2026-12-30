@@ -15,6 +15,7 @@ import {
 import { confirmOk, confirmState, confirmCancel } from '../src/composables/useConfirm'
 import { useTimerStore } from '../src/stores/timer'
 import { useSubjectsStore } from '../src/stores/subjects'
+import { useMistakesStore } from '../src/stores/mistakes'
 import { useTimeNodesStore } from '../src/stores/timeNodes'
 
 vi.mock('../src/utils/backup', async (original) => ({
@@ -432,4 +433,62 @@ it('另一窗口改动本机版本时取消旧确认并展示新内容', async (
   await vi.waitFor(() => expect(confirmState.visible).toBe(false))
   expect(wrapper.text()).toContain('窗口的新内容')
   expect(await db.outbox.count()).toBe(2)
+})
+
+it.each(['confirm', 'switch'])('同题不同解析展示全部复习记录，核对期间 %s', async (action) => {
+  const id = 'math-copy'
+  const original = { id, content: '求极限', analysis: '先代入', stage: 0, mastered: 0, history: [] }
+  const other = {
+    ...original,
+    analysis: '等价替换',
+    reason: 'method',
+    idea: '比较阶数',
+    stage: 1,
+    history: [
+      { date: '2027-01-15', at: 1800000000000, fromStage: 0, remembered: true, intervalMinutes: 5 },
+    ],
+  }
+  await db.mistakes.put(original)
+  await db.outbox.bulkAdd(
+    [original, other].map((record, i) => ({
+      recordId: id,
+      type: 'mistake',
+      expectedRevision: 0,
+      record: { ...record, type: 'mistake' },
+      version: 'v' + i,
+      createdAt: i,
+    })),
+  )
+  await vi.waitFor(() => expect(button('保留版本 2')).toBeDefined())
+  const text = wrapper.get('[aria-label="本机版本核对"]').text()
+  for (const field of [
+    '错题 · 求极限',
+    '先代入',
+    '等价替换',
+    '思路/方法',
+    '比较阶数',
+    '记住了',
+    '5 分钟',
+    '北京时间',
+  ])
+    expect(text).toContain(field)
+  await button('保留版本 2').trigger('click')
+  expect(confirmState.message).toContain('求极限')
+  if (action === 'switch') {
+    await switchToB()
+    expect(confirmState.visible).toBe(false)
+    confirmOk()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('求极限')
+    expect(await db.mistakes.count()).toBe(0)
+    await activateAccount(31)
+    expect(await db.outbox.count()).toBe(2)
+    expect(await db.mistakes.get(id)).toEqual(original)
+    return
+  }
+  confirmOk()
+  await vi.waitFor(() =>
+    expect(useMistakesStore().list.find((row) => row.id === id)).toEqual(other),
+  )
+  expect(await db.outbox.toArray()).toMatchObject([{ record: { ...other, type: 'mistake' } }])
 })

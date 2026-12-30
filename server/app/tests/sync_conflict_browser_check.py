@@ -94,6 +94,7 @@ def test_resolving_elsewhere_allows_next_task_edit(client, task_site):
         pytest.param("tasks", False, id="False"),
         pytest.param("tasks", True, id="True"),
         pytest.param("subjects", True, id="subject"),
+        pytest.param("mistakes", True, id="mistake"),
         pytest.param("timeNodes", True, id="timeNode"),
     ],
 )
@@ -106,6 +107,10 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
         original = {"id": key, "type": "subject", "name": "高数", "archived": 0}
         other = {**original, "archived": 1}
         details = ("高数 · 使用中", "高数 · 已归档")
+    elif table == "mistakes":
+        original = {"id": key, "type": "mistake", "content": "极限计算", "analysis": "先代入"}
+        other = {**original, "content": "另一版极限计算", "analysis": "先做等价替换"}
+        details = ("极限计算 · 待复习", "另一版极限计算 · 待复习", "先代入", "先做等价替换")
     elif table == "timeNodes":
         value = {
             "node_name": "初试",

@@ -797,3 +797,20 @@ it('重新选择无效文件时不保留可发送的旧截图', async () => {
   expect(wrapper.find('.capture .recognize').exists()).toBe(false)
   expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
 })
+
+it('选定的另一份解析和旧版修改时间相同，旧编辑器也不能覆盖新选择', async () => {
+  const row = await useMistakesStore().add({ content: '原题', analysis: '原解析' })
+  mocks.query = { id: row.id }
+  render()
+  await contentInput().setValue('本页草稿')
+  await db.mistakes.update(row.id, { analysis: '另一窗口选定的解析' })
+  await saveButton().trigger('click')
+  await vi.waitFor(() =>
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('其他页面更新')),
+  )
+  expect(contentInput().element.value).toBe('本页草稿')
+  expect(await db.mistakes.get(row.id)).toMatchObject({
+    content: '原题',
+    analysis: '另一窗口选定的解析',
+  })
+})

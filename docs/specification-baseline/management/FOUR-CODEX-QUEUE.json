@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-356-CAMPAIGN-VISIBILITY",
-    "scope": "已发布历史活动的图片权限、展示降级及后台更换",
+    "task_id": "GOV-355-MISTAKE-TEXT-REVIEW",
+    "scope": "纯文字错题本机分歧副本的展示、选择与原子回写，保留无法完整核对的含图版本",
     "workspace": "/workspace/yanshi-candidate",
-    "target_branch": "fix/campaign-media-visibility-356",
+    "target_branch": "fix/offline-mistake-review-355",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "c1972e58aaf0f86b244ba0b8c19901eb2876d311",
-    "current_action": "两种存储下复现私有图片标识外泄。SQLite 附件保留与营销 23 项通过，前端定向 18 项、全量 1541 项通过 1 项跳过，Node 5 项、生产构建通过。Chromium 在 SQLite 上验证活动列表与详情、后台换图、清空和图片缺失。隔离 PostgreSQL 17.12 中两项附件测试和同一 Chromium 用例通过。 #413、#414 同版各 10 项检查均成功，#414 测试合并树与候选一致，独审待办。",
-    "next_action": "继续 #355 错题本机分歧副本的核对和保留，复核 #343 的累计候选 CI、独立审查和未闭合验收。"
+    "code_base_ref": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2",
+    "current_action": "新增 13 项本机核对及 2 项旧窗口测试在实现前失败。初版误拦无展示快照的同轮复习，已恢复原行为。最终 Vitest 1558 通过、1 跳过，Node 5 项、构建、管理工具 82 项通过。Chromium 断线重开和实际同步回读在 SQLite 及隔离 PostgreSQL 17.12 各通过 1 项。含图、未知字段及无法证明归属的版本保留，不提供破坏性选择。#415 当前候选与模拟合并树一致，8 项成功，2 项进行中，未独审。",
+    "next_action": "先补 #354 图片回收的会话隔离和 #356 本机引用保护，再接续 #355 含图错题核对，跟进 #343 累计 CI 与独立复审。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9625,6 +9625,43 @@
         "web/tests/campaign-image.test.js"
       ],
       "delivery_gate_note": "两种存储下复现私有图片标识外泄。SQLite 附件保留与营销 23 项通过，前端定向 18 项、全量 1541 项通过 1 项跳过，Node 5 项、生产构建通过。Chromium 在 SQLite 上验证活动列表与详情、后台换图、清空和图片缺失。隔离 PostgreSQL 17.12 中两项附件测试和同一 Chromium 用例通过。 #413、#414 同版各 10 项检查均成功，#414 测试合并树与候选一致，独审待办。",
+      "integration_ci": "in_progress",
+      "pr": 415,
+      "code_candidate_sha": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2",
+      "candidate_sha": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2"
+    },
+    {
+      "scope": "纯文字错题本机分歧副本的展示、选择与原子回写，保留无法完整核对的含图版本",
+      "workspace": "/workspace/yanshi-candidate",
+      "target_branch": "fix/offline-mistake-review-355",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2",
+      "next_action": "先补 #354 图片回收的会话隔离和 #356 本机引用保护，再接续 #355 含图错题核对，跟进 #343 累计 CI 与独立复审。",
+      "id": "GOV-355-MISTAKE-TEXT-REVIEW",
+      "issue": 355,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "release_status": "blocked",
+      "write_paths": [
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "server/app/tests/sync_conflict_browser_check.py",
+        "web/src/components/LocalTaskCopies.vue",
+        "web/src/stores/mistakes.js",
+        "web/src/sync/engine.js",
+        "web/src/utils/mistakeCopy.js",
+        "web/src/views/MistakeEditView.vue",
+        "web/tests/mistake-edit.test.js",
+        "web/tests/mistakes.test.js",
+        "web/tests/settings-data-owner.test.js",
+        "web/tests/sync-boundaries.test.js"
+      ],
+      "delivery_gate_note": "新增 13 项本机核对及 2 项旧窗口测试在实现前失败。初版误拦无展示快照的同轮复习，已恢复原行为。最终 Vitest 1558 通过、1 跳过，Node 5 项、构建、管理工具 82 项通过。Chromium 断线重开和实际同步回读在 SQLite 及隔离 PostgreSQL 17.12 各通过 1 项。含图、未知字段及无法证明归属的版本保留，不提供破坏性选择。#415 当前候选与模拟合并树一致，8 项成功，2 项进行中，未独审。",
       "integration_ci": "not_run"
     }
   ],

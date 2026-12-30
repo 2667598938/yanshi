@@ -5,7 +5,8 @@ import { inspectLocalCopies, resolveLocalCopy } from '../sync/engine'
 import { useTasksStore } from '../stores/tasks'
 import { useSubjectsStore } from '../stores/subjects'
 import { useTimeNodesStore } from '../stores/timeNodes'
-import { PHASE_MAP } from '../data/subjects'
+import { useMistakesStore } from '../stores/mistakes'
+import { PHASE_MAP, REASON_MAP } from '../data/subjects'
 import { askConfirm } from '../composables/useConfirm'
 import { useToast } from '../composables/useToast'
 
@@ -14,6 +15,7 @@ const scope = props.captureScope()
 const tasks = useTasksStore()
 const subjects = useSubjectsStore()
 const targets = {
+  mistake: { table: 'mistakes', store: useMistakesStore() },
   task: { table: 'tasks', store: tasks },
   subject: { table: 'subjects', store: subjects },
   timeNode: { table: 'timeNodes', store: useTimeNodesStore() },
@@ -39,6 +41,16 @@ onBeforeUnmount(() => {
 
 const labels = {
   subjectId: '科目',
+  chapter: '章节',
+  reason: '错因',
+  idea: '思路',
+  analysis: '解析',
+  sessionId: '关联专注记录',
+  sourceDate: '来源日期',
+  stage: '已完成阶段',
+  nextReviewAt: '下次复习',
+  updatedAt: '修改时间',
+  history: '复习历史',
   phase: '阶段',
   scheduledDay: '排期',
   originalScheduledDay: '原排期',
@@ -58,11 +70,13 @@ const labels = {
   custom_msg: '自定义寄语',
 }
 function name(record) {
+  if (record.type === 'mistake') return record.content
   if (record.type === 'subject') return record.name
   if (record.type === 'timeNode') return record.value.node_name
   return record.title
 }
 function description(record) {
+  if (record.type === 'mistake') return name(record) + (record.mastered ? ' · 已掌握' : ' · 待复习')
   if (record.type === 'timeNode') return name(record) + ' · ' + record.value.target_date
   if (record.type === 'subject') return name(record) + (record.archived ? ' · 已归档' : ' · 使用中')
   return name(record) + (record.done ? ' · 已完成' : ' · 未完成')
@@ -73,6 +87,7 @@ function summary(group) {
 }
 function details(record) {
   const headings = {
+    mistake: ['type', 'id', 'content', 'mastered', 'images', 'answerImages'],
     task: ['type', 'id', 'title', 'done'],
     subject: ['type', 'id', 'name', 'archived'],
     timeNode: ['node_name', 'target_date'],
@@ -86,7 +101,29 @@ function details(record) {
       !(key === 'doneAt' && !value),
   )
 }
-function display(key, value) {
+function display(key, value, type) {
+  if (type === 'mistake') {
+    if (key === 'reason') return REASON_MAP[value]?.name || value
+    const time = (ms) =>
+      new Date(ms).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) + '（北京时间）'
+    if (['createdAt', 'updatedAt', 'nextReviewAt'].includes(key)) return time(value)
+    if (key === 'history')
+      return (
+        value
+          .map((entry) =>
+            [
+              entry.date,
+              time(entry.at),
+              '第 ' + (entry.fromStage + 1) + ' 阶段',
+              entry.intervalMinutes && entry.intervalMinutes + ' 分钟',
+              entry.remembered ? '记住了' : '需巩固',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )
+          .join('\n') || '无'
+      )
+  }
   if (key === 'builtin' || key === 'show_on_home') return value ? '是' : '否'
   if (key === 'tags' && Array.isArray(value)) return value.join('、') || '无'
   if (key === 'subjectId') return subjects.byId[value]?.name || value
@@ -147,7 +184,7 @@ async function choose(group, row, index) {
           <template v-if="row.record">
             <strong>{{ description(row.record) }}</strong>
             <span v-for="[key, value] in details(row.record)" :key="key">
-              {{ labels[key] || key }} · {{ display(key, value) }}
+              {{ labels[key] || key }} · {{ display(key, value, row.record.type) }}
             </span>
           </template>
           <strong v-else>已删除</strong>
@@ -186,6 +223,10 @@ async function choose(group, row, index) {
   padding: 12px 0;
   color: var(--primary-deep);
   font-weight: 600;
+}
+.version strong,
+.version span {
+  white-space: pre-wrap;
 }
 .version {
   display: grid;

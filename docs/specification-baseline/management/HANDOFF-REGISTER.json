@@ -4700,6 +4700,20 @@
         "code_candidate_sha": "c1972e58aaf0f86b244ba0b8c19901eb2876d311",
         "candidate_sha": "c1972e58aaf0f86b244ba0b8c19901eb2876d311",
         "integration_ci": "success"
+      },
+      {
+        "task_id": "GOV-356-CAMPAIGN-VISIBILITY",
+        "target_branch": "fix/campaign-media-visibility-356",
+        "code_base_ref": "c1972e58aaf0f86b244ba0b8c19901eb2876d311",
+        "issue": 356,
+        "verification": "两种存储下复现私有图片标识外泄。SQLite 附件保留与营销 23 项通过，前端定向 18 项、全量 1541 项通过 1 项跳过，Node 5 项、生产构建通过。Chromium 在 SQLite 上验证活动列表与详情、后台换图、清空和图片缺失。隔离 PostgreSQL 17.12 中两项附件测试和同一 Chromium 用例通过。 #413、#414 同版各 10 项检查均成功，#414 测试合并树与候选一致，独审待办。",
+        "next_action": "继续 #355 错题本机分歧副本的核对和保留，复核 #343 的累计候选 CI、独立审查和未闭合验收。",
+        "base_branch": "dev",
+        "audit_status": "pending",
+        "pr": 415,
+        "code_candidate_sha": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2",
+        "candidate_sha": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2",
+        "integration_ci": "in_progress"
       }
     ],
     "queue_review": {
@@ -4726,19 +4740,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "已发布历史活动的图片权限、展示降级及后台更换",
+    "scope": "纯文字错题本机分歧副本的展示、选择与原子回写，保留无法完整核对的含图版本",
     "workspace": "/workspace/yanshi-candidate",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "fix/campaign-media-visibility-356",
-    "code_base_ref": "c1972e58aaf0f86b244ba0b8c19901eb2876d311",
-    "issue": 356,
+    "target_branch": "fix/offline-mistake-review-355",
+    "code_base_ref": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2",
+    "issue": 355,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "GOV-356-CAMPAIGN-VISIBILITY",
-    "next_action": "继续 #355 错题本机分歧副本的核对和保留，复核 #343 的累计候选 CI、独立审查和未闭合验收。",
-    "verification": "两种存储下复现私有图片标识外泄。SQLite 附件保留与营销 23 项通过，前端定向 18 项、全量 1541 项通过 1 项跳过，Node 5 项、生产构建通过。Chromium 在 SQLite 上验证活动列表与详情、后台换图、清空和图片缺失。隔离 PostgreSQL 17.12 中两项附件测试和同一 Chromium 用例通过。 #413、#414 同版各 10 项检查均成功，#414 测试合并树与候选一致，独审待办。",
+    "task_id": "GOV-355-MISTAKE-TEXT-REVIEW",
+    "next_action": "先补 #354 图片回收的会话隔离和 #356 本机引用保护，再接续 #355 含图错题核对，跟进 #343 累计 CI 与独立复审。",
+    "verification": "新增 13 项本机核对及 2 项旧窗口测试在实现前失败。初版误拦无展示快照的同轮复习，已恢复原行为。最终 Vitest 1558 通过、1 跳过，Node 5 项、构建、管理工具 82 项通过。Chromium 断线重开和实际同步回读在 SQLite 及隔离 PostgreSQL 17.12 各通过 1 项。含图、未知字段及无法证明归属的版本保留，不提供破坏性选择。#415 当前候选与模拟合并树一致，8 项成功，2 项进行中，未独审。",
     "integration_checks": [
       {
         "pr": 373,

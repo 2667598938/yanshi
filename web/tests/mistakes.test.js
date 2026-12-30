@@ -263,3 +263,16 @@ it.each([null, -1, 8, 0.5, '0'])('显式非法阶段 %s 不按首轮处理', asy
   expect(store.dueReview).toHaveLength(0)
   expect((await store.review('malformed', true)).advanced).toBe(false)
 })
+
+it('另一窗口选定同一到期时刻的不同错题版本，旧页面不得替新版确认复习', async () => {
+  const store = useMistakesStore()
+  const row = await store.add({ content: '原题' })
+  await store.update(row.id, { nextReviewAt: Date.now() - 100 })
+  const shown = { ...store.list[0] }
+  await db.mistakes.update(row.id, { content: '另一窗口保留的题目' })
+  enqueueRecord.mockClear()
+  expect((await store.review(row.id, true, shown)).advanced).toBe(false)
+  expect((await db.mistakes.get(row.id)).history).toEqual([])
+  expect(store.list[0].content).toBe('另一窗口保留的题目')
+  expect(enqueueRecord).not.toHaveBeenCalled()
+})

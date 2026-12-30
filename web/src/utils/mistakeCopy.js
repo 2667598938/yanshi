@@ -1,0 +1,64 @@
+import { REVIEW_INTERVALS } from '../data/subjects'
+import { isDayKey } from './date'
+
+const textFields = ['subjectId', 'chapter', 'reason', 'idea', 'analysis']
+const fields = new Set([
+  ...textFields,
+  'id',
+  'type',
+  'content',
+  'tags',
+  'sessionId',
+  'sourceDate',
+  'createdAt',
+  'updatedAt',
+  'stage',
+  'mastered',
+  'nextReviewAt',
+  'history',
+  'images',
+  'answerImages',
+])
+const reviewFields = new Set(['date', 'remembered', 'at', 'fromStage', 'intervalMinutes'])
+const timestamp = (value) => Number.isSafeInteger(value) && value > 0 && value <= 8640000000000000
+const validStage = (stage) =>
+  Number.isInteger(stage) && stage >= 0 && stage < REVIEW_INTERVALS.length
+
+function reviewEntry(entry) {
+  return (
+    entry &&
+    typeof entry === 'object' &&
+    Object.keys(entry).every((key) => reviewFields.has(key)) &&
+    typeof entry.remembered === 'boolean' &&
+    timestamp(entry.at) &&
+    validStage(entry.fromStage) &&
+    (entry.date === undefined || isDayKey(entry.date)) &&
+    (entry.intervalMinutes === undefined ||
+      entry.intervalMinutes === REVIEW_INTERVALS[entry.fromStage])
+  )
+}
+
+// The outbox deliberately omits local Blobs. Inspect the unstripped live row
+// as well as every queued candidate before offering a destructive choice.
+export function textMistakeCopy(row) {
+  return (
+    Object.keys(row).every((key) => fields.has(key)) &&
+    typeof row.content === 'string' &&
+    !!row.content.trim() &&
+    textFields.every((key) => row[key] === undefined || typeof row[key] === 'string') &&
+    (row.sessionId == null || typeof row.sessionId === 'string') &&
+    (row.sourceDate === undefined || isDayKey(row.sourceDate)) &&
+    (row.tags === undefined ||
+      (Array.isArray(row.tags) && row.tags.every((tag) => typeof tag === 'string'))) &&
+    ['createdAt', 'updatedAt'].every((key) => row[key] === undefined || timestamp(row[key])) &&
+    ['images', 'answerImages'].every(
+      (key) => row[key] === undefined || (Array.isArray(row[key]) && row[key].length === 0),
+    ) &&
+    [undefined, 0, 1, true, false].includes(row.mastered) &&
+    (row.mastered
+      ? row.stage === REVIEW_INTERVALS.length && row.nextReviewAt === null
+      : (row.stage === undefined || validStage(row.stage)) &&
+        (row.nextReviewAt === undefined || timestamp(row.nextReviewAt))) &&
+    (row.history === undefined || (Array.isArray(row.history) && row.history.every(reviewEntry)))
+  )
+}
