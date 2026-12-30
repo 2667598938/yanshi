@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import secrets
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -11,8 +12,10 @@ from sqlalchemy import select
 from starlette.responses import FileResponse
 
 from app.models import Attachment, LearningRecord
+from app.tests.conftest import login
 from app.tests.image_samples import solid
 from app.tests.postgres_room_browser_check import local_site
+from app.tests.test_attachment_retention import age
 from app.tests.test_room_sharing import account, admin
 from app.tests.test_sync import op_id, send, task
 
@@ -22,13 +25,26 @@ def picture(width):
     return {"name": "note.png", "mimeType": "image/png", "buffer": buffer}
 
 
+def image_user(client, owner):
+    credentials = {
+        "email": f"images-{secrets.token_hex(6)}@example.com",
+        "password": secrets.token_urlsafe(16) + "Q7a!",
+    }
+    user = client.post(
+        "/api/v1/admin/members", headers=owner, json={**credentials, "nickname": "图片测试"}
+    )
+    assert user.is_success
+    me = {"Authorization": "Bearer " + login(client, **credentials)["access_token"]}
+    assert client.put("/api/v1/users/me", headers=me, json={"onboarding_state": "done"}).is_success
+    return user.json()["data"]["id"], me, credentials
+
+
 def test_mistake_images_across_devices(client):
     from playwright.sync_api import expect, sync_playwright
 
     owner = admin(client)
-    uid, me = account(client, owner, 1)
+    uid, me, credentials = image_user(client, owner)
     _, other = account(client, owner, 2)
-    assert client.put("/api/v1/users/me", headers=me, json={"onboarding_state": "done"}).is_success
 
     @client.app.get("/ai")
     @client.app.get("/mistakes")
@@ -83,10 +99,7 @@ def test_mistake_images_across_devices(client):
                 "**/*",
                 lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort(),
             )
-            assert ctx.request.post(
-                origin + "/api/v1/auth/login",
-                data={"email": "circle-1@test.com", "password": "Circle2026!"},
-            ).ok
+            assert ctx.request.post(origin + "/api/v1/auth/login", data=credentials).ok
             p = ctx.new_page()
             p.on("pageerror", lambda error: errors.append(str(error)))
             p.set_default_timeout(15000)
@@ -257,6 +270,103 @@ def test_mistake_images_across_devices(client):
             reopened.on("pageerror", lambda error: errors.append(str(error)))
             reopened.goto(origin + "/ai", wait_until="domcontentloaded")
             check_draft(reopened)
+            assert not errors, errors
+        finally:
+            browser.close()
+
+
+def test_reclaim_while_another_device_is_offline(client):
+    from playwright.sync_api import expect, sync_playwright
+
+    uid, _, credentials = image_user(client, admin(client))
+
+    @client.app.get("/me/data")
+    @client.app.get("/mistakes")
+    def page():
+        return FileResponse(Path(__file__).resolve().parents[3] / "web/dist/index.html")
+
+    def records():
+        with client.app.state.session_factory() as db:
+            rows = db.scalars(
+                select(LearningRecord.body).where(
+                    LearningRecord.user_id == uid, LearningRecord.deleted == 0
+                )
+            )
+            return [r for r in map(json.loads, rows) if r.get("type") == "mistake"]
+
+    with local_site(client.app) as origin, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("MISTAKE_CHROMIUM"))
+        errors = []
+
+        def device(path):
+            ctx = browser.new_context(locale="zh-CN", service_workers="block")
+            ctx.route(
+                "**/*",
+                lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort(),
+            )
+            assert ctx.request.post(origin + "/api/v1/auth/login", data=credentials).ok
+            p = ctx.new_page()
+            p.on("pageerror", lambda e: errors.append(str(e)))
+            p.set_default_timeout(20000)
+            p.goto(origin + path, wait_until="domcontentloaded")
+            return p
+
+        try:
+            a = device("/mistakes")
+            a.locator(".fab-add").click()
+            a.locator('textarea[placeholder^="题目"]').fill("离线重连")
+            a.locator("details.advanced summary").click()
+            for label, width in [("题目图", 101), ("解析图", 123)]:
+                group = a.locator(f'.mistake-images[aria-label="{label}"]')
+                group.locator("input[multiple]").set_input_files(picture(width))
+                expect(group.locator("img")).to_have_js_property("naturalWidth", width)
+            lost = []
+
+            def interrupt(route):
+                body = route.request.post_data_json
+                for change in body["changes"]:
+                    record = change.get("record") or {}
+                    if record.get("type") == "mistake":
+                        lost.append(record)
+                        route.abort("internetdisconnected")
+                        return
+                route.continue_()
+
+            a.route("**/api/v1/sync/commands", interrupt)
+            a.locator(".mk-save-bar button").click()
+            deadline = time.monotonic() + 20
+            while not lost and time.monotonic() < deadline:
+                a.wait_for_timeout(100)
+            assert lost and not records()
+            old = lost[0]["images"] + lost[0]["answerImages"]
+            assert len(set(old)) == 2
+            ctx = a.context
+            a.close()
+            age(client, *old)
+            b = device("/me/data")
+            b.get_by_text("图片空间与回收", exact=True).click()
+            b.get_by_role("button", name="回收 2 张未引用图片").click()
+            with b.expect_response("**/api/v1/attachments/reclaim-selected") as result:
+                b.get_by_role("button", name="确认回收", exact=True).click()
+            assert result.value.json()["data"]["deleted"] == 2
+            print("B reclaimed both 25h-old images before the rejected command reached the server")
+            resumed = ctx.new_page()
+            resumed.on("pageerror", lambda e: errors.append(str(e)))
+            resumed.goto(origin + "/mistakes", wait_until="domcontentloaded")
+            resumed.locator(".mk-card").wait_for(timeout=20000)
+            resumed.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            deadline = time.monotonic() + 20
+            while not records() and time.monotonic() < deadline:
+                resumed.wait_for_timeout(150)
+            assert len(records()) == 1, "Reopened device failed to rebind the local originals"
+            saved = records()[0]
+            assert len(saved["images"]) == len(saved["answerImages"]) == 1
+            assert set(old).isdisjoint(saved["images"] + saved["answerImages"])
+            fresh = device("/mistakes")
+            fresh.locator(".mk-card").click()
+            expect(fresh.locator(".dk-imgs img")).to_have_js_property("naturalWidth", 101)
+            fresh.get_by_text("先独立尝试，再查看思路与解析").click()
+            expect(fresh.locator(".dk-imgs img").nth(1)).to_have_js_property("naturalWidth", 123)
             assert not errors, errors
         finally:
             browser.close()

@@ -2535,3 +2535,148 @@ it('云端冲突产生后追加的未上传原图不会因采用云端而丢失'
     record: { images: [key] },
   })
 })
+
+const backups = () => db.syncMeta.where('key').startsWith('mistakeUpload:').primaryKeys()
+const reopenAfterDisconnect = async () => {
+  resetSyncRuntime()
+  db.close()
+  await db.open()
+}
+
+it.each(['images', 'answerImages'])(
+  '另一设备回收 %s 后重启，自动用原件补传并保留位置',
+  async (field) => {
+    const original = new Blob(['saved pixels'], { type: 'image/png' })
+    await writeRecord('mistakes', { id: 'offline', [field]: ['already-bound', original], _rev: 4 })
+    attachmentApi.uploadImage
+      .mockReset()
+      .mockResolvedValueOnce({ key: 'expired' })
+      .mockResolvedValueOnce({ key: 'recovered' })
+    syncApi.commands.mockRejectedValueOnce(new Error('network before commit'))
+    expect(await syncNow()).toBe(false)
+    const pending = syncApi.commands.mock.calls[0]
+    expect(pending[1][0].record[field]).toEqual(['already-bound', 'expired'])
+    await reopenAfterDisconnect()
+    syncApi.commands.mockImplementationOnce(async (op) => {
+      throw invalidImages(op, ['offline'])
+    })
+    await syncNow()
+    expect(syncApi.commands.mock.calls[1]).toEqual(pending)
+    await reopenAfterDisconnect()
+    await syncNow()
+    expect(attachmentApi.uploadImage).toHaveBeenCalledTimes(2)
+    const [file, biz, slot] = attachmentApi.uploadImage.mock.calls[1]
+    expect([await file.text(), file.type, biz, slot]).toEqual([
+      'saved pixels',
+      'image/png',
+      'mistake',
+      field + ':1:offline',
+    ])
+    expect(syncApi.commands.mock.calls[2][0]).not.toBe(pending[0])
+    expect(syncApi.commands.mock.calls[2][1][0].record[field]).toEqual([
+      'already-bound',
+      'recovered',
+    ])
+    expect((await db.mistakes.get('offline'))._rev).toBe(5)
+    expect(await db.outbox.count()).toBe(0)
+    expect(await backups()).toEqual([])
+  },
+)
+it('补传再次断网仍保留两组原件，已存在的键不变，其他记录继续提交', async () => {
+  await writeRecord('mistakes', {
+    id: 'mixed',
+    images: [new Blob(['q'])],
+    answerImages: [new Blob(['a'])],
+  })
+  await writeRecord('tasks', { id: 'other', title: '独立同步' })
+  attachmentApi.uploadImage
+    .mockReset()
+    .mockResolvedValueOnce({ key: 'q1' })
+    .mockResolvedValueOnce({ key: 'a1' })
+  syncApi.commands.mockImplementationOnce(async (op) => {
+    throw invalidImages(op, ['mixed'])
+  })
+  await syncNow()
+  expect((await db.tasks.get('other'))._rev).toBe(1)
+  expect(await backups()).toHaveLength(1)
+  attachmentApi.uploadImage.mockRejectedValueOnce(new Error('offline again'))
+  await syncNow()
+  await reopenAfterDisconnect()
+  attachmentApi.uploadImage.mockImplementation(async (file) => ({
+    key: (await file.text()) === 'q' ? 'q1' : 'a2',
+  }))
+  await syncNow()
+  expect(await db.mistakes.get('mixed')).toMatchObject({
+    _rev: 1,
+    images: ['q1'],
+    answerImages: ['a2'],
+  })
+  expect(await backups()).toEqual([])
+})
+it('收到过期图片拒绝后本机已换图，迟到的补传不得覆盖新编辑', async () => {
+  await writeRecord('mistakes', { id: 'edited', images: [new Blob(['q'])] })
+  attachmentApi.uploadImage.mockReset().mockResolvedValueOnce({ key: 'old' })
+  syncApi.commands.mockImplementationOnce(async (op) => {
+    throw invalidImages(op, ['edited'])
+  })
+  await syncNow()
+  attachmentApi.uploadImage.mockImplementationOnce(async () => {
+    await patchRecord('mistakes', 'edited', { images: ['user-edit'] })
+    return { key: 'too-late' }
+  })
+  await syncNow()
+  expect((await db.mistakes.get('edited')).images).toEqual(['user-edit'])
+  expect(await backups()).toEqual([])
+})
+it('没有失效的待绑定键时停止重复补传，不丢弃其他无法恢复的引用', async () => {
+  await writeRecord('mistakes', { id: 'orphan', images: ['missing-legacy', new Blob(['q'])] })
+  attachmentApi.uploadImage.mockReset().mockResolvedValue({ key: 'still-present' })
+  syncApi.commands.mockImplementation(async (op) => {
+    throw invalidImages(op, ['orphan'])
+  })
+  for (let i = 0; i < 4; i++) await syncNow()
+  expect(attachmentApi.uploadImage).toHaveBeenCalledTimes(2)
+  expect(syncApi.commands).toHaveBeenCalledTimes(1)
+  expect((await db.mistakes.get('orphan')).images).toEqual(['missing-legacy', 'still-present'])
+  await enqueueDelete('mistakes', 'orphan')
+  await syncNow()
+  expect(await backups()).toEqual([])
+})
+
+it('原图补传期间切换账号，迟到回执不写入两边，切回后仍可重试', async () => {
+  await writeRecord('mistakes', { id: 'switch', images: [new Blob(['private'])] })
+  attachmentApi.uploadImage.mockReset().mockResolvedValueOnce({ key: 'expired' })
+  syncApi.commands.mockImplementationOnce(async (op) => {
+    throw invalidImages(op, ['switch'])
+  })
+  await syncNow()
+  attachmentApi.uploadImage.mockImplementationOnce(async () => {
+    await activateAccount(32)
+    return { key: 'late' }
+  })
+  try {
+    expect(await syncNow()).toBe(false)
+    expect(await db.mistakes.count()).toBe(0)
+    expect(await db.outbox.count()).toBe(0)
+    expect(await backups()).toEqual([])
+    expect(syncApi.commands).toHaveBeenCalledTimes(1)
+  } finally {
+    await db.delete()
+    await activateAccount(31)
+  }
+  expect((await db.mistakes.get('switch')).images).toEqual(['expired'])
+  attachmentApi.uploadImage.mockImplementationOnce(async (file) => ({
+    key: (await file.text()) === 'private' ? 'recovered' : 'wrong',
+  }))
+  await syncNow()
+  expect((await db.mistakes.get('switch')).images).toEqual(['recovered'])
+  expect(await backups()).toEqual([])
+})
+
+it('上传回执缺少有效键时不覆盖本机原图，也不发送空引用', async () => {
+  await writeRecord('mistakes', { id: 'empty', images: [new Blob(['preserved'])] })
+  attachmentApi.uploadImage.mockReset().mockResolvedValueOnce({ key: ' ' })
+  await syncNow()
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(await (await db.mistakes.get('empty')).images[0].text()).toBe('preserved')
+})

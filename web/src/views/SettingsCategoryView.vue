@@ -285,6 +285,7 @@ async function manualSync() {
     if (preferences) return toast('学习偏好待修正，请在本页核对')
     if (dates.length) return toast('有日期待修正，请在本页核对')
     if (copies.length) return toast('同步未完成，仍有多个本机版本需要核对')
+    if (staleImage?.retryImages) return toast('本机已保留待补传的错题原图，将自动重试')
     if (staleImage) return toast('有错题图片已失效，请在错题本中替换或移除后再同步')
     if (ok === false) return toast('同步失败，请稍后再试')
     if (ok !== true) return toast('本轮同步尚未完成，请稍后查看')

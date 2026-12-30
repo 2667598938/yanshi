@@ -97,7 +97,10 @@ afterEach(async () => {
   await activateAccount(null)
 })
 
-it('立即同步提示修正失效错题图片，保留待发原文', async () => {
+it.each([
+  [undefined, '有错题图片已失效，请在错题本中替换或移除后再同步'],
+  [true, '本机已保留待补传的错题原图，将自动重试'],
+])('立即同步区分自动补传和手动修正，保留待发原文 %s', async (retryImages, message) => {
   const item = {
     type: 'mistake',
     recordId: 'm',
@@ -105,14 +108,13 @@ it('立即同步提示修正失效错题图片，保留待发原文', async () =
     record: { id: 'm', type: 'mistake', images: ['gone'] },
     createdAt: 1,
     imageIssue: true,
+    retryImages,
   }
   await db.outbox.add(item)
   await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
   syncApi.records.mockResolvedValue({ records: [] })
   await button('立即同步').trigger('click')
-  await vi.waitFor(() =>
-    expect(toast).toHaveBeenCalledWith('有错题图片已失效，请在错题本中替换或移除后再同步'),
-  )
+  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(message))
   expect(syncApi.commands).not.toHaveBeenCalled()
   expect(await db.outbox.toArray()).toMatchObject([item])
 })
