@@ -199,7 +199,7 @@ def test_upload_shutdown_failure_preserves_intent_and_retry(client, monkeypatch)
         assert db.scalar(select(AttachmentWrite)) is None
 
 
-def interrupted_write(url, directory, uid, backend):
+def interrupted_write(url, directory, uid, backend, port=""):
     from app.config import Settings
     from app.database import make_database
     from app.models import User
@@ -215,7 +215,12 @@ def interrupted_write(url, directory, uid, backend):
         qiniu_bucket="synthetic",
         storage_min_free_bytes=0,
     )
-    ImageStorage._s3_client = lambda self: FakeBucket(root)
+    if port:
+        from app.tests.test_attachment_loopback import use_loopback
+
+        use_loopback(settings, int(port), pytest.MonkeyPatch())
+    else:
+        ImageStorage._s3_client = lambda self: FakeBucket(root)
     _, sessions = make_database(url)
     db = sessions()
     user = db.get(User, int(uid))
@@ -223,7 +228,10 @@ def interrupted_write(url, directory, uid, backend):
     row = _save(
         db, settings, user, "mistake", file, False, settings.image_max_bytes, "images:0:mk-1"
     )
-    assert (root / row.object_key).is_file()
+    if port:
+        assert ImageStorage(settings).read_private(row.object_key).startswith(b"\xff\xd8")
+    else:
+        assert (root / row.object_key).is_file()
     # Simulate the process disappearing after PUT, before the route calls commit.
     # Do not unwind Python finally blocks or SQLAlchemy context managers.
     os._exit(73)
@@ -231,7 +239,6 @@ def interrupted_write(url, directory, uid, backend):
 
 @pytest.mark.parametrize("backend", ["local", "qiniu"])
 def test_recover_object_after_exit_before_commit(client, monkeypatch, backend):
-    uid, me = account(client, admin(client), 1)
     app = client.app.state
     settings = app.settings
     root = settings.image_directory
@@ -239,6 +246,14 @@ def test_recover_object_after_exit_before_commit(client, monkeypatch, backend):
     monkeypatch.setattr(settings, "qiniu_access_key", "fixture")
     monkeypatch.setattr(settings, "qiniu_bucket", "synthetic")
     monkeypatch.setattr(ImageStorage, "_s3_client", lambda self: FakeBucket(root))
+    check_exit_before_commit(client, monkeypatch, root)
+
+
+def check_exit_before_commit(client, monkeypatch, root, *, port=None):
+    app = client.app.state
+    settings = app.settings
+    uid, me = account(client, admin(client), 1)
+    _, other = account(client, admin(client), 2)
     child = subprocess.run(
         [
             sys.executable,
@@ -246,9 +261,10 @@ def test_recover_object_after_exit_before_commit(client, monkeypatch, backend):
             "import sys; from app.tests.test_attachment_recovery import interrupted_write; "
             "interrupted_write(*sys.argv[1:])",
             settings.database_url,
-            str(root),
+            str(settings.image_directory),
             str(uid),
-            backend,
+            settings.image_storage,
+            str(port) if port else "",
         ],
         cwd=Path(__file__).resolve().parents[2],
         timeout=90,
@@ -286,7 +302,11 @@ def test_recover_object_after_exit_before_commit(client, monkeypatch, backend):
     assert attachments.recover_interrupted_writes(app.session_factory, settings) == 1
     assert attachments.recover_interrupted_writes(app.session_factory, settings) == 0
     assert list(root.glob(f"mistake/{uid}/*.jpg")) == [root / saved["key"]]
-    assert client.get(view, headers=me, params={"key": saved["key"]}).status_code == 200
+    response = client.get(view, headers=me, params={"key": saved["key"]})
+    assert response.status_code == 200 and response.headers["cache-control"] == "private, no-store"
+    assert response.content == (root / saved["key"]).read_bytes()
+    assert len(response.content) == saved["size"]
+    assert client.get(view, headers=other, params={"key": saved["key"]}).status_code == 404
     with app.session_factory() as db:
         assert attachments.used_bytes(db, uid) == saved["size"]
         assert db.scalar(select(AttachmentWrite)) is None

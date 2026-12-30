@@ -75,6 +75,10 @@ def retention_store(client, request, tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("action", ["delete", "reclaim"])
 def test_business_references_survive_cleanup(client, action, retention_store):
+    check_business_references(client, action, retention_store, view)
+
+
+def check_business_references(client, action, retention_store, read):
     token, admin, buyer, url = manual_order(client)
     proof, ticket, unused = [
         upload(client, ROOT + "/image", buyer, biz="proof").json()["data"]["key"] for _ in range(3)
@@ -120,7 +124,7 @@ def test_business_references_survive_cleanup(client, action, retention_store):
     protected = [(buyer, proof), (buyer, ticket), (admin, picture)]
     before = {}
     for headers, key in protected:
-        image = view(client, headers, key)
+        image = read(client, headers, key)
         assert image.is_success
         before[key] = image.content
         assert before[key] and (retention_store / key).read_bytes() == before[key]
@@ -139,10 +143,10 @@ def test_business_references_survive_cleanup(client, action, retention_store):
             assert (
                 client.post(ROOT + "/reclaim", headers=headers).json()["data"]["deleted"] == count
             )
-    assert view(client, buyer, unused).status_code == 404
+    assert read(client, buyer, unused).status_code == 404
     assert not (retention_store / unused).exists()
     for headers, key in protected:
-        assert view(client, headers, key).content == before[key]
+        assert read(client, headers, key).content == before[key]
         assert (retention_store / key).read_bytes() == before[key]
     assert client.get(url, headers=buyer).json()["data"]["proof_urls"]
     assert client.get("/api/v1/help/articles/help-user", headers=buyer).json()["data"][
@@ -151,7 +155,7 @@ def test_business_references_survive_cleanup(client, action, retention_store):
     # The old revision must remain usable even after removing the current reference.
     assert client.patch(path, headers=admin, json={"image_keys": []}).is_success
     assert client.delete(ROOT, headers=admin, params={"key": picture}).status_code == 409
-    assert view(client, admin, picture).content == before[picture]
+    assert read(client, admin, picture).content == before[picture]
 
 
 def test_proof_reference_committing_while_delete_waits(client, monkeypatch):

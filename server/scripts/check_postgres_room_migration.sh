@@ -87,6 +87,7 @@ if [[ "$mode" != migration ]]; then
             app/tests/test_13456_features.py::test_published_help_search_with_or_without_fts \
             app/tests/test_help.py::test_search_filters_before_limiting_and_ranks_matches \
             app/tests/test_room_transfer_readback.py \
+            app/tests/test_attachment_loopback.py \
             app/tests/test_attachment_recovery.py::test_recover_object_after_exit_before_commit \
             app/tests/test_attachment_recovery.py::test_upload_shutdown_failure_preserves_intent_and_retry \
             app/tests/test_attachment_retention.py::test_business_references_survive_cleanup \
