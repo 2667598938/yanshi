@@ -267,8 +267,9 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
         assert retained == mislabeled
 
 
-def test_cross_type_tombstone_preserves_local_versions(client, task_site):
-    """An untyped deletion must not fan out across tables of a legacy device."""
+@pytest.mark.parametrize("update", [None, task("same-id", "云端新版")], ids=["delete", "update"])
+def test_cross_type_pull_preserves_local_versions(client, task_site, update):
+    """Neither a deletion nor a typed update may replace ambiguous local copies."""
     from playwright.sync_api import expect
 
     uid, me, _, open_tasks = task_site
@@ -311,7 +312,7 @@ def test_cross_type_tombstone_preserves_local_versions(client, task_site):
         me,
         op_id(),
         [
-            {"id": key, "expectedRevision": 1, "record": None},
+            {"id": key, "expectedRevision": 1, "record": update},
             {"id": "another", "expectedRevision": 0, "record": task("another", "新任务")},
         ],
     ).is_success

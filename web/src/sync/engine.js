@@ -4,6 +4,7 @@
 // - 错题图片 Blob 不进同步体，只同步附件 key（图片上传见 api/attachment）
 import { reactive } from 'vue'
 import Dexie from 'dexie'
+import { RECORD_TABLES, SETTING_KEYS, conflictingIds } from './recordTypes'
 import { invalidDates, validateTimedRecord } from '../utils/learningRecordValidation'
 import { checkProfile, profileLabels } from '../utils/profileValidation'
 import { calibrateClock } from '../utils/clock'
@@ -35,12 +36,7 @@ const TABLE_BY_TYPE = {
 }
 const pendingKey = 'pendingLearningCommand'
 const batchLimit = 200
-const RECORD_TABLES = ['subjects', 'sessions', 'tasks', 'mistakes', 'timeNodes']
 const SYNCABLE_TABLES = [...RECORD_TABLES, 'kv']
-const SETTING_KEYS = new Map([
-  ['preferences', 'learning-settings'],
-  ['profile', 'profile'],
-])
 
 // 服务端按账号和 ID 定位记录，不允许同一 ID 改变类型。删除后的待发、
 // 在途和冲突记录也占用 ID，不能只检查当前仍有内容的分表。
@@ -1118,6 +1114,19 @@ async function reconcileLegacyMistakes() {
   await syncMeta.put({ key: LEGACY_MISTAKE_RECOVERY, value: 1 })
 }
 
+async function holdTypeConflict(syncMeta, { id, record, revision }) {
+  await syncMeta.put({
+    key: `conflict:${id}`,
+    value: {
+      id,
+      label: '学习记录',
+      ambiguousTypes: true,
+      serverRevision: revision,
+      serverRecord: record,
+    },
+  })
+}
+
 async function pullAll() {
   const scope = localAccountScope()
   const localDb = scope.db
@@ -1136,6 +1145,12 @@ async function pullAll() {
       scope.assertCurrent()
       if ((await syncMeta.get('pullCursor'))?.value !== cursor) return false
       checkRecordPage(data, cursor)
+      const targets = new Map()
+      for (const { id, record } of data.records) {
+        const table = record && TABLE_BY_TYPE[record.type]
+        if (table) targets.set(id, table)
+      }
+      const collisions = await conflictingIds(localDb, targets)
       for (const entry of data.records) {
         const { id, record, revision } = entry
         if (await syncMeta.get(`conflict:${id}`)) continue
@@ -1150,24 +1165,19 @@ async function pullAll() {
           }
           if (!matches.some((row) => row.revision < revision)) continue
           if (matches.length > 1) {
-            await syncMeta.put({
-              key: `conflict:${id}`,
-              value: {
-                id,
-                label: '学习记录',
-                ambiguousTypes: true,
-                serverRevision: revision,
-                serverRecord: null,
-              },
-            })
+            await holdTypeConflict(syncMeta, entry)
             continue
           }
           await localDb[matches[0].name].delete(id)
           changed = true
           continue
         }
-        const name = TABLE_BY_TYPE[record.type]
+        const name = targets.get(id)
         if (!name) continue
+        if (collisions.has(id)) {
+          await holdTypeConflict(syncMeta, entry)
+          continue
+        }
         const row = await localDb[name].get(id)
         if (!row || (row._rev || 0) < revision) {
           const { type: _t, ...value } = record

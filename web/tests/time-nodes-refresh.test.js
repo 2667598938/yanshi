@@ -99,3 +99,12 @@ it('不完整的列表不能用作云端删除凭据', async () => {
   await useTimeNodesStore().load(true)
   expect(await db.timeNodes.toArray()).toEqual([local('old')])
 })
+
+it('时间节点列表不能在同步拉取前引入与本机科目同编号的节点', async () => {
+  const subject = { id: 'occupied', name: '高数', _rev: 1 }
+  timeNodeApi.list.mockResolvedValueOnce([remote('occupied', 2), remote('free', 1)])
+  await db.subjects.put(subject)
+  await useTimeNodesStore().load(true)
+  expect(await db.subjects.get(subject.id)).toEqual(subject)
+  expect(await db.timeNodes.toArray()).toEqual([local('free')])
+})

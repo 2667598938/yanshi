@@ -1674,3 +1674,55 @@ it('未指明类型的云端删除不能同时删除同编号的科目与任务�
   expect(await db.subjects.get(id)).toEqual(subject)
   expect(await db.syncMeta.get('conflict:' + id)).toEqual(held)
 })
+
+it.each([false, true])(
+  '拉取有类型的跨表记录只挂起双方版本，重开仍可核对（已有同类 %s）',
+  async (existing) => {
+    const id = 'typed-collision'
+    const subject = { id, name: '原科目', _rev: 1 }
+    const task = { id, title: '原任务', _rev: 2 }
+    const cloud = pulledTask(id, 3)
+    await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+    await db.subjects.put(subject)
+    if (existing) await db.tasks.put(task)
+    await db.kv.put({ key: 'normal', value: '本机草稿' })
+    syncApi.records.mockResolvedValueOnce({ records: [cloud, pulledTask('normal', 5)], cursor: 14 })
+    await syncNow()
+    expect(await db.subjects.get(id)).toEqual(subject)
+    expect(await db.tasks.get(id)).toEqual(existing ? task : undefined)
+    expect(await db.tasks.get('normal')).toMatchObject({ _rev: 5 })
+    expect((await db.kv.get('normal')).value).toBe('本机草稿')
+    expect((await db.syncMeta.get('pullCursor')).value).toBe(14)
+    const held = await db.syncMeta.get('conflict:' + id)
+    expect(held.value).toMatchObject({
+      id,
+      serverRecord: cloud.record,
+      serverRevision: 3,
+      ambiguousTypes: true,
+    })
+    resetSyncRuntime()
+    db.close()
+    await db.open()
+    await syncNow()
+    for (const choice of ['local', 'cloud'])
+      expect(await resolveConflict(id, choice)).toBe('copies')
+    expect(await db.syncMeta.get('conflict:' + id)).toEqual(held)
+    expect(await db.outbox.count()).toBe(0)
+  },
+)
+
+it('首轮预拉取遇到同编号的本机任务与云端个人资料，保留本机并且不误入队', async () => {
+  const id = 'profile'
+  const task = { id, title: '原任务' }
+  await db.tasks.put(task)
+  const record = { id, type: 'profile', key: id, value: { nickname: '云端资料' } }
+  syncApi.records.mockResolvedValueOnce({ records: [{ id, revision: 2, record }], cursor: 4 })
+  await syncNow()
+  expect(await db.kv.get(id)).toBeUndefined()
+  expect(await db.tasks.get(id)).toEqual(task)
+  expect((await db.syncMeta.get('conflict:profile')).value).toMatchObject({
+    serverRecord: record,
+    ambiguousTypes: true,
+  })
+  expect(await db.outbox.count()).toBe(0)
+})

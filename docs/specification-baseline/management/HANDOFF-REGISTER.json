@@ -4584,6 +4584,15 @@
         "issue": 343,
         "code_candidate_sha": "e79f3926678a6510c070738099c045f32b9f5302",
         "verification": "累计候选 #404 e79f3926678a6510c070738099c045f32b9f5302 相对 dev 的主 CI 7/7、迁移、R1 身份与 248 项扩展验收通过。#401、#402 各有依赖审计失败，#403、#404 同版复核两份报告均无已知告警。完整证据见 HANDOFF-398-404.md。未合并，独审待办。"
+      },
+      {
+        "task_id": "GOV-354-TIME-NODE-REFRESH",
+        "target_branch": "fix/time-node-refresh-354",
+        "code_base_ref": "31287f8daa7583eb5349ebf7fa3d67f4b46493ba",
+        "pr": 406,
+        "issue": 354,
+        "code_candidate_sha": "f825a454b4408fc4e81696fc82ee4519c7f54886",
+        "verification": "个人时间节点的旧列表回写在修复前 4 项复现。刷新绑定账号库、用户、登录代次和最新请求，事务中比较请求前后记录并保护未同步、待发、在途与冲突数据；正常新增、更新、删除及无效响应均有对照。时间节点、设置、换号和同步 9 文件 262 项通过，JUnit SHA-256 55b2da2c932482d959b5e34cc98b2d42fdba9a0023dfe9866d3612e7ef050eee。"
       }
     ],
     "queue_review": {
@@ -4610,19 +4619,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "个人时间节点延迟刷新与换号保护",
+    "scope": "不同类型共用同一编号时保留拉取双方版本",
     "workspace": "/workspace/yanshi-revision",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "fix/time-node-refresh-354",
-    "code_base_ref": "31287f8daa7583eb5349ebf7fa3d67f4b46493ba",
-    "issue": 354,
+    "target_branch": "fix/sync-typed-pull-355",
+    "code_base_ref": "f825a454b4408fc4e81696fc82ee4519c7f54886",
+    "issue": 355,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "GOV-354-TIME-NODE-REFRESH",
-    "next_action": "核对同版 CI 与独立审查，继续 #355 跨类型同步回归。",
-    "verification": "个人时间节点的旧列表回写在修复前 4 项复现。刷新绑定账号库、用户、登录代次和最新请求，事务中比较请求前后记录并保护未同步、待发、在途与冲突数据；正常新增、更新、删除及无效响应均有对照。时间节点、设置、换号和同步 9 文件 262 项通过，JUnit SHA-256 55b2da2c932482d959b5e34cc98b2d42fdba9a0023dfe9866d3612e7ef050eee。",
+    "task_id": "GOV-355-TYPED-PULL",
+    "next_action": "继续 #343、#356 回环对象存储复现与同版 CI 跟踪。旧副本不自动推断归属，待独审和真机。",
+    "verification": "4 项修复前失败已复现。全量和增量按页核对其他类型的主键，跨类型记录保留本机行及云端版本，正常记录照常同步；辅助时间节点列表不抢写。前端 344 项、生产构建及 Ruff 通过。PostgreSQL 17.12 与 Chromium 的同步冲突 7 项通过，覆盖更新与删除后两次重开。JUnit SHA-256 分别为 e0d06d72a499f77b889e120416097a0fce1b46260e6ca064dddee861535e4f88、f4a0d07f1039d1bb6ee1486bdc60df100f2b71b2ad1b728c416ba8ceba4dd051。",
     "integration_checks": [
       {
         "pr": 373,
@@ -8437,6 +8446,132 @@
           }
         ],
         "timestamp": "2026-12-30 00:05:55 UTC"
+      },
+      {
+        "pr": 406,
+        "head": "f825a454b4408fc4e81696fc82ee4519c7f54886",
+        "branch": "fix/time-node-refresh-354",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "ba70b2775757664a632b640f1ab866045992e93b",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "f825a454b4408fc4e81696fc82ee4519c7f54886"
+        ],
+        "tree": "8bda61b0d003729f562bd401f10fe8edf1afc6c7",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "comments": 0,
+        "inline_comments": 0,
+        "workflows": [
+          {
+            "id": 52644978128,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52644978128",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162915839933,
+                "name": "legacy-room-migration",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52644977995,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52644977995",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162915839798,
+                "name": "isolated-postgres",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52644977992,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52644977992",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162915839742,
+                "name": "snapshot",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52644977985,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52644977985",
+            "status": "in_progress",
+            "conclusion": null,
+            "jobs": [
+              {
+                "id": 162915840219,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162915840593,
+                "name": "后端依赖安全审计",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162915840607,
+                "name": "前后端格式与静态检查",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162915840688,
+                "name": "Linux容器部署验收",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162915840729,
+                "name": "前端构建",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              },
+              {
+                "id": 162915840733,
+                "name": "四人任务队列与审查规则",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162915840784,
+                "name": "后端测试",
+                "status": "in_progress",
+                "conclusion": null,
+                "skipped": []
+              }
+            ]
+          }
+        ],
+        "timestamp": "2026-12-30 00:21:47 UTC"
       }
     ]
   }
