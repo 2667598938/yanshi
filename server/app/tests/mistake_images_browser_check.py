@@ -276,6 +276,14 @@ def test_mistake_images_across_devices(client):
 
 
 def test_reclaim_while_another_device_is_offline(client):
+    check_reclaim(client, from_backup=False)
+
+
+def test_backup_restores_both_images_after_reclaim(client):
+    check_reclaim(client, from_backup=True)
+
+
+def check_reclaim(client, *, from_backup):
     from playwright.sync_api import expect, sync_playwright
 
     uid, _, credentials = image_user(client, admin(client))
@@ -341,7 +349,15 @@ def test_reclaim_while_another_device_is_offline(client):
             old = lost[0]["images"] + lost[0]["answerImages"]
             assert len(set(old)) == 2
             ctx = a.context
-            a.close()
+            if from_backup:
+                a.goto(origin + "/me/data", wait_until="domcontentloaded")
+                with a.expect_download() as download:
+                    a.get_by_text("导出个人学习备份（JSON）", exact=True).click()
+                backup = download.value.path().read_bytes()
+                assert not records()
+                ctx.close()
+            else:
+                a.close()
             age(client, *old)
             b = device("/me/data")
             b.get_by_text("图片空间与回收", exact=True).click()
@@ -350,10 +366,18 @@ def test_reclaim_while_another_device_is_offline(client):
                 b.get_by_role("button", name="确认回收", exact=True).click()
             assert result.value.json()["data"]["deleted"] == 2
             print("B reclaimed both 25h-old images before the rejected command reached the server")
-            resumed = ctx.new_page()
-            resumed.on("pageerror", lambda e: errors.append(str(e)))
-            resumed.goto(origin + "/mistakes", wait_until="domcontentloaded")
-            resumed.locator(".mk-card").wait_for(timeout=20000)
+            if from_backup:
+                resumed = device("/me/data")
+                resumed.locator('input[accept*="json"]').set_input_files(
+                    {"name": "restore.json", "mimeType": "application/json", "buffer": backup}
+                )
+                resumed.get_by_role("button", name="合并恢复").click()
+                expect(resumed.get_by_text("恢复研时备份", exact=True)).to_have_count(0)
+            else:
+                resumed = ctx.new_page()
+                resumed.on("pageerror", lambda e: errors.append(str(e)))
+                resumed.goto(origin + "/mistakes", wait_until="domcontentloaded")
+                resumed.locator(".mk-card").wait_for(timeout=20000)
             resumed.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
             deadline = time.monotonic() + 20
             while not records() and time.monotonic() < deadline:

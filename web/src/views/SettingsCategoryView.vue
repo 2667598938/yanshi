@@ -178,6 +178,7 @@ watch(
 )
 onBeforeUnmount(resetDataActions)
 
+const backupLimit = 100 * 1024 * 1024
 async function readBackup(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
@@ -186,7 +187,7 @@ async function readBackup(event) {
   const selection = ++fileSelection
   restorePreview.value = null
   try {
-    if (file.size > 100 * 1024 * 1024) throw new Error('备份文件不能超过100MB')
+    if (file.size > backupLimit) throw new Error('备份文件不能超过100MB')
     const contents = await file.text()
     if (selection !== fileSelection || !scope.isCurrent()) return
     const backup = JSON.parse(contents)
@@ -512,13 +513,21 @@ async function exportBackup() {
     })
     if (!scope.isCurrent()) return
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const references = payload.mistakes.some((row) =>
+      [...row.images, ...row.answerImages].some((image) => !image.startsWith('data:')),
+    )
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
     a.download = `研时个人学习备份_${todayKey()}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast('已导出个人学习备份，本机题图和解析图已打包，云端图片仅保存引用')
+    if (blob.size > backupLimit) return toast('已导出备份，但文件超过100MB，无法直接恢复')
+    toast(
+      references
+        ? '已导出备份。部分图片只有云端引用，若已失效，恢复时图片可能不完整'
+        : '已导出个人学习备份，本机题图和解析图已打包',
+    )
   } catch {
     if (scope.isCurrent()) toast('导出失败，图片可能无法读取，请重试')
   }
@@ -1167,7 +1176,7 @@ function closeAndManageSchools() {
           <div class="about-body">
             <p>
               <b>包含：</b
-              >科目、专注记录、任务、错题、时间节点、个人资料与学习偏好；本机题图/解析图会一起打包，云端图片只保存引用。
+              >科目、专注记录、任务、错题、时间节点、个人资料与学习偏好；本机题图和解析图（含待同步原图）会一起打包。仅有云端引用的图片若已失效，恢复时可能缺失。
             </p>
             <p>
               <b>不包含：</b>AI 完整会话、API
