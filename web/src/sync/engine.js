@@ -14,7 +14,7 @@ import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
 import { useAuthStore } from '../stores/auth'
 import { toPlain as plain } from '../utils/plain'
-import { reviewableMistake } from '../utils/mistakeCopy'
+import { reviewableMistake, sameOriginals } from '../utils/mistakeCopy'
 import { isProvenMissedLegacyMigration } from '../utils/mistakeMigration'
 
 const TYPE_BY_TABLE = {
@@ -653,13 +653,7 @@ async function reviewCopies(db, group) {
   const { type } = rows[0]
   if (
     !['task', 'subject', 'timeNode', 'mistake'].includes(type) ||
-    !rows.every(
-      (row) =>
-        row.type === type &&
-        row.expectedRevision === 0 &&
-        consistentChange(row) &&
-        reviewableRecord(type, id, row.record),
-    )
+    !rows.every((row) => row.type === type && row.expectedRevision === 0 && consistentChange(row))
   )
     return
   if (await db.syncMeta.get('conflict:' + id)) return
@@ -667,12 +661,27 @@ async function reviewCopies(db, group) {
   if (await occupiedByOtherType(db, id, table)) return
   const local = await db[table].get(id)
   if (local?._rev) return
+  const matches = rows.filter((row) => matchesLocalCopy(row, type, local ?? null))
+  const [current] = matches
+  if (!current) return
+  // The queue stores only uploaded keys. Only a unique matching live version
+  // can supply the missing originals (including a photo-only question).
+  let originals = false
   if (type === 'mistake' && local) {
     const { _rev, ...live } = local
-    if (!reviewableMistake(live, activeAccountId())) return
+    if (Object.hasOwn(live, 'type') || !reviewableMistake(live, activeAccountId(), true)) return
+    originals = [...(live.images || []), ...(live.answerImages || [])].some(
+      (item) => item instanceof Blob,
+    )
+    if (originals) {
+      if (matches.length !== 1) return
+      current.record = { ...live, type }
+    }
   }
-  const current = rows.find((row) => matchesLocalCopy(row, type, local ?? null))
-  if (!current) return
+  if (
+    !rows.every((row) => (originals && row === current) || reviewableRecord(type, id, row.record))
+  )
+    return
   const review = { id, type, label: TYPE_LABEL[type], rows, current: current.id }
   if (type === 'mistake') {
     const keys = rows.flatMap(({ record }) => [
@@ -705,8 +714,16 @@ export async function resolveLocalCopy(scope, snapshot, rowId, viewedImages = []
     const group = await copyGroup(db, batch, snapshot.id)
     const current = await reviewCopies(db, group)
     if (!current || JSON.stringify(current) !== JSON.stringify(snapshot)) return false
-    if (current.imageKeys && JSON.stringify(current.imageKeys) !== JSON.stringify(viewedImages))
-      return false
+    if (current.imageKeys) {
+      if (
+        !Array.isArray(viewedImages) ||
+        viewedImages.length !== current.imageKeys.length ||
+        !snapshot.imageKeys.every((image, i) => image === viewedImages[i])
+      )
+        return false
+      if (!(await Dexie.waitFor(sameOriginals(current.imageKeys, viewedImages)))) return false
+      scope.assertCurrent()
+    }
     const selected = current.rows.find((row) => row.id === rowId)
     if (!selected) return false
     const table = db[TABLE_BY_TYPE[current.type]]
@@ -717,7 +734,11 @@ export async function resolveLocalCopy(scope, snapshot, rowId, viewedImages = []
       await table.delete(current.id)
     }
     await db.outbox.bulkDelete(current.rows.map((row) => row.id))
-    await addOutboxChange(db.outbox, current.id, current.type, 0, selected.record)
+    const queued =
+      current.type === 'mistake' && selected.record
+        ? stripLocal(selected.record, current.type)
+        : selected.record
+    await addOutboxChange(db.outbox, current.id, current.type, 0, queued)
     scope.assertCurrent()
     return true
   })

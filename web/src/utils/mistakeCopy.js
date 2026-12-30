@@ -46,9 +46,38 @@ export function ownedMistakeImage(key, owner) {
   )
 }
 
+export function localMistakeImage(image) {
+  return (
+    image instanceof Blob &&
+    image.size > 0 &&
+    image.size <= 5 * 1024 * 1024 &&
+    ['image/jpeg', 'image/png', 'image/webp'].includes(image.type)
+  )
+}
+
+// IndexedDB creates new Blob objects on every read. Equal length, file type
+// and modification timestamps do not establish that the pixels are unchanged.
+export async function sameOriginals(current, displayed) {
+  for (const [index, image] of current.entries()) {
+    const seen = displayed[index]
+    if (image === seen) continue
+    if (
+      !localMistakeImage(image) ||
+      !localMistakeImage(seen) ||
+      image.type !== seen.type ||
+      image.size !== seen.size
+    )
+      return false
+    const a = new Uint8Array(await image.arrayBuffer())
+    const b = new Uint8Array(await seen.arrayBuffer())
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  }
+  return true
+}
+
 // The outbox deliberately omits local Blobs. Inspect the unstripped live row
 // as well as every queued candidate before offering a destructive choice.
-export function reviewableMistake(row, owner) {
+export function reviewableMistake(row, owner, local = false) {
   return (
     Object.keys(row).every((key) => fields.has(key)) &&
     typeof row.content === 'string' &&
@@ -64,7 +93,9 @@ export function reviewableMistake(row, owner) {
         row[key] === undefined ||
         (Array.isArray(row[key]) &&
           row[key].length <= 9 &&
-          Array.from(row[key]).every((image) => ownedMistakeImage(image, owner))),
+          Array.from(row[key]).every(
+            (image) => ownedMistakeImage(image, owner) || (local && localMistakeImage(image)),
+          )),
     ) &&
     [undefined, 0, 1, true, false].includes(row.mastered) &&
     (row.mastered

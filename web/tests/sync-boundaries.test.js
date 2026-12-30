@@ -2013,3 +2013,82 @@ it.each(['foreign', 'external', 'pending', 'replaced', 'blank', 'over-limit'])(
     expect((await db.mistakes.get(id)).images).toEqual([question])
   },
 )
+
+async function localPictureVersions() {
+  const { id, original, rows } = await mistakeVersions()
+  const local = (text) => new Blob([text], { type: 'image/jpeg' })
+  const key = 'mistake/31/' + 'a'.repeat(32) + '.jpg'
+  await db.mistakes.put({
+    ...original,
+    content: '',
+    images: [local('question')],
+    answerImages: [key, local('answer')],
+  })
+  await db.outbox.update(rows[0].id, { 'record.content': '', 'record.answerImages': [key] })
+  const [group] = await inspectLocalCopies(db)
+  return { id, group, rows, local, key }
+}
+
+it.each(['current', 'other'])('未上传题图只在核对本机原件并确认 %s 后处理', async (choice) => {
+  const { id, group, rows, key } = await localPictureVersions()
+  expect(group.current).toBe(rows[0].id)
+  const [question, remote, answer] = group.imageKeys
+  expect(await question.text()).toBe('question')
+  expect(await answer.text()).toBe('answer')
+  expect(remote).toBe(key)
+  await syncNow()
+  expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  const selected = rows[choice === 'current' ? 0 : 1]
+  expect(await resolveLocalCopy(localAccountScope(), group, selected.id, group.imageKeys)).toBe(
+    true,
+  )
+  db.close()
+  await db.open()
+  const saved = await db.mistakes.get(id)
+  const queued = await db.outbox.toArray()
+  expect(queued).toHaveLength(1)
+  expect(queued[0].record.images).toEqual([])
+  if (choice === 'current') {
+    expect(await saved.images[0].text()).toBe('question')
+    expect(await saved.answerImages[1].text()).toBe('answer')
+    expect(queued[0].record.answerImages).toEqual([key])
+    const uploaded = [
+      key.replaceAll('a'.repeat(32), 'b'.repeat(32)),
+      key.replaceAll('a'.repeat(32), 'c'.repeat(32)),
+    ]
+    for (const value of uploaded) attachmentApi.uploadImage.mockResolvedValueOnce({ key: value })
+    expect(await syncNow()).toBe(true)
+    expect(syncApi.commands.mock.calls[0][1][0].record).toMatchObject({
+      images: [uploaded[0]],
+      answerImages: [key, uploaded[1]],
+    })
+  } else {
+    expect(saved.images).toEqual([])
+    expect(await syncNow()).toBe(true)
+    expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
+    expect(syncApi.commands.mock.calls[0][1][0].record).toEqual(selected.record)
+  }
+})
+
+it.each(['same-size', 'not-viewed', 'wrong-file', 'duplicate', 'held', 'broken', 'queued-blob'])(
+  '未上传题图遇到 %s 时保留所有本机版本',
+  async (reason) => {
+    const { id, group, rows, local } = await localPictureVersions()
+    expect(group.rows).toHaveLength(2)
+    const seen = [...group.imageKeys]
+    if (reason === 'same-size') await db.mistakes.update(id, { images: [local('replaced')] })
+    if (reason === 'not-viewed') seen.shift()
+    if (reason === 'wrong-file') seen[0] = local('replaced')
+    if (reason === 'duplicate')
+      await db.outbox.update(rows[1].id, { record: (await db.outbox.get(rows[0].id)).record })
+    if (reason === 'held') await db.syncMeta.put({ key: 'conflict:' + id, value: { id } })
+    if (reason === 'broken') await db.mistakes.update(id, { images: [local('')] })
+    if (reason === 'queued-blob')
+      await db.outbox.update(rows[1].id, { 'record.images': [local('untracked')] })
+    const before = await db.outbox.toArray()
+    expect(await resolveLocalCopy(localAccountScope(), group, rows[1].id, seen)).toBe(false)
+    expect(await db.outbox.toArray()).toEqual(before)
+    expect(await (await db.mistakes.get(id)).answerImages[1].text()).toBe('answer')
+  },
+)

@@ -67,3 +67,18 @@ it('仅本人错题图片可参与核对，下载和解码均成功后才报告�
   expect(image.emitted('decoded')).toEqual([[mine]])
   image.unmount()
 })
+
+it('本机原图只用于错题预览，失效及非图片内容不发出请求', async () => {
+  fetchBlob.mockClear()
+  const original = new Blob(['jpeg'], { type: 'image/jpeg' })
+  const image = open(original)
+  expect(image.text()).toBe('未展示')
+  await image.setProps({ mistake: true })
+  await image.get('img').trigger('load')
+  expect(image.emitted('decoded')[0][0]).toBe(original)
+  await image.setProps({ imageKey: new Blob(['bad'], { type: 'text/html' }) })
+  expect(image.find('img').exists()).toBe(false)
+  expect(image.text()).toBe('未展示')
+  expect(fetchBlob).not.toHaveBeenCalled()
+  image.unmount()
+})

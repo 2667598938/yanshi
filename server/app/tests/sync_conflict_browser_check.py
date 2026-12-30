@@ -96,6 +96,7 @@ def test_resolving_elsewhere_allows_next_task_edit(client, task_site):
         pytest.param("subjects", True, id="subject"),
         pytest.param("mistakes", True, id="mistake"),
         pytest.param("mistakes", "images", id="mistake-images"),
+        pytest.param("mistakes", "original", id="mistake-local-image"),
         pytest.param("timeNodes", True, id="timeNode"),
     ],
 )
@@ -104,6 +105,7 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
 
     uid, me, ctx, open_tasks = task_site
     key = "old-start"
+    photo = None
     if table == "subjects":
         original = {"id": key, "type": "subject", "name": "高数", "archived": 0}
         other = {**original, "archived": 1}
@@ -122,6 +124,14 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
             original.update(content="", images=[question])
             other.update(answerImages=[answer])
             details = ("图片错题", details[1], "题目图 1", "解析图 1")
+        if divergent == "original":
+            from base64 import b64encode
+
+            from app.tests.test_attachment import jpeg_bytes
+
+            photo = b64encode(jpeg_bytes().getvalue()).decode()
+            original.update(content="", images=[])
+            details = ("图片错题", details[1], "题目图 1 · 本机原图")
     elif table == "timeNodes":
         value = {
             "node_name": "初试",
@@ -164,7 +174,7 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
         first.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     ctx.set_offline(True)
     first.evaluate(
-        """async ({name, table, record, other, later, operationId, mislabeled}) => {
+        """async ({name, table, record, other, later, operationId, mislabeled, photo}) => {
             const db = await new Promise((resolve, reject) => {
               const request = indexedDB.open(name)
               request.onsuccess = () => resolve(request.result)
@@ -178,6 +188,10 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
                 tx.oncomplete = () => { clearTimeout(timer); resolve() }
                 tx.onabort = () => { clearTimeout(timer); reject(tx.error) }
                 const {type, ...local} = record
+                if (photo) {
+                  const bytes = Uint8Array.from(atob(photo), c => c.charCodeAt(0))
+                  local.images = [new Blob([bytes], {type:'image/jpeg'})]
+                }
                 tx.objectStore(table).add(local)
                 const items = [101, 102].map(id => ({
                   id, recordId: local.id, type, record, opId: '', expectedRevision: 0, createdAt: id
@@ -209,11 +223,14 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
             "later": later if divergent else None,
             "operationId": old_id,
             "mislabeled": mislabeled,
+            "photo": photo,
         },
     )
     first.close()
     ctx.set_offline(False)
     posted = []
+    uploads = []
+    ctx.on("request", lambda r: uploads.append(r.url) if "/attachments/image" in r.url else None)
     ctx.on(
         "request",
         lambda r: (
@@ -256,20 +273,31 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
         if divergent == "images":
             expect(review.locator("img")).to_have_count(2)
             expect(review.get_by_role("button", name="保留版本 2")).to_be_enabled()
+        if photo:
+            expect(review.locator("img")).to_have_count(1)
+            expect(review.get_by_role("button", name="保留版本 1")).to_be_enabled()
         for text in details:
             expect(review).to_contain_text(text)
         assert reopened.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         review.get_by_role("button", name="保留版本 2").click()
         expect(reopened.get_by_role("dialog")).to_contain_text(details[1])
+        if photo:
+            expect(reopened.get_by_role("dialog")).to_contain_text("尚未上传的原图")
         reopened.get_by_test_id("confirm-cancel").click()
         expect(review).to_be_visible()
-        review.get_by_role("button", name="保留版本 2").click()
+        assert not uploads
+        review.get_by_role("button", name="保留版本 1" if photo else "保留版本 2").click()
         with reopened.expect_response("**/api/v1/sync/commands") as confirmed:
             reopened.get_by_test_id("confirm-ok").click()
         assert confirmed.value.ok
         expect(review).to_have_count(0)
         assert len(posted) == 2
         assert posted[1]["operationId"] not in (old_id, posted[0]["operationId"])
+        if photo:
+            assert len(uploads) == 1
+            [image] = posted[1]["changes"][0]["record"]["images"]
+            assert image.startswith(f"mistake/{uid}/")
+            other = {**original, "images": [image]}
         assert posted[1]["changes"] == [{**command, "record": other}]
     else:
         assert posted[0]["changes"] == [command]

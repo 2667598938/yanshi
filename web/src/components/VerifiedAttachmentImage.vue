@@ -2,12 +2,12 @@
 import { ref, watch } from 'vue'
 import { attachmentApi } from '../api'
 import { fetchBlob } from '../api/http'
-import { ownedMistakeImage } from '../utils/mistakeCopy'
+import { localMistakeImage, ownedMistakeImage } from '../utils/mistakeCopy'
 import { useAuthStore } from '../stores/auth'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
-  imageKey: { type: String, required: true },
+  imageKey: { type: [String, Blob], required: true },
   mistake: Boolean,
 })
 const emit = defineEmits(['decoded', 'unavailable'])
@@ -20,8 +20,8 @@ function unavailable() {
   emit('unavailable')
 }
 
-// Always verify through the authenticated endpoint. A cached thumbnail
-// alone cannot establish whether an attachment is still available.
+// Remote keys require a fresh authenticated read. Local originals stay on
+// this device until their version has been selected for synchronization.
 watch(
   [() => props.imageKey, () => auth.sessionGeneration, () => auth.user?.id, () => props.mistake],
   async ([key], _, onCleanup) => {
@@ -32,12 +32,13 @@ watch(
       if (url) URL.revokeObjectURL(url)
     })
     src.value = ''
+    const local = props.mistake && auth.user?.id && localMistakeImage(key)
     failed.value = props.mistake
-      ? !ownedMistakeImage(key, auth.user?.id)
+      ? !local && !ownedMistakeImage(key, auth.user?.id)
       : !/^ops\/\d+\/[a-f0-9]{32}\.jpg$/.test(key)
     if (failed.value) return emit('unavailable')
     try {
-      const image = await fetchBlob(attachmentApi.viewUrl(key))
+      const image = local ? key : await fetchBlob(attachmentApi.viewUrl(key))
       if (!active) return
       url = URL.createObjectURL(image)
       src.value = url

@@ -43,6 +43,10 @@ function previewResult(group, slot, key) {
   else preview.delete(slot)
 }
 
+function hasOriginals(group) {
+  return group.imageKeys?.some((image) => image instanceof Blob)
+}
+
 function viewedImages(group) {
   if (!group.imageKeys) return []
   const preview = previews.value.get(group.id)
@@ -197,8 +201,12 @@ async function choose(group, row, index) {
     const title = row.record ? description(row.record) : summary(group)
     const shortTitle = [...title].length > 40 ? [...title].slice(0, 40).join('') + '…' : title
     const action = row.record ? '保留版本 ' + (index + 1) : '保持删除'
+    const warning =
+      hasOriginals(group) && group.current !== row.id
+        ? '本机尚未上传的原图也将一并丢弃，无法恢复。'
+        : ''
     const accepted = await askConfirm(
-      `确认${action}「${shortTitle}」？此${group.label}的其他本机版本将被丢弃。若云端已有更改，同步时会再请你核对。`,
+      `确认${action}「${shortTitle}」？此${group.label}的其他本机版本将被丢弃。${warning}若云端已有更改，同步时会再请你核对。`,
       { signal: confirmation.signal, confirmLabel: '确认选择', danger: true },
     )
     if (!accepted || confirmation.signal.aborted || !scope.isCurrent()) return
@@ -234,8 +242,9 @@ async function choose(group, row, index) {
         @toggle="showImages(group, $event.target.open)"
       >
         <summary>{{ summary(group) }} · {{ group.rows.length }} 个版本</summary>
+        <p v-if="hasOriginals(group)">本机原图尚未上传。保留当前版本后，联网时会自动补传。</p>
         <p v-if="group.imageKeys && !viewedImages(group)" role="status">
-          请联网核对全部图片。图片未加载完整时保留所有版本，收起后再展开可重试。
+          请核对全部图片，已上传的图片需要联网查看。图片未加载完整时保留所有版本，收起后再展开可重试。
         </p>
         <div v-for="(row, index) in group.rows" :key="row.id" class="version">
           <small>版本 {{ index + 1 }}{{ row.id === group.current ? ' · 本机当前版本' : '' }}</small>
@@ -247,7 +256,9 @@ async function choose(group, row, index) {
             <template v-if="group.imageKeys && previews.has(group.id)">
               <template v-for="(label, field) in imageFields" :key="field">
                 <figure v-for="(key, i) in row.record[field]" :key="key + ':' + i">
-                  <figcaption>{{ label }} {{ i + 1 }}</figcaption>
+                  <figcaption>
+                    {{ label }} {{ i + 1 }}{{ typeof key === 'string' ? '' : ' · 本机原图' }}
+                  </figcaption>
                   <VerifiedAttachmentImage
                     mistake
                     :image-key="key"
