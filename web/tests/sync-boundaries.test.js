@@ -1726,3 +1726,20 @@ it('首轮预拉取遇到同编号的本机任务与云端个人资料，保留�
   })
   expect(await db.outbox.count()).toBe(0)
 })
+
+it.each([
+  ['dueDate', '2027-02-29'],
+  ['estimatedMin', -1],
+  ['title', '题'.repeat(201)],
+  ['done', 'false'],
+])('任务副本 %s 无效时不得用它覆盖有效原件', async (field, value) => {
+  const { id, items } = await divergentCopies()
+  await db.outbox.update(items[1].id, { ['record.' + field]: value })
+  const before = await db.outbox.toArray()
+  const original = await db.tasks.get(id)
+  const [group] = await inspectLocalCopies(db)
+  expect(await resolveLocalCopy(localAccountScope(), group, items[1].id)).toBe(false)
+  expect(group.rows).toBeUndefined()
+  expect(await db.outbox.toArray()).toEqual(before)
+  expect(await db.tasks.get(id)).toEqual(original)
+})

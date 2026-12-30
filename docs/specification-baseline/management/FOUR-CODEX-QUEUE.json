@@ -10,13 +10,13 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-354-NODE-LIST",
-    "scope": "阻止非数组和缺少必填字段的时间节点列表清除本地缓存",
+    "task_id": "GOV-355-TASK-VALIDATION",
+    "scope": "核对任务副本时保留无法安全裁决的整组记录",
     "workspace": "/workspace/yanshi",
-    "target_branch": "fix/time-node-list-contract-354",
+    "target_branch": "fix/task-copy-validation-355",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "046f53710c3534963929f9ed59c14ae3821ac04e",
-    "current_action": "修复前复现空字符串、缺少节点名、缺少日期三项失败。修复后时间节点和全局审计 18 项通过，包括合法空数组清除。追加复现非闰年 2 月 29 日覆盖缓存，复用 isDayKey 后专项 19 项通过。全量结果待回读。",
+    "code_base_ref": "efd3088585ffcc8426ace7e5166c37e2edc43d66",
+    "current_action": "先复现 4 项失败，再验证同步、账号副本和冲突弹窗 236 项通过。复用日期和任务字段校验，异常时保留原件及所有副本。#409 前端 1488 项通过、1 项跳过，后端及隔离集成仍待回读。",
     "next_action": "回读同版全量 CI、独审和集成结果，继续核验 #354 会话与 #356 附件保留。"
   },
   "branch_evidence": {
@@ -9425,6 +9425,35 @@
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
       "delivery_gate_note": "修复前复现空字符串、缺少节点名、缺少日期三项失败。修复后时间节点和全局审计 18 项通过，包括合法空数组清除。追加复现非闰年 2 月 29 日覆盖缓存，复用 isDayKey 后专项 19 项通过。全量结果待回读。",
+      "integration_ci": "in_progress",
+      "pr": 409,
+      "code_candidate_sha": "efd3088585ffcc8426ace7e5166c37e2edc43d66",
+      "candidate_sha": "efd3088585ffcc8426ace7e5166c37e2edc43d66"
+    },
+    {
+      "scope": "核对任务副本时保留无法安全裁决的整组记录",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "fix/task-copy-validation-355",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "efd3088585ffcc8426ace7e5166c37e2edc43d66",
+      "next_action": "回读同版全量 CI、独审和集成结果，继续核验 #354 会话与 #356 附件保留。",
+      "id": "GOV-355-TASK-VALIDATION",
+      "issue": 355,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "release_status": "blocked",
+      "write_paths": [
+        "web/src/sync/engine.js",
+        "web/tests/sync-boundaries.test.js",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "先复现 4 项失败，再验证同步、账号副本和冲突弹窗 236 项通过。复用日期和任务字段校验，异常时保留原件及所有副本。#409 前端 1488 项通过、1 项跳过，后端及隔离集成仍待回读。",
       "integration_ci": "not_run"
     }
   ],

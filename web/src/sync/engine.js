@@ -604,7 +604,6 @@ const subjectFields = [
 function reviewableRecord(type, id, record) {
   if (record === null) return type !== 'subject'
   if (record?.type !== type || record.id !== id || Object.hasOwn(record, '_rev')) return false
-  if (type === 'task') return typeof record.title === 'string' && !!record.title.trim()
   if (type === 'subject')
     return (
       typeof record.name === 'string' &&
@@ -622,9 +621,14 @@ function reviewableRecord(type, id, record) {
       (record.tags === undefined ||
         (Array.isArray(record.tags) && record.tags.every((tag) => typeof tag === 'string')))
     )
-  if (Object.keys(record).some((key) => !['id', 'type', 'value'].includes(key))) return false
+  if (
+    type === 'timeNode' &&
+    Object.keys(record).some((key) => !['id', 'type', 'value'].includes(key))
+  )
+    return false
+  // 选择后会删除其余副本，先按导入规则核对每个候选，写事务中再核对一次。
   try {
-    validateTimedRecord('timeNodes', record)
+    validateTimedRecord(TABLE_BY_TYPE[type], record)
     return true
   } catch {
     return false
