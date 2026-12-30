@@ -1,7 +1,13 @@
 import { computed, ref } from 'vue'
 import { askConfirm } from '../../composables/useConfirm'
 
-export const capabilityLabels = { text: '文本', vision: '图片', tools: '工具', reasoning: '推理' }
+export const capabilityLabels = {
+  text: '文本',
+  vision: '图片',
+  tools: '工具',
+  reasoning: '推理',
+  stream_text: '文本流式',
+}
 export const modelStatuses = {
   draft: '草稿',
   published: '已发布',
@@ -26,6 +32,7 @@ export const statementStatuses = {
   unmatched: '未匹配',
   ambiguous: '多个候选请求',
   currency_mismatch: '币种不符',
+  currency_unverified: '缺少运行时币种，待核',
   already_reconciled: '请求已对账',
 }
 
@@ -38,9 +45,23 @@ const probeErrors = {
   invalid_egress_proxy: '网关出站代理配置无效。',
   invalid_model_id: '供应商模型 ID 不符合探测要求。',
   response_too_large: '供应商响应超过网关可读取的大小。',
+  upstream_access_denied: '供应商拒绝访问，请核对渠道凭据和模型使用权限。',
+  upstream_not_found: '供应商未找到接口或模型，请核对渠道地址和模型 ID。',
+  upstream_rate_limited: '供应商已限流，请稍后再试。费用待核对。',
+  upstream_unavailable: '供应商服务暂不可用，费用待核对。',
+  upstream_input_limit: '输入超过供应商允许的长度。',
+  upstream_output_limit: '输出已达上限，未得到有效正文。',
   upstream_http_error: '供应商拒绝请求，请检查密钥、模型权限和账户额度。',
   upstream_protocol_error: '供应商响应与配置的协议不符，或返回了无效数据。',
+  upstream_incomplete: '供应商流式响应不完整，费用待核对。',
+  upstream_interrupted: '供应商流式连接中断，费用待核对。',
   upstream_timeout: '供应商响应超时。',
+}
+
+export function probeIdentity({ requested_model, served_model, model_matches }) {
+  const names = `请求模型 ${requested_model || '未记录'} · 返回模型 ${served_model || '未提供'}`
+  if (model_matches === false) return names + '。标识不一致，请核对渠道映射。钱包将拒绝此类回复。'
+  return model_matches === true ? names : names + '。无法确认模型身份。'
 }
 
 export function probeFailure({ status, error }) {

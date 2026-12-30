@@ -6,7 +6,7 @@
 
 ## 技术栈
 
-FastAPI + SQLAlchemy 2 + Alembic + Pydantic v2 + PyJWT + bcrypt + httpx + Pillow + boto3。
+FastAPI + SQLAlchemy 2 + Alembic + Pydantic v2 + PyJWT + bcrypt + httpx + pyvips（libvips）+ boto3。
 当前使用SQLite单机单worker；MySQL尚需补驱动与专项验收。限流、验证码、登录锁定和一次性票据由PersistentTransientStore在数据库中持久化并事务消费。
 
 ## 功能模块
@@ -20,7 +20,7 @@ FastAPI + SQLAlchemy 2 + Alembic + Pydantic v2 + PyJWT + bcrypt + httpx + Pillow
 | 资料库 | VIP 发布、非 VIP 链接脱敏、点赞、收藏（支持离线同步） |
 | 社区 | 动态、二级评论、管理员删除并通知、励志区投稿 / 审核、梦校墙数据 |
 | 站内消息 | 列表 / 未读数 / 已读；审批与审核结果站内信 + 邮件双通道 |
-| AI | VIP 自填 Key（AES-256-GCM 加密）为唯一主路径；旧平台 Key 配置仅兼容读取，不参与聊天；OpenAI 兼容适配、模型列表拉取、SSE 流式对话、用量记录 |
+| AI | 管理员配置凭据和授权模型。LiteLLM 转换 OpenAI 兼容和 Anthropic 请求。研时负责路由、限流、熔断、安全出站、钱包结算、原生 SSE 和审计 |
 | 后台 | 概览、成员与封禁、邀请码、功能申请审核、公告、内容审核、审计日志、站点配置、数据导出 |
 
 ## 目录结构
@@ -44,11 +44,15 @@ server/
 
 ## 本地启动
 
+> 图片处理使用锁定的 pyvips 和 pyvips-binary。升级时请新建干净的虚拟环境，避免遗留 Pillow。安装后检查原生库版本和 JPEG、PNG、WebP 编解码能力。
+
 ```powershell
 cd server
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install --require-hashes -r requirements.lock
+python -I scripts/check_image_codecs.py
+python -m pip check
 Copy-Item .env.example .env
 python -m alembic upgrade head
 python -m app.seed
@@ -71,10 +75,26 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 - 资料：`/resources` CRUD、点赞、收藏（`PUT` 为幂等收藏）
 - 社区：`/posts`、`/posts/{id}/comments`、`/inspirations`、`/admin/inspirations`
 - 消息：`GET /messages`、`/messages/unread-count`、已读操作
-- AI：`POST /ai/chat`、`POST /ai/chat/stream`（SSE）、`/ai/scenes`、`/ai/enabled`、`/ai/key`、`/ai/models`、`/ai/conversations` CRUD
+- AI 用户入口包括 `GET /ai/catalog`、`POST /ai/quotes`、`POST /ai/runs`（SSE）、`GET /ai/runs/{run_id}/receipt` 和 `GET /ai/wallet`
 - 后台：`/admin/overview|members|requests|invites|announcements|audit-logs|config|export`
 
 除公共接口外，请求头需带 `Authorization: Bearer <access_token>`。
+
+## 平台 AI 网关
+
+通过后台的“渠道与密钥”管理连接，发现模型后先核对能力、预算与费率，再按授权探测和发布。生成型探测可能产生费用。普通用户不能写入平台凭据。旧的个人凭据写入和旧聊天入口均有服务端拦截。
+
+平台使用锁定的 LiteLLM Python 包。SDK 离线执行请求转换，无需启动 LiteLLM Proxy 或单独配置 Redis。限流计数和熔断状态沿用研时数据库的共享事务。管理员按渠道设置每分钟上限、连续异常阈值和冷却秒数。每分钟上限或异常阈值为 0 时关闭相应策略。
+
+指定模型 UUID 时锁定选择。选择自动模式时，已限流或正在冷却的主渠道可由已授权的备用模型承接。只有确认请求尚未发出并通过费用与权限复核时，运行中才可切换一次。已发送或状态不明的请求不会自动重发。
+
+自动报价会记录当时可用的备用模型及其模型和渠道版本。修改备用配置后，原主模型仍可正常使用时，旧报价可继续走主模型。用户需要重新报价才能使用新的备用配置。升级前缺少版本记录的报价也遵循这一限制。
+
+更换平台或升级依赖后，在 server 目录运行以下离线回归，核对 [AI 接口合同](../docs/ai-sprint/20261207/API-CONTRACT.md) 和 [路由取舍与回归记录](../docs/specification-baseline/evidence/20261228-ai-gateway-route-safety/README.md)。
+
+```sh
+python -m pytest -q app/tests/test_ai_litellm.py app/tests/test_ai_gateway_failover.py
+```
 
 ## 常用命令
 
@@ -87,6 +107,48 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 测试会自建临时数据库并 mock AI，不会访问真实网络。
+
+### 复核依赖审计
+
+在 `server` 目录使用单独的 Python 3.12 虚拟环境。CI 先从头解析应用依赖，避免审计环境预装的包从 pip 安装计划中消失。再逐项扫描四份锁文件的固定版本，包括测试工具。第二次扫描直接读取版本，哈希安装和依赖解析仍由其他步骤验证。两次扫描都需要访问漏洞库，发现漏洞或无法收集依赖时会阻断 CI。
+
+```bash
+python -m pip install pip-audit==2.10.1
+PIP_IGNORE_INSTALLED=1 python -m pip_audit -r requirements.lock --require-hashes --strict
+python -m pip_audit --disable-pip --require-hashes --strict \
+  -r requirements.lock -r requirements-postgresql-ci.lock \
+  -r requirements-browser-ci.lock -r requirements-ruff-ci.lock
+```
+
+### 隔离 PostgreSQL 和浏览器回归
+
+在 Linux x86_64、Python 3.12、Docker 可用的环境进入 `server` 并激活虚拟环境。测试使用固定摘要的 PostgreSQL 17.12 镜像，首次拉取镜像及安装依赖需要网络。容器禁用网络，通过临时 Unix 套接字连接，退出时清理容器与数据卷。
+
+```bash
+python -m pip install --require-hashes -r requirements.lock -r requirements-postgresql-ci.lock
+bash scripts/check_postgres_room_migration.sh --tb=short
+bash scripts/check_postgres_room_migration.sh --runtime --tb=short
+bash scripts/check_postgres_room_migration.sh --wallet --tb=short
+```
+
+第一条脚本命令执行 106 条合成成员记录的升级、回退与再升级。第二条先将空库迁移至 Alembic head，再为每个接口测试复制一份独立数据库，验证入房、席位并发、房间类型转换、逐房授权、位置接管、乱序心跳和在线计数。该模式跳过 ORM 自动建表，测试不会补齐迁移遗漏的表。第三条为配额和钱包并发用例启动独立临时库，覆盖普通 SQLite 测试默认跳过的场景。
+
+浏览器专项需要先在 `web` 目录执行 `npm ci` 和 `npm run build`。回到 `server`，在同一虚拟环境中安装 Playwright，指定本机 Chromium。也可用 `python -m playwright install chromium` 安装浏览器后省略下方三个浏览器路径环境变量。
+
+```bash
+python -m pip install --require-hashes -r requirements-browser-ci.lock
+export ROOM_CHROMIUM=/usr/bin/chromium MISTAKE_CHROMIUM=/usr/bin/chromium
+bash scripts/check_postgres_room_migration.sh --browser \
+  app/tests/sync_conflict_browser_check.py app/tests/mistake_review_browser_check.py \
+  app/tests/mistake_images_browser_check.py -vv --tb=short
+(cd ../web && AI_ADMIN_CHROMIUM=/usr/bin/chromium AI_ADMIN_BROWSER=1 npx --no-install vitest run tests/ai-admin-browser.test.js)
+```
+
+浏览器专项启动临时本机服务，用两个合成账号和三个独立浏览器上下文检查断网、恢复、接管、刷新和退出。测试保留真实的 90 秒失联窗口，观察端轮询会带来数秒延迟。运行时无需生产账号或外部服务。
+
+同一套件在 390 和 1280 像素宽度下复用浏览器本地存储，验证两名用户切换前后的每日目标、休息日、考试日期、自建节点和梦校目录恢复。仅复测这些场景可执行 `bash scripts/check_postgres_room_migration.sh --browser -k test_goal_school_and_exam_survive_account_switch`。
+
+`--runtime`、`--wallet` 或 `--browser` 放在首个参数，其余参数传给 pytest。可追加 `--junitxml=/tmp/room-runtime.xml` 保存结果。直接运行普通 pytest 仍使用 SQLite。
 
 ## 上线
 

@@ -2,10 +2,13 @@
 
 from datetime import timedelta
 
-from sqlalchemy import select
+import pytest
+from sqlalchemy import func, select
 
-from app.models import MarketingCoupon
+from app.models import MarketingCampaign, MarketingClaim, MarketingCoupon, MarketingEvent
+from app.services.coupon import INVALID_DISCOUNT_MESSAGE, INVALID_DISCOUNT_REASON, discount_terms
 from app.tests.conftest import login
+from app.tests.test_marketing import create_campaign, publish
 from app.time import utcnow
 
 
@@ -217,3 +220,214 @@ def test_expired_coupon_lock_is_released(client):
     assert again.status_code == 200, again.text
     assert again.json()["data"]["amount_cents"] == created["amount_cents"]
     assert coupon_status(client, uh, code)["status"] == "locked"
+
+
+def test_legacy_discount_unavailable_without_changing_lifecycle(client):
+    admin = login(client, "admin@test.com", "Admin2028")
+    ah = h(admin["access_token"])
+    user = member(client, ah, "legacy-discount@test.com")
+    uh = h(user["access_token"])
+    other = member(client, ah, "other-discount@test.com")
+    oh = h(other["access_token"])
+    code = discount_coupon(client, ah, uh, "legacy_discount_20")
+    with client.app.state.session_factory() as db:
+        row = db.scalar(select(MarketingCoupon).where(MarketingCoupon.code == code))
+        row.value = {"kind": "discount", "days": 1, "units": 1}
+        coupon_id, owner_id = row.id, row.user_id
+        db.commit()
+
+    public = coupon_status(client, uh, code)
+    assert public["status"] == "unavailable"
+    assert public["unavailable_reason"]
+    assert "user_id" not in public
+    admin_rows = client.get("/api/v1/admin/marketing/coupons", headers=ah).json()["data"]
+    item = next(row for row in admin_rows if row["code"] == code)
+    assert item["user_id"] == owner_id
+    assert item["status"] == "unavailable"
+    assert client.get("/api/v1/admin/marketing/coupons", headers=uh).status_code == 403
+
+    for mode, endpoint in (("manual", "manual-orders"), ("sandbox", "orders")):
+        settings = client.put(
+            "/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": mode}
+        )
+        assert settings.status_code == 200
+        for _ in range(2):
+            result = client.post(
+                f"/api/v1/commerce/{endpoint}",
+                headers=uh,
+                json={"sku": "vip_monthly", "idempotency_key": "legacy-test", "coupon_code": code},
+            )
+            assert result.status_code == 409, result.text
+            assert result.json()["code"] == 40908
+        denied = client.post(
+            f"/api/v1/commerce/{endpoint}",
+            headers=oh,
+            json={"sku": "vip_monthly", "idempotency_key": "legacy-other", "coupon_code": code},
+        )
+        assert denied.status_code == 404, denied.text
+
+    with client.app.state.session_factory() as db:
+        row = db.get(MarketingCoupon, coupon_id)
+        assert row.status == "active"
+        assert row.locked_ref is None
+        assert row.used_at is None
+        assert row.value == {"kind": "discount", "days": 1, "units": 1}
+    revoked = client.post(f"/api/v1/admin/marketing/coupons/{coupon_id}/revoke", headers=ah)
+    assert revoked.status_code == 200, revoked.text
+    assert revoked.json()["data"]["status"] == "revoked"
+    assert coupon_status(client, uh, code)["status"] == "revoked"
+
+
+LEGACY_TERMS = {"kind": "discount", "days": 1, "units": 1}
+VALID_TERMS = {"kind": "discount", "percent_off": 20}
+
+
+@pytest.fixture
+def legacy_campaign(client):
+    ah = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    uh = h(member(client, ah, "historical@test.com")["access_token"])
+    campaign = create_campaign(
+        client,
+        ah,
+        code="legacy_campaign",
+        activity_type="membership_discount",
+        reward_type="coupon",
+        reward_value=VALID_TERMS,
+        per_user_limit=3,
+    )
+    cid = campaign["id"]
+    publish(client, ah, cid)
+    with client.app.state.session_factory() as db:
+        db.get(MarketingCampaign, cid).reward_value = LEGACY_TERMS
+        db.commit()
+    return ah, uh, cid
+
+
+def test_bad_discount_campaign_explains_unavailability_without_exposure(client, legacy_campaign):
+    ah, uh, cid = legacy_campaign
+    user = client.get(f"/api/v1/marketing/campaigns?campaign_id={cid}", headers=uh).json()["data"][
+        0
+    ]
+    assert not user["eligible"] and user["reason"] == INVALID_DISCOUNT_MESSAGE
+    admin = client.get("/api/v1/admin/marketing/campaigns", headers=ah).json()["data"]
+    assert next(c for c in admin if c["id"] == cid)["reward_issue"] == INVALID_DISCOUNT_REASON
+    with client.app.state.session_factory() as db:
+        assert not db.scalar(select(MarketingEvent.id).filter_by(campaign_id=cid))
+
+
+@pytest.mark.parametrize("automatic", [True, False])
+def test_bad_discount_does_not_consume_quota_or_issue_more_coupons(
+    client, legacy_campaign, automatic
+):
+    ah, uh, cid = legacy_campaign
+    with client.app.state.session_factory() as db:
+        db.get(MarketingCampaign, cid).auto_approve = automatic
+        db.commit()
+    path = f"/api/v1/marketing/campaigns/{cid}/claim"
+    body = {"idempotency_key": "retry-after-repair"}
+    for _ in range(2):
+        result = client.post(path, headers=uh, json=body)
+        assert result.status_code == 409 and result.json()["code"] == 40908
+        assert result.json()["message"] == INVALID_DISCOUNT_MESSAGE
+    with client.app.state.session_factory() as db:
+        for model in (MarketingClaim, MarketingCoupon, MarketingEvent):
+            assert (
+                db.scalar(select(func.count()).select_from(model).where(model.campaign_id == cid))
+                == 0
+            )
+    repaired = client.patch(
+        f"/api/v1/admin/marketing/campaigns/{cid}", headers=ah, json={"reward_value": VALID_TERMS}
+    )
+    assert repaired.is_success
+    retry = client.post(path, headers=uh, json=body)
+    assert retry.json()["data"]["status"] == ("granted" if automatic else "pending")
+    assert retry.json()["data"]["reward_snapshot"]["value"] == VALID_TERMS
+
+
+def test_paused_legacy_discount_cannot_resume_without_explicit_terms(client, legacy_campaign):
+    ah, _, cid = legacy_campaign
+    path = f"/api/v1/admin/marketing/campaigns/{cid}/status"
+    paused = client.post(path, headers=ah, json={"status": "paused"}).json()["data"]
+    result = client.post(path, headers=ah, json={"status": "published"})
+    assert result.status_code == 409 and result.json()["code"] == 40908
+    with client.app.state.session_factory() as db:
+        row = db.get(MarketingCampaign, cid)
+        assert row.status == "paused" and row.version == paused["version"]
+        assert row.reward_value == LEGACY_TERMS
+
+
+def test_pending_review_uses_original_terms_even_if_campaign_was_repaired(client, legacy_campaign):
+    ah, uh, cid = legacy_campaign
+    with client.app.state.session_factory() as db:
+        campaign = db.get(MarketingCampaign, cid)
+        campaign.auto_approve = False
+        campaign.reward_value = VALID_TERMS
+        db.commit()
+    path = f"/api/v1/marketing/campaigns/{cid}/claim"
+    body = {"idempotency_key": "pending-legacy-review"}
+    original = client.post(path, headers=uh, json=body).json()["data"]
+    number = original["claim_no"]
+    with client.app.state.session_factory() as db:
+        claim = db.scalar(select(MarketingClaim).filter_by(claim_no=number))
+        claim.reward_snapshot = {**claim.reward_snapshot, "value": LEGACY_TERMS}
+        db.commit()
+    review = f"/api/v1/admin/marketing/claims/{number}/review"
+    blocked = client.post(review, headers=ah, json={"decision": "approve", "note": "发放"})
+    assert blocked.status_code == 409 and blocked.json()["code"] == 40908
+    pending = client.get("/api/v1/admin/marketing/claims?status=pending", headers=ah).json()["data"]
+    item = next(row for row in pending if row["claim_no"] == number)
+    assert item["reward_issue"] == INVALID_DISCOUNT_REASON
+    assert item["note"] == "" and item["reviewed_at"] is None and item["granted_at"] is None
+    replay = client.post(path, headers=uh, json=body).json()["data"]
+    assert replay["claim_no"] == number and replay["status"] == "pending"
+    assert replay["reward_snapshot"]["value"] == LEGACY_TERMS
+    assert client.get("/api/v1/marketing/coupons", headers=uh).json()["data"] == []
+    rejected = client.post(review, headers=ah, json={"decision": "reject", "note": "缺少历史比例"})
+    assert rejected.json()["data"]["status"] == "rejected"
+
+
+def test_valid_pending_discount_survives_invalid_campaign_and_replay(client, legacy_campaign):
+    ah, uh, cid = legacy_campaign
+    sessions = client.app.state.session_factory
+    with sessions() as db:
+        row = db.get(MarketingCampaign, cid)
+        row.auto_approve = False
+        row.reward_value = VALID_TERMS
+        db.commit()
+    path = f"/api/v1/marketing/campaigns/{cid}/claim"
+    body = {"idempotency_key": "keep-valid-discount"}
+    original = client.post(path, headers=uh, json=body).json()["data"]
+    assert original["status"] == "pending"
+    with sessions() as db:
+        db.get(MarketingCampaign, cid).reward_value = LEGACY_TERMS
+        db.commit()
+    approved = client.post(
+        f"/api/v1/admin/marketing/claims/{original['claim_no']}/review",
+        headers=ah,
+        json={"decision": "approve"},
+    )
+    assert approved.is_success
+    replay = client.post(path, headers=uh, json=body).json()["data"]
+    assert replay["claim_no"] == original["claim_no"]
+    assert replay["coupon"]["code"] == approved.json()["data"]["coupon"]["code"]
+    assert replay["coupon"]["value"] == VALID_TERMS
+    assert replay["coupon"]["status"] == "active"
+    assert len(client.get("/api/v1/marketing/coupons", headers=uh).json()["data"]) == 1
+
+
+def test_invalid_discount_values_are_not_rounded_or_defaulted():
+    for value in (
+        {},
+        {"percent_off": True},
+        {"percent_off": 20.5},
+        {"percent_off": "bad"},
+        {"percent_off": 20, "min_amount_cents": -1},
+        {"percent_off": 20, "max_discount_cents": 1.5},
+        [],
+        None,
+    ):
+        with pytest.raises((ValueError, TypeError, OverflowError)):
+            discount_terms(value)
+    assert discount_terms({"percent_off": 20}) == (20, 0, 0)
+    assert discount_terms({"percent_off": 20, "min_amount_cents": None}) == (20, 0, 0)
+    assert discount_terms({"percent_off": "20", "min_amount_cents": "100"}) == (20, 100, 0)

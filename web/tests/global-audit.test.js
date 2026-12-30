@@ -52,6 +52,8 @@ it('今日已完成数量与比例一致，编辑无日期任务不暗改日期'
   expect(wrapper.get('input[type="date"]').element.value).toBe('')
 })
 it('换账号后旧学习设置读取不能覆盖当前设置', async () => {
+  const { useAuthStore } = await import('../src/stores/auth')
+  useAuthStore().user = { id: 701 }
   let resolve
   vi.spyOn(db.kv, 'get').mockImplementationOnce(
     () =>

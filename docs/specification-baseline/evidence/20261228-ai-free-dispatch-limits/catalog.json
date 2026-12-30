@@ -1,0 +1,24 @@
+{
+  "public_source": "https://www.678api.ai/api/pricing",
+  "public_sha256": "8fda5b7946cfbf4b8c3ee18366989d4d9d9f2d19149a1d867f541bd4af41cecc",
+  "historical_catalog_sha256": "60a2a82febe97f8cc1b014e890c577796d3806fc266eaa6f5554ec015ed5a991",
+  "failure_evidence_sha256": "97625be4187234de43a32556f4bc644503c121f195507020589c76a1e7e94810",
+  "historical_catalog_at": "2026-12-28T06:55:02.171899+00:00",
+  "historical_catalog_count": 44,
+  "public_count": 44,
+  "same_ids": true,
+  "identity": {
+    "deepseek-v4.1-flash": {
+      "historical_catalog": true,
+      "public": true
+    },
+    "deepseek-v4-1-flash-1017": {
+      "historical_catalog": false,
+      "public": false
+    }
+  },
+  "mapping_verified": false,
+  "actual_supplier_charges": null,
+  "has_verified_request_reference": false,
+  "calls_made": 0
+}

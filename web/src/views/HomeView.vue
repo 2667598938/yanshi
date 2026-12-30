@@ -1,4 +1,5 @@
 <script setup>
+import CampaignStrip from '../components/CampaignStrip.vue'
 import { computed, onMounted, ref } from 'vue'
 import NoticeBar from '../components/NoticeBar.vue'
 import SiteHero from '../components/SiteHero.vue'
@@ -31,7 +32,7 @@ import { useProfileStore } from '../stores/profile'
 import { useAppearanceStore } from '../stores/appearance'
 import { useToast } from '../composables/useToast'
 import { useExamCountdown } from '../composables/useExamCountdown'
-import { fmtClock } from '../utils/date'
+import { fmtClock, fmtMinutes } from '../utils/date'
 import { syncNow, waitForSync } from '../sync/engine'
 const router = useRouter(),
   timer = useTimerStore(),
@@ -423,6 +424,7 @@ async function finish() {
       </button>
     </div>
     <NoticeBar />
+    <CampaignStrip placement="home" />
     <section class="card today-card" aria-label="今日进度与专注">
       <section class="today-overview" aria-label="今日概览">
         <div>
@@ -445,7 +447,7 @@ async function finish() {
         <div>
           <strong>今日目标</strong>
           <span v-if="goalRate !== null"
-            >{{ (timer.todayMin / 60).toFixed(1) }} / {{ goal / 60 }} 小时 ({{ goalRate }}%)</span
+            >{{ fmtMinutes(timer.todayMin) }} / {{ fmtMinutes(goal) }} ({{ goalRate }}%)</span
           >
           <span v-else>{{ goal === 0 ? '休息日' : '目标待设置' }}</span>
         </div>

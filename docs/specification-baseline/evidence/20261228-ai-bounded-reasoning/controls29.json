@@ -1,0 +1,54 @@
+{
+  "code_revision": "d02feba6478d4f2459c4bb24475443eadee2a778",
+  "source_files_sha256": {
+    "server/scripts/verify_ai_provider.py": "ab53b34d06b63944c1590951fbfe5c4907f4a46b6d0f585bd9cbaac59a62ec61",
+    "server/app/services/ai_providers.py": "3ee38d58d70b506b54a9bb6542616a47d6be177617c345aa1ad1e3409bcd795a",
+    "server/app/services/ai_litellm.py": "9948c84f5cee9278606aab12591490c0c2211b4bc664e52b37f0e916f0183659",
+    "server/app/services/ai_provider_sse.py": "199cf6461a905591587eb1f630f8e0dbeb163915fc8a66f8d81185a80fde4535"
+  },
+  "source_worktree_dirty": false,
+  "records": [
+    {
+      "kind": "probe",
+      "model": "deepseek-v4.1-flash",
+      "protocol": "anthropic",
+      "capability": "text",
+      "status": "failed",
+      "error": "upstream_model_mismatch",
+      "failure_phase": "sent_or_unknown",
+      "http_status": 200,
+      "diagnostic_terms": [],
+      "served_model": "deepseek-v4-1-flash-1017",
+      "request_id_sha256": null,
+      "effective_output_limit": 256,
+      "reported_input_tokens": 125,
+      "reported_output_tokens": 2,
+      "reported_usage_details": {
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      },
+      "usage_confirmed": false,
+      "elapsed_ms": 2119,
+      "observed_at": "2026-12-28T11:03:13.289700+00:00",
+      "provider": "678"
+    },
+    {
+      "kind": "probe",
+      "model": "xing4.1-preview",
+      "protocol": "openai_compatible",
+      "capability": "reasoning",
+      "status": "failed",
+      "error": "dns_failed",
+      "failure_phase": "not_sent",
+      "http_status": null,
+      "diagnostic_terms": [],
+      "served_model": null,
+      "request_id_sha256": null,
+      "effective_output_limit": 256,
+      "elapsed_ms": 5617,
+      "observed_at": "2026-12-28T11:03:18.908074+00:00",
+      "provider": "teleai"
+    }
+  ],
+  "actual_supplier_charges": null
+}

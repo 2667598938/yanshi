@@ -1,17 +1,16 @@
 import asyncio
 import contextlib
-import io
 import json
 from typing import ClassVar
 
 import jwt
 import pytest
-from PIL import Image
 from sqlalchemy import delete
 
 from app.models import Attachment, RoomMember, User
 from app.routers import room_media
 from app.tests.conftest import login
+from app.tests.image_samples import jpeg
 
 ADMIN = {"email": "admin@test.com", "password": "Admin2028"}
 
@@ -38,14 +37,13 @@ def test_logout_invalidates_current_and_rotated_access_without_logging_out_other
 
 def test_repeated_upload_delete_cannot_bypass_physical_disk_quota(client):
     auth = headers(login(client, **ADMIN)["access_token"])
-    picture = io.BytesIO()
-    Image.new("RGB", (40, 40), "green").save(picture, format="JPEG")
+    picture = jpeg(40, 40)
 
     def upload():
         return client.post(
             "/api/v1/attachments/image",
             headers=auth,
-            files={"file": ("test.jpg", picture.getvalue(), "image/jpeg")},
+            files={"file": ("test.jpg", picture, "image/jpeg")},
         )
 
     response = upload()
@@ -214,12 +212,11 @@ def test_failed_local_image_write_does_not_leave_uncharged_files(client, monkeyp
             "disk_usage",
             lambda path: namedtuple("Usage", "total used free")(10, 10, 0),
         )
-    picture = io.BytesIO()
-    Image.new("RGB", (40, 40), "green").save(picture, format="JPEG")
+    picture = jpeg(40, 40)
     response = client.post(
         "/api/v1/attachments/image",
         headers=auth,
-        files={"file": ("test.jpg", picture.getvalue(), "image/jpeg")},
+        files={"file": ("test.jpg", picture, "image/jpeg")},
     )
     assert response.status_code == 507
     assert not list(client.app.state.settings.image_directory.rglob("*.jpg"))
@@ -232,14 +229,13 @@ def test_old_avatar_purge_releases_physical_space_and_keeps_current_avatar(clien
     from app.services.image_storage import ImageStorage
 
     auth = headers(login(client, **ADMIN)["access_token"])
-    picture = io.BytesIO()
-    Image.new("RGB", (40, 40), "green").save(picture, format="JPEG")
+    picture = jpeg(40, 40)
 
     def upload():
         return client.post(
             "/api/v1/attachments/avatar",
             headers=auth,
-            files={"file": ("test.jpg", picture.getvalue(), "image/jpeg")},
+            files={"file": ("test.jpg", picture, "image/jpeg")},
         ).json()["data"]["key"]
 
     old = upload()

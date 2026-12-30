@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Clock3,
@@ -27,7 +27,7 @@ import { useMistakesStore } from '../stores/mistakes'
 import { useAppearanceStore } from '../stores/appearance'
 import { useClockStore } from '../stores/clock'
 import { ACTIVITIES, ACTIVITY_MAP } from '../data/subjects'
-import { fmtMinutes, todayKey, addDaysKey, diffDayKeys, mdLabel } from '../utils/date'
+import { fmtMinutes, todayKey, addDaysKey, diffDayKeys, isDayKey, mdLabel } from '../utils/date'
 import {
   filterSessions,
   sumMin,
@@ -63,19 +63,35 @@ const thisMonday = computed(() => weekStartKey(today.value))
 const isEmpty = computed(() => timer.totalMin === 0)
 const contentPeriod = ref('day')
 const contentOpen = ref(typeof window === 'undefined' || window.innerWidth >= 960)
-// 饼图标题随当前周期动态显示：默认周期是“日”。
-const periodLabel = computed(
-  () => ({ day: '今日', week: '本周', month: '本月', year: '今年' })[contentPeriod.value] || '今日',
-)
-const contentDate = ref(today.value)
+// 未指定历史日期时，统计随学习日跨天。
+const pickedDate = ref('')
+const contentDate = computed({
+  get: () => pickedDate.value || today.value,
+  set: (key) => {
+    pickedDate.value = isDayKey(key) && key !== today.value ? key : ''
+  },
+})
+const contentBounds = computed(() => periodBounds(contentPeriod.value, contentDate.value))
+const periodLabel = computed(() => {
+  const { start, end } = contentBounds.value
+  if (start <= today.value && today.value <= end) {
+    return { day: '今日', week: '本周', month: '本月', year: '今年' }[contentPeriod.value]
+  }
+  if (contentPeriod.value === 'week') return `${start} 至 ${end}`
+  const year = start.slice(0, 4)
+  if (contentPeriod.value === 'month') return `${year}年${Number(start.slice(5, 7))}月`
+  if (contentPeriod.value === 'year') return `${year}年`
+  return start
+})
 const contentStats = computed(() =>
-  contentBreakdown(
-    filterSessions(rows.value, periodBounds(contentPeriod.value, contentDate.value || today.value)),
-  ),
+  contentBreakdown(filterSessions(rows.value, contentBounds.value)),
 )
 const contentTotal = computed(() => contentStats.value.reduce((sum, row) => sum + row.sec, 0))
 const totalLabel = computed(() => `${Math.round(contentTotal.value / 60)} 分钟`)
 const selectedContent = ref('')
+watch(contentBounds, () => {
+  selectedContent.value = ''
+})
 const pieSlices = computed(() => {
   let offset = 0
   return contentStats.value.map((item) => {
@@ -261,7 +277,12 @@ const invalidSessions = computed(() =>
   timer.sessions.filter((row) => row.conflict_flag || row.validation_issue),
 )
 const invalidMin = computed(() =>
-  Math.round(invalidSessions.value.reduce((a, s) => a + (s.actualSec || 0) / 60, 0)),
+  Math.round(
+    invalidSessions.value.reduce((sum, row) => {
+      const seconds = row.conflict_duration_sec ?? row.actualSec
+      return Number.isFinite(seconds) && seconds > 0 ? sum + seconds : sum
+    }, 0) / 60,
+  ),
 )
 const glossaryEntries = Object.entries(STATS_GLOSSARY)
 
@@ -501,7 +522,15 @@ function exportCsv() {
               <div class="ring-inner tnum">{{ weekRate }}%</div>
             </div>
           </div>
-          <div v-if="weekRate !== null" class="goal-bar" role="progressbar" aria-label="本周学习目标完成进度" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="weekGoalFill">
+          <div
+            v-if="weekRate !== null"
+            class="goal-bar"
+            role="progressbar"
+            aria-label="本周学习目标完成进度"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="weekGoalFill"
+          >
             <div class="goal-fill" :style="{ width: weekGoalFill + '%' }"></div>
           </div>
           <p class="goal-note">
@@ -1555,44 +1584,217 @@ a.dd-link:focus-visible {
 
 <style scoped>
 /* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
-@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media(prefers-reduced-motion:reduce) {
-  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+@keyframes ub-r2-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
-.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
-.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
-.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
-.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
-.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
-.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
-.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
-.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
-.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
-.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
-.unbound-r2 .btn-primary { background:var(--ub-blue); }
-.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
-@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
-.unbound-r2 .tri-card { border:1px solid var(--ub-stroke); border-radius:15px; background:var(--ub-panel); min-width:0; }
-.unbound-r2 .tri-num,.unbound-r2 .ov-num {font-variant-numeric:tabular-nums;letter-spacing:-.035em;}
-.unbound-r2 .content-pie-wrap { isolation:isolate; }
-.unbound-r2 .content-pie { transition:opacity .24s; }
-.unbound-r2 .legend-row { padding:6px 0; border-bottom:1px solid var(--ub-stroke); }
-.unbound-r2 .goal-fill,.unbound-r2 .subj-fill,.unbound-r2 .daily-focus-track i {transform-origin:left;animation:ub-r2-grow-x .58s cubic-bezier(.2,.8,.2,1) both;transition:width .45s cubic-bezier(.2,.8,.2,1);}
-.unbound-r2 .bar {transform-origin:bottom;animation:ub-r2-grow-y .55s cubic-bezier(.2,.8,.2,1) both;transition:height .4s;}
-.unbound-r2 .pill,.unbound-r2 .fpill {min-height:36px;transition:background .18s,border-color .18s,color .18s;}
-.unbound-r2 .day-detail {border:1px solid var(--ub-stroke); border-radius:14px;}
-@media(min-width:960px){.unbound-r2 .triad{gap:14px;}.unbound-r2 .card-title{font-size:16px;}.unbound-r2 .mobile-section-nav{display:none;}}
-@media(max-width:520px){.unbound-r2 .triad{gap:6px;}.unbound-r2 .tri-card{padding-inline:7px;}.unbound-r2 .legend-row{gap:6px;}}
+@keyframes ub-r2-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes ub-r2-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unbound-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.unbound-r2 {
+  --ub-panel: var(--card, #fff);
+  --ub-stroke: var(--line, #e2e8f0);
+  --ub-blue: var(--primary, #2866d2);
+  --ub-muted: var(--sub, #64748b);
+  min-width: 0;
+}
+.unbound-r2 :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-blue);
+  outline-offset: 3px;
+}
+.unbound-r2 .glass-card {
+  background: var(--ub-panel);
+  border: 1px solid var(--ub-stroke);
+  border-radius: 18px;
+  box-shadow: 0 4px 20px #243a5e08;
+  backdrop-filter: none;
+}
+.unbound-r2 .page-head h1 {
+  color: var(--ink);
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.035em;
+  font-weight: 650;
+}
+.unbound-r2 .page-head .sub {
+  color: var(--ub-muted);
+  line-height: 1.65;
+}
+.unbound-r2 .glass-card h2 {
+  color: var(--ink);
+  font-weight: 650;
+}
+.unbound-r2 .summary-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+}
+.unbound-r2 .summary-item {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ub-stroke);
+  border-radius: 12px;
+}
+.unbound-r2 .summary-item strong {
+  font-size: clamp(18px, 2.5vw, 26px);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.unbound-r2 .summary-label,
+.unbound-r2 .hint {
+  color: var(--ub-muted);
+}
+.unbound-r2 .field :is(input, select, textarea),
+.unbound-r2 .list-head select {
+  background: var(--ub-panel);
+  color: var(--ink);
+  border-color: var(--ub-stroke);
+  min-height: 44px;
+}
+.unbound-r2 :is(.btn-primary, .btn-ghost, .btn-danger) {
+  min-height: 40px;
+}
+.unbound-r2 .btn-primary {
+  background: var(--ub-blue);
+}
+.unbound-r2 .empty {
+  padding: 30px 12px;
+  color: var(--ub-muted);
+}
+@media (max-width: 520px) {
+  .unbound-r2 .summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .unbound-r2 .summary-item {
+    padding: 11px;
+  }
+  .unbound-r2 .glass-card {
+    padding: 14px;
+  }
+  .unbound-r2 .field :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+.unbound-r2 .tri-card {
+  border: 1px solid var(--ub-stroke);
+  border-radius: 15px;
+  background: var(--ub-panel);
+  min-width: 0;
+}
+.unbound-r2 .tri-num,
+.unbound-r2 .ov-num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+.unbound-r2 .content-pie-wrap {
+  isolation: isolate;
+}
+.unbound-r2 .content-pie {
+  transition: opacity 0.24s;
+}
+.unbound-r2 .legend-row {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ub-stroke);
+}
+.unbound-r2 .goal-fill,
+.unbound-r2 .subj-fill,
+.unbound-r2 .daily-focus-track i {
+  transform-origin: left;
+  animation: ub-r2-grow-x 0.58s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.unbound-r2 .bar {
+  transform-origin: bottom;
+  animation: ub-r2-grow-y 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: height 0.4s;
+}
+.unbound-r2 .pill,
+.unbound-r2 .fpill {
+  min-height: 36px;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    color 0.18s;
+}
+.unbound-r2 .day-detail {
+  border: 1px solid var(--ub-stroke);
+  border-radius: 14px;
+}
+@media (min-width: 960px) {
+  .unbound-r2 .triad {
+    gap: 14px;
+  }
+  .unbound-r2 .card-title {
+    font-size: 16px;
+  }
+  .unbound-r2 .mobile-section-nav {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .unbound-r2 .triad {
+    gap: 6px;
+  }
+  .unbound-r2 .tri-card {
+    padding-inline: 7px;
+  }
+  .unbound-r2 .legend-row {
+    gap: 6px;
+  }
+}
 </style>
 
 <style scoped>
-.ub-trend-selection { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:10px 0 14px; padding:10px 13px; border:1px solid var(--line); border-radius:10px; color:var(--sub); }
-.ub-trend-selection strong { color:var(--ink); font-variant-numeric:tabular-nums; }
-.ub-trend-hit { cursor:pointer; border-radius:6px; }
-.ub-trend-hit[aria-pressed='true'] .bar { outline:2px solid var(--primary); outline-offset:2px; }
-.ub-trend-hit:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+.ub-trend-selection {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 14px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--sub);
+}
+.ub-trend-selection strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ub-trend-hit {
+  cursor: pointer;
+  border-radius: 6px;
+}
+.ub-trend-hit[aria-pressed='true'] .bar {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.ub-trend-hit:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
 </style>

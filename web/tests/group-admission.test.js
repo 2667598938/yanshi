@@ -42,7 +42,9 @@ it('默认私密创建好友房间，取消共享确认时不发送任何建房�
     capacity: 50,
     accept_sharing: true,
   })
-  expect(askConfirm.mock.calls[0][0]).toContain('包含历史学习数据')
+  expect(askConfirm.mock.calls[0][0]).toContain('默认仅可见你的在线与学习状态')
+  expect(askConfirm.mock.calls[0][0]).toContain('指定日期的时长汇总和排行需在本房单独选择')
+  expect(askConfirm.mock.calls[0][0]).not.toContain('包含历史学习数据')
   expect(askConfirm.mock.calls[0][0]).toContain('AI 密钥和聊天')
 })
 it('凭码加入必须手动确认，取消时不会提交；列表不再显示四人限制', async () => {

@@ -8,9 +8,12 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import make_url
 
 from alembic import command
+from app.tests.test_mistake_reasons import verify_reason_migration
 
 BACKFILL = "d4f6a8b0c2e4"
 PREVIOUS = "f0c3a7b9d2e4"
+SCOPES_BASE = "e75bac8149df"
+SCOPES = "0be9d199cb37"
 DATABASE = "yanshi_migrations_synthetic"
 
 
@@ -88,8 +91,63 @@ def test_postgres_room_capacity_preserves_legacy_memberships(monkeypatch):
         assert "media_mode" not in {
             column["name"] for column in inspect(engine).get_columns("rooms")
         }
+        command.upgrade(config, SCOPES_BASE)
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE room_members SET sharing_confirmed = true"))
+            connection.execute(
+                text("""
+                INSERT INTO room_join_applies (room_id,user_id,created_at,accept_sharing)
+                VALUES (100,55,current_timestamp,true)
+                """)
+            )
+        pending = text("SELECT accept_sharing FROM room_join_applies WHERE status = 'pending'")
+        defaults = text("""
+            SELECT count(*) FROM room_members
+            WHERE share_revision = '' AND share_options = '{}' AND share_until IS NULL
+        """)
+        command.upgrade(config, SCOPES)
+        with engine.begin() as connection:
+            assert connection.execute(memberships).all() == before
+            assert connection.scalar(defaults) == len(before)
+            assert connection.scalar(pending) is False
+            # Simulate a fresh confirmation and application on the new version.
+            connection.execute(
+                text("""
+                UPDATE room_members SET share_revision = repeat('a', 32),
+                    share_options = '{"fields":["ranking"]}', share_until = now() + interval '1 day'
+                WHERE room_id = 100 AND user_id = 1
+                """)
+            )
+            connection.execute(text("UPDATE room_join_applies SET accept_sharing = true"))
+        command.downgrade(config, SCOPES_BASE)
+        with engine.connect() as connection:
+            assert connection.execute(memberships).all() == before
+            assert (
+                connection.scalar(text("SELECT bool_or(sharing_confirmed) FROM room_members"))
+                is False
+            )
+            assert connection.scalar(pending) is False
+        command.upgrade(config, "head")
+        with engine.begin() as connection:
+            # Upgrade must not turn an old membership or device into a visit.
+            assert connection.scalar(text("SELECT count(*) FROM room_positions")) == 0
+            connection.execute(
+                text("""
+                INSERT INTO room_positions(user_id, room_id, device_id, epoch, last_seq)
+                VALUES (1, 100, 'fixture', 3, 15)
+            """)
+            )
+        command.downgrade(config, SCOPES)
+        assert "room_positions" not in inspect(engine).get_table_names()
+        with engine.connect() as connection:
+            assert connection.execute(memberships).all() == before
+            assert connection.scalar(defaults) == len(before)
+        verify_reason_migration(config, engine)
         command.upgrade(config, "head")
         with engine.connect() as connection:
+            assert connection.scalar(text("SELECT count(*) FROM room_positions")) == 0
+            assert connection.scalar(defaults) == len(before)
+            assert connection.scalar(pending) is False
             assert connection.execute(projection).all() == expected
             assert connection.execute(memberships).all() == before
     finally:

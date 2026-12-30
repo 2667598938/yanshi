@@ -51,7 +51,7 @@ def test_wechat_native_request_and_webhook_decrypt():
 
     def handler(request):
         assert request.headers["Authorization"].startswith("WECHATPAY2-SHA256-RSA2048 ")
-        return httpx.Response(200, json={"code_url": "weixin://wxpay/test"})
+        return signed_response(platform_private, 200, json={"code_url": "weixin://wxpay/test"})
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     intent = adapter.create_native("YS20261209001", 1990, "研时会员", client=client)
@@ -169,18 +169,21 @@ def test_real_provider_defaults_closed_and_callback_disabled(client):
 
 
 def test_wechat_query_normalizes_trade_state(tmp_path):
-    _, platform_public = pem_pair()
+    platform_private, platform_public = pem_pair()
     settings = wechat_settings(platform_public)
     adapter = WechatPayAdapter(settings)
     payload = {
         "mchid": settings.wechat_pay_mch_id,
+        "appid": settings.wechat_pay_app_id,
         "out_trade_no": "YS20261209003",
         "transaction_id": "4200009999",
         "trade_state": "SUCCESS",
         "amount": {"total": 990, "currency": "CNY"},
     }
     client = httpx.Client(
-        transport=httpx.MockTransport(lambda req: httpx.Response(200, json=payload))
+        transport=httpx.MockTransport(
+            lambda req: signed_response(platform_private, 200, json=payload)
+        )
     )
     event = adapter.query("YS20261209003", client=client)
     assert event.paid is True
@@ -223,7 +226,7 @@ def test_alipay_query_verifies_raw_response_node():
 
 
 def test_wechat_refund_create_and_query_status():
-    _, platform_public = pem_pair()
+    platform_private, platform_public = pem_pair()
     settings = wechat_settings(platform_public)
     adapter = WechatPayAdapter(settings)
     seen = {}
@@ -232,7 +235,8 @@ def test_wechat_refund_create_and_query_status():
         seen["path"] = request.url.path
         seen["body"] = json.loads(request.content)
         assert request.headers["Authorization"].startswith("WECHATPAY2-SHA256-RSA2048 ")
-        return httpx.Response(
+        return signed_response(
+            platform_private,
             200,
             json={
                 "refund_id": "5030000001",
@@ -254,7 +258,8 @@ def test_wechat_refund_create_and_query_status():
 
     def query_handler(request):
         assert request.url.path == "/v3/refund/domestic/refunds/RF20261209001"
-        return httpx.Response(
+        return signed_response(
+            platform_private,
             200,
             json={
                 "refund_id": "5030000001",
@@ -312,6 +317,8 @@ def test_alipay_refund_create_and_query_verify_signature():
         "code": "10000",
         "msg": "Success",
         "refund_status": "REFUND_SUCCESS",
+        "out_trade_no": "YS20261209005",
+        "out_request_no": "RF20261209005",
         "refund_amount": "12.00",
         "trade_no": "2026120922003",
     }
@@ -331,6 +338,35 @@ def test_alipay_refund_create_and_query_verify_signature():
     query_client = httpx.Client(
         transport=httpx.MockTransport(lambda req: httpx.Response(200, text=query_body))
     )
-    queried = adapter.query_refund("RF20261209005", client=query_client)
+    queried = adapter.query_refund("RF20261209005", client=query_client, order_no="YS20261209005")
     assert queried.status == "success"
     assert queried.amount_cents == 1200
+
+
+def signed_response(private, status, **kwargs):
+    response = httpx.Response(status, **kwargs)
+    ts = str(int(time.time()))
+    message = f"{ts}\nnonce\n{response.text}\n".encode()
+    signature = serialization.load_pem_private_key(private.encode(), None).sign(
+        message, padding.PKCS1v15(), hashes.SHA256()
+    )
+    response.headers.update(
+        {
+            "wechatpay-timestamp": ts,
+            "wechatpay-nonce": "nonce",
+            "wechatpay-signature": base64.b64encode(signature).decode(),
+        }
+    )
+    return response
+
+
+def test_unsigned_query_rejected():
+    _, public = pem_pair()
+    adapter = WechatPayAdapter(wechat_settings(public))
+    with (
+        httpx.Client(
+            transport=httpx.MockTransport(lambda req: httpx.Response(200, json={}))
+        ) as client,
+        pytest.raises(PaymentError, match="验签头"),
+    ):
+        adapter.query("YS1", client=client)

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// P2 回归：错题纯文字、统计口径写死、首页到期提醒、梦校不默认复旦。
+// P2 回归：错题手工收录、统计口径写死、首页到期提醒、梦校不默认复旦。
 // 先写测试再改代码：本文件在改动前应为红（除口径纯函数部分）。
 import { Blob as NativeBlob } from 'node:buffer'
 import Dexie from 'dexie'
@@ -67,7 +67,7 @@ afterEach(async () => {
   await activateAccount(null)
 })
 
-describe('P2 错题：只做文字记录', () => {
+describe('REV-D01 错题：手工收录不依赖 AI', () => {
   function renderEdit() {
     wrapper = mount(MistakeEditView, {
       global: { plugins: [getActivePinia()], stubs: { BlobImage: true } },
@@ -75,17 +75,16 @@ describe('P2 错题：只做文字记录', () => {
     return wrapper
   }
 
-  it('新建错题页全程没有任何拍照/上传入口', async () => {
+  it('没有视觉模型时仍可分组选择题图和解析图，不显示 AI 识别', async () => {
     renderEdit()
     await flushPromises()
-    expect(wrapper.findAll('input[type="file"]')).toHaveLength(0)
-    expect(wrapper.text()).not.toContain('加题目图')
-    expect(wrapper.text()).not.toContain('加解析图')
+    expect(wrapper.findAll('input[type="file"][multiple]')).toHaveLength(2)
+    expect(wrapper.findAll('input[capture="environment"]')).toHaveLength(2)
     expect(wrapper.text()).not.toContain('上传一张题目截图')
     expect(wrapper.text()).toContain('文字')
   })
 
-  it('不写题干点收录会被拦住，不写库、不跳转', async () => {
+  it('无文字且无题目图时收录被拦住，不写库、不跳转', async () => {
     renderEdit()
     await flushPromises()
     await wrapper.get('button.btn-tomato').trigger('click')
@@ -95,7 +94,7 @@ describe('P2 错题：只做文字记录', () => {
     expect(await db.mistakes.toArray()).toHaveLength(0)
   })
 
-  it('此前已上传的图片仍可查看（只读，不可再传）', async () => {
+  it('原有两组图片可查看并可继续添加', async () => {
     const blob = new Blob(['x'], { type: 'image/jpeg' })
     useMistakesStore().list = [
       {
@@ -117,7 +116,7 @@ describe('P2 错题：只做文字记录', () => {
     renderEdit()
     await flushPromises()
     expect(wrapper.findAll('.img-cell')).toHaveLength(3)
-    expect(wrapper.findAll('input[type="file"]')).toHaveLength(0)
+    expect(wrapper.findAll('input[type="file"][multiple]')).toHaveLength(2)
   })
 })
 
@@ -185,7 +184,50 @@ describe('P2 统计口径：规则写死、可查', () => {
     const note = wrapper.get('.invalid-sessions-note')
     expect(note.text()).toContain('1 条')
     expect(note.text()).toContain('30 分钟')
+    timer.sessions.push(
+      { id: 's3', date: today, actualSec: 0, conflict_duration_sec: 600, conflict_flag: true },
+      { id: 's4', date: today, actualSec: 0, conflict_duration_sec: 300, validation_issue: '异常' },
+    )
+    await flushPromises()
+    expect(note.text()).toContain('3 条')
+    expect(note.text()).toContain('45 分钟')
     expect(wrapper.text()).not.toContain('本周期')
+  })
+
+  it('统计随今日跨天，选定历史日期后保留该日，切换范围时标题和中心合计一致', async () => {
+    const clock = useClockStore()
+    clock.today = '2026-01-01'
+    useTimerStore().sessions = [
+      { id: 'jan', date: '2026-01-01', status: 'done', actualSec: 300, learningContent: '高数' },
+      { id: 'mar', date: '2025-03-31', status: 'done', actualSec: 600, learningContent: '高数' },
+      { id: 'apr', date: '2025-04-01', status: 'quit', actualSec: 900, learningContent: '英语' },
+    ]
+    wrapper = mount(StatsView, {
+      global: { plugins: [getActivePinia()], stubs: { Heatmap: true, SubjectIcon: true } },
+    })
+    const chart = wrapper.get('#stats-content')
+    const date = chart.get('input[type="date"]')
+    const label = () => chart.get('.content-pie').attributes('aria-label')
+    expect(label()).toBe('今日专注5分钟')
+    clock.today = '2026-01-02'
+    await flushPromises()
+    expect(date.element.value).toBe(clock.today)
+    expect(label()).toBe('今日专注0分钟')
+    await date.setValue('2025-03-31')
+    expect(label()).toBe('2025-03-31专注10分钟')
+    await chart.get('.legend-row').trigger('click')
+    clock.today = '2026-01-03'
+    const [, week, month, year] = chart.findAll('.pill')
+    await week.trigger('click')
+    expect(label()).toBe('2025-03-31 至 2025-04-06专注25分钟')
+    expect(chart.get('.content-pie-center strong').text()).toBe('25 分钟')
+    await month.trigger('click')
+    expect(label()).toBe('2025年3月专注10分钟')
+    await year.trigger('click')
+    expect(label()).toBe('2025年专注25分钟')
+    await chart.get('.date-today').trigger('click')
+    expect(label()).toBe('今年专注5分钟')
+    expect(date.element.value).toBe(clock.today)
   })
 
   it('没有专注记录时，仍能独立看到任务完成与错题掌握情况', () => {

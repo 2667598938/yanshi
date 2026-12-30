@@ -75,3 +75,34 @@ def test_existing_user_exam_date_unchanged(client):
     me = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer " + admin["access_token"]})
     assert me.status_code == 200, me.text
     assert me.json()["data"]["exam_date"] == "2027-12-25"
+
+
+def test_unknown_exam_date_defers_default_nodes_and_keeps_personal_nodes(client):
+    from app.tests.test_group_v1 import push
+
+    data = _register(client, "onboard-nodes@test.com")
+    headers = {"Authorization": "Bearer " + data["access_token"]}
+
+    def nodes():
+        response = client.get("/api/v1/time-nodes", headers=headers)
+        assert response.is_success
+        return {row["id"]: row for row in response.json()["data"]}
+
+    assert nodes() == {}
+    personal = {
+        "node_name": "初试",
+        "target_date": "2030-12-21",
+        "show_on_home": True,
+        "custom_msg": "东门集合",
+    }
+    push(client, headers, [{"id": "node-personal", "type": "timeNode", "value": personal}])
+    before = nodes()
+    assert list(before) == ["node-personal"]
+    assert before["node-personal"]["custom_msg"] == "东门集合"
+    assert client.put(
+        "/api/v1/users/me", headers=headers, json={"exam_date": personal["target_date"]}
+    ).is_success
+    after = nodes()
+    assert after["node-personal"] == before["node-personal"]
+    assert after["time-node-exam"]["target_date"] == personal["target_date"]
+    assert nodes() == after

@@ -1,0 +1,109 @@
+[
+  {
+    "scope": "parent wallet identity",
+    "exit_code": 1,
+    "summary": [
+      "4 failed, 4 warnings in 25.05s"
+    ],
+    "log_sha256": "5d71e427db8ffbaf0d2c77a0eb28d07b70fa03c1addf8553c9480cda28ce477b"
+  },
+  {
+    "scope": "parent UI",
+    "exit_code": 1,
+    "summary": [
+      "Tests  1 failed | 24 passed (25)"
+    ],
+    "log_sha256": "4ceff60373ef66b5221787f85abd7b5f70359fc31529e02a76c485a0bca06e03"
+  },
+  {
+    "scope": "93f811f focused wallet",
+    "exit_code": 0,
+    "summary": [
+      "4 passed, 4 warnings in 31.68s"
+    ],
+    "log_sha256": "425f69192cf5f3740646e797aede57dc7f0070d01fadb383144cc60f5dd88d32"
+  },
+  {
+    "scope": "focused UI",
+    "exit_code": 0,
+    "summary": [
+      "Tests  25 passed (25)"
+    ],
+    "log_sha256": "a6a5fadce5c9bca1864e6942e6adb715fc45e0df2758f8e3facce73dd00f9317"
+  },
+  {
+    "scope": "93f811f audit regressions",
+    "exit_code": 1,
+    "summary": [
+      "5 failed, 44 deselected, 1 warning in 28.53s"
+    ],
+    "log_sha256": "57573e3a85b8ec028a20b39d82258b5bb62257bc019c0bdd2951bbc432902e86"
+  },
+  {
+    "scope": "e7e35ff model and usage",
+    "exit_code": 0,
+    "summary": [
+      "26 passed, 24 deselected, 1 warning in 33.85s"
+    ],
+    "log_sha256": "aa1e01b0c96664ec847a9f3e1a241497b0741b526118ff7098d1fc326489061d"
+  },
+  {
+    "scope": "979cef9 PG provider, budget and failover",
+    "exit_code": 0,
+    "summary": [
+      "78 passed, 8 warnings in 106.43s (0:01:46)"
+    ],
+    "log_sha256": "4b496f8884d5edcc1484976c450d4559235b17e70c20027f43b9007642e186dd"
+  },
+  {
+    "scope": "93f811f PG budgets and statements",
+    "exit_code": 1,
+    "summary": [
+      "38 passed, 7 warnings in 208.49s (0:03:28)"
+    ],
+    "log_sha256": "5e4528a3b3d6b8a7edbd9f785388cec13b5ee3922ce93e17d8c346e7ce6401ea"
+  },
+  {
+    "scope": "e7e35ff PG audit regressions",
+    "exit_code": 0,
+    "summary": [
+      "7 passed, 3 warnings in 50.30s"
+    ],
+    "log_sha256": "89f13aff74a848b28d1baef0db05437a8f90f4658fdd798c1bd258f0d366bbab"
+  },
+  {
+    "scope": "Vitest",
+    "exit_code": 0,
+    "summary": [
+      "ℹ pass 5",
+      "ℹ fail 0",
+      "Tests  834 passed | 1 skipped (835)"
+    ],
+    "log_sha256": "86f33956e3b21f3093c6ac0d01630167debafcd62d131e936e187db109bcfeba"
+  },
+  {
+    "scope": "93f811f AI, migration and backport tests",
+    "exit_code": 0,
+    "summary": [
+      "398 passed, 3 skipped, 26 warnings in 493.24s (0:08:13)"
+    ],
+    "log_sha256": "77d18de2c1b6aafa4bd04163a6c92863e09d6176c464253c59c241cfc2f8c75e"
+  },
+  {
+    "scope": "local extra UI step used wrong navigation label",
+    "exit_code": 1,
+    "summary": [],
+    "log_sha256": "6532e96de0a587107dce2a1ebfc208f850c6954c82e4e213188c9d33aca21f44"
+  },
+  {
+    "scope": "local Chromium recheck",
+    "exit_code": 0,
+    "summary": [
+      "Chromium 1280px: synthetic wallet mismatch passed",
+      "Chromium 1280px: administrator workflow passed",
+      "Chromium 390px: synthetic wallet mismatch passed",
+      "Chromium 390px: administrator workflow passed"
+    ],
+    "log_sha256": "fc4edf5c9a9a9b2fdf152b59689c17bb0dbf8e933a1b2f64531d6f81170c2dba"
+  }
+]

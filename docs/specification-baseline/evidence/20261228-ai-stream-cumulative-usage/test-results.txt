@@ -1,0 +1,35 @@
+[cumulative-red] exit=1
+E   AssertionError: assert ('done' == 'error'
+/workspace/gateway/server/app/tests/test_ai_cumulative_usage.py:81: AssertionError: assert ('done' == 'error'
+FAILED app/tests/test_ai_cumulative_usage.py::test_invalid_cumulative_counts_are_unverified[input_tokens-10-9]
+FAILED app/tests/test_ai_cumulative_usage.py::test_invalid_cumulative_counts_are_unverified[output_tokens-12-11]
+FAILED app/tests/test_ai_cumulative_usage.py::test_invalid_cumulative_counts_are_unverified[cache_read_input_tokens-5-4]
+FAILED app/tests/test_ai_cumulative_usage.py::test_invalid_cumulative_counts_are_unverified[cache_creation_input_tokens-3-0]
+FAILED app/tests/test_ai_cumulative_usage.py::test_invalid_cumulative_counts_are_unverified[output_tokens-True-10]
+FAILED app/tests/test_ai_cumulative_usage.py::test_invalid_cumulative_counts_are_unverified[input_tokens--1-2]
+FAILED app/tests/test_ai_cumulative_usage.py::test_invalid_cumulative_counts_are_unverified[cache_read_input_tokens-0-False]
+FAILED app/tests/test_ai_cumulative_usage.py::test_invalid_cumulative_counts_are_unverified[output_tokens-1-3]
+FAILED app/tests/test_ai_cumulative_usage.py::test_rewinding_fallback_stream_keeps_free_hold_and_actual_channel
+9 failed, 3 passed, 1 warning in 8.47s
+
+[cumulative-sqlite] exit=0
+97 passed, 4 warnings in 78.08s (0:01:18)
+
+[cumulative-pg] exit=0
+29 passed, 1 warning in 58.88s
+
+[cumulative-races] exit=0
+3 passed, 1 warning in 40.49s
+
+[cumulative-quota] exit=0
+INFO  [alembic.runtime.migration] Running upgrade 6b2f53ce84bd -> 051e0f7d3c86, Reconcile supplier charges for wallet runs independently of user credits.
+1 passed, 1 warning in 0.73s
+
+[cumulative-images] exit=0
+26 passed, 1 warning in 58.82s
+
+[cumulative-ai] exit=0
+443 passed, 4 skipped, 15 warnings in 341.58s (0:05:41)
+SKIPPED [1] app/tests/test_ai_dispatch_clock.py:110: Requires a disposable PostgreSQL wallet database
+SKIPPED [1] app/tests/test_ai_free_quota_postgres.py:24: Requires the disposable PostgreSQL quota database
+SKIPPED [2] app/tests/test_ai_wallet_statement_regression.py:96: Requires AI_WALLET_TEST_DATABASE_URL pointing to disposable PostgreSQL

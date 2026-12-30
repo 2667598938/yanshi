@@ -429,25 +429,25 @@ function openReset(m) {
     <div class="admin-group-caption">快捷入口</div>
     <nav class="admin-subnav" aria-label="后台功能">
       <router-link class="btn btn-ghost btn-sm" to="/rooms">一起学与入房审批</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/commerce">商业化与财务</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/commerce">商品与收款</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/manual-orders">人工订单</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/contacts">运营联系方式</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/marketing">营销活动</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/cockpit">运营驾驶舱</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/marketing">办活动</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/cockpit">运营概况</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/appearance">网站装修</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/segments">用户分群</router-link
-      ><router-link class="btn btn-ghost btn-sm" to="/admin/notices">定向公告</router-link
+      ><router-link class="btn btn-ghost btn-sm" to="/admin/notices">发公告</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/help">帮助中心</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/support">客服工单</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/resources">资料审核</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/email-jobs"
-        >通知邮件任务与重试</router-link
+        >查看通知邮件任务</router-link
       ><router-link class="btn btn-ghost btn-sm" to="/admin/operations"
-        >设置、日志与运行状态</router-link
+        >日常运营 · 设置、日志与运行状态</router-link
       >
     </nav>
     <p class="admin-intro">
-      成员、审批与内容都在本页按分类管理；资料审核、通知邮件与运行设置在上方快捷入口。
+      需要预约或指定收件人时，请用上方的「发公告」。下方的首页公告会直接展示给所有人。
     </p>
 
     <div class="page">
@@ -1293,6 +1293,83 @@ function openReset(m) {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-group,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .ov-grid{gap:10px;}.ub-studio .ov{border:1px solid var(--line);border-radius:13px;background:var(--card,#fff);}.ub-studio .ov-n{font-variant-numeric:tabular-nums;font-weight:650;letter-spacing:-.035em;}.ub-studio .admin-list-tools{gap:8px;flex-wrap:wrap;}.ub-studio :is(.member-row,.invite-row){padding-block:13px;gap:10px;}.ub-studio :is(.member-main,.invite-main){min-width:0;}.ub-studio :is(.member-name,.invite-code){overflow-wrap:anywhere;}.ub-studio .member-actions{flex-wrap:wrap;gap:6px;}.ub-studio .req-card{border:1px solid var(--line);border-radius:13px;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .field-group, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .ov-grid {
+  gap: 10px;
+}
+.ub-studio .ov {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--card, #fff);
+}
+.ub-studio .ov-n {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.ub-studio .admin-list-tools {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.member-row, .invite-row) {
+  padding-block: 13px;
+  gap: 10px;
+}
+.ub-studio :is(.member-main, .invite-main) {
+  min-width: 0;
+}
+.ub-studio :is(.member-name, .invite-code) {
+  overflow-wrap: anywhere;
+}
+.ub-studio .member-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ub-studio .req-card {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
 </style>

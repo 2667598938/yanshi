@@ -1,0 +1,101 @@
+{
+  "code_base_ref": "1a0db557f79f4d9123319dd027653060405f45b6",
+  "code_candidate": "e089fd417baec5f3a473a96d6ce08d1e1b40c365",
+  "status": "all_cases_verified_with_clean_schema_rerun",
+  "fixture_failure": "Only final-backend failure: users_email_key duplicate from reusing the first quota test database. Original failure retained. The same test passed in a fresh migrated schema.",
+  "records": [
+    {
+      "log": "/workspace/scratch/ai-gw-11/baseline-backend.log",
+      "sha256": "a9b2de34db9789d27fb044173251685c281ae550acc12eec731deb627c14172d",
+      "command": "cd server; python -m pytest -q -n 4 --tb=short app/tests/test_ai*.py app/tests/test_migration_consistency.py (parent #259)",
+      "summary": [
+        "298 passed, 1 skipped, 23 warnings in 191.53s (0:03:11)"
+      ],
+      "exit_code": 0
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-11/final-backend.log",
+      "sha256": "c6dff862740a037af52cd4bd4396db3f1adc616886b2b1e83c8fee18ff10abe0",
+      "command": "cd server; YANSHI_TEST_POSTGRES_URL=<disposable migrated database> python -m pytest -q -n 4 --tb=short app/tests/test_ai*.py app/tests/test_migration_consistency.py",
+      "summary": [
+        "1 failed, 304 passed, 1 skipped, 27 warnings in 145.32s (0:02:25)"
+      ],
+      "exit_code": 1
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-11/pg-clean-quota.log",
+      "sha256": "e9005097a599f4446fa1456db374b9fce383f25fd14f41a7dc0bcf9cc6068f0a",
+      "command": "cd server; YANSHI_TEST_POSTGRES_URL=<fresh migrated schema> python -m pytest -q app/tests/test_ai_free_quota_postgres.py",
+      "summary": [
+        "1 passed, 1 warning in 0.31s"
+      ],
+      "exit_code": 0
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-11/sqlite-regression.log",
+      "sha256": "daf8dc012d43867c69400275952b35377313abf0f4a895a50e0f7bc4d1afc439",
+      "command": "cd server; python -m pytest -q -n 4 app/tests/test_ai_wallet_statement_regression.py app/tests/test_ai_wallet_statements.py app/tests/test_ai_isolated_wallet.py::test_statement_can_match_late_provider_header_after_cancel",
+      "summary": [
+        "13 passed, 1 skipped, 9 warnings in 44.50s"
+      ],
+      "exit_code": 0
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-11/pg-regression.log",
+      "sha256": "dfbd5ea876a078659233bf3f7292aba8cb94d798018145d34b96e8e3af3819ab",
+      "command": "same as SQLite plus test_ai_gateway_failover.py with AI_WALLET_TEST_DATABASE_URL set",
+      "summary": [
+        "35 passed, 9 warnings in 67.86s (0:01:07)"
+      ],
+      "exit_code": 0
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-11/pg-lock-final.log",
+      "sha256": "1c4016232dac5afee92430fb567e0d639f33e2d1ba339ca4f49a3cb40a0f11c3",
+      "command": "final test_postgres_cancellation_and_late_reference_use_the_same_lock_order on PostgreSQL",
+      "summary": [
+        "1 passed, 1 warning in 7.96s"
+      ],
+      "exit_code": 0
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-11/baseline-frontend.log",
+      "sha256": "cf76ae921db33d3a55d270f2fbf275de19e7350d2e231a4b478c1ffdec0c4582",
+      "command": "cd web; npm test -- --maxWorkers=2",
+      "summary": [
+        "ℹ skipped 0",
+        "Test Files  139 passed | 1 skipped (140)",
+        "Tests  832 passed | 1 skipped (833)"
+      ],
+      "exit_code": 0
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-11/browser.log",
+      "sha256": "e71a176c16e76e18695e1abc0206e7894484ba9a9b78e444a0d711b103b21c27",
+      "command": "cd web; AI_ADMIN_BROWSER=1 AI_ADMIN_CHROMIUM=/usr/bin/chromium AI_ADMIN_PYTHON=<venv> npx vitest run tests/ai-admin-browser.test.js --maxWorkers=1",
+      "summary": [
+        "Test Files  1 passed (1)",
+        "Tests  1 passed (1)"
+      ],
+      "exit_code": 0
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-11/build.log",
+      "sha256": "da89306285a8bed765562042da585f9bf4effe1f8339a9aa86a4797d523837ce",
+      "command": "cd web; npm run build",
+      "summary": [
+        "✓ built in 3.23s"
+      ],
+      "exit_code": 0
+    },
+    {
+      "log": "/workspace/scratch/ai-gw-11/lock-before-fix.log",
+      "sha256": "23e975b7d6eea667283dec5ef1e09ce87769babce3c3760ee8b22b442ca3b936",
+      "command": "new PostgreSQL lock-order test before source fix",
+      "summary": [
+        "1 failed, 1 warning in 10.05s"
+      ],
+      "exit_code": 1
+    }
+  ]
+}

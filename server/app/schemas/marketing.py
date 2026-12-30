@@ -32,6 +32,7 @@ RewardType = Literal["membership_days", "vip_trial", "token_units", "coupon", "f
 
 
 class CampaignInput(Strict):
+    send_inbox: bool = Field(default=True, strict=True)
     code: str = Field(min_length=3, max_length=48, pattern=r"^[a-z0-9_-]+$")
     activity_type: ActivityType = "custom"
     title: str = Field(min_length=1, max_length=100)
@@ -61,6 +62,8 @@ class CampaignInput(Strict):
 
 
 class CampaignPatch(Strict):
+    send_inbox: bool | None = Field(default=None, strict=True)
+    expected_version: int | None = Field(default=None, ge=1)
     title: str | None = Field(default=None, min_length=1, max_length=100)
     subtitle: str | None = Field(default=None, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
@@ -89,6 +92,7 @@ class CampaignPatch(Strict):
 
 
 class ClaimInput(Strict):
+    expected_version: int | None = Field(default=None, ge=1, strict=True)
     idempotency_key: str = Field(min_length=8, max_length=64)
 
 

@@ -47,11 +47,13 @@ ROOM_SFU_TOKEN_TTL=3600
 - 用户可主动选择“开启摄像头”或“仅开麦”，不会自动开启设备；
 - 支持静音、关闭/打开画面、离开页面自动断开；
 - 远端视频按参与者渲染，远端音频单独挂载；浏览器阻止自动播放时提供“点击播放研友声音”；
-- 连接失败/断线显示可读错误，不伪装为已连接。
+- 信令或媒体正在恢复时显示“正在重新连接…”。重连后，对仍在房间中且订阅暂时失败的轨道按原队列重试一次。设备错误与接收错误分别提示。
+- 研友离开、撤回轨道或订阅恢复时清除相应接收提示。切房和关闭时取消待重试操作。已订阅、明确无权限、编码不支持或已不存在的轨道不会因为此次重连被重复请求。
+- 连接失败或断开后显示具体提示。
 
 ## 5. 边界
 
-- 未做服务端录制、屏幕共享 UI、主持人强制静音、按人音量、设备选择器；LiveKit 令牌已允许 `screen_share`，但前端未暴露入口。
+- 已接入屏幕共享、按人音量和设备选择器，尚无服务端录制和主持人强制静音。
 - 未做 LiveKit webhook、房间占用计费、自动扩缩容和多区域容灾。
 - SFU 容量 25 是业务上限，真实 25 人同时推流还取决于 ECS 带宽、LiveKit 资源与 NAT/TURN 配置，必须实机验收。
 - 不宣称端到端加密；LiveKit 的传输加密和 TURN 配置按部署环境单独验收。
@@ -60,4 +62,49 @@ ROOM_SFU_TOKEN_TTL=3600
 
 - 后端 `app/tests/test_13456_features.py`：SFU 房容量、令牌 claims、缺少 key 时拒绝、非成员拒绝；
 - 前端构建包含 `livekit-client`，`RoomSfuMedia` 组件随房间条件挂载；
-- 真实 LiveKit、两台设备双向音视频、断线重连和 25 人压力测试 **尚未执行**。
+- 双 Chromium 使用本机信令中断模拟重连，检查重新连接后音视频播放进度、音量和屏幕共享。该测试需要支持 WebSocket 路由的 Playwright 1.48 或更高版本。
+- 本机 25 客户端环形与全互订分别记录，只有每个进程收到全部预期轨道的首帧且正常退出才算通过。#424 的四核配额环境复测全互订收到 1,078 / 1,200 路，未通过。跨设备、真实网络重连及长稳尚待验收。
+
+## 7. 本地可复验的媒体测试
+
+使用官方 livekit/livekit-server v1.14.1，测试镜像摘要 sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c。仅在独立本机使用下列临时配置。服务端脚本从本机专用文件读取临时值，用内存 SQLite 建立合成 VIP 成员，并通过研时 issue_token 签发。不要提供生产配置。测试额外使用隔离的 livekit 1.4.0 Python SDK、Playwright 和 Chromium，均不进入应用运行依赖。
+
+```bash
+# 已安装 server 的测试依赖，web 已 npm ci，已准备独立 livekit-server 二进制
+umask 077
+export LOCAL_SFU_CONFIG="$(mktemp)"
+cat >"$LOCAL_SFU_CONFIG" <<EOF
+port: 17880
+bind_addresses: ["127.0.0.1"]
+rtc:
+  tcp_port: 17881
+  udp_port: 17882
+  node_ip: 127.0.0.1
+  use_external_ip: false
+  enable_loopback_candidate: true
+  interfaces:
+    includes: ["lo"]
+keys:
+  localtest: $(python -c 'import secrets; print(secrets.token_hex(32))')
+EOF
+livekit-server --config "$LOCAL_SFU_CONFIG" &
+lkpid=$!
+(cd web && exec node scripts/sfu-loopback.mjs) &
+webpid=$!
+trap 'kill "$webpid" "$lkpid"; rm -f "$LOCAL_SFU_CONFIG"' EXIT
+cd server
+export PYTHONPATH=. NO_PROXY=127.0.0.1
+# 仅针对上述回环地址。确保本机 WebSocket 直连回环接口。
+python scripts/check_sfu_browser.py
+python scripts/check_sfu_loopback.py
+LOCAL_SFU_FANOUT=all python scripts/check_sfu_loopback.py
+```
+
+浏览器路径在两个 Chromium 页面挂载实际 Vue 组件，注入本机临时令牌，使用虚拟采集设备。SDK 检查默认每人订阅下一位，all 模式每人订阅其余 24 人。校验至少一帧到达，视频为 160×90 合成色块，音频为 48 kHz 静音帧。这个检查不测清晰度、口型同步、长时间稳定性、移动端功耗或真实网络穿透。摄像头与共享屏幕分轨，屏幕不带系统音频。关闭、切房、卸载均解除媒体关联。
+
+### #426 全互订复测
+
+SDK 回环使用 25 个独立进程。每人发布音视频后，等待全部 24 个远端均公布双轨。全互订模式按合成成员顺序每隔 300 毫秒启动一名接收端，每人一次请求全部 48 路。所有成员保持发布，收帧窗口仍为 120 次、每次 250 毫秒。每人等待结束时固定已收到的首帧集合，之后的同步等待不计入结果。
+
+- 环形应为 25 × 2，全互订应为 25 × 48。逐项核对发送者与音视频类型，`subscribed` 仅代表 SDK 通知。每个进程的 `missing`、`unexpected` 必须为空，最终 `worker_exitcodes` 应有 25 个零，主进程也必须正常退出。模式值拼错会拒绝执行。
+- 在 #427 基线上使用同版服务端和 SDK，客户端与服务端共用 CPU 0–3，`GOMAXPROCS=2`、`TOKIO_WORKER_THREADS=2`、`RAYON_NUM_THREADS=2`、`OPENBLAS_NUM_THREADS=1`。实验版本曾收齐 1,200 路并正常退出。当前脚本环形 50/50，全互订两次分别为 1,110、1,144 路，均未通过。两次缺失均为视频。保留 #426 阻断，仍需独立环境复验。本次仅调整本机负载脚本，未改浏览器订阅行为和付费开关。

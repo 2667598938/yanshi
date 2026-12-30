@@ -18,7 +18,7 @@ jobs:
   backend:
     name: 后端测试
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: server
@@ -36,10 +36,10 @@ jobs:
       - name: 安装依赖
         run: pip install --require-hashes -r requirements.lock
 
-      - name: 后端依赖安全审计
+      - name: Verify image codecs
         run: |
-          pip install pip-audit==2.10.1
-          python -m pip_audit -r requirements.lock --progress-spinner off
+          python -I scripts/check_image_codecs.py
+          python -m pip check
 
       - name: 校验数据库迁移
         env:
@@ -50,6 +50,54 @@ jobs:
 
       - name: 运行测试
         run: python -m pytest -q
+
+  backend-audit:
+    name: 后端依赖安全审计
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, Node 24; verified 2026-10-29
+
+      - name: 安装 Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6, Node 24; verified 2026-10-29
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: server/requirements.lock
+
+      - name: 安装审计工具
+        run: python -m pip install pip-audit==2.10.1
+
+      - name: 从干净环境解析并审计应用依赖
+        # pip-audit uses pip's dry-run report. Include packages already provided
+        # by the temporary environment's build tools (e.g. packaging).
+        env:
+          PIP_IGNORE_INSTALLED: '1'
+        run: |
+          python -m pip_audit -r requirements.lock --require-hashes --strict \
+            --progress-spinner off --format json -o "$RUNNER_TEMP/pip-audit.json"
+
+      - name: 直接核查应用及 CI 锁文件的全部固定版本
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip_audit --disable-pip --require-hashes --strict \
+            -r requirements.lock -r requirements-postgresql-ci.lock \
+            -r requirements-browser-ci.lock -r requirements-ruff-ci.lock \
+            --progress-spinner off --format json -o "$RUNNER_TEMP/pip-audit-pins.json"
+
+      - name: Preserve dependency audit even when blocked
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pip-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/pip-audit.json
+            ${{ runner.temp }}/pip-audit-pins.json
+          if-no-files-found: error
 
   frontend:
     name: 前端构建
@@ -91,6 +139,132 @@ jobs:
         run: bash deploy/azure/ci-smoke.sh
       - name: 以镜像摘要验证阿里云发布、重复更新和备份恢复
         run: bash deploy/aliyun/ci-smoke.sh
+
+  integration:
+    name: 隔离 PostgreSQL 与浏览器回归
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      COMMERCE_ONLINE_ENABLED: 'false'
+      LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: server/requirements*.lock
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: 安装锁定依赖并确认浏览器
+        working-directory: server
+        run: |
+          python -m pip install --require-hashes -r requirements.lock -r requirements-postgresql-ci.lock -r requirements-browser-ci.lock
+          python -m pip check
+          chrome="$(command -v google-chrome)"
+          "$chrome" --version
+          echo "ROOM_CHROMIUM=$chrome" >> "$GITHUB_ENV"
+          echo "MISTAKE_CHROMIUM=$chrome" >> "$GITHUB_ENV"
+          echo "AI_ADMIN_CHROMIUM=$chrome" >> "$GITHUB_ENV"
+      - name: PostgreSQL 配额与钱包并发
+        run: bash server/scripts/check_postgres_room_migration.sh --wallet -vv --tb=short --junitxml="$RUNNER_TEMP/wallet.xml"
+      - name: 构建浏览器测试使用的前端
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - name: 桌面与移动端管理员流程
+        working-directory: web
+        env:
+          AI_ADMIN_BROWSER: '1'
+        run: npx --no-install vitest run tests/ai-admin-browser.test.js
+      - name: 检出游客计时升级前的固定版本
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: bf11453b745250df9af8fd2da0fd942212fa503d
+          path: .ci/guest-previous
+          sparse-checkout: web
+          persist-credentials: false
+      - name: 按旧版独立锁文件安装计时模块依赖
+        working-directory: .ci/guest-previous/web
+        run: |
+          test "$(git rev-parse HEAD)" = bf11453b745250df9af8fd2da0fd942212fa503d
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: PostgreSQL 房间、游客计时升级、同步冲突与错题图片
+        env:
+          GUEST_PREVIOUS_WEB: ${{ github.workspace }}/.ci/guest-previous/web
+        run: |
+          bash server/scripts/check_postgres_room_migration.sh --browser \
+            app/tests/sync_conflict_browser_check.py app/tests/mistake_review_browser_check.py \
+            app/tests/mistake_images_browser_check.py -vv --tb=short --junitxml="$RUNNER_TEMP/browser.xml"
+      - name: 确认专项无跳过且游客计时覆盖当前版与升级前旧页
+        run: |
+          python - <<'PYTHON'
+          import os
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          for name in ("wallet", "browser"):
+              report = ElementTree.parse(Path(os.environ["RUNNER_TEMP"]) / f"{name}.xml")
+              cases = report.findall(".//testcase")
+              if not cases or any(report.find(f".//{tag}") is not None for tag in ("skipped", "failure", "error")):
+                  raise SystemExit(f"{name} suite has missing, skipped or failed tests")
+              if name == "browser":
+                  guest = {c.get("name") for c in cases
+                           if c.get("classname", "").endswith("guest_timer_browser_check")}
+                  required = {"test_guest_timer_survives_interrupted_mirror"}
+                  for version in ("current", "previous"):
+                      required.update(f"test_older_tab_cannot_replace_the_next_round[{action}-{version}]"
+                                      for action in ("pause", "resume", "saveCurrent", "finish"))
+                      required.update(f"test_legacy_migration_across_restarts[{case}-{version}]"
+                                      for case in ("interrupted", "deleted", "success"))
+                  if required - guest:
+                      raise SystemExit(f"missing guest timer cases: {sorted(required - guest)}")
+                  print("guest timer current + previous", len(required), "passed")
+              print(name, len(cases), "passed")
+          PYTHON
+      - name: 保留 PostgreSQL 专项报告
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: postgres-integration-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/wallet.xml
+            ${{ runner.temp }}/browser.xml
+          if-no-files-found: error
+
+  quality:
+    name: 前后端格式与静态检查
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: 后端 Ruff 静态检查和格式
+        working-directory: server
+        run: |
+          python -m pip install --require-hashes -r requirements-ruff-ci.lock
+          ruff check .
+          ruff format --check .
+      - name: 前端 Prettier 格式
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          npm run format:check
 
   coordination:
     name: 四人任务队列与审查规则

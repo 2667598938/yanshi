@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -75,12 +76,76 @@ class QueueTests(unittest.TestCase):
         self.assertNotIn("执行任务合同", rendered)
         self.assertNotIn("核对当前切片", rendered)
         self.assertIn("当前领取下一动作: 核对当前切片", codex_queue.display_queue(queue, owner="codex-current"))
+        writer["next_action"] = "复验后续切片"
+        current = codex_queue.display_queue(queue, owner="codex-current")
+        self.assertIn("当前进展: 核对当前切片", current)
+        self.assertIn("当前领取下一动作: 复验后续切片", current)
         queue["tasks"].append(task("B", "codex-current", status="review", write_paths=["evidence/A/"]))
         self.assertEqual(codex_queue.validate_queue(queue), [])
         queue["tasks"][1]["status"] = "working"
         self.assertIn("串行模式只允许当前领取任务", "\n".join(codex_queue.validate_queue(queue)))
         writer["task_id"] = "missing"
         self.assertIn("single_writer.task_id", "\n".join(codex_queue.validate_queue(queue)))
+
+    def test_serial_task_must_match_writer_before_handoff(self):
+        fields = dict(target_branch="fix/queue", workspace="/workspace/yanshi",
+                      spec_ref="a" * 40, code_base_ref="b" * 40)
+        writer = dict(mode="serial", previous_dispatch="suspended_by_owner",
+                      executor="codex-current", task_id="A", **fields)
+        record = task(owner="codex-current", **fields)
+        queue = {"tasks": [record], "single_writer": writer}
+        self.assertEqual(codex_queue.validate_queue(queue), [])
+        for key in fields:
+            with self.subTest(key=key):
+                queue["tasks"] = [{**record, key: "c" * 40}]
+                self.assertIn(f"single_writer.{key}", "\n".join(codex_queue.validate_queue(queue)))
+        record["branch"] = record.pop("target_branch")
+        queue["tasks"] = [record]
+        self.assertIn("single_writer.target_branch", "\n".join(codex_queue.validate_queue(queue)))
+
+    def test_serial_checkpoint_matches_queue(self):
+        queue = json.loads(codex_queue.DEFAULT_QUEUE.read_text(encoding="utf-8"))
+        register = codex_queue.DEFAULT_QUEUE.with_name("HANDOFF-REGISTER.json")
+        checkpoint = json.loads(register.read_text(encoding="utf-8"))["current_checkpoint"]
+        writer = queue["single_writer"]
+        task = next(t for t in queue["tasks"] if t["id"] == writer["task_id"])
+        self.assertEqual(checkpoint.get("task_id"), task["id"])
+        for key in ("target_branch", "spec_ref", "code_base_ref", "workspace"):
+            self.assertEqual(checkpoint[key], writer[key], key)
+            self.assertEqual(task[key], writer[key], key)
+        self.assertEqual(checkpoint["next_action"], writer["next_action"])
+
+    def test_stacked_draft_handoffs(self):
+        queue = json.loads(codex_queue.DEFAULT_QUEUE.read_text(encoding="utf-8"))
+        register = codex_queue.DEFAULT_QUEUE.with_name("HANDOFF-REGISTER.json")
+        handoffs = json.loads(register.read_text(encoding="utf-8"))["handoffs"]
+        tasks = {t["id"]: t for t in queue["tasks"]}
+        # The new links distinguish a tested code commit from its PR head with evidence.
+        linked = [t for t in tasks.values() if t.get("handoff_id")]
+        records = [h for h in handoffs if h.get("candidate_sha")]
+        self.assertCountEqual([t["handoff_id"] for t in linked], [h["id"] for h in records])
+        paired_ids = {t["id"] for t in linked}
+        for number in range(9, 13):
+            self.assertIn(f"ROOM-{number:02d}", paired_ids)
+        self.assertEqual(len({t["pr"] for t in linked}), len(linked))
+        for entry in records:
+            task = tasks[entry["task_id"]]
+            with self.subTest(task=task["id"]):
+                self.assertEqual(entry["id"], task["handoff_id"])
+                for key in (
+                    "pr", "target_branch", "base_branch", "code_base_ref",
+                    "code_candidate_sha", "candidate_sha", "evidence_path",
+                ):
+                    self.assertEqual(entry[key], task[key], key)
+                self.assertEqual(task["write_paths"], entry["paths"])
+                self.assertTrue(codex_queue.valid_sha(task["code_candidate_sha"]))
+                self.assertTrue(codex_queue.valid_sha(task["candidate_sha"]))
+                proof = Path(__file__).resolve().parents[1] / task["evidence_path"]
+                raw = proof.read_bytes()
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), entry["evidence_sha256"])
+                report = raw.decode("utf-8")
+                self.assertIn(task["code_candidate_sha"], report)
+                self.assertIn(task["code_base_ref"], report)
 
     def test_serial_pending_review_has_no_reviewer_until_assignment(self):
         record = task(owner="codex-current", reviewer=None, status="review", audit_status="pending")

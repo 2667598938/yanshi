@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from .account import Strict
+from .commerce import CreateOrderInput
 
 
 class ContactInput(Strict):
@@ -75,11 +76,8 @@ class ContactPatch(Strict):
     ends_at: datetime | None = None
 
 
-class ManualOrderInput(Strict):
-    sku: str = Field(min_length=1, max_length=48)
-    idempotency_key: str = Field(min_length=8, max_length=64)
+class ManualOrderInput(CreateOrderInput):
     note: str = Field(default="", max_length=500)
-    coupon_code: str = Field(default="", max_length=32)
 
 
 class ManualProofInput(Strict):
@@ -93,6 +91,7 @@ class ManualTransitionInput(Strict):
 
 
 class ManualGiftInput(Strict):
+    expected_version: int | None = Field(default=None, ge=1, strict=True)
     user_id: int = Field(ge=1)
     sku: str = Field(min_length=1, max_length=48)
     note: str = Field(default="管理员赠送", max_length=500)

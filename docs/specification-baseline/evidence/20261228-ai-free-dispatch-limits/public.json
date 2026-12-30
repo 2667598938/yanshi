@@ -1,0 +1,29 @@
+{
+  "chat": {
+    "url": "https://www.teleai.com.cn/doc/cQo5DXMRNoHECdaPasOv/hjQ3zhABy0YZFlT3o42b",
+    "http_status": 200,
+    "utc": "2026-12-28T09:44:12.489909+00:00",
+    "sha256": "d96718b36f028f5893d462c7223a3d1749f437c7045a01e1eabde594a4c2166a",
+    "same_hash_as_gw16": true
+  },
+  "anthro": {
+    "url": "https://www.teleai.com.cn/doc/AKxJsPoX7N11msPFN7UM/R5HZSEjwFqL7M0XismLR",
+    "http_status": 200,
+    "utc": "2026-12-28T09:44:14.844288+00:00",
+    "sha256": "50a179acef25cec1cb0ebfdc1b1fb8020f0f5ae0d23c309aad29d6e914686621",
+    "same_hash_as_gw16": false
+  },
+  "vision": {
+    "url": "https://www.teleai.com.cn/doc/V8kLnfmnH1DhV1X4lhpK/vo495VKWgXyTR4WoeD5q",
+    "http_status": 200,
+    "utc": "2026-12-28T09:44:15.965748+00:00",
+    "sha256": "30414330f52eb67d8d8c47b4c385977fa3a3f8a2433ab36e571f6c83719d22e3",
+    "same_hash_as_gw16": false
+  },
+  "public_catalog": {
+    "url": "https://www.678api.ai/api/pricing",
+    "http_status": 200,
+    "utc": "2026-12-28T09:44:16.572158+00:00",
+    "sha256": "8fda5b7946cfbf4b8c3ee18366989d4d9d9f2d19149a1d867f541bd4af41cecc"
+  }
+}

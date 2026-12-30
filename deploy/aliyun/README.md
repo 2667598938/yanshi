@@ -84,6 +84,12 @@ sudo install -D -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/
 
 从旧实例或非 Compose 安装迁入时，先核对旧库和附件目录，暂停写入，做最终备份并恢复到新卷。将 `DATABASE_URL` 指向卷内恢复的数据库文件，将 `IMAGE_DIRECTORY` 指向恢复的附件目录，抽查已有账号、任务和头像后再切流。空卷上的首次发布会初始化新库。
 
+### 平台 AI 文本对话验收
+
+阿里云模板默认关闭平台文本对话。要开放时，在服务器的 `server.env` 设置 `AI_ISOLATED_WALLET_ENABLED=true`，重新创建 API 容器使配置生效。在「后台 → AI」启用供应商连接，验证文本能力，上架模型并向目标账号授权。额度模式需给测试账号发放可用额度。免费模式另需 `AI_ISOLATED_FREE_ENABLED=true`，并配置用户限额及平台、供应商、模型预算。
+
+用目标普通账号打开「AI 助教」并刷新目录。登录态下的 `GET /api/v1/ai/catalog` 应返回 `chat_available=true`，且 `models` 中有该账号获授权的文本模型。业务码 `40920` 表示计量通道关闭，`40321` 表示该账号没有可用文本模型。读取目录和打开历史不会发起生成。模型验证或发送新问题可能产生供应商费用。
+
 ### 3.1 现网邮箱凭证迁移
 
 - 现网服务器 `/etc/yanshi/server.env` 里的 `SMTP_*` 凭证不写入仓库、不贴到聊天或工单。
@@ -208,6 +214,27 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now yanshi-backup.timer
 sudo systemctl list-timers yanshi-backup.timer
 ```
+
+### 备份和隔离恢复验收
+
+发布前备份和每日定时备份都使用 `--verify-restore`。先在备份目录内临时解压校验，成功后才轮换，最多保留 14 个正式包。按 SQLite 快照、本地附件、压缩包及临时解压副本预留空间。服务失败时检查 `journalctl -u yanshi-backup.service` 和磁盘余量。隔离恢复失败可能留下 `.zip.unverified` 供排查，不能用于回滚或挤掉旧包。定期把已验证的备份另存到受控异地存储。
+
+演练使用已核对镜像和离线备份副本。镜像摘要从该版本发布记录读取，使用空的可写演练目录，避免复用服务卷、生产环境变量和公网。以下命令在隔离主机执行，`BACKUP_DIR` 只放演练副本，`ARCHIVE` 是包文件名，`API_IMAGE` 是已在本机的对应摘要镜像。
+
+```bash
+set -eu
+: "${API_IMAGE:?}" "${BACKUP_DIR:?}" "${ARCHIVE:?}"
+DRILL_DIR=$(mktemp -d)
+sudo chown 10001:10001 "$DRILL_DIR"
+sudo docker run --rm --pull=never --network none --read-only \
+  --mount "type=bind,src=$BACKUP_DIR,dst=/backup,readonly" \
+  --mount "type=bind,src=$DRILL_DIR,dst=/drill" \
+  "$API_IMAGE" python scripts/restore.py "/backup/$ARCHIVE" --target /drill/restored
+```
+
+- 记录演练时间、镜像摘要、备份文件摘要、耗时和命令结果。恢复目录必须为新路径。工具核对 ZIP 清单、SQLite 完整性和外键，并依据快照复核本地附件是否存在、已知大小是否匹配。发现仍被业务引用的旧删除标记时保留文件和原标记。旧库缺少引用表而无法判断时，也要求保留文件。
+- 复核恢复副本中的原房主、接任成员、管理权限及两条转让审计是否一致。抽查订单凭证、错题图片和工单附件，核对原文件摘要。缺失时停止切换，保留原包并从其他已验证副本找回。不得通过清除历史标记或删除业务记录绕过核验。
+- `objects_included=false` 表示还需单独核对对象存储。七牛对象不会打包进 ZIP，应另行保留版本和备份，并在隔离环境核验可读性。演练完成后按数据保留要求处理临时副本。
 
 ## 8. 更新与回滚
 

@@ -7,6 +7,7 @@
 import base64
 import hashlib
 import json
+import re
 import secrets
 from urllib.parse import quote
 
@@ -16,12 +17,14 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from ..database import begin_development_transaction
 from ..deps import audit, clock, get_db
 from ..errors import ApiError, ok
 from ..models import LoginLog, User, UserAuth
 from ..schemas.account import OAuthTicketInput, PhoneCodeInput, PhoneVerifyInput
 from ..services.security import hash_password, issue_session
 from ..services.transient import digest
+from .auth import verify_login_password
 from .public import config_get
 
 router = APIRouter(prefix="/api/v1/auth", tags=["oauth"])
@@ -56,21 +59,26 @@ def _get_or_create_user(
     phone=None,
     accepted_terms=False,
     verified_email=None,
+    confirmed_id=None,
 ):
     row = db.scalar(
         select(UserAuth).where(UserAuth.provider == provider, UserAuth.provider_uid == uid)
     )
     if row:
         user = db.get(User, row.user_id)
+        if confirmed_id is not None:
+            raise ApiError(409, 40901, "绑定已变化，请重新登录")
         if not user or user.status in ("banned", "deleted"):
             raise ApiError(403, 40302, "账号不可用", "请联系管理员")
         return user, False
-    # GitHub identities are keyed by immutable provider ID. Only a verified email may link an existing account.
+    # 验证过的 GitHub 邮箱仅用于查找候选，绑定须另验本站密码和明确同意。
     if provider == "github" and verified_email:
         existing = db.scalar(
             select(User).where(func.lower(User.email) == verified_email.casefold())
         )
         if existing:
+            if existing.id != confirmed_id:
+                raise ApiError(409, 40901, "请使用原账号密码确认绑定 GitHub")
             if existing.status in ("banned", "deleted"):
                 raise ApiError(403, 40302, "账号不可用")
             other = db.scalar(
@@ -94,7 +102,10 @@ def _get_or_create_user(
             except IntegrityError:
                 db.rollback()
                 raise ApiError(409, 40901, "GitHub账号绑定已变化，请重新登录") from None
+            audit(db, request, "auth.github_link", user_id=existing.id)
             return existing, False
+        if confirmed_id is not None:
+            raise ApiError(409, 40901, "账号已变化，请重新登录")
     if not config_get(db, "registration_open", False):
         raise ApiError(403, 40301, "注册已关闭，请联系管理员创建账号")
 
@@ -151,9 +162,13 @@ def _finish_login(db, request, user, provider, response):
         )
     )
     audit(db, request, f"auth.oauth_{provider}", user_id=user.id)
-    db.commit()
-    result = issue_session(request, db, user, response, now)
-    db.commit()
+    try:
+        result = issue_session(request, db, user, response, now)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 40901, "账号状态已变化，请重新登录") from None
+    response.headers["Cache-Control"] = "no-store"
     return result
 
 
@@ -162,12 +177,20 @@ def _finish_login(db, request, user, provider, response):
 def authorize(provider: str, request: Request, response: Response, accepted_terms: bool = False):
     _require_channel(request, provider)
     settings = request.app.state.settings
+    response.headers["Cache-Control"] = "no-store"
+    if provider == "phone":
+        raise ApiError(400, 40001, "手机号登录请使用短信接口")
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     request.app.state.transient.set(
         "oauth-state:" + digest(state),
         json.dumps(
-            {"provider": provider, "accepted_terms": accepted_terms, "pkce_verifier": verifier}
+            {
+                "provider": provider,
+                "accepted_terms": accepted_terms,
+                "pkce_verifier": verifier,
+                "app": _client_id(settings, provider),
+            }
         ),
         600,
     )
@@ -226,68 +249,149 @@ async def callback(
     _require_channel(request, provider)
     if provider == "phone":
         raise ApiError(400, 40001, "手机号登录请使用短信接口")
-    if not code:
-        raise ApiError(400, 40001, "缺少授权码")
-
     store = request.app.state.transient
-    if not state or not secrets.compare_digest(
-        request.cookies.get("yanshi_oauth_state", ""), state
+    cookie = request.cookies.get("yanshi_oauth_state", "")
+    if (
+        not re.fullmatch(r"[A-Za-z0-9_-]{43}", state)
+        or not cookie.isascii()
+        or not secrets.compare_digest(cookie, state)
     ):
         raise ApiError(400, 40001, "授权状态校验失败，请重新发起登录")
-    raw_state = store.consume("oauth-state:" + digest(state))
-    try:
-        expected = json.loads(raw_state or "{}")
-    except ValueError:
-        expected = {}
-    if expected.get("provider") != provider:
+    expected = json.loads(store.consume("oauth-state:" + digest(state)) or "{}")
+    if expected.get("provider") != provider or expected.get("app") != _client_id(
+        request.app.state.settings, provider
+    ):
         raise ApiError(400, 40001, "授权状态校验失败，请重新发起登录")
 
     settings = request.app.state.settings
-    verified_email = None
-    if provider == "github":
-        uid, nickname, avatar, verified_email = await _github_profile(
-            settings, code, _callback_url(request, provider), expected.get("pkce_verifier", "")
+    direct = request.query_params.get("format") == "json"
+    origin = settings.public_origin.rstrip("/")
+    try:
+        if not code:
+            raise ApiError(400, 40001, "未完成第三方授权")
+        email = None
+        if provider == "github":
+            uid, nickname, avatar, email = await _github_profile(
+                settings, code, _callback_url(request, provider), expected["pkce_verifier"]
+            )
+        elif provider == "wechat":
+            uid, nickname, avatar = await _wechat_profile(settings, code)
+        else:
+            uid, nickname, avatar = await _qq_profile(
+                settings, code, _callback_url(request, provider)
+            )
+        if not isinstance(uid, str) or not uid.strip() or len(uid) > 128:
+            raise ApiError(502, 50201, "第三方身份无效")
+        profile = dict(
+            provider=provider,
+            uid=uid,
+            nickname=str(nickname or "")[:40],
+            avatar=str(avatar or "")[:500],
+            accepted_terms=bool(expected.get("accepted_terms")),
+            verified_email=email,
         )
-    elif provider == "wechat":
-        uid, nickname, avatar = await _wechat_profile(settings, code)
-    else:
-        uid, nickname, avatar = await _qq_profile(settings, code, _callback_url(request, provider))
+        if direct:
+            user, _ = _get_or_create_user(db, request, **profile)
+            response.delete_cookie("yanshi_oauth_state", path="/api/v1/auth/oauth")
+            return ok(_finish_login(db, request, user, provider, response))
+    except ApiError:
+        if direct:
+            raise
+        return _back_to_login(origin, "oauth_error=unavailable")
 
-    user, _ = _get_or_create_user(
-        db,
-        request,
-        provider,
-        uid,
-        nickname,
-        avatar,
-        accepted_terms=bool(expected.get("accepted_terms")),
-        verified_email=verified_email,
-    )
-    if request.query_params.get("format") == "json":
-        return ok(_finish_login(db, request, user, provider, response))
-    # 浏览器流程：用一次性 ticket 换 access token，refresh 已写入 httpOnly Cookie
+    # Store only a short-lived encrypted pending identity, never a bearer token.
+    target = _target(db, provider, uid, email)
+    link = target is not None and target["binding"] is None
     ticket = secrets.token_urlsafe(24)
-    origin = request.app.state.settings.public_origin.rstrip("/")
-    redirect = RedirectResponse(f"{origin}/login?oauth_ticket={ticket}")
-    redirect.delete_cookie("yanshi_oauth_state", path="/api/v1/auth/oauth")
-    result = _finish_login(db, request, user, provider, redirect)
-    request.app.state.transient.set("oauth-ticket:" + digest(ticket), json.dumps(result), 120)
+    proof = secrets.token_urlsafe(32)
+    payload = dict(profile=profile, target=target, app=_client_id(settings, provider))
+    store.set(_ticket_key(ticket, proof), json.dumps(payload), 120)
+    redirect = _back_to_login(origin, ("oauth_link=" if link else "oauth_ticket=") + ticket)
+    redirect.set_cookie(
+        "yanshi_oauth_proof",
+        proof,
+        max_age=120,
+        httponly=True,
+        secure=settings.environment == "production",
+        samesite="lax",
+        path="/api/v1/auth/oauth/exchange",
+    )
     return redirect
 
 
+def _back_to_login(origin, fragment):
+    redirect = RedirectResponse(
+        f"{origin}/login#{fragment}",
+        status_code=303,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
+    redirect.delete_cookie("yanshi_oauth_state", path="/api/v1/auth/oauth")
+    return redirect
+
+
+def _client_id(settings, provider):
+    return {
+        "wechat": settings.wechat_app_id,
+        "qq": settings.qq_app_id,
+        "github": settings.github_client_id,
+    }[provider]
+
+
+def _ticket_key(ticket, proof):
+    return "oauth-v2:" + digest(ticket + "." + proof)
+
+
+def _target(db, provider, uid, email, *, lock=False):
+    binding = db.scalar(
+        select(UserAuth).where(UserAuth.provider == provider, UserAuth.provider_uid == uid)
+    )
+    if binding:
+        query = select(User).where(User.id == binding.user_id)
+    elif provider == "github" and email:
+        query = select(User).where(func.lower(User.email) == email.casefold())
+    else:
+        return None
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    user = db.scalar(query)
+    if not user:
+        return None
+    return dict(
+        user_id=user.id, version=user.token_version, binding=binding.id if binding else None
+    )
+
+
 @router.post("/oauth/exchange")
-def exchange_ticket(body: OAuthTicketInput, request: Request):
-    if request.app.state.settings.auth_password_only:
+def exchange_ticket(
+    body: OAuthTicketInput, request: Request, response: Response, db=Depends(get_db)
+):
+    settings = request.app.state.settings
+    if settings.auth_password_only:
         raise ApiError(403, 40301, "内测期间仅支持账号密码登录")
-    key = "oauth-ticket:" + digest(body.ticket)
-    store = request.app.state.transient
-    raw = store.consume(key)
+    proof = request.cookies.get("yanshi_oauth_proof", "")
+    raw = request.app.state.transient.consume(_ticket_key(body.ticket, proof)) if proof else None
     if not raw:
-        raise ApiError(400, 40001, "登录票据无效或已过期")
-    try:
-        return ok(json.loads(raw))
-    except ValueError:
-        raise ApiError(400, 40001, "登录票据无效") from None
+        raise ApiError(400, 40001, "请在原浏览器重新发起第三方登录")
+    pending = json.loads(raw)
+    profile = pending["profile"]
+    provider = profile["provider"]
+    _require_channel(request, provider)
+    if _client_id(settings, provider) != pending["app"]:
+        raise ApiError(409, 40901, "授权渠道已变化，请重新登录")
+    target = pending["target"]
+    confirmed_id = None
+    if target and target["binding"] is None:
+        if provider != "github" or not body.confirm_link or not body.password:
+            raise ApiError(409, 40901, "请重新授权后使用本站密码确认绑定")
+        user = verify_login_password(db, request, profile["verified_email"], body.password)
+        confirmed_id = user.id
+    begin_development_transaction(db)
+    current = _target(db, provider, profile["uid"], profile["verified_email"], lock=True)
+    if current != target:
+        raise ApiError(409, 40901, "账号状态已变化，请重新登录")
+    user, _ = _get_or_create_user(db, request, confirmed_id=confirmed_id, **profile)
+    response.delete_cookie("yanshi_oauth_proof", path="/api/v1/auth/oauth/exchange")
+    return ok(_finish_login(db, request, user, provider, response))
 
 
 # ---------------------------------------------------------------- 手机号
@@ -352,6 +456,7 @@ async def _wechat_profile(settings, code):
                     "grant_type": "authorization_code",
                 },
             )
+            token.raise_for_status()
             data = token.json()
             if data.get("errcode") or not data.get("access_token"):
                 raise ApiError(502, 50201, "微信授权失败，请重试")
@@ -363,15 +468,20 @@ async def _wechat_profile(settings, code):
                     "lang": "zh_CN",
                 },
             )
+            info.raise_for_status()
             profile = info.json()
-            if profile.get("errcode"):
+            if (
+                profile.get("errcode")
+                or not data.get("openid")
+                or profile.get("openid") != data["openid"]
+            ):
                 raise ApiError(502, 50201, "微信用户信息获取失败")
             return (
                 data.get("unionid") or data["openid"],
                 profile.get("nickname", ""),
                 profile.get("headimgurl", ""),
             )
-    except httpx.HTTPError:
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
         raise ApiError(502, 50201, "微信服务连接失败，请稍后重试") from None
 
 
@@ -391,6 +501,7 @@ async def _qq_profile(settings, code, redirect_uri):
                     "fmt": "json",
                 },
             )
+            token.raise_for_status()
             data = token.json()
             if not data.get("access_token"):
                 raise ApiError(502, 50201, "QQ 授权失败，请重试")
@@ -398,8 +509,10 @@ async def _qq_profile(settings, code, redirect_uri):
                 "https://graph.qq.com/oauth2.0/me",
                 params={"access_token": data["access_token"], "fmt": "json"},
             )
-            openid = (me.json() or {}).get("openid")
-            if not openid:
+            me.raise_for_status()
+            identity = me.json()
+            openid = identity.get("openid")
+            if not openid or str(identity.get("client_id")) != settings.qq_app_id:
                 raise ApiError(502, 50201, "QQ 用户标识获取失败")
             info = await client.get(
                 "https://graph.qq.com/user/get_user_info",
@@ -409,6 +522,7 @@ async def _qq_profile(settings, code, redirect_uri):
                     "openid": openid,
                 },
             )
+            info.raise_for_status()
             profile = info.json()
             if profile.get("ret") not in (0, None):
                 raise ApiError(502, 50201, "QQ 用户信息获取失败")
@@ -417,7 +531,7 @@ async def _qq_profile(settings, code, redirect_uri):
                 profile.get("nickname", ""),
                 profile.get("figureurl_qq_2", ""),
             )
-    except httpx.HTTPError:
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
         raise ApiError(502, 50201, "QQ 服务连接失败，请稍后重试") from None
 
 
@@ -484,5 +598,5 @@ async def _github_profile(settings, code, redirect_uri, verifier):
             )
     except ApiError:
         raise
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
         raise ApiError(502, 50201, "GitHub 登录暂时不可用，请稍后重试") from None

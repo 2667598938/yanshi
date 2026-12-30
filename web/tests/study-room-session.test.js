@@ -34,3 +34,50 @@ it('跨页计时条展示有效专注；离开共学不会结束计时或保留�
     room.leave()
   }
 })
+
+it('刷新只能尝试恢复原页面，复制标签页不会自动接管，换号后不展示旧位置', () => {
+  const store = useStudyRoomStore()
+  const room = { id: 5, name: '模拟考场' }
+  const saved = JSON.stringify({ epoch: 12, device: 'previous', room })
+  const nav = vi.spyOn(performance, 'getEntriesByType')
+  try {
+    sessionStorage.setItem('yanshi:co-study:8', saved)
+    nav.mockReturnValue([{ type: 'navigate' }])
+    store.load(8)
+    expect(store.room).toBeNull()
+    expect(store.intent).toBeNull()
+    store.load(null)
+    sessionStorage.setItem('yanshi:co-study:8', saved)
+    nav.mockReturnValue([{ type: 'reload' }])
+    store.load(8)
+    expect(store.epoch).toBe(12)
+    expect(store.intent).toEqual({ position_action: 'resume', previous_device_id: 'previous' })
+    store.reconcile(
+      { positionEpoch: 13, positionAccepted: false, roomId: null, currentRoom: room },
+      store.revision,
+    )
+    expect(store.room).toBeNull()
+    expect(store.mirror).toEqual(room)
+    expect(store.intent).toBeNull()
+    store.load(9)
+    expect(store.mirror).toBeNull()
+    expect(store.epoch).toBe(0)
+    expect(store.notice).toBe('')
+  } finally {
+    nav.mockRestore()
+    store.load(null)
+  }
+})
+
+it('同一文档重新登录时，服务端残存的原页面位置只能作为只读提示', () => {
+  const store = useStudyRoomStore()
+  const target = { id: 2, name: '晚自习' }
+  store.enter(target, 12)
+  store.load(null)
+  store.load(12)
+  store.reconcile({ positionEpoch: 4, roomId: 2, currentRoom: target }, store.revision)
+  expect(store.room).toBeNull()
+  expect(store.mirror).toEqual(target)
+  expect(store.intent).toBeNull()
+  store.load(null)
+})

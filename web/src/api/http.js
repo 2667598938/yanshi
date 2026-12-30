@@ -4,10 +4,8 @@ import { useAuthStore } from '../stores/auth'
 
 const BASE = '/api/v1'
 
-// 共享同一个 refresh，避免并发请求各自刷新
-let refreshPromise = null
-function accountGuard(store, owner) {
-  if (store.user?.id !== owner) {
+function accountGuard(store, owner, generation) {
+  if (store.user?.id !== owner || store.sessionGeneration !== generation) {
     const error = new Error('账号已切换，旧请求已停止')
     error.code = 40990
     error.status = 409
@@ -15,21 +13,28 @@ function accountGuard(store, owner) {
   }
 }
 
-async function perform(url, options) {
-  const res = await fetch(url, options)
-  let data = null
+async function perform(url, options, timeoutMs) {
+  const controller = timeoutMs && new AbortController()
+  const timer = controller && setTimeout(() => controller.abort(), timeoutMs)
   try {
-    data = await res.json()
-  } catch {
-    /* 非 JSON（如图片流）由调用方用 raw 处理 */
+    const res = await fetch(url, controller ? { ...options, signal: controller.signal } : options)
+    let data = null
+    try {
+      data = await res.json()
+    } catch {
+      /* 非 JSON（如图片流）由调用方用 raw 处理 */
+    }
+    if (controller?.signal.aborted) throw new Error('请求超时')
+    return { res, data }
+  } finally {
+    if (timer) clearTimeout(timer)
   }
-  return { res, data }
 }
 
 function buildOptions(method, body, headers) {
   const options = { method, headers: { ...headers } }
   if (body !== undefined && body !== null) {
-    if (body instanceof FormData) {
+    if (body instanceof FormData || body instanceof Blob) {
       options.body = body
     } else {
       options.headers['Content-Type'] = 'application/json'
@@ -39,9 +44,10 @@ function buildOptions(method, body, headers) {
   return options
 }
 
-async function request(method, path, { body, query, auth = true, raw = false } = {}) {
+async function request(method, path, { body, query, auth = true, raw = false, timeoutMs } = {}) {
   const authStore = useAuthStore()
   const owner = authStore.user?.id
+  const generation = authStore.sessionGeneration
   // undefined / null 的 query 值直接丢掉：URLSearchParams 会把它们拼成
   // 字面量 "undefined" / "null"，后端 int|None 校验失败 → 400。
   // 曾导致管理员删他人帖子必定 400（postApi.remove 不传 revision 时）。
@@ -61,8 +67,8 @@ async function request(method, path, { body, query, auth = true, raw = false } =
   }
 
   let options = buildOptions(method, body, headers)
-  let { res, data } = await perform(url, options)
-  if (auth) accountGuard(authStore, owner)
+  let { res, data } = await perform(url, options, timeoutMs)
+  if (auth) accountGuard(authStore, owner, generation)
 
   // access 过期：用 refresh 换一次，重试原请求（只重试一次）
   if (
@@ -71,17 +77,15 @@ async function request(method, path, { body, query, auth = true, raw = false } =
     authStore.canRefresh &&
     !['/auth/refresh', '/auth/logout'].includes(path)
   ) {
-    refreshPromise = refreshPromise || authStore.tryRefresh()
-    const ok = await refreshPromise
-    refreshPromise = null
-    if (auth) accountGuard(authStore, owner)
+    const ok = await authStore.tryRefresh({ throwOnError: true })
+    if (auth) accountGuard(authStore, owner, generation)
     if (ok) {
       headers['Authorization'] = 'Bearer ' + authStore.accessToken
       options = buildOptions(method, body, headers)
-      const retried = await perform(url, options)
+      const retried = await perform(url, options, timeoutMs)
       res = retried.res
       data = retried.data
-      if (auth) accountGuard(authStore, owner)
+      if (auth) accountGuard(authStore, owner, generation)
     }
   }
 
@@ -109,6 +113,7 @@ async function request(method, path, { body, query, auth = true, raw = false } =
 export async function streamPost(path, body, onEvent, { signal } = {}) {
   const authStore = useAuthStore()
   const owner = authStore.user?.id
+  const generation = authStore.sessionGeneration
   const url = BASE + path
   const doFetch = (token) =>
     fetch(url, {
@@ -123,14 +128,12 @@ export async function streamPost(path, body, onEvent, { signal } = {}) {
     })
 
   let res = await doFetch(authStore.accessToken)
-  accountGuard(authStore, owner)
+  accountGuard(authStore, owner, generation)
   if (res.status === 401 && authStore.canRefresh) {
-    refreshPromise = refreshPromise || authStore.tryRefresh()
-    const ok = await refreshPromise
-    refreshPromise = null
-    accountGuard(authStore, owner)
+    const ok = await authStore.tryRefresh({ throwOnError: true })
+    accountGuard(authStore, owner, generation)
     if (ok) res = await doFetch(authStore.accessToken)
-    accountGuard(authStore, owner)
+    accountGuard(authStore, owner, generation)
   }
   if (!res.ok) {
     let data = null
@@ -208,7 +211,7 @@ export async function streamPost(path, body, onEvent, { signal } = {}) {
       runId = event.run_id
       sequence = event.sequence
     }
-    accountGuard(authStore, owner)
+    accountGuard(authStore, owner, generation)
     if (event.type === 'done' || event.type === 'error') terminal = event
     else onEvent(event)
   }
@@ -263,7 +266,7 @@ export async function streamPost(path, body, onEvent, { signal } = {}) {
     atEof = true
     feed(decode(undefined, false), true)
     if (!terminal) throw interrupted('连接提前结束，回答尚未完成，请重试')
-    accountGuard(authStore, owner)
+    accountGuard(authStore, owner, generation)
     onEvent(terminal)
   } finally {
     if (!atEof) reader.cancel().catch(() => {})
@@ -283,21 +286,20 @@ export const http = {
 export async function fetchBlob(url) {
   const authStore = useAuthStore()
   const owner = authStore.user?.id
+  const generation = authStore.sessionGeneration
   const doFetch = (token) =>
     fetch(url, { headers: token ? { Authorization: 'Bearer ' + token } : {} })
   let res = await doFetch(authStore.accessToken)
-  accountGuard(authStore, owner)
+  accountGuard(authStore, owner, generation)
   // access 过期：复用全局刷新一次后重试，避免令牌过期瞬间图片被误判为加载失败
   if (res.status === 401 && authStore.canRefresh) {
-    refreshPromise = refreshPromise || authStore.tryRefresh()
-    const ok = await refreshPromise
-    refreshPromise = null
-    accountGuard(authStore, owner)
+    const ok = await authStore.tryRefresh({ throwOnError: true })
+    accountGuard(authStore, owner, generation)
     if (ok) res = await doFetch(authStore.accessToken)
-    accountGuard(authStore, owner)
+    accountGuard(authStore, owner, generation)
   }
   if (!res.ok) throw new Error('图片加载失败')
   const blob = await res.blob()
-  accountGuard(authStore, owner)
+  accountGuard(authStore, owner, generation)
   return blob
 }

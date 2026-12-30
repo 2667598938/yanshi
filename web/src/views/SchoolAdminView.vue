@@ -9,7 +9,8 @@ import { useProfileStore } from '../stores/profile'
 import { useAuthStore } from '../stores/auth'
 import { useAppStore } from '../stores/app'
 import BlobImage from '../components/BlobImage.vue'
-import { db, uid, localAccountScope } from '../db'
+import { uid, localAccountScope } from '../db'
+import { useAiDraftTransfer } from '../composables/useAiDraftTransfer'
 import { SCHOOL_MAP } from '../data/schools'
 import {
   ArrowLeft,
@@ -31,6 +32,9 @@ const route = useRoute()
 const { toast } = useToast()
 const profile = useProfileStore()
 const auth = useAuthStore()
+const { transfer, transferring } = useAiDraftTransfer()
+const researchScope = localAccountScope()
+const researchGeneration = auth.sessionGeneration
 const app = useAppStore()
 const catalog = useSchoolsStore()
 const rows = computed(() => catalog.rows)
@@ -273,15 +277,14 @@ async function removeSchool() {
   }
 }
 async function research() {
+  if (auth.sessionGeneration !== researchGeneration || !researchScope.isCurrent())
+    return toast('登录已变更，请重新打开院校资料。')
   if (!form.value.name.trim()) return toast('请先填写学校名称')
-  await db.kv.put({
-    key: 'ai:draft',
-    value: {
-      content: `请辅助整理${form.value.name}的学校简介和可供核实的官方公开信息。只提供文本建议，不自动修改院校；无法联网核实时请明确说明。`,
-      images: [],
-    },
+  const saved = await transfer(researchScope, {
+    content: `请辅助整理${form.value.name}的学校简介和可供核实的官方公开信息。只提供文本建议，不自动修改院校；无法联网核实时请明确说明。`,
+    images: [],
   })
-  router.push('/ai')
+  if (saved && alive && researchScope.isCurrent()) router.push('/ai')
 }
 onMounted(async () => {
   const { isCurrent } = operationAccount()
@@ -400,7 +403,12 @@ onBeforeUnmount(() => {
               ></textarea>
             </label>
           </div>
-          <button type="button" class="text-action" @click="research">
+          <button
+            type="button"
+            class="text-action"
+            :disabled="busy || transferring"
+            @click="research"
+          >
             <Sparkles :size="14" />AI 帮我整理简介（手动核实后录入）
           </button>
         </section>
@@ -1705,6 +1713,78 @@ textarea.input {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.field-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .school-tab{border-radius:12px;transition:border-color .2s,background .2s;}.ub-studio .school-tab.selected{border-color:var(--primary);}.ub-studio .school-layout{gap:14px;}.ub-studio .form-column{min-width:0;}.ub-studio .form-card{border:1px solid var(--line);border-radius:15px;}.ub-studio .upload-block,.ub-studio .album-thumb{border-radius:12px;}.ub-studio .album-row,.ub-studio .thumb-actions{gap:8px;}.ub-studio .upload-hint{line-height:1.65;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .field-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .school-tab {
+  border-radius: 12px;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.ub-studio .school-tab.selected {
+  border-color: var(--primary);
+}
+.ub-studio .school-layout {
+  gap: 14px;
+}
+.ub-studio .form-column {
+  min-width: 0;
+}
+.ub-studio .form-card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio .upload-block,
+.ub-studio .album-thumb {
+  border-radius: 12px;
+}
+.ub-studio .album-row,
+.ub-studio .thumb-actions {
+  gap: 8px;
+}
+.ub-studio .upload-hint {
+  line-height: 1.65;
+}
 </style>

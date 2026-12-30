@@ -1,10 +1,11 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, CalendarClock, Pencil, Plus, Trash2, X, LayoutTemplate } from 'lucide-vue-next'
 import { useTimeNodesStore } from '../stores/timeNodes'
 import { useProfileStore } from '../stores/profile'
 import { useAuthStore } from '../stores/auth'
+import { localSessionScope } from '../stores/localSessionScope'
 import { http } from '../api/http'
 import { useToast } from '../composables/useToast'
 import { askConfirm } from '../composables/useConfirm'
@@ -27,6 +28,11 @@ const dateLabel = computed(() => {
   }
 })
 const motto = ref(auth.user?.custom_motto || '')
+watch([() => auth.user?.id, () => auth.sessionGeneration], () => {
+  editing.value = null
+  form.value = null
+  motto.value = auth.user?.custom_motto || ''
+})
 const templates = ref([])
 const templatesFailed = ref(false)
 const applyingKey = ref(null)
@@ -72,20 +78,23 @@ async function save() {
     return toast('请填写名称和有效日期')
   }
   if (saving.value) return
+  const draft = form.value
   saving.value = true
   try {
-    await nodes.save(editing.value, { ...form.value, node_name: form.value.node_name.trim() })
+    await nodes.save(editing.value, { ...draft, node_name: draft.node_name.trim() })
+    if (form.value !== draft) return
     form.value = null
     toast('已保存，联网后同步至本人其他设备')
   } catch (e) {
-    toast(e.message)
+    if (form.value === draft) toast(e.message)
   } finally {
     saving.value = false
   }
 }
 
 async function remove(row) {
-  if (!(await askConfirm('删除这个时间节点？'))) return
+  const scope = localSessionScope()
+  if (!(await askConfirm('删除这个时间节点？')) || !scope.current()) return
   try {
     await nodes.remove(row.id)
   } catch (e) {

@@ -97,6 +97,47 @@
         "产品候选需核定，真实技术依赖、凭据、资金和生产门禁继续有效",
         "实施者自测和独立审计分别登记"
       ]
+    },
+    {
+      "id": "AUTH-AI-PROVIDER-TEST-20261228",
+      "state": "approved",
+      "source": "Owner current Codex chat: 678 可以允许测试不做限制；模型联调在研发与本地验收后执行",
+      "scope": [
+        "678 使用现有额度进行必要模型联调，取代此前禁止新增付费测试的限制",
+        "天翼必要授权联调",
+        "腾讯先核实免费权限"
+      ],
+      "conditions": [
+        "不泄露密钥、不伪造结果；用量估算与真实账单分开记录",
+        "无 main 合并或生产部署授权"
+      ]
+    },
+    {
+      "id": "AUTH-AI-REMEDIATION-20261228",
+      "state": "approved",
+      "source": "Owner current chat: continue next batches, prioritize remaining provider failures and Pillow advisory",
+      "scope": [
+        "Local implementation and regression of provider failure handling and Pillow remediation",
+        "Independent branches, push and draft PR; continue the next authorized batch without per-batch questions"
+      ],
+      "conditions": [
+        "No Tencent generation until account free entitlement verified",
+        "No main merge or production deploy",
+        "Retain existing permissions, wallet/credit idempotency, safe egress and truthful evidence"
+      ]
+    },
+    {
+      "id": "AUTH-AI-STACK-20261228",
+      "state": "approved",
+      "source": "Owner 本轮从 #263 指定接续，沿用 AUTH-AI-REMEDIATION-20261228",
+      "scope": [
+        "Pillow 官方回补，天翼推理与视觉、678 模型身份、预算对账和回归整改",
+        "单写入者，独立分支及直父草稿，逐批回读并继续"
+      ],
+      "conditions": [
+        "不重发真实失败，不将模型标识自行等价，不生成腾讯请求，不变更收费开关，不泄露凭据",
+        "不得合并、部署或代签，费用须以真实账单为准"
+      ]
     }
   ],
   "future_research_push": "authorized by AUTH-OWNER-FULL-20261206 within project scope"

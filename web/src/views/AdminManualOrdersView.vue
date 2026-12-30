@@ -1,18 +1,20 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { manualGiftTerms } from '../utils/creditTerms'
+import { productBenefit } from '../utils/productBenefit'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Gift, RefreshCw, UserPlus } from 'lucide-vue-next'
 import { adminApi, adminCommerceApi } from '../api'
 import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
+const route = useRoute()
 const { toast } = useToast()
 const loading = ref(true)
 const orders = ref([])
 const members = ref([])
 const products = ref([])
-const status = ref('')
 const selected = ref(null)
 const note = ref('')
 const busy = ref(false)
@@ -31,13 +33,29 @@ const STATUS = {
   refunded: '已退款',
 }
 const statusOptions = Object.entries(STATUS)
+const status = computed({
+  get() {
+    const value = route.query.status
+    return typeof value === 'string' && Object.hasOwn(STATUS, value) ? value : ''
+  },
+  set(value) {
+    router.replace({ path: route.path, query: { ...route.query, status: value || undefined } })
+  },
+})
 const membershipProducts = computed(() => products.value.filter((p) => p.active))
+const giftProduct = computed(() => membershipProducts.value.find((p) => p.sku === gift.value.sku))
+const giftDays = computed(
+  () => giftProduct.value?.gift_valid_days ?? giftProduct.value?.token_valid_days,
+)
+let listRequest = 0
+let detailRequest = 0
 
 function fmt(cents) {
   return `¥${(Number(cents || 0) / 100).toFixed(2)}`
 }
 
 async function load() {
+  const request = ++listRequest
   loading.value = true
   try {
     const [list, memberList, productList] = await Promise.all([
@@ -45,36 +63,61 @@ async function load() {
       adminApi.members(),
       adminCommerceApi.products(),
     ])
+    if (request !== listRequest) return
     orders.value = list
     members.value = memberList
     products.value = productList
   } catch (e) {
-    toast(e.message)
+    if (request === listRequest) {
+      orders.value = []
+      toast(e.message)
+    }
   } finally {
-    loading.value = false
+    if (request === listRequest) loading.value = false
   }
 }
 
-async function select(item) {
+async function loadDetail() {
+  const request = ++detailRequest
+  const orderNo = route.params.orderNo
+  selected.value = null
+  note.value = ''
+  if (!orderNo) return
   try {
-    selected.value = await adminCommerceApi.manualOrder(item.order_no)
-    note.value = ''
+    const row = await adminCommerceApi.manualOrder(orderNo)
+    if (request !== detailRequest) return
+    if (row?.order_no !== orderNo) throw new Error('订单不匹配')
+    selected.value = row
   } catch (e) {
-    toast(e.message)
+    if (request === detailRequest) toast(e.message)
   }
+}
+
+function select(item) {
+  if (route.params.orderNo === item.order_no) {
+    if (!selected.value) loadDetail()
+    return
+  }
+  router.push({
+    name: 'admin-manual-order',
+    params: { orderNo: item.order_no },
+    query: route.query,
+  })
 }
 
 async function act(action) {
-  if (busy.value || !selected.value) return
+  const orderNo = route.params.orderNo
+  if (busy.value || !selected.value || selected.value.order_no !== orderNo) return
+  const request = detailRequest
   busy.value = true
   try {
-    selected.value = await adminCommerceApi.transitionManual(
-      selected.value.order_no,
-      action,
-      note.value.trim(),
-    )
+    const updated = await adminCommerceApi.transitionManual(orderNo, action, note.value.trim())
+    if (updated?.order_no !== orderNo) throw new Error('订单不匹配')
+    if (request === detailRequest) {
+      selected.value = updated
+      note.value = ''
+    } else if (route.params.orderNo === orderNo) await loadDetail()
     toast('操作成功')
-    note.value = ''
     await load()
   } catch (e) {
     toast(e.message)
@@ -85,28 +128,38 @@ async function act(action) {
 
 async function sendGift() {
   if (busy.value) return
-  if (!gift.value.user_id || !gift.value.sku) {
+  if (!gift.value.user_id || !giftProduct.value) {
     toast('请选择用户和商品')
+    return
+  }
+  if (giftProduct.value.kind === 'token' && !(giftDays.value > 0)) {
+    toast('请先核对商品的赠送期限')
     return
   }
   busy.value = true
   try {
-    await adminCommerceApi.giftManual({
+    const row = await adminCommerceApi.giftManual({
+      expected_version: giftProduct.value.version,
       user_id: Number(gift.value.user_id),
       sku: gift.value.sku,
       note: gift.value.note || '管理员赠送',
     })
-    toast('已赠送并履约，金额为 0，不计入营业收入')
+    toast(manualGiftTerms(row) || '已赠送并履约，金额为 0，不计入营业收入')
     gift.value = { user_id: '', sku: '', note: '管理员赠送' }
     await load()
   } catch (e) {
     toast(e.message)
+    if (e.status === 409) {
+      gift.value.sku = ''
+      await load()
+    }
   } finally {
     busy.value = false
   }
 }
 
-onMounted(load)
+watch(status, load, { immediate: true })
+watch(() => route.params.orderNo, loadDetail, { immediate: true })
 </script>
 
 <template>
@@ -119,7 +172,7 @@ onMounted(load)
 
     <div class="page">
       <div class="toolbar">
-        <select v-model="status" @change="load">
+        <select v-model="status" aria-label="订单状态">
           <option value="">全部状态</option>
           <option v-for="[value, label] in statusOptions" :key="value" :value="value">
             {{ label }}
@@ -162,6 +215,10 @@ onMounted(load)
         <div class="kv">
           <span>商品</span><b>{{ selected.product.title }}</b>
         </div>
+        <div v-if="selected.product.kind === 'token'" class="kv">
+          <span>{{ selected.source === 'gift' ? '赠送额度' : '购买额度' }}</span>
+          <b>{{ manualGiftTerms(selected) || productBenefit(selected.product) }}</b>
+        </div>
         <div class="kv">
           <span>金额</span><b>{{ fmt(selected.amount_cents) }}</b>
         </div>
@@ -187,9 +244,13 @@ onMounted(load)
           maxlength="500"
           placeholder="审核备注（驳回/关闭时建议填写原因）"
         />
+        <p v-if="selected.coupon_expired" role="alert">
+          原订单优惠已失效，请先核对实际收款，提醒用户不要转账。
+        </p>
         <div class="actions">
           <button
             v-if="
+              !selected.coupon_expired &&
               ['awaiting_contact', 'awaiting_payment', 'awaiting_review'].includes(selected.status)
             "
             class="primary"
@@ -235,9 +296,17 @@ onMounted(load)
       </div>
 
       <div class="card gift-card">
-        <div class="section-title"><Gift :size="18" />赠送会员 / Token</div>
-        <p class="hint">
-          赠送会生成 source=gift 的人工订单并直接履约，金额固定为 0；不写入现金流水。
+        <div class="section-title"><Gift :size="18" />赠送会员或 AI 额度</div>
+        <p class="hint">赠送后立即发放，订单金额为 0，不计入收入。</p>
+        <p v-if="giftProduct?.kind === 'token'" role="status" class="hint">
+          {{
+            giftDays > 0
+              ? giftProduct.token_units +
+                ' 点 AI 额度，自发放起有效 ' +
+                giftDays +
+                ' 天，到期未用部分作废。'
+              : '赠送期限待核对'
+          }}
         </p>
         <div class="gift-form">
           <select v-model="gift.user_id">
@@ -249,7 +318,14 @@ onMounted(load)
           <select v-model="gift.sku">
             <option value="">选择商品</option>
             <option v-for="p in membershipProducts" :key="p.sku" :value="p.sku">
-              {{ p.title }} · {{ fmt(p.price_cents) }}
+              {{ p.title }} ·
+              {{
+                p.kind === 'token'
+                  ? (p.gift_valid_days ?? p.token_valid_days) > 0
+                    ? '赠送有效期 ' + (p.gift_valid_days ?? p.token_valid_days) + ' 天'
+                    : '赠送期限待核对'
+                  : fmt(p.price_cents)
+              }}
             </option>
           </select>
           <input v-model="gift.note" maxlength="500" placeholder="赠送原因" />
@@ -461,6 +537,78 @@ textarea {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .toolbar{gap:8px;flex-wrap:wrap;}.ub-studio .row{padding-block:12px;}.ub-studio .r1,.ub-studio .r2,.ub-studio .detail-head{gap:8px;flex-wrap:wrap;}.ub-studio .mono{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}.ub-studio .kv{gap:8px;}.ub-studio .proof{border-radius:10px;max-width:100%;}.ub-studio .gift-form{min-width:0;}.ub-studio .actions .danger{border-color:#d15c67;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .toolbar {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .row {
+  padding-block: 12px;
+}
+.ub-studio .r1,
+.ub-studio .r2,
+.ub-studio .detail-head {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .mono {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ub-studio .kv {
+  gap: 8px;
+}
+.ub-studio .proof {
+  border-radius: 10px;
+  max-width: 100%;
+}
+.ub-studio .gift-form {
+  min-width: 0;
+}
+.ub-studio .actions .danger {
+  border-color: #d15c67;
+}
 </style>

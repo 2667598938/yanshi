@@ -1,0 +1,242 @@
+[
+  {
+    "number": 255,
+    "draft": true,
+    "state": "open",
+    "head_sha": "15208faf57cd75081374c2688f5dc44a19050f42",
+    "base_sha": "f762c33a8197104588ac448e37f9eb3cd71533a4",
+    "base": "integration/ai-live-provider-compat-dec28",
+    "head": "integration/ai-gateway-controls-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52232813838,
+        "run_number": 1935,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 256,
+    "draft": true,
+    "state": "open",
+    "head_sha": "d822198403a4b2531c37f4083d250714b253c530",
+    "base_sha": "15208faf57cd75081374c2688f5dc44a19050f42",
+    "base": "integration/ai-gateway-controls-dec28",
+    "head": "integration/ai-gateway-failover-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52235524889,
+        "run_number": 1936,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 257,
+    "draft": true,
+    "state": "open",
+    "head_sha": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
+    "base_sha": "d822198403a4b2531c37f4083d250714b253c530",
+    "base": "integration/ai-gateway-failover-dec28",
+    "head": "integration/ai-gateway-route-safety-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52238096052,
+        "run_number": 1937,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 258,
+    "draft": true,
+    "state": "open",
+    "head_sha": "0528c2eb631162bb5f2483c58657a2b2560604c5",
+    "base_sha": "801ad200c0f4d90f83c1225d59ae84e9ab46a093",
+    "base": "integration/ai-gateway-route-safety-dec28",
+    "head": "integration/ai-gateway-probe-audit-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52239183588,
+        "run_number": 1938,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 259,
+    "draft": true,
+    "state": "open",
+    "head_sha": "1a0db557f79f4d9123319dd027653060405f45b6",
+    "base_sha": "0528c2eb631162bb5f2483c58657a2b2560604c5",
+    "base": "integration/ai-gateway-probe-audit-dec28",
+    "head": "integration/ai-wallet-statements-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52239581956,
+        "run_number": 1939,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 260,
+    "draft": true,
+    "state": "open",
+    "head_sha": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+    "base_sha": "1a0db557f79f4d9123319dd027653060405f45b6",
+    "base": "integration/ai-wallet-statements-dec28",
+    "head": "integration/ai-wallet-regression-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52241224663,
+        "run_number": 1940,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 261,
+    "draft": true,
+    "state": "open",
+    "head_sha": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+    "base_sha": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+    "base": "integration/ai-wallet-regression-dec28",
+    "head": "integration/ai-supplier-budgets-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52243270618,
+        "run_number": 1941,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 262,
+    "draft": true,
+    "state": "open",
+    "head_sha": "c8853c9967f99ce832248a471361ae149b49a7e6",
+    "base_sha": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+    "base": "integration/ai-supplier-budgets-dec28",
+    "head": "integration/ai-sdk-live-validation-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52244976024,
+        "run_number": 1943,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 263,
+    "draft": true,
+    "state": "open",
+    "head_sha": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+    "base_sha": "c8853c9967f99ce832248a471361ae149b49a7e6",
+    "base": "integration/ai-sdk-live-validation-dec28",
+    "head": "integration/ai-provider-failure-evidence-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52255090989,
+        "run_number": 1944,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 264,
+    "draft": true,
+    "state": "open",
+    "head_sha": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+    "base_sha": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+    "base": "integration/ai-provider-failure-evidence-dec28",
+    "head": "integration/ai-pillow-backport-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52257613501,
+        "run_number": 1945,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 265,
+    "draft": true,
+    "state": "open",
+    "head_sha": "69ed3dc58e1a5883a5f03d42ad9e2d457dc29b80",
+    "base_sha": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+    "base": "integration/ai-pillow-backport-dec28",
+    "head": "integration/ai-teleai-contract-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52258343170,
+        "run_number": 1946,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  },
+  {
+    "number": 266,
+    "draft": true,
+    "state": "open",
+    "head_sha": "2618eca89a811abe096a4a821a78b44097211656",
+    "base_sha": "69ed3dc58e1a5883a5f03d42ad9e2d457dc29b80",
+    "base": "integration/ai-teleai-contract-dec28",
+    "head": "integration/ai-model-billing-evidence-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52259941540,
+        "run_number": 1947,
+        "conclusion": "success",
+        "status": "completed"
+      }
+    ]
+  }
+]

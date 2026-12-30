@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from .account import Strict
 
@@ -40,3 +40,9 @@ class TicketUpdateInput(Strict):
 
 class ShiftInput(Strict):
     note: str = Field(default="", max_length=200)
+
+
+class ScheduleInput(Strict):
+    admin_id: int = Field(ge=1)
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime

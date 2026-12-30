@@ -1,0 +1,53 @@
+[
+  {
+    "number": 263,
+    "draft": true,
+    "head_sha": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+    "base_sha": "c8853c9967f99ce832248a471361ae149b49a7e6",
+    "base": "integration/ai-sdk-live-validation-dec28",
+    "head": "integration/ai-provider-failure-evidence-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52255090989,
+        "conclusion": "success"
+      }
+    ]
+  },
+  {
+    "number": 264,
+    "draft": true,
+    "head_sha": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+    "base_sha": "72ac5ca9e1e9fde38ce339e6d4e12bcf6260640c",
+    "base": "integration/ai-provider-failure-evidence-dec28",
+    "head": "integration/ai-pillow-backport-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52257613501,
+        "conclusion": "success"
+      }
+    ]
+  },
+  {
+    "number": 265,
+    "draft": true,
+    "head_sha": "69ed3dc58e1a5883a5f03d42ad9e2d457dc29b80",
+    "base_sha": "fb960cd92d69e01b50238b9cf644d03140fd5fab",
+    "base": "integration/ai-pillow-backport-dec28",
+    "head": "integration/ai-teleai-contract-dec28",
+    "mergeable": true,
+    "formal_review_count": 0,
+    "workflows": [
+      {
+        "name": "Codex task status",
+        "id": 52258343170,
+        "conclusion": "success"
+      }
+    ]
+  }
+]

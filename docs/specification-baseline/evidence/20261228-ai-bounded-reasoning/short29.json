@@ -1,0 +1,34 @@
+{
+  "code_revision": "d02feba6478d4f2459c4bb24475443eadee2a778",
+  "source_files_sha256": {
+    "server/scripts/verify_ai_provider.py": "ab53b34d06b63944c1590951fbfe5c4907f4a46b6d0f585bd9cbaac59a62ec61",
+    "server/app/services/ai_providers.py": "3ee38d58d70b506b54a9bb6542616a47d6be177617c345aa1ad1e3409bcd795a",
+    "server/app/services/ai_litellm.py": "9948c84f5cee9278606aab12591490c0c2211b4bc664e52b37f0e916f0183659",
+    "server/app/services/ai_provider_sse.py": "199cf6461a905591587eb1f630f8e0dbeb163915fc8a66f8d81185a80fde4535"
+  },
+  "source_worktree_dirty": false,
+  "records": [
+    {
+      "kind": "probe",
+      "model": "xing4.1-preview",
+      "protocol": "openai_compatible",
+      "capability": "reasoning",
+      "status": "passed",
+      "provider_outcome": "succeeded",
+      "input_tokens": 18,
+      "output_tokens": 41,
+      "usage_details": {
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 36
+      },
+      "usage_confirmed": true,
+      "effective_output_limit": 256,
+      "served_model": "xing4.1-preview",
+      "request_id_sha256": "446a4c1492f1912b7f6c1755a62765a02919eebd8af7785b33b9745c683f4572",
+      "elapsed_ms": 6119,
+      "observed_at": "2026-12-28T11:03:47.559712+00:00",
+      "provider": "teleai"
+    }
+  ],
+  "actual_supplier_charges": null
+}

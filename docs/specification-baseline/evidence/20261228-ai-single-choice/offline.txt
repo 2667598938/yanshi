@@ -1,0 +1,11 @@
+deepseek-v4.1-flash /v1/chat/completions deepseek-v4.1-flash:1214 7 256 passed None
+deepseek-v4.1-flash /v1/chat/completions deepseek-v4-1-flash-1017 None 256 failed upstream_model_mismatch
+equal context payloads db8b35c3bfd7b16478db101586fcb3632b6558cd8ff0043ccbefc56075ee46b9
+xing4.1-preview /v1/chat/completions xing4.1-preview 256 256 passed succeeded
+xing4.1-preview /v1/chat/completions xing4.1-preview 258 256 failed truncated
+xing4.1-preview /v1/chat/completions xing4.1-preview 256 256 failed failed
+xing4.1-preview /v1/chat/completions xing4.1-preview 256 256 passed succeeded
+xing4.1-preview /v1/chat/completions xing4.1-preview 2 256 passed succeeded
+xing-vl2.0 /v1/chat/completions xing-vl2.0 2 32 passed succeeded
+xing-vl2.0 /v1/messages None None 32 failed upstream_http_error
+equal PNG 1349b0f07a16e6747ef1ee93a9c784646ea3c54ca70e319b9d7a137bdafb3c23

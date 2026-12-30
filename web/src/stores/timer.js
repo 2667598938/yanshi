@@ -4,7 +4,16 @@ import { useAuthStore } from './auth'
 import { presenceDeviceId } from '../utils/presence'
 import { defineStore } from 'pinia'
 import { dayKey, calcStreak, lastNDays } from '../utils/date'
-import { activeAccountId, db, currentKey, localAccountScope, uid } from '../db'
+import {
+  activeAccountId,
+  db,
+  currentKey,
+  localAccountScope,
+  readCurrentRaw,
+  repairGuestCurrentMirror,
+  uid,
+  writeCurrentRaw,
+} from '../db'
 import { enqueueRecord, enqueueDelete } from '../sync/engine'
 import { useLearningSettingsStore } from './learningSettings'
 import { useClockStore } from './clock'
@@ -20,14 +29,14 @@ const MAX_PAUSE_MS = 30 * 60 * 1000 // 单次暂停上限 30 分钟
 
 function loadCurrent(key = currentKey()) {
   try {
-    return JSON.parse(localStorage.getItem(key)) || null
+    return JSON.parse(readCurrentRaw(key)) || null
   } catch {
     return null
   }
 }
 
 function clearSavedCurrent(key, sessionId) {
-  if (loadCurrent(key)?.id === sessionId) localStorage.removeItem(key)
+  if (loadCurrent(key)?.id === sessionId) writeCurrentRaw(key, null)
 }
 
 // 跨标签页只允许一个活动计时。Web Locks 提供原子互斥，缺失时退化为快照检查。
@@ -52,7 +61,7 @@ function staleSnapshot() {
   if (!snapshot?.id) return null
   const startedAt = Number(snapshot.startedAt) || 0
   if (!startedAt || clockNow() - startedAt <= STALE_CURRENT_MS) return null
-  localStorage.removeItem(currentKey())
+  writeCurrentRaw(currentKey(), null)
   return snapshot
 }
 
@@ -247,8 +256,12 @@ export const useTimerStore = defineStore('timer', {
       }
     },
     saveCurrent() {
-      if (this.current) localStorage.setItem(currentKey(), JSON.stringify(this.current))
-      else localStorage.removeItem(currentKey())
+      const snapshot = this.current
+      const key = currentKey()
+      // A tab holding an earlier session must never replace or remove a later one.
+      if (!snapshot || loadCurrent(key)?.id !== snapshot.id) return false
+      writeCurrentRaw(key, JSON.stringify(snapshot))
+      return true
     },
     saveCycle() {
       localStorage.setItem(
@@ -295,6 +308,13 @@ export const useTimerStore = defineStore('timer', {
       if (this.persisting) return
       const scope = localAccountScope()
       const key = currentKey()
+      if (activeAccountId() === null) {
+        try {
+          repairGuestCurrentMirror()
+        } catch {
+          // Read the authoritative snapshot even if the compatibility mirror cannot be repaired.
+        }
+      }
       const snapshot = loadCurrent(key)
       const claim = this.claimGeneration
       this.current = snapshot
@@ -369,6 +389,8 @@ export const useTimerStore = defineStore('timer', {
       const claim = ++this.claimGeneration,
         owner = useAuthStore().user?.id
       const guest = activeAccountId() === null
+      const scope = localAccountScope()
+      const key = currentKey()
       try {
         const started = await withStartLock(async () => {
           // 拿到锁后复查：另一标签页可能在本页检查之后写入快照
@@ -421,10 +443,17 @@ export const useTimerStore = defineStore('timer', {
               }
             }
           }
+          if (
+            !scope.isCurrent() ||
+            claim !== this.claimGeneration ||
+            owner !== useAuthStore().user?.id
+          )
+            return false
+          // Creating a new session is the only path allowed to replace an empty snapshot.
+          writeCurrentRaw(key, JSON.stringify(candidate))
           this.current = candidate
           this.leaseLost = false
           this.now = clockNow()
-          this.saveCurrent()
           this.ensureTicker()
           return true
         }).catch(() => {
@@ -440,6 +469,7 @@ export const useTimerStore = defineStore('timer', {
       }
     },
     pause() {
+      if (this.current && loadCurrent()?.id !== this.current.id) return false
       if (this.current && !this.current.paused) {
         this.current.paused = true
         this.current.pausedAt = clockNow()
@@ -447,6 +477,7 @@ export const useTimerStore = defineStore('timer', {
       }
     },
     resume() {
+      if (this.current && loadCurrent()?.id !== this.current.id) return false
       if (this.leaseLost || this.current?.leaseLost) {
         this.startError = '本机已失去主计时权限，请结束本机记录后重新开始'
         return false
@@ -611,14 +642,18 @@ export const useTimerStore = defineStore('timer', {
       }
     },
     async clearAll() {
-      await db.sessions.clear()
+      const scope = localAccountScope()
+      const key = currentKey()
+      const sessionId = this.current?.id
+      await scope.db.sessions.clear()
+      if (sessionId) clearSavedCurrent(key, sessionId)
+      if (!scope.isCurrent()) return
       this.sessions = []
       this.current = null
       this.rest = null
       this.cycleCount = 0
       this.saveCycle()
       this.lastFinished = null
-      this.saveCurrent()
       this.stopTicker()
     },
   },

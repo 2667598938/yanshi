@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
-from ..deps import audit, clock, decode, get_current_user, get_db
+from ..deps import audit, clock, decode, get_current_user, get_db, matches_logout_refresh
 from ..errors import ApiError, ok
 from ..models import Invite, LoginLog, RefreshToken, User
 from ..schemas.account import (
@@ -19,6 +19,7 @@ from ..schemas.account import (
     ResetVerifyInput,
     TokenInput,
 )
+from ..services.presence import active_devices, end_login_presence, interrupt_ranking
 from ..services.profile import profile_write
 from ..services.security import (
     REFRESH_COOKIE,
@@ -274,11 +275,9 @@ def email_login(body: EmailLoginInput, request: Request, response: Response, db=
 # ----------------------------- 登录 -----------------------------
 
 
-@router.post("/auth/login")
-def login(body: LoginInput, request: Request, response: Response, db=Depends(get_db)):
+def verify_login_password(db, request, email, password):
+    """验证现有账号，复用登录限流和失败审计，不在此签发会话。"""
     store = request.app.state.transient
-    now = clock(request)
-    email = body.email
     user = db.scalar(select(User).where(User.email == email, User.status != "deleted"))
     akey, ipkey = "login-account:" + digest(email), "login-ip:" + request.client.host
     ua = request.headers.get("user-agent", "")
@@ -298,7 +297,7 @@ def login(body: LoginInput, request: Request, response: Response, db=Depends(get
         db.commit()
         raise ApiError(403, 40302, "尝试次数过多，请 15 分钟后再试")
 
-    if not user or not verify_password(body.password, user.password_hash):
+    if not user or not verify_password(password, user.password_hash):
         ac = store.count(akey, 900)
         if ac >= 5:
             store.set("locked:" + akey, "1", 900)
@@ -329,6 +328,15 @@ def login(body: LoginInput, request: Request, response: Response, db=Depends(get
 
     store.consume(akey)
     store.consume(ipkey)
+    return user
+
+
+@router.post("/auth/login")
+def login(body: LoginInput, request: Request, response: Response, db=Depends(get_db)):
+    user = verify_login_password(db, request, body.email, body.password)
+    now = clock(request)
+    email = user.email
+    ua = request.headers.get("user-agent", "")
     user.last_login_at = now
     db.add(
         LoginLog(
@@ -402,48 +410,47 @@ def logout(
     body: TokenInput | None = None,
     db=Depends(get_db),
 ):
-    token = (body.refresh_token if body and body.refresh_token else "") or request.cookies.get(
-        REFRESH_COOKIE, ""
-    )
     from ..services.session_security import revoke_session
 
-    candidates = [(token, "refresh")]
+    def claims(token, kind):
+        if token:
+            try:
+                return decode(request, token, kind)
+            except ApiError:
+                pass
+        return None
+
     header = request.headers.get("authorization", "")
-    if header.startswith("Bearer "):
-        candidates.append((header[7:], "access"))
-    revoked = set()
-    for candidate, kind in candidates:
-        if not candidate:
-            continue
-        try:
-            data = decode(request, candidate, kind)
-        except ApiError:
-            continue
-        if kind == "refresh":
+    bearer = header[7:] if header.startswith("Bearer ") else ""
+    access = claims(bearer, "access")
+    cookie = request.cookies.get(REFRESH_COOKIE, "")
+    cookie_data = claims(cookie, "refresh")
+    refresh = claims(body.refresh_token, "refresh") if body and body.refresh_token else cookie_data
+    if header and not access and refresh and not matches_logout_refresh(request, bearer, refresh):
+        return ok()
+    # Another tab can have replaced the cookie since this tab logged in.
+    # A valid access token identifies the login that initiated logout.
+    login = access or refresh
+
+    def same_login(other):
+        return (
+            other and login and (other["sub"], other.get("sid")) == (login["sub"], login.get("sid"))
+        )
+
+    if login:
+        uid = int(login["sub"])
+        db.scalar(select(User.id).where(User.id == uid).with_for_update())
+        if same_login(refresh):
             db.execute(
                 update(RefreshToken)
-                .where(
-                    RefreshToken.id == digest(data["jti"]), RefreshToken.user_id == int(data["sub"])
-                )
+                .where(RefreshToken.id == digest(refresh["jti"]), RefreshToken.user_id == uid)
                 .values(revoked_at=clock(request))
             )
-            from ..models import DevicePresence, RoomPresence
-
-            if not db.scalar(
-                select(DevicePresence.user_id)
-                .where(DevicePresence.user_id == int(data["sub"]))
-                .limit(1)
-            ):
-                db.execute(
-                    update(RoomPresence)
-                    .where(RoomPresence.user_id == int(data["sub"]))
-                    .values(status="offline", focus_started_at=None)
-                )
-        if data.get("sid") not in revoked:
-            revoke_session(request, db, data)
-            revoked.add(data.get("sid"))
-    db.commit()
-    clear_refresh_cookie(response)
+        revoke_session(request, db, login)
+        end_login_presence(db, uid, login.get("sid"), legacy_refresh=bool(same_login(refresh)))
+        db.commit()
+    if not cookie_data or same_login(cookie_data):
+        clear_refresh_cookie(response)
     return ok()
 
 
@@ -471,6 +478,9 @@ def update_me(
         and data["privacy_mode"] != data["is_private_mode"]
     ):
         raise ApiError(400, 40001, "隐私设置字段冲突")
+    if not user.is_private_mode and data.get("is_private_mode", data.get("privacy_mode")):
+        # A complete privacy window can fall between two heartbeats.
+        interrupt_ranking(active_devices(db, user.id))
     for key, value in data.items():
         setattr(user, key, value)
     audit(db, request, "user.update_profile", user_id=user.id)

@@ -91,6 +91,13 @@ class ProfileUpdate(Strict):
     custom_motto: str | None = Field(default=None, max_length=500)
     onboarding_state: str | None = Field(default=None, max_length=16)
 
+    @field_validator("daily_goal_min", mode="before")
+    @classmethod
+    def reject_boolean_goal(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("每日目标不能为布尔值")
+        return value
+
     @field_validator("exam_date")
     @classmethod
     def valid_exam_date(cls, value):
@@ -127,6 +134,8 @@ class PhoneVerifyInput(Strict):
 
 
 class OAuthTicketInput(Strict):
+    confirm_link: bool = Field(default=False, strict=True)
+    password: str | None = Field(default=None, min_length=1, max_length=72)
     ticket: str = Field(min_length=8, max_length=128)
 
 

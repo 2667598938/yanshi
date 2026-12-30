@@ -47,6 +47,7 @@ class Notice(Base):
     link = Column(String(200), nullable=False, default="", server_default="")
     button_label = Column(String(40), nullable=False, default="", server_default="")
     status = Column(String(16), nullable=False, default="draft", server_default="draft", index=True)
+    inbox_state = Column(String(12), nullable=False, default="pending", server_default="pending")
     starts_at = Column(DateTime, nullable=True)
     ends_at = Column(DateTime, nullable=True)
     pinned = Column(Integer, nullable=False, default=0, server_default="0")

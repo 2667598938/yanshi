@@ -23,6 +23,7 @@ def shared_user_ids(viewer_id, room_id=None):
         .where(
             RoomMember.user_id == viewer_id,
             RoomMember.sharing_confirmed.is_(True),
+            RoomMember.share_revision != "",
             Room.dissolved_at.is_(None),
         )
     )
@@ -33,6 +34,7 @@ def shared_user_ids(viewer_id, room_id=None):
         .where(
             RoomMember.room_id.in_(rooms),
             RoomMember.sharing_confirmed.is_(True),
+            RoomMember.share_revision != "",
         )
         .distinct()
     )
@@ -133,14 +135,17 @@ def project(record):
 
 def shared_records(db, viewer, owner_id, after="", kind=None):
     require_read(db, viewer, owner_id)
+    # Room grants cover only the room card and board, never a sync archive.
+    if viewer.id != owner_id:
+        return {"items": [], "next": None, "cursor": 0}
     query = select(LearningRecord).where(
         LearningRecord.user_id == owner_id,
         LearningRecord.deleted == 0,
         LearningRecord.id > after,
-        func.json_extract(LearningRecord.body, "$.type").in_(FIELDS),
+        LearningRecord.kind_expression(db).in_(FIELDS.keys()),
     )
     if kind:
-        query = query.where(func.json_extract(LearningRecord.body, "$.type") == kind)
+        query = query.where(LearningRecord.kind_expression(db) == kind)
     cursor = (
         db.scalar(select(func.max(LearningChange.id)).where(LearningChange.user_id == owner_id))
         or 0
@@ -164,13 +169,17 @@ def shared_changes(db, viewer, owner_id, since):
     Non-shared changes advance the cursor but never expose record identifiers.
     """
     require_read(db, viewer, owner_id)
+    if viewer.id != owner_id:
+        # Do not expose activity via a moving watermark. Old clients must reset.
+        return {"items": [], "cursor": 0, "has_more": False, "reset": True}
+    allowed = FIELDS.keys()
     changes = db.scalars(
         select(LearningChange)
         .where(LearningChange.user_id == owner_id, LearningChange.id > since)
         .order_by(LearningChange.id)
         .limit(200)
     ).all()
-    public_ids = {c.record_id for c in changes if c.record_type in FIELDS}
+    public_ids = {c.record_id for c in changes if c.record_type in allowed}
     rows = (
         {
             row.id: row
@@ -188,12 +197,12 @@ def shared_changes(db, viewer, owner_id, since):
     displayed = {r["id"]: r for r in display_records(db, owner_id, bodies) if r}
     items = {}
     for change in changes:
-        if change.record_type not in FIELDS:
+        if change.record_type not in allowed:
             continue
         record = displayed.get(change.record_id)
         items[change.record_id] = {
             "id": change.record_id,
-            "record": project(record) if record and record.get("type") in FIELDS else None,
+            "record": project(record) if record and record.get("type") in allowed else None,
         }
     return {
         "items": list(items.values()),

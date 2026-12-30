@@ -114,3 +114,15 @@ it.each([
   expect(await db.sessions.orderBy('id').toArray()).toEqual(before)
   expect(await db.outbox.count()).toBe(0)
 })
+
+it.each([
+  [1, '1 分钟'],
+  [95, '1 小时 35 分'],
+  [1440, '24 小时'],
+])('首页按分钟显示 %i 分钟目标', async (minutes, label) => {
+  await activateAccount(userId)
+  await openHome(minutes)
+  expect(wrapper.get('.goal-card').text()).toContain(`0 分钟 / ${label} (0%)`)
+  expectDailyGoal(0, 0)
+  expect(await db.outbox.count()).toBe(0)
+})

@@ -1,6 +1,6 @@
 // 社区离线队列与账号内镜像。网络请求之外的本地状态变更均在同一事务内完成。
 import { reactive } from 'vue'
-import { db, uid, activeAccountId } from '../db'
+import { db, uid, activeAccountId, localAccountScope } from '../db'
 import { postApi, resourceApi } from '../api'
 
 export const SYNCED_EVENT = 'yanshi:community-synced'
@@ -107,6 +107,20 @@ export async function queueFavorite(resourceId, favorited, resource = null) {
 
 export const pendingPosts = () => db.localPosts.orderBy('createdAt').reverse().toArray()
 export const pendingFavorites = () => db.localFavs.toArray()
+export async function cachedPost(id) {
+  const mirror = await db.kv.get('postMirror')
+  return mirror?.value?.find((post) => post.id === id)
+}
+
+async function updateMirroredPost(db, id, changes) {
+  const mirror = await db.kv.get('postMirror')
+  if (!mirror) return
+  const post = mirror.value.find((row) => row.id === id)
+  if (!post || (changes.revision != null && changes.revision < post.revision)) return
+  Object.assign(post, changes)
+  await db.kv.put(mirror)
+}
+
 export async function cachedPosts() {
   return ((await db.kv.get('postMirror'))?.value || [])
     .filter((p) => !p.deleted_at)
@@ -131,12 +145,13 @@ async function allPages(fetch) {
 }
 
 export async function pullCommunityMirrors() {
-  const account = activeAccountId()
+  const scope = localAccountScope()
+  const { db } = scope
   const [posts, favorites] = await Promise.all([
     allPages(postApi.mirror),
     allPages(resourceApi.favoriteMirror),
   ])
-  if (account !== activeAccountId()) return
+  if (!scope.isCurrent()) return
   await db.transaction('rw', db.kv, db.localFavs, db.outbox, async () => {
     const pending = await db.outbox.toArray()
     const edits = new Map(
@@ -144,84 +159,119 @@ export async function pullCommunityMirrors() {
         .filter((p) => ['postEdit', 'postDelete'].includes(p.type))
         .map((p) => [p.record.id, p]),
     )
-    await db.kv.put({
-      key: 'postMirror',
-      value: posts.map((p) =>
-        edits.has(p.id)
-          ? {
-              ...p,
-              content: edits.get(p.id).record.content,
-              pending: true,
-              deleted_at:
-                edits.get(p.id).type === 'postDelete' ? new Date().toISOString() : p.deleted_at,
-            }
-          : p,
-      ),
+    // 帖子和收藏的全量镜像包含删除记录，较早发出的请求可能最后才到。
+    const mirror = await db.kv.get('postMirror')
+    const current = new Map((mirror?.value || []).map((p) => [p.id, p]))
+    const value = posts.map((incoming) => {
+      const saved = current.get(incoming.id)
+      const post = saved?.revision > incoming.revision ? saved : incoming
+      const edit = edits.get(post.id)
+      if (!edit) return post
+      return {
+        ...post,
+        content: edit.record.content,
+        pending: true,
+        deleted_at: edit.type === 'postDelete' ? new Date().toISOString() : post.deleted_at,
+      }
     })
+    await db.kv.put({ key: 'postMirror', value })
     const held = new Set(
       pending.filter((p) => p.type === 'favorite').map((p) => p.record.resourceId),
     )
-    for (const row of await db.localFavs.toArray())
-      if (!held.has(row.resourceId)) await db.localFavs.delete(row.resourceId)
-    for (const row of favorites) if (!held.has(row.resourceId)) await db.localFavs.put(row)
+    const remaining = new Map(favorites.map((row) => [row.resourceId, row]))
+    for (const row of await db.localFavs.toArray()) {
+      if (held.has(row.resourceId)) continue
+      const incoming = remaining.get(row.resourceId)
+      if (!incoming) await db.localFavs.delete(row.resourceId)
+      else if (row.revision > incoming.revision) remaining.delete(row.resourceId)
+    }
+    for (const row of remaining.values()) if (!held.has(row.resourceId)) await db.localFavs.put(row)
   })
 }
 
 async function refreshIssues() {
-  communityState.accountId = activeAccountId()
-  communityState.issues = (await db.outbox.toArray()).filter(
+  const scope = localAccountScope()
+  const items = await scope.db.outbox.toArray()
+  if (!scope.isCurrent()) return
+  communityState.issues = items.filter(
     (p) => p.error && ['post', 'postEdit', 'postDelete', 'favorite'].includes(p.type),
   )
+  communityState.accountId = activeAccountId()
 }
 
-export async function resolveCommunityIssue(id, choice, content) {
-  const item = await db.outbox.get(id)
-  if (!item) return
-  if (choice === 'local' && item.type === 'postEdit' && item.errorStatus === 404) {
-    await queuePost(content || item.record.content)
-    choice = 'cloud' // 云端已删除时以新帖保存，不复活原帖。
-  }
-  await db.transaction('rw', db.outbox, db.localPosts, db.localFavs, db.kv, async () => {
-    if (choice === 'local') {
-      await db.outbox.update(id, {
-        error: '',
-        cloud: null,
-        record: content != null ? { ...item.record, content: content.trim() } : item.record,
-        expectedRevision: item.cloud?.revision ?? item.expectedRevision,
-        version: uid(),
-      })
-      if (item.type === 'post' && content != null)
-        await db.localPosts.update(item.recordId, { content: content.trim() })
-    } else {
-      await db.outbox.delete(id)
-      if (item.type === 'post') await db.localPosts.delete(item.recordId)
-      if (item.type === 'favorite' && item.cloud)
-        await db.localFavs.put({
-          ...item.cloud,
-          resourceId: item.record.resourceId,
-          resource: (await db.localFavs.get(item.record.resourceId))?.resource,
+export function isDeletedEdit(item) {
+  return item.type === 'postEdit' && (item.errorStatus === 404 || !!item.cloud?.deleted_at)
+}
+
+export async function resolveCommunityIssue(id, choice, content, version) {
+  const scope = localAccountScope()
+  const { db } = scope
+  const resolved = await db.transaction(
+    'rw',
+    db.outbox,
+    db.localPosts,
+    db.localFavs,
+    db.kv,
+    async () => {
+      const item = await db.outbox.get(id)
+      scope.assertCurrent()
+      // 只处理用户看到的版本，避免旧窗口移除新修改或重复另存。
+      if (!item?.error || item.version !== version) return false
+      const deleted = isDeletedEdit(item)
+      const text = (content ?? item.record.content)?.trim()
+      if (choice === 'local' && ['post', 'postEdit'].includes(item.type) && !text)
+        throw new Error('请先填写帖子内容')
+      if (choice === 'local' && !deleted) {
+        await db.outbox.update(id, {
+          error: '',
+          errorStatus: null,
+          cloud: null,
+          record: content != null ? { ...item.record, content: text } : item.record,
+          expectedRevision: item.cloud?.revision ?? item.expectedRevision,
+          version: uid(),
         })
-      if (['postEdit', 'postDelete'].includes(item.type)) {
-        const cache = await db.kv.get('postMirror')
-        await db.kv.put({
-          key: 'postMirror',
-          value: (cache?.value || []).map((p) =>
-            p.id === item.record.id ? item.cloud || { ...p, pending: false } : p,
-          ),
-        })
+        if (item.type === 'post') await db.localPosts.update(item.recordId, { content: text })
+        if (item.type === 'postEdit')
+          await updateMirroredPost(db, item.record.id, { content: text, pending: true })
+      } else {
+        // 嵌套的 queuePost 共用当前事务。原冲突未清除时，新帖也不能提交。
+        if (choice === 'local' && deleted) await queuePost(text)
+        await db.outbox.delete(id)
+        if (item.type === 'post') await db.localPosts.delete(item.recordId)
+        if (item.type === 'favorite' && item.cloud)
+          await db.localFavs.put({
+            ...item.cloud,
+            resourceId: item.record.resourceId,
+            resource: (await db.localFavs.get(item.record.resourceId))?.resource,
+          })
+        if (['postEdit', 'postDelete'].includes(item.type))
+          await updateMirroredPost(db, item.record.id, {
+            ...item.cloud,
+            ...(deleted
+              ? { content: '', deleted_at: item.cloud?.deleted_at || new Date().toISOString() }
+              : {}),
+            pending: false,
+          })
       }
-    }
-  })
+      scope.assertCurrent()
+      return true
+    },
+  )
+  scope.assertCurrent()
   await refreshIssues()
   emit()
+  return resolved
 }
 
 export async function flushCommunity() {
+  const scope = localAccountScope()
+  const { db } = scope
   let changed = false
   const items = (await db.outbox.toArray()).filter((p) =>
     ['post', 'postEdit', 'postDelete', 'favorite'].includes(p.type),
   )
   for (const item of items) {
+    scope.assertCurrent()
     if (item.error) continue
     try {
       let response
@@ -238,15 +288,23 @@ export async function flushCommunity() {
           item.record.favorited,
           item.expectedRevision,
         )
-      await db.transaction('rw', db.outbox, db.localPosts, db.localFavs, async () => {
+      await db.transaction('rw', db.outbox, db.localPosts, db.localFavs, db.kv, async () => {
+        scope.assertCurrent()
         const current = await db.outbox.get(item.id)
         if (!current) return
         if (current.version !== item.version) {
-          await db.outbox.update(item.id, { expectedRevision: response.revision })
+          if (
+            !current.error &&
+            current.expectedRevision === item.expectedRevision &&
+            response.revision > current.expectedRevision
+          )
+            await db.outbox.update(item.id, { expectedRevision: response.revision })
           return // 请求过程中发生了新修改；只推进基线，不删除新队列。
         }
         await db.outbox.delete(item.id)
         if (item.type === 'post') await db.localPosts.delete(item.recordId)
+        if (item.type === 'postEdit' || item.type === 'postDelete')
+          await updateMirroredPost(db, item.record.id, { ...response, pending: false })
         if (item.type === 'favorite') {
           const local = await db.localFavs.get(item.record.resourceId)
           await db.localFavs.put({ ...local, ...response, resourceId: item.record.resourceId })
@@ -254,6 +312,7 @@ export async function flushCommunity() {
       })
       changed = true
     } catch (e) {
+      scope.assertCurrent()
       if (!e.status) break
       if ([400, 404, 409, 422].includes(e.status)) {
         // 保留原文与队列，由用户明确选择；不因校验或删除目标而悄悄丢稿。
@@ -272,21 +331,26 @@ export async function flushCommunity() {
             /* 下次重试仍保留本机内容 */
           }
         }
-        const current = await db.outbox.get(item.id)
-        if (current?.version === item.version)
+        await db.transaction('rw', db.outbox, async () => {
+          scope.assertCurrent()
+          const current = await db.outbox.get(item.id)
+          if (!current || current.version !== item.version || current.error) return
           await db.outbox.update(item.id, {
             error: e.message || '同步失败',
             errorStatus: e.status,
             cloud,
           })
+        })
       }
     }
   }
+  scope.assertCurrent()
   try {
     await pullCommunityMirrors()
   } catch {
     /* 离线保留上次完整镜像，学习同步可继续 */
   }
+  scope.assertCurrent()
   await refreshIssues()
   if (changed) emit()
   return changed

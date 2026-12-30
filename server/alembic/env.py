@@ -18,9 +18,7 @@ _FTS_PREFIXES = ("help_articles_fts", "help_feedback_fts")
 
 def include_object(object_, name, type_, reflected, compare_to):
     """FTS5 虚拟表由迁移显式维护，不参与模型与数据库的自动差异比较。"""
-    if type_ == "table" and name and name.startswith(_FTS_PREFIXES):
-        return False
-    return True
+    return not (type_ == "table" and name and name.startswith(_FTS_PREFIXES))
 
 
 def run_migrations_offline():

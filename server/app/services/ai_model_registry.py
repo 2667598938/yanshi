@@ -24,6 +24,7 @@ def model_view(row):
         "provider_model_id": row.provider_model_id,
         "name": row.name,
         "capabilities": row.capabilities,
+        "reported_capabilities": row.reported_capabilities,
         "verified_capabilities": row.verified_capabilities,
         "status": row.status,
         "access": row.access,
@@ -54,6 +55,9 @@ def discover(db, settings, actor_id, connection_id):
         )
     }
     found, created = [], []
+    for row in existing.values():
+        if row.provider_model_id not in results:
+            row.reported_capabilities = []
     for provider_id, name in sorted(results.items()):
         row = existing.get(provider_id)
         if row is None:
@@ -65,6 +69,7 @@ def discover(db, settings, actor_id, connection_id):
             )
             db.add(row)
             created.append(row.id)
+        row.reported_capabilities = provider.directory_hints.get(provider_id, [])
         found.append(row)
     db.flush()
     record_change(

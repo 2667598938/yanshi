@@ -1,10 +1,7 @@
 """帮助中心：Markdown/配图、版本回滚、反馈批量处置与 CSV。"""
 
-from io import BytesIO
-
-from PIL import Image
-
 from app.tests.conftest import login
+from app.tests.image_samples import jpeg
 
 
 def h(token):
@@ -12,9 +9,7 @@ def h(token):
 
 
 def upload_ops(client, token):
-    image = BytesIO()
-    Image.new("RGB", (40, 40), (30, 100, 60)).save(image, "JPEG")
-    image.seek(0)
+    image = jpeg(40, 40, (30, 100, 60))
     response = client.post(
         "/api/v1/attachments/image?biz=ops",
         headers=h(token),

@@ -1,0 +1,21 @@
+[clock-red] exit=1
+E   AssertionError: assert <app.models.ai.AIWalletRun object at <address>> is None
+E   AssertionError: assert <app.models.ai.AIWalletRun object at <address>> is None
+E   AssertionError: assert <app.models.ai.AIWalletRun object at <address>> is None
+E   AssertionError: assert <app.models.ai.AIWalletRun object at <address>> is None
+FAILED app/tests/test_ai_dispatch_clock.py::test_dispatch_uses_lock_time_for_day_and_expiry[True-True]
+FAILED app/tests/test_ai_dispatch_clock.py::test_quote_expiring_while_waiting_cannot_be_redeemed
+FAILED app/tests/test_ai_dispatch_clock.py::test_dispatch_uses_lock_time_for_day_and_expiry[False-True]
+FAILED app/tests/test_ai_dispatch_clock.py::test_postgres_worker_waiting_on_configuration_cannot_dispatch_yesterdays_hold
+FAILED app/tests/test_ai_dispatch_clock.py::test_dispatch_uses_lock_time_for_day_and_expiry[True-False]
+FAILED app/tests/test_ai_dispatch_clock.py::test_dispatch_uses_lock_time_for_day_and_expiry[False-False]
+6 failed, 4 warnings in 25.13s
+
+[clock-green] exit=0
+6 passed, 4 warnings in 31.64s
+
+[clock-pg] exit=0
+73 passed, 8 warnings in 175.98s (0:02:55)
+
+[clock-sqlite] exit=0
+28 passed, 1 skipped, 50 deselected, 1 warning in 143.78s (0:02:23)

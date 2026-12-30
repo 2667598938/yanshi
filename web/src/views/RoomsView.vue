@@ -14,14 +14,13 @@ import {
   RefreshCw,
 } from 'lucide-vue-next'
 import { roomApi, publicApi } from '../api'
-import { useToast } from '../composables/useToast'
+import { useRoomSession } from '../composables/useRoomSession'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
-import { askConfirm } from '../composables/useConfirm'
 
 const router = useRouter()
-const { toast } = useToast()
+const { toast, isCurrent, askConfirm } = useRoomSession()
 const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
 
 const rows = ref([])
@@ -60,6 +59,7 @@ async function load() {
   loadError.value = ''
   try {
     const config = await publicApi.config().catch(() => ({ features: [] }))
+    if (!isCurrent()) return
     features.value = config.features || []
     rows.value = await roomApi.list()
   } catch (e) {
@@ -87,7 +87,7 @@ function openCreate(type = 'text_room') {
 
 async function create() {
   if (form.value.name.trim().length < 2) return toast('房间名至少 2 个字')
-  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
+  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE)) || !isCurrent()) return
   saving.value = true
   try {
     const row = await roomApi.create({
@@ -98,6 +98,7 @@ async function create() {
       capacity: form.value.capacity,
       accept_sharing: true,
     })
+    if (!isCurrent()) return
     toast('自习室已创建')
     sheet.value = null
     router.push(`/rooms/${row.id}`)
@@ -110,10 +111,11 @@ async function create() {
 
 async function joinByCode() {
   if (!codeInput.value.trim()) return toast('请输入房间码')
-  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
+  if (saving.value || !(await askConfirm(ROOM_SHARING_NOTICE)) || !isCurrent()) return
   saving.value = true
   try {
     const data = await roomApi.joinByCode(codeInput.value.trim(), true)
+    if (!isCurrent()) return
     toast('已加入')
     sheet.value = null
     codeInput.value = ''
@@ -276,7 +278,7 @@ function openJoinSheet() {
           <div class="sheet-title">凭房间码加入</div>
           <p class="sheet-tip">
             向朋友要 6
-            位邀请房间码；公开房可申请加入；私密房请向房主要邀请码。加入后默认共享学习数据，隐私模式可隐藏。
+            位邀请房间码；公开房可申请加入；私密房请向房主要邀请码。确认后仅共享在线与学习状态，隐私模式可隐藏。
           </p>
           <input
             v-model="codeInput"
@@ -779,6 +781,74 @@ function openJoinSheet() {
 
 <style scoped>
 /* R2: preserve existing business events, permissions and data. */
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}.ub-r2 :is(.btn,.primary,.ghost):active:not(:disabled){transform:scale(.98);}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .room-top-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.ub-r2 .room-card{border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 16px #243a5e08;transition:border-color .2s,box-shadow .2s;}.ub-r2 .rc-icon{border-radius:13px;}.ub-r2 .rc-name{font-weight:650;overflow-wrap:anywhere;}.ub-r2 .rc-main{min-width:0;}.ub-r2 .rc-intro{line-height:1.7;}.ub-r2 .rc-foot{flex-wrap:wrap;gap:8px;}.ub-r2 .rc-arrow{transition:transform .2s;}@media(hover:hover){.ub-r2 .room-card:hover{border-color:var(--primary);}.ub-r2 .room-card:hover .rc-arrow{transform:translateX(3px);}}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 :is(.btn, .primary, .ghost):active:not(:disabled) {
+  transform: scale(0.98);
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .room-top-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ub-r2 .room-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 4px 16px #243a5e08;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.ub-r2 .rc-icon {
+  border-radius: 13px;
+}
+.ub-r2 .rc-name {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.ub-r2 .rc-main {
+  min-width: 0;
+}
+.ub-r2 .rc-intro {
+  line-height: 1.7;
+}
+.ub-r2 .rc-foot {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-r2 .rc-arrow {
+  transition: transform 0.2s;
+}
+@media (hover: hover) {
+  .ub-r2 .room-card:hover {
+    border-color: var(--primary);
+  }
+  .ub-r2 .room-card:hover .rc-arrow {
+    transform: translateX(3px);
+  }
+}
 </style>

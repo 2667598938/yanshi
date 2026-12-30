@@ -3,16 +3,15 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Check } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
-import { useAppStore } from '../stores/app'
+import { useDailyGoalMinutes } from '../composables/useStudyGoal'
 import { useProfileStore } from '../stores/profile'
 import { useSchoolsStore } from '../stores/schools'
 import { useSubjectsStore } from '../stores/subjects'
 import { useToast } from '../composables/useToast'
-import { EXAM_DATE } from '../data/schools'
 
 const router = useRouter()
 const auth = useAuthStore()
-const app = useAppStore()
+const goalMinutes = useDailyGoalMinutes()
 const profile = useProfileStore()
 const catalog = useSchoolsStore()
 const subjects = useSubjectsStore()
@@ -21,12 +20,12 @@ const { toast } = useToast()
 const viewingGuide = auth.user?.onboarding_state === 'done'
 const step = ref(viewingGuide ? 4 : 1)
 const saving = ref(false)
-const examDate = ref(auth.user?.exam_date || app.examDate || EXAM_DATE)
+const examDate = ref(auth.user?.exam_date || '')
 const schoolQuery = ref('')
 const selectedSchool = ref(auth.user?.target_school || '')
 const subjectName = ref('')
 const addedSubjects = ref([])
-const dailyGoal = ref(auth.user?.daily_goal_min || app.dailyGoalMin || 300)
+const dailyGoal = ref(goalMinutes.value || '')
 
 const filteredSchools = computed(() => {
   const q = schoolQuery.value.trim()
@@ -58,14 +57,14 @@ async function save(patch) {
 async function next() {
   if (step.value === 1) {
     if (!validExamDate(examDate.value)) {
-      toast('日期格式不对，请选一个有效日期')
+      toast('请选择有效日期，或点「暂不设置考试日期」')
       return
     }
     if (!(await save({ exam_date: examDate.value }))) return
     step.value = 2
   } else if (step.value === 2) {
     if (!selectedSchool.value) {
-      toast('先选一个梦校，或点右上角跳过')
+      toast('先选一所梦校，或点「暂不选择梦校」')
       return
     }
     if (!(await save({ target_school: selectedSchool.value }))) return
@@ -129,12 +128,20 @@ onMounted(() => {
     </div>
 
     <section v-if="step === 1" class="card ob-step ob-step-1">
-      <h1>先定一个考试日期</h1>
-      <p class="ob-hint">首页倒计时就按这个日期算，以后随时可以在首页改。</p>
+      <h1>考研初试日期</h1>
+      <p class="ob-hint">确定日期后，首页会显示倒计时。你也可以稍后再填。</p>
       <label class="cfg-label" for="ob-exam-date">考研初试日期</label>
       <input id="ob-exam-date" v-model="examDate" class="ob-exam-date input" type="date" />
       <button class="btn btn-primary btn-block ob-next" :disabled="saving" @click="next">
         下一步
+      </button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-block ob-omit"
+        :disabled="saving"
+        @click="step = 2"
+      >
+        暂不设置考试日期
       </button>
     </section>
 
@@ -167,6 +174,14 @@ onMounted(() => {
       <p v-if="selectedSchool" class="ob-picked">已选：{{ schoolName(selectedSchool) }}</p>
       <button class="btn btn-primary btn-block ob-next" :disabled="saving" @click="next">
         下一步
+      </button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-block ob-omit"
+        :disabled="saving"
+        @click="step = 3"
+      >
+        暂不选择梦校
       </button>
     </section>
 
@@ -202,6 +217,7 @@ onMounted(() => {
             id="ob-daily-goal"
             v-model.number="dailyGoal"
             class="ob-daily-goal input"
+            :placeholder="goalMinutes === 0 ? '休息日' : '目标待设置'"
             type="number"
             min="1"
             max="1440"
@@ -219,7 +235,7 @@ onMounted(() => {
       <ul class="ob-features">
         <li><strong>专注</strong>：番茄钟一键开始，25 分钟一段，攒下今天的专注时长。</li>
         <li><strong>任务</strong>：每天列三件小事，做完打勾，进度看得见。</li>
-        <li><strong>错题</strong>：纯文字记录，按艾宾浩斯曲线提醒你到期复习。</li>
+        <li><strong>错题</strong>：可用文字或图片收录，题目和解析分开保存，到期提醒复习。</li>
         <li><strong>统计</strong>：今日、本周、连续天数，一眼看到自己走了多远。</li>
         <li><strong>AI</strong>：AI 助教读你的真实学习记录，帮你复盘、给建议。</li>
       </ul>
@@ -294,6 +310,9 @@ onMounted(() => {
 .ob-step .ob-next,
 .ob-step .ob-finish {
   margin-top: 16px;
+}
+.ob-step .ob-omit {
+  margin-top: 8px;
 }
 .ob-school-list {
   display: grid;

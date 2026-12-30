@@ -1,0 +1,10 @@
+[probe26-red] exit=1
+FAILED app/tests/test_ai_probe_clock.py::test_traffic_slot_budget_and_probe_use_one_instant
+FAILED app/tests/test_ai_probe_clock.py::test_budget_and_metrics_share_utc_day_boundaries[1]
+2 failed, 2 passed, 4 warnings in 23.65s
+
+[probe26-pg] exit=0
+13 passed, 3 warnings in 64.82s (0:01:04)
+
+[probe26-sqlite] exit=0
+48 passed, 4 warnings in 66.50s (0:01:06)

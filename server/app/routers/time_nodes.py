@@ -8,16 +8,18 @@ from ..deps import get_current_user, get_db
 from ..errors import ok
 from ..models import LearningChange, LearningRecord, TimeNode
 from ..services.write_guard import account_write
-from .public import config_get
 
 router = APIRouter(prefix="/api/v1/time-nodes", tags=["time-nodes"])
 
 
 def _init_nodes(db, user):
     try:
-        exam_day = date.fromisoformat(user.exam_date or config_get(db, "exam_date", "2027-12-25"))
+        exam_day = date.fromisoformat(user.exam_date)
     except (ValueError, TypeError):
-        exam_day = date(2027, 12, 25)
+        # Leave initialization pending until the account has its own date.
+        return
+    if exam_day.isoformat() != user.exam_date:
+        return
     score_day = date(min(exam_day.year + 1, 9999), 2, 20)
     for key, name, day in [
         ("exam", "考研初试", exam_day.isoformat()),
@@ -46,7 +48,7 @@ def _init_nodes(db, user):
 
 @router.get("")
 def nodes(user=Depends(get_current_user), db=Depends(get_db)):
-    if not user.time_nodes_initialized:
+    if user.exam_date and not user.time_nodes_initialized:
         # 首次初始化写库：BEGIN IMMEDIATE/行锁 + 双检，避免多进程重复插入。
         with account_write(db, user.id):
             db.refresh(user, with_for_update=True)

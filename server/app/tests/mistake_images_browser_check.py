@@ -1,0 +1,262 @@
+"""Opt-in offline-to-cloud checks for the built mistake editor with synthetic images."""
+
+import base64
+import json
+import os
+import time
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from sqlalchemy import select
+from starlette.responses import FileResponse
+
+from app.models import Attachment, LearningRecord
+from app.tests.image_samples import solid
+from app.tests.postgres_room_browser_check import local_site
+from app.tests.test_room_sharing import account, admin
+from app.tests.test_sync import op_id, send, task
+
+
+def picture(width):
+    buffer = solid(width, 60, (width, 55, 190)).pngsave_buffer()
+    return {"name": "note.png", "mimeType": "image/png", "buffer": buffer}
+
+
+def test_mistake_images_across_devices(client):
+    from playwright.sync_api import expect, sync_playwright
+
+    owner = admin(client)
+    uid, me = account(client, owner, 1)
+    _, other = account(client, owner, 2)
+    assert client.put("/api/v1/users/me", headers=me, json={"onboarding_state": "done"}).is_success
+
+    @client.app.get("/ai")
+    @client.app.get("/mistakes")
+    def mistakes():
+        return FileResponse(Path(__file__).resolve().parents[3] / "web/dist/index.html")
+
+    def records():
+        with client.app.state.session_factory() as db:
+            bodies = db.scalars(
+                select(LearningRecord.body).where(
+                    LearningRecord.user_id == uid, LearningRecord.deleted == 0
+                )
+            ).all()
+        return [row for row in map(json.loads, bodies) if row["type"] == "mistake"]
+
+    def synced(page, text):
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            for row in records():
+                if row["content"] == text:
+                    return row
+            page.wait_for_timeout(100)
+        raise AssertionError("No complete mistake reached the server")
+
+    def detail(page, text, widths):
+        page.locator(".mk-card").filter(has_text=text).click()
+        panel = page.locator(".mistake-detail-mask")
+        groups = panel.locator(".dk-imgs")
+        expect(groups).to_have_count(1)
+        expect(groups.first.locator("img")).to_have_count(2)
+        for i, w in enumerate(widths):
+            expect(groups.first.locator("img").nth(i)).to_have_js_property("naturalWidth", w)
+        expect(panel.locator(".dk-block")).to_have_count(0)
+        panel.get_by_text("先独立尝试，再查看思路与解析").click()
+        expect(panel.locator(".dk-text")).to_have_text(["分部积分", "代入上下限"])
+        expect(groups).to_have_count(2)
+        expect(groups.last.locator("img")).to_have_js_property("naturalWidth", 123)
+        return panel
+
+    errors = []
+    with local_site(client.app) as origin, sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("MISTAKE_CHROMIUM"))
+
+        def device(width):
+            ctx = browser.new_context(
+                viewport={"width": width, "height": 860},
+                has_touch=width < 500,
+                locale="zh-CN",
+                service_workers="block",
+            )
+            ctx.route(
+                "**/*",
+                lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort(),
+            )
+            assert ctx.request.post(
+                origin + "/api/v1/auth/login",
+                data={"email": "circle-1@test.com", "password": "Circle2026!"},
+            ).ok
+            p = ctx.new_page()
+            p.on("pageerror", lambda error: errors.append(str(error)))
+            p.set_default_timeout(15000)
+            p.goto(origin + "/mistakes", wait_until="domcontentloaded")
+            p.locator(".fab-add").wait_for()
+            return p
+
+        try:
+            small = device(390)
+            small.locator(".fab-add").click()
+            small.locator(".mk-main-card").wait_for()
+            small.context.set_offline(True)
+            expect(small.locator(".offline-bar")).to_be_visible()
+            original = "图片同步测试002"
+            small.locator('textarea[placeholder^="题目"]').fill(original)
+            small.get_by_role("button", name="真题", exact=True).click()
+            question = '.mistake-images[aria-label="题目图"]'
+            expect(small.locator(question + " .camera")).to_be_visible()
+            small.locator(question + " input[multiple]").set_input_files(
+                [picture(101), picture(112)]
+            )
+            expect(small.locator(question + " img")).to_have_count(2)
+            small.locator("details.advanced summary").click()
+            small.locator('textarea[placeholder^="这道题"]').fill("分部积分")
+            analysis = small.locator('textarea[placeholder^="标准答案"]')
+            analysis.fill("代入上下限")
+            analysis.evaluate(
+                """(target, data) => {
+                const dt = new DataTransfer()
+                const bytes = Uint8Array.from(atob(data), s => s.charCodeAt(0))
+                dt.items.add(new File([bytes], 'paste.png', { type: 'image/png' }))
+                target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+            }""",
+                base64.b64encode(picture(123)["buffer"]).decode(),
+            )
+            expect(small.locator('.mistake-images[aria-label="解析图"] img')).to_have_count(1)
+            assert small.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            # Leaving the offline editor must not commit, request AI, or lose either group.
+            expect(small.get_by_text("草稿已存到本机", exact=False)).to_be_visible()
+            small.locator(".back-btn").click()
+            expect(small.locator(".mk-card")).to_have_count(0)
+            small.locator(".fab-add").click()
+            expect(small.locator('textarea[placeholder^="题目"]')).to_have_value("")
+            small.get_by_role("button", name="继续填写", exact=True).click()
+            expect(small.locator('textarea[placeholder^="题目"]')).to_have_value(original)
+            expect(small.locator(question + " img")).to_have_count(2)
+            expect(small.locator('.mistake-images[aria-label="解析图"] img')).to_have_count(1)
+            expect(analysis).to_have_value("代入上下限")
+            assert records() == []
+            assert small.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            small.locator(".mk-save-bar button").click()
+            detail(small, original, [101, 112])
+            small.get_by_role("button", name="关闭错题详情").click()
+            small.locator(".fab-add").click()
+            expect(small.locator(".mk-main-card")).to_be_visible()
+            expect(small.locator(".draft-restore")).to_have_count(0)
+            small.locator(".back-btn").click()
+            assert records() == []
+            lost = []
+
+            def drop_receipt(route):
+                # The server has stored and committed the image. Only its response is lost.
+                response = route.fetch()
+                assert response.ok and "mistake_slot" not in route.request.url
+                lost.append(response.json()["data"]["key"])
+                route.abort()
+
+            small.route("**/api/v1/attachments/image?biz=mistake", drop_receipt, times=1)
+            small.context.set_offline(False)
+            deadline = time.monotonic() + 15
+            while not lost and time.monotonic() < deadline:
+                small.wait_for_timeout(100)
+            assert len(lost) == 1
+            # Foregrounding the tab triggers another sync, even if the failed one is still busy.
+            small.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            first = synced(small, original)
+            assert first["images"][0] == lost[0]
+            with client.app.state.session_factory() as db:
+                stored = db.scalars(
+                    select(Attachment.object_key).where(
+                        Attachment.uploader_id == uid, Attachment.biz_type == "mistake"
+                    )
+                ).all()
+                assert sorted(stored) == sorted(first["images"] + first["answerImages"])
+            assert first["tags"] == ["真题"]
+            assert len(first["images"]) == 2 and len(first["answerImages"]) == 1
+            assert len(set(first["images"] + first["answerImages"])) == 3
+
+            desktop = device(1280)
+            panel = detail(desktop, original, [101, 112])
+            panel.locator(".ra-btn").first.click()
+            changed = "图片同步修改003"
+            desktop.locator('textarea[placeholder^="题目"]').fill(changed)
+            desktop.get_by_role("button", name="移除题目图 1").click()
+            desktop.locator(question + " input[multiple]").set_input_files(picture(134))
+            expect(desktop.locator(question + " img")).to_have_count(2)
+            desktop.locator(".mk-save-bar button").click()
+            second = synced(desktop, changed)
+            assert second["images"][0] == first["images"][1]
+            assert second["images"][1] not in first["images"] + first["answerImages"]
+            assert second["answerImages"] == first["answerImages"]
+            assert len(records()) == 1
+            fresh = device(375)
+            detail(fresh, changed, [112, 134])
+            for key in set(first["images"] + second["images"] + second["answerImages"]):
+                assert (
+                    client.get(
+                        "/api/v1/attachments/view", params={"key": key}, headers=other
+                    ).status_code
+                    == 404
+                )
+            fresh.get_by_role("button", name="关闭错题详情").click()
+            fresh.locator(".fab-add").click()
+            fresh.locator(question + " input[capture]").set_input_files(picture(145))
+            expect(fresh.locator(question + " img")).to_have_js_property("naturalWidth", 145)
+            fresh.locator(".mk-save-bar button").click()
+            expect(fresh.locator(".mk-card")).to_have_count(2)
+            photo = synced(fresh, "")
+            assert len(photo["images"]) == 1 and photo["answerImages"] == []
+            desktop.reload(wait_until="domcontentloaded")
+            only = desktop.get_by_role("button", name="复习错题：图片错题", exact=True)
+            expect(only.locator("img")).to_have_js_property("naturalWidth", 145, timeout=15000)
+
+            # A draft from this tab must not replace the incoming prompt or borrow its images.
+            session_key = f"yanshi:ai-draft-text:{uid}"
+            desktop.evaluate("key => sessionStorage.setItem(key, '原来的问题')", session_key)
+            detail(desktop, changed, [112, 134])
+            explain = desktop.get_by_role("button", name="让 AI 讲讲这道题")
+            explain.click()
+            desktop.get_by_test_id("confirm-cancel").click()
+            assert (
+                desktop.evaluate("key => sessionStorage.getItem(key)", session_key) == "原来的问题"
+            )
+            expect(desktop.locator(".dk-content")).to_have_text(changed)
+            explain.click()
+            desktop.get_by_test_id("confirm-ok").click()
+            prompt = (
+                f"请讲解这道错题的考点、解题思路和易错点。\n题目：{changed}\n"
+                "我的思路：分部积分\n已有解析：代入上下限"
+            )
+
+            def check_draft(page):
+                expect(page.locator(".composer textarea")).to_have_value(prompt, timeout=15000)
+                images = page.locator(".pending-images img")
+                expect(images).to_have_count(3)
+                for index, width in enumerate([112, 134, 123]):
+                    expect(images.nth(index)).to_have_js_property("naturalWidth", width)
+
+            check_draft(desktop)
+            # A deleted task can share an ID with the local-only unsent AI draft.
+            key = "ai:draft"
+            for revision, body in enumerate([task(key), None]):
+                change = {"id": key, "expectedRevision": revision, "record": body}
+                assert send(client, me, op_id(), [change]).is_success
+            snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
+            assert {"id": key, "record": None, "revision": 2} in snapshot["records"]
+            # A subsequent request with a newer cursor proves the deletion page committed.
+            for _ in range(5):
+                with desktop.expect_request("**/api/v1/sync/records*") as observed:
+                    desktop.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                query = parse_qs(urlsplit(observed.value.url).query)
+                if int(query.get("since", ["-1"])[0]) >= snapshot["cursor"]:
+                    break
+            else:
+                raise AssertionError("Did not consume the task deletion")
+            # Fresh tab has neither the old composer state nor its sessionStorage.
+            reopened = desktop.context.new_page()
+            reopened.on("pageerror", lambda error: errors.append(str(error)))
+            reopened.goto(origin + "/ai", wait_until="domcontentloaded")
+            check_draft(reopened)
+            assert not errors, errors
+        finally:
+            browser.close()

@@ -58,8 +58,12 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <div class="focus-sync-status" role="status">
-    <span>{{ syncLabels[status] }}</span
-    ><button v-if="status === 'pending'" type="button" :disabled="busy" @click="retry">
+    <span>{{ syncLabels[status] }}</span><button
+      v-if="status === 'pending'"
+      type="button"
+      :disabled="busy"
+      @click="retry"
+    >
       {{ busy ? '同步中…' : '重试同步' }}
     </button>
   </div>

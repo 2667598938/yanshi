@@ -1,10 +1,12 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { fmtDateTime } from '../../utils/time'
+import { bucketDeadline } from '../../utils/creditTerms'
 import { aiAdminApi } from '../../api/aiAdmin'
 import AiDialog from './AiDialog.vue'
 import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
-import { errorMessage, labelFor, number, useRequest } from './state'
+import { errorMessage, labelFor, money, number, statementStatuses, useRequest } from './state'
 
 const scopes = { general: '通用', local_only: '仅本地' }
 const usageQuality = { exact: '已核验', unknown: '待核', not_dispatched: '未向供应商发送' }
@@ -27,6 +29,11 @@ const grantDraft = ref(null)
 const lockedGrant = ref(null)
 const refreshError = ref('')
 const { busy, error, success, clear, run } = useRequest()
+
+const localExpiry = computed(() => {
+  const expiry = grantDraft.value?.expiresAt
+  return expiry ? fmtDateTime(expiry + 'Z') : ''
+})
 
 async function fetchBuckets(userId, cursor = 0, destination = 1) {
   const result = await aiAdminApi.walletBuckets({ user_id: userId, after_id: cursor, limit: 25 })
@@ -185,7 +192,10 @@ async function submitGrant() {
     </div>
     <AiFeedback :busy="busy" :error="grantOpen ? '' : error || refreshError" :success="success" />
     <template v-if="bucketPage">
-      <p class="ai-note">当前用户 ID {{ selectedUser }}</p>
+      <p class="ai-note">
+        当前用户 ID {{ selectedUser }} ·
+        到期时间按本地时区显示。已过期批次不计入可用额度，原预占的未用部分到期作废。
+      </p>
       <div
         v-if="bucketPage.items.length"
         class="ai-table-wrap"
@@ -197,6 +207,7 @@ async function submitGrant() {
             <tr>
               <th scope="col">额度桶</th>
               <th scope="col">用途</th>
+              <th scope="col">有效期</th>
               <th scope="col">余额快照（可用 / 预占）</th>
               <th scope="col">账本重建（可用 / 预占）</th>
               <th scope="col">核对结果</th>
@@ -206,6 +217,7 @@ async function submitGrant() {
             <tr v-for="bucket in bucketPage.items" :key="bucket.bucket_id">
               <td>{{ bucket.bucket_id }}</td>
               <td>{{ labelFor(scopes, bucket.scope) }}</td>
+              <td>{{ bucketDeadline(bucket) }}</td>
               <td>{{ number(bucket.available) }} / {{ number(bucket.reserved) }}</td>
               <td>{{ number(bucket.ledger_available) }} / {{ number(bucket.ledger_reserved) }}</td>
               <td>{{ bucket.consistent ? '一致' : '有差异' }}</td>
@@ -231,6 +243,13 @@ async function submitGrant() {
       <dd>{{ receipt.user_id }}</dd>
       <dt>模型 ID</dt>
       <dd>{{ receipt.model_id }}</dd>
+      <dt>请求模型</dt>
+      <dd class="ai-break">{{ receipt.requested_model || '未记录' }}</dd>
+      <dt>返回模型</dt>
+      <dd class="ai-break">{{ receipt.served_model || '未提供' }}</dd>
+      <dt>模型标识</dt>
+      <dd v-if="receipt.model_matches === false" class="ai-error">标识不一致，请核对渠道映射</dd>
+      <dd v-else>{{ receipt.model_matches === true ? '匹配' : '待核' }}</dd>
       <dt>状态</dt>
       <dd>{{ labelFor(runStates, receipt.state) }}</dd>
       <dt>收据预占 / 扣减</dt>
@@ -240,23 +259,43 @@ async function submitGrant() {
         {{ number(receipt.ledger_held_units) }} / {{ number(receipt.ledger_debited_units) }} /
         {{ number(receipt.ledger_outstanding_units) }}
       </dd>
+      <template
+        v-if="receipt.ledger_released_units != null && receipt.ledger_expired_units != null"
+      >
+        <dt>退回可用 / 到期作废</dt>
+        <dd>
+          {{ number(receipt.ledger_released_units) }} / {{ number(receipt.ledger_expired_units) }}
+        </dd>
+      </template>
       <dt>输入 / 输出 Token</dt>
       <dd>{{ number(receipt.input_tokens) }} / {{ number(receipt.output_tokens) }}</dd>
       <dt>供应商用量质量</dt>
       <dd>{{ labelFor(usageQuality, receipt.provider_usage_quality) }}</dd>
-      <dt>供应商实付</dt>
+      <dt>供应商请求 ID</dt>
+      <dd class="ai-break">{{ receipt.provider_request_id ?? '未提供' }}</dd>
+      <dt>账单明细 ID</dt>
+      <dd>{{ receipt.supplier_statement_id ?? '待核' }}</dd>
+      <dt>账单状态</dt>
       <dd>
         {{
-          receipt.supplier_cost_minor == null
-            ? '待核'
-            : number(receipt.supplier_cost_minor) + '（最小货币单位）'
+          receipt.supplier_statement_status
+            ? labelFor(statementStatuses, receipt.supplier_statement_status)
+            : '待核'
         }}
       </dd>
-      <dt>核对结果</dt>
+      <dt>供应商估算</dt>
+      <dd>
+        {{
+          money(receipt.estimated_supplier_cost_minor, receipt.estimated_supplier_currency, '待核')
+        }}
+      </dd>
+      <dt>供应商实付</dt>
+      <dd>{{ money(receipt.supplier_cost_minor, receipt.supplier_currency, '待核') }}</dd>
+      <dt>额度账本核对</dt>
       <dd>{{ receipt.consistent ? '一致' : '有差异' }}</dd>
     </dl>
     <p class="ai-note ai-footnote">
-      提示：仅适用于启用了隔离钱包的测试环境，使用合成单位对账，不作为正式计费依据。
+      按账本核对研时额度。供应商实付来自已匹配的账单，估算仅供参考。
     </p>
 
     <AiDialog
@@ -293,6 +332,9 @@ async function submitGrant() {
             :readonly="Boolean(lockedGrant)"
             required
         /></label>
+        <p v-if="localExpiry" class="ai-note" role="status">
+          本地时间 {{ localExpiry }} 到期。到期后未使用的额度作废，已预占的剩余点数不再退回。
+        </p>
         <label
           >发放键<input
             v-model.trim="grantDraft.key"

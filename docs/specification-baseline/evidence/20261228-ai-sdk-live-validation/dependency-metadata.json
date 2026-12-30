@@ -1,0 +1,61 @@
+{
+  "scope": "Read-only public PyPI version JSON metadata only. No package install, source scan, credential access, model calls or exhaustive vulnerability assessment.",
+  "records": [
+    {
+      "package": "pillow",
+      "locked_version": "13.0.0",
+      "url": "https://pypi.org/pypi/pillow/13.0.0/json",
+      "observed_at_utc": "2026-12-28T06:59:54.979158+00:00",
+      "http_status": 200,
+      "response_sha256": "e6483bc523d9733e48f8f93fac998afa1db6feab6c3ed63d04bf595d11fed7fe",
+      "returned_name": "pillow",
+      "returned_version": "13.0.0",
+      "vulnerabilities_field_present": true,
+      "vulnerabilities": [
+        {
+          "aliases": [
+            "CVE-2026-137940"
+          ],
+          "fixed_in": [],
+          "id": "GHSA-rr9w-vmjp-9cg9",
+          "link": "https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9",
+          "source": "osv",
+          "summary": null,
+          "withdrawn": null,
+          "description": "ImageMath integer division/modulo can crash the process. No repository direct ImageMath call found by a bounded text scan; reachability is not proven absent."
+        }
+      ],
+      "verification_status": "verified_pypi_version_metadata",
+      "interpretation": "PyPI listed advisories for this exact version at observation time; an empty list does not establish absence of vulnerabilities."
+    },
+    {
+      "package": "litellm",
+      "locked_version": "1.115.1",
+      "url": "https://pypi.org/pypi/litellm/1.115.1/json",
+      "observed_at_utc": "2026-12-28T06:59:54.979941+00:00",
+      "http_status": 200,
+      "response_sha256": "dc73f1ba3e0bb0ec36837662bb3c803282046ae12d2771919608a930be0f5793",
+      "returned_name": "litellm",
+      "returned_version": "1.115.1",
+      "vulnerabilities_field_present": true,
+      "vulnerabilities": [],
+      "verification_status": "verified_pypi_version_metadata",
+      "interpretation": "PyPI listed advisories for this exact version at observation time; an empty list does not establish absence of vulnerabilities."
+    }
+  ],
+  "repository_scan": {
+    "paths": [
+      "server/app",
+      "server/scripts",
+      "web/src"
+    ],
+    "patterns": [
+      "ImageMath",
+      "imagemath",
+      "Image.eval",
+      "Image.point"
+    ],
+    "matches": 0,
+    "conclusion": "No direct text matches; not a whole-program reachability proof. Advisory remains open."
+  }
+}

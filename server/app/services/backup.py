@@ -10,7 +10,10 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 
 def sha256(path):
@@ -32,6 +35,69 @@ def write_backup_file(archive, name, path):
     return {"sha256": digest.hexdigest(), "bytes": size}
 
 
+def _required_objects(snapshot):
+    """Use only the frozen DB, including old tombstones still protecting business data."""
+    engine = create_engine(
+        "sqlite://", creator=lambda: sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)
+    )
+    local_sizes = {}
+    has_cloud = False
+    try:
+        with Session(engine) as db:
+            if not db.scalar(
+                text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='attachments'")
+            ):
+                return {}, False
+            # Read legacy schemas without loading new ORM columns. When a very
+            # old schema lacks ownership metadata we cannot prove safe deletion.
+            columns = {row.name for row in db.execute(text("PRAGMA table_info(attachments)"))}
+            has_owner = {"uploader_id", "biz_type"} <= columns
+            fields = (
+                "uploader_id, biz_type" if has_owner else "NULL AS uploader_id, 'ops' AS biz_type"
+            )
+            rows = db.execute(
+                text(
+                    f"SELECT object_key, storage_backend, size_bytes, deleted_at, {fields} "
+                    "FROM attachments ORDER BY uploader_id"
+                )
+            )
+            # Hold the reference set for only one uploader while streaming the snapshot.
+            last_owner = None
+            used = None
+            legacy = not has_owner
+            for row in rows:
+                if row.deleted_at is not None and row.biz_type != "ops" and not legacy:
+                    if row.uploader_id != last_owner:
+                        from .attachments import referenced_keys
+
+                        last_owner = row.uploader_id
+                        try:
+                            used = referenced_keys(db, last_owner)
+                        except OperationalError as exc:
+                            # A snapshot predating a business table cannot rule out
+                            # references. Keep all remaining tombstones in scope.
+                            if not str(exc.orig).startswith(("no such table:", "no such column:")):
+                                raise
+                            legacy = True
+                    if not legacy and used is not None and row.object_key not in used:
+                        continue
+                if row.storage_backend == "local":
+                    local_sizes["uploads/" + row.object_key] = row.size_bytes
+                else:
+                    has_cloud = True
+    finally:
+        engine.dispose()
+    return local_sizes, has_cloud
+
+
+def _check_local_objects(expected, files):
+    for name, size in expected.items():
+        if name not in files:
+            raise ValueError("备份缺少数据库中仍有效的本地附件")
+        if size > 0 and files[name]["bytes"] != size:
+            raise ValueError("备份的本地附件大小与数据库记录不一致")
+
+
 def create_backup(settings, output, *, verify_restore=False):
     if not settings.is_sqlite:
         raise ValueError("此工具只备份SQLite；MySQL请使用事务一致性数据库备份工具")
@@ -50,23 +116,7 @@ def create_backup(settings, output, *, verify_restore=False):
             closing(sqlite3.connect(snapshot)) as dst,
         ):
             src.backup(dst)
-        with closing(sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)) as db:
-            has_attachments = db.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='attachments'"
-            ).fetchone()
-            active_attachments = (
-                db.execute(
-                    "SELECT object_key, storage_backend, size_bytes FROM attachments WHERE deleted_at IS NULL"
-                ).fetchall()
-                if has_attachments
-                else []
-            )
-        has_cloud_objects = any(backend != "local" for _, backend, _ in active_attachments)
-        expected_local_sizes = {
-            "uploads/" + key: size
-            for key, backend, size in active_attachments
-            if backend == "local"
-        }
+        expected_local_sizes, has_cloud_objects = _required_objects(snapshot)
         files = {"database.sqlite": snapshot}
         uploads = Path(settings.image_directory).resolve()
         # Legacy local attachments can coexist with new Qiniu uploads after migration.
@@ -88,11 +138,8 @@ def create_backup(settings, output, *, verify_restore=False):
         pending = staging / destination.name
         with zipfile.ZipFile(pending, "x", zipfile.ZIP_DEFLATED) as archive:
             for name, path in files.items():
-                metadata = write_backup_file(archive, name, path)
-                expected_size = expected_local_sizes.get(name, 0)
-                if expected_size > 0 and metadata["bytes"] != expected_size:
-                    raise ValueError("备份的本地附件大小与数据库记录不一致")
-                manifest["files"][name] = metadata
+                manifest["files"][name] = write_backup_file(archive, name, path)
+            _check_local_objects(expected_local_sizes, manifest["files"])
             archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
         if verify_restore:
             try:
@@ -160,6 +207,12 @@ def verify_and_restore(archive_path, target=None):
                     raise ValueError("数据库完整性校验失败")
                 if db.execute("PRAGMA foreign_key_check").fetchone():
                     raise ValueError("数据库外键校验失败")
+            # A matching ZIP and manifest alone cannot detect an omission at backup time.
+            sizes, has_cloud = _required_objects(staging / "database.sqlite")
+            _check_local_objects(sizes, manifest["files"])
+            if has_cloud or manifest.get("storage") != "local":
+                manifest["objects_included"] = False
+            manifest["remote_objects_included"] = False
             if target:
                 staging.rename(target)
     return manifest

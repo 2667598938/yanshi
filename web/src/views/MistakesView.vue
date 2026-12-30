@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ChevronLeft,
@@ -14,67 +14,128 @@ import {
 } from 'lucide-vue-next'
 import BlobImage from '../components/BlobImage.vue'
 import SubjectIcon from '../components/SubjectIcon.vue'
-import { useMistakesStore } from '../stores/mistakes'
+import { useClockStore } from '../stores/clock'
+import { useAuthStore } from '../stores/auth'
+import { reviewStage, useMistakesStore } from '../stores/mistakes'
 import { useSubjectsStore } from '../stores/subjects'
 import { REASON_MAP, REVIEW_INTERVALS, intervalLabel } from '../data/subjects'
-import { fmtShort } from '../utils/time'
+import { studyTimeLabel } from '../utils/date'
 import { useToast } from '../composables/useToast'
-import { db } from '../db'
+import { useAiDraftTransfer } from '../composables/useAiDraftTransfer'
+import { activeAccountId, localAccountScope } from '../db'
 
 const router = useRouter()
+const auth = useAuthStore()
 const mistakes = useMistakesStore()
+const clock = useClockStore()
 const subjects = useSubjectsStore()
 const { toast } = useToast()
 
 const filterSub = ref('')
 const detail = ref(null)
+const detailStage = computed(() => (detail.value ? reviewStage(detail.value) : 0))
 const showAnswer = ref(false)
 const reviewBusy = ref(false)
 const deleteBusy = ref(false)
+const { transferring: aiBusy, transfer } = useAiDraftTransfer()
 const aiImageChoice = ref(null)
 const selectedAiImages = ref([])
 const search = ref('')
 const reviewStatusFilter = ref('all')
 
-const dueList = computed(() => {
-  const arr = mistakes.dueReview
-  return filterSub.value ? arr.filter((x) => x.subjectId === filterSub.value) : arr
+const reasonFilter = ref('')
+const reasonOptions = computed(() => {
+  const values = new Set(mistakes.sorted.map((row) => row.reason).filter(Boolean))
+  // An archived custom label may exist only in the history of a saved mistake.
+  if (reasonFilter.value) values.add(reasonFilter.value)
+  return Array.from(values, (value) => ({ value, label: REASON_MAP[value]?.name || value }))
 })
+
+const subset = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return mistakes.sorted.filter((row) => {
+    if (filterSub.value && row.subjectId !== filterSub.value) return false
+    if (reasonFilter.value && row.reason !== reasonFilter.value) return false
+    if (!q) return true
+    return [row.content, row.chapter, row.idea, row.analysis, ...(row.tags || [])]
+      .join(' ')
+      .toLowerCase()
+      .includes(q)
+  })
+})
+const dueIds = computed(() => new Set(mistakes.dueReview.map((row) => row.id)))
+const laterIds = computed(() => new Set(mistakes.laterToday.map((row) => row.id)))
+const byDue = (a, b) => a.nextReviewAt - b.nextReviewAt
+const dueList = computed(() => subset.value.filter((row) => dueIds.value.has(row.id)).sort(byDue))
+const laterList = computed(() =>
+  subset.value.filter((row) => laterIds.value.has(row.id)).sort(byDue),
+)
 const list = computed(() => {
-  let arr = mistakes.sorted
-  if (filterSub.value) arr = arr.filter((x) => x.subjectId === filterSub.value)
-  if (reviewStatusFilter.value !== 'all')
-    arr = arr.filter((x) => (reviewStatusFilter.value === 'completed' ? x.mastered : !x.mastered))
-  if (search.value.trim()) {
-    const q = search.value.trim().toLowerCase()
-    arr = arr.filter((x) =>
-      [x.content, x.chapter, x.idea, x.analysis, ...(x.tags || [])]
-        .join(' ')
-        .toLowerCase()
-        .includes(q),
-    )
+  switch (reviewStatusFilter.value) {
+    case 'due':
+      return dueList.value
+    case 'later':
+      return laterList.value
+    case 'completed':
+      return subset.value.filter((row) => row.mastered)
+    case 'open':
+      return subset.value.filter((row) => !row.mastered)
+    default:
+      return subset.value
   }
-  return arr
+})
+function clearFilters() {
+  reviewStatusFilter.value = 'all'
+  reasonFilter.value = filterSub.value = search.value = ''
+}
+
+// Capture a new scope even when the same account logs in again. A late
+// completion must not navigate, close a new detail or reset its busy state.
+function bookSession() {
+  if (auth.activatingAccount || (auth.user && auth.user.id !== activeAccountId())) return null
+  return localAccountScope()
+}
+const session = shallowRef(bookSession())
+function current(s) {
+  return !!s && session.value === s && s.isCurrent()
+}
+function resetBook() {
+  session.value = auth.user ? bookSession() : null
+  detail.value = aiImageChoice.value = null
+  selectedAiImages.value = []
+  showAnswer.value = reviewBusy.value = deleteBusy.value = false
+  clearFilters()
+}
+watch(
+  [() => auth.user?.id, () => auth.sessionGeneration, () => auth.activatingAccount],
+  resetBook,
+  {
+    flush: 'sync',
+  },
+)
+onBeforeUnmount(() => {
+  session.value = null
 })
 
 function subjOf(id) {
   return subjects.byId[id] || subjects.byId.other
 }
 function isDue(m) {
-  return !m.mastered && m.nextReviewAt && dueList.value.some((x) => x.id === m.id)
-}
-function nextLabel(m) {
-  if (m.mastered) return null
-  const stage = Math.min(m.stage || 0, REVIEW_INTERVALS.length - 1)
-  return intervalLabel(REVIEW_INTERVALS[stage])
+  return !m.mastered && dueIds.value.has(m.id)
 }
 function dueLabel(ms) {
-  if (!ms) return ''
-  return fmtShort(new Date(ms).toISOString())
+  return studyTimeLabel(ms, { withDate: true })
+}
+function scheduleLabel(m) {
+  if (isDue(m)) return '现在该复习'
+  const when = dueLabel(m.nextReviewAt)
+  if (!when) return '尚无排期'
+  const remaining = Math.ceil((m.nextReviewAt - clock.now) / 60000)
+  return remaining > 0 && remaining < 60 ? `${remaining} 分钟后复习` : `${when} 复习`
 }
 
 async function askAi() {
-  if (!detail.value) return
+  if (!detail.value || aiBusy.value || !current(session.value)) return
   const m = detail.value
   const images = [...(m.images || []), ...(m.answerImages || [])]
   if (images.length > 4) {
@@ -93,82 +154,67 @@ async function confirmAiImages() {
   )
 }
 async function sendAiDraft(m, images) {
-  try {
-    await db.kv.put({
-      key: 'ai:draft',
-      value: {
-        content:
-          `请讲解这道错题的考点、解题思路和易错点。\n题目：${m.content || ''}\n我的思路：${m.idea || ''}\n已有解析：${m.analysis || ''}`.slice(
-            0,
-            4000,
-          ),
-        images,
-      },
-    })
-    detail.value = null
-    aiImageChoice.value = null
-    router.push('/ai')
-  } catch (e) {
-    toast(e.message)
-  }
+  const s = session.value
+  if (!current(s) || aiBusy.value || detail.value !== m) return
+  const content = `请讲解这道错题的考点、解题思路和易错点。\n题目：${m.content || ''}\n我的思路：${m.idea || ''}\n已有解析：${m.analysis || ''}`
+  const saved = await transfer(s, { content: content.slice(0, 4000), images })
+  if (!saved || !current(s) || detail.value !== m) return
+  detail.value = null
+  aiImageChoice.value = null
+  router.push('/ai')
 }
 
 function open(m) {
+  if (!current(session.value) || !mistakes.list.includes(m)) return
   detail.value = m
   showAnswer.value = false
 }
-async function remember() {
-  if (!detail.value || reviewBusy.value) return
+async function rate(remembered) {
+  const s = session.value
   const m = detail.value
-  const willCompleteCycle = m.stage + 1 >= REVIEW_INTERVALS.length
-  const next = willCompleteCycle ? null : intervalLabel(REVIEW_INTERVALS[m.stage + 1])
+  if (!current(s) || !m || reviewBusy.value || deleteBusy.value || !isDue(m)) return
+  const stage = reviewStage(m)
   reviewBusy.value = true
-  let result
   try {
-    result = await mistakes.review(m.id, true)
+    const result = await mistakes.review(m.id, remembered, m)
+    if (!current(s) || detail.value !== m) return
+    if (result?.conflict) return toast('这道题有同步冲突，请先处理后再确认复习。')
+    detail.value = mistakes.list.find((x) => x.id === m.id) || null
+    if (!detail.value) return toast('这道题已被删除')
+    if (!result?.advanced) return toast('本轮已变更或尚未到期，请核对最新排期。')
+    if (detail.value.mastered) return toast('复习周期已完成')
+    const next = intervalLabel(REVIEW_INTERVALS[detail.value.stage])
+    toast(!remembered && stage > 0 ? `已回退一个节点，${next}后再复习` : `${next}后再复习，加油`)
   } catch (e) {
-    toast(e.message || '复习记录未保存')
-    return
+    if (current(s) && detail.value === m) toast(e.message || '复习记录未保存')
   } finally {
-    reviewBusy.value = false
+    if (current(s)) reviewBusy.value = false
   }
-  if (!result?.advanced) return toast('本轮已确认或尚未到期，可自由练习；下次到期再推进节点')
-  detail.value = mistakes.list.find((x) => x.id === m.id) || null
-  toast(willCompleteCycle ? '复习周期已完成' : `${next}后再复习，加油`)
-}
-async function forget() {
-  if (!detail.value || reviewBusy.value) return
-  const m = detail.value
-  reviewBusy.value = true
-  let result
-  try {
-    result = await mistakes.review(m.id, false)
-  } catch (e) {
-    toast(e.message || '复习记录未保存')
-    return
-  } finally {
-    reviewBusy.value = false
-  }
-  if (!result?.advanced) return toast('本轮尚未到期，可先自由练习')
-  detail.value = mistakes.list.find((x) => x.id === m.id) || null
-  const next = detail.value ? nextLabel(detail.value) : null
-  toast(next ? `已回退一个节点，${next}后再复习` : '已回退一个复习节点')
 }
 async function remove() {
-  if (!detail.value || deleteBusy.value) return
-  const id = detail.value.id
+  const s = session.value
+  if (!current(s) || !detail.value || deleteBusy.value || reviewBusy.value) return
+  const shown = detail.value
   deleteBusy.value = true
   try {
-    await mistakes.remove(id)
-    if (detail.value?.id === id) detail.value = null
-    toast('已删除')
+    const status = await mistakes.remove(shown.id, shown)
+    if (!current(s) || detail.value !== shown) return
+    if (status === 'conflict') return toast('这道题有同步冲突，请先处理后再删除。')
+    if (status === 'changed') {
+      detail.value = mistakes.list.find((row) => row.id === shown.id) || null
+      showAnswer.value = false
+      return toast('错题已变更，请核对最新内容和复习进度后再删除。')
+    }
+    detail.value = null
+    toast(status === 'missing' ? '这道题已被删除' : '已删除')
   } catch {
-    toast('错题删除失败，请重试')
+    if (current(s) && detail.value === shown) toast('错题删除失败，请重试')
   } finally {
-    deleteBusy.value = false
+    if (current(s)) deleteBusy.value = false
   }
 }
 function editDetail() {
+  if (!current(session.value) || !detail.value) return
   router.push({ path: '/mistake/edit', query: { id: detail.value.id } })
   detail.value = null
 }
@@ -179,19 +225,23 @@ function editDetail() {
     <button class="back-btn" @click="router.back()"><ChevronLeft :size="20" /></button>
     <div>
       <div class="nav-title">错题本</div>
-      <div class="nav-sub">错题不是失败，是下次上岸的台阶</div>
+      <div class="nav-sub">复习安排按北京时间显示</div>
     </div>
   </div>
 
-  <div class="mistake-workspace unbound-r2">
+  <div v-if="session" class="mistake-workspace unbound-r2">
     <div class="page">
       <!-- 待复习提醒 -->
       <div class="due-card" :class="{ hot: dueList.length }">
         <div class="due-ic"><AlarmClock :size="22" /></div>
         <div class="due-txt">
           <div class="due-num tnum">{{ dueList.length }} 道待复习</div>
-          <div class="due-cap">
-            {{ dueList.length ? '按艾宾浩斯节奏，今天该看这些' : '今天没有到期的复习，继续保持' }}
+          <div v-if="laterList.length" class="due-cap">
+            今天稍后 {{ laterList.length }} 道，下一次
+            {{ studyTimeLabel(laterList[0].nextReviewAt) }}
+          </div>
+          <div v-else class="due-cap">
+            {{ dueList.length ? '已到期，含之前尚未复习的题目' : '当前范围今天暂无复习安排' }}
           </div>
         </div>
       </div>
@@ -218,15 +268,36 @@ function editDetail() {
         placeholder="搜索题目、章节、思路或标签"
         aria-label="搜索错题"
       />
-      <select v-model="reviewStatusFilter" class="select mt8" aria-label="复习状态">
-        <option value="all">全部复习状态</option>
-        <option value="open">仍需复习</option>
-        <option value="completed">复习周期已完成</option>
-      </select>
+      <div class="review-filters mt8">
+        <select v-model="reviewStatusFilter" class="select" aria-label="复习状态">
+          <option value="all">全部复习状态</option>
+          <option value="due">现在待复习（{{ dueList.length }}）</option>
+          <option value="later">今天稍后（{{ laterList.length }}）</option>
+          <option value="open">仍需复习</option>
+          <option value="completed">复习周期已完成</option>
+        </select>
+        <select v-model="reasonFilter" class="select" aria-label="错误原因">
+          <option value="">全部错因</option>
+          <option v-for="reason in reasonOptions" :key="reason.value" :value="reason.value">
+            {{ reason.label }}
+          </option>
+        </select>
+      </div>
       <div v-if="!list.length" class="empty-card">
         <Brain :size="30" />
-        <div>{{ mistakes.sorted.length ? '没有符合当前筛选的错题' : '还没有错题，专注结束后可一键收录' }}</div>
-        <button v-if="mistakes.sorted.length" type="button" class="btn btn-outline btn-sm ub-clear-filter" @click="filterSub = ''; search = ''; reviewStatusFilter = 'all'">清除筛选</button>
+        <div>
+          {{
+            mistakes.sorted.length ? '没有符合当前筛选的错题' : '还没有错题，专注结束后可一键收录'
+          }}
+        </div>
+        <button
+          v-if="mistakes.sorted.length"
+          type="button"
+          class="btn btn-outline btn-sm ub-clear-filter"
+          @click="clearFilters"
+        >
+          清除筛选
+        </button>
       </div>
 
       <div class="mk-list">
@@ -295,19 +366,28 @@ function editDetail() {
           </span>
           <template v-else>
             <span class="stage-text"
-              >第 {{ detail.stage + 1 }} / {{ REVIEW_INTERVALS.length }} 轮复习</span
+              >第 {{ detailStage + 1 }} / {{ REVIEW_INTERVALS.length }} 轮复习</span
             >
-            <span class="stage-next">{{
-              isDue(detail) ? '现在该复习' : `${nextLabel(detail)}后复习`
-            }}</span>
+            <span class="stage-next">{{ scheduleLabel(detail) }}</span>
           </template>
         </div>
-        <div class="stage-track" role="progressbar" aria-label="错题复习周期" aria-valuemin="0" :aria-valuemax="REVIEW_INTERVALS.length" :aria-valuenow="detail.mastered ? REVIEW_INTERVALS.length : Math.max(0, Math.min(REVIEW_INTERVALS.length, detail.stage))">
+        <div
+          class="stage-track"
+          role="progressbar"
+          aria-label="错题复习周期"
+          aria-valuemin="0"
+          :aria-valuemax="REVIEW_INTERVALS.length"
+          :aria-valuenow="
+            detail.mastered
+              ? REVIEW_INTERVALS.length
+              : Math.max(0, Math.min(REVIEW_INTERVALS.length, detailStage))
+          "
+        >
           <div
             v-for="n in REVIEW_INTERVALS.length"
             :key="n"
             class="stage-seg"
-            :class="{ on: detail.mastered || n - 1 < detail.stage }"
+            :class="{ on: detail.mastered || n - 1 < detailStage }"
           ></div>
         </div>
 
@@ -356,28 +436,30 @@ function editDetail() {
           <p v-if="!isDue(detail)">未到下一轮复习时间，可随时自由练习，不推进排期节点。</p>
           <button
             class="btn btn-primary btn-block"
-            :disabled="reviewBusy || !isDue(detail)"
-            @click="remember"
+            :disabled="reviewBusy || deleteBusy || !isDue(detail)"
+            @click="rate(true)"
           >
             <Check :size="18" />
-            <span v-if="detail.stage + 1 >= REVIEW_INTERVALS.length">记住了，完成本轮复习</span>
-            <span v-else
-              >记住了，{{ intervalLabel(REVIEW_INTERVALS[detail.stage + 1]) }}后复习</span
-            >
+            <span v-if="detailStage + 1 >= REVIEW_INTERVALS.length">记住了，完成本轮复习</span>
+            <span v-else>记住了，{{ intervalLabel(REVIEW_INTERVALS[detailStage + 1]) }}后复习</span>
           </button>
           <button
             class="btn btn-ghost btn-block mt8"
-            :disabled="reviewBusy || !isDue(detail)"
-            @click="forget"
+            :disabled="reviewBusy || deleteBusy || !isDue(detail)"
+            @click="rate(false)"
           >
-            <RefreshCw :size="16" />还没记住，回退上一个节点
+            <RefreshCw :size="16" />还没记住，{{
+              detailStage > 0 ? '回退上一个节点' : '5 分钟后再试'
+            }}
           </button>
         </div>
 
-        <button class="btn btn-outline btn-block mt8" @click="askAi">让 AI 讲讲这道题</button>
+        <button class="btn btn-outline btn-block mt8" :disabled="aiBusy" @click="askAi">
+          让 AI 讲讲这道题
+        </button>
         <div class="row-actions">
           <button class="ra-btn" @click="editDetail"><Pencil :size="15" />编辑</button>
-          <button class="ra-btn danger" :disabled="deleteBusy" @click="remove">
+          <button class="ra-btn danger" :disabled="deleteBusy || reviewBusy" @click="remove">
             <Trash2 :size="15" />删除
           </button>
         </div>
@@ -410,7 +492,9 @@ function editDetail() {
           :src="typeof img === 'string' ? img : ''"
         />
       </label>
-      <button class="btn btn-primary" @click="confirmAiImages">携带选中图片去 AI</button>
+      <button class="btn btn-primary" :disabled="aiBusy" @click="confirmAiImages">
+        携带选中图片去 AI
+      </button>
       <button class="btn btn-outline" @click="aiImageChoice = null">取消</button>
     </div>
   </div>
@@ -480,6 +564,21 @@ function editDetail() {
   font-size: 14px;
   color: var(--sub);
   margin-top: 2px;
+}
+.review-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.review-filters select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+@media (max-width: 380px) {
+  .review-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .filter-row {
   display: flex;
@@ -823,43 +922,198 @@ function editDetail() {
 
 <style scoped>
 /* Unbound R2: local presentation only; existing data/store contracts remain authoritative. */
-@keyframes ub-r2-rise { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-@keyframes ub-r2-grow-x { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@keyframes ub-r2-grow-y { from { transform:scaleY(0); } to { transform:scaleY(1); } }
-@media(prefers-reduced-motion:reduce) {
-  .unbound-r2 :where(*, *::before, *::after) { animation:none!important; transition:none!important; }
+@keyframes ub-r2-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-.unbound-r2 { --ub-panel:var(--card,#fff); --ub-stroke:var(--line,#e2e8f0); --ub-blue:var(--primary,#2866d2); --ub-muted:var(--sub,#64748b); min-width:0; }
-.unbound-r2 :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--ub-blue); outline-offset:3px; }
-.unbound-r2 .glass-card { background:var(--ub-panel); border:1px solid var(--ub-stroke); border-radius:18px; box-shadow:0 4px 20px #243a5e08; backdrop-filter:none; }
-.unbound-r2 .page-head h1 { color:var(--ink); font-size:clamp(24px,3vw,32px); letter-spacing:-.035em; font-weight:650; }
-.unbound-r2 .page-head .sub { color:var(--ub-muted); line-height:1.65; }
-.unbound-r2 .glass-card h2 { color:var(--ink); font-weight:650; }
-.unbound-r2 .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:10px; }
-.unbound-r2 .summary-item { min-width:0; padding:14px; border:1px solid var(--ub-stroke); border-radius:12px; }
-.unbound-r2 .summary-item strong { font-size:clamp(18px,2.5vw,26px); color:var(--ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.unbound-r2 .summary-label,.unbound-r2 .hint { color:var(--ub-muted); }
-.unbound-r2 .field :is(input,select,textarea),.unbound-r2 .list-head select { background:var(--ub-panel); color:var(--ink); border-color:var(--ub-stroke); min-height:44px; }
-.unbound-r2 :is(.btn-primary,.btn-ghost,.btn-danger) { min-height:40px; }
-.unbound-r2 .btn-primary { background:var(--ub-blue); }
-.unbound-r2 .empty { padding:30px 12px; color:var(--ub-muted); }
-@media(max-width:520px) { .unbound-r2 .summary-row {grid-template-columns:repeat(2,minmax(0,1fr));} .unbound-r2 .summary-item{padding:11px;} .unbound-r2 .glass-card{padding:14px;} .unbound-r2 .field :is(input,textarea,select){font-size:16px;} }
-.unbound-r2 .due-card{border:1px solid var(--ub-stroke);background:var(--ub-panel);box-shadow:0 4px 18px #243a5e08;}
-.unbound-r2 .due-card.hot{background:var(--ub-panel);border-inline-start:4px solid #d99a45;}
-.unbound-r2 .due-num{font-size:22px;letter-spacing:-.025em;}
-.unbound-r2 .filter-row{gap:6px;padding-block:14px;}
-.unbound-r2 .fpill{min-height:38px;}
-.unbound-r2 .mk-list{display:grid;gap:10px;}
-.unbound-r2 .mk-card{border:1px solid var(--ub-stroke);border-radius:15px;background:var(--ub-panel);transition:border-color .2s,box-shadow .2s;}
-.unbound-r2 .mk-card.mastered{border-inline-start:3px solid #269b82;}
-.unbound-r2 .mk-body{min-width:0;}.unbound-r2 .mk-content{overflow-wrap:anywhere;}
-.unbound-r2 .stage-seg.on{background:#269b82;transform-origin:left;animation:ub-r2-grow-x .35s both;}
-.unbound-r2 .dk-block{border-inline-start:3px solid var(--ub-blue);padding:12px;border-radius:9px;animation:ub-r2-rise .22s both;}
-@media(hover:hover) and (pointer:fine){.unbound-r2 .mk-card:hover{border-color:var(--ub-blue);box-shadow:0 5px 15px #245cb910;}}
-@media(max-width:520px){.unbound-r2 .mk-card{padding:12px;}.unbound-r2 .filter-row{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;}}
+@keyframes ub-r2-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes ub-r2-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unbound-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.unbound-r2 {
+  --ub-panel: var(--card, #fff);
+  --ub-stroke: var(--line, #e2e8f0);
+  --ub-blue: var(--primary, #2866d2);
+  --ub-muted: var(--sub, #64748b);
+  min-width: 0;
+}
+.unbound-r2 :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ub-blue);
+  outline-offset: 3px;
+}
+.unbound-r2 .glass-card {
+  background: var(--ub-panel);
+  border: 1px solid var(--ub-stroke);
+  border-radius: 18px;
+  box-shadow: 0 4px 20px #243a5e08;
+  backdrop-filter: none;
+}
+.unbound-r2 .page-head h1 {
+  color: var(--ink);
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.035em;
+  font-weight: 650;
+}
+.unbound-r2 .page-head .sub {
+  color: var(--ub-muted);
+  line-height: 1.65;
+}
+.unbound-r2 .glass-card h2 {
+  color: var(--ink);
+  font-weight: 650;
+}
+.unbound-r2 .summary-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+}
+.unbound-r2 .summary-item {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ub-stroke);
+  border-radius: 12px;
+}
+.unbound-r2 .summary-item strong {
+  font-size: clamp(18px, 2.5vw, 26px);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.unbound-r2 .summary-label,
+.unbound-r2 .hint {
+  color: var(--ub-muted);
+}
+.unbound-r2 .field :is(input, select, textarea),
+.unbound-r2 .list-head select {
+  background: var(--ub-panel);
+  color: var(--ink);
+  border-color: var(--ub-stroke);
+  min-height: 44px;
+}
+.unbound-r2 :is(.btn-primary, .btn-ghost, .btn-danger) {
+  min-height: 40px;
+}
+.unbound-r2 .btn-primary {
+  background: var(--ub-blue);
+}
+.unbound-r2 .empty {
+  padding: 30px 12px;
+  color: var(--ub-muted);
+}
+@media (max-width: 520px) {
+  .unbound-r2 .summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .unbound-r2 .summary-item {
+    padding: 11px;
+  }
+  .unbound-r2 .glass-card {
+    padding: 14px;
+  }
+  .unbound-r2 .field :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+.unbound-r2 .due-card {
+  border: 1px solid var(--ub-stroke);
+  background: var(--ub-panel);
+  box-shadow: 0 4px 18px #243a5e08;
+}
+.unbound-r2 .due-card.hot {
+  background: var(--ub-panel);
+  border-inline-start: 4px solid #d99a45;
+}
+.unbound-r2 .due-num {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+.unbound-r2 .filter-row {
+  gap: 6px;
+  padding-block: 14px;
+}
+.unbound-r2 .fpill {
+  min-height: 38px;
+}
+.unbound-r2 .mk-list {
+  display: grid;
+  gap: 10px;
+}
+.unbound-r2 .mk-card {
+  border: 1px solid var(--ub-stroke);
+  border-radius: 15px;
+  background: var(--ub-panel);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.unbound-r2 .mk-card.mastered {
+  border-inline-start: 3px solid #269b82;
+}
+.unbound-r2 .mk-body {
+  min-width: 0;
+}
+.unbound-r2 .mk-content {
+  overflow-wrap: anywhere;
+}
+.unbound-r2 .stage-seg.on {
+  background: #269b82;
+  transform-origin: left;
+  animation: ub-r2-grow-x 0.35s both;
+}
+.unbound-r2 .dk-block {
+  border-inline-start: 3px solid var(--ub-blue);
+  padding: 12px;
+  border-radius: 9px;
+  animation: ub-r2-rise 0.22s both;
+}
+@media (hover: hover) and (pointer: fine) {
+  .unbound-r2 .mk-card:hover {
+    border-color: var(--ub-blue);
+    box-shadow: 0 5px 15px #245cb910;
+  }
+}
+@media (max-width: 520px) {
+  .unbound-r2 .mk-card {
+    padding: 12px;
+  }
+  .unbound-r2 .filter-row {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: thin;
+  }
+}
 </style>
 
 <style scoped>
-.unbound-r2 .mk-card.mastered { opacity:1; }
-.ub-clear-filter { margin-top:10px; min-height:40px; }
+.unbound-r2 .mk-card.mastered {
+  opacity: 1;
+}
+.ub-clear-filter {
+  margin-top: 10px;
+  min-height: 40px;
+}
 </style>

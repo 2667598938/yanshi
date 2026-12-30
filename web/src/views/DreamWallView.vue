@@ -510,6 +510,71 @@ onBeforeUnmount(() => {
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .school-grid{gap:14px;}.ub-r2 .school-card{border-radius:17px;overflow:hidden;border:1px solid var(--line);transition:border-color .2s,box-shadow .2s;}.ub-r2 .school-card.is-dream{border:2px solid var(--primary);}.ub-r2 .sc-view{transition:transform .45s cubic-bezier(.2,.8,.2,1);}.ub-r2 :is(.sc-name,.wh-title){overflow-wrap:anywhere;}.ub-r2 .wall-tools{flex-wrap:wrap;gap:8px;}.ub-r2 .wh-countdown{font-variant-numeric:tabular-nums;letter-spacing:-.04em;}@media(hover:hover) and (pointer:fine){.ub-r2 .school-card:hover .sc-view{transform:scale(1.035);}.ub-r2 .school-card:hover{box-shadow:0 8px 22px #243a5e14;}}@media(max-width:520px){.ub-r2 .school-grid{gap:8px;}}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .school-grid {
+  gap: 14px;
+}
+.ub-r2 .school-card {
+  border-radius: 17px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.ub-r2 .school-card.is-dream {
+  border: 2px solid var(--primary);
+}
+.ub-r2 .sc-view {
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ub-r2 :is(.sc-name, .wh-title) {
+  overflow-wrap: anywhere;
+}
+.ub-r2 .wall-tools {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-r2 .wh-countdown {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ub-r2 .school-card:hover .sc-view {
+    transform: scale(1.035);
+  }
+  .ub-r2 .school-card:hover {
+    box-shadow: 0 8px 22px #243a5e14;
+  }
+}
+@media (max-width: 520px) {
+  .ub-r2 .school-grid {
+    gap: 8px;
+  }
+}
 </style>

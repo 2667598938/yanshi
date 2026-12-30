@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Clock, LifeBuoy, Send, Star } from 'lucide-vue-next'
 import { adminSupportApi } from '../api'
+import SupportSchedule from '../components/SupportSchedule.vue'
 import BlobImage from '../components/BlobImage.vue'
 import ProofAttachmentUploader from '../components/ProofAttachmentUploader.vue'
 import { useToast } from '../composables/useToast'
@@ -188,6 +189,7 @@ onMounted(async () => {
     </div>
 
     <div class="page">
+      <SupportSchedule :agents="agents" />
       <div v-if="reportOpen && report" class="card report-card">
         <div class="section">
           <BarChart3 :size="18" />客服绩效与工作量
@@ -199,18 +201,18 @@ onMounted(async () => {
         </div>
         <p class="report-note">{{ report.note }}</p>
         <div v-if="report.sla" class="sla-summary">
-          <span>首响阈值 {{ report.sla.first_response_limit_minutes }} 分</span>
-          <span>解决阈值 {{ report.sla.resolution_limit_minutes }} 分</span>
-          <span>首响超时 {{ report.sla.first_response_breaches }} 单</span>
+          <span>新工单首次回复 {{ report.sla.first_response_limit_minutes }} 分</span>
+          <span>新工单解决时间 {{ report.sla.resolution_limit_minutes }} 分</span>
+          <span>首次回复超时 {{ report.sla.first_response_breaches }} 单</span>
           <span>解决超时 {{ report.sla.resolution_breaches }} 单</span>
           <span>超时工单 {{ report.sla.breached_tickets }} / {{ report.sla.tickets }}</span>
         </div>
         <div v-if="!report.agents.length" class="empty small">暂无客服账号</div>
         <div v-else class="report-table">
           <div class="report-row report-head">
-            <span>客服</span><span>分配/未结束</span><span>解决</span><span>首响</span
+            <span>客服</span><span>分配/未结束</span><span>解决</span><span>首次回复</span
             ><span>解决时长</span><span>评分</span><span>公开回复</span><span>活跃天</span
-            ><span>工时</span><span>SLA</span>
+            ><span>工时</span><span>处理时限</span>
           </div>
           <div v-for="row in report.agents" :key="row.agent_id" class="report-row">
             <strong>{{ row.agent_nickname }}</strong>
@@ -231,12 +233,14 @@ onMounted(async () => {
         <div class="card">
           <div v-if="ticket.sla" class="sla-row">
             <span :class="['sla-badge', { bad: ticket.sla.first_response_breached }]">
-              首响 {{ ticket.sla.first_response_breached ? '已超时' : '正常' }}
+              首次回复 {{ ticket.sla.first_response_breached ? '已超时' : '正常' }}
             </span>
             <span :class="['sla-badge', { bad: ticket.sla.resolution_breached }]">
               解决 {{ ticket.sla.resolution_breached ? '已超时' : '正常' }}
             </span>
-            <span class="sla-due">首响截止 {{ fmtDate(ticket.sla.first_response_due_at) }}</span>
+            <span class="sla-due"
+              >首次回复截止 {{ fmtDate(ticket.sla.first_response_due_at) }}</span
+            >
           </div>
           <div class="head">
             <div>
@@ -778,6 +782,79 @@ button:disabled {
 </style>
 
 <style scoped>
-.ub-studio{min-width:0;}.ub-studio .card{border:1px solid var(--line);border-radius:15px;}.ub-studio :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-studio :is(.primary,.ghost,.danger,.btn-primary,.btn-outline){min-height:38px;transition:background-color .18s,border-color .18s;}.ub-studio :is(.actions,.end,.row-actions){gap:8px;flex-wrap:wrap;}.ub-studio :is(.form,.form-grid,.grid,.grid2)>*{min-width:0;}@media(max-width:520px){.ub-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){font-size:16px;max-width:100%;}.ub-studio .card{padding-inline:12px;}}@media(prefers-reduced-motion:reduce){.ub-studio :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-studio .report-table{overflow-x:auto;}.ub-studio .sla-summary{font-variant-numeric:tabular-nums;}.ub-studio .message{border:1px solid var(--line);border-radius:12px;padding:12px;}.ub-studio .message-body,.ub-studio .desc{line-height:1.75;overflow-wrap:anywhere;}.ub-studio .message-head,.ub-studio .controls,.ub-studio .filter{gap:8px;flex-wrap:wrap;}.ub-studio .ticket-row{padding-block:12px;}.ub-studio .reply{border-radius:12px;}.ub-studio .report-note{line-height:1.65;}
+.ub-studio {
+  min-width: 0;
+}
+.ub-studio .card {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.ub-studio :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+  min-height: 38px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.ub-studio :is(.actions, .end, .row-actions) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio :is(.form, .form-grid, .grid, .grid2) > * {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .ub-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .ub-studio .card {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-studio :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-studio .report-table {
+  overflow-x: auto;
+}
+.ub-studio .sla-summary {
+  font-variant-numeric: tabular-nums;
+}
+.ub-studio .message {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.ub-studio .message-body,
+.ub-studio .desc {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.ub-studio .message-head,
+.ub-studio .controls,
+.ub-studio .filter {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ub-studio .ticket-row {
+  padding-block: 12px;
+}
+.ub-studio .reply {
+  border-radius: 12px;
+}
+.ub-studio .report-note {
+  line-height: 1.65;
+}
 </style>

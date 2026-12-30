@@ -1,0 +1,55 @@
+{
+  "scope": "Metadata and existing management validator only; no source-code or validator weakening.",
+  "initial_validation": {
+    "exit_code": 1,
+    "issues": [
+      "Subagent aliases are not registered reviewer roles.",
+      "review status requires parent dependencies done with candidate-bound passed audit."
+    ]
+  },
+  "correction": {
+    "reviewer": null,
+    "queue_status": "blocked",
+    "depends_on": "preserved",
+    "project_audit_pass": "not claimed",
+    "meaning": "Formal parent delivery gate only. Local implementation, test results and bounded subagent reviews remain separately recorded."
+  },
+  "final_checks": [
+    {
+      "command": "python3 tools/codex_queue.py",
+      "exit_code": 0,
+      "log": "/workspace/scratch/ai-gw-13/queue-validation.log",
+      "sha256": "09ef644fd8f7037a8dd633ec7eb1e4d4044b8e744b8272d07b729ff6c9bd788d",
+      "result": "valid queue"
+    },
+    {
+      "command": "python3 -m unittest discover -s tools -p 'test_codex_*.py'",
+      "exit_code": 0,
+      "log": "/workspace/scratch/ai-gw-13/queue-tests.log",
+      "sha256": "9436669d041fd992a7c7eaf244080a988eb9dea765843dfb3c4af0fa94f0cb70",
+      "result": "28 passed"
+    }
+  ],
+  "ci_observation": {
+    "workflow": ".github/workflows/ci.yml",
+    "automatic_target_branches": [
+      "main",
+      "dev"
+    ],
+    "integration_candidates": [
+      {
+        "pr": 260,
+        "sha": "c13038791b0d3ba78fbd1420c7ac1dd0d5f87c0b",
+        "observed_check": "snapshot",
+        "conclusion": "success"
+      },
+      {
+        "pr": 261,
+        "sha": "c8df9215cb5452c1c0056f9a47a7e66590ca42eb",
+        "observed_check": "snapshot",
+        "conclusion": "success"
+      }
+    ],
+    "full_ci_claimed": false
+  }
+}

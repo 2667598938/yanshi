@@ -144,7 +144,7 @@ it('按实际配置登记全部 13 项方式，只为已有能力展示登录按
   ).toEqual(['邮箱密码', '手机号验证码'])
   expect(wrapper.findAll('.tp-btn').map((button) => button.text())).toEqual(['手机号'])
   expect(wrapper.find('#auth-password').exists()).toBe(true)
-  await methods.find(item => item.text().includes('手机号验证码')).trigger('click')
+  await methods.find((item) => item.text().includes('手机号验证码')).trigger('click')
   expect(wrapper.get('#auth-phone').exists()).toBe(true)
 })
 it('登录方式读取失败时区分未知与内测，确认后更新状态', async () => {
@@ -393,4 +393,42 @@ it('忘记密码入口在登录页醒目展示，点击后走通一次完整找�
   })
   expect(wrapper.get('#auth-heading').text()).toBe('欢迎回来')
   expect(wrapper.get('[role="status"]').text()).toContain('密码已重置')
+})
+
+it('清理回跳地址并明确要求原账号验证，取消不会提交', async () => {
+  state.route.hash = '#oauth_link=pending'
+  await render()
+  expect(state.replace).toHaveBeenCalledWith({
+    path: '/login',
+    query: { redirect: '/rooms/1' },
+    hash: '',
+  })
+  expect(state.auth.exchangeOAuth).not.toHaveBeenCalled()
+  await click('取消绑定，返回登录')
+  expect(wrapper.find('#link-password').exists()).toBe(false)
+  expect(state.auth.exchangeOAuth).not.toHaveBeenCalled()
+  state.route.hash = ''
+})
+
+it('绑定使用独立密码框，失败后仍能选择其他方式', async () => {
+  state.route.hash = '#oauth_link=pending'
+  state.auth.exchangeOAuth.mockRejectedValueOnce(new Error('密码错误'))
+  await render()
+  await wrapper.get('#link-password').setValue('synthetic')
+  await submit()
+  expect(state.auth.exchangeOAuth).toHaveBeenCalledWith('pending', 'synthetic')
+  expect(wrapper.text()).toContain('重新授权')
+  expect(wrapper.find('#link-password').exists()).toBe(false)
+  state.route.hash = ''
+})
+
+it('从片段一次性交换并处理未完成授权', async () => {
+  state.route.hash = '#oauth_ticket=temporary'
+  await render()
+  expect(state.auth.exchangeOAuth).toHaveBeenCalledExactlyOnceWith('temporary')
+  wrapper.unmount()
+  state.route.hash = '#oauth_error=unavailable'
+  await render()
+  expect(wrapper.text()).toContain('改用邮箱登录')
+  state.route.hash = ''
 })

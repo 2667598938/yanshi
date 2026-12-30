@@ -5,6 +5,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -27,6 +28,12 @@ class Attachment(Base):
     """
 
     __tablename__ = "attachments"
+    __table_args__ = (
+        Index("uq_attachment_mistake_upload", "uploader_id", "mistake_fingerprint", unique=True),
+    )
+
+    # Null for legacy requests and other image categories.
+    mistake_fingerprint = Column(String(64))
 
     id = Column(Integer, primary_key=True)
     object_key = Column(String(255), unique=True, nullable=False, index=True)
@@ -39,6 +46,17 @@ class Attachment(Base):
     height = Column(Integer, default=0, server_default="0")
     created_at = Column(DateTime, default=now, nullable=False)
     deleted_at = Column(DateTime)
+
+
+class AttachmentWrite(Base):
+    """Durable, never user-visible intent for one random storage key."""
+
+    __tablename__ = "attachment_writes"
+
+    object_key = Column(String(255), primary_key=True)
+    storage_backend = Column(String(12), nullable=False)
+    location_tag = Column(String(64), nullable=False)
+    retry_at = Column(DateTime, nullable=False, index=True)
 
 
 class School(Base):

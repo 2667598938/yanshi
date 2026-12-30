@@ -1,0 +1,74 @@
+{
+  "code_revision": "8a7cf851d0759260694d901f4388e6f6b8504ed1",
+  "source_files_sha256": {
+    "server/scripts/verify_ai_provider.py": "ab53b34d06b63944c1590951fbfe5c4907f4a46b6d0f585bd9cbaac59a62ec61",
+    "server/app/services/ai_providers.py": "334d1bff9120f805c24840690585d75a8c55d3d578ce51460dd00f875d8e4eca",
+    "server/app/services/ai_litellm.py": "9948c84f5cee9278606aab12591490c0c2211b4bc664e52b37f0e916f0183659",
+    "server/app/services/ai_provider_sse.py": "199cf6461a905591587eb1f630f8e0dbeb163915fc8a66f8d81185a80fde4535"
+  },
+  "source_worktree_dirty": false,
+  "records": [
+    {
+      "kind": "probe",
+      "model": "xing-vl2.0",
+      "protocol": "anthropic",
+      "capability": "text",
+      "status": "failed",
+      "error": "upstream_http_error",
+      "failure_phase": "sent_or_unknown",
+      "http_status": 400,
+      "diagnostic_terms": [],
+      "served_model": null,
+      "request_id_sha256": null,
+      "effective_output_limit": 256,
+      "elapsed_ms": 7528,
+      "observed_at": "2026-12-28T11:06:35.758902+00:00",
+      "provider": "teleai",
+      "jpeg512": false
+    },
+    {
+      "kind": "probe",
+      "model": "xing-vl2.0",
+      "protocol": "anthropic",
+      "capability": "vision",
+      "status": "failed",
+      "error": "upstream_http_error",
+      "failure_phase": "sent_or_unknown",
+      "http_status": 400,
+      "diagnostic_terms": [],
+      "served_model": null,
+      "request_id_sha256": null,
+      "effective_output_limit": 32,
+      "elapsed_ms": 650,
+      "observed_at": "2026-12-28T11:06:36.409202+00:00",
+      "provider": "teleai",
+      "jpeg512": true
+    },
+    {
+      "kind": "probe",
+      "model": "deepseek-v4-flash",
+      "protocol": "openai_compatible",
+      "capability": "text",
+      "status": "failed",
+      "error": "upstream_model_mismatch",
+      "failure_phase": "sent_or_unknown",
+      "http_status": 200,
+      "diagnostic_terms": [],
+      "served_model": "deepseek-v4-1-flash-1017",
+      "request_id_sha256": null,
+      "effective_output_limit": 256,
+      "reported_input_tokens": 125,
+      "reported_output_tokens": 2,
+      "reported_usage_details": {
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "usage_confirmed": false,
+      "elapsed_ms": 3002,
+      "observed_at": "2026-12-28T11:06:39.411033+00:00",
+      "provider": "678",
+      "jpeg512": false
+    }
+  ],
+  "actual_supplier_charges": null
+}

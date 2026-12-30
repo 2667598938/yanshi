@@ -50,6 +50,16 @@ class ImageStorage:
             ),
         )
 
+    @contextlib.contextmanager
+    def _cloud_client(self, failure_message):
+        # Setup, transfer and shutdown can all fail. In particular a failed
+        # close after PUT must let the caller roll back and retain the intent.
+        try:
+            with contextlib.closing(self._s3_client()) as client:
+                yield client
+        except Exception:
+            raise ApiError(502, 50201, failure_message) from None
+
     def save(self, key, src, size):
         if self.s.image_storage != "qiniu":
             path = self.path(key)
@@ -69,54 +79,32 @@ class ImageStorage:
                 raise ApiError(507, 50701, "图片保存失败，请稍后重试") from None
         if not self.s.qiniu_access_key:
             raise ApiError(503, 50301, "七牛存储未配置")
-        client = self._s3_client()
-        try:
+        with self._cloud_client("七牛图片上传失败，请稍后重试") as client:
             src.seek(0)
             client.put_object(
                 Bucket=self.s.qiniu_bucket, Key=key, Body=src.read(), ContentType="image/jpeg"
             )
-        except Exception:
-            raise ApiError(502, 50201, "七牛图片上传失败，请稍后重试") from None
-        finally:
-            client.close()
 
     def delete(self, key):
         self.path(key)  # 先校验对象标识，避免删除任意路径
         if self.s.image_storage != "qiniu":
             self.path(key).unlink(missing_ok=True)
             return
-        client = self._s3_client()
-        try:
+        with self._cloud_client("图片删除失败，请稍后重试") as client:
             client.delete_object(Bucket=self.s.qiniu_bucket, Key=key)
-        except Exception:
-            raise ApiError(502, 50201, "图片删除失败，请稍后重试") from None
-        finally:
-            client.close()
 
     def presigned_url(self, key):
-        client = self._s3_client()
-        try:
+        with self._cloud_client("图片存储暂时不可用") as client:
             return client.generate_presigned_url(
                 "get_object", Params={"Bucket": self.s.qiniu_bucket, "Key": key}, ExpiresIn=300
             )
-        except Exception:
-            raise ApiError(502, 50201, "图片存储暂时不可用") from None
-        finally:
-            client.close()
 
     def read_private(self, key):
         self.path(key)  # 校验对象标识，不接受任意对象路径。
-        client = self._s3_client()
-        body = None
-        try:
+        with self._cloud_client("图片读取失败") as client:
             body = client.get_object(Bucket=self.s.qiniu_bucket, Key=key)["Body"]
-            data = body.read(self.s.image_max_bytes + 1)
+            with contextlib.closing(body):
+                data = body.read(self.s.image_max_bytes + 1)
             if len(data) > self.s.image_max_bytes:
                 raise ValueError("oversized")
             return data
-        except Exception:
-            raise ApiError(502, 50201, "图片读取失败") from None
-        finally:
-            if body:
-                body.close()
-            client.close()

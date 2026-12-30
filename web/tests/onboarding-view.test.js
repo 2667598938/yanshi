@@ -24,6 +24,7 @@ vi.mock('../src/stores/profile', () => ({ useProfileStore: () => ({ save: mocks.
 import { schoolApi } from '../src/api'
 import { db } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
+import { useAppStore } from '../src/stores/app'
 import { useSubjectsStore } from '../src/stores/subjects'
 import OnboardingView from '../src/views/OnboardingView.vue'
 
@@ -116,6 +117,7 @@ it('新账号走完四步：每步保存，学完标记完成并进首页', asyn
 
 it('第 2 步没选梦校时不让过；点跳过记为没学完并回首页', async () => {
   await render()
+  await wrapper.get('.ob-exam-date').setValue('2027-12-20')
   await next()
   expect(wrapper.get('.ob-progress').text()).toContain('第 2 步 / 共 4 步')
 
@@ -127,6 +129,23 @@ it('第 2 步没选梦校时不让过；点跳过记为没学完并回首页', a
   await flushPromises()
   expect(mocks.save).toHaveBeenCalledWith({ onboarding_state: 'skipped' })
   expect(mocks.replace).toHaveBeenCalledWith('/')
+})
+
+it('可以分别略过未知日期和梦校，继续填写科目和时间', async () => {
+  mocks.save.mockClear()
+  await render()
+  expect(wrapper.get('.ob-exam-date').element.value).toBe('')
+
+  await wrapper.get('.ob-step-1 .ob-omit').trigger('click')
+  expect(wrapper.get('.ob-progress').text()).toContain('第 2 步 / 共 4 步')
+  await wrapper.get('.ob-step-2 .ob-omit').trigger('click')
+  expect(wrapper.get('.ob-progress').text()).toContain('第 3 步 / 共 4 步')
+  expect(mocks.save).not.toHaveBeenCalled()
+
+  await wrapper.get('.ob-daily-goal').setValue(120)
+  await next()
+  expect(mocks.save).toHaveBeenCalledExactlyOnceWith({ daily_goal_min: 120 })
+  expect(wrapper.get('.ob-progress').text()).toContain('第 4 步 / 共 4 步')
 })
 
 it('已完成的账号只查看使用指引，返回设置时不保存或重置账号数据', async () => {
@@ -151,4 +170,39 @@ it('已完成的账号只查看使用指引，返回设置时不保存或重置�
   expect(mocks.replace).toHaveBeenCalledExactlyOnceWith('/me/account')
   expect(mocks.save).not.toHaveBeenCalled()
   expect(auth.user.onboarding_state).toBe('done')
+})
+
+it('继续引导时，略过已有日期和梦校不会清空或改写它们', async () => {
+  const auth = useAuthStore()
+  auth.user = { ...auth.user, exam_date: '2029-12-22', target_school: 'fudan' }
+  mocks.save.mockClear()
+  await render()
+  expect(wrapper.get('.ob-exam-date').element.value).toBe('2029-12-22')
+  await wrapper.get('.ob-exam-date').setValue('2030-12-22')
+  await wrapper.get('.ob-step-1 .ob-omit').trigger('click')
+  expect(wrapper.get('.ob-picked').text()).toContain('复旦大学')
+  await wrapper.get('.ob-step-2 .ob-omit').trigger('click')
+  expect(mocks.save).not.toHaveBeenCalled()
+  expect(auth.user).toMatchObject({ exam_date: '2029-12-22', target_school: 'fudan' })
+})
+
+it.each([
+  [0, '休息日'],
+  [null, '目标待设置'],
+  [1500, '目标待设置'],
+])('引导的目标 %s 不预填设备旧值，用户填写后才保存', async (goal, label) => {
+  mocks.save.mockClear()
+  useAppStore().setDailyGoal(480)
+  useAuthStore().user.daily_goal_min = goal
+  await render()
+  await wrapper.get('.ob-step-1 .ob-omit').trigger('click')
+  await wrapper.get('.ob-step-2 .ob-omit').trigger('click')
+  const input = wrapper.get('.ob-daily-goal')
+  expect(input.element.value).toBe('')
+  expect(input.attributes('placeholder')).toContain(label)
+  await next()
+  expect(mocks.save).not.toHaveBeenCalled()
+  await input.setValue(95)
+  await next()
+  expect(mocks.save).toHaveBeenCalledExactlyOnceWith({ daily_goal_min: 95 })
 })

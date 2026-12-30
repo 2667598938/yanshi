@@ -6,7 +6,7 @@ import jwt
 import pytest
 from sqlalchemy import select
 
-from app.models import SupportShift, SupportTicket, User
+from app.models import SupportShift, User
 from app.services import help
 from app.tests.conftest import login
 from app.tests.test_notices import create_notice, h, member, publish
@@ -153,32 +153,27 @@ def test_support_clock_in_out_and_report_work_minutes(client):
     assert row["work_minutes"] >= 60 and row["clocked_in"] is False
 
 
-def test_support_report_flags_first_response_sla_breach(client):
+def test_support_report_flags_first_response_sla_breach(client, monkeypatch):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
     user = member(client, ah, "sla-user@test.com")
     uh = h(user["access_token"])
-    ticket = client.post(
-        "/api/v1/support/tickets",
-        headers=uh,
-        json={"category": "payment", "subject": "超时工单", "description": "请尽快处理"},
-    )
-    assert ticket.status_code == 200, ticket.text
-    with client.app.state.session_factory() as db:
-        row = db.scalar(
-            select(SupportTicket).where(
-                SupportTicket.ticket_no == ticket.json()["data"]["ticket_no"]
-            )
+    # 在建单之前调整时间，保证创建时间、提醒和约定截止时间一致。
+    with monkeypatch.context() as m:
+        m.setattr("app.services.support.utcnow", lambda: utcnow() - timedelta(hours=3))
+        ticket = client.post(
+            "/api/v1/support/tickets",
+            headers=uh,
+            json={"category": "payment", "subject": "超时工单", "description": "请尽快处理"},
         )
-        row.created_at = utcnow() - timedelta(hours=3)
-        db.commit()
+    assert ticket.status_code == 200, ticket.text
     report = client.get("/api/v1/admin/support/report?days=1", headers=ah).json()["data"]
     assert report["sla"]["first_response_breaches"] >= 1
     assert report["sla"]["breached_tickets"] >= 1
     assert report["sla"]["first_response_limit_minutes"] == 30
 
 
-def test_help_fts_index_returns_ids(client):
+def test_published_help_search_with_or_without_fts(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
     cat = client.post(
@@ -199,17 +194,24 @@ def test_help_fts_index_returns_ids(client):
     ).json()["data"]
     publish = client.post(f"/api/v1/admin/help/articles/{article['id']}/publish", headers=ah)
     assert publish.status_code == 200, publish.text
-    with client.app.state.engine.begin() as conn:
-        conn.exec_driver_sql(
-            "CREATE VIRTUAL TABLE help_articles_fts USING fts5("
-            "article_id UNINDEXED, title, summary, content, tags, tokenize='trigram')"
-        )
-        conn.exec_driver_sql(
-            "INSERT INTO help_articles_fts(rowid, article_id, title, summary, content, tags) "
-            "SELECT id, id, title, summary, content, tags FROM help_articles"
-        )
+    use_fts = client.app.state.engine.dialect.name == "sqlite"
+    if use_fts:
+        with client.app.state.engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE VIRTUAL TABLE help_articles_fts USING fts5("
+                "article_id UNINDEXED, title, summary, content, tags, tokenize='trigram')"
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO help_articles_fts(rowid, article_id, title, summary, content, tags) "
+                "SELECT id, id, title, summary, content, tags FROM help_articles"
+            )
     with client.app.state.session_factory() as db:
         ids = help._fts_ids(db, "help_articles_fts", "article_id", "人工订单退款")
-        assert article["id"] in ids
+        if use_fts:
+            assert article["id"] in ids
+        else:
+            # PostgreSQL uses the public search query without a SQLite FTS table.
+            assert ids is None
         rows = help.articles(db, q="人工订单退款")
         assert any(item["slug"] == "search-article" for item in rows)
+        assert help.articles(db, q="完全无关的内容") == []

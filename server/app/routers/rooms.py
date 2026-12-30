@@ -1,13 +1,15 @@
 """多自习室：列表、创建、凭码加入、房主管理、房内状态与留言。"""
 
-from typing import Literal
+from datetime import timedelta
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Path, Request
 from sqlalchemy import select
 
 from ..deps import audit, get_current_user, get_db
 from ..errors import ApiError, ok
 from ..models import Room, User
+from ..models.room import RoomTransfer
 from ..schemas.room import (
     ApplyReviewInput,
     GoalInput,
@@ -16,11 +18,16 @@ from ..schemas.room import (
     RoomApplyInput,
     RoomCreate,
     RoomJoin,
+    RoomSharingInput,
     RoomUpdate,
+    TransferDecision,
+    TransferRequest,
 )
 from ..services import room as room_service
-from ..services import room_sfu
+from ..services import room_sfu, room_transfer
+from ..time import utcnow
 
+transfers = APIRouter(prefix="/api/v1/room-transfers", tags=["rooms"])
 router = APIRouter(prefix="/api/v1/rooms", tags=["rooms"])
 
 
@@ -77,7 +84,54 @@ def join_by_code(
 @router.get("/{room_id}")
 def get_room(room_id: int, db=Depends(get_db), user: User = Depends(get_current_user)):
     room = room_service.get_room(db, room_id)
-    return ok(room_service.room_state(db, user, room))
+    state = room_service.room_state(db, user, room)
+    state["room"].update(room_transfer.projection(db, user, room))
+    return ok(state)
+
+
+@router.post("/{room_id}/transfer")
+def offer_transfer(
+    room_id: Annotated[int, Path(ge=1, le=2147483647)],
+    body: TransferRequest,
+    request: Request,
+    db=Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    request.app.state.transient.limit(f"room-transfer:{user.id}", 15, 3600)
+    room = room_service.get_room(db, room_id)
+    deadline = utcnow() + timedelta(seconds=db.info["settings"].room_transfer_ttl)
+    return ok(
+        room_transfer.propose(
+            db,
+            user,
+            room,
+            body.to_account,
+            deadline=deadline,
+            expected_revision=body.expected_revision,
+        )
+    )
+
+
+@transfers.post("/{request_id}/{action}")
+def respond_transfer(
+    request_id: Annotated[int, Path(ge=1, le=2147483647)],
+    action: Literal["accept", "cancel", "decline"],
+    body: TransferDecision,
+    db=Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    target = RoomTransfer.giver_id if action == "cancel" else RoomTransfer.recipient_id
+    rid = db.scalar(
+        select(RoomTransfer.room_id).where(RoomTransfer.id == request_id, target == user.id)
+    )
+    if rid is None:
+        raise ApiError(403, 40301, "无权处理这次转让")
+    room = room_service.get_room(db, rid)
+    return ok(
+        room_transfer.respond(
+            db, user, room, request_id, action=action, revision=body.expected_revision
+        )
+    )
 
 
 @router.get("/{room_id}/sfu-token")
@@ -281,8 +335,23 @@ def require_sharing(accepted):
         raise ApiError(
             400,
             40001,
-            "请先确认：加入后与本房间成员共享学习数据，随时可开启隐私模式隐藏",
+            "请先确认加入后与本房成员共享在线与学习状态，其他学习信息需单独授权",
         )
+
+
+@router.put("/{room_id}/sharing")
+def update_sharing(
+    room_id: int,
+    body: RoomSharingInput,
+    request: Request,
+    db=Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    room = room_service.get_room(db, room_id)
+    result = room_service.update_sharing(db, user, room, body)
+    audit(db, request, "room.sharing.update", user_id=user.id, detail=str(room_id))
+    db.commit()
+    return ok(result)
 
 
 @router.post("/{room_id}/sharing/confirm")

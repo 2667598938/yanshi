@@ -1,6 +1,7 @@
 """客服工单：用户-客服闭环、内部备注隔离与关闭后禁止回复。"""
 
 from app.tests.conftest import login
+from app.tests.image_samples import jpeg
 
 
 def h(token):
@@ -104,10 +105,6 @@ def test_ticket_lifecycle_and_internal_note_isolation(client):
 
 
 def test_ticket_attachments_use_keys_and_authenticated_view(client):
-    from io import BytesIO
-
-    from PIL import Image
-
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
     client.post(
@@ -116,9 +113,7 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
         json={"email": "ticket-img@test.com", "nickname": "附图用户", "password": "Friend2028"},
     )
     mh = h(login(client, "ticket-img@test.com", "Friend2028")["access_token"])
-    image = BytesIO()
-    Image.new("RGB", (64, 64), (40, 90, 150)).save(image, "JPEG")
-    image.seek(0)
+    image = jpeg(64, 64, (40, 90, 150))
     uploaded = client.post(
         "/api/v1/attachments/image?biz=proof",
         headers=mh,
@@ -154,9 +149,7 @@ def test_ticket_attachments_use_keys_and_authenticated_view(client):
     reply_payload = user_reply.json()["data"]["messages"][-1]
     assert reply_payload["attachments"][0]["key"] == key
 
-    admin_image = BytesIO()
-    Image.new("RGB", (48, 48), (180, 120, 20)).save(admin_image, "JPEG")
-    admin_image.seek(0)
+    admin_image = jpeg(48, 48, (180, 120, 20))
     admin_key = client.post(
         "/api/v1/attachments/image?biz=proof",
         headers=ah,

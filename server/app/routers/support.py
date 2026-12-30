@@ -1,11 +1,14 @@
 """客服工单：用户端与管理员端。"""
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Request
 
 from ..deps import audit, get_admin, get_current_user, get_db
 from ..errors import ok
 from ..models import User
 from ..schemas.support import (
+    ScheduleInput,
     ShiftInput,
     TicketFollowUpInput,
     TicketInput,
@@ -13,7 +16,7 @@ from ..schemas.support import (
     TicketReplyInput,
     TicketUpdateInput,
 )
-from ..services import support
+from ..services import operation_policy, support, support_schedule
 from ..services.messages import create_message
 
 router = APIRouter(prefix="/api/v1", tags=["support"])
@@ -31,7 +34,6 @@ def create_ticket(
         body.description,
         body.attachment_ids,
         body.attachment_keys,
-        auto_dispatch=request.app.state.settings.support_auto_dispatch,
     )
     audit(db, request, "support.ticket.create", user.id, detail=row.ticket_no)
     return ok(support.ticket_payload(db, row))
@@ -204,3 +206,34 @@ def admin_update(
     )
     audit(db, request, "support.ticket.update", admin.id, detail=ticket_no)
     return ok(support.ticket_payload(db, row, include_internal=True))
+
+
+@router.get("/admin/support/schedules")
+def schedules(start: date, request: Request, admin=Depends(get_admin), db=Depends(get_db)):
+    settings = request.app.state.settings
+    policy = operation_policy.current(db, settings)
+    return ok(
+        dict(
+            items=support_schedule.shifts(db, start),
+            alerts=settings.support_sla_alerts and policy.alerts,
+            auto_dispatch=policy.auto_dispatch,
+        )
+    )
+
+
+@router.post("/admin/support/schedules")
+def add_schedule(
+    body: ScheduleInput, request: Request, admin=Depends(get_admin), db=Depends(get_db)
+):
+    data = support_schedule.schedule(db, admin, body)
+    audit(db, request, "support.schedule.add", admin.id, detail=str(data["id"]))
+    db.commit()
+    return ok(data)
+
+
+@router.delete("/admin/support/schedules/{shift_id}")
+def cancel_schedule(shift_id: int, request: Request, admin=Depends(get_admin), db=Depends(get_db)):
+    support_schedule.cancel(db, shift_id)
+    audit(db, request, "support.schedule.cancel", admin.id, detail=str(shift_id))
+    db.commit()
+    return ok()

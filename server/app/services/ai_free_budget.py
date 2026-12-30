@@ -7,8 +7,14 @@ from sqlalchemy import case, func, select
 
 from ..errors import ApiError
 from ..models import Config
-from ..models.ai import AIFreeReservation, AIPlatformAudit, AIPlatformStatementEntry
+from ..models.ai import (
+    AIFreeReservation,
+    AIPlatformAudit,
+    AIPlatformModel,
+    AIPlatformStatementEntry,
+)
 from .ai_model_governance import lock_configuration
+from .ai_output_limits import DEFAULT_OUTPUT_TOKENS
 
 
 def read_policy(db, key):
@@ -68,9 +74,35 @@ def _overrun(db, at, *filters):
     )
 
 
-def reserve(db, run, connection_id, at):
-    # Shared configuration lock serializes the platform budget even across users and workers.
-    lock_configuration(db)
+def _check_extended_ceiling(db, run, currency, ceiling):
+    # A longer admin-published response must still fit the configured supplier
+    # ceiling. Known flat supplier rates allow a conservative preflight; when
+    # rates are unavailable the separately configured, operator-reviewed
+    # ceiling remains the reservation authority, not a guessed zero price.
+    if run.policy["max_output"] > DEFAULT_OUTPUT_TOKENS:
+        model = db.get(AIPlatformModel, run.model_id, populate_existing=True)
+        rates = model.supplier_rates if model else None
+        if rates:
+            if (
+                not isinstance(rates, dict)
+                or rates.get("currency") != currency
+                or any(
+                    type(rates.get(key)) is not int or rates[key] < 0
+                    for key in ("input_minor_per_million", "output_minor_per_million")
+                )
+            ):
+                raise ApiError(409, 40925, "长回复供应商费率无效或与免费预算币种不一致")
+            estimate = (
+                run.policy["input_max"] * rates["input_minor_per_million"]
+                + run.policy["max_output"] * rates["output_minor_per_million"]
+                + 999_999
+            ) // 1_000_000
+            if estimate > ceiling:
+                raise ApiError(409, 40925, "长回复预计成本超过管理员配置的单次预算上限")
+
+
+def _check_limits(db, run, connection_id, at, *, existing=None, transfer=False):
+    """Under the configuration lock, count this call once at its applicable ceiling."""
     user, budgets = _policies(db, run.user_id, connection_id, run.model_id)
     currency = budgets[0]["currency"]
     ceiling = budgets[-1].get("max_request_minor")
@@ -78,11 +110,30 @@ def reserve(db, run, connection_id, at):
         raise ApiError(409, 40925, "免费 AI 需要同币种预算和已核对的单次成本上限")
 
     day = at.date().isoformat()
-    if _overrun(db, at):
-        raise ApiError(429, 42926, "免费 AI 账单已超过预留，今日调用暂停")
+    tokens = run.policy["input_max"] + run.policy["max_output"]
     entry = AIFreeReservation
     active = (entry.day == day, entry.state != "released")
-    tokens = run.policy["input_max"] + run.policy["max_output"]
+    if existing is not None:
+        if (
+            existing.state != "reserved"
+            or existing.provider_request_id
+            or existing.day != day
+            or existing.currency != currency
+            or existing.actual_tokens is not None
+            or existing.user_id != run.user_id
+            or existing.token_ceiling != tokens
+        ):
+            raise ApiError(409, 40925, "免费 AI 原预留已失效")
+        if not transfer:
+            if existing.model_id != run.model_id or existing.cost_ceiling_minor > ceiling:
+                raise ApiError(409, 40925, "免费 AI 模型或单次成本上限已变更")
+            # A higher limit does not enlarge the hold or change future reconciliation.
+            ceiling = existing.cost_ceiling_minor
+        active = (*active, entry.run_id != run.id)
+
+    _check_extended_ceiling(db, run, currency, ceiling)
+    if _overrun(db, at):
+        raise ApiError(429, 42926, "免费 AI 账单已超过预留，今日调用暂停")
     requests, consumed = db.execute(
         select(
             func.count(),
@@ -114,10 +165,27 @@ def reserve(db, run, connection_id, at):
         for used, policy in zip((total, connection_total, model_total), budgets, strict=False)
     ):
         raise ApiError(429, 42926, "免费 AI 今日供应商预算不足")
+    return currency, ceiling, tokens
+
+
+def reserve(db, run, connection_id, at, *, replace_unsent=False):
+    # Shared configuration lock serializes the platform budget even across users and workers.
+    lock_configuration(db)
+    previous = db.get(AIFreeReservation, run.id) if replace_unsent else None
+    if replace_unsent and previous is None:
+        raise ApiError(409, 40925, "免费 AI 原预留无法安全转移")
+    currency, ceiling, tokens = _check_limits(
+        db, run, connection_id, at, existing=previous, transfer=replace_unsent
+    )
+    if previous is not None:
+        previous.connection_id = connection_id
+        previous.model_id = run.model_id
+        previous.cost_ceiling_minor = ceiling
+        return
     db.add(
-        entry(
+        AIFreeReservation(
             run_id=run.id,
-            day=day,
+            day=at.date().isoformat(),
             user_id=run.user_id,
             connection_id=connection_id,
             model_id=run.model_id,
@@ -129,26 +197,16 @@ def reserve(db, run, connection_id, at):
     )
 
 
-def can_dispatch(db, run, at):
-    lock_configuration(db)
-    entry = db.get(AIFreeReservation, run.id)
-    if entry is None or entry.day != at.date().isoformat():
+def can_dispatch_locked(db, run, at):
+    """The wallet holds configuration from the time check through dispatch commit."""
+    entry = db.get(AIFreeReservation, run.id, populate_existing=True)
+    if entry is None:
         return False
     try:
-        _policies(db, run.user_id, entry.connection_id, run.model_id)
+        _check_limits(db, run, entry.connection_id, at, existing=entry)
     except ApiError:
         return False
-    return not _overrun(db, at)
-
-
-def record_provider_reference(sessions, run_id, reference):
-    # The provider worker may deliver its header after the user has already canceled.
-    # Persist the trace without changing the run terminal state or wallet balance.
-    with sessions.begin() as db:
-        lock_configuration(db)
-        entry = db.get(AIFreeReservation, run_id)
-        if entry and entry.provider_request_id is None and entry.state != "released":
-            entry.provider_request_id = reference
+    return True
 
 
 def finish(db, run):
@@ -162,8 +220,8 @@ def finish(db, run):
         if (
             type(inputs) is int
             and type(outputs) is int
-            and 0 <= inputs <= run.policy["input_max"]
-            and 0 <= outputs <= run.policy["max_output"]
+            and 0 < inputs <= run.policy["input_max"]
+            and 0 < outputs <= run.policy["max_output"]
         ):
             entry.actual_tokens = inputs + outputs
         entry.state = "awaiting_statement"

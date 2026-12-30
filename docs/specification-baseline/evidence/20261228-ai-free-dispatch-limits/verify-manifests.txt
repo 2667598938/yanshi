@@ -1,0 +1,30 @@
+docs/specification-baseline/evidence/20261228-ai-pillow-backport
+INDEPENDENT-AUDIT.md: OK
+README.md: OK
+audit.json: OK
+docs/specification-baseline/evidence/20261228-ai-teleai-contract
+INDEPENDENT-AUDIT.md: OK
+README.md: OK
+official.json: OK
+offline.json: OK
+verify_contract.py: OK
+docs/specification-baseline/evidence/20261228-ai-model-billing-evidence
+678-public-docs.json: OK
+INDEPENDENT-AUDIT.md: OK
+README.md: OK
+catalog.json: OK
+check_catalog.py: OK
+parent-status.json: OK
+test-results.json: OK
+docs/specification-baseline/evidence/20261228-ai-admin-test-security
+INDEPENDENT-AUDIT.md: OK
+README.md: OK
+check-toolchain.mjs: OK
+npm-audit-before.txt: OK
+parent-status.json: OK
+test-results.json: OK
+docs/specification-baseline/evidence/20261228-ai-ci-audit-evidence
+INDEPENDENT-AUDIT.md: OK
+README.md: OK
+parent-results.json: OK
+verify_ci.py: OK

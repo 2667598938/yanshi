@@ -7,11 +7,13 @@ from uuid import uuid4
 
 from sqlalchemy import case, delete, func, select
 
+from ..config import DEFAULT_AI_GENERATION_TIMEOUT
 from ..database import begin_development_transaction
 from ..errors import ApiError
 from ..models import AIConversation, AIMessage, User
 from ..models.ai import (
     AIFreeReservation,
+    AIPlatformConnection,
     AIPlatformModel,
     AIPlatformStatementEntry,
     AIWalletBucket,
@@ -19,16 +21,40 @@ from ..models.ai import (
     AIWalletQuote,
     AIWalletRun,
 )
+from ..serializers import iso
 from ..time import utcnow
-from . import ai_free_budget, ai_model_governance, ai_platform_connections
-from .ai_stream import assistant_message_state
+from . import (
+    ai_free_budget,
+    ai_history,
+    ai_model_governance,
+    ai_platform_connections,
+    ai_routing,
+    ai_supplier_budget,
+    ai_traffic,
+    ai_usage,
+)
+from .ai import SCENES
+from .ai_output_limits import DEFAULT_OUTPUT_TOKENS, model_output_limit
 
-# This version uses synthetic credits only. It is unreachable in production.
-POLICY = {"version": "isolated-text-v1", "input_units": 1, "output_units": 1, "max_output": 256}
+# Default credit policy when a model has no published price.
+POLICY = {
+    "version": "isolated-text-v1",
+    "input_units": 1,
+    "output_units": 1,
+    "max_output": DEFAULT_OUTPUT_TOKENS,
+}
 QUOTE_LIFETIME = timedelta(minutes=2)
 TERMINAL_REASONS = {
+    "provider_model_mismatch": "上游返回了其他模型，已停止交付且未扣费",
+    "channel_limit": "该渠道正在冷却或限流，本次未发送，请稍后再试",
     "provider_failed": "AI 服务异常，请稍后重试",
     "provider_timeout": "模型服务响应超时，本次未扣额度",
+    "provider_rate_limited": "模型服务商正在限流，请稍后再试，本次未扣额度",
+    "provider_access_denied": "模型服务商拒绝了此渠道的访问，请联系管理员检查凭据和模型授权",
+    "provider_not_found": "模型服务商未找到这个模型或接口，请检查模型目录或选择其他模型",
+    "provider_unavailable": "模型服务商暂时无法响应，请稍后再试或选择其他模型",
+    "provider_input_limit": "输入超过当前模型的上下文容量，请缩短本轮内容或选择上下文更大的模型",
+    "provider_output_limit": "模型在生成正文前已用完本轮输出额度，请缩短任务或选择输出额度更高的模型",
     "provider_incomplete": "模型服务未完整返回，本次未扣额度",
     "usage_unverified": "无法核实模型用量，本次未扣额度",
     "canceled": "用户已停止生成",
@@ -97,14 +123,26 @@ def grant(db, user_id, admin_id, key, units, expires_at, *, scope="general"):
 
 def balance(db, user_id):
     now = utcnow()
+    # Wallet sessions retain ORM objects after commit. A different session
+    # can freeze or release units before this read or before the next lock.
     rows = db.scalars(
-        select(AIWalletBucket).where(
+        select(AIWalletBucket)
+        .execution_options(populate_existing=True)
+        .where(
             AIWalletBucket.user_id == user_id,
             AIWalletBucket.scope == "general",
         )
     ).all()
+    spendable = [row for row in rows if row.available and row.valid_at(now)]
+    deadline = min((row.expires_at for row in spendable if row.expires_at), default=None)
     return {
-        "available": sum(row.available for row in rows if row.expires_at > now),
+        "available": sum(row.available for row in spendable),
+        "next_expiry": {
+            "expires_at": iso(deadline),
+            "available": sum(row.available for row in spendable if row.expires_at == deadline),
+        }
+        if deadline
+        else None,
         "reserved": sum(row.reserved for row in rows),
         "policy_version": POLICY["version"],
     }
@@ -115,13 +153,14 @@ def _reserve(db, user_id, run_id, maximum, at):
         return []
     rows = db.scalars(
         select(AIWalletBucket)
+        .execution_options(populate_existing=True)
         .where(
             AIWalletBucket.user_id == user_id,
             AIWalletBucket.scope == "general",
-            AIWalletBucket.expires_at > at,
+            AIWalletBucket.valid_at(at),
             AIWalletBucket.available > 0,
         )
-        .order_by(AIWalletBucket.expires_at, AIWalletBucket.id),
+        .order_by(AIWalletBucket.expires_at.asc().nulls_last(), AIWalletBucket.id),
     ).all()
     if sum(row.available for row in rows) < maximum:
         raise ApiError(402, 40220, "测试额度不足")
@@ -144,6 +183,7 @@ def reconcile_buckets(db, user_id, after_id, limit):
         select(
             AIWalletBucket.id,
             AIWalletBucket.scope,
+            AIWalletBucket.expires_at,
             AIWalletBucket.available,
             AIWalletBucket.reserved,
         )
@@ -159,6 +199,7 @@ def reconcile_buckets(db, user_id, after_id, limit):
         select(
             page.c.id,
             page.c.scope,
+            page.c.expires_at,
             page.c.available,
             page.c.reserved,
             func.count(AIWalletEvent.id).label("event_count"),
@@ -169,15 +210,19 @@ def reconcile_buckets(db, user_id, after_id, limit):
         .group_by(
             page.c.id,
             page.c.scope,
+            page.c.expires_at,
             page.c.available,
             page.c.reserved,
         )
         .order_by(page.c.id)
     ).all()
+    at = utcnow()
     items = [
         {
             "bucket_id": row.id,
             "scope": row.scope,
+            "expires_at": iso(row.expires_at),
+            "expired": row.expires_at is not None and row.expires_at <= at,
             "available": row.available,
             "reserved": row.reserved,
             "ledger_available": int(row.ledger_available),
@@ -202,7 +247,14 @@ def reconcile_run(db, run_id):
             func.sum(case((event.kind == "settle", -event.reserved_delta), else_=0)).label(
                 "debited"
             ),
+            func.sum(case((event.kind == "release", event.available_delta), else_=0)).label(
+                "released"
+            ),
+            func.sum(case((event.kind == "expire", -event.reserved_delta), else_=0)).label(
+                "expired"
+            ),
             func.sum(event.reserved_delta).label("outstanding"),
+            func.sum(event.available_delta).label("available_change"),
         )
         .where(event.run_id == run_id)
         .group_by(event.run_id)
@@ -214,6 +266,9 @@ def reconcile_run(db, run_id):
             totals.c.held,
             totals.c.debited,
             totals.c.outstanding,
+            totals.c.released,
+            totals.c.expired,
+            totals.c.available_change,
             AIFreeReservation,
             AIPlatformStatementEntry,
         )
@@ -224,16 +279,38 @@ def reconcile_run(db, run_id):
         .outerjoin(AIFreeReservation, AIFreeReservation.run_id == AIWalletRun.id)
         .outerjoin(
             AIPlatformStatementEntry,
-            AIPlatformStatementEntry.free_run_id == AIFreeReservation.run_id,
+            (AIPlatformStatementEntry.free_run_id == AIFreeReservation.run_id)
+            | (AIPlatformStatementEntry.wallet_run_id == AIWalletRun.id),
         )
         .where(AIWalletRun.id == run_id)
+        .execution_options(populate_existing=True)
     ).one_or_none()
     if row is None:
         raise ApiError(404, 40401, "生成记录不存在")
-    run, held, debited, outstanding, reservation, statement = row
+    (
+        run,
+        held,
+        debited,
+        outstanding,
+        released,
+        expired,
+        available_change,
+        reservation,
+        statement,
+    ) = row
     expected_outstanding = run.quoted_max if run.state == "reserved" else 0
+    rates = run.policy.get("supplier_rates")
+    estimate = ai_usage.wallet_supplier_estimate(run)
+    requested = run.policy.get("provider_model_id")
     return {
         **receipt(run),
+        "requested_model": requested,
+        "model_matches": False
+        if run.reason == "provider_model_mismatch"
+        else ai_usage.model_match_evidence(requested, run.served_model),
+        "supplier_statement_status": statement.status if statement else None,
+        "estimated_supplier_cost_minor": estimate,
+        "estimated_supplier_currency": rates["currency"] if estimate is not None else None,
         "user_id": run.user_id,
         "model_id": run.model_id,
         "provider_usage_quality": (
@@ -244,21 +321,29 @@ def reconcile_run(db, run_id):
             else "not_dispatched"
         ),
         "supplier_cost_minor": statement.amount_minor if statement else None,
-        **(
-            {
-                "provider_request_id": reservation.provider_request_id,
-                "supplier_statement_id": statement.id if statement else None,
-                "supplier_currency": reservation.currency,
-            }
-            if reservation
-            else {}
+        "provider_request_id": reservation.provider_request_id
+        if reservation
+        else run.provider_request_id,
+        "supplier_statement_id": statement.id if statement else None,
+        "supplier_currency": reservation.currency
+        if reservation
+        else (
+            statement.currency
+            if statement
+            else (run.policy.get("supplier_budget") or {}).get("currency")
+            or (rates or {}).get("currency")
         ),
+        "supplier_budget": run.policy.get("supplier_budget"),
         "ledger_held_units": int(held or 0),
         "ledger_debited_units": int(debited or 0),
         "ledger_outstanding_units": int(outstanding or 0),
+        "ledger_released_units": int(released or 0),
+        "ledger_expired_units": int(expired or 0),
         "consistent": (held or 0) == run.quoted_max
         and (debited or 0) == run.debited
-        and (outstanding or 0) == expected_outstanding,
+        and (outstanding or 0) == expected_outstanding
+        and (available_change or 0) == (released or 0) - run.quoted_max
+        and (released or 0) + (expired or 0) == run.quoted_max - run.debited - expected_outstanding,
     }
 
 
@@ -282,7 +367,7 @@ def _validate_text(body):
     if not body.content or not body.content.strip():
         raise ApiError(400, 40022, "请输入消息")
     if body.image_keys or body.use_tools or body.use_search or body.use_learning_records:
-        raise ApiError(400, 40022, "隔离验收仅支持普通文本")
+        raise ApiError(400, 40022, "当前模型通道仅支持文本对话")
 
 
 def _request_hash(body):
@@ -295,55 +380,44 @@ def _context_hash(messages):
     return hashlib.sha256(json.dumps(messages, ensure_ascii=False).encode()).hexdigest()
 
 
-def _eligible_model(db, user_id, model_id):
-    # Any model the administrator has published and this user may use can carry a conversation.
-    eligible = ai_model_governance.catalog(db, user_id)["models"]
-    if not any(item["id"] == model_id and "text" in item["capabilities"] for item in eligible):
-        raise ApiError(403, 40321, "该模型当前未发布或未授权")
-    return db.get(AIPlatformModel, model_id)
-
-
-def _prepare_context(db, user_id, body, at):
+def _prepare_context(db, user_id, body, at, *, coverage=None):
     convo, history = None, []
     if body.conversation_id is not None:
-        convo = db.get(AIConversation, body.conversation_id)
+        convo = db.get(AIConversation, body.conversation_id, populate_existing=True)
         if convo is None or convo.user_id != user_id:
             raise ApiError(404, 40401, "对话不存在")
         if convo.busy_until and convo.busy_until > at:
             raise ApiError(409, 40901, "该对话仍在生成回答")
         history = list(
             db.scalars(
-                select(AIMessage)
-                .where(
-                    AIMessage.conversation_id == convo.id,
-                )
+                ai_history.conversation_messages(convo.id)
+                .execution_options(populate_existing=True)
                 .order_by(AIMessage.id.desc())
-                .limit(8)
+                .limit(ai_history.HISTORY_SCAN_ROWS + 1)
             )
         )
     messages = [{"role": "user", "content": body.content}]
     size = len(body.content.encode()) + 128
-    # Bound replayed context and conservatively quote UTF-8 bytes plus framing.
-    for row in history:
-        if (
-            row.role not in {"user", "assistant"}
-            or not row.content
-            or row.image_keys not in ("[]", None)
-        ):
-            break
-        if row.role == "assistant":
-            trace = json.loads(row.tool_trace or "{}")
-            if assistant_message_state(trace) != "succeeded":
-                break
-        size += len(row.content.encode()) + 64
-        if size > 16384:
-            size -= len(row.content.encode()) + 64
-            break
-        messages.insert(0, {"role": row.role, "content": row.content})
-    return convo, messages, size
+    instruction = SCENES[body.scene] if body.scene != "general" else None
+    if instruction:
+        size += len(instruction.encode()) + 64
+    # The full current message and scene instruction are never silently shortened.
+    # The configurable history budget governs only which prior pairs fit.
+    pairs, history_size, observed = ai_history.project_complete_turns(
+        history[: ai_history.HISTORY_SCAN_ROWS],
+        byte_budget=max(0, db.info["settings"].ai_history_budget_bytes - size),
+        more_rows=len(history) > ai_history.HISTORY_SCAN_ROWS,
+    )
+    messages[:0] = [{"role": item.role, "content": item.content} for pair in pairs for item in pair]
+    if instruction:
+        messages.insert(0, {"role": "system", "content": instruction})
+    if coverage is not None:
+        coverage.update(observed)
+    return convo, messages, size + history_size
 
 
 def _policy_for_model(model, input_max, free=False):
+    output_max = model_output_limit(model)
     if free:
         return {
             **POLICY,
@@ -351,13 +425,14 @@ def _policy_for_model(model, input_max, free=False):
             "input_units": 0,
             "output_units": 0,
             "input_max": input_max,
+            "max_output": output_max,
             "free_ai": True,
         }
     published = (model.user_credit_pricing or {}).get("published")
     if published is None:
         # Existing isolated fixture traffic can continue without a configured model price.
         return {**POLICY, "input_max": input_max}
-    return {**published, "input_max": input_max}
+    return {**published, "input_max": input_max, "max_output": output_max}
 
 
 def _credit_cost(policy, inputs, outputs):
@@ -374,13 +449,22 @@ def _maximum(policy):
     return _credit_cost(policy, policy["input_max"], policy["max_output"])
 
 
+def _admission_time(db):
+    # The caller holds the user lock. Waiting for configuration can cross a
+    # quote deadline, the queue lease, a traffic minute or a UTC budget day.
+    ai_model_governance.lock_configuration(db)
+    return utcnow()
+
+
 def create_quote(db, user_id, body):
     _validate_text(body)
     lock_wallet(db, user_id)
-    at = utcnow()
-    model = _eligible_model(db, user_id, str(body.model_id))
-    _, messages, size = _prepare_context(db, user_id, body, at)
+    at = _admission_time(db)
+    model, route = ai_routing.select_model_locked(db, user_id, body.model_id, at)
+    coverage = {}
+    _, messages, size = _prepare_context(db, user_id, body, at, coverage=coverage)
     policy = _policy_for_model(model, size, db.info["settings"].ai_isolated_free_enabled)
+    policy.update(route)
     quote = AIWalletQuote(
         id=str(uuid4()),
         user_id=user_id,
@@ -397,7 +481,10 @@ def create_quote(db, user_id, body):
     return {
         "quote_id": quote.id,
         "model_id": model.id,
+        **ai_routing.view(model.id, policy),
         "expires_at": quote.expires_at.isoformat() + "Z",
+        "history_coverage": coverage,
+        "max_output_tokens": quote.policy["max_output"],
         "maximum_units": quote.units,
         "available_units": available,
         "policy_version": policy["version"],
@@ -409,7 +496,9 @@ def begin_run(db, user, body, request_key, quote_id=None):
     lock_wallet(db, user.id)
     fingerprint = _request_hash(body)
     previous = db.scalar(
-        select(AIWalletRun).where(
+        select(AIWalletRun)
+        .execution_options(populate_existing=True)
+        .where(
             AIWalletRun.user_id == user.id,
             AIWalletRun.request_key == request_key,
         )
@@ -424,11 +513,11 @@ def begin_run(db, user, body, request_key, quote_id=None):
         db.commit()
         return previous, None, None
 
-    model = _eligible_model(db, user.id, str(body.model_id))
-    at = utcnow()
+    at = _admission_time(db)
+    model, route = ai_routing.select_model_locked(db, user.id, body.model_id, at)
     convo, messages, size = _prepare_context(db, user.id, body, at)
     free = db.info["settings"].ai_isolated_free_enabled
-    quote = db.get(AIWalletQuote, quote_id) if quote_id else None
+    quote = db.get(AIWalletQuote, quote_id, populate_existing=True) if quote_id else None
     if quote_id:
         if quote is None or quote.user_id != user.id:
             raise ApiError(404, 40421, "报价不存在")
@@ -443,13 +532,35 @@ def begin_run(db, user, body, request_key, quote_id=None):
             raise ApiError(409, 40923, "报价已失效，请重新获取报价")
     connection = ai_platform_connections.get_connection(db, model.connection_id)
     provider = ai_platform_connections.open_provider(connection, db.info["settings"])
+    provider.require_model_match = True
     if convo is None:
         convo = AIConversation(user_id=user.id, scene=body.scene, title=body.content[:20])
         db.add(convo)
         db.flush()
+    # A fresh catalog may remove a quoted fallback, but it cannot add or replace one.
     policy = (
-        {**quote.policy, "quote_id": quote.id} if quote else _policy_for_model(model, size, free)
+        {**quote.policy, "quote_id": quote.id}
+        if quote
+        else {**_policy_for_model(model, size, free), **route}
     )
+    policy["supplier_rates"] = model.supplier_rates
+    # Pin the provider configuration across reservation/dispatch for every new
+    # request; changing a compatibility profile or rotating a key invalidates
+    # any not-yet-dispatched run without exposing the captured credential.
+    policy.update(
+        provider_model_id=model.provider_model_id,
+        provider_model_revision=model.revision,
+        provider_connection_revision=connection.revision,
+    )
+    # Only a model explicitly declared and probed by an administrator may emit
+    # provisional upstream text. Free mode keeps its full cost/token hold on
+    # ambiguous cancellation; paid mode retains settlement-before-delivery.
+    if free and "stream_text" in model.verified_capabilities:
+        policy.update(
+            native_stream=True,
+            stream_model_revision=model.revision,
+            stream_connection_revision=connection.revision,
+        )
     run = AIWalletRun(
         id=str(uuid4()),
         user_id=user.id,
@@ -464,12 +575,15 @@ def begin_run(db, user, body, request_key, quote_id=None):
     )
     db.add(run)
     db.flush()
+    ai_routing.audit(db, run)
     if free:
         ai_free_budget.reserve(db, run, model.connection_id, at)
     else:
+        ai_supplier_budget.reserve(db, run, model.connection_id, at)
         run.allocation = _reserve(db, user.id, run.id, run.quoted_max, at)
     if quote:
         quote.run_id = run.id
+    convo.scene = body.scene
     convo.request_token = run.id
     convo.busy_until = run.expires_at
     convo.updated_at = at
@@ -485,22 +599,151 @@ def begin_run(db, user, body, request_key, quote_id=None):
     return run, provider, (model.provider_model_id, messages)
 
 
-def claim_dispatch(db, user_id, run_id):
+def _run_context(db, run):
+    # Dispatch and settlement must check the current conversation owner.
+    if not run.message_id:
+        return None, None
+    message = db.get(AIMessage, run.message_id, populate_existing=True)
+    if not message:
+        return None, None
+    return message, db.get(AIConversation, message.conversation_id, populate_existing=True)
+
+
+def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERATION_TIMEOUT):
     lock_wallet(db, user_id)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
-    at = utcnow()
-    if run.state != "reserved" or run.dispatched_at is not None or run.expires_at <= at:
+    if (
+        not run
+        or run.user_id != user_id
+        or run.state != "reserved"
+        or run.dispatched_at is not None
+    ):
         db.commit()
         return None
-    if run.policy.get("free_ai") and not ai_free_budget.can_dispatch(db, run, at):
+    at = _admission_time(db)
+    budget = ai_free_budget if run.policy.get("free_ai") else ai_supplier_budget
+    if run.expires_at <= at or not budget.can_dispatch_locked(db, run, at):
         db.commit()
         return None
+    if run.policy.get("native_stream") or "provider_connection_revision" in run.policy:
+        model = db.get(AIPlatformModel, run.model_id, populate_existing=True)
+        connection = (
+            db.get(AIPlatformConnection, model.connection_id, populate_existing=True)
+            if model
+            else None
+        )
+        # Capability or key rotation between reservation and dispatch invalidates
+        # the captured provider. Do not fall back with stale credentials.
+        if (
+            model is None
+            or model.status != "published"
+            or (
+                run.policy.get("native_stream") and "stream_text" not in model.verified_capabilities
+            )
+            or model.revision
+            != run.policy.get("provider_model_revision", run.policy.get("stream_model_revision"))
+            or connection is None
+            or not connection.enabled
+            or connection.revision
+            != run.policy.get(
+                "provider_connection_revision", run.policy.get("stream_connection_revision")
+            )
+        ):
+            db.commit()
+            return None
+        try:
+            ai_routing.require_text_access(db, user_id, run.model_id)
+        except ApiError:
+            db.commit()
+            return None
+    _, convo = _run_context(db, run)
+    if convo is None or convo.request_token != run.id:
+        db.commit()
+        return None
+    if "provider_connection_revision" in run.policy or run.policy.get("native_stream"):
+        epoch = ai_traffic.admit(connection, at, generation_timeout)
+        if epoch:
+            run.policy = {**run.policy, "traffic_epoch": epoch}
+    # The short queue lease ends here. The conversation and its reservation stay
+    # together through the upstream deadline and final settlement.
+    run.expires_at = at + timedelta(seconds=generation_timeout + 30)
+    convo.busy_until = run.expires_at
     run.dispatched_at = at
     db.commit()
     return run
 
 
-def finish(db, user_id, run_id, *, reason=None, result=None):
+def switch_before_send(db, settings, user_id, run_id):
+    """Only the dispatch owner may call this after a transport-proven pre-send failure."""
+    lock_wallet(db, user_id)
+    routing = ai_model_governance.lock_configuration(db)
+    run = db.get(AIWalletRun, run_id, populate_existing=True)
+    at = utcnow()
+    if (
+        not run
+        or run.user_id != user_id
+        or run.state != "reserved"
+        or run.dispatched_at is None
+        or run.expires_at <= at
+    ):
+        return None
+    policy = run.policy
+    backup_id = policy.get("backup_id")
+    if (
+        not policy.get("automatic")
+        or not backup_id
+        or policy.get("route_reason")
+        or routing.default_model_id != run.model_id
+        or routing.fallback_model_id != backup_id
+        or run.model_id == backup_id
+    ):
+        return None
+    _, convo = _run_context(db, run)
+    if convo is None or convo.request_token != run.id:
+        return None
+    ai_routing.require_text_access(db, user_id, run.model_id, backup_id)
+    original = db.get(AIPlatformModel, run.model_id)
+    model = db.get(AIPlatformModel, backup_id)
+    source = ai_platform_connections.get_connection(db, original.connection_id)
+    target = ai_platform_connections.get_connection(db, model.connection_id)
+    if (
+        source.id == target.id
+        or target.revision != policy.get("backup_connection_revision")
+        or model.revision != policy.get("backup_model_revision")
+        or source.revision != policy["provider_connection_revision"]
+        or original.revision != policy["provider_model_revision"]
+        or (policy.get("native_stream") and "stream_text" not in model.verified_capabilities)
+    ):
+        return None
+    replacement = _policy_for_model(model, policy["input_max"], policy.get("free_ai", False))
+    if not ai_routing.priced_like(policy, replacement):
+        return None
+    provider = ai_platform_connections.open_provider(target, settings)
+    provider.require_model_match = True
+    run.model_id = model.id
+    if policy.get("free_ai"):
+        ai_free_budget.reserve(db, run, target.id, at, replace_unsent=True)
+    else:
+        run.policy = {**run.policy, "supplier_rates": model.supplier_rates}
+        ai_supplier_budget.reserve(db, run, target.id, at, replace_unsent=True)
+    epoch = ai_traffic.admit(target, at, settings.ai_generation_timeout_seconds)
+    ai_traffic.observe(db, source, policy.get("traffic_epoch"), "provider_unavailable", user_id, at)
+    run.policy = {
+        **run.policy,
+        "model_name": model.name,
+        "route_reason": "connect_failed",
+        "provider_model_id": model.provider_model_id,
+        "provider_model_revision": model.revision,
+        "provider_connection_revision": target.revision,
+        "supplier_rates": model.supplier_rates,
+        "traffic_epoch": epoch,
+    }
+    ai_routing.audit(db, run)
+    db.commit()
+    return provider, model.provider_model_id
+
+
+def finish(db, user_id, run_id, *, reason=None, result=None, unsent=False, mismatched_model=None):
     lock_wallet(db, user_id)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
     if run is None or run.user_id != user_id:
@@ -508,13 +751,21 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
     if run.state != "reserved" or (reason == "expired" and run.expires_at > utcnow()):
         db.commit()
         return run
+    if (run.dispatched_at is not None and run.policy.get("traffic_epoch")) or run.policy.get(
+        "supplier_budget"
+    ):
+        # Header callbacks hold configuration before updating the run. Acquire
+        # it before any run mutation/autoflush so cancellation cannot invert
+        # that order while recording channel traffic below.
+        ai_model_governance.lock_configuration(db)
     at = utcnow()
-    message = db.get(AIMessage, run.message_id) if run.message_id else None
-    convo = db.get(AIConversation, message.conversation_id) if message else None
+    message, convo = _run_context(db, run)
     if run.expires_at <= at:
         reason = "expired"
     elif not convo or convo.request_token != run.id:
         reason = "interrupted"
+    if mismatched_model and reason == "provider_model_mismatch":
+        run.served_model = mismatched_model
     served_model = None
     truncated = False
     if result:
@@ -527,8 +778,8 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
             or not content
             or type(inputs) is not int
             or type(outputs) is not int
-            or not 0 <= inputs <= run.policy["input_max"]
-            or not 0 <= outputs <= run.policy["max_output"]
+            or not 0 < inputs <= run.policy["input_max"]
+            or not 0 < outputs <= run.policy["max_output"]
         ):
             reason = "usage_unverified"
         else:
@@ -536,14 +787,14 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
 
     remaining = run.debited
     for entry in run.allocation:
-        bucket = db.get(AIWalletBucket, entry["bucket_id"])
+        bucket = db.get(AIWalletBucket, entry["bucket_id"], populate_existing=True)
         allocated = entry["units"]
         debit = min(remaining, allocated)
         if debit:
             _event(db, bucket, user_id, "settle", 0, -debit, run.id)
         refund = allocated - debit
         if refund:
-            restored = refund if bucket.expires_at > at else 0
+            restored = refund if bucket.valid_at(at) else 0
             bucket.available += restored
             _event(
                 db, bucket, user_id, "release" if restored else "expire", restored, -refund, run.id
@@ -570,8 +821,18 @@ def finish(db, user_id, run_id, *, reason=None, result=None):
         convo.request_token = None
         convo.busy_until = None
         convo.updated_at = at
+    if run.dispatched_at is not None and run.policy.get("traffic_epoch"):
+        model = db.get(AIPlatformModel, run.model_id)
+        connection = db.get(AIPlatformConnection, model.connection_id, populate_existing=True)
+        ai_traffic.observe(db, connection, run.policy["traffic_epoch"], reason, user_id, at)
+    if unsent and reason == "provider_unavailable":
+        # The transport proved that no application data reached either provider.
+        # Preserve the circuit observation above but release the user's quota.
+        run.dispatched_at = None
     if run.policy.get("free_ai"):
         ai_free_budget.finish(db, run)
+    else:
+        ai_supplier_budget.finish(run)
     db.commit()
     return run
 
@@ -632,12 +893,15 @@ def sweep_expired(sessions):
 def receipt(run):
     return {
         "run_id": run.id,
+        **ai_routing.view(run.model_id, run.policy),
         "state": run.state,
         "reason": run.reason,
         "quote_units": run.quoted_max,
         "debited_units": run.debited,
         "input_tokens": run.input_tokens,
         "output_tokens": run.output_tokens,
+        "max_output_tokens": run.policy["max_output"],
+        **({"delivery_mode": "native_stream"} if run.policy.get("native_stream") else {}),
         # The model the upstream names in its reply; it can differ from the requested one.
         "served_model": run.served_model,
         "policy_version": run.policy["version"],

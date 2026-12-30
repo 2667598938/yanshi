@@ -214,7 +214,7 @@ def learning_summary(db, user_id, days):
         select(LearningRecord).where(
             LearningRecord.user_id == user_id,
             LearningRecord.deleted == 0,
-            func.json_extract(LearningRecord.body, "$.type").in_(["session", "task", "mistake"]),
+            LearningRecord.kind_expression(db).in_(["session", "task", "mistake"]),
         )
     ).all()
     result = {

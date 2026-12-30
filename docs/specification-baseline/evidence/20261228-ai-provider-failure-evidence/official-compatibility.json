@@ -1,0 +1,73 @@
+{
+  "scope": "Read-only public official documents. No model generation, provider API requests, account login, credentials, repository edits or automatic capability grants. Document links were discovered from the known official page Nuxt SSR catalog or visible 678 documentation links; no provider API path was guessed or called.",
+  "checked_at_utc": "2026-12-28T08:16:00.846635+00:00",
+  "teleai_anthropic": {
+    "url": "https://www.teleai.com.cn/doc/AKxJsPoX7N11msPFN7UM/R5HZSEjwFqL7M0XismLR",
+    "http_status": 200,
+    "observed_at_utc": "2026-12-28T08:15:07.083022+00:00",
+    "sha256": "50a179acef25cec1cb0ebfdc1b1fb8020f0f5ae0d23c309aad29d6e914686621",
+    "raw_public_file": "/workspace/scratch/ai-gw-14-provider-docs/teleai-anthropic.html",
+    "document_title": "星辰语义大模型 - 兼容Anthropic API",
+    "document_updated_at": "2026-12-04 09:38:52",
+    "documented_models": [
+      "Xing4.0-29B-A4B",
+      "TeleChat3-438B-A24B",
+      "Xing4.1-Preview"
+    ],
+    "documented_input_block_types": [
+      "text",
+      "tool_use",
+      "tool_result"
+    ],
+    "xing_vl_or_image_input_documented": false,
+    "max_tokens": "Required total output limit including thinking tokens; thinking.budget_tokens must not exceed max_tokens.",
+    "conclusion": "Current official Anthropic compatibility page does not declare Xing-VL or image blocks. This is absence of a support declaration, not proof that the service can never support them. Current Xing-VL Anthropic vision HTTP400 remains failed/unverified; changing image size or output limit without a relevant contract is not an established fix."
+  },
+  "teleai_xing_vl": {
+    "url": "https://www.teleai.com.cn/doc/V8kLnfmnH1DhV1X4lhpK/vo495VKWgXyTR4WoeD5q",
+    "http_status": 200,
+    "observed_at_utc": "2026-12-28T08:15:06.324821+00:00",
+    "sha256": "ebf34e3d44cf79083a01a9899ae59d4021fb67a923a8528d056f03e308aa33b0",
+    "raw_public_file": "/workspace/scratch/ai-gw-14-provider-docs/teleai-xing-vl.html",
+    "document_title": "Xing-VL2.0(8005400044)-接口文档",
+    "document_updated_at": "2026-12-01 09:00:06",
+    "algorithm_version": "V2.1.0",
+    "documented_route": "https://api-maas.teleai.com.cn/aipaas/mllm/v1/telemm30b/completions",
+    "route_was_called": false,
+    "input_shape": "messages[].content can contain text or image_url blocks; image_url.url accepts data:image-prefixed base64 or publicly accessible HTTP(S) URL.",
+    "image_constraints": {
+      "single_image_max_size_as_documented": "40M",
+      "short_side": "greater than 28",
+      "pixel_area": "h*w < 4096*2160",
+      "maximum_images_per_context": 50
+    },
+    "image_mime_whitelist": "No exhaustive JPEG/PNG MIME whitelist was found in the inspected body. A sample uses data:image/jpeg;base64. The sample alone does not establish that PNG is unsupported.",
+    "output_limit": "max_tokens or max_completion_tokens in (0,6144]; when both are set, max_completion_tokens takes precedence; input plus output remains constrained by context length.",
+    "anthropic_vision_support_documented": false,
+    "implication_for_current_fixture": "32x32 is above the documented short-side threshold and below the pixel-area ceiling. This geometric check does not establish Anthropic image support or explain its HTTP400."
+  },
+  "678_alias": {
+    "reported_request_model": "deepseek-v4.1-flash",
+    "reported_served_model": "deepseek-v4-1-flash-1017",
+    "runtime_observation_source": "Reported by parent task; this researcher did not run or replay model requests.",
+    "official_entrypoint": "https://www.678api.ai/docs/tokenrouter/manual/token-api-config.html",
+    "public_document_pages_checked": 30,
+    "http_200_pages": 28,
+    "http_404_pages": [
+      "https://www.678api.ai/docs/tokenrouter/manual/codex-windows-desktop-config.html",
+      "https://www.678api.ai/docs/tokenrouter/manual/redeem-code.html"
+    ],
+    "exact_id_hits_in_readable_bodies": [],
+    "public_generic_mapping_document": "https://www.678api.ai/docs/tokenrouter/manual/video-api.html",
+    "generic_mapping_scope": "The video manual describes configurable channel model mappings using an unrelated Doubao example. This does not prove a DeepSeek mapping for this account or channel.",
+    "explicit_correspondence_found": false,
+    "conclusion": "No explicit official correspondence for these two DeepSeek IDs was found in the inspected public documentation set. This was a bounded review of linked public documentation, not an assertion that no other supplier statement exists. Keep mismatch rejection and mark alias equivalence unverified; do not whitelist by punctuation or suffix similarity.",
+    "raw_page_metadata_file": "/workspace/scratch/ai-gw-14-provider-docs/678-alias-docs-check.json",
+    "raw_page_metadata_sha256": "45b642004c071831435fabceb665d89bd9dd3de04047af95b1a014c321e7c120"
+  },
+  "unverified_boundaries": [
+    "No authenticated channel/model mapping was inspected.",
+    "No provider account, billing record, model request, error body or permission setting was accessed.",
+    "Public documents cannot establish current account entitlements or a successful current generation."
+  ]
+}

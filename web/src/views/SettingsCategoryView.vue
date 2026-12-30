@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   ChevronRight,
@@ -40,21 +40,39 @@ import { useNotificationsStore } from '../stores/notifications'
 import { SCHOOL_MAP } from '../data/schools'
 import { fmtDate } from '../utils/time'
 import { FIGURES, FIGURE_MAP } from '../data/figures'
-import { db, currentKey } from '../db'
+import {
+  db,
+  currentKey,
+  activeAccountId,
+  localAccountScope,
+  readCurrentRaw,
+  writeCurrentRaw,
+} from '../db'
 import {
   syncNow,
+  inspectLocalCopies,
+  inspectRejectedProfile,
+  inspectRejectedPreferences,
+  inspectRejectedDates,
   enqueueDelete,
   pauseSyncForAccountSwitch,
   resumeSyncAfterAccountSwitch,
 } from '../sync/engine'
+import { reclaimPreview } from '../utils/imageReclaim'
 import { buildBackup } from '../utils/backup'
-import { inspectBackup, restoreBackup } from '../utils/restore'
+import { previewBackup, restoreBackup } from '../utils/restore'
 import { fmtMinutes, todayKey } from '../utils/date'
 import { authApi, publicApi, attachmentApi, messageApi } from '../api'
 import { useSchoolsStore } from '../stores/schools'
 import BlobImage from '../components/BlobImage.vue'
 import ProfileCard from '../components/ProfileCard.vue'
+import PendingDateRepair from '../components/PendingDateRepair.vue'
+import PendingPreferencesRepair from '../components/PendingPreferencesRepair.vue'
+import PendingProfileRepair from '../components/PendingProfileRepair.vue'
+import { deferredCount, reopenConflicts } from '../composables/conflictReview'
+import LocalTaskCopies from '../components/LocalTaskCopies.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
+import { useDailyGoalMinutes } from '../composables/useStudyGoal'
 import { useToast } from '../composables/useToast'
 import { askConfirm } from '../composables/useConfirm'
 import { onboardingEntryHint, shouldShowOnboardingEntry } from '../utils/onboarding'
@@ -117,51 +135,119 @@ const overwriteBackup = ref(false)
 const restoring = ref(false)
 const deleteCloudRecords = ref(false)
 const savingSheet = ref(false)
+const clearing = ref(false)
+let clearScope, previewScope
+let dataGeneration = 0
+let fileSelection = 0
+
+// 预览、清空选项及其异步操作只属于打开它们的页面、会话和本地库。
+function captureDataScope() {
+  const scope = localAccountScope()
+  const owner = auth.user?.id
+  const generation = dataGeneration
+  const isCurrent = () =>
+    generation === dataGeneration &&
+    !auth.activatingAccount &&
+    owner === auth.user?.id &&
+    activeAccountId() === (Number(owner) || null) &&
+    scope.isCurrent()
+  return {
+    db: scope.db,
+    isCurrent,
+    assertCurrent() {
+      if (!isCurrent()) throw new Error('账号或页面已切换，请重新操作')
+    },
+  }
+}
+
+function resetDataActions() {
+  resetStorage()
+  dataGeneration++
+  fileSelection++
+  clearScope = previewScope = null
+  restorePreview.value = null
+  overwriteBackup.value = deleteCloudRecords.value = false
+  clearing.value = restoring.value = syncing.value = false
+  lastSyncAt.value = 0
+  sheetType.value = null
+}
+watch(
+  [() => auth.user?.id, () => auth.sessionGeneration, () => auth.activatingAccount, category],
+  resetDataActions,
+  { flush: 'sync' },
+)
+onBeforeUnmount(resetDataActions)
 
 async function readBackup(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
-  if (!file) return
+  if (!file || restoring.value) return
+  const scope = captureDataScope()
+  const selection = ++fileSelection
+  restorePreview.value = null
   try {
     if (file.size > 100 * 1024 * 1024) throw new Error('备份文件不能超过100MB')
-    const backup = JSON.parse(await file.text())
-    const counts = inspectBackup(backup)
+    const contents = await file.text()
+    if (selection !== fileSelection || !scope.isCurrent()) return
+    const backup = JSON.parse(contents)
+    const counts = await previewBackup(backup, scope)
+    if (selection !== fileSelection || !scope.isCurrent()) return
+    previewScope = scope
     restorePreview.value = { backup, counts }
     overwriteBackup.value = false
   } catch (error) {
-    toast(error.message || '备份文件读取失败')
+    if (selection === fileSelection && scope.isCurrent()) toast(error.message || '备份文件读取失败')
   }
 }
 async function importBackup() {
-  if (restoring.value || !restorePreview.value) return
+  const scope = previewScope
+  if (restoring.value || !restorePreview.value || !scope?.isCurrent()) return
+  const { backup } = restorePreview.value
+  const overwrite = overwriteBackup.value
+  let committed = false
   restoring.value = true
-  await pauseSyncForAccountSwitch()
   try {
-    const result = await restoreBackup(restorePreview.value.backup, {
-      overwrite: overwriteBackup.value,
-    })
+    await pauseSyncForAccountSwitch()
+    scope.assertCurrent()
+    const result = await restoreBackup(backup, { overwrite, scope })
+    committed = true
+    scope.assertCurrent()
+    restorePreview.value = null
     const modules = await Promise.all([
       import('../stores/subjects'),
       import('../stores/tasks'),
       import('../stores/mistakes'),
       import('../stores/learningSettings'),
+      import('../stores/timeNodes'),
     ])
+    scope.assertCurrent()
     const ss = modules[0].useSubjectsStore()
     ss.loaded = false
     await ss.load()
+    scope.assertCurrent()
     const ts = modules[1].useTasksStore()
     ts.loaded = false
     await ts.load()
+    scope.assertCurrent()
     await modules[2].useMistakesStore().load(true)
+    scope.assertCurrent()
     await modules[3].useLearningSettingsStore().load(true)
-    timer.sessions = await db.sessions.toArray()
+    scope.assertCurrent()
+    const [sessions, nodes] = await Promise.all([
+      scope.db.sessions.toArray(),
+      scope.db.timeNodes.toArray(),
+    ])
+    scope.assertCurrent()
+    timer.sessions = sessions
+    modules[4].useTimeNodesStore().list = nodes
     await profile.load(true)
-    restorePreview.value = null
+    scope.assertCurrent()
     toast(`已恢复${result.imported}条，跳过${result.skipped}条重复记录`)
   } catch (error) {
-    toast(error.message || '恢复失败，数据未完整写入')
+    if (scope.isCurrent())
+      toast(committed ? '备份已写入，请刷新页面查看' : error.message || '恢复失败，数据未写入')
   } finally {
-    restoring.value = false
+    if (previewScope === scope) restoring.value = false
     resumeSyncAfterAccountSwitch()
   }
 }
@@ -176,25 +262,37 @@ const lastSyncText = computed(() => {
 
 async function manualSync() {
   if (syncing.value) return
+  const scope = captureDataScope()
+  if (!scope.isCurrent()) return
+  const { db } = scope
   syncing.value = true
   try {
     const ok = await syncNow()
+    scope.assertCurrent()
     const meta = await db.syncMeta.get('lastSyncAt')
-    lastSyncAt.value = meta?.value || 0
     const pending =
       (await db.outbox.count()) +
       (await db.syncMeta.filter((row) => row.key.startsWith('conflict:')).count())
-    toast(
-      ok === false
-        ? '同步失败，请稍后再试'
-        : pending
-          ? `本轮同步完成，仍有${pending}项待同步或待处理`
-          : '已同步',
-    )
+    const rejected = ok === false && pending && (await inspectRejectedProfile(db))
+    const preferences = ok === false && pending && (await inspectRejectedPreferences(db))
+    const dates = ok === false && pending ? await inspectRejectedDates(db) : []
+    const copies = ok === false && pending ? await inspectLocalCopies(db) : []
+    const staleImage =
+      ok === false && pending && (await db.outbox.filter((item) => item.imageIssue).first())
+    scope.assertCurrent()
+    lastSyncAt.value = meta?.value || 0
+    if (rejected) return toast('个人资料待修正，请在本页核对')
+    if (preferences) return toast('学习偏好待修正，请在本页核对')
+    if (dates.length) return toast('有日期待修正，请在本页核对')
+    if (copies.length) return toast('同步未完成，仍有多个本机版本需要核对')
+    if (staleImage) return toast('有错题图片已失效，请在错题本中替换或移除后再同步')
+    if (ok === false) return toast('同步失败，请稍后再试')
+    if (ok !== true) return toast('本轮同步尚未完成，请稍后查看')
+    toast(pending ? `本轮同步完成，仍有${pending}项待同步或待处理` : '已同步')
   } catch {
-    toast('同步失败，请稍后再试')
+    if (scope.isCurrent()) toast('同步失败，请稍后再试')
   } finally {
-    syncing.value = false
+    if (scope.isCurrent()) syncing.value = false
   }
 }
 
@@ -202,6 +300,22 @@ const catalog = useSchoolsStore()
 const schoolCatalog = computed(() => catalog.rows)
 const imageSpace = ref(null)
 const storageBusy = ref(false)
+const storageError = ref('')
+let storageSession
+function resetStorage() {
+  storageSession?.controller.abort()
+  storageSession = null
+  imageSpace.value = null
+  storageBusy.value = false
+  storageError.value = ''
+}
+watch(
+  sheetType,
+  (type) => {
+    if (type !== 'storage') resetStorage()
+  },
+  { flush: 'sync' },
+)
 function fmtBytes(n) {
   const value = Number(n) || 0
   if (value >= 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + 'MB'
@@ -216,18 +330,12 @@ const schoolChoices = computed(() =>
     logo: row.logo_key || SCHOOL_MAP[row.key]?.logo || '',
   })),
 )
-const school = computed(() => {
-  const key = auth.user?.target_school || app.dreamSchool
+const selectedSchoolKey = computed(() => auth.user?.target_school || '')
+const schoolLabel = computed(() => {
+  const key = selectedSchoolKey.value
+  if (!key) return '尚未选择梦校'
   const saved = schoolCatalog.value.find((row) => row.key === key)
-  return saved
-    ? {
-        ...SCHOOL_MAP[key],
-        ...saved.info,
-        name: saved.name,
-        short: saved.short || saved.name,
-        logo: saved.logo_key || SCHOOL_MAP[key]?.logo || '',
-      }
-    : SCHOOL_MAP[key] || { name: key || '尚未选择梦校', motto: '', logo: '' }
+  return saved?.short || saved?.name || SCHOOL_MAP[key]?.short || '梦校资料暂不可用'
 })
 const avatar = computed(() => auth.user?.avatar_key || '')
 const vipUntil = computed(() =>
@@ -235,6 +343,21 @@ const vipUntil = computed(() =>
 )
 const figure = computed(() => FIGURE_MAP[auth.user?.figure_id || 'figure-1'] || FIGURES[0])
 
+const goalMinutes = useDailyGoalMinutes()
+const goalDraft = ref(null)
+// 资料可能在面板打开后才加载完。未输入时跟随本人目标，输入后保留草稿。
+const goalInput = computed({
+  get: () => goalDraft.value ?? (goalMinutes.value ? String(goalMinutes.value) : ''),
+  set(value) {
+    goalDraft.value = value
+    goalError.value = false
+  },
+})
+const goalError = ref(false)
+const goalLabel = computed(() => {
+  if (goalMinutes.value === null) return '目标待设置'
+  return goalMinutes.value === 0 ? '休息日' : fmtMinutes(goalMinutes.value)
+})
 const goals = [
   { min: 120, label: '2 小时' },
   { min: 240, label: '4 小时' },
@@ -244,7 +367,15 @@ const goals = [
 ]
 
 function open(type) {
-  if (type === 'clear') deleteCloudRecords.value = false
+  if (clearing.value) return
+  if (type === 'goal') {
+    goalDraft.value = null
+    goalError.value = false
+  }
+  if (type === 'clear') {
+    clearScope = captureDataScope()
+    deleteCloudRecords.value = false
+  }
   if (type === 'nickname' || type === 'profile') {
     nickDraft.value = auth.user?.nickname || app.nickname
     signatureDraft.value = auth.user?.signature || ''
@@ -255,6 +386,7 @@ function open(type) {
   sheetType.value = type
 }
 function close() {
+  if (clearing.value) return
   sheetType.value = null
 }
 
@@ -295,16 +427,28 @@ async function pickSchool(key) {
   }
 }
 
+function saveGoalDraft() {
+  const input = goalInput.value.trim()
+  const minutes = Number(input)
+  if (!/^\d+$/.test(input) || minutes < 1 || minutes > 1440) {
+    goalError.value = true
+    return
+  }
+  return pickGoal(minutes)
+}
+
 async function pickGoal(min) {
   if (savingSheet.value) return
+  const scope = captureDataScope()
+  if (!scope.isCurrent()) return
   savingSheet.value = true
   try {
     await profile.save({ daily_goal_min: min })
-    app.setDailyGoal(min)
+    if (!scope.isCurrent()) return
     close()
-    toast('今日目标已更新')
+    toast('每日专注目标已更新')
   } catch (e) {
-    toast(e.message)
+    if (scope.isCurrent()) toast(e.message)
   } finally {
     savingSheet.value = false
   }
@@ -331,8 +475,7 @@ async function onAvatarChange(e) {
 
 async function logout() {
   // 各账号使用独立本地库，登出后切换到游客库，未同步数据仍保留在原账号库
-  await auth.logout()
-  router.replace('/login')
+  if ((await auth.logout()) !== false) router.replace('/login')
 }
 
 async function switchAccount() {
@@ -353,8 +496,20 @@ async function openLegal(tab) {
 }
 
 async function exportBackup() {
+  const scope = captureDataScope()
+  if (!scope.isCurrent()) return
   try {
-    const payload = await buildBackup(db, JSON.parse(localStorage.getItem('yanshi:app') || '{}'))
+    // yanshi:app 是多个窗口共享的显示缓存，不能据此判断个人资料归属。
+    const user = auth.user || {}
+    const payload = await buildBackup(scope.db, {
+      nickname: user.nickname,
+      dreamSchool: user.target_school,
+      dailyGoalMin: user.daily_goal_min,
+      examDate: user.exam_date,
+      notifyEnabled: user.notify_enabled,
+      heroCollapsed: app.heroCollapsed,
+    })
+    if (!scope.isCurrent()) return
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -362,45 +517,79 @@ async function exportBackup() {
     a.download = `研时个人学习备份_${todayKey()}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast('已导出个人学习备份（不含全站数据库、图片二进制与管理员配置）')
+    toast('已导出个人学习备份，本机题图和解析图已打包，云端图片仅保存引用')
   } catch {
-    toast('导出失败，图片可能无法读取，请重试')
+    if (scope.isCurrent()) toast('导出失败，图片可能无法读取，请重试')
+  }
+}
+
+async function loadStorage(session) {
+  try {
+    const summary = await attachmentApi.storage()
+    if (!session.current()) return
+    const preview = await reclaimPreview(session.db, summary)
+    if (session.current()) imageSpace.value = preview
+  } catch (error) {
+    if (!session.current()) return
+    imageSpace.value = null
+    storageError.value = error.message || '图片空间读取失败，请重试'
   }
 }
 
 async function openStorage() {
+  const scope = captureDataScope()
+  if (!scope.isCurrent() || !auth.user || auth.awaitingLocalAccount)
+    return toast('请先完成账号登录')
+  resetStorage()
   sheetType.value = 'storage'
-  imageSpace.value = null
-  try {
-    imageSpace.value = await attachmentApi.storage()
-  } catch (e) {
-    toast(e.message)
+  const controller = new AbortController()
+  storageSession = {
+    controller,
+    db: scope.db,
+    current: () => !controller.signal.aborted && scope.isCurrent() && !auth.awaitingLocalAccount,
   }
+  await loadStorage(storageSession)
 }
 
 async function reclaimImages() {
-  if (storageBusy.value) return
-  if (
-    !(await askConfirm(
-      '只回收超过 24 小时且未被题目、相册、聊天、头像或励志投稿引用的图片。确认回收？',
-    ))
-  )
-    return
+  const session = storageSession
+  const preview = imageSpace.value
+  if (storageBusy.value || !session?.current() || !preview?.orphan_count) return
   storageBusy.value = true
   try {
-    const result = await attachmentApi.reclaim()
-    toast(`已回收 ${result.deleted} 张，释放 ${fmtBytes(result.freed_bytes)}`)
-    imageSpace.value = await attachmentApi.storage()
-  } catch (e) {
-    toast(e.message)
+    const confirmed = await askConfirm(
+      `确认回收本次清单中的 ${preview.orphan_count} 张图片？仅处理上传超过 ${preview.grace_hours} 小时、复查后仍未引用的本人图片。其他设备未同步的更改无法核对，回收后无法恢复。`,
+      { signal: session.controller.signal, danger: true, confirmLabel: '确认回收' },
+    )
+    if (!confirmed || !session.current()) return
+    const latest = await reclaimPreview(session.db, preview)
+    if (!session.current()) return
+    if (latest.orphan_count) {
+      const result = await attachmentApi.reclaim(latest.candidates.map((item) => item.key))
+      if (!session.current()) return
+      const pending = result.failed ? `，另有 ${result.failed} 张待系统重试，暂未释放空间` : ''
+      toast(`已回收 ${result.deleted} 张，释放 ${fmtBytes(result.freed_bytes)}${pending}`)
+    } else toast('图片已被本机记录引用，本次未回收')
+    await loadStorage(session)
+  } catch (error) {
+    if (session.current()) toast(error.message || '请重新读取图片清单')
   } finally {
-    storageBusy.value = false
+    if (session.current()) storageBusy.value = false
   }
 }
 
 async function clearData() {
-  await pauseSyncForAccountSwitch()
+  const scope = clearScope
+  if (clearing.value || sheetType.value !== 'clear' || !scope?.isCurrent()) return
+  const { db } = scope
+  const deleteCloud = deleteCloudRecords.value
+  const timerId = timer.current?.id
+  const key = currentKey()
+  let committed = false
+  clearing.value = true
   try {
+    await pauseSyncForAccountSwitch()
+    scope.assertCurrent()
     await db.transaction(
       'rw',
       db.sessions,
@@ -409,9 +598,11 @@ async function clearData() {
       db.outbox,
       db.syncMeta,
       async () => {
+        scope.assertCurrent()
         for (const table of ['sessions', 'tasks', 'mistakes']) {
           for (const row of await db[table].toArray()) {
-            if (deleteCloudRecords.value) await enqueueDelete(table, row.id)
+            scope.assertCurrent()
+            if (deleteCloud) await enqueueDelete(table, row.id)
             else {
               const pending = await db.outbox.where('recordId').equals(row.id).first()
               const conflict = await db.syncMeta.get(`conflict:${row.id}`)
@@ -420,25 +611,32 @@ async function clearData() {
           }
         }
         await db.syncMeta.delete('pullCursor')
+        scope.assertCurrent()
       },
     )
-    if (deleteCloudRecords.value) {
+    committed = true
+    scope.assertCurrent()
+    sheetType.value = null
+    if (
+      deleteCloud &&
+      timer.current?.id === timerId &&
+      JSON.parse(readCurrentRaw(key) || 'null')?.id === timerId
+    ) {
       timer.current = null
       timer.rest = null
       timer.saveCycle()
       timer.stopTicker()
-      localStorage.removeItem(currentKey())
+      if (timerId) writeCurrentRaw(key, null)
     }
-    close()
-    toast(
-      deleteCloudRecords.value
-        ? '学习记录已删除，联网后同步删除'
-        : '已清除已同步缓存，未同步内容保留',
-    )
-    setTimeout(() => location.reload(), 600)
+    toast(deleteCloud ? '学习记录已删除，联网后同步删除' : '已清除已同步缓存，未同步内容保留')
+    setTimeout(() => {
+      if (scope.isCurrent()) location.reload()
+    }, 600)
   } catch {
-    toast('删除失败，请重试')
+    if (scope.isCurrent())
+      toast(committed ? '已清空记录，请刷新页面检查当前计时' : '删除失败，请重试')
   } finally {
+    if (clearScope === scope) clearing.value = false
     resumeSyncAfterAccountSwitch()
   }
 }
@@ -448,7 +646,7 @@ async function togglePrivacy() {
   if (
     next &&
     !(await askConfirm(
-      '开启隐私模式后，小组内其他成员将无法查看你的自习状态、错题、任务、番茄记录、学习热力等全部学习数据；仅管理员仍可管理你的账号（管理员后台用于运维，不展示学习明细）。',
+      '开启隐私模式后，房间成员将无法查看你的自习状态和额外授权的学习信息。错题和题图始终不对房间成员共享。管理员仍可管理账号，后台不展示学习明细。',
     ))
   )
     return
@@ -473,18 +671,23 @@ onMounted(() => {
   if (route.query.edit === 'profile') open('profile')
   catalog.load()
   notifications.refresh()
-  db.syncMeta
-    .get('lastSyncAt')
-    .then((m) => {
-      lastSyncAt.value = m?.value || 0
-    })
-    .catch(() => {})
+
   if (auth.user) {
     app.setNickname(auth.user.nickname)
     if (auth.user.target_school) app.setDreamSchool(auth.user.target_school)
-    if (auth.user.daily_goal_min) app.setDailyGoal(auth.user.daily_goal_min)
+    app.setDailyGoal(goalMinutes.value)
   }
 })
+watch(
+  [category, () => auth.sessionGeneration, () => auth.activatingAccount],
+  async () => {
+    if (category.value !== 'data' || auth.activatingAccount) return
+    const scope = captureDataScope()
+    const meta = await scope.db.syncMeta.get('lastSyncAt').catch(() => null)
+    if (scope.isCurrent()) lastSyncAt.value = meta?.value || 0
+  },
+  { immediate: true },
+)
 function closeAndManageSchools() {
   close()
   router.push('/schools/manage')
@@ -494,6 +697,7 @@ function closeAndManageSchools() {
 <template>
   <div class="settings-shell" :class="{ 'account-shell': category === 'account' }">
     <input
+      :key="auth.sessionGeneration"
       ref="backupInput"
       type="file"
       accept="application/json,.json"
@@ -561,9 +765,7 @@ function closeAndManageSchools() {
           <button type="button" class="row" @click="open('goal')">
             <span class="row-ic c-orange"><Clock3 :size="18" /></span>
             <span class="row-label">每日专注目标</span>
-            <span class="row-val">{{
-              fmtMinutes(auth.user?.daily_goal_min || app.dailyGoalMin)
-            }}</span>
+            <span class="row-val">{{ goalLabel }}</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
           <button type="button" class="row" @click="router.push('/settings/learning')">
@@ -592,7 +794,7 @@ function closeAndManageSchools() {
           <button type="button" class="row" @click="open('school')">
             <span class="row-ic c-blue"><Target :size="18" /></span>
             <span class="row-label">我的梦校</span>
-            <span class="row-val">{{ school.short }}</span>
+            <span class="row-val">{{ schoolLabel }}</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
           <button class="row" @click="router.push('/schools/manage')">
@@ -747,11 +949,42 @@ function closeAndManageSchools() {
         </div>
       </section>
       <section v-if="category === 'data'" class="group">
+        <PendingProfileRepair
+          v-if="auth.user && !auth.activatingAccount && !auth.isSuperAdmin"
+          :key="'repair-' + auth.sessionGeneration"
+          :capture-scope="captureDataScope"
+        />
+        <PendingPreferencesRepair
+          v-if="auth.user && !auth.activatingAccount && !auth.isSuperAdmin"
+          :key="'preferences-' + auth.sessionGeneration"
+          :capture-scope="captureDataScope"
+        />
+        <PendingDateRepair
+          v-if="auth.user && !auth.activatingAccount && !auth.isSuperAdmin"
+          :key="'dates-' + auth.sessionGeneration"
+          :capture-scope="captureDataScope"
+        />
+        <LocalTaskCopies
+          v-if="auth.user && !auth.activatingAccount && !auth.isSuperAdmin"
+          :key="auth.sessionGeneration"
+          :capture-scope="captureDataScope"
+        />
         <div class="card menu">
           <button type="button" class="row" @click="manualSync">
             <span class="row-ic c-blue"><RefreshCw :size="18" /></span>
             <span class="row-label">立即同步</span>
             <span class="row-val">{{ syncing ? '同步中…' : lastSyncText }}</span>
+            <ChevronRight :size="17" class="row-arrow" />
+          </button>
+          <button
+            v-if="auth.user && !auth.activatingAccount && !auth.isSuperAdmin && deferredCount"
+            type="button"
+            class="row"
+            @click="reopenConflicts"
+          >
+            <span class="row-ic c-blue"><ListChecks :size="18" /></span>
+            <span class="row-label">重新核对同步冲突</span>
+            <span class="row-val">{{ deferredCount }} 项</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
           <button type="button" class="row" @click="exportBackup">
@@ -856,12 +1089,12 @@ function closeAndManageSchools() {
               v-for="s in schoolChoices"
               :key="s.key"
               class="school-cell"
-              :class="{ on: s.key === (auth.user?.target_school || app.dreamSchool) }"
+              :class="{ on: s.key === selectedSchoolKey }"
               @click="pickSchool(s.key)"
             >
               <BlobImage :src="s.logo" :alt="s.short" />
               <span>{{ s.short }}</span>
-              <i v-if="s.key === (auth.user?.target_school || app.dreamSchool)" class="tick"
+              <i v-if="s.key === selectedSchoolKey" class="tick"
                 ><Check :size="11" :stroke-width="3"
               /></i>
             </div>
@@ -870,16 +1103,39 @@ function closeAndManageSchools() {
 
         <template v-else-if="sheetType === 'goal'">
           <div class="sheet-title">每日专注目标</div>
+          <p class="sheet-sub">当前为{{ goalLabel }}</p>
+          <form class="goal-custom" @submit.prevent="saveGoalDraft">
+            <label for="goal-minutes">自定义目标（分钟）</label>
+            <div class="goal-entry">
+              <input
+                id="goal-minutes"
+                v-model="goalInput"
+                class="input tnum"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="1–1440"
+                :aria-invalid="goalError"
+                :aria-describedby="goalError ? 'goal-error' : undefined"
+                :disabled="savingSheet"
+              />
+              <button type="submit" class="btn btn-primary" :disabled="savingSheet">
+                {{ savingSheet ? '保存中…' : '保存' }}
+              </button>
+            </div>
+            <p v-if="goalError" id="goal-error" role="alert">请填写 1–1440 之间的整数</p>
+          </form>
           <div class="goal-list">
             <button
               v-for="g in goals"
               :key="g.min"
               class="goal-opt"
-              :class="{ on: g.min === (auth.user?.daily_goal_min || app.dailyGoalMin) }"
+              :class="{ on: g.min === goalMinutes }"
+              :aria-pressed="g.min === goalMinutes"
+              :disabled="savingSheet"
               @click="pickGoal(g.min)"
             >
               <span class="tnum">{{ g.label }}</span>
-              <Check v-if="g.min === (auth.user?.daily_goal_min || app.dailyGoalMin)" :size="16" />
+              <Check v-if="g.min === goalMinutes" :size="16" />
             </button>
           </div>
         </template>
@@ -893,12 +1149,13 @@ function closeAndManageSchools() {
             <p class="about-h">核心功能</p>
             <p>
               番茄专注（倒计时 /
-              正向计时、学习类型）、任务清单、错题本（艾宾浩斯）、热力图与仪表盘；登录后本人的学习数据可跨设备同步；同一房间的研友默认只读互看学习记录，另有一起来学与
+              正向计时、学习类型）、任务清单、错题本（艾宾浩斯）、热力图与仪表盘；登录后本人的学习数据可跨设备同步；同一房间的研友确认后仅共享在线与学习状态，另有一起来学与
               AI 助教。
             </p>
             <p class="about-h">数据与隐私</p>
             <p>
-              按配置控制注册，无摄像头。同受邀小组默认共享错题及题图、任务、番茄、时长和自习状态；开启隐私模式后对组员隐藏。AI会话、Key和资料个人备注始终仅本人可见。可导出备份或退出登录。
+              同房成员确认后仅共享在线与学习状态，其他字段按本房设置授权，开启隐私模式后隐藏。错题、题图和解析图、AI
+              会话、密钥和资料个人备注不参与房间共享。可导出备份或退出登录。
             </p>
           </div>
           <button class="btn btn-primary btn-block mt16" @click="close">知道了</button>
@@ -926,19 +1183,29 @@ function closeAndManageSchools() {
 
         <template v-else-if="sheetType === 'storage'">
           <div class="sheet-title">图片空间与回收</div>
-          <div v-if="!imageSpace" class="sheet-sub">正在读取空间用量…</div>
+          <div v-if="storageError" role="alert" class="sheet-sub">
+            {{ storageError }}
+            <button class="btn btn-outline btn-block" @click="openStorage">重新读取</button>
+          </div>
+          <div v-else-if="!imageSpace" class="sheet-sub">正在读取空间用量…</div>
           <div v-else class="about-body">
             <p>
               已用 {{ fmtBytes(imageSpace.used_bytes) }} / {{ fmtBytes(imageSpace.quota_bytes) }}
             </p>
             <p>
-              可安全回收：{{ imageSpace.orphan_count }} 张，约
+              本次可回收：{{ imageSpace.orphan_count }} 张，约
               {{ fmtBytes(imageSpace.orphan_bytes) }}。
+            </p>
+            <p v-if="imageSpace.held">
+              已保留本机错题、待同步记录或 AI 草稿引用的 {{ imageSpace.held }} 张图片。
+            </p>
+            <p v-if="imageSpace.remaining">
+              每次最多回收 500 张，另外 {{ imageSpace.remaining }} 张需分批核对。
             </p>
             <p class="about-h">回收规则</p>
             <p>
               只处理上传超过 {{ imageSpace.grace_hours }} 小时、且未被错题图片、梦校相册/校徽、AI
-              对话、头像或励志投稿引用的本人附件；仍被使用的图片不会被删除。
+              对话、头像、励志投稿、订单或工单引用的本人附件。运营素材不参与个人空间回收。请先同步其他设备上的记录。
             </p>
             <button
               class="btn btn-outline btn-block"
@@ -957,13 +1224,15 @@ function closeAndManageSchools() {
             默认清除本机已同步缓存，保留未同步记录；联网后可重新拉取。勾选下方选项会删除所有设备上的学习记录，请先导出备份。
           </div>
           <label
-            ><input v-model="deleteCloudRecords" type="checkbox" />
+            ><input v-model="deleteCloudRecords" type="checkbox" :disabled="clearing" />
             同时删除云端学习记录（所有设备）</label
           >
-          <button class="btn btn-danger btn-block" @click="clearData">
-            <Trash2 :size="17" />确认清空
+          <button class="btn btn-danger btn-block" :disabled="clearing" @click="clearData">
+            <Trash2 :size="17" />{{ clearing ? '正在清空…' : '确认清空' }}
           </button>
-          <button class="btn btn-ghost btn-block mt8" @click="close">取消</button>
+          <button class="btn btn-ghost btn-block mt8" :disabled="clearing" @click="close">
+            取消
+          </button>
         </template>
       </div>
     </div>
@@ -1367,6 +1636,23 @@ function closeAndManageSchools() {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.goal-custom {
+  font-size: 14px;
+}
+.goal-entry {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.goal-entry input {
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+}
+#goal-error {
+  margin-top: 6px;
+  color: var(--red);
 }
 .goal-list {
   display: flex;

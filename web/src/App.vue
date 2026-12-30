@@ -20,6 +20,7 @@ import { useNotificationsStore } from './stores/notifications'
 import { useClockStore } from './stores/clock'
 import AdminNav from './components/AdminNav.vue'
 import StudyStatusBar from './components/StudyStatusBar.vue'
+import NoticeBar from './components/NoticeBar.vue'
 import NoticePopup from './components/NoticePopup.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import { useAppearanceStore } from './stores/appearance'
@@ -153,6 +154,7 @@ watch(
       'auth-shell': !showDesktopNav && !auth.isSuperAdmin,
       'admin-shell': auth.isSuperAdmin,
       'login-shell': route.name === 'login',
+      'guest-shell': route.path === GUEST_TASK_PATH,
       'onboarding-shell': route.name === 'onboarding',
     }"
     :style="{ '--notice-h': noticeH + 'px' }"
@@ -186,9 +188,9 @@ watch(
         </button>
       </div>
       <OfflineBanner v-if="route.path !== GUEST_TASK_PATH" />
-      <StudyStatusBar v-if="isLearner" />
+      <StudyStatusBar v-if="isLearner && !auth.activatingAccount" />
     </div>
-    <SessionIssues v-if="isLearner" />
+    <SessionIssues v-if="isLearner && !auth.activatingAccount" />
     <CommunityIssues v-if="isLearner" />
     <main
       id="main-content"
@@ -198,6 +200,21 @@ watch(
       :data-page="route.name"
       tabindex="-1"
     >
+      <NoticeBar
+        v-if="
+          mayRenderRoute &&
+          isLearner &&
+          ['home', 'me', 'vip', 'activities', 'messages'].includes(route.name)
+        "
+        :key="'top-' + auth.user.id + '-' + route.name"
+        placement="top"
+        :page="route.name"
+      />
+      <NoticeBar
+        v-if="mayRenderRoute && isLearner && route.name === 'messages'"
+        :key="'messages-' + auth.user.id"
+        placement="message"
+      />
       <router-view v-if="mayRenderRoute" :key="route.meta.workspace || route.path" />
       <SiteFooter v-if="mayRenderRoute" />
     </main>
@@ -206,7 +223,7 @@ watch(
     <ToastLayer />
     <NoticePopup v-if="isLearner" />
     <ConfirmDialog />
-    <ConflictDialog v-if="isLearner" />
+    <ConflictDialog v-if="isLearner && !auth.activatingAccount" />
   </div>
 </template>
 

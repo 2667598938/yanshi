@@ -1,0 +1,109 @@
+{
+  "commit": "21c8bae4278ccacc0567a6b07ea7f6251fb1fb09",
+  "node": "22.24.0",
+  "npm": "10.9.11",
+  "checks": [
+    {
+      "test": "ci18",
+      "exit_code": 0,
+      "summary": [
+        "added 128 packages in 9s"
+      ],
+      "log_sha256": "d9ef8e97cfb3fa118f8f1c98c66ce068331a3e67b9639f0c74964f1f197be6cb"
+    },
+    {
+      "test": "after-npm",
+      "exit_code": 0,
+      "summary": [
+        "found 0 vulnerabilities"
+      ],
+      "log_sha256": "6d8c5c8f3d7684adb070417bd608d01ae90aa3dc26a65af03ffda4955f38d9a3"
+    },
+    {
+      "test": "after-npm-prod",
+      "exit_code": 0,
+      "summary": [
+        "found 0 vulnerabilities"
+      ],
+      "log_sha256": "6d8c5c8f3d7684adb070417bd608d01ae90aa3dc26a65af03ffda4955f38d9a3"
+    },
+    {
+      "test": "tree18",
+      "exit_code": 0,
+      "summary": [
+        "└─┬ @vue/test-utils@2.6.0",
+        "└─┬ js-beautify@2.0.3 overridden",
+        "├─┬ editorconfig@3.0.2 overridden",
+        "│ ├── minimatch@11.0.28",
+        "│ └── semver@7.8.6",
+        "└─┬ glob@14.0.9 overridden",
+        "└── minimatch@11.0.28 deduped"
+      ],
+      "log_sha256": "3013de07f588d768a0d992635c83d81c9848be68279a42b18a8272ee3c79649f"
+    },
+    {
+      "test": "check18",
+      "exit_code": 0,
+      "summary": [
+        "PASS glob, minimatch, semver and js-beautify with EditorConfig"
+      ],
+      "log_sha256": "5a907153c9e0531b7862899799fa0c554a56ae1e03bed0fe896abcba1fcdd759"
+    },
+    {
+      "test": "web18",
+      "exit_code": 0,
+      "summary": [
+        "# tests 5",
+        "# pass 5",
+        "# fail 0",
+        "Test Files  139 passed | 1 skipped (140)",
+        "Tests  834 passed | 1 skipped (835)",
+        "Duration  170.20s (transform 35.82s, setup 56.94s, import 125.59s, tests 128.57s, environment 117.31s)"
+      ],
+      "log_sha256": "b63314792957bcef854a50383c69e28b1174ecbd87f9bff71d5493070aa227c9"
+    },
+    {
+      "test": "build18",
+      "exit_code": 0,
+      "summary": [
+        "✓ built in 7.96s"
+      ],
+      "log_sha256": "ad6a6dea08cdb65204dd8be18ca4e97b51da67a4f064a67b4baf21a9bcc7b923"
+    },
+    {
+      "test": "browser18",
+      "exit_code": 0,
+      "summary": [
+        "Test Files  1 passed (1)",
+        "Tests  1 passed (1)",
+        "Duration  55.05s (transform 97ms, setup 211ms, import 75ms, tests 54.58s, environment 1ms)"
+      ],
+      "log_sha256": "e12ecd213dbea164eb247ddefba601773eb50234e2e528252ccf6f604d19e493"
+    },
+    {
+      "test": "pg18",
+      "exit_code": 0,
+      "summary": [
+        "17.12 (Debian 17.12-1.pgdg13+1)",
+        "84 passed, 8 warnings in 202.87s (0:03:22)"
+      ],
+      "log_sha256": "7bed55e4cf72b221fb6e7a78fb31898d01d797e7fa865949cf594d3654070815"
+    },
+    {
+      "test": "native18",
+      "exit_code": 0,
+      "summary": [
+        "Pillow 13.0.0 native verified _imagingmath.cpython-312-x86_64-linux-gnu.so d426f562f957a9749c98a16ba69f812e7663b2b418139377a8199124d4c4a0ae"
+      ],
+      "log_sha256": "cbab137cd025cf91e9b38475c4a22fa0d06d4e14e29fb542aebc5039a5790d01"
+    },
+    {
+      "test": "pipcheck18",
+      "exit_code": 0,
+      "summary": [
+        "No broken requirements found."
+      ],
+      "log_sha256": "9261363b733079a641c2e4cc9bc46ffa1d8336945a87f807b6cf68847dbc9b09"
+    }
+  ]
+}

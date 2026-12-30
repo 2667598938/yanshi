@@ -1,13 +1,19 @@
 """商业化接口：商品、订单、沙箱支付、退款、财务与后台商品管理。"""
 
-from fastapi import APIRouter, Depends, Request
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
 from ..models import CommerceProduct
+from ..models.commerce import CommerceBill
 from ..schemas.commerce import (
+    CheckoutQuoteInput,
+    CheckReviewInput,
     CommerceConfigInput,
     CreateOrderInput,
     ProductInput,
@@ -16,7 +22,8 @@ from ..schemas.commerce import (
     RefundReviewInput,
     StartPaymentInput,
 )
-from ..services import commerce
+from ..serializers import iso
+from ..services import commerce, commerce_checks, merchant_bills
 from ..time import utcnow
 
 router = APIRouter(prefix="/api/v1", tags=["commerce"])
@@ -24,14 +31,32 @@ router = APIRouter(prefix="/api/v1", tags=["commerce"])
 
 @router.get("/commerce/products")
 def products(request: Request, db=Depends(get_db)):
+    return _catalog(request, db)
+
+
+@router.get("/commerce/my-products")
+def my_products(request: Request, user=Depends(get_current_user), db=Depends(get_db)):
+    return _catalog(request, db, user)
+
+
+def _catalog(request, db, user=None):
     mode = commerce.payment_mode(db, request.app.state.settings)
     return ok(
         {
             "payment_mode": mode,
             "purchasable": commerce.purchasable(db, request.app.state.settings),
             "manual_purchasable": commerce.manual_purchasable(db, request.app.state.settings),
-            "items": commerce.list_products(db),
+            "items": commerce.list_products(db, user=user),
         }
+    )
+
+
+@router.post("/commerce/quotes")
+def checkout_quote(
+    body: CheckoutQuoteInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
+):
+    return ok(
+        commerce.checkout_quote(db, request.app.state.settings, user, body.sku, body.coupon_code)
     )
 
 
@@ -46,6 +71,7 @@ def create_order(
         body.sku,
         body.idempotency_key,
         body.coupon_code,
+        body.confirmation,
     )
     audit(db, request, "commerce.order.create", user.id, detail=row.order_no)
     db.commit()
@@ -95,9 +121,23 @@ def pay(
             "provider_trade_no": payment.provider_trade_no,
             "payment_url": payment.payment_url,
             "amount_cents": payment.amount_cents,
-            "expires_in": 900,
+            "expires_in": commerce.payment_seconds(payment),
         }
     )
+
+
+@router.post("/commerce/orders/{order_no}/sync-payment")
+def sync_payment(
+    order_no: str,
+    request: Request,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
+    request.app.state.transient.limit(f"payment-sync:{user.id}", 12, 60)
+    row = commerce.sync_payment(db, request.app.state.settings, user.id, order_no)
+    audit(db, request, "commerce.payment.sync", user.id, detail=f"{order_no}:{row.payment_status}")
+    db.commit()
+    return ok(commerce.order_payload(row, include_payments=True, db=db))
 
 
 @router.post("/commerce/orders/{order_no}/sandbox-pay")
@@ -114,6 +154,11 @@ def sandbox_pay(
     return ok(commerce.order_payload(row, include_payments=True, db=db))
 
 
+@router.get("/commerce/orders/{order_no}/refund-preview")
+def preview_refund(order_no: str, user=Depends(get_current_user), db=Depends(get_db)):
+    return ok(commerce.refund_preview(db, user, order_no))
+
+
 @router.post("/commerce/refunds")
 def request_refund(
     body: RefundRequestInput,
@@ -121,7 +166,9 @@ def request_refund(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    row = commerce.request_refund(db, user, body.order_no, body.reason, body.amount_cents)
+    row = commerce.request_refund(
+        db, user, body.order_no, body.reason, body.amount_cents, body.benefit_units
+    )
     audit(db, request, "commerce.refund.request", user.id, detail=row.refund_no)
     db.commit()
     return ok(
@@ -147,7 +194,12 @@ async def webhook(provider: str, request: Request, db=Depends(get_db)):
             db, request.app.state.settings, provider, headers=request.headers, raw_body=body
         )
     else:
-        form = dict(await request.form())
+        fields = await request.form()
+        if len(fields.multi_items()) != len(fields) or any(
+            not isinstance(v, str) for v in fields.values()
+        ):
+            raise ApiError(400, 40001, "支付回调字段重复或类型错误")
+        form = dict(fields)
         result = commerce.handle_webhook(db, request.app.state.settings, provider, params=form)
     if provider == "alipay":
         return PlainTextResponse("success" if result["received"] else "failure")
@@ -208,7 +260,7 @@ def admin_create_product(
         raise ApiError(400, 40001, "Token 商品必须设置发放额度")
     exists = db.scalar(select(CommerceProduct).where(CommerceProduct.sku == body.sku))
     if exists is not None:
-        raise ApiError(409, 40901, "SKU 已存在")
+        raise ApiError(409, 40901, "这个商品编号已使用，请换一个")
     row = CommerceProduct(
         sku=body.sku,
         kind=body.kind,
@@ -231,9 +283,13 @@ def admin_create_product(
     )
     db.add(row)
     audit(db, request, "commerce.product.create", admin.id, detail=body.sku)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 40901, "商品创建冲突，请刷新列表后核对") from None
     db.refresh(row)
-    return ok(commerce.product_payload(row))
+    return ok(commerce.product_payload(row, admin=True))
 
 
 @router.patch("/admin/commerce/products/{sku}")
@@ -244,9 +300,12 @@ def admin_patch_product(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = db.scalar(select(CommerceProduct).where(CommerceProduct.sku == sku))
+    commerce._write(db)
+    row = db.scalar(select(CommerceProduct).where(CommerceProduct.sku == sku).with_for_update())
     if row is None:
         raise ApiError(404, 40401, "商品不存在")
+    if body.expected_version is not None and body.expected_version != row.version:
+        raise ApiError(409, 40901, "商品刚被其他人修改，请重新查看后再保存")
     changed = False
     for field in (
         "title",
@@ -273,12 +332,21 @@ def admin_patch_product(
     if body.featured is not None and bool(row.featured) != body.featured:
         row.featured = 1 if body.featured else 0
         changed = True
+    if row.active and (row.days if row.kind == "membership" else row.token_units) <= 0:
+        raise ApiError(400, 40001, "请先填写有效的会员天数或额度再上架")
     if changed:
         row.version += 1
         row.updated_at = utcnow()
-    audit(db, request, "commerce.product.patch", admin.id, detail=sku)
+    fields = sorted(body.model_fields_set - {"expected_version"})
+    audit(
+        db,
+        request,
+        "commerce.product.patch",
+        admin.id,
+        detail=f"{sku} v{row.version} {','.join(fields)}",
+    )
     db.commit()
-    return ok(commerce.product_payload(row))
+    return ok(commerce.product_payload(row, admin=True))
 
 
 @router.get("/admin/commerce/orders")
@@ -300,7 +368,13 @@ def admin_review_refund(
     admin=Depends(get_admin),
 ):
     row = commerce.review_refund(
-        db, request.app.state.settings, admin, refund_no, body.decision, body.note
+        db,
+        request.app.state.settings,
+        admin,
+        refund_no,
+        body.decision,
+        body.note,
+        body.benefit_units,
     )
     audit(db, request, "commerce.refund.review", admin.id, detail=f"{refund_no}:{body.decision}")
     db.commit()
@@ -320,3 +394,150 @@ def admin_sync_refund(
 @router.get("/admin/commerce/finance")
 def admin_finance(db=Depends(get_db), admin=Depends(get_admin)):
     return ok(commerce.finance_summary(db))
+
+
+@router.get("/admin/commerce/checks")
+def checks(
+    day: date,
+    request: Request,
+    offset: int = Query(0, ge=0),
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    return ok(
+        dict(
+            enabled=request.app.state.settings.commerce_reconciliation_enabled,
+            **commerce_checks.report(db, day, offset),
+        )
+    )
+
+
+@router.get("/admin/commerce/checks/exceptions")
+def pending_receipts(offset: int = Query(0, ge=0), db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(commerce_checks.pending_receipts(db, offset))
+
+
+@router.post("/admin/commerce/checks/run/{day}")
+def run_checks(day: date, request: Request, db=Depends(get_db), admin=Depends(get_admin)):
+    settings = request.app.state.settings
+    if not settings.commerce_reconciliation_enabled:
+        raise ApiError(409, 40901, "渠道对账未开启")
+    audit(db, request, "commerce.check.run", admin.id, detail=day.isoformat())
+    db.commit()
+    return ok(
+        dict(count=commerce_checks.reconcile(request.app.state.session_factory, settings, day))
+    )
+
+
+@router.post("/admin/commerce/checks/{subject}/review")
+def review_check(
+    subject: str,
+    body: CheckReviewInput,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    commerce_checks.review(db, subject, admin.id, body.note)
+    audit(db, request, "commerce.check.review", admin.id, detail=subject)
+    db.commit()
+    return ok()
+
+
+@router.get("/admin/commerce/checks/export")
+def export_checks(day: date, request: Request, db=Depends(get_db), admin=Depends(get_admin)):
+    audit(db, request, "commerce.check.export", admin.id, detail=day.isoformat())
+    db.commit()
+    return PlainTextResponse(
+        commerce_checks.export_csv(db, day),
+        media_type="text/csv",
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": f'attachment; filename="checks-{day.isoformat()}.csv"',
+        },
+    )
+
+
+def _bill_info(bill):
+    return dict(
+        id=bill.id,
+        provider=bill.provider,
+        day=bill.day,
+        actor_id=bill.actor_id,
+        digest=bill.digest,
+        created_at=iso(bill.created_at),
+        **bill.summary,
+    )
+
+
+async def _statement_bytes(request: Request, admin=Depends(get_admin)):
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > merchant_bills.MAX_BYTES:
+            raise ApiError(413, 40001, "账单超过 2 MiB")
+        raw.extend(chunk)
+    return bytes(raw)
+
+
+@router.post("/admin/commerce/bills/{provider}/{day}")
+def import_bill(
+    provider: str,
+    day: date,
+    request: Request,
+    raw: bytes = Depends(_statement_bytes),
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    bill = merchant_bills.import_bill(
+        db,
+        request.app.state.settings,
+        admin.id,
+        provider,
+        day,
+        raw,
+    )
+    audit(db, request, "commerce.bill.import", admin.id, detail=str(bill.id))
+    db.commit()
+    return ok(_bill_info(bill))
+
+
+@router.get("/admin/commerce/bills")
+def bills(day: date, db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(
+        [
+            _bill_info(b)
+            for b in db.scalars(
+                select(CommerceBill)
+                .where(CommerceBill.day == day.isoformat())
+                .order_by(CommerceBill.id.desc())
+            )
+        ]
+    )
+
+
+def _bill_day(db, bill_id):
+    bill = db.get(CommerceBill, bill_id)
+    if not bill:
+        raise ApiError(404, 40401, "未找到账单")
+    return date.fromisoformat(bill.day)
+
+
+@router.get("/admin/commerce/bills/{bill_id}")
+def bill_report(
+    bill_id: int, offset: int = Query(0, ge=0), db=Depends(get_db), admin=Depends(get_admin)
+):
+    return ok(commerce_checks.report(db, _bill_day(db, bill_id), offset, bill_id))
+
+
+@router.get("/admin/commerce/bills/{bill_id}/export")
+def export_bill(bill_id: int, request: Request, db=Depends(get_db), admin=Depends(get_admin)):
+    day = _bill_day(db, bill_id)
+    audit(db, request, "commerce.bill.export", admin.id, detail=str(bill_id))
+    db.commit()
+    return PlainTextResponse(
+        commerce_checks.export_csv(db, day, bill_id),
+        media_type="text/csv",
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": f'attachment; filename="bill-{bill_id}.csv"',
+        },
+    )

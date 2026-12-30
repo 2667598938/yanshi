@@ -1,4 +1,5 @@
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
     DateTime,
@@ -111,6 +112,7 @@ class UserErrorType(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     name = Column(String(20), nullable=False)
+    revision = Column(BigInteger, nullable=False, default=1, server_default="1")
     created_at = Column(DateTime, default=now, nullable=False)
 
 

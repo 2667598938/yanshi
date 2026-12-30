@@ -1,3 +1,4 @@
+import os
 import re
 from pathlib import Path
 
@@ -12,8 +13,15 @@ from app.seed import seed
 
 @pytest.fixture
 def client(tmp_path):
+    socket_dir = os.environ.get("YANSHI_TEST_ROOM_SOCKET")
+    if socket_dir is not None:
+        from app.tests.postgres_room_runtime import check_room_database, room_database
+
+        database_url = room_database(socket_dir)
+    else:
+        database_url = "sqlite:///" + (tmp_path / "test.sqlite").as_posix()
     settings = Settings(
-        database_url="sqlite:///" + (tmp_path / "test.sqlite").as_posix(),
+        database_url=database_url,
         environment="test",
         auth_password_only=False,  # 旧渠道回归显式开放；默认内测策略有独立边界测试。
         mail_console=True,
@@ -27,7 +35,10 @@ def client(tmp_path):
         account_max_users=0,  # 房间用例需构造第5个账号；账号名额另有独立验收用例。
     )
     app = create_app(settings)
-    Base.metadata.create_all(bind=app.state.engine)
+    if socket_dir is None:
+        Base.metadata.create_all(bind=app.state.engine)
+    else:
+        check_room_database(app.state.engine, database_url)
     session_factory = app.state.session_factory
     with session_factory() as db:
         seed(db, settings, echo=lambda *a: None)

@@ -522,6 +522,60 @@ function clearForm() {
 </style>
 
 <style scoped>
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .rw-balance-card{border:1px solid var(--line);border-radius:18px;}.ub-r2 .rw-balance-num{font-variant-numeric:tabular-nums;letter-spacing:-.04em;}.ub-r2 .rw-item{border:1px solid var(--line);border-radius:14px;min-width:0;}.ub-r2 .rw-item-main{min-width:0;overflow-wrap:anywhere;}.ub-r2 .rw-redeem{min-height:38px;}.ub-r2 .rw-form-actions{flex-wrap:wrap;gap:8px;}.ub-r2 .rw-event{font-variant-numeric:tabular-nums;}.ub-r2 .rw-redeem:not(:disabled):active{transform:scale(.96);}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .rw-balance-card {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.ub-r2 .rw-balance-num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.ub-r2 .rw-item {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-width: 0;
+}
+.ub-r2 .rw-item-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ub-r2 .rw-redeem {
+  min-height: 38px;
+}
+.ub-r2 .rw-form-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ub-r2 .rw-event {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 .rw-redeem:not(:disabled):active {
+  transform: scale(0.96);
+}
 </style>

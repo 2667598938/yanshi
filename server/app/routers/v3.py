@@ -16,7 +16,7 @@ import json
 import uuid
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
@@ -80,7 +80,7 @@ def _task_records(db, user_id):
         select(LearningRecord).where(
             LearningRecord.user_id == user_id,
             LearningRecord.deleted == 0,
-            func.json_extract(LearningRecord.body, "$.type") == "task",
+            LearningRecord.kind_expression(db) == "task",
         )
     ).all()
     return [(r, json.loads(r.body)) for r in rows]
@@ -205,7 +205,8 @@ class PaperInput(BaseModel):
     year: int = Field(ge=1900, le=2100)
     subject: str = Field(min_length=1, max_length=100)
     score: float = Field(ge=0, le=1000)
-    attempt: int = Field(default=1, ge=1, le=2)
+    # Match the signed integer used by the existing database column.
+    attempt: int = Field(default=1, ge=1, le=2_147_483_647)
 
 
 def _paper_payload(row):
@@ -223,6 +224,8 @@ def _paper_payload(row):
 def list_papers(
     year: int | None = None,
     subject: str | None = None,
+    after_id: int | None = Query(None, ge=0, le=2_147_483_647),
+    limit: int = Query(500, ge=1, le=500),
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -231,9 +234,12 @@ def list_papers(
         query = query.where(PaperScore.year == year)
     if subject:
         query = query.where(PaperScore.subject == subject)
-    rows = db.scalars(
-        query.order_by(PaperScore.year, PaperScore.subject, PaperScore.attempt).limit(500)
-    ).all()
+    if after_id is None:
+        # Legacy callers expect year/subject/attempt ordering; cursor clients start at 0.
+        query = query.order_by(PaperScore.year, PaperScore.subject, PaperScore.attempt)
+    else:
+        query = query.where(PaperScore.id > after_id).order_by(PaperScore.id)
+    rows = db.scalars(query.limit(limit)).all()
     return ok([_paper_payload(r) for r in rows])
 
 
@@ -258,11 +264,9 @@ def create_paper(body: PaperInput, user=Depends(get_current_user), db=Depends(ge
             attempt=body.attempt,
         )
         db.add(row)
-        db.flush()
-        award_stars(db, user.id, "paper", str(row.id))
         db.commit()
         db.refresh(row)
-        return ok({**_paper_payload(row), "stars_awarded": STAR_RULES["paper"]})
+        return ok({**_paper_payload(row), "stars_awarded": 0})
 
 
 @router.delete("/paper-scores/{score_id}")
@@ -1220,7 +1224,7 @@ def get_overview(user=Depends(get_current_user), db=Depends(get_db)):
         .where(
             LearningRecord.user_id == user.id,
             LearningRecord.deleted == 0,
-            func.json_extract(LearningRecord.body, "$.type") == "mistake",
+            LearningRecord.kind_expression(db) == "mistake",
         )
     )
     streak, _ = _streak_days(db, user.id, today)

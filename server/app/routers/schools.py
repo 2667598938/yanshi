@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from ..deps import get_admin, get_current_user, get_db, require_enabled_feature
 from ..errors import ApiError, ok
-from ..models import Attachment, DeletedBuiltinSchool, School
+from ..models import DeletedBuiltinSchool, School
 from ..schemas.school import SchoolAlbumAppend, SchoolInput, SchoolUpdate
 from ..serializers import iso
 from ..services.schools import visible_schools
@@ -51,18 +51,16 @@ def personal_override(db, row, user_id):
 
 
 def validate_school_images(db, keys, user):
-    from ..services.attachments import can_view
+    from ..services.attachments import can_view, lock_attachments
 
-    for key in set(keys) - {""}:
-        row = db.scalar(
-            select(Attachment).where(
-                Attachment.object_key == key,
-                Attachment.biz_type == "school",
-                Attachment.deleted_at.is_(None),
-            )
-        )
-        if not row or not can_view(row, user, db):
-            raise ApiError(400, 40001, "院校图片必须使用校园图片上传入口生成的有效附件")
+    keys = set(keys) - {""}
+    if not keys:
+        return
+    images = lock_attachments(db, keys=keys)
+    if len(images) != len(keys) or any(
+        row.biz_type != "school" or not can_view(row, user, db) for row in images
+    ):
+        raise ApiError(400, 40001, "院校图片必须使用校园图片上传入口生成的有效附件")
 
 
 def to_dict(row: School):

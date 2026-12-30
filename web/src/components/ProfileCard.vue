@@ -8,6 +8,7 @@ import { useTimerStore } from '../stores/timer'
 import { useSchoolsStore } from '../stores/schools'
 import { SCHOOL_MAP } from '../data/schools'
 import { attachmentApi } from '../api'
+import { fmtMinutes } from '../utils/date'
 import { useToast } from '../composables/useToast'
 import { goalCompletionPercent, useDailyGoalMinutes } from '../composables/useStudyGoal'
 defineProps({ showEdit: { type: Boolean, default: true } })
@@ -20,12 +21,14 @@ const auth = useAuthStore(),
 const fileInput = ref(null),
   uploading = ref(false)
 const school = computed(() => {
-  const key = auth.user?.target_school || app.dreamSchool
+  const key = auth.user?.target_school
+  if (!key) return { name: '选择你的梦校', logo: '' }
   const saved = catalog.rows.find((row) => row.key === key)
   return {
     ...(SCHOOL_MAP[key] || {}),
     ...saved?.info,
     ...saved,
+    name: saved?.name || SCHOOL_MAP[key]?.name || '梦校资料暂不可用',
     logo: saved?.logo_key || SCHOOL_MAP[key]?.logo || '',
   }
 })
@@ -33,10 +36,7 @@ const goalMinutes = useDailyGoalMinutes()
 const todayMinutes = computed(() => Math.max(0, Math.round(timer.todayMin || 0)))
 const goalPercent = computed(() => goalCompletionPercent(timer.todayMin, goalMinutes.value))
 const goalFill = computed(() => Math.min(100, Math.max(0, goalPercent.value)))
-const goalText = computed(() => {
-  const h = goalMinutes.value / 60
-  return `${(todayMinutes.value / 60).toFixed(todayMinutes.value % 60 ? 1 : 0)}h / ${Number.isInteger(h) ? h : h.toFixed(1)}h`
-})
+const goalText = computed(() => [todayMinutes.value, goalMinutes.value].map(duration).join(' / '))
 function duration(min) {
   const total = Math.max(0, Math.round(min || 0)),
     h = Math.floor(total / 60),
@@ -117,7 +117,7 @@ onMounted(() => {
 
     <router-link class="school-chip" to="/dream-wall">
       <School :size="14" />
-      <span>{{ school.name || '选择你的梦校' }}</span>
+      <span>{{ school.name }}</span>
       <small v-if="school.city">{{ school.city }}</small>
     </router-link>
 
@@ -139,7 +139,7 @@ onMounted(() => {
         <span :style="{ width: `${goalFill}%` }"></span>
       </div>
       <small v-if="goalPercent !== null"
-        >{{ goalPercent }}% · 目标 {{ goalMinutes / 60 }} 小时</small
+        >{{ goalPercent }}% · 目标 {{ fmtMinutes(goalMinutes) }}</small
       >
       <small v-else>{{ goalMinutes === 0 ? '休息日' : '目标待设置' }}</small>
     </div>

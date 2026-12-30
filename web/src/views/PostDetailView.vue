@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Send, Trash2, MessageCircle } from 'lucide-vue-next'
 import { postApi } from '../api'
-import { queuePostEdit, queuePostDelete, cachedPosts } from '../sync/community'
+import { queuePostEdit, queuePostDelete, cachedPost, SYNCED_EVENT } from '../sync/community'
+import { localAccountScope } from '../db'
 import { scheduleSync } from '../sync/engine'
 import { fmtShort } from '../utils/time'
 import BlobImage from '../components/BlobImage.vue'
@@ -49,12 +50,12 @@ function fmtTime(v) {
 async function load() {
   try {
     const [p, cs] = await Promise.all([postApi.get(id.value), postApi.comments(id.value)])
-    const cached = (await cachedPosts()).find((x) => x.id === p.id)
-    post.value = cached?.pending ? { ...p, ...cached } : p
+    const cached = await cachedPost(p.id)
+    post.value = cached?.pending && !cached.deleted_at ? { ...p, ...cached } : p
     comments.value = cs
   } catch (e) {
-    const cached = !e.status ? (await cachedPosts()).find((p) => p.id === id.value) : null
-    if (cached) {
+    const cached = !e.status ? await cachedPost(id.value) : null
+    if (cached && !cached.deleted_at) {
       post.value = cached
       toast('离线中，显示本机帖子')
     } else {
@@ -126,7 +127,31 @@ async function removePost() {
   }
 }
 
-onMounted(load)
+async function refreshPendingPost() {
+  if (!post.value?.pending || editing.value) return
+  const scope = localAccountScope()
+  const current = post.value
+  const saved = await cachedPost(current.id)
+  if (
+    !saved ||
+    !scope.isCurrent() ||
+    current !== post.value ||
+    editing.value ||
+    current.id !== id.value
+  )
+    return
+  if (saved.deleted_at) {
+    router.replace('/posts')
+    return
+  }
+  post.value = saved
+}
+
+onMounted(() => {
+  window.addEventListener(SYNCED_EVENT, refreshPendingPost)
+  load()
+})
+onBeforeUnmount(() => window.removeEventListener(SYNCED_EVENT, refreshPendingPost))
 function startEditing() {
   editText.value = post.value.content
   editing.value = true
@@ -381,6 +406,61 @@ function startEditing() {
 
 <style scoped>
 /* R2: preserve existing business events, permissions and data. */
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}.ub-r2 :is(.btn,.primary,.ghost):active:not(:disabled){transform:scale(.98);}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .post{border:1px solid var(--line);border-radius:16px;}.ub-r2 .p-content,.ub-r2 .cmt-text{line-height:1.8;overflow-wrap:anywhere;}.ub-r2 .cmt{padding-block:14px;}.ub-r2 .cmt.child{border-inline-start:2px solid var(--line);}.ub-r2 .reply-btn{min-height:36px;}.ub-r2 .composer-row{gap:8px;}.ub-r2 .composer-row .input{min-width:0;}.ub-r2 .reply-hint{border-radius:8px;animation:ub-local-in .2s both;}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 :is(.btn, .primary, .ghost):active:not(:disabled) {
+  transform: scale(0.98);
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .post {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.ub-r2 .p-content,
+.ub-r2 .cmt-text {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.ub-r2 .cmt {
+  padding-block: 14px;
+}
+.ub-r2 .cmt.child {
+  border-inline-start: 2px solid var(--line);
+}
+.ub-r2 .reply-btn {
+  min-height: 36px;
+}
+.ub-r2 .composer-row {
+  gap: 8px;
+}
+.ub-r2 .composer-row .input {
+  min-width: 0;
+}
+.ub-r2 .reply-hint {
+  border-radius: 8px;
+  animation: ub-local-in 0.2s both;
+}
 </style>

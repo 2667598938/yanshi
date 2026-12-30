@@ -7,7 +7,7 @@
 import html
 import re
 
-import bleach
+import nh3
 
 ALLOWED_TAGS = {
     "p",
@@ -41,10 +41,10 @@ ALLOWED_TAGS = {
     "span",
 }
 ALLOWED_ATTRIBUTES = {
-    "a": ["href", "title"],
-    "img": ["src", "alt", "width", "height"],
-    "th": ["colspan", "rowspan"],
-    "td": ["colspan", "rowspan"],
+    "a": {"href", "title"},
+    "img": {"src", "alt", "width", "height"},
+    "th": {"colspan", "rowspan"},
+    "td": {"colspan", "rowspan"},
 }
 ALLOWED_PROTOCOLS = {"http", "https", "mailto"}
 TAG_RE = re.compile(r"<[^>]+>")
@@ -55,12 +55,13 @@ def sanitize_html(value):
     """清洗运营富文本；返回可直接 v-html 的 HTML。"""
     if not value:
         return ""
-    return bleach.clean(
+    return nh3.clean(
         str(value),
         tags=ALLOWED_TAGS,
         attributes=ALLOWED_ATTRIBUTES,
-        protocols=ALLOWED_PROTOCOLS,
-        strip=True,
+        url_schemes=ALLOWED_PROTOCOLS,
+        # Keep the existing link attribute allowlist on both reads and writes.
+        link_rel=None,
         strip_comments=True,
     ).strip()
 

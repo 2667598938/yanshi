@@ -15,6 +15,7 @@ import {
   number,
   observationStatuses,
   probeFailure,
+  probeIdentity,
   useLocalPage,
   useRequest,
 } from './state'
@@ -37,7 +38,7 @@ const creditConfirmed = ref(false)
 const creditFields = [
   ['input_units_per_million', '每百万供应商输入 Token 消耗的研时 Token', 0, 1000000000],
   ['output_units_per_million', '每百万供应商输出 Token 消耗的研时 Token', 0, 1000000000],
-  ['max_output', '单次最大输出 Token', 1, 4096],
+  ['max_output', '单次最大输出 Token（免费与计费共用）', 1, 4096],
 ]
 const savedCreditDraft = computed(() => {
   const draft = creditTarget.value?.user_credit_pricing?.draft
@@ -182,6 +183,7 @@ function open(mode, item = null) {
     inputRate: item?.supplier_rates?.input_minor_per_million ?? '',
     outputRate: item?.supplier_rates?.output_minor_per_million ?? '',
     probeMax: item?.probe_max_cost_minor ?? '',
+    probeOutput: 32,
     userId: '',
     allowed: true,
     capability: item?.capabilities.includes('text') ? 'text' : (item?.capabilities[0] ?? ''),
@@ -236,7 +238,11 @@ async function save() {
     await run(async () => {
       observation.value = null
       try {
-        observation.value = await aiAdminApi.probe(item.id, input.capability)
+        observation.value = await aiAdminApi.probe(
+          item.id,
+          input.capability,
+          ['text', 'stream_text'].includes(input.capability) ? input.probeOutput : undefined,
+        )
       } finally {
         // A failed probe can still reserve budget or change verified capabilities.
         const [models, overview] = await Promise.allSettled([
@@ -499,6 +505,14 @@ async function transition(item, nextStatus) {
                   </span>
                   <small v-if="!item.capabilities.length">未配置能力</small>
                 </div>
+                <small v-if="item.reported_capabilities?.length"
+                  >目录声明（未实测） ·
+                  {{
+                    item.reported_capabilities
+                      .map((key) => labelFor(capabilityLabels, key))
+                      .join('、')
+                  }}</small
+                >
                 <small v-if="item.status !== 'published' && !isTextVerified(item)"
                   >缺少已验证的文本能力</small
                 >
@@ -734,12 +748,25 @@ async function transition(item, nextStatus) {
               </option>
             </select></label
           >
+          <label v-if="['text', 'stream_text'].includes(form.capability)">
+            本次探测输出上限（Token）
+            <input
+              v-model.number="form.probeOutput"
+              type="number"
+              min="32"
+              max="256"
+              required
+              name="probe-output"
+            />
+            <small>若思考耗尽默认的 32 Token，可核对费率后提高上限，仍受单次和每日预算限制。</small>
+          </label>
           <div v-if="observation" class="ai-notice" role="status">
             <span
               >探测结果
               <strong>{{ labelFor(observationStatuses, observation.status) }}</strong></span
             >
             <span v-if="failure">{{ failure }}</span>
+            <span class="ai-break">{{ probeIdentity(observation) }}</span>
             <span
               >延迟
               {{

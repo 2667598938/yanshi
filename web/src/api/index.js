@@ -1,5 +1,5 @@
 // 后端接口集中封装（统一前缀 /api/v1）。所有方法返回 data 部分。
-import { http, streamPost } from './http'
+import { http, streamPost, fetchBlob } from './http'
 
 // 多标签页共享 refresh Cookie，按顺序轮换，避免同时续期互相作废。
 function sessionCookieRequest(request) {
@@ -28,8 +28,14 @@ export const authApi = {
       auth: false,
       query: { accepted_terms: accepted },
     }),
-  oauthExchange: (ticket) =>
-    sessionCookieRequest(() => http.post('/auth/oauth/exchange', { ticket }, { auth: false })),
+  oauthExchange: (ticket, password) =>
+    sessionCookieRequest(() =>
+      http.post(
+        '/auth/oauth/exchange',
+        password ? { ticket, password, confirm_link: true } : { ticket },
+        { auth: false },
+      ),
+    ),
   phoneSendCode: (phone) => http.post('/auth/phone/send-code', { phone }, { auth: false }),
   phoneVerify: (phone, code, accepted = false) =>
     sessionCookieRequest(() =>
@@ -46,7 +52,8 @@ export const authApi = {
       http.post('/auth/login', { email, password, remember }, { auth: false }),
     ),
   refresh: () => sessionCookieRequest(() => http.post('/auth/refresh', {}, { auth: false })),
-  logout: () => sessionCookieRequest(() => http.post('/auth/logout', {})),
+  logout: (isCurrent = () => true) =>
+    sessionCookieRequest(() => (isCurrent() ? http.post('/auth/logout', {}) : false)),
   resetPassword: (body) => http.post('/auth/reset-password', body, { auth: false }),
   me: () => http.get('/auth/me'),
   updateMe: (body) => http.put('/users/me', body),
@@ -61,8 +68,10 @@ export const syncApi = {
 }
 
 // ------------------------------------------------------------ 自习室
+// A timeout bounds each fetch attempt. A lost write response still needs a fresh read.
+const roomRequestOptions = { timeoutMs: 15000 }
 export const roomApi = {
-  get: (id) => http.get(id ? `/rooms/${id}` : '/room'),
+  get: (id) => http.get(id ? `/rooms/${id}` : '/room', roomRequestOptions),
   heartbeat: (body, id) => http.post(id ? `/rooms/${id}/heartbeat` : '/room/heartbeat', body),
   ranking: (range, id) =>
     http.get(id ? `/rooms/${id}/ranking` : '/room/ranking', { query: { range } }),
@@ -77,8 +86,9 @@ export const roomApi = {
     http.post(`/rooms/${id}/join`, { code, accept_sharing: acceptSharing }),
   joinByCode: (code, acceptSharing = false) =>
     http.post('/rooms/join-by-code', { code, accept_sharing: acceptSharing }),
+  updateSharing: (id, data) => http.put(`/rooms/${id}/sharing`, data, roomRequestOptions),
   confirmSharing: (id) => http.post(`/rooms/${id}/sharing/confirm`, { accept_sharing: true }),
-  preview: (id) => http.get(`/rooms/${id}/preview`),
+  preview: (id) => http.get(`/rooms/${id}/preview`, roomRequestOptions),
   sfuToken: (id) => http.get(`/rooms/${id}/sfu-token`),
   apply: (id, message = '', acceptSharing = false) =>
     http.post(`/rooms/${id}/apply`, { message, accept_sharing: acceptSharing }),
@@ -88,6 +98,18 @@ export const roomApi = {
   leave: (id) => http.post(`/rooms/${id}/leave`, {}),
   update: (id, body) => http.patch(`/rooms/${id}`, body),
   newCode: (id) => http.post(`/rooms/${id}/code`, {}),
+  offerTransfer: (id, recipient, revision) =>
+    http.post(
+      `/rooms/${id}/transfer`,
+      { to_account: recipient, expected_revision: revision },
+      roomRequestOptions,
+    ),
+  decideTransfer: (id, action, revision) =>
+    http.post(
+      `/room-transfers/${id}/${action}`,
+      { expected_revision: revision },
+      roomRequestOptions,
+    ),
   kick: (id, uid) => http.del(`/rooms/${id}/members/${uid}`),
   dissolve: (id) => http.del(`/rooms/${id}`),
 }
@@ -107,9 +129,10 @@ export const attachmentApi = {
       return result
     })
   },
-  uploadImage: (file, biz) => {
+  uploadImage: (file, biz, mistakeSlot) => {
     const fd = new FormData()
     fd.append('file', file)
+    if (biz === 'mistake' && mistakeSlot) fd.append('mistake_slot', mistakeSlot)
     const scope = localAccountScope()
     return http.post('/attachments/image', fd, { query: { biz } }).then(async (result) => {
       await cacheImage(result.key, file, scope)
@@ -117,8 +140,8 @@ export const attachmentApi = {
     })
   },
   remove: (key) => http.del('/attachments', { query: { key } }),
-  storage: () => http.get('/attachments/storage'),
-  reclaim: () => http.post('/attachments/reclaim', {}),
+  storage: () => http.get('/attachments/storage', { query: { include_candidates: true } }),
+  reclaim: (keys) => http.post('/attachments/reclaim-selected', keys),
 }
 
 // ------------------------------------------------------------ 院校
@@ -168,6 +191,7 @@ export const aiApi = {
   models: (body) => http.post('/ai/models', body),
   conversations: () => http.get('/ai/conversations'),
   createConversation: (body) => http.post('/ai/conversations', body),
+  branchConversation: (id, body) => http.post(`/ai/conversations/${id}/branches`, body),
   conversation: (id) => http.get(`/ai/conversations/${id}`),
   renameConversation: (id, title) => http.put(`/ai/conversations/${id}`, { title }),
   deleteConversation: (id) => http.del(`/ai/conversations/${id}`),
@@ -184,41 +208,73 @@ export const operationApi = {
   contacts: (placement = 'me') => http.get('/operation/contacts', { query: { placement } }),
 }
 
+// 渠道请求在服务端有 10 秒超时。客户端超时后由订单页核对原单。
+const checkoutOptions = { timeoutMs: 15000 }
 export const commerceApi = {
-  products: () => http.get('/commerce/products', { auth: false }),
-  createManualOrder: (sku, idempotencyKey, note = '', couponCode = '') =>
-    http.post('/commerce/manual-orders', {
-      sku,
-      idempotency_key: idempotencyKey,
-      note,
-      coupon_code: couponCode,
-    }),
+  products: (personal = false) =>
+    personal
+      ? http.get('/commerce/my-products', checkoutOptions)
+      : http.get('/commerce/products', { auth: false, ...checkoutOptions }),
+  quote: (sku, couponCode = '') =>
+    http.post('/commerce/quotes', { sku, coupon_code: couponCode }, checkoutOptions),
+  createManualOrder: (sku, idempotencyKey, note = '', couponCode = '', confirmation) =>
+    http.post(
+      '/commerce/manual-orders',
+      {
+        sku,
+        idempotency_key: idempotencyKey,
+        note,
+        coupon_code: couponCode,
+        ...(confirmation && { confirmation }),
+      },
+      checkoutOptions,
+    ),
   manualOrders: () => http.get('/commerce/manual-orders'),
   manualOrder: (orderNo) => http.get(`/commerce/manual-orders/${orderNo}`),
   markManualContacted: (orderNo) => http.post(`/commerce/manual-orders/${orderNo}/contacted`, {}),
   submitManualProof: (orderNo, proofKeys, note = '') =>
     http.post(`/commerce/manual-orders/${orderNo}/proof`, { proof_keys: proofKeys, note }),
   cancelManualOrder: (orderNo) => http.post(`/commerce/manual-orders/${orderNo}/cancel`, {}),
-  createOrder: (sku, idempotencyKey, couponCode = '') =>
-    http.post('/commerce/orders', {
-      sku,
-      idempotency_key: idempotencyKey,
-      coupon_code: couponCode,
-    }),
+  createOrder: (sku, idempotencyKey, couponCode = '', confirmation) =>
+    http.post(
+      '/commerce/orders',
+      {
+        sku,
+        idempotency_key: idempotencyKey,
+        coupon_code: couponCode,
+        ...(confirmation && { confirmation }),
+      },
+      checkoutOptions,
+    ),
   cancelOrder: (orderNo) => http.post(`/commerce/orders/${orderNo}/cancel`, {}),
   orders: () => http.get('/commerce/orders'),
-  order: (orderNo) => http.get(`/commerce/orders/${orderNo}`),
+  order: (orderNo) => http.get(`/commerce/orders/${encodeURIComponent(orderNo)}`, checkoutOptions),
   pay: (orderNo, provider = 'sandbox') =>
-    http.post(`/commerce/orders/${orderNo}/pay`, { provider }),
+    http.post(`/commerce/orders/${encodeURIComponent(orderNo)}/pay`, { provider }, checkoutOptions),
+  syncPayment: (orderNo) =>
+    http.post(`/commerce/orders/${encodeURIComponent(orderNo)}/sync-payment`, {}, checkoutOptions),
   sandboxPay: (orderNo) => http.post(`/commerce/orders/${orderNo}/sandbox-pay`, {}),
-  refund: (orderNo, reason, amountCents = null) =>
-    http.post('/commerce/refunds', { order_no: orderNo, reason, amount_cents: amountCents }),
+  refundPreview: (orderNo) =>
+    http.get('/commerce/orders/' + encodeURIComponent(orderNo) + '/refund-preview'),
+  refund: (orderNo, reason, amountCents = null, units = null) =>
+    http.post('/commerce/refunds', {
+      order_no: orderNo,
+      reason,
+      amount_cents: amountCents,
+      benefit_units: units,
+    }),
 }
 
 export const marketingApi = {
-  campaigns: (placement = 'activity') => http.get('/marketing/campaigns', { query: { placement } }),
-  claim: (campaignId, idempotencyKey) =>
-    http.post(`/marketing/campaigns/${campaignId}/claim`, { idempotency_key: idempotencyKey }),
+  campaigns: (placement = 'activity', campaignId) =>
+    http.get('/marketing/campaigns', {
+      query: { placement, ...(campaignId ? { campaign_id: campaignId } : {}) },
+    }),
+  claim: (campaignId, idempotencyKey, expectedVersion) =>
+    http.post(`/marketing/campaigns/${campaignId}/claim`, {
+      idempotency_key: idempotencyKey,
+      expected_version: expectedVersion,
+    }),
   event: (campaignId, kind, eventKey = '') =>
     http.post(`/marketing/campaigns/${campaignId}/event`, { kind, event_key: eventKey }),
   claims: () => http.get('/marketing/claims'),
@@ -269,6 +325,9 @@ export const supportApi = {
 }
 
 export const adminSupportApi = {
+  schedules: (start) => http.get('/admin/support/schedules', { query: { start } }),
+  schedule: (body) => http.post('/admin/support/schedules', body),
+  cancelSchedule: (id) => http.del('/admin/support/schedules/' + id),
   list: (status = '', assignee = '') =>
     http.get('/admin/support/tickets', { query: { status, assignee } }),
   agents: () => http.get('/admin/support/agents'),
@@ -307,8 +366,10 @@ export const adminNoticeApi = {
   list: () => http.get('/admin/notices'),
   create: (body) => http.post('/admin/notices', body),
   patch: (id, body) => http.patch(`/admin/notices/${id}`, body),
-  publish: (id) => http.post(`/admin/notices/${id}/publish`, {}),
-  revoke: (id) => http.post(`/admin/notices/${id}/revoke`, {}),
+  publish: (id, expected_version) =>
+    http.post(`/admin/notices/${id}/publish`, {}, { query: { expected_version } }),
+  revoke: (id, expected_version) =>
+    http.post(`/admin/notices/${id}/revoke`, {}, { query: { expected_version } }),
   stats: (id) => http.get(`/admin/notices/${id}/stats`),
 }
 
@@ -316,7 +377,8 @@ export const adminMarketingApi = {
   campaigns: () => http.get('/admin/marketing/campaigns'),
   createCampaign: (body) => http.post('/admin/marketing/campaigns', body),
   patchCampaign: (id, body) => http.patch(`/admin/marketing/campaigns/${id}`, body),
-  setStatus: (id, status) => http.post(`/admin/marketing/campaigns/${id}/status`, { status }),
+  setStatus: (id, status, expected_version) =>
+    http.post(`/admin/marketing/campaigns/${id}/status`, { status, expected_version }),
   claims: (status = '') => http.get('/admin/marketing/claims', { query: status ? { status } : {} }),
   reviewClaim: (claimNo, decision, note = '') =>
     http.post(`/admin/marketing/claims/${claimNo}/review`, { decision, note }),
@@ -326,25 +388,49 @@ export const adminMarketingApi = {
 }
 
 export const adminCommerceApi = {
+  bills: (day) => http.get('/admin/commerce/bills', { query: { day } }),
+  importBill: (provider, day, file) =>
+    http.post(
+      '/admin/commerce/bills/' + encodeURIComponent(provider) + '/' + encodeURIComponent(day),
+      file,
+    ),
+  bill: (id, offset) => http.get('/admin/commerce/bills/' + id, { query: { offset } }),
+  exportBill: (id) => fetchBlob('/api/v1/admin/commerce/bills/' + id + '/export'),
+  checks: (day, offset) => http.get('/admin/commerce/checks', { query: { day, offset } }),
+  pendingReceipts: (offset) => http.get('/admin/commerce/checks/exceptions', { query: { offset } }),
+  runChecks: (day) => http.post('/admin/commerce/checks/run/' + encodeURIComponent(day), {}),
+  reviewCheck: (subject, note) =>
+    http.post('/admin/commerce/checks/' + encodeURIComponent(subject) + '/review', { note }),
+  exportChecks: (day) =>
+    fetchBlob('/api/v1/admin/commerce/checks/export?day=' + encodeURIComponent(day)),
   contacts: () => http.get('/admin/operation/contacts'),
   createContact: (body) => http.post('/admin/operation/contacts', body),
   updateContact: (id, body) => http.patch(`/admin/operation/contacts/${id}`, body),
   disableContact: (id) => http.del(`/admin/operation/contacts/${id}`),
   manualOrders: (status = '') =>
     http.get('/admin/commerce/manual-orders', { query: status ? { status } : {} }),
-  manualOrder: (orderNo) => http.get(`/admin/commerce/manual-orders/${orderNo}`),
+  manualOrder: (orderNo) =>
+    http.get(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}`),
   transitionManual: (orderNo, action, note = '') =>
-    http.post(`/admin/commerce/manual-orders/${orderNo}/transition`, { action, note }),
+    http.post(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}/transition`, {
+      action,
+      note,
+    }),
   giftManual: (body) => http.post('/admin/commerce/manual-orders/gift', body),
   config: () => http.get('/admin/commerce/config'),
   setConfig: (paymentMode) => http.put('/admin/commerce/config', { payment_mode: paymentMode }),
   products: () => http.get('/admin/commerce/products'),
   createProduct: (body) => http.post('/admin/commerce/products', body),
-  patchProduct: (sku, body) => http.patch(`/admin/commerce/products/${sku}`, body),
+  patchProduct: (sku, body) =>
+    http.patch(`/admin/commerce/products/${encodeURIComponent(sku)}`, body),
   orders: () => http.get('/admin/commerce/orders'),
   refunds: () => http.get('/admin/commerce/refunds'),
-  reviewRefund: (refundNo, decision, note = '') =>
-    http.post(`/admin/commerce/refunds/${refundNo}/review`, { decision, note }),
+  reviewRefund: (refundNo, decision, note = '', units = null) =>
+    http.post(`/admin/commerce/refunds/${refundNo}/review`, {
+      decision,
+      note,
+      benefit_units: units,
+    }),
   syncRefund: (refundNo) => http.post(`/admin/commerce/refunds/${refundNo}/sync`, {}),
   finance: () => http.get('/admin/commerce/finance'),
 }
@@ -358,8 +444,10 @@ export const requestApi = {
 export const errorTypeApi = {
   list: () => http.get('/mistake/error-types'),
   create: (name) => http.post('/mistake/error-types', { name }),
-  rename: (id, name) => http.put(`/mistake/error-types/${id}`, { name }),
-  remove: (id) => http.del(`/mistake/error-types/${id}`),
+  rename: (id, name, version) =>
+    http.put(`/mistake/error-types/${id}`, { name }, { query: { expected_version: version } }),
+  remove: (id, version) =>
+    http.del(`/mistake/error-types/${id}`, { query: { expected_version: version } }),
 }
 
 export const noticeApi = {
@@ -436,6 +524,9 @@ export const adminApi = {
     http.get('/admin/resources', { query: { status, after_id } }),
   reviewResource: (id, body) => http.post(`/admin/resources/${id}/review`, body),
   config: () => http.get('/admin/config'),
+  operationPolicy: () => http.get('/admin/operation-policy'),
+  saveOperationPolicy: (body) => http.put('/admin/operation-policy', body),
+  cancelEmail: (id) => http.post('/admin/email-jobs/' + id + '/cancel', {}),
   diagnostics: () => http.get('/admin/diagnostics'),
   batchInvites: (body) => http.post('/admin/invites/batch', body),
   emailJobs: (status = 'all') => http.get('/admin/email-jobs', { query: { status } }),

@@ -1,20 +1,28 @@
-import { db, activeAccountId } from '../db'
-import { writeRecord } from '../sync/engine'
-import { validateLearningSettings } from '../stores/learningSettings'
+import { localAccountScope, activeAccountId } from '../db'
+import { assertRestoreTargets, writeRecord } from '../sync/engine'
+import { restorePreferences } from '../stores/learningSettings'
+import { useAuthStore } from '../stores/auth'
+import { validateTimedRecord } from './learningRecordValidation'
+import { checkProfile } from './profileValidation'
+import { parseGoalMinutes } from '../composables/useStudyGoal'
 
 const TABLES = ['subjects', 'sessions', 'tasks', 'mistakes', 'timeNodes']
-const PROFILE_FIELDS = new Set([
-  'nickname',
-  'target_school',
-  'signature',
-  'figure_id',
-  'daily_goal_min',
-  'exam_date',
-  'notify_enabled',
-  'privacy_mode',
-  'custom_motto',
-  'onboarding_state',
-])
+
+function restoreProfile(profile) {
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile))
+    throw new Error('个人资料字段无效')
+  const { privacy_mode, ...fields } = profile
+  const { value, errors } = checkProfile(fields)
+  const problem = Object.values(errors)[0]
+  if (problem) throw new Error('备份中的' + problem)
+  // 服务端仅允许本人已有的休息日原样回传，不能通过旧备份新设 0 分钟。
+  if (value.daily_goal_min === 0) {
+    const { user } = useAuthStore()
+    if (!user || user.id !== activeAccountId() || parseGoalMinutes(user.daily_goal_min) !== 0)
+      throw new Error('当前账号并非休息日，无法恢复备份中的零分钟目标')
+  }
+  return value
+}
 
 export function inspectBackup(backup) {
   if (!backup || backup.app !== 'yanshi' || ![3, 4, 5].includes(backup.version))
@@ -28,17 +36,50 @@ export function inspectBackup(backup) {
     if (!Array.isArray(rows)) throw new Error('备份数据不完整')
     counts[table] = rows.length
     for (const row of rows) {
-      if (!row || typeof row.id !== 'string' || !row.id || row.id.length > 500 || ids.has(row.id))
+      if (
+        !row ||
+        typeof row.id !== 'string' ||
+        !row.id ||
+        row.id.length > 500 ||
+        ids.has(row.id) ||
+        ['profile', 'learning-settings'].includes(row.id)
+      )
         throw new Error('备份记录标识无效或重复')
-      if (['user_id', 'userId', 'password', 'token', 'apiKey', 'owner'].some((key) => key in row))
+      if (
+        ['user_id', 'userId', 'password', 'token', 'apiKey', 'owner', 'revision'].some(
+          (key) => key in row,
+        )
+      )
         throw new Error('备份包含不允许恢复的字段')
       ids.add(row.id)
     }
   }
+  // Detect collisions before validating individual rows, including settings
+  // which share the server's ID namespace with all learning records.
+  for (const table of ['tasks', 'timeNodes'])
+    for (const row of backup[table] ?? []) validateTimedRecord(table, row)
   if (ids.size > 20000) throw new Error('单次恢复最多20000条记录')
-  if (backup.learningSettings) validateLearningSettings(backup.learningSettings)
-  if (backup.profile && Object.keys(backup.profile).some((key) => !PROFILE_FIELDS.has(key)))
-    throw new Error('个人资料字段无效')
+  if (backup.learningSettings != null) restorePreferences(backup.learningSettings)
+  if (backup.profile != null) restoreProfile(backup.profile)
+  return counts
+}
+
+function restoreTargets(backup) {
+  const targets = new Map()
+  for (const table of TABLES) for (const row of backup[table] ?? []) targets.set(row.id, table)
+  if (backup.profile != null) targets.set('profile', 'kv')
+  if (backup.learningSettings != null) targets.set('learning-settings', 'kv')
+  return targets
+}
+
+export async function previewBackup(backup, scope) {
+  scope.assertCurrent()
+  const counts = inspectBackup(backup)
+  const { db } = scope
+  await db.transaction('r', [...TABLES, 'outbox', 'syncMeta'], () =>
+    assertRestoreTargets(db, restoreTargets(backup)),
+  )
+  scope.assertCurrent()
   return counts
 }
 
@@ -62,7 +103,12 @@ function restoreImage(value) {
   return new Blob([bytes], { type: match[1] })
 }
 
-export async function restoreBackup(backup, { overwrite = false } = {}) {
+export async function restoreBackup(
+  backup,
+  { overwrite = false, scope = localAccountScope() } = {},
+) {
+  scope.assertCurrent()
+  const { db } = scope
   inspectBackup(backup)
   // 在进入事务前完成所有图片解码；任何损坏图片都会阻止整次恢复。
   const prepared = {}
@@ -87,6 +133,10 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
     db.outbox,
     db.syncMeta,
     async () => {
+      scope.assertCurrent()
+      // 预览后其他窗口仍可能写入。与实际导入共用同一事务重新核对。
+      await assertRestoreTargets(db, restoreTargets(backup))
+      scope.assertCurrent()
       for (const table of TABLES) {
         for (const row of prepared[table]) {
           const current = await db[table].get(row.id)
@@ -94,6 +144,7 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
             result.skipped += 1
             continue
           }
+          scope.assertCurrent()
           await writeRecord(table, { ...row, _rev: current?._rev || 0 })
           result.imported += 1
         }
@@ -102,14 +153,11 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
         ['learning-settings', 'preferences', backup.learningSettings],
         ['profile', 'profile', backup.profile],
       ]) {
-        if (!value) continue
-        if (type === 'profile') {
-          value = Object.fromEntries(
-            Object.entries(value).filter(([key]) => key !== 'privacy_mode'),
-          )
-        }
+        if (value == null) continue
+        value = type === 'profile' ? restoreProfile(value) : restorePreferences(value)
         const current = await db.kv.get(key)
         if (current && !overwrite) continue
+        scope.assertCurrent()
         await writeRecord('kv', {
           key,
           id: key,
@@ -119,6 +167,7 @@ export async function restoreBackup(backup, { overwrite = false } = {}) {
           updatedAt: Date.now(),
         })
       }
+      scope.assertCurrent()
     },
   )
   return result

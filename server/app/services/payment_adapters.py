@@ -6,11 +6,12 @@
 
 import base64
 import json
+import re
 import secrets
 import time
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -51,6 +52,43 @@ class WebhookEvent:
     currency: str
     paid: bool
     payload: dict
+
+
+@dataclass
+class RefundNotice:
+    event_id: str
+    order_no: str
+    provider_trade_no: str
+    total_cents: int
+    refund_no: str
+    provider_refund_no: str
+    amount_cents: int | None
+    status: str
+
+
+def _identifier(value):
+    if not isinstance(value, str) or not value.strip() or len(value) > 80:
+        raise PaymentError("渠道单号无效")
+    return value
+
+
+def _cents(value):
+    if type(value) is not int or value <= 0:
+        raise PaymentError("渠道金额无效")
+    return value
+
+
+def _yuan(value):
+    if not re.fullmatch(r"[0-9]{1,14}(?:[.][0-9]{1,2})?", str(value)):
+        raise PaymentError("支付宝金额无效")
+    return _cents(int(Decimal(str(value)) * 100))
+
+
+def _unique(items):
+    data = dict(items)
+    if len(data) != len(items):
+        raise PaymentError("渠道回包存在重复字段")
+    return data
 
 
 def _pem_value(value):
@@ -150,7 +188,7 @@ class WechatPayAdapter:
             )
             if response.status_code >= 400:
                 raise PaymentError(f"微信支付下单失败：HTTP {response.status_code}")
-            data = response.json()
+            data = self._signed_json(response)
             code_url = data.get("code_url", "")
             if not code_url:
                 raise PaymentError("微信支付下单未返回二维码链接")
@@ -160,7 +198,7 @@ class WechatPayAdapter:
         except (httpx.HTTPError, ValueError) as exc:
             raise PaymentError("微信支付网络请求失败") from exc
 
-    def verify_webhook(self, headers, raw_body, now=None):
+    def _verify_signature(self, headers, raw_body, now=None):
         if not self.configured():
             raise PaymentError("微信支付商户凭证未配置")
         platform_key = getattr(self.settings, "wechat_pay_platform_public_key", "")
@@ -188,8 +226,19 @@ class WechatPayAdapter:
             raise
         except Exception as exc:
             raise PaymentError("微信支付回调验签失败") from exc
+
+    def _signed_json(self, response):
+        text = response.content.decode("utf-8")
+        self._verify_signature(response.headers, text)
+        data = json.loads(text, object_pairs_hook=_unique)
+        if not isinstance(data, dict):
+            raise PaymentError("微信回包不是对象")
+        return data
+
+    def verify_webhook(self, headers, raw_body, now=None):
+        self._verify_signature(headers, raw_body, now)
         try:
-            outer = json.loads(raw_body)
+            outer = json.loads(raw_body, object_pairs_hook=_unique)
             resource = outer["resource"]
             key = self.settings.wechat_pay_api_v3_key.encode()
             ciphertext = base64.b64decode(resource["ciphertext"])
@@ -198,11 +247,35 @@ class WechatPayAdapter:
                 ciphertext,
                 str(resource.get("associated_data", "")).encode(),
             )
-            data = json.loads(plain)
+            data = json.loads(plain, object_pairs_hook=_unique)
         except Exception as exc:
             raise PaymentError("微信支付回调解密失败") from exc
-        if data.get("mchid") != self.settings.wechat_pay_mch_id:
+        if not isinstance(data, dict) or data.get("mchid") != self.settings.wechat_pay_mch_id:
             raise PaymentError("微信支付回调商户号不一致")
+        amount = data.get("amount")
+        if not isinstance(amount, dict) or amount.get("currency", "CNY") != "CNY":
+            raise PaymentError("微信支付回调金额或币种无效")
+        if "refund_status" in data or str(outer.get("event_type")).startswith("REFUND."):
+            status = data.get("refund_status")
+            if (
+                status not in ("SUCCESS", "CLOSED", "ABNORMAL")
+                or outer.get("event_type") != "REFUND." + status
+                or data.get("appid", self.settings.wechat_pay_app_id)
+                != self.settings.wechat_pay_app_id
+            ):
+                raise PaymentError("微信退款通知状态或应用不一致")
+            return RefundNotice(
+                _identifier(outer.get("id")),
+                _identifier(data.get("out_trade_no")),
+                _identifier(data.get("transaction_id")),
+                _cents(amount.get("total")),
+                _identifier(data.get("out_refund_no")),
+                _identifier(data.get("refund_id")),
+                _cents(amount.get("refund")),
+                self._refund_status(status),
+            )
+        if outer.get("event_type") != "TRANSACTION.SUCCESS" or amount.get("currency") != "CNY":
+            raise PaymentError("微信支付回调类型或币种无效")
         if data.get("appid") != self.settings.wechat_pay_app_id:
             raise PaymentError("微信支付回调应用号不一致")
         if data.get("trade_state") == "SUCCESS" and not data.get("transaction_id"):
@@ -210,10 +283,10 @@ class WechatPayAdapter:
         amount = data.get("amount") or {}
         paid = data.get("trade_state") == "SUCCESS"
         return WebhookEvent(
-            event_id=str(outer.get("id") or f"wechat:{data.get('transaction_id', '')}"),
-            order_no=str(data.get("out_trade_no", "")),
-            provider_trade_no=str(data.get("transaction_id", "")),
-            amount_cents=int(amount.get("total") or 0),
+            event_id=outer.get("id") or f"wechat:{data.get('transaction_id', '')}",
+            order_no=_identifier(data.get("out_trade_no")),
+            provider_trade_no=_identifier(data.get("transaction_id")) if paid else "",
+            amount_cents=_cents(amount.get("total")),
             currency=str(amount.get("currency") or "CNY"),
             paid=paid,
             payload={
@@ -227,7 +300,7 @@ class WechatPayAdapter:
         return {
             "SUCCESS": "success",
             "PROCESSING": "processing",
-            "ABNORMAL": "failed",
+            "ABNORMAL": "processing",
             "CLOSED": "failed",
         }.get(str(value or "").upper(), "processing")
 
@@ -239,6 +312,8 @@ class WechatPayAdapter:
             {
                 "out_trade_no": order_no,
                 "out_refund_no": refund_no,
+                "notify_url": getattr(self.settings, "wechat_pay_notify_url", "")
+                or self.settings.public_origin.rstrip("/") + "/api/v1/commerce/webhooks/wechat",
                 "reason": (reason or "研时退款")[:80],
                 "amount": {
                     "refund": int(amount_cents),
@@ -260,12 +335,19 @@ class WechatPayAdapter:
             )
             if response.status_code >= 400:
                 raise PaymentError(f"微信退款申请失败：HTTP {response.status_code}")
-            data = response.json()
+            data = self._signed_json(response)
         except PaymentError:
             raise
         except (httpx.HTTPError, ValueError) as exc:
             raise PaymentError("微信退款申请网络请求失败") from exc
-        provider_refund_no = str(data.get("refund_id") or "")
+        if (
+            not isinstance(data, dict)
+            or data.get("out_refund_no") != refund_no
+            or not isinstance(data.get("amount"), dict)
+            or data["amount"].get("currency") != "CNY"
+        ):
+            raise PaymentError("微信退款单号或币种不一致")
+        provider_refund_no = _identifier(data.get("refund_id"))
         if not provider_refund_no:
             raise PaymentError("微信退款申请未返回退款单号")
         return RefundResult(
@@ -273,7 +355,7 @@ class WechatPayAdapter:
             refund_no,
             provider_refund_no,
             self._refund_status(data.get("status")),
-            int((data.get("amount") or {}).get("refund") or amount_cents),
+            _cents((data.get("amount") or {}).get("refund")),
             data,
         )
 
@@ -289,12 +371,19 @@ class WechatPayAdapter:
             )
             if response.status_code >= 400:
                 raise PaymentError(f"微信退款查询失败：HTTP {response.status_code}")
-            data = response.json()
+            data = self._signed_json(response)
         except PaymentError:
             raise
         except (httpx.HTTPError, ValueError) as exc:
             raise PaymentError("微信退款查询网络请求失败") from exc
-        provider_refund_no = str(data.get("refund_id") or "")
+        if (
+            not isinstance(data, dict)
+            or data.get("out_refund_no") != refund_no
+            or not isinstance(data.get("amount"), dict)
+            or data["amount"].get("currency") != "CNY"
+        ):
+            raise PaymentError("微信退款单号或币种不一致")
+        provider_refund_no = _identifier(data.get("refund_id"))
         if not provider_refund_no:
             raise PaymentError("微信退款查询未返回退款单号")
         return RefundResult(
@@ -302,7 +391,7 @@ class WechatPayAdapter:
             refund_no,
             provider_refund_no,
             self._refund_status(data.get("status")),
-            int((data.get("amount") or {}).get("refund") or 0),
+            _cents((data.get("amount") or {}).get("refund")),
             data,
         )
 
@@ -320,21 +409,33 @@ class WechatPayAdapter:
             )
             if response.status_code >= 400:
                 raise PaymentError(f"微信查单失败：HTTP {response.status_code}")
-            data = response.json()
+            data = self._signed_json(response)
         except PaymentError:
             raise
         except (httpx.HTTPError, ValueError) as exc:
             raise PaymentError("微信查单网络请求失败") from exc
-        if data.get("mchid") != self.settings.wechat_pay_mch_id:
+        if (
+            data.get("mchid") != self.settings.wechat_pay_mch_id
+            or data.get("appid") != self.settings.wechat_pay_app_id
+            or data.get("out_trade_no") != order_no
+            or not isinstance(data.get("amount"), dict)
+            or not data["amount"].get("currency")
+        ):
             raise PaymentError("微信查单商户号不一致")
         amount = data.get("amount") or {}
+        paid = data.get("trade_state") == "SUCCESS"
+        trade_no = (
+            _identifier(data.get("transaction_id"))
+            if paid or data.get("transaction_id")
+            else order_no
+        )
         return WebhookEvent(
-            event_id="wechat:query:" + str(data.get("transaction_id") or order_no),
-            order_no=str(data.get("out_trade_no") or order_no),
-            provider_trade_no=str(data.get("transaction_id") or order_no),
-            amount_cents=int(amount.get("total") or 0),
+            event_id="wechat:query:" + trade_no,
+            order_no=order_no,
+            provider_trade_no=trade_no,
+            amount_cents=_cents(amount.get("total")),
             currency=str(amount.get("currency") or "CNY"),
-            paid=data.get("trade_state") == "SUCCESS",
+            paid=paid,
             payload={"source": "query", "trade_state": data.get("trade_state")},
         )
 
@@ -357,7 +458,7 @@ class AlipayAdapter:
         content = "&".join(
             f"{key}={value}"
             for key, value in sorted(params.items())
-            if key not in {"sign", "sign_type"} and value not in (None, "")
+            if key != "sign" and value not in (None, "")
         )
         signature = _pem_private(self.settings.alipay_private_key).sign(
             content.encode(), padding.PKCS1v15(), hashes.SHA256()
@@ -419,19 +520,36 @@ class AlipayAdapter:
             raise PaymentError("支付宝回调验签失败") from exc
         if str(params.get("app_id") or "") != self.settings.alipay_app_id:
             raise PaymentError("支付宝回调应用号不一致")
-        try:
-            amount_cents = int(
-                (Decimal(str(params.get("total_amount") or "0")) * 100).quantize(Decimal("1"))
+        seller_id = getattr(self.settings, "alipay_seller_id", "")
+        if seller_id and params.get("seller_id") != seller_id:
+            raise PaymentError("支付宝回调商户号不一致")
+        amount_cents = _yuan(params.get("total_amount"))
+        if (
+            params.get("gmt_refund")
+            or params.get("out_biz_no")
+            or any(
+                params.get(key) and not re.fullmatch(r"0+(?:[.]0{1,2})?", str(params[key]))
+                for key in ("refund_fee", "refund_amount")
             )
-        except (InvalidOperation, ValueError) as exc:
-            raise PaymentError("支付宝回调金额无效") from exc
+        ):
+            # refund_fee 可能是累计值，只用通知触发一次签名查单。
+            return RefundNotice(
+                _identifier(params.get("notify_id")),
+                _identifier(params.get("out_trade_no")),
+                _identifier(params.get("trade_no")),
+                amount_cents,
+                _identifier(params.get("out_biz_no")),
+                params["trade_no"],
+                None,
+                "query",
+            )
         if not params.get("out_trade_no") or not params.get("trade_no"):
             raise PaymentError("支付宝回调缺少订单号")
         paid = params.get("trade_status") in {"TRADE_SUCCESS", "TRADE_FINISHED"}
         return WebhookEvent(
-            event_id=str(params.get("notify_id") or f"alipay:{params.get('trade_no')}"),
-            order_no=str(params["out_trade_no"]),
-            provider_trade_no=str(params["trade_no"]),
+            event_id=params.get("notify_id") or f"alipay:{params.get('trade_no')}",
+            order_no=_identifier(params["out_trade_no"]),
+            provider_trade_no=_identifier(params["trade_no"]),
             amount_cents=amount_cents,
             currency="CNY",
             paid=paid,
@@ -440,10 +558,12 @@ class AlipayAdapter:
 
     def _refund_response(self, text, node_key):
         try:
-            data = json.loads(text)
+            data = json.loads(text, object_pairs_hook=_unique)
             node, raw_node = _json_node(text, node_key)
         except (ValueError, PaymentError) as exc:
             raise PaymentError("支付宝退款回包无法解析") from exc
+        if not isinstance(data, dict) or not isinstance(node, dict) or data.get(node_key) != node:
+            raise PaymentError("支付宝响应节点不一致")
         signature = str(data.get("sign") or "")
         if not signature:
             raise PaymentError("支付宝退款回包缺少签名")
@@ -495,20 +615,18 @@ class AlipayAdapter:
         node = self._refund_response(text, "alipay_trade_refund_response")
         if str(node.get("code") or "") != "10000":
             raise PaymentError(str(node.get("sub_msg") or node.get("msg") or "支付宝退款失败"))
+        if node.get("out_trade_no") != order_no:
+            raise PaymentError("支付宝退款订单不一致")
         return RefundResult(
             "alipay",
             refund_no,
-            str(node.get("trade_no") or refund_no),
+            _identifier(node.get("trade_no")),
             "success",
-            int(
-                (Decimal(str(node.get("refund_fee") or amount_cents / 100)) * 100).quantize(
-                    Decimal("1")
-                )
-            ),
+            _yuan(node.get("refund_fee")),
             node,
         )
 
-    def query_refund(self, refund_no, client=None):
+    def query_refund(self, refund_no, client=None, *, order_no):
         if not self.configured():
             raise PaymentError("支付宝商户凭证未配置")
         params = {
@@ -520,7 +638,9 @@ class AlipayAdapter:
             "timestamp": datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d %H:%M:%S"),
             "version": "1.0",
             "biz_content": json.dumps(
-                {"out_request_no": refund_no}, separators=(",", ":"), ensure_ascii=False
+                {"out_request_no": refund_no, "out_trade_no": order_no},
+                separators=(",", ":"),
+                ensure_ascii=False,
             ),
         }
         params["sign"] = self._sign(params)
@@ -536,13 +656,15 @@ class AlipayAdapter:
         node = self._refund_response(text, "alipay_trade_fastpay_refund_query_response")
         if str(node.get("code") or "") != "10000":
             raise PaymentError(str(node.get("sub_msg") or node.get("msg") or "支付宝退款查询失败"))
+        if node.get("out_trade_no") != order_no or node.get("out_request_no") != refund_no:
+            raise PaymentError("支付宝退款查询单号不一致")
         status = "success" if node.get("refund_status") == "REFUND_SUCCESS" else "processing"
         return RefundResult(
             "alipay",
             refund_no,
-            str(node.get("trade_no") or refund_no),
+            _identifier(node.get("trade_no")),
             status,
-            int((Decimal(str(node.get("refund_amount") or 0)) * 100).quantize(Decimal("1"))),
+            _yuan(node.get("refund_amount")),
             node,
         )
 
@@ -570,7 +692,7 @@ class AlipayAdapter:
         except httpx.HTTPError as exc:
             raise PaymentError("支付宝查单网络请求失败") from exc
         try:
-            data = json.loads(text)
+            data = json.loads(text, object_pairs_hook=_unique)
             node, raw_node = _json_node(text, "alipay_trade_query_response")
         except (ValueError, PaymentError) as exc:
             raise PaymentError("支付宝查单回包无法解析") from exc
@@ -588,17 +710,19 @@ class AlipayAdapter:
             raise
         except Exception as exc:
             raise PaymentError("支付宝查单回包验签失败") from exc
-        try:
-            amount_cents = int(
-                (Decimal(str(node.get("total_amount") or "0")) * 100).quantize(Decimal("1"))
-            )
-        except (InvalidOperation, ValueError) as exc:
-            raise PaymentError("支付宝查单金额无效") from exc
+        if (
+            not isinstance(node, dict)
+            or data.get("alipay_trade_query_response") != node
+            or node.get("out_trade_no") != order_no
+            or node.get("code") != "10000"
+        ):
+            raise PaymentError("支付宝查单订单不一致")
+        amount_cents = _yuan(node.get("total_amount"))
         status = str(node.get("trade_status") or "")
         return WebhookEvent(
             event_id="alipay:query:" + str(node.get("trade_no") or order_no),
             order_no=str(node.get("out_trade_no") or order_no),
-            provider_trade_no=str(node.get("trade_no") or order_no),
+            provider_trade_no=_identifier(node.get("trade_no")),
             amount_cents=amount_cents,
             currency="CNY",
             paid=node.get("code") == "10000" and status in {"TRADE_SUCCESS", "TRADE_FINISHED"},

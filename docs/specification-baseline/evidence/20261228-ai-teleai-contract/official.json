@@ -1,0 +1,20 @@
+{
+  "chat": {
+    "url": "https://www.teleai.com.cn/doc/cQo5DXMRNoHECdaPasOv/hjQ3zhABy0YZFlT3o42b",
+    "http_status": 200,
+    "checked_utc": "2026-12-28T08:30:32.942818+00:00",
+    "sha256": "d96718b36f028f5893d462c7223a3d1749f437c7045a01e1eabde594a4c2166a"
+  },
+  "anthro": {
+    "url": "https://www.teleai.com.cn/doc/AKxJsPoX7N11msPFN7UM/R5HZSEjwFqL7M0XismLR",
+    "http_status": 200,
+    "checked_utc": "2026-12-28T08:30:01.822384+00:00",
+    "sha256": "f3159154029ca1d18f4ab772fddadc5a3b3d932e9488c3e373c7cb81a3d4326f"
+  },
+  "vision": {
+    "url": "https://www.teleai.com.cn/doc/V8kLnfmnH1DhV1X4lhpK/vo495VKWgXyTR4WoeD5q",
+    "http_status": 200,
+    "checked_utc": "2026-12-28T08:30:04.386420+00:00",
+    "sha256": "ebf34e3d44cf79083a01a9899ae59d4021fb67a923a8528d056f03e308aa33b0"
+  }
+}

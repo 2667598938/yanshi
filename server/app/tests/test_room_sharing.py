@@ -64,8 +64,11 @@ def test_admin_account_creation_grants_no_room_or_group_even_with_legacy_rows(cl
     with client.app.state.session_factory() as db:
         assert db.scalars(select(RoomMember).where(RoomMember.user_id.in_([aid, bid]))).all() == []
         assert db.scalars(select(StudyGroupMember)).all() == []
-        db.add(StudyGroup(id=1, name="旧全站组"))
-        db.flush()
+        # Migration f9b1d3e5a7c9 already seeds the legacy group. A fresh
+        # create_all database only has its table, so supply that same fixture.
+        if db.get(StudyGroup, 1) is None:
+            db.add(StudyGroup(id=1, name="旧全站组"))
+            db.flush()
         db.add_all([StudyGroupMember(group_id=1, user_id=uid) for uid in [1, aid, bid]])
         db.commit()
     push(client, a, [{"id": "secret", "type": "task", "title": "陌生人的私密任务"}])
@@ -137,7 +140,8 @@ def test_public_room_requires_invitation_or_owner_approval_before_any_member_dat
         == 200
     )
     result = client.get(f"/api/v1/group/members/{aid}/learning", headers=b).json()["data"]["items"]
-    assert result[0]["title"] == "加入前的历史任务"
+    assert result == []
+    assert "加入前的历史任务" in client.get(f"/api/v1/group/members/{aid}/learning", headers=a).text
 
 
 def test_explicit_consent_required_on_all_sharing_operations(client):
@@ -374,14 +378,14 @@ def test_100_member_room_list_and_presence_use_constant_number_of_queries(client
         state = client.get(f"/api/v1/rooms/{r['id']}", headers=ah)
         assert state.status_code == 200 and len(state.json()["data"]["members"]) == 100
         assert len(statements) < 20, len(statements)
-        assert sum(m["total_sec"] for m in state.json()["data"]["members"]) == 99 * 20 * 60
+        assert all("total_sec" not in m for m in state.json()["data"]["members"][1:])
         for path in [
             "/api/v1/group/members/2/learning",
             "/api/v1/group/members/2/learning/changes",
         ]:
             statements.clear()
             response = client.get(path, headers=ah)
-            assert response.status_code == 200 and len(response.json()["data"]["items"]) == 20
+            assert response.status_code == 200 and response.json()["data"]["items"] == []
             assert len(statements) < 15, len(statements)
     finally:
         event.remove(engine, "before_cursor_execute", count)

@@ -2,8 +2,10 @@
 import { reactive, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useLearningSettingsStore } from '../stores/learningSettings'
+import { localSessionScope } from '../stores/localSessionScope'
 import { useToast } from '../composables/useToast'
 const store = useLearningSettingsStore()
+const scope = localSessionScope()
 const router = useRouter()
 const { toast } = useToast()
 const form = reactive({ ...store.value })
@@ -16,14 +18,16 @@ function setVal(key, value) {
 }
 onMounted(async () => {
   await store.load()
-  Object.assign(form, store.value)
+  if (scope.current()) Object.assign(form, store.value)
 })
 async function save() {
   if (saving.value) return
   saving.value = true
   const { focusMin, shortBreakMin, longBreakMin, longBreakEvery } = form
   try {
+    scope.assertWritable()
     await store.save({ focusMin, shortBreakMin, longBreakMin, longBreakEvery })
+    if (!scope.current()) return
     toast('设置已保存，联网后同步')
     router.back()
   } catch (error) {
@@ -114,20 +118,35 @@ async function save() {
             <span class="f-label">长休息</span
             ><span class="field-hint">攒够几次后的大歇，1–180 分钟</span>
           </div>
-          <div class="stepper">
+          <div class="stepper long-break-stepper" role="group" aria-label="长休息时长">
             <button
               type="button"
               aria-label="长休息减 5 分钟"
               @click="step('longBreakMin', -5, 1, 180)"
             >
-              −</button
-            ><span class="tnum">{{ form.longBreakMin }} 分钟</span
-            ><button
+              −5
+            </button>
+            <button
+              type="button"
+              aria-label="长休息减 1 分钟"
+              @click="step('longBreakMin', -1, 1, 180)"
+            >
+              −1
+            </button>
+            <span class="tnum" aria-live="polite">{{ form.longBreakMin }} 分钟</span>
+            <button
+              type="button"
+              aria-label="长休息加 1 分钟"
+              @click="step('longBreakMin', 1, 1, 180)"
+            >
+              ＋1
+            </button>
+            <button
               type="button"
               aria-label="长休息加 5 分钟"
               @click="step('longBreakMin', 5, 1, 180)"
             >
-              ＋
+              ＋5
             </button>
           </div>
           <div class="pill-row">
@@ -237,6 +256,23 @@ async function save() {
   text-align: center;
   font-size: 15px;
   font-weight: 700;
+}
+.long-break-stepper {
+  display: grid;
+  width: min(100%, 280px);
+  box-sizing: border-box;
+  grid-template-columns: 1fr 1fr minmax(70px, 2fr) 1fr 1fr;
+  min-width: 0;
+}
+.long-break-stepper button {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  font-size: 15px;
+}
+.long-break-stepper span {
+  min-width: 0;
+  white-space: nowrap;
 }
 .pill-row {
   display: flex;

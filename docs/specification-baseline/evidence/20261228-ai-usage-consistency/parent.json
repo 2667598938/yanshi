@@ -1,0 +1,22 @@
+{
+  "pr": 270,
+  "head": "integration/ai-dispatch-clock-dec28",
+  "head_sha": "97a209ccaad6bb9e665ced26146963647ec7b3af",
+  "tree": "8940173fd7005ad1bfd9dc3d01e73726f18047ac",
+  "code_candidate": "f5b53a0b8cda49cd56a3eaffa2cb23651664f9f6",
+  "base": "integration/ai-free-dispatch-limits-dec28",
+  "base_sha": "3730c2647677fde653e6c0a01f47e26bda8b5067",
+  "draft": true,
+  "manifest_sha256": "102aba9a4bd0a7972a1a73561608f55ef2d5991647f84dd040dc9f51ec5e7b13",
+  "formal_reviews": 0,
+  "comments": 0,
+  "workflows": [
+    {
+      "name": "Codex task status",
+      "run_number": 1955,
+      "id": 52270669506,
+      "event": "pull_request",
+      "conclusion": "success"
+    }
+  ]
+}

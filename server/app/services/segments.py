@@ -3,7 +3,7 @@
 import re
 from datetime import timedelta
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import func, select
 
 from ..errors import ApiError
 from ..models import AIUsageDaily, CommerceManualOrder, SupportTicket, User
@@ -81,18 +81,18 @@ def _facts(db):
                 AIWalletBucket.user_id,
                 func.coalesce(func.sum(AIWalletBucket.available - AIWalletBucket.reserved), 0),
             )
-            .where(AIWalletBucket.expires_at > now)
+            .where(AIWalletBucket.valid_at(now))
             .group_by(AIWalletBucket.user_id)
         ).all()
     )
     purchased = set(
         db.scalars(
-            select(distinct(CommerceManualOrder.user_id)).where(
-                CommerceManualOrder.status.in_(["confirmed", "fulfilled"])
-            )
+            select(CommerceManualOrder.user_id)
+            .distinct()
+            .where(CommerceManualOrder.status.in_(["confirmed", "fulfilled"]))
         ).all()
     )
-    supported = set(db.scalars(select(distinct(SupportTicket.user_id))).all())
+    supported = set(db.scalars(select(SupportTicket.user_id).distinct()).all())
     return ai_requests, token_balance, purchased, supported
 
 
@@ -194,9 +194,7 @@ def create_segment(db, body, actor_id):
     db.add(row)
     db.commit()
     db.refresh(row)
-    return segment_payload(
-        row, len(members_for_rules(db, rules) if row.enabled else 0) if row.enabled else 0
-    )
+    return segment_payload(row, len(members_for_rules(db, rules)) if row.enabled else 0)
 
 
 def patch_segment(db, row, body, actor_id):
@@ -212,6 +210,8 @@ def patch_segment(db, row, body, actor_id):
             raise ApiError(409, 40901, "分群标识已存在")
     if "rules" in values:
         values["rules"] = validate_rules(values["rules"])
+    if "enabled" in values:
+        values["enabled"] = int(values["enabled"])
     for key, value in values.items():
         setattr(row, key, value)
     row.version += 1
@@ -240,7 +240,7 @@ def resolve_codes(db, codes):
     if not clean:
         return set()
     rows = db.scalars(
-        select(UserSegment).where(UserSegment.code.in_(clean), UserSegment.enabled.is_(True))
+        select(UserSegment).where(UserSegment.code.in_(clean), UserSegment.enabled == 1)
     ).all()
     found = set()
     for row in rows:

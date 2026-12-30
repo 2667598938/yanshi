@@ -41,7 +41,7 @@ export const routes = [
     path: '/admin/cockpit',
     name: 'admin-cockpit',
     component: () => import('../views/AdminCockpitView.vue'),
-    meta: { title: '运营驾驶舱', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: { title: '运营概况', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
     path: '/admin/support',
@@ -53,13 +53,13 @@ export const routes = [
     path: '/admin/commerce',
     name: 'admin-commerce',
     component: () => import('../views/AdminCommerceView.vue'),
-    meta: { title: '商业化与财务', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: { title: '商品与收款', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
     path: '/admin/marketing',
     name: 'admin-marketing',
     component: () => import('../views/AdminMarketingView.vue'),
-    meta: { title: '营销活动', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: { title: '办活动', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
     path: '/admin/help',
@@ -71,7 +71,7 @@ export const routes = [
     path: '/admin/notices',
     name: 'admin-notices',
     component: () => import('../views/AdminNoticesView.vue'),
-    meta: { title: '定向公告', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+    meta: { title: '发公告', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
   {
     path: '/admin/contacts',
@@ -82,6 +82,12 @@ export const routes = [
   {
     path: '/admin/manual-orders',
     name: 'admin-manual-orders',
+    component: () => import('../views/AdminManualOrdersView.vue'),
+    meta: { title: '人工订单', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
+  },
+  {
+    path: '/admin/manual-orders/:orderNo',
+    name: 'admin-manual-order',
     component: () => import('../views/AdminManualOrdersView.vue'),
     meta: { title: '人工订单', requiresAuth: true, requiresAdmin: true, hideTabbar: true },
   },
@@ -286,7 +292,7 @@ export const routes = [
       {
         path: '/mistakes',
         name: 'mistakes',
-        component: () => import('../views/MistakesView.vue'),
+        component: () => import('./mistakeViews').then((m) => m.list),
         meta: { title: '错题本', workspaceTab: 'mistakes' },
       },
       {
@@ -310,7 +316,7 @@ export const routes = [
       {
         path: '/mistake/edit',
         name: 'mistake-edit',
-        component: () => import('../views/MistakeEditView.vue'),
+        component: () => import('./mistakeViews').then((m) => m.edit),
         meta: { title: '记一道错题', workspaceTab: 'mistakes', hideTabbar: true },
       },
     ],
@@ -342,13 +348,13 @@ export const routes = [
       {
         path: '/posts',
         name: 'posts',
-        component: () => import('../views/PostsView.vue'),
+        component: () => import('./postViews').then((views) => views.list),
         meta: { title: '动态', workspaceTab: 'posts' },
       },
       {
         path: '/posts/:id',
         name: 'post-detail',
-        component: () => import('../views/PostDetailView.vue'),
+        component: () => import('./postViews').then((views) => views.detail),
         meta: { title: '动态详情', workspaceTab: 'posts', hideTabbar: true },
       },
       {

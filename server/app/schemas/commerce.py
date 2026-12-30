@@ -7,10 +7,24 @@ from pydantic import Field
 from .account import Strict
 
 
-class CreateOrderInput(Strict):
+class CheckoutQuoteInput(Strict):
     sku: str = Field(min_length=1, max_length=48)
-    idempotency_key: str = Field(min_length=8, max_length=64)
     coupon_code: str = Field(default="", max_length=32)
+
+
+class CheckoutConfirmation(Strict):
+    payment_mode: Literal["manual", "sandbox", "wechat", "alipay"]
+    product_id: int = Field(strict=True, ge=1)
+    version: int = Field(strict=True, ge=1)
+    price_cents: int = Field(strict=True, ge=0)
+    discount_cents: int = Field(strict=True, ge=0)
+    amount_cents: int = Field(strict=True, ge=0)
+    coupon_code: str = Field(max_length=32)
+
+
+class CreateOrderInput(CheckoutQuoteInput):
+    idempotency_key: str = Field(min_length=8, max_length=64)
+    confirmation: CheckoutConfirmation | None = None
 
 
 class StartPaymentInput(Strict):
@@ -18,9 +32,10 @@ class StartPaymentInput(Strict):
 
 
 class RefundRequestInput(Strict):
+    benefit_units: int | None = Field(default=None, ge=0, strict=True)
     order_no: str = Field(min_length=1, max_length=32)
     reason: str = Field(min_length=2, max_length=300)
-    amount_cents: int | None = Field(default=None, ge=1)
+    amount_cents: int | None = Field(default=None, ge=1, strict=True)
 
 
 class ProductInput(Strict):
@@ -39,12 +54,15 @@ class ProductInput(Strict):
     currency: Literal["CNY"] = "CNY"
     days: int = Field(default=0, ge=0, le=3650)
     token_units: int = Field(default=0, ge=0, le=10_000_000)
-    token_valid_days: int = Field(default=365, ge=1, le=3650)
+    token_valid_days: int = Field(
+        default=365, ge=1, le=3650, description="仅限后台赠送额度的有效天数"
+    )
     active: bool = True
     sort_order: int = Field(default=0, ge=-1000, le=1000)
 
 
 class ProductPatchInput(Strict):
+    expected_version: int | None = Field(default=None, ge=1, strict=True)
     title: str | None = Field(default=None, min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     price_cents: int | None = Field(default=None, ge=0, le=100_000_000)
@@ -57,15 +75,22 @@ class ProductPatchInput(Strict):
     audience: Literal["all", "new_user", "existing_user"] | None = None
     days: int | None = Field(default=None, ge=0, le=3650)
     token_units: int | None = Field(default=None, ge=0, le=10_000_000)
-    token_valid_days: int | None = Field(default=None, ge=1, le=3650)
+    token_valid_days: int | None = Field(
+        default=None, ge=1, le=3650, description="仅限后台赠送额度的有效天数"
+    )
     active: bool | None = None
     sort_order: int | None = Field(default=None, ge=-1000, le=1000)
 
 
 class RefundReviewInput(Strict):
+    benefit_units: int | None = Field(default=None, ge=0, strict=True)
     decision: Literal["approve", "reject"]
     note: str = Field(default="", max_length=300)
 
 
 class CommerceConfigInput(Strict):
     payment_mode: Literal["disabled", "manual", "sandbox", "wechat", "alipay"]
+
+
+class CheckReviewInput(Strict):
+    note: str = Field(min_length=1, max_length=300)

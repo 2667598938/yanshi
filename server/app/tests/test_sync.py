@@ -149,6 +149,42 @@ def test_sync_requires_auth(client):
     )
 
 
+def test_invalid_mistake_images_identify_only_affected_records_and_roll_back(client):
+    from app.tests.test_attachment import upload
+
+    h = headers(client)
+    valid = upload(client, "/api/v1/attachments/image", h, biz="mistake").json()["data"]["key"]
+    wrong_kind = upload(client, "/api/v1/attachments/image", h, biz="school").json()["data"]["key"]
+    missing = "mistake/1/missing.jpg"
+    records = [
+        task("task"),
+        {"id": "ok", "type": "mistake", "images": [valid]},
+        {"id": "photo", "type": "mistake", "images": [valid, missing]},
+        {"id": "solution", "type": "mistake", "answerImages": [wrong_kind, missing]},
+    ]
+    changes = [{"id": r["id"], "expectedRevision": 0, "record": r} for r in records]
+    operation = op_id()
+    response = send(client, h, operation, changes)
+    assert response.status_code == 400
+    assert response.json()["code"] == 40001
+    assert response.json()["data"] == {
+        "operation_id": operation,
+        "reason": "invalid_mistake_images",
+        "record_ids": ["photo", "solution"],
+    }
+    assert all(key not in response.text for key in [valid, wrong_kind, missing])
+    assert client.get("/api/v1/sync/records", headers=h).json()["data"]["records"] == []
+    malformed = {"id": "bad", "type": "mistake", "answerImages": None}
+    mixed = send(
+        client, h, op_id(), [*changes, {"id": "bad", "expectedRevision": 0, "record": malformed}]
+    )
+    assert mixed.status_code == 400 and mixed.json()["code"] == 40004
+    assert mixed.json()["data"]["record_ids"] == ["photo", "solution", "bad"]
+    retry = send(client, h, op_id(), changes[:2])
+    assert retry.status_code == 200
+    assert {c["id"] for c in retry.json()["data"]["changed"]} == {"task", "ok"}
+
+
 def test_create_update_and_conflict(client):
     h = headers(client)
     # 初始为空
@@ -316,3 +352,111 @@ def test_user_isolation(client):
     )
     assert r.status_code == 200
     assert r.json()["data"]["changed"][0]["revision"] == 1
+
+
+def test_legacy_rest_day_does_not_block_profile_edits_or_command_replay(client):
+    from app.models import User
+
+    h = headers(client)
+    me = "/api/v1/auth/me"
+    user_id = client.get(me, headers=h).json()["data"]["id"]
+    with client.app.state.session_factory() as db:
+        db.get(User, user_id).daily_goal_min = 0
+        db.commit()
+
+    def profile(revision, goal, nickname="休息日测试"):
+        return {
+            "id": "profile",
+            "expectedRevision": revision,
+            "record": {
+                "id": "profile",
+                "key": "profile",
+                "type": "profile",
+                "value": {"daily_goal_min": goal, "nickname": nickname},
+            },
+        }
+
+    operation = op_id()
+    changes = [
+        profile(0, 0),
+        {"id": "next", "expectedRevision": 0, "record": task("next")},
+    ]
+    result = send(client, h, operation, changes)
+    assert result.status_code == 200, result.text
+    saved = result.json()["data"]
+    assert [item["id"] for item in saved["changed"]] == ["profile", "next"]
+    assert send(client, h, operation, changes).json()["data"] == saved
+    current = client.get(me, headers=h).json()["data"]
+    assert current["daily_goal_min"] == 0 and current["nickname"] == "休息日测试"
+    revision = saved["changed"][0]["revision"]
+    for invalid in (-1, False, 1441):
+        assert send(client, h, op_id(), [profile(revision, invalid)]).status_code == 400
+    assert send(client, h, op_id(), [profile(revision, 0, "短")]).status_code == 400
+    updated = send(client, h, op_id(), [profile(revision, 120)])
+    assert updated.status_code == 200
+    latest = updated.json()["data"]["changed"][0]["revision"]
+    assert send(client, h, op_id(), [profile(latest, 0)]).status_code == 400
+    assert send(client, h, operation, changes).json()["data"] == saved
+    assert client.get(me, headers=h).json()["data"]["daily_goal_min"] == 120
+
+
+def test_profile_rejection_identifies_fields_without_echoing_values_or_extra_keys(client):
+    h = headers(client)
+    value = {
+        "nickname": "短",
+        "exam_date": "2026-02-30",
+        "notify_enabled": "secret",
+        "unexpected-key": "private",
+        "privacy_mode": [],
+    }
+    record = {"id": "profile", "type": "profile", "key": "profile", "value": value}
+    safe = {"id": "safe", "expectedRevision": 0, "record": task("safe")}
+    changes = [safe, {"id": "profile", "expectedRevision": 0, "record": record}]
+    result = send(client, h, op_id(), changes)
+    assert result.status_code == 400
+    assert result.json() == {
+        "code": 40004,
+        "message": "个人设置内容无效",
+        "detail": "",
+        "data": {
+            "record_type": "profile",
+            "record_id": "profile",
+            "fields": ["nickname", "exam_date", "notify_enabled"],
+        },
+    }
+    # The complete failed batch was rolled back. Retrying the other record is safe.
+    assert send(client, h, op_id(), [safe]).status_code == 200
+    record["value"] = {"nickname": "修复资料", "exam_date": "2028-02-29"}
+    assert send(client, h, op_id(), changes[1:]).status_code == 200
+
+
+def test_malformed_dates_only_identify_the_rejected_record_and_fields(client):
+    h = headers(client)
+    safe = {"id": "valid", "expectedRevision": 0, "record": task("valid")}
+    invalid = [
+        (
+            {**task("late"), "dueDate": "2026-02-30", "scheduledDay": "bad"},
+            ["dueDate", "scheduledDay"],
+        ),
+        (
+            {
+                "id": "node",
+                "type": "timeNode",
+                "value": {"node_name": "模拟考", "target_date": "2027-02-29"},
+            },
+            ["target_date"],
+        ),
+        ({**task("mix"), "title": "", "dueDate": "bad"}, None),
+    ]
+    for record, fields in invalid:
+        change = {"id": record["id"], "expectedRevision": 0, "record": record}
+        response = send(client, h, op_id(), [safe, change])
+        assert response.status_code == 400
+        assert response.json()["code"] == 40004
+        expected = (
+            {"record_id": record["id"], "record_type": record["type"], "fields": fields}
+            if fields
+            else None
+        )
+        assert response.json()["data"] == expected
+    assert send(client, h, op_id(), [safe]).status_code == 200

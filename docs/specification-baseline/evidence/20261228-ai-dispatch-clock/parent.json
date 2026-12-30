@@ -1,0 +1,22 @@
+{
+  "pr": 269,
+  "head": "integration/ai-free-dispatch-limits-dec28",
+  "head_sha": "3730c2647677fde653e6c0a01f47e26bda8b5067",
+  "tree": "2138dacb01b339d13a787f1f8fead139be94e711",
+  "code_candidate": "b545bdf2d03a0dbb88b2f1e8cd3344be792a1979",
+  "base": "integration/ai-ci-audit-evidence-dec28",
+  "base_sha": "e22d8f5fec0304ea18e7c79c86e4f8160b5fa8be",
+  "draft": true,
+  "manifest_sha256": "45dec2ba1d8640d2f98186694effd652de484b6543ad3b3ce2e30b7591fb717b",
+  "formal_reviews": 0,
+  "comments": 0,
+  "workflows": [
+    {
+      "name": "Codex task status",
+      "run_number": 1954,
+      "id": 52269841324,
+      "event": "pull_request",
+      "conclusion": "success"
+    }
+  ]
+}

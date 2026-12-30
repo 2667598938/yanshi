@@ -152,7 +152,23 @@ def pull_records(db, user_id: int, since: int | None = None):
     }
 
 
-def _validate_record(record_id: str, record):
+def _date_error(record_id, record_type, exc):
+    # Expose only known date fields when all failures concern dates.
+    allowed = (
+        {"dueDate", "scheduledDay", "originalScheduledDay"}
+        if record_type == "task"
+        else {"target_date"}
+    )
+    fields = []
+    for error in exc.errors(include_input=False, include_context=False):
+        loc = error["loc"]
+        if len(loc) != 1 or loc[0] not in allowed:
+            return None
+        fields.append(loc[0])
+    return {"record_id": record_id, "record_type": record_type, "fields": fields}
+
+
+def _validate_record(record_id: str, record, *, current_goal: int | None = None):
     if not isinstance(record, dict):
         raise ApiError(400, 40004, "记录内容无效")
     if str(record.get("id")) != record_id:
@@ -166,8 +182,11 @@ def _validate_record(record_id: str, record):
 
         try:
             parsed = TaskValue.model_validate(record)
-        except ValidationError:
-            raise ApiError(400, 40004, "任务字段无效，请检查标题、日期和预估分钟") from None
+        except ValidationError as exc:
+            data = _date_error(record_id, "task", exc)
+            raise ApiError(
+                400, 40004, "任务字段无效，请检查标题、日期和预估分钟", data=data
+            ) from None
         for key in ("scheduledDay", "originalScheduledDay"):
             if key in record:
                 record[key] = getattr(parsed, key)
@@ -176,8 +195,9 @@ def _validate_record(record_id: str, record):
 
         try:
             record["value"] = TimeNodeValue.model_validate(record.get("value")).model_dump()
-        except ValidationError:
-            raise ApiError(400, 40004, "时间节点内容无效") from None
+        except ValidationError as exc:
+            data = _date_error(record_id, "timeNode", exc)
+            raise ApiError(400, 40004, "时间节点内容无效", data=data) from None
         if len(record_id) > 100:
             raise ApiError(400, 40004, "时间节点标识过长")
     if record.get("type") in {"preferences", "profile"}:
@@ -186,18 +206,42 @@ def _validate_record(record_id: str, record):
             raise ApiError(400, 40004, "个人设置记录标识无效")
         try:
             schema = LearningPreferences if record["type"] == "preferences" else ProfileUpdate
-            parsed = schema.model_validate(record.get("value"))
+            # Older clients resend the complete profile even on a nickname edit.
+            # Only an existing rest day may round-trip unchanged. New targets
+            # must still pass ProfileUpdate, including after a device retry.
+            value = record.get("value")
+            rest_day = (
+                record["type"] == "profile"
+                and current_goal == 0
+                and isinstance(value, dict)
+                and type(value.get("daily_goal_min")) is int
+                and value["daily_goal_min"] == 0
+            )
+            if rest_day:
+                value = {k: v for k, v in value.items() if k != "daily_goal_min"}
+            parsed = schema.model_validate(value)
             record["value"] = {
                 k: v
                 for k, v in parsed.model_dump(exclude_unset=record["type"] == "profile").items()
                 if v is not None and k not in {"privacy_mode", "is_private_mode"}
             }
+            if rest_day:
+                record["value"]["daily_goal_min"] = 0
             if record["type"] == "preferences":
                 for key in PRESERVE_IF_OMITTED:
                     if key not in parsed.model_fields_set:
                         record["value"].pop(key)
-        except ValidationError:
-            raise ApiError(400, 40004, "个人设置内容无效") from None
+        except ValidationError as exc:
+            # Only publish known field names. Never echo unexpected keys or values.
+            fields = [
+                loc[0]
+                for error in exc.errors(include_input=False, include_context=False)
+                if (loc := error["loc"])
+                and loc[0] in schema.model_fields
+                and loc[0] not in {"privacy_mode", "is_private_mode"}
+            ]
+            data = {"record_id": record_id, "record_type": record["type"], "fields": fields}
+            raise ApiError(400, 40004, "个人设置内容无效", data=data) from None
     return record["type"]
 
 
@@ -217,6 +261,42 @@ def _used_bytes(db, user_id: int) -> int:
     )
 
 
+def _check_mistake_images(db, user_id, command):
+    from .attachments import invalid_image_keys
+
+    # One ordered lock pass for the entire command, including shared image keys.
+    by_record = {}
+    malformed = set()
+    for change in command["changes"]:
+        record = change["record"]
+        if not isinstance(record, dict) or record.get("type") != "mistake":
+            continue
+        keys = by_record[change["id"]] = set()
+        for field in ("images", "answerImages"):
+            values = record.get(field, [])
+            if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
+                malformed.add(change["id"])
+                break
+            keys.update(values)
+
+    invalid = invalid_image_keys(
+        db, set().union(*by_record.values()), {"mistake"}, owner_id=user_id
+    )
+    affected = [rid for rid, keys in by_record.items() if rid in malformed or keys & invalid]
+    if affected:
+        # Nothing was applied. Identify only the caller's changes, never attachment metadata.
+        raise ApiError(
+            400,
+            40004 if malformed else 40001,
+            "错题图片列表无效" if malformed else "图片不存在、已删除或不属于指定用途",
+            data={
+                "operation_id": command["operationId"],
+                "reason": "invalid_mistake_images",
+                "record_ids": affected,
+            },
+        )
+
+
 def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -> dict:
     changes = command_dict["changes"]
     if len({c["id"] for c in changes}) != len(changes):
@@ -231,7 +311,12 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                 and not db.connection().connection.driver_connection.in_transaction
             ):
                 begin_development_transaction(db)
-            db.scalar(select(User).where(User.id == user_id).with_for_update())
+            user = db.scalar(
+                select(User)
+                .where(User.id == user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
             # 幂等：相同 operationId 已处理过
             previous = db.scalar(
                 select(LearningOperation).where(
@@ -244,6 +329,7 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                     raise ApiError(409, 40903, "同一操作 ID 不能提交不同内容")
                 return json.loads(previous.result)
 
+            _check_mistake_images(db, user_id, command_dict)
             changed = []
             for change in changes:
                 record_id = change["id"]
@@ -292,11 +378,12 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                 if record is None:
                     body_text, deleted = "null", 1
                 else:
-                    record_type = _validate_record(record_id, record)
+                    record_type = _validate_record(
+                        record_id, record, current_goal=user.daily_goal_min
+                    )
                     # 番茄记录由服务端重算时长与状态，避免客户端伪造/挂起误差
                     record = _normalize_session(record)
                     if record_type == "profile":
-                        user = db.get(User, user_id)
                         for key, value in record["value"].items():
                             setattr(user, key, value)
                     # 类型不可变

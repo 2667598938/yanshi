@@ -16,10 +16,11 @@ from ..errors import ApiError
 from ..models import CommerceProduct, User
 from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
+from ..serializers import iso
 from ..time import utcnow
 from . import coupon
 from .billing import is_vip
-from .commerce import payment_mode, product_payload
+from .commerce import grant_order_tokens, prepare_order, product_payload
 
 CONTACT_PLACEMENTS = {"vip", "token", "support", "me", "activity", "all"}
 CONTACT_AUDIENCES = {"all", "user", "vip"}
@@ -173,14 +174,37 @@ def set_contact_active(db, contact_id, active):
     return row
 
 
-def _get_manual_order(db, order_no):
-    row = db.scalar(select(CommerceManualOrder).where(CommerceManualOrder.order_no == order_no))
+def _get_manual_order(db, order_no, *, lock=False):
+    stmt = select(CommerceManualOrder).where(CommerceManualOrder.order_no == order_no)
+    if lock:
+        _write(db)
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    row = db.scalar(stmt)
     if row is None:
         raise ApiError(404, 40401, "人工订单不存在")
     return row
 
 
-def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
+def _gift_expiries(db, rows):
+    # Older snapshots contain only the number of days. Look up the actual
+    # grant for this owner, never infer the timestamp from today's product.
+    keys = [
+        f"manual:{row.order_no}"
+        for row in rows
+        if row.source == "gift" and row.product_snapshot.get("kind") == "token"
+    ]
+    deadlines = {}
+    for start in range(0, len(keys), 400):
+        results = db.execute(
+            select(
+                AIWalletBucket.user_id, AIWalletBucket.grant_key, AIWalletBucket.expires_at
+            ).where(AIWalletBucket.grant_key.in_(keys[start : start + 400]))
+        )
+        deadlines.update({(uid, key): iso(stamp) for uid, key, stamp in results})
+    return deadlines
+
+
+def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None, gift_expiries=None):
     data = {
         "id": row.id,
         "order_no": row.order_no,
@@ -199,11 +223,21 @@ def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
         "proof_urls": proof_urls or [],
         "proof_note": row.proof_note,
         "review_note": row.review_note if include_admin else "",
-        "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None,
-        "fulfilled_at": row.fulfilled_at.isoformat() if row.fulfilled_at else None,
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "confirmed_at": iso(row.confirmed_at),
+        "fulfilled_at": iso(row.fulfilled_at),
+        "created_at": iso(row.created_at),
+        "updated_at": iso(row.updated_at),
     }
+    if row.source == "gift" and row.product_snapshot.get("kind") == "token":
+        if gift_expiries is None:
+            gift_expiries = _gift_expiries(db, [row]) if db is not None else {}
+        data["token_expires_at"] = gift_expiries.get((row.user_id, f"manual:{row.order_no}"))
+    if (
+        db is not None
+        and row.status in {"awaiting_contact", "awaiting_payment"}
+        and proof_urls is not None
+    ):
+        data["coupon_expired"] = not coupon.reservation_valid(db, row)
     if include_admin:
         user = db.get(User, row.user_id) if db is not None else None
         data["user"] = (
@@ -214,61 +248,29 @@ def manual_order_payload(row, db=None, *, include_admin=False, proof_urls=None):
 
 
 def _product_for_order(db, sku):
+    _write(db)
     row = db.scalar(
-        select(CommerceProduct).where(CommerceProduct.sku == sku, CommerceProduct.active == 1)
+        select(CommerceProduct)
+        .where(CommerceProduct.sku == sku, CommerceProduct.active == 1)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if row is None:
         raise ApiError(404, 40401, "商品不存在或已下架")
     return row
 
 
-def _audience_ok(db, product, user):
-    if product.audience == "new_user":
-        return (utcnow() - user.created_at).days <= 7
-    if product.audience == "existing_user":
-        return (utcnow() - user.created_at).days > 7
-    return True
-
-
-def _purchase_limit_ok(db, product, user):
-    if not product.purchase_limit_per_user:
-        return True
-    count = db.scalar(
-        select(func.count(CommerceManualOrder.id)).where(
-            CommerceManualOrder.user_id == user.id,
-            CommerceManualOrder.product_id == product.id,
-            CommerceManualOrder.status.notin_(["cancelled", "rejected", "closed"]),
-        )
-    )
-    return int(count or 0) < product.purchase_limit_per_user
-
-
-def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupon_code=""):
-    mode = payment_mode(db, settings)
-    if mode != "manual":
-        raise ApiError(403, 40301, "人工购买当前未开放")
-    existing = db.scalar(
-        select(CommerceManualOrder).where(
-            CommerceManualOrder.user_id == user.id,
-            CommerceManualOrder.idempotency_key == idempotency_key,
-        )
+def create_manual_order(
+    db, settings, user, sku, idempotency_key, note="", coupon_code="", confirmation=None
+):
+    existing, product, locked_coupon, discount = prepare_order(
+        db, settings, user, sku, idempotency_key, coupon_code, confirmation, manual=True
     )
     if existing is not None:
-        if existing.product_snapshot.get("sku") != sku:
-            raise ApiError(409, 40901, "幂等键已用于另一件商品")
         return existing
-    product = _product_for_order(db, sku)
-    if not _audience_ok(db, product, user):
-        raise ApiError(403, 40301, "当前商品不面向该用户开放")
-    if not _purchase_limit_ok(db, product, user):
-        raise ApiError(409, 40901, "该商品已达到购买次数上限")
     placement = "vip" if product.kind == "membership" else "token"
     contacts = visible_contacts(db, user, placement)
     snapshot = product_payload(product)
-    discount = 0
-    locked_coupon = None
-    if coupon_code:
-        locked_coupon, discount = coupon.quote(db, user, coupon_code, product.price_cents)
     row = CommerceManualOrder(
         order_no=manual_order_no(),
         user_id=user.id,
@@ -294,9 +296,11 @@ def create_manual_order(db, settings, user, sku, idempotency_key, note="", coupo
 
 
 def mark_contacted(db, user, order_no):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
+    if not coupon.reservation_valid(db, order):
+        raise ApiError(409, 40904, "原订单优惠已失效，请勿转账，请联系官方客服")
     if order.status == "awaiting_contact":
         order.status = "awaiting_payment"
         order.updated_at = utcnow()
@@ -307,9 +311,9 @@ def mark_contacted(db, user, order_no):
 
 
 def submit_proof(db, user, order_no, proof_keys, note):
-    from ..models import Attachment
+    from .attachments import lock_attachments
 
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status not in {"awaiting_contact", "awaiting_payment"}:
@@ -319,12 +323,13 @@ def submit_proof(db, user, order_no, proof_keys, note):
         raise ApiError(400, 40001, "请至少上传一张付款凭证")
     if len(keys) > 6:
         raise ApiError(400, 40001, "付款凭证最多六张")
-    rows = db.scalars(select(Attachment).where(Attachment.object_key.in_(keys))).all()
+    rows = lock_attachments(db, keys=keys)
     if len(rows) != len(keys):
         raise ApiError(400, 40001, "付款凭证不存在")
     for row in rows:
         if row.uploader_id != user.id or row.biz_type != "proof" or row.deleted_at:
             raise ApiError(403, 40301, "无权使用该付款凭证")
+    coupon.retain(db, order)
     order.proof_keys = keys
     order.proof_note = note
     order.status = "awaiting_review"
@@ -334,7 +339,7 @@ def submit_proof(db, user, order_no, proof_keys, note):
 
 
 def cancel_manual_order(db, user, order_no):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
@@ -344,43 +349,6 @@ def cancel_manual_order(db, user, order_no):
     coupon.release(db, order.order_no)
     db.commit()
     return order
-
-
-def _grant_manual_token(db, order, snapshot):
-    units = int(snapshot.get("token_units") or 0)
-    if units <= 0:
-        raise ApiError(500, 50001, "Token 商品配置错误")
-    grant_key = f"manual:{order.order_no}"[:80]
-    bucket = db.scalar(
-        select(AIWalletBucket).where(
-            AIWalletBucket.user_id == order.user_id,
-            AIWalletBucket.grant_key == grant_key,
-        )
-    )
-    if bucket is None:
-        expires = utcnow() + timedelta(days=int(snapshot.get("token_valid_days") or 365))
-        bucket = AIWalletBucket(
-            user_id=order.user_id,
-            grant_key=grant_key,
-            scope="general",
-            available=units,
-            reserved=0,
-            expires_at=expires,
-        )
-        db.add(bucket)
-        db.flush()
-        db.add(
-            AIWalletEvent(
-                bucket_id=bucket.id,
-                actor_id=order.user_id,
-                kind="grant",
-                available_delta=units,
-                reserved_delta=0,
-            )
-        )
-    elif bucket.available != units:
-        raise ApiError(409, 40901, "人工订单额度已发生变化，需人工核对")
-    return grant_key
 
 
 def _fulfill_manual(db, order):
@@ -412,7 +380,7 @@ def _fulfill_manual(db, order):
             )
         )
     elif kind == "token":
-        _grant_manual_token(db, order, snapshot)
+        grant_order_tokens(db, order, manual=True)
         db.add(
             CommerceManualLedger(
                 order_id=order.id,
@@ -425,7 +393,7 @@ def _fulfill_manual(db, order):
         )
     else:
         raise ApiError(500, 50001, "商品类型配置错误")
-    coupon.consume(db, order.order_no)
+    coupon.consume(db, order)
     if order.source == "manual" and order.amount_cents > 0:
         db.add(
             CommerceManualLedger(
@@ -442,10 +410,11 @@ def _fulfill_manual(db, order):
 
 
 def admin_transition(db, admin, order_no, action, note=""):
-    order = _get_manual_order(db, order_no)
+    order = _get_manual_order(db, order_no, lock=True)
     if action == "confirm":
         if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
             raise ApiError(409, 40901, "当前状态不能确认收款")
+        coupon.retain(db, order)
         order.status = "confirmed"
         order.confirmed_at = utcnow()
         order.reviewer_id = admin.id
@@ -554,9 +523,13 @@ def _refund_manual(db, admin, order, note):
     order.cancelled_at = utcnow()
 
 
-def admin_gift(db, admin, user, sku, note="管理员赠送"):
+def admin_gift(db, admin, user, sku, note="管理员赠送", *, expected_version=None):
     product = _product_for_order(db, sku)
+    if expected_version is not None and expected_version != product.version:
+        raise ApiError(409, 40901, "商品已更新，请重新核对赠送权益和期限")
     snapshot = product_payload(product)
+    if product.kind == "token":
+        snapshot["token_valid_days"] = product.token_valid_days
     order = CommerceManualOrder(
         order_no=manual_order_no(),
         user_id=user.id,
@@ -583,7 +556,11 @@ def admin_list_manual_orders(db, status=None):
     query = select(CommerceManualOrder).order_by(CommerceManualOrder.id.desc())
     if status:
         query = query.where(CommerceManualOrder.status == status)
-    return [manual_order_payload(row, db, include_admin=True) for row in db.scalars(query).all()]
+    rows = db.scalars(query).all()
+    deadlines = _gift_expiries(db, rows)
+    return [
+        manual_order_payload(row, db, include_admin=True, gift_expiries=deadlines) for row in rows
+    ]
 
 
 def user_manual_orders(db, user):
@@ -592,7 +569,8 @@ def user_manual_orders(db, user):
         .where(CommerceManualOrder.user_id == user.id)
         .order_by(CommerceManualOrder.id.desc())
     ).all()
-    return [manual_order_payload(row, db) for row in rows]
+    deadlines = _gift_expiries(db, rows)
+    return [manual_order_payload(row, db, gift_expiries=deadlines) for row in rows]
 
 
 def manual_finance_summary(db):

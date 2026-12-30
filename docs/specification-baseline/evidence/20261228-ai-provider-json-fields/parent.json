@@ -1,0 +1,22 @@
+{
+  "pr": 273,
+  "head": "integration/ai-request-id-consistency-dec28",
+  "head_sha": "90de64f915438a76336794623e9fad093cfec54f",
+  "tree": "edb309df39516345464ca02c0457f91ea0687dc2",
+  "code_candidate": "6dba9d3d6741ea2262d3fdeca1e5016353821332",
+  "base": "integration/ai-stream-cumulative-usage-dec28",
+  "base_sha": "1e14fd5696601bee0381fb7588a3e7a28900f885",
+  "draft": true,
+  "manifest_sha256": "0543c6eac580f83ca35d82359a1045223a272d6a66e2b0db458f8690bd782d44",
+  "formal_reviews": 0,
+  "comments": 0,
+  "workflows": [
+    {
+      "name": "Codex task status",
+      "run_number": 1958,
+      "id": 52275625833,
+      "event": "pull_request",
+      "conclusion": "success"
+    }
+  ]
+}

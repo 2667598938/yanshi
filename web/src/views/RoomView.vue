@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick, defineAsyncComponent } from 'vue'
+import { ref, computed, nextTick, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Lock,
@@ -20,15 +20,16 @@ import {
   ArrowDown,
 } from 'lucide-vue-next'
 import { useTimerStore } from '../stores/timer'
-import { useAuthStore } from '../stores/auth'
+import { useRoomReads } from '../composables/useRoomReads'
+import { useRoomSession } from '../composables/useRoomSession'
+import { startRoomRead, useRoomSharingExpiry } from '../composables/useRoomSharingExpiry'
 import { useSchoolsStore } from '../stores/schools'
 import { roomApi } from '../api'
-import { ROOM_SHARING_NOTICE } from '../utils/roomSharing'
+import { ROOM_SHARING_NOTICE, roomAccessDenied } from '../utils/roomSharing'
 import BlobImage from '../components/BlobImage.vue'
+import RoomSharing from '../components/RoomSharing.vue'
 import RoomMedia from '../components/RoomMedia.vue'
 const RoomSfuMedia = defineAsyncComponent(() => import('../components/RoomSfuMedia.vue'))
-import { useToast } from '../composables/useToast'
-import { askConfirm } from '../composables/useConfirm'
 import { useClipboard } from '../composables/useClipboard'
 import CopyFallback from '../components/CopyFallback.vue'
 import { useSubjectsStore } from '../stores/subjects'
@@ -38,8 +39,24 @@ import { useStudyRoomStore } from '../stores/studyRoom'
 import { FIGURES, FIGURE_MAP } from '../data/figures'
 
 const timer = useTimerStore()
-const auth = useAuthStore()
+const { auth, isCurrent, sameSession, askConfirm, toast } = useRoomSession()
 const studyRoom = useStudyRoomStore()
+const visiting = computed(() => !!room.value && studyRoom.room?.id === room.value.id)
+const visitLabel = computed(() => {
+  if (visiting.value) return '离开共学'
+  if (studyRoom.mirror) {
+    return studyRoom.mirror.id === room.value?.id ? '在此设备接管共学' : '接管并切换到本房间'
+  }
+  return studyRoom.room ? '切换到本房间共学' : '进入共学'
+})
+const sharingUnavailable = computed(
+  () => !!loadError.value || room.value?.sharing?.pending || room.value?.sharing?.expired,
+)
+function toggleVisit() {
+  if (!isCurrent() || !joined.value || !room.value) return
+  if (visiting.value) studyRoom.leave()
+  else if (!sharingUnavailable.value) studyRoom.enter(room.value, auth.user?.id)
+}
 const subjects = useSubjectsStore(),
   learningSettings = useLearningSettingsStore()
 const focusSubjectId = ref(''),
@@ -49,10 +66,11 @@ const focusSubject = computed(
 )
 async function startRoomFocus() {
   if (focusStarting.value) return
-  studyRoom.enter(room.value, auth.user?.id)
   if (timer.current) return
   if (!focusSubject.value) return toast('请先添加学习科目')
   if (timer.rest) return toast('本轮正在休息，休息结束后再开始')
+  const version = membershipVersion
+  const visitRevision = studyRoom.revision
   focusStarting.value = true
   try {
     const started = await timer.start({
@@ -60,7 +78,15 @@ async function startRoomFocus() {
       mode: 'timer',
       plannedMin: learningSettings.value.focusMin || 25,
     })
-    if (!started) toast(timer.startError || '暂时无法开始，请稍后重试')
+    if (!started) return toast(timer.startError || '暂时无法开始，请稍后重试')
+    if (
+      isCurrent() &&
+      version === membershipVersion &&
+      visitRevision === studyRoom.revision &&
+      !visiting.value
+    ) {
+      toggleVisit()
+    }
   } catch (error) {
     toast(error.message || '暂时无法开始')
   } finally {
@@ -77,9 +103,10 @@ function pauseRoomFocus() {
 async function finishRoomFocus() {
   try {
     const saved = await timer.finish(false)
-    if (!saved) return
+    if (!saved || !isCurrent()) return
     activePanel.value = 'ranking'
     const { syncNow } = await import('../sync/engine')
+    if (!isCurrent()) return
     await syncNow().catch(() => {})
     await fetchRoom()
     toast('本次专注已保存')
@@ -87,24 +114,22 @@ async function finishRoomFocus() {
     toast(error.message || '记录未保存，请重试')
   }
 }
-let presenceInitialized = false
+let membershipVersion = 0
+let roomReadVersion = 0
 const schools = useSchoolsStore()
-const { toast } = useToast()
 const { copy: copyToClipboard, manualCopy } = useClipboard(toast)
 const route = useRoute()
 const router = useRouter()
 const roomId = computed(() => (route.params.id ? Number(route.params.id) : null))
 
-let alive = true
 const room = ref(null)
-const joined = ref(true)
+const joined = ref(false)
 const joining = ref(false)
 const leaving = ref(false)
 const members = ref([])
 const ranking = ref({ today: [], week: [], all: [] })
 const messages = ref([])
 const rankTab = ref('today')
-const loading = ref(false)
 const loadError = ref('')
 const msgInput = ref('')
 const msgListEl = ref(null)
@@ -161,6 +186,7 @@ function presenceText(m) {
   const p = m.presence || {}
   if (p.status === 'private') return { label: '隐私中', color: '#8d7fa3' }
   if (p.status === 'unshared') return { label: '未确认本房间共享', color: '#8d7fa3' }
+  if (loadError.value) return { label: '待确认', color: '#8d8f96' }
   if (p.status === 'offline') return { label: '离线', color: '#b6bfcc' }
   if (m.online !== true) return { label: '待确认', color: '#8d8f96' }
   if (p.status === 'resting') return { label: '休息中', color: '#8b5cf6' }
@@ -192,7 +218,7 @@ const seats = computed(() => {
 })
 
 const todayTotal = computed(() => members.value.reduce((a, m) => a + (m.today_sec || 0), 0))
-const onlineCount = computed(() => room.value?.online_count || 0)
+const onlineCount = computed(() => (loadError.value ? '待确认' : room.value?.online_count || 0))
 const isFull = computed(
   () =>
     room.value?.capacity > 0 &&
@@ -207,7 +233,7 @@ const rankList = computed(() => {
 const rankEmptyText = computed(
   () =>
     ({
-      today: '今天还没有人专注，先坐下的同学加油',
+      today: '今天暂无授权且已核实的共学时长',
       week: '本周还没有专注记录',
       all: '还没有累计专注记录',
     })[rankTab.value] || '还没有专注记录',
@@ -240,102 +266,145 @@ async function applyMessages(list, sourceRoomId) {
   }
 }
 
-async function pullRoom() {
+const sharingExpiry = useRoomSharingExpiry({ room, members, ranking, owner: auth.user?.id })
+
+function clearMembership(destination) {
+  sharingExpiry.clear()
+  membershipVersion++
+  if (studyRoom.room?.id === destination && studyRoom.owner === auth.user?.id) studyRoom.leave()
+  joined.value = false
+  room.value = null
+  preview.value = null
+  members.value = []
+  ranking.value = { today: [], week: [], all: [] }
+  messages.value = []
+  pendingMsgs.value = []
+  messageReceipts.clear()
+  pendingDeletes.value.clear()
+  removedMessageIds.value.clear()
+  unread.value = 0
+  msgInput.value = ''
+  manualCopy.value = null
+  showGoal.value = false
+  showManage.value = false
+  applies.value = []
+  activePanel.value = 'messages'
+}
+
+async function pullRoom(current) {
   const destination = roomId.value
+  const version = membershipVersion
+  const elapsed = startRoomRead()
   const data = await roomApi.get(destination)
-  if (!alive || roomId.value !== destination) return
-  room.value = data.room
-  if (route.name === 'room' && data.joined !== false) router.replace(`/rooms/${data.room.id}`)
-  joined.value = data.joined !== false
-  if (joined.value && studyRoom.room?.id !== data.room.id) {
-    studyRoom.enter(data.room, auth.user?.id)
-    presenceInitialized = true
+  if (!current() || roomId.value !== destination || membershipVersion !== version) return
+  if (data.joined === false) {
+    clearMembership(data.room.id)
+    room.value = data.room
+    preview.value = data
+    loadError.value = ''
+    return
   }
+  if (joined.value && room.value?.my_role !== data.room.my_role) {
+    showManage.value = false
+    applies.value = []
+    manualCopy.value = null
+  }
+  room.value = data.room
+  roomReadVersion++
+  if (route.name === 'room') router.replace(`/rooms/${data.room.id}`)
+  joined.value = true
   preview.value = null
   loadError.value = ''
   members.value = data.members || []
   ranking.value = data.ranking || { today: [], week: [], all: [] }
-  if (!joined.value) messageReceipts.clear()
+  sharingExpiry.apply(data.sharing_ttl_ms, elapsed)
   await applyMessages(data.messages || [], data.room.id)
 }
 
-// 轮询与手动刷新共用一次请求：请求期间再触发会标记后补拉一次，不会并发打接口
-let fetching = null
-let again = false
-function fetchRoom() {
-  if (!alive) return Promise.resolve()
-  // 私密房间未加入：轮询预览，房主通过后自动切换到正式房间状态
-  if (!joined.value && preview.value) return loadPreview()
-  if (fetching) {
-    again = true
-    return fetching
-  }
-  fetching = (async () => {
-    try {
-      do {
-        again = false
-        try {
-          await pullRoom()
-        } catch (e) {
-          if (!alive) return
-          if (e.status === 403) return loadPreview()
-          if (e.status === 404) {
-            if (studyRoom.room?.id === roomId.value) studyRoom.leave()
-            toast(e.message)
-            router.replace('/rooms')
-            return
-          }
-          loadError.value = e.message || '加载失败，请检查网络后重试'
-          break
-        }
-      } while (again && alive)
-    } finally {
-      fetching = null
-    }
-  })()
-  return fetching
+const { fetchRoom, refreshRoom, loading } = useRoomReads({
+  isCurrent,
+  read: readRoom,
+  onOffline() {
+    sharingExpiry.invalidate()
+    loadError.value = '网络已断开，恢复连接后将自动更新'
+  },
+  onVisibility(pageHidden) {
+    sharingExpiry.invalidate()
+    if (!pageHidden && joined.value) beat()
+  },
+})
+
+function onSharingChanged(revision, status) {
+  if (!isCurrent() || !joined.value || room.value?.sharing?.revision !== revision) return
+  // An access denial invalidates the whole membership, even if the next read stalls.
+  if (roomAccessDenied(status)) clearMembership(room.value.id)
+  else sharingExpiry.invalidateGrant()
+  void refreshRoom()
 }
 
-async function loadPreview() {
+function roomReadError(error) {
+  if (error.name === 'AbortError') return '房间同步超时，请重试'
+  if (error instanceof TypeError) return '暂时无法连接自习室，请检查网络后重试'
+  return error.message || '加载失败，请检查网络后重试'
+}
+
+async function readRoom(current) {
+  if (!joined.value && preview.value) return loadPreview(current)
+  const version = membershipVersion
+  try {
+    await pullRoom(current)
+  } catch (e) {
+    if (!current() || version !== membershipVersion) return
+    if (roomAccessDenied(e.status)) {
+      // 权限已失效。预览可能很慢或失败，不能等它返回后才清除成员数据。
+      clearMembership(roomId.value ?? room.value?.id)
+      if (e.status === 403) return loadPreview(current)
+      toast(e.message)
+      router.replace('/rooms')
+      return
+    }
+    sharingExpiry.invalidate()
+    loadError.value = roomReadError(e)
+  }
+}
+
+async function loadPreview(current) {
+  const version = membershipVersion
   try {
     const data = await roomApi.preview(roomId.value)
-    if (!alive) return
+    if (!current() || version !== membershipVersion) return
     if (data.joined) {
       preview.value = null
-      joined.value = true
-      return fetchRoom()
+      return await pullRoom(current)
     }
     room.value = data.room
     if (route.name === 'room' && data.joined !== false) router.replace(`/rooms/${data.room.id}`)
     joined.value = false
     preview.value = data
-    members.value = []
-    ranking.value = { today: [], week: [], all: [] }
-    messages.value = []
-    messageReceipts.clear()
+    loadError.value = ''
   } catch (e) {
-    if (!alive) return
-    toast(e.message)
-    router.replace('/rooms')
+    if (!current() || version !== membershipVersion) return
+    if (roomAccessDenied(e.status)) {
+      clearMembership(roomId.value)
+      toast(e.message)
+      router.replace('/rooms')
+      return
+    }
+    loadError.value = roomReadError(e)
   }
 }
 
-function startBeating() {
-  if (!alive) return
-  studyRoom.enter(room.value, auth.user?.id)
-  beat()
-}
-
 async function join() {
-  if (joining.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
+  if (joining.value || !(await askConfirm(ROOM_SHARING_NOTICE)) || !isCurrent()) return
   joining.value = true
   try {
     await roomApi.join(roomId.value, joinCode.value.trim(), true)
+    if (!isCurrent()) return
+    membershipVersion++
     toast('已加入自习室')
     applyDraft.value = ''
     preview.value = null
     await fetchRoom()
-    startBeating()
   } catch (e) {
     toast(e.message)
   } finally {
@@ -346,12 +415,12 @@ async function join() {
 async function applyJoin() {
   if (applying.value || (myApply.value?.status === 'pending' && myApply.value?.accept_sharing))
     return
-  if (!(await askConfirm(ROOM_SHARING_NOTICE))) return
+  if (!(await askConfirm(ROOM_SHARING_NOTICE)) || !isCurrent()) return
   applying.value = true
   try {
     await roomApi.apply(roomId.value, applyDraft.value.trim(), true)
     toast('申请已提交，等待房主审批')
-    await loadPreview()
+    await fetchRoom()
   } catch (e) {
     toast(e.message)
   } finally {
@@ -360,7 +429,7 @@ async function applyJoin() {
 }
 
 async function confirmRoomSharing() {
-  if (joining.value || !(await askConfirm(ROOM_SHARING_NOTICE))) return
+  if (joining.value || !(await askConfirm(ROOM_SHARING_NOTICE)) || !isCurrent()) return
   joining.value = true
   try {
     await roomApi.confirmSharing(roomId.value)
@@ -373,27 +442,49 @@ async function confirmRoomSharing() {
   }
 }
 
+// A former owner can regain ownership while an old confirmation is still open.
+// Bind management work to the original panel and the last observed transfer.
+function managementGuard() {
+  const form = manageForm.value
+  const destination = roomId.value
+  const target = room.value
+  const version = membershipVersion
+  return () =>
+    isCurrent() &&
+    joined.value &&
+    version === membershipVersion &&
+    roomId.value === destination &&
+    room.value?.id === target.id &&
+    isOwner.value &&
+    showManage.value &&
+    manageForm.value === form &&
+    room.value.transfer_revision === target.transfer_revision
+}
+
 async function loadApplies() {
   applies.value = []
   if (!isOwner.value) return
+  const current = managementGuard()
   try {
     const data = await roomApi.applies(roomId.value)
-    applies.value = data.items || []
+    if (current()) applies.value = data.items || []
   } catch {
-    applies.value = []
+    if (current()) applies.value = []
   }
 }
 
 async function reviewApply(row, approve) {
-  if (applyBusyId.value) return
+  const current = managementGuard()
+  if (applyBusyId.value || !current()) return
   applyBusyId.value = row.id
   try {
     await roomApi.reviewApply(roomId.value, row.id, approve)
+    if (!current()) return
     toast(approve ? `已通过，${row.nickname} 已加入` : '已驳回该申请')
     applies.value = applies.value.filter((x) => x.id !== row.id)
     if (approve) await fetchRoom()
   } catch (e) {
-    toast(e.message)
+    if (current()) toast(e.message)
   } finally {
     applyBusyId.value = 0
   }
@@ -411,15 +502,17 @@ async function leaveRoom() {
   const destination = roomId.value
   leaving.value = true
   try {
-    if (!(await askConfirm('退出这个自习室？')) || !alive || roomId.value !== destination) return
+    if (!(await askConfirm('退出这个自习室？')) || !isCurrent() || roomId.value !== destination)
+      return
     await roomApi.leave(destination)
+    if (!sameSession()) return
     if (studyRoom.room?.id === destination) studyRoom.leave()
-    if (!alive || roomId.value !== destination) return
-    joined.value = false
+    if (!isCurrent() || roomId.value !== destination) return
+    clearMembership(destination)
     toast('已退出自习室')
     router.replace('/rooms')
   } catch (error) {
-    if (alive && roomId.value === destination) toast(error.message)
+    if (isCurrent() && roomId.value === destination) toast(error.message)
   } finally {
     leaving.value = false
   }
@@ -445,6 +538,7 @@ async function scrollMsgsBottom() {
 
 // 乐观发送：先出现在列表里，失败回滚并还原输入内容
 async function sendMessage() {
+  const version = membershipVersion
   const content = msgInput.value.trim()
   if (!content || msgSending.value) return
   const destination = roomId.value
@@ -462,8 +556,10 @@ async function sendMessage() {
   await scrollMsgsBottom()
   let saved
   try {
+    if (!isCurrent() || version !== membershipVersion) return
     saved = await roomApi.postMessage(content, destination)
   } catch (e) {
+    if (!isCurrent() || version !== membershipVersion) return
     pendingMsgs.value = pendingMsgs.value.filter((x) => x.tmpId !== tmp.tmpId)
     if (!msgInput.value) msgInput.value = content
     toast(e.message)
@@ -472,7 +568,7 @@ async function sendMessage() {
     msgSending.value = false
   }
   pendingMsgs.value = pendingMsgs.value.filter((x) => x.tmpId !== tmp.tmpId)
-  if (!alive || roomId.value !== destination) return
+  if (!isCurrent() || roomId.value !== destination || version !== membershipVersion) return
   if (saved?.id && !messages.value.some((message) => message.id === saved.id)) {
     messageReceipts.set(saved.id, { roomId: room.value?.id ?? destination, message: saved })
     messages.value.push(saved)
@@ -539,8 +635,8 @@ function openManage() {
     capacity: room.value?.capacity ?? 50,
     media_mode: room.value?.media_mode === 'sfu' ? 'sfu' : 'mesh',
   }
-  loadApplies()
   showManage.value = true
+  loadApplies()
 }
 
 function changeManageType() {
@@ -558,7 +654,8 @@ function changeMediaMode() {
 }
 
 async function saveManage() {
-  if (manageSaving.value) return
+  const current = managementGuard()
+  if (manageSaving.value || !current()) return
   if (manageForm.value.name.trim().length < 2) return toast('房间名至少 2 个字')
   manageSaving.value = true
   try {
@@ -584,102 +681,160 @@ async function saveManage() {
       body.capacity = manageForm.value.capacity
     }
     const updated = await roomApi.update(roomId.value, body)
-    if (!alive) return
-    room.value = { ...room.value, ...updated }
+    if (!current()) return
+    room.value = { ...room.value, ...updated, sharing: room.value.sharing }
     showManage.value = false
     toast('房间信息已更新')
     await fetchRoom()
   } catch (e) {
-    toast(e.message)
+    if (current()) toast(e.message)
   } finally {
     manageSaving.value = false
   }
 }
 
 async function changeCode() {
-  if (!(await askConfirm('更换房间码？旧码会立即失效。'))) return
+  const current = managementGuard()
+  if (!(await askConfirm('更换房间码？旧码会立即失效。')) || !current()) return
   try {
     const next = await roomApi.newCode(roomId.value)
-    room.value = { ...room.value, ...next }
+    if (!current()) return
+    room.value = { ...room.value, code: next.code }
     toast(`新房间码：${next.code}`)
   } catch (e) {
-    toast(e.message)
+    if (current()) toast(e.message)
   }
 }
 
 async function dissolve() {
   if (dissolving.value || !isOwner.value) return
   const target = room.value
-  const routeRoomId = roomId.value
-  const isCurrentRoom = () => alive && roomId.value === routeRoomId && room.value?.id === target.id
+  const current = managementGuard()
   dissolving.value = true
   try {
     const confirmed = await askConfirm(
       `解散「${target.name}」后成员会被移出，且不可恢复，确定解散？`,
     )
-    if (!confirmed || !isCurrentRoom() || !isOwner.value) return
+    if (!confirmed || !current()) return
     await roomApi.dissolve(target.id)
+    if (!sameSession()) return
     if (studyRoom.room?.id === target.id) studyRoom.leave()
-    if (!isCurrentRoom()) return
+    if (!current()) return
     toast('自习室已解散')
     await router.replace('/rooms')
   } catch (e) {
-    if (isCurrentRoom()) toast(e.message)
+    if (current()) toast(e.message)
   } finally {
     dissolving.value = false
   }
 }
 
+const transferring = ref(false)
+const transfer = computed(() => room.value?.transfer)
+const recipientName = computed(
+  () =>
+    members.value.find((m) => m.user_id === transfer.value?.recipient_id)?.nickname || '指定成员',
+)
+async function handleTransfer(action, member) {
+  if (transferring.value || loadError.value || !isCurrent() || !joined.value) return
+  const target = room.value
+  const offer = transfer.value
+  const routeId = roomId.value
+  const version = membershipVersion
+  const current = () =>
+    isCurrent() &&
+    joined.value &&
+    version === membershipVersion &&
+    roomId.value === routeId &&
+    room.value?.id === target.id
+  const form = manageForm.value
+  const unchanged = () =>
+    room.value.my_role === target.my_role &&
+    room.value.transfer_revision === target.transfer_revision &&
+    transfer.value?.id === offer?.id &&
+    transfer.value?.revision === offer?.revision
+  const prompts = {
+    offer: `邀请「${member?.nickname}」（成员 ${member?.user_id}）接任「${target.name}」房主？对方接受后你将成为普通成员，原房间码立即失效。`,
+    accept: `确认接任「${target.name}」房主？你将负责管理成员和入房申请，系统会更换房间码。`,
+    decline: '拒绝这次转让？房主不变。',
+    cancel: '撤回转让邀请？对方将无法再接受这次邀请。',
+  }
+  transferring.value = true
+  try {
+    if (!(await askConfirm(prompts[action])) || !current()) return
+    if (loadError.value || !unchanged()) return toast('转让状态已改变，请重新查看')
+    let result
+    if (action === 'offer') {
+      if (
+        !isOwner.value ||
+        offer ||
+        !members.value.some((m) => m.user_id === member.user_id && m.role === 'member')
+      )
+        return
+      result = await roomApi.offerTransfer(target.id, member.user_id, target.transfer_revision)
+    } else {
+      if (!offer || (action === 'cancel' ? !isOwner.value : offer.recipient_id !== auth.user?.id))
+        return
+      result = await roomApi.decideTransfer(offer.id, action, offer.revision)
+    }
+    if (!current()) return
+    // Another window may have already withdrawn or superseded this offer.
+    const before = roomReadVersion
+    await refreshRoom()
+    if (!current() || loadError.value || before === roomReadVersion) return
+    if (action === 'offer') {
+      if (
+        !isOwner.value ||
+        !transfer.value ||
+        transfer.value.id !== result.id ||
+        transfer.value.recipient_id !== member.user_id
+      )
+        return
+      if (manageForm.value === form) showManage.value = false
+    } else {
+      if (transfer.value || result.id !== offer.id) return
+      if (
+        action === 'decline'
+          ? isOwner.value
+          : !isOwner.value || room.value.transfer_revision !== offer.id
+      )
+        return
+    }
+    toast(
+      {
+        offer: '已发出邀请，等待对方确认',
+        accept: '你已成为房主，房间码已更换',
+        decline: '已拒绝转让',
+        cancel: '已撤回转让',
+      }[action],
+    )
+  } catch (error) {
+    if (!current()) return
+    await refreshRoom()
+    if (current() && unchanged()) toast(error.message || '未能确认转让结果，请查看房间最新状态')
+  } finally {
+    transferring.value = false
+  }
+}
+
 async function kick(member) {
-  if (!(await askConfirm(`将「${member.nickname}」移出自习室？`))) return
+  const current = managementGuard()
+  if (!(await askConfirm(`将「${member.nickname}」移出自习室？`)) || !current()) return
+  if (!members.value.some((m) => m.user_id === member.user_id && m.role === 'member')) return
   try {
     await roomApi.kick(roomId.value, member.user_id)
+    if (!current()) return
     toast('已移出')
     await fetchRoom()
   } catch (e) {
-    toast(e.message)
+    if (current()) toast(e.message)
   }
 }
 
-let pollTimer = null
-async function retryLoad() {
+function retryLoad() {
   if (loading.value) return
-  loading.value = true
-  loadError.value = ''
-  try {
-    await fetchRoom()
-  } finally {
-    if (alive) loading.value = false
-  }
+  void fetchRoom()
 }
-
-onMounted(async () => {
-  loading.value = true
-  await fetchRoom()
-  if (!alive) return
-  loading.value = false
-  if (joined.value) startBeating()
-  pollTimer = setInterval(fetchRoom, 5000)
-  document.addEventListener('visibilitychange', onVisibility)
-  window.addEventListener('beforeunload', onLeave)
-})
-
-function onVisibility() {
-  if (!joined.value) return
-  beat(document.visibilityState === 'visible' ? undefined : 'offline')
-  // 回到前台立刻补一次，避免手机上放很久后看到过期状态
-  if (document.visibilityState === 'visible' && alive) fetchRoom()
-}
-function onLeave() {
-  /* App级pagehide按设备上报 */
-}
-onBeforeUnmount(() => {
-  alive = false
-  clearInterval(pollTimer)
-  document.removeEventListener('visibilitychange', onVisibility)
-  window.removeEventListener('beforeunload', onLeave)
-  // 在其他页面保持在线，由App级心跳接管；仅关闭/后台才上报离线。
-})
 </script>
 
 <template>
@@ -699,7 +854,7 @@ onBeforeUnmount(() => {
 
     <div class="page room-layout">
       <!-- 首次进入：骨架屏，避免白屏等待 -->
-      <div v-if="loading && !room" class="page-skeleton" role="status">
+      <div v-if="!room && (loading || !loadError)" class="page-skeleton" role="status">
         <span class="sr-only">正在进入自习室，请稍候…</span>
         <div class="sk-head">
           <i class="sk-ic"></i>
@@ -719,9 +874,9 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <template v-else>
-        <div v-if="loadError" class="sync-bar">
+        <div v-if="loadError" class="sync-bar" role="status">
           <span>同步失败：{{ loadError }}</span>
-          <button @click="retryLoad">重试</button>
+          <button :disabled="loading" @click="retryLoad">{{ loading ? '同步中…' : '重试' }}</button>
         </div>
         <!-- 房间头卡 -->
         <div class="room-head">
@@ -751,33 +906,102 @@ onBeforeUnmount(() => {
             <div class="rs-line"></div>
             <div>
               <div class="rs-num tnum">{{ fmtSec(todayTotal) }}</div>
-              <div class="rs-label">今日共学</div>
+              <div class="rs-label">可见个人今日合计</div>
             </div>
           </div>
         </div>
 
+        <section v-if="joined && transfer" class="card transfer-card" aria-label="房主转让">
+          <strong>{{ isOwner ? '等待对方确认' : '房主转让邀请' }}</strong>
+          <p v-if="isOwner">已邀请「{{ recipientName }}」接任。对方接受前，你仍是房主。</p>
+          <p v-else>「{{ room.owner?.nickname }}」邀请你接任房主。接受后，你将获得房间管理权限。</p>
+          <p>
+            有效期至
+            {{ new Date(transfer.deadline).toLocaleString('zh-CN') }}，转让成功后将更换房间码。
+          </p>
+          <div>
+            <button
+              v-if="isOwner"
+              class="btn btn-outline"
+              :disabled="transferring || !!loadError"
+              @click="handleTransfer('cancel')"
+            >
+              撤回转让
+            </button>
+            <template v-else>
+              <button
+                class="btn btn-primary"
+                :disabled="transferring || !!loadError"
+                @click="handleTransfer('accept')"
+              >
+                接受转让
+              </button>
+              <button
+                class="btn btn-outline"
+                :disabled="transferring || !!loadError"
+                @click="handleTransfer('decline')"
+              >
+                拒绝转让
+              </button>
+            </template>
+          </div>
+        </section>
         <div v-if="joined && room?.sharing_confirmed === false" class="card sharing-consent">
           <strong>旧房间需要重新确认共享</strong>
-          <p>
-            当前未向本房间开放你的学习数据。确认后，任务、错题、番茄记录、热力图、学习时长与状态对本房间已确认的成员可见；隐私模式仍可一键隐藏。
-          </p>
+          <p>确认后仅共享在线与学习状态。其他字段按本房设置授权，可随时开启隐私模式。</p>
           <button class="btn btn-primary" :disabled="joining" @click="confirmRoomSharing">
             了解并开启本房间共享
           </button>
         </div>
-        <section v-if="joined" class="card co-study-controls" aria-label="房间专注">
+        <p v-if="joined && room?.sharing?.pending" class="card sharing-options" role="status">
+          {{
+            loadError
+              ? '暂时无法确认共享设置，请重试同步。'
+              : '正在确认本房共享设置，稍后可重新选择。'
+          }}
+        </p>
+        <RoomSharing
+          v-else-if="joined && room?.sharing"
+          :key="room.sharing.revision + room.sharing.until"
+          :room="room"
+          @changed="onSharingChanged"
+        />
+        <section
+          v-if="joined && room?.sharing_confirmed !== false"
+          class="card co-study-controls"
+          aria-label="房间专注"
+        >
           <div class="room-focus-heading">
             <strong>{{
               timer.current
                 ? timer.isPaused
                   ? '专注已暂停'
-                  : '正在一起专注'
-                : '坐下，和研友一起开始'
+                  : visiting
+                    ? '正在一起专注'
+                    : '个人专注中'
+                : visiting
+                  ? '正在本房间共学'
+                  : '与研友一起学习'
             }}</strong><span v-if="timer.current" class="tnum">{{
               fmtClock(timer.isStopwatch ? timer.elapsedSec : timer.remainingSec)
             }}</span>
           </div>
-          <p>加入即同步状态，专注科目与时长会被同房间的研友看到。</p>
+          <p v-if="studyRoom.notice" role="status">{{ studyRoom.notice }}</p>
+          <p v-if="visiting">离开共学会停止在本房间同步状态，保留固定席位和个人计时。</p>
+          <p v-else-if="studyRoom.mirror">
+            共学位置在「{{
+              studyRoom.mirror.name
+            }}」。在此设备接管后，原设备将停止同步共学状态，个人计时不受影响。
+          </p>
+          <p v-else>进入共学后在本房间同步状态。隐私模式下，研友只会看到“隐私中”。</p>
+          <button
+            type="button"
+            class="btn btn-outline visit-toggle"
+            :disabled="!visiting && sharingUnavailable"
+            @click="toggleVisit"
+          >
+            {{ visitLabel }}
+          </button>
           <div v-if="!timer.current" class="room-focus-start">
             <select v-model="focusSubjectId" aria-label="本次专注科目">
               <option value="">{{ subjects.active?.[0]?.name || '选择学习科目' }}</option>
@@ -789,7 +1013,17 @@ onBeforeUnmount(() => {
                 {{ subject.name }}
               </option></select
             ><button class="btn btn-primary" :disabled="focusStarting" @click="startRoomFocus">
-              {{ focusStarting ? '正在开始…' : timer.rest ? '休息中' : '开始一次专注' }}
+              {{
+                focusStarting
+                  ? '正在开始…'
+                  : timer.rest
+                    ? '休息中'
+                    : visiting
+                      ? '开始一次专注'
+                      : studyRoom.mirror
+                        ? '接管并开始专注'
+                        : '进入并开始专注'
+              }}
             </button>
           </div>
           <div v-else class="room-focus-start">
@@ -869,8 +1103,8 @@ onBeforeUnmount(() => {
           <div class="ac-divider"></div>
           <div v-if="room?.visibility === 'public'" class="ac-title">申请加入公开房间</div>
           <p class="field-hint">
-            加入后与本房间已确认的成员默认互看历史学习数据；隐私模式可一键隐藏。账号密码、AI
-            密钥和聊天、个人备注不共享。
+            确认后仅共享在线与学习状态。错题、题图、解析图、账号密码、AI
+            密钥和聊天、个人备注不共享。可随时开启隐私模式。
           </p>
           <template
             v-if="
@@ -942,10 +1176,21 @@ onBeforeUnmount(() => {
                 <div class="seat-state">
                   <span
                     class="state-dot"
-                    :class="{ live: seat.online && seat.presence?.status === 'focusing' }"
+                    :class="{
+                      live: !loadError && seat.online && seat.presence?.status === 'focusing',
+                    }"
                     :style="{ background: presenceText(seat).color }"
                   ></span>
                   {{ presenceText(seat).label }}
+                </div>
+                <div v-if="seat.presence?.task_title" class="seat-school">
+                  {{ seat.presence.task_title }}
+                </div>
+                <div v-if="seat.week_sec != null" class="seat-school">
+                  本周 {{ fmtSec(seat.week_sec) }}
+                </div>
+                <div v-if="seat.history" class="seat-school">
+                  {{ seat.history.from }} 至 {{ seat.history.to }} · {{ fmtSec(seat.history.sec) }}
                 </div>
               </div>
               <div v-if="seat.today_sec != null" class="seat-min tnum">
@@ -1172,12 +1417,21 @@ onBeforeUnmount(() => {
                 )"
                 :key="member.user_id"
               >
-                <span>{{ member.nickname }}</span><button
+                <span>{{ member.nickname }}</span>
+                <button
+                  v-if="
+                    room.transfer_revision != null &&
+                    room.sharing_confirmed &&
+                    !transfer &&
+                    member.role === 'member'
+                  "
                   class="btn btn-outline"
-                  @click="kick(member)"
+                  :disabled="transferring || !!loadError"
+                  @click="handleTransfer('offer', member)"
                 >
-                  移出成员
+                  转让房主
                 </button>
+                <button class="btn btn-outline" @click="kick(member)">移出成员</button>
               </div>
             </div>
             <label class="sf"
@@ -1337,6 +1591,10 @@ onBeforeUnmount(() => {
   color: var(--sub);
   margin: 6px 0 12px;
 }
+.visit-toggle {
+  width: 100%;
+  margin-bottom: 8px;
+}
 .room-focus-start {
   display: flex;
   gap: 8px;
@@ -1357,8 +1615,28 @@ onBeforeUnmount(() => {
   grid-column: 1/-1;
   margin-top: 12px;
 }
+.transfer-card {
+  grid-column: 1/-1;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.transfer-card p {
+  margin: 6px 0 10px;
+  font-size: 14px;
+  color: var(--sub);
+}
+.transfer-card > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.manage-members > div > span {
+  flex: 1 1 70px;
+  overflow-wrap: anywhere;
+}
 .manage-members > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
   align-items: center;
@@ -2507,6 +2785,90 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* R2: preserve existing business events, permissions and data. */
-.ub-r2{min-width:0;}.ub-r2 :is(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid var(--primary,#2866d2);outline-offset:3px;}.ub-r2 .tnum{font-variant-numeric:tabular-nums;}.ub-r2 :is(.btn,.primary,.ghost):active:not(:disabled){transform:scale(.98);}@keyframes ub-local-in{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ub-r2 :where(*,*::before,*::after){animation:none!important;transition:none!important;}}
-.ub-r2 .room-head{border:1px solid var(--line);border-radius:18px;}.ub-r2 .room-stat{font-variant-numeric:tabular-nums;}.ub-r2 .rs-num{font-weight:650;letter-spacing:-.04em;}.ub-r2 .seat-card{min-width:0;border-radius:14px;transition:background .25s,border-color .25s;}.ub-r2 .seat-card.me{border-color:var(--primary);}.ub-r2 .seat-name{overflow-wrap:anywhere;}.ub-r2 .state-dot{flex-shrink:0;}.ub-r2 .state-dot.live{animation:ub-presence 2.4s ease-out infinite;}@keyframes ub-presence{0%,100%{box-shadow:0 0 0 0 #269b8200}45%{box-shadow:0 0 0 5px #269b8220}}.ub-r2 .sharing-consent{border:1px solid var(--line);border-radius:13px;}.ub-r2 .room-focus-start{min-height:44px;}@media(max-width:520px){.ub-r2 .seat-grid{gap:7px;}.ub-r2 .seat-identity{min-width:0;}.ub-r2 .seat-card{padding-inline:8px;}}
+.ub-r2 {
+  min-width: 0;
+}
+.ub-r2 :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #2866d2);
+  outline-offset: 3px;
+}
+.ub-r2 .tnum {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 :is(.btn, .primary, .ghost):active:not(:disabled) {
+  transform: scale(0.98);
+}
+@keyframes ub-local-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ub-r2 :where(*, *::before, *::after) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ub-r2 .room-head {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.ub-r2 .room-stat {
+  font-variant-numeric: tabular-nums;
+}
+.ub-r2 .rs-num {
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.ub-r2 .seat-card {
+  min-width: 0;
+  border-radius: 14px;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+.ub-r2 .seat-card.me {
+  border-color: var(--primary);
+}
+.ub-r2 .seat-name {
+  overflow-wrap: anywhere;
+}
+.ub-r2 .state-dot {
+  flex-shrink: 0;
+}
+.ub-r2 .state-dot.live {
+  animation: ub-presence 2.4s ease-out infinite;
+}
+@keyframes ub-presence {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 #269b8200;
+  }
+  45% {
+    box-shadow: 0 0 0 5px #269b8220;
+  }
+}
+.ub-r2 .sharing-consent {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.ub-r2 .room-focus-start {
+  min-height: 44px;
+}
+@media (max-width: 520px) {
+  .ub-r2 .seat-grid {
+    gap: 7px;
+  }
+  .ub-r2 .seat-identity {
+    min-width: 0;
+  }
+  .ub-r2 .seat-card {
+    padding-inline: 8px;
+  }
+}
 </style>

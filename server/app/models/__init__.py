@@ -2,7 +2,7 @@ from .account import Invite, LoginLog, RefreshToken, User, UserAuth, UserErrorTy
 from .admission import GroupApply, GroupInvite
 from .ai import AIConversation, AIMessage, AIModelCache, AIUsageDaily, UserAIKey
 from .appearance import SiteThemeVersion
-from .attachment import Attachment, DeletedBuiltinSchool, School
+from .attachment import Attachment, AttachmentWrite, DeletedBuiltinSchool, School
 from .commerce import (
     CommerceLedger,
     CommerceOrder,
@@ -29,7 +29,16 @@ from .operations import (
     CommerceManualOrder,
     OperationContact,
 )
-from .room import Room, RoomGoal, RoomJoinApply, RoomMember, RoomMessage, RoomPresence
+from .room import (
+    Room,
+    RoomFocusInterval,
+    RoomGoal,
+    RoomJoinApply,
+    RoomMember,
+    RoomMessage,
+    RoomPosition,
+    RoomPresence,
+)
 from .segments import UserSegment
 from .session import SessionFact, TimerLease
 from .support import SupportMessage, SupportShift, SupportTicket
@@ -71,6 +80,7 @@ __all__ = [
     "AdmissionProfile",
     "Announcement",
     "Attachment",
+    "AttachmentWrite",
     "Audit",
     "BioClockCheck",
     "Checkin",
@@ -119,10 +129,12 @@ __all__ = [
     "ResourceLike",
     "Reward",
     "Room",
+    "RoomFocusInterval",
     "RoomGoal",
     "RoomJoinApply",
     "RoomMember",
     "RoomMessage",
+    "RoomPosition",
     "RoomPresence",
     "School",
     "SessionFact",
