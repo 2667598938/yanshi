@@ -4518,8 +4518,9 @@
         "code_base_ref": "e0ced775f03b894a8773ad2bba3907ac019af06c",
         "pr": 397,
         "issue": 343,
-        "code_candidate_sha": "553709696de2b8d6295673bba4e39cda9de9dce6",
-        "verification": "按 #343 复核意见补充分支保护信息不完整的回归。逐分支列出未核实的来源和审批条件，保留已证实的检查缺项，仅目标分支未核实项影响当前候选。80 项工具测试、Ruff、队列检查和 #352 快照回放通过。main 和 dev 三类实时接口再次均返回 HTTP 403，仍待可读会话复核。另回读 #319 的 ROOM-09 至 ROOM-12，任务、交接、4 个候选及证据摘要一致，原 PR 仍只有任务状态检查。等待同版 CI 和独审。"
+        "code_candidate_sha": "b271b22b6a636414beb5ece2f131ef3fe32ace62",
+        "verification": "按 #343 复核意见补充分支保护信息不完整的回归。逐分支列出未核实的来源和审批条件，保留已证实的检查缺项，仅目标分支未核实项影响当前候选。80 项工具测试、Ruff、队列检查和 #352 快照回放通过。main 和 dev 三类实时接口再次均返回 HTTP 403，仍待可读会话复核。另回读 #319 的 ROOM-09 至 ROOM-12，任务、交接、4 个候选及证据摘要一致，原 PR 仍只有任务状态检查。等待同版 CI 和独审。",
+        "candidate_sha": "553709696de2b8d6295673bba4e39cda9de9dce6"
       },
       {
         "task_id": "GOV-343-MIGRATION-REFRESH",
@@ -4603,7 +4604,7 @@
     "scope": "帮助搜索与公告在 PostgreSQL 与 SQLite 的持续验收",
     "workspace": "/workspace/yanshi-revision",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "integration_ci": "not_run",
+    "integration_ci": "success",
     "release_status": "blocked",
     "target_branch": "test/help-search-postgres-343",
     "code_base_ref": "536ebe0e8e52db5eda084347c93f3ab850b7b8df",
@@ -4611,8 +4612,8 @@
     "base_branch": "dev",
     "audit_status": "pending",
     "task_id": "GOV-343-HELP-SEARCH-PG",
-    "next_action": "核对 #398 至本候选的实际 CI、审查和合并测试树，检查浏览器完整用例与扩展 248 项报告。单列 #401、#402 的历史审计失败和接续修复，按同版证据交接。",
-    "verification": "在 #403 扩展回归中定位帮助搜索用例误在 PostgreSQL 上创建 SQLite FTS5 虚拟表。保留 SQLite 索引命中检查，PostgreSQL 验证无 FTS5 时的实际检索路径，两者均验证命中、未命中和分类筛选。默认隔离集成加入帮助、公告和搜索共四项。SQLite 4 项通过（JUnit SHA-256 41d0d7561e2619c03f585e718e06973bff14c1cfb491ff3b39649651b7128251），PostgreSQL 17.12 同组 4 项通过（JUnit SHA-256 296c51f257cfd4a26b5920643f1532fddb866bf59c44b6c06080ff62a4721f1f）。Ruff 与脚本语法检查通过。未变更业务逻辑。",
+    "next_action": "以 #404 的精确 SHA 接续独立审查、真实设备和对象存储复验，核实实际分支规则及默认分支迁移事件。刷新远端与授权队列，按新反馈继续整改，不重复合入前序候选。",
+    "verification": "累计候选 #404 e79f3926678a6510c070738099c045f32b9f5302 相对 dev 的主 CI 7/7、迁移、R1 身份与 248 项扩展验收通过。#401、#402 各有依赖审计失败，#403、#404 同版复核两份报告均无已知告警。完整证据见 HANDOFF-398-404.md。未合并，独审待办。",
     "integration_checks": [
       {
         "pr": 373,
@@ -6820,8 +6821,8 @@
           {
             "id": 52598737085,
             "name": "CI",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162758803813,
@@ -6842,7 +6843,11 @@
                 "name": "前端构建",
                 "status": "completed",
                 "conclusion": "success",
-                "skipped": []
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Tests  1448 passed | 1 skipped (1449)"
+                ]
               },
               {
                 "id": 162758804324,
@@ -6854,9 +6859,12 @@
               {
                 "id": 162758804359,
                 "name": "后端测试",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "1162 passed, 5 skipped, 46 warnings in 1409.76s (0:23:29)"
+                ]
               },
               {
                 "id": 162758804363,
@@ -6870,7 +6878,13 @@
                 "name": "隔离 PostgreSQL 与浏览器回归",
                 "status": "completed",
                 "conclusion": "success",
-                "skipped": []
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 16.46s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 27219ms",
+                  "Tests  1 passed (1)",
+                  "================== 46 passed, 1 warning in 460.14s (0:07:40) ==================="
+                ]
               }
             ],
             "url": "https://github.com/2667598938/yanshi/actions/runs/52598737085"
@@ -6907,6 +6921,9 @@
                   "Install the opt-in preview dependencies",
                   "Run the opt-in proxy preview",
                   "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 30.80s"
                 ]
               }
             ],
@@ -6944,7 +6961,11 @@
           "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
           "docs/specification-baseline/management/HANDOFF-REGISTER.json"
         ],
-        "timestamp": "2026-12-29 20:00:43 UTC"
+        "timestamp": "2026-12-29 23:18:11 UTC",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "56e9aa78f464308858278d851409d3fbe012ee75"
+        ]
       },
       {
         "pr": 395,
@@ -6958,22 +6979,32 @@
           {
             "id": 52600195421,
             "name": "CI",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162763802002,
                 "name": "隔离 PostgreSQL 与浏览器回归",
                 "status": "completed",
                 "conclusion": "success",
-                "skipped": []
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 17.52s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 32827ms",
+                  "Tests  1 passed (1)",
+                  "================== 46 passed, 1 warning in 479.57s (0:07:59) ==================="
+                ]
               },
               {
                 "id": 162763802379,
                 "name": "前端构建",
                 "status": "completed",
                 "conclusion": "success",
-                "skipped": []
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Tests  1448 passed | 1 skipped (1449)"
+                ]
               },
               {
                 "id": 162763802385,
@@ -7006,9 +7037,12 @@
               {
                 "id": 162763802772,
                 "name": "后端测试",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "1162 passed, 5 skipped, 46 warnings in 1250.41s (0:20:50)"
+                ]
               }
             ],
             "url": "https://github.com/2667598938/yanshi/actions/runs/52600195421"
@@ -7061,6 +7095,9 @@
                   "Install the opt-in preview dependencies",
                   "Run the opt-in proxy preview",
                   "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 31.81s"
                 ]
               }
             ],
@@ -7077,7 +7114,11 @@
           "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
           "docs/specification-baseline/management/HANDOFF-REGISTER.json"
         ],
-        "timestamp": "2026-12-29 20:00:44 UTC"
+        "timestamp": "2026-12-29 23:18:13 UTC",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "e403f6a2ba79b7ab89065f6c44cb747928424b78"
+        ]
       },
       {
         "pr": 396,
@@ -7091,22 +7132,29 @@
           {
             "id": 52601391182,
             "name": "CI",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162767912036,
                 "name": "前端构建",
                 "status": "completed",
                 "conclusion": "success",
-                "skipped": []
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Tests  1448 passed | 1 skipped (1449)"
+                ]
               },
               {
                 "id": 162767912675,
                 "name": "后端测试",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "1162 passed, 5 skipped, 46 warnings in 1620.82s (0:27:00)"
+                ]
               },
               {
                 "id": 162767912708,
@@ -7139,9 +7187,15 @@
               {
                 "id": 162767913138,
                 "name": "隔离 PostgreSQL 与浏览器回归",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 13.63s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 18849ms",
+                  "Tests  1 passed (1)",
+                  "================== 46 passed, 1 warning in 435.91s (0:07:15) ==================="
+                ]
               }
             ],
             "url": "https://github.com/2667598938/yanshi/actions/runs/52601391182"
@@ -7194,6 +7248,9 @@
                   "Install the opt-in preview dependencies",
                   "Run the opt-in proxy preview",
                   "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 33.02s"
                 ]
               }
             ],
@@ -7210,7 +7267,11 @@
           "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
           "docs/specification-baseline/management/HANDOFF-REGISTER.json"
         ],
-        "timestamp": "2026-12-29 20:00:45 UTC"
+        "timestamp": "2026-12-29 23:04:38 UTC",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "e0ced775f03b894a8773ad2bba3907ac019af06c"
+        ]
       },
       {
         "pr": 397,
@@ -7374,14 +7435,14 @@
             "id": 52633555702,
             "name": "PostgreSQL migrations",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52633555702",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162877630689,
                 "name": "legacy-room-migration",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               }
             ]
@@ -7390,50 +7451,63 @@
             "id": 52633555705,
             "name": "CI",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52633555705",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162877631583,
                 "name": "前后端格式与静态检查",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               },
               {
                 "id": 162877631911,
                 "name": "后端依赖安全审计",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               },
               {
                 "id": 162877631920,
                 "name": "Linux容器部署验收",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               },
               {
                 "id": 162877631922,
                 "name": "后端测试",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "1162 passed, 5 skipped, 46 warnings in 1406.10s (0:23:26)"
+                ]
               },
               {
                 "id": 162877631941,
                 "name": "隔离 PostgreSQL 与浏览器回归",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 12.65s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 24189ms",
+                  "Tests  1 passed (1)",
+                  "================== 46 passed, 1 warning in 425.70s (0:07:05) ==================="
+                ]
               },
               {
                 "id": 162877631963,
                 "name": "前端构建",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Tests  1448 passed | 1 skipped (1449)"
+                ]
               },
               {
                 "id": 162877631975,
@@ -7448,15 +7522,23 @@
             "id": 52633555693,
             "name": "R1 identity acceptance",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52633555693",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162877630613,
                 "name": "isolated-postgres",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 31.28s"
+                ]
               }
             ]
           },
@@ -7477,7 +7559,7 @@
             ]
           }
         ],
-        "timestamp": "2026-12-29 23:07:00 UTC"
+        "timestamp": "2026-12-29 23:37:02 UTC"
       },
       {
         "pr": 399,
@@ -7497,14 +7579,14 @@
             "id": 52634508255,
             "name": "PostgreSQL migrations",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52634508255",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162880817793,
                 "name": "legacy-room-migration",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               }
             ]
@@ -7513,55 +7595,69 @@
             "id": 52634508261,
             "name": "CI",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52634508261",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162880818481,
                 "name": "后端依赖安全审计",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               },
               {
                 "id": 162880818796,
                 "name": "前后端格式与静态检查",
-                "status": "queued",
-                "conclusion": null
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
               },
               {
                 "id": 162880818836,
                 "name": "隔离 PostgreSQL 与浏览器回归",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 13.59s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 22511ms",
+                  "Tests  1 passed (1)",
+                  "================== 47 passed, 1 warning in 426.42s (0:07:06) ==================="
+                ]
               },
               {
                 "id": 162880818979,
                 "name": "后端测试",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "1162 passed, 5 skipped, 46 warnings in 1174.19s (0:19:34)"
+                ]
               },
               {
                 "id": 162880819008,
                 "name": "前端构建",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Tests  1458 passed | 1 skipped (1459)"
+                ]
               },
               {
                 "id": 162880819099,
                 "name": "四人任务队列与审查规则",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               },
               {
                 "id": 162880819326,
                 "name": "Linux容器部署验收",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               }
             ]
@@ -7570,15 +7666,23 @@
             "id": 52634508350,
             "name": "R1 identity acceptance",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52634508350",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162880818345,
                 "name": "isolated-postgres",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 40.17s"
+                ]
               }
             ]
           },
@@ -7586,20 +7690,20 @@
             "id": 52634508366,
             "name": "Codex task status",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52634508366",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162880818268,
                 "name": "snapshot",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               }
             ]
           }
         ],
-        "timestamp": "2026-12-29 23:12:46 UTC"
+        "timestamp": "2026-12-29 23:37:08 UTC"
       },
       {
         "pr": 400,
@@ -7619,15 +7723,19 @@
             "id": 52634779093,
             "name": "CI",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52634779093",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162881725462,
                 "name": "前端构建",
                 "status": "completed",
                 "conclusion": "success",
-                "skipped": []
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Tests  1458 passed | 1 skipped (1459)"
+                ]
               },
               {
                 "id": 162881725877,
@@ -7639,9 +7747,15 @@
               {
                 "id": 162881725880,
                 "name": "隔离 PostgreSQL 与浏览器回归",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 15.36s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 19480ms",
+                  "Tests  1 passed (1)",
+                  "================== 54 passed, 1 warning in 471.29s (0:07:51) ==================="
+                ]
               },
               {
                 "id": 162881725920,
@@ -7660,15 +7774,18 @@
               {
                 "id": 162881725992,
                 "name": "后端测试",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "1162 passed, 5 skipped, 46 warnings in 1634.29s (0:27:14)"
+                ]
               },
               {
                 "id": 162881726015,
                 "name": "Linux容器部署验收",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               }
             ]
@@ -7722,12 +7839,15 @@
                   "Install the opt-in preview dependencies",
                   "Run the opt-in proxy preview",
                   "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 36.97s"
                 ]
               }
             ]
           }
         ],
-        "timestamp": "2026-12-29 23:15:44 UTC"
+        "timestamp": "2026-12-29 23:46:09 UTC"
       },
       {
         "pr": 401,
@@ -7747,14 +7867,14 @@
             "id": 52635598752,
             "name": "PostgreSQL migrations",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52635598752",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162884458213,
                 "name": "legacy-room-migration",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               }
             ]
@@ -7763,15 +7883,23 @@
             "id": 52635598780,
             "name": "R1 identity acceptance",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52635598780",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162884458516,
                 "name": "isolated-postgres",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 46.36s"
+                ]
               }
             ]
           },
@@ -7779,14 +7907,14 @@
             "id": 52635598730,
             "name": "Codex task status",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52635598730",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162884458085,
                 "name": "snapshot",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               }
             ]
@@ -7795,59 +7923,77 @@
             "id": 52635598819,
             "name": "CI",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52635598819",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "failure",
             "jobs": [
               {
                 "id": 162884459210,
                 "name": "前端构建",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Tests  1465 passed | 1 skipped (1466)"
+                ]
               },
               {
                 "id": 162884459624,
                 "name": "后端测试",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "1162 passed, 5 skipped, 46 warnings in 1603.87s (0:26:43)"
+                ]
               },
               {
                 "id": 162884459637,
                 "name": "后端依赖安全审计",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "failure",
+                "skipped": [
+                  "Post 安装 Python"
+                ]
               },
               {
                 "id": 162884459722,
                 "name": "Linux容器部署验收",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               },
               {
                 "id": 162884459761,
                 "name": "隔离 PostgreSQL 与浏览器回归",
-                "status": "queued",
-                "conclusion": null
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 13.14s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 19446ms",
+                  "Tests  1 passed (1)",
+                  "================== 54 passed, 1 warning in 441.92s (0:07:21) ==================="
+                ]
               },
               {
                 "id": 162884459766,
                 "name": "四人任务队列与审查规则",
-                "status": "in_progress",
-                "conclusion": null
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
               },
               {
                 "id": 162884459861,
                 "name": "前后端格式与静态检查",
-                "status": "in_progress",
-                "conclusion": null
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
               }
             ]
           }
         ],
-        "timestamp": "2026-12-29 23:19:49 UTC"
+        "timestamp": "2026-12-29 23:49:56 UTC"
       },
       {
         "pr": 402,
@@ -7867,14 +8013,14 @@
             "id": 52636744958,
             "name": "PostgreSQL migrations",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52636744958",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162888269808,
                 "name": "legacy-room-migration",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               }
             ]
@@ -7883,53 +8029,71 @@
             "id": 52636744919,
             "name": "CI",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52636744919",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "failure",
             "jobs": [
               {
                 "id": 162888269792,
                 "name": "后端测试",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "1162 passed, 5 skipped, 46 warnings in 1296.11s (0:21:36)"
+                ]
               },
               {
                 "id": 162888270128,
                 "name": "Linux容器部署验收",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               },
               {
                 "id": 162888270190,
                 "name": "隔离 PostgreSQL 与浏览器回归",
-                "status": "in_progress",
-                "conclusion": null
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 17.63s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 37982ms",
+                  "Tests  1 passed (1)",
+                  "================== 55 passed, 1 warning in 509.80s (0:08:29) ==================="
+                ]
               },
               {
                 "id": 162888270214,
                 "name": "前后端格式与静态检查",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               },
               {
                 "id": 162888270275,
                 "name": "前端构建",
-                "status": "in_progress",
-                "conclusion": null
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Tests  1473 passed | 1 skipped (1474)"
+                ]
               },
               {
                 "id": 162888270373,
                 "name": "后端依赖安全审计",
-                "status": "queued",
-                "conclusion": null
+                "status": "completed",
+                "conclusion": "failure",
+                "skipped": [
+                  "Post 安装 Python"
+                ]
               },
               {
                 "id": 162888270422,
                 "name": "四人任务队列与审查规则",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "skipped": []
               }
             ]
@@ -7938,15 +8102,23 @@
             "id": 52636744960,
             "name": "R1 identity acceptance",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52636744960",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162888269883,
                 "name": "isolated-postgres",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 33.21s"
+                ]
               }
             ]
           },
@@ -7954,19 +8126,20 @@
             "id": 52636745079,
             "name": "Codex task status",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52636745079",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162888269900,
                 "name": "snapshot",
-                "status": "in_progress",
-                "conclusion": null
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
               }
             ]
           }
         ],
-        "timestamp": "2026-12-29 23:27:13 UTC"
+        "timestamp": "2026-12-29 23:54:44 UTC"
       },
       {
         "pr": 403,
@@ -8002,15 +8175,19 @@
             "id": 52637217580,
             "name": "CI",
             "url": "https://github.com/2667598938/yanshi/actions/runs/52637217580",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "jobs": [
               {
                 "id": 162889865819,
                 "name": "前端构建",
                 "status": "completed",
                 "conclusion": "success",
-                "skipped": []
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Tests  1473 passed | 1 skipped (1474)"
+                ]
               },
               {
                 "id": 162889866233,
@@ -8022,9 +8199,15 @@
               {
                 "id": 162889866321,
                 "name": "隔离 PostgreSQL 与浏览器回归",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 16.37s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 22606ms",
+                  "Tests  1 passed (1)",
+                  "================== 55 passed, 1 warning in 487.47s (0:08:07) ==================="
+                ]
               },
               {
                 "id": 162889866330,
@@ -8036,9 +8219,12 @@
               {
                 "id": 162889866341,
                 "name": "后端测试",
-                "status": "in_progress",
-                "conclusion": null,
-                "skipped": []
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "1169 passed, 5 skipped, 46 warnings in 1303.98s (0:21:43)"
+                ]
               },
               {
                 "id": 162889866349,
@@ -8089,13 +8275,164 @@
                   "Install the opt-in preview dependencies",
                   "Run the opt-in proxy preview",
                   "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 39.29s"
                 ]
               }
             ]
           }
         ],
-        "timestamp": "2026-12-29 23:37:41 UTC"
+        "timestamp": "2026-12-29 23:54:49 UTC"
+      },
+      {
+        "pr": 404,
+        "head": "e79f3926678a6510c070738099c045f32b9f5302",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "fddc7ddf62314961b4fae876fad776d7162ce55a",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "e79f3926678a6510c070738099c045f32b9f5302"
+        ],
+        "tree": "e78608d19f149ebcc39615071eb85ba478c28c15",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52638575743,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52638575743",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162894373598,
+                "name": "legacy-room-migration",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52638576010,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52638576010",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162894375975,
+                "name": "isolated-postgres",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [
+                  "Set up Node for the opt-in proxy preview",
+                  "Install the opt-in preview dependencies",
+                  "Run the opt-in proxy preview",
+                  "Retain only the synthetic proxy preview summary"
+                ],
+                "tests": [
+                  "73 passed, 1 warning in 31.25s"
+                ]
+              }
+            ]
+          },
+          {
+            "id": 52638575774,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52638575774",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162894373997,
+                "name": "snapshot",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              }
+            ]
+          },
+          {
+            "id": 52638575742,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52638575742",
+            "status": "completed",
+            "conclusion": "success",
+            "jobs": [
+              {
+                "id": 162894374282,
+                "name": "前后端格式与静态检查",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162894374608,
+                "name": "隔离 PostgreSQL 与浏览器回归",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "======================== 5 passed, 1 warning in 15.97s =========================",
+                  "✓ tests/ai-admin-browser.test.js (1 test) 20849ms",
+                  "Tests  1 passed (1)",
+                  "================== 59 passed, 1 warning in 481.66s (0:08:01) ==================="
+                ]
+              },
+              {
+                "id": 162894374703,
+                "name": "Linux容器部署验收",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162894374709,
+                "name": "四人任务队列与审查规则",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162894374732,
+                "name": "后端依赖安全审计",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": []
+              },
+              {
+                "id": 162894374847,
+                "name": "后端测试",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "1169 passed, 5 skipped, 46 warnings in 1398.45s (0:23:18)"
+                ]
+              },
+              {
+                "id": 162894374865,
+                "name": "前端构建",
+                "status": "completed",
+                "conclusion": "success",
+                "skipped": [],
+                "tests": [
+                  "# pass 5",
+                  "Tests  1473 passed | 1 skipped (1474)"
+                ]
+              }
+            ]
+          }
+        ],
+        "timestamp": "2026-12-30 00:05:55 UTC"
       }
-    ]
+    ],
+    "pr": 404,
+    "code_candidate_sha": "e79f3926678a6510c070738099c045f32b9f5302",
+    "evidence_branch": "docs/acceptance-398-404",
+    "evidence_path": "docs/specification-baseline/management/HANDOFF-398-404.md"
   }
 }

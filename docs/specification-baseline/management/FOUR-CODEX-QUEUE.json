@@ -16,8 +16,8 @@
     "target_branch": "test/help-search-postgres-343",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "code_base_ref": "536ebe0e8e52db5eda084347c93f3ab850b7b8df",
-    "current_action": "在 #403 扩展回归中定位帮助搜索用例误在 PostgreSQL 上创建 SQLite FTS5 虚拟表。保留 SQLite 索引命中检查，PostgreSQL 验证无 FTS5 时的实际检索路径，两者均验证命中、未命中和分类筛选。默认隔离集成加入帮助、公告和搜索共四项。SQLite 4 项通过（JUnit SHA-256 41d0d7561e2619c03f585e718e06973bff14c1cfb491ff3b39649651b7128251），PostgreSQL 17.12 同组 4 项通过（JUnit SHA-256 296c51f257cfd4a26b5920643f1532fddb866bf59c44b6c06080ff62a4721f1f）。Ruff 与脚本语法检查通过。未变更业务逻辑。",
-    "next_action": "核对 #398 至本候选的实际 CI、审查和合并测试树，检查浏览器完整用例与扩展 248 项报告。单列 #401、#402 的历史审计失败和接续修复，按同版证据交接。"
+    "current_action": "累计候选 #404 e79f3926678a6510c070738099c045f32b9f5302 相对 dev 的主 CI 7/7、迁移、R1 身份与 248 项扩展验收通过。#401、#402 各有依赖审计失败，#403、#404 同版复核两份报告均无已知告警。完整证据见 HANDOFF-398-404.md。未合并，独审待办。",
+    "next_action": "以 #404 的精确 SHA 接续独立审查、真实设备和对象存储复验，核实实际分支规则及默认分支迁移事件。刷新远端与授权队列，按新反馈继续整改，不重复合入前序候选。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -8987,7 +8987,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "web/src/stores/auth.js",
@@ -9022,7 +9022,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "tools/codex_merge_gate.py",
@@ -9052,7 +9052,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "tools/codex_pr_status.py",
@@ -9092,8 +9092,9 @@
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
       "delivery_gate_note": "按 #343 复核意见补充分支保护信息不完整的回归。逐分支列出未核实的来源和审批条件，保留已证实的检查缺项，仅目标分支未核实项影响当前候选。80 项工具测试、Ruff、队列检查和 #352 快照回放通过。main 和 dev 三类实时接口再次均返回 HTTP 403，仍待可读会话复核。另回读 #319 的 ROOM-09 至 ROOM-12，任务、交接、4 个候选及证据摘要一致，原 PR 仍只有任务状态检查。等待同版 CI 和独审。",
-      "code_candidate_sha": "553709696de2b8d6295673bba4e39cda9de9dce6",
-      "pr": 397
+      "code_candidate_sha": "b271b22b6a636414beb5ece2f131ef3fe32ace62",
+      "pr": 397,
+      "candidate_sha": "553709696de2b8d6295673bba4e39cda9de9dce6"
     },
     {
       "scope": "#343 迁移工作流最后结束时刷新协作状态，保留只读权限和自身事件排除",
@@ -9101,7 +9102,7 @@
       "target_branch": "fix/coordination-migrations-343",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "553709696de2b8d6295673bba4e39cda9de9dce6",
-      "next_action": "核对同版远端检查和独审，随后接续 #199 的房主转让、多窗口换号及迟到确认复验。保留真实分支保护、设备和对象存储验收。",
+      "next_action": "以 #404 的精确 SHA 接续独立审查、真实设备和对象存储复验，核实实际分支规则及默认分支迁移事件。刷新远端与授权队列，按新反馈继续整改，不重复合入前序候选。",
       "id": "GOV-343-MIGRATION-REFRESH",
       "issue": 343,
       "base_branch": "dev",
@@ -9111,7 +9112,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         ".github/workflows/codex-coordination.yml",
@@ -9119,9 +9120,10 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "在 #397 上新增事件覆盖测试，82 项中 1 项失败，缺少 PostgreSQL migrations。补充只读状态工作流的监听列表后 82 项通过，含迁移最后完成、失败、重新运行与成功，以及排除自身事件。YAML 解析、Ruff 与队列通过。只有进入默认分支后才会生效，暂未实测线上触发。#397 主 CI 七项、迁移和身份专项通过，后端 1162 项通过、5 项跳过，前端 1448 项通过、1 项默认跳过，隔离管理员单跑通过。#382 至 #384 全量检查均通过。没有同版独审，未合并、未部署。",
+      "delivery_gate_note": "在 #397 上新增事件覆盖测试，82 项中 1 项失败，缺少 PostgreSQL migrations。补充只读状态工作流的监听列表后 82 项通过，含迁移最后完成、失败、重新运行与成功，以及排除自身事件。YAML 解析、Ruff 与队列通过。只有进入默认分支后才会生效，暂未实测线上触发。#397 主 CI 七项、迁移和身份专项通过，后端 1162 项通过、5 项跳过，前端 1448 项通过、1 项默认跳过，隔离管理员单跑通过。#382 至 #384 全量检查均通过。没有同版独审，未合并、未部署。 后续同版实测见 HANDOFF-398-404.md。",
       "pr": 398,
-      "code_candidate_sha": "a4cdebe8d1dc216528f0191523eea548de8a617d"
+      "code_candidate_sha": "a4cdebe8d1dc216528f0191523eea548de8a617d",
+      "candidate_sha": "a4cdebe8d1dc216528f0191523eea548de8a617d"
     },
     {
       "scope": "房主转让多窗口换号、取消与旧回执回读",
@@ -9129,7 +9131,7 @@
       "target_branch": "fix/room-transfer-late-result-199",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "a4cdebe8d1dc216528f0191523eea548de8a617d",
-      "next_action": "回读 #398 和本候选相对 dev 的同版 CI 与独审，补齐 #197 在默认隔离集成中未运行的 7 项旧版游客计时升级回归。保留真机和正式发布门禁。",
+      "next_action": "以 #404 的精确 SHA 接续独立审查、真实设备和对象存储复验，核实实际分支规则及默认分支迁移事件。刷新远端与授权队列，按新反馈继续整改，不重复合入前序候选。",
       "id": "SOC-D02-199-TRANSFER-STALE",
       "issue": 199,
       "base_branch": "dev",
@@ -9139,7 +9141,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "web/src/views/RoomView.vue",
@@ -9148,9 +9150,10 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "复现 6 项失败。转让响应到达后回读当前身份、房间与邀请，旧确认和旧回执不能干扰重新打开的房主管理面板、房间码、申请列表及新草稿。覆盖撤回、再发、换号、同账号重登与转出再接任。Vitest 房间 13 文件 100 项、后端转让 12 项、PostgreSQL 17.12 与 Chromium 4 项通过（含双窗口延迟真实响应后撤回、并发撤回和角色回读）。构建、Prettier 与 Ruff 通过。隔离 JUnit SHA-256 e8cb44db1b5b3b9023ce66364653edc560229e7e25b281bcbef4698d0386bd18。仅自测，待同版全量 CI 与独审。",
+      "delivery_gate_note": "复现 6 项失败。转让响应到达后回读当前身份、房间与邀请，旧确认和旧回执不能干扰重新打开的房主管理面板、房间码、申请列表及新草稿。覆盖撤回、再发、换号、同账号重登与转出再接任。Vitest 房间 13 文件 100 项、后端转让 12 项、PostgreSQL 17.12 与 Chromium 4 项通过（含双窗口延迟真实响应后撤回、并发撤回和角色回读）。构建、Prettier 与 Ruff 通过。隔离 JUnit SHA-256 e8cb44db1b5b3b9023ce66364653edc560229e7e25b281bcbef4698d0386bd18。仅自测，待同版全量 CI 与独审。 后续同版实测见 HANDOFF-398-404.md。",
       "pr": 399,
-      "code_candidate_sha": "263b863391c9dfe0f57a3c956770ac3188bcf710"
+      "code_candidate_sha": "263b863391c9dfe0f57a3c956770ac3188bcf710",
+      "candidate_sha": "263b863391c9dfe0f57a3c956770ac3188bcf710"
     },
     {
       "scope": "游客计时旧版与候选跨页接管、升级迁移持续回归",
@@ -9158,7 +9161,7 @@
       "target_branch": "fix/guest-timer-upgrade-ci-197",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "263b863391c9dfe0f57a3c956770ac3188bcf710",
-      "next_action": "核实 #398、#399 及当前候选整套 CI、独审、实际报告中的混版用例和扩展 PostgreSQL 结果。继续核对 #354、#355 的跨账号与同步异常处理。保留生产和真实设备门禁。",
+      "next_action": "以 #404 的精确 SHA 接续独立审查、真实设备和对象存储复验，核实实际分支规则及默认分支迁移事件。刷新远端与授权队列，按新反馈继续整改，不重复合入前序候选。",
       "id": "GUEST-197-MIXED-CI",
       "issue": 197,
       "base_branch": "dev",
@@ -9168,7 +9171,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         ".github/workflows/ci.yml",
@@ -9176,9 +9179,10 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "原报告校验接受缺失旧页的 8 项。CI 改为只读检出 #197 指定旧版 bf11453b745250df9af8fd2da0fd942212fa503d 的 web 目录，按各自锁文件安装，逐项核对 7 组混版与当前版场景及兼容副本中断。旧版树已同 GitHub 核对，本机 Chromium 15 项通过，JUnit SHA-256 20b481c348cd0762de266faa16fb91532186b30e629a4427406ec4a130ed18e3。仅当前版、逐一漏旧版场景、跳过、失败、错误的报告均被拦截。YAML、Shell 和只读配置核对通过。待本候选同版 CI 和独审。",
+      "delivery_gate_note": "原报告校验接受缺失旧页的 8 项。CI 改为只读检出 #197 指定旧版 bf11453b745250df9af8fd2da0fd942212fa503d 的 web 目录，按各自锁文件安装，逐项核对 7 组混版与当前版场景及兼容副本中断。旧版树已同 GitHub 核对，本机 Chromium 15 项通过，JUnit SHA-256 20b481c348cd0762de266faa16fb91532186b30e629a4427406ec4a130ed18e3。仅当前版、逐一漏旧版场景、跳过、失败、错误的报告均被拦截。YAML、Shell 和只读配置核对通过。待本候选同版 CI 和独审。 后续同版实测见 HANDOFF-398-404.md。",
       "pr": 400,
-      "code_candidate_sha": "64c53e9308cc36a03c7212d1a91ff82e607dc57d"
+      "code_candidate_sha": "64c53e9308cc36a03c7212d1a91ff82e607dc57d",
+      "candidate_sha": "64c53e9308cc36a03c7212d1a91ff82e607dc57d"
     },
     {
       "scope": "账号切换期间的冲突处理与迟到列表读取",
@@ -9186,7 +9190,7 @@
       "target_branch": "fix/sync-conflict-reload-account-354",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "64c53e9308cc36a03c7212d1a91ff82e607dc57d",
-      "next_action": "继续复验 #355 异常副本隔离及同 ID 跨表冲突，核对 #398 起的远程同版 CI、独审和扩展验收，保留实际设备、主线及生产门禁。",
+      "next_action": "以 #404 的精确 SHA 接续独立审查、真实设备和对象存储复验，核实实际分支规则及默认分支迁移事件。刷新远端与授权队列，按新反馈继续整改，不重复合入前序候选。",
       "id": "SYNC-354-CONFLICT-RELOAD",
       "issue": 354,
       "base_branch": "dev",
@@ -9196,7 +9200,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "failed",
       "release_status": "blocked",
       "write_paths": [
         "web/src/sync/engine.js",
@@ -9206,9 +9210,10 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "仅用合成账号复现 6 项回归。登录或恢复后，冲突操作须等待本人本机数据就绪，列表和弹窗只接受对应会话与当前选择的结果，保留各自的记录及待同步队列。前端 14 个文件 410 项通过，构建及格式通过。PostgreSQL 与 Chromium 双账号恢复、双窗口处理、重开与副本核对 6 项通过，JUnit SHA-256 583b57b6fa973a1f231c883475afcd6c5efdcb80e52825ff614890772c4ef301。未访问生产数据，未认定线上影响。待同版完整 CI 和独审。",
+      "delivery_gate_note": "仅用合成账号复现 6 项回归。登录或恢复后，冲突操作须等待本人本机数据就绪，列表和弹窗只接受对应会话与当前选择的结果，保留各自的记录及待同步队列。前端 14 个文件 410 项通过，构建及格式通过。PostgreSQL 与 Chromium 双账号恢复、双窗口处理、重开与副本核对 6 项通过，JUnit SHA-256 583b57b6fa973a1f231c883475afcd6c5efdcb80e52825ff614890772c4ef301。未访问生产数据，未认定线上影响。待同版完整 CI 和独审。 后续同版实测见 HANDOFF-398-404.md。",
       "pr": 401,
-      "code_candidate_sha": "cec30bae99bd734c4bd31aca7df472c42471d8e1"
+      "code_candidate_sha": "cec30bae99bd734c4bd31aca7df472c42471d8e1",
+      "candidate_sha": "cec30bae99bd734c4bd31aca7df472c42471d8e1"
     },
     {
       "scope": "同编号异类学习记录的回执、冲突选择与本机副本保留",
@@ -9216,7 +9221,7 @@
       "target_branch": "fix/sync-cross-type-copies-355",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "cec30bae99bd734c4bd31aca7df472c42471d8e1",
-      "next_action": "优先整改 #401 主 CI 报出的应用依赖审计阻断，保留原审计规则。之后回读 #398 起的候选整套 CI、混版报告、独审及扩展验收，记录同版证据。",
+      "next_action": "以 #404 的精确 SHA 接续独立审查、真实设备和对象存储复验，核实实际分支规则及默认分支迁移事件。刷新远端与授权队列，按新反馈继续整改，不重复合入前序候选。",
       "id": "SYNC-355-CROSS-TYPE-COPIES",
       "issue": 355,
       "base_branch": "dev",
@@ -9226,7 +9231,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "failed",
       "release_status": "blocked",
       "write_paths": [
         "web/src/sync/engine.js",
@@ -9237,9 +9242,10 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "8 项新回归先失败后通过。同编号异类记录在发出、回执、裁决和无类型删除时保留原件，拒绝相互覆盖并提示先备份，正常记录继续处理。定向 418 项，前端全量 Node 5、Vitest 1473 通过，管理员浏览器另跑 1 项。构建、格式、Ruff 和 PostgreSQL 浏览器 7 项通过，含两次重开真实 IndexedDB 核对与新任务拉取，JUnit SHA-256 746edab74bfc8c369afcff79aaa50d2e9735c1516e6922682807a2dfbe999155。父提交 #401 依赖审计已阻断，本修复沿用该依赖，下一切片整改。不合并、不发布。",
+      "delivery_gate_note": "8 项新回归先失败后通过。同编号异类记录在发出、回执、裁决和无类型删除时保留原件，拒绝相互覆盖并提示先备份，正常记录继续处理。定向 418 项，前端全量 Node 5、Vitest 1473 通过，管理员浏览器另跑 1 项。构建、格式、Ruff 和 PostgreSQL 浏览器 7 项通过，含两次重开真实 IndexedDB 核对与新任务拉取，JUnit SHA-256 746edab74bfc8c369afcff79aaa50d2e9735c1516e6922682807a2dfbe999155。父提交 #401 依赖审计已阻断，本修复沿用该依赖，下一切片整改。不合并、不发布。 后续同版实测见 HANDOFF-398-404.md。",
       "pr": 402,
-      "code_candidate_sha": "ed624bbaacbcc63d3e020b3520313cb87ea1e7fe"
+      "code_candidate_sha": "ed624bbaacbcc63d3e020b3520313cb87ea1e7fe",
+      "candidate_sha": "ed624bbaacbcc63d3e020b3520313cb87ea1e7fe"
     },
     {
       "scope": "修复依赖审计阻断并复验帮助文章和公告的富文本白名单",
@@ -9247,7 +9253,7 @@
       "target_branch": "fix/richtext-dependency-audit-343",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "ed624bbaacbcc63d3e020b3520313cb87ea1e7fe",
-      "next_action": "核对本候选相对 dev 的完整 CI、两组审计、混版计时及跨类型同步浏览器结果，复核 #398 起的原始日志、独审、保护规则和本地扩展，按实际 SHA 登记验收。保留真机、真实云存储、独立审核与发布门禁。",
+      "next_action": "以 #404 的精确 SHA 接续独立审查、真实设备和对象存储复验，核实实际分支规则及默认分支迁移事件。刷新远端与授权队列，按新反馈继续整改，不重复合入前序候选。",
       "id": "GOV-343-RICHTEXT-AUDIT",
       "issue": 343,
       "base_branch": "dev",
@@ -9257,7 +9263,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "server/app/services/richtext.py",
@@ -9267,9 +9273,10 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "核对 #401 和 #402 主 CI 审计产物原件，应用和固定版本报告均因 bleach 6.4.0 阻断。帮助与公告清洗改用 nh3 0.3.8，沿用原标签、属性和链接协议，剔除样式正文，更新 Python 3.12 哈希锁文件。未豁免告警。干净安装、pip check、图像编解码及后端 Ruff 全量通过。pip-audit 2.10.1 按应用解析 84 项、固定版本 89 项均无已知告警。富文本、帮助、历史版本、公告及消息 40 项通过，JUnit SHA-256 ae68fd8b9c87ea112ef77e588b29adccdb48c2067afcbff5f5e465670c6b0f4f。待新提交同版完整 CI 及独立审查。",
+      "delivery_gate_note": "核对 #401 和 #402 主 CI 审计产物原件，应用和固定版本报告均因 bleach 6.4.0 阻断。帮助与公告清洗改用 nh3 0.3.8，沿用原标签、属性和链接协议，剔除样式正文，更新 Python 3.12 哈希锁文件。未豁免告警。干净安装、pip check、图像编解码及后端 Ruff 全量通过。pip-audit 2.10.1 按应用解析 84 项、固定版本 89 项均无已知告警。富文本、帮助、历史版本、公告及消息 40 项通过，JUnit SHA-256 ae68fd8b9c87ea112ef77e588b29adccdb48c2067afcbff5f5e465670c6b0f4f。待新提交同版完整 CI 及独立审查。 后续同版实测见 HANDOFF-398-404.md。",
       "pr": 403,
-      "code_candidate_sha": "536ebe0e8e52db5eda084347c93f3ab850b7b8df"
+      "code_candidate_sha": "536ebe0e8e52db5eda084347c93f3ab850b7b8df",
+      "candidate_sha": "536ebe0e8e52db5eda084347c93f3ab850b7b8df"
     },
     {
       "scope": "帮助搜索与公告在 PostgreSQL 与 SQLite 的持续验收",
@@ -9277,7 +9284,7 @@
       "target_branch": "test/help-search-postgres-343",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "536ebe0e8e52db5eda084347c93f3ab850b7b8df",
-      "next_action": "核对 #398 至本候选的实际 CI、审查和合并测试树，检查浏览器完整用例与扩展 248 项报告。单列 #401、#402 的历史审计失败和接续修复，按同版证据交接。",
+      "next_action": "以 #404 的精确 SHA 接续独立审查、真实设备和对象存储复验，核实实际分支规则及默认分支迁移事件。刷新远端与授权队列，按新反馈继续整改，不重复合入前序候选。",
       "id": "GOV-343-HELP-SEARCH-PG",
       "issue": 343,
       "base_branch": "dev",
@@ -9287,15 +9294,19 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "success",
       "release_status": "blocked",
       "write_paths": [
         "server/app/tests/test_13456_features.py",
         "server/scripts/check_postgres_room_migration.sh",
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
-        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "docs/specification-baseline/management/HANDOFF-398-404.md"
       ],
-      "delivery_gate_note": "在 #403 扩展回归中定位帮助搜索用例误在 PostgreSQL 上创建 SQLite FTS5 虚拟表。保留 SQLite 索引命中检查，PostgreSQL 验证无 FTS5 时的实际检索路径，两者均验证命中、未命中和分类筛选。默认隔离集成加入帮助、公告和搜索共四项。SQLite 4 项通过（JUnit SHA-256 41d0d7561e2619c03f585e718e06973bff14c1cfb491ff3b39649651b7128251），PostgreSQL 17.12 同组 4 项通过（JUnit SHA-256 296c51f257cfd4a26b5920643f1532fddb866bf59c44b6c06080ff62a4721f1f）。Ruff 与脚本语法检查通过。未变更业务逻辑。"
+      "delivery_gate_note": "在 #403 扩展回归中定位帮助搜索用例误在 PostgreSQL 上创建 SQLite FTS5 虚拟表。保留 SQLite 索引命中检查，PostgreSQL 验证无 FTS5 时的实际检索路径，两者均验证命中、未命中和分类筛选。默认隔离集成加入帮助、公告和搜索共四项。SQLite 4 项通过（JUnit SHA-256 41d0d7561e2619c03f585e718e06973bff14c1cfb491ff3b39649651b7128251），PostgreSQL 17.12 同组 4 项通过（JUnit SHA-256 296c51f257cfd4a26b5920643f1532fddb866bf59c44b6c06080ff62a4721f1f）。Ruff 与脚本语法检查通过。未变更业务逻辑。 后续同版实测见 HANDOFF-398-404.md。",
+      "pr": 404,
+      "candidate_sha": "e79f3926678a6510c070738099c045f32b9f5302",
+      "code_candidate_sha": "e79f3926678a6510c070738099c045f32b9f5302"
     }
   ],
   "required_workflows_by_pr": {
