@@ -2418,3 +2418,27 @@ it('确认后云端又有更新时保留所选内容，等用户处理新的云�
   ])
   expect((await db.tasks.get(id))._rev).toBe(6)
 })
+
+it('云端冲突产生后追加的未上传原图不会因采用云端而丢失', async () => {
+  const id = 'held-picture'
+  await writeRecord('mistakes', { id, content: '待核对', images: [] })
+  const remote = { id, type: 'mistake', content: '云端题目' }
+  syncApi.commands.mockRejectedValueOnce({
+    code: 40902,
+    data: { conflicts: [{ id, revision: 2, record: remote }] },
+  })
+  await syncNow()
+  await patchRecord('mistakes', id, { images: [new Blob(['local'], { type: 'image/jpeg' })] })
+  expect(await resolveConflict(id, 'cloud')).toBe('originals')
+  expect(await (await db.mistakes.get(id)).images[0].text()).toBe('local')
+  expect(await db.syncMeta.get('conflict:' + id)).toBeTruthy()
+  await resolveConflict(id, 'local')
+  const key = 'mistake/31/' + 'a'.repeat(32) + '.jpg'
+  attachmentApi.uploadImage.mockResolvedValueOnce({ key })
+  expect(await syncNow()).toBe(true)
+  expect(syncApi.commands.mock.calls[1][1][0]).toMatchObject({
+    id,
+    expectedRevision: 2,
+    record: { images: [key] },
+  })
+})

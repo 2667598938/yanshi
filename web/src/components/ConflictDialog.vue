@@ -5,6 +5,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { syncState, resolveConflict } from '../sync/engine'
 import { settingDifferences } from '../utils/settingDiff'
+import { cloudVersions } from '../utils/cloudVersions'
+import { useSubjectsStore } from '../stores/subjects'
+import VerifiedAttachmentImage from './VerifiedAttachmentImage.vue'
 import { askConfirm } from '../composables/useConfirm'
 
 const busy = ref(false)
@@ -12,6 +15,21 @@ const error = ref('')
 const deferred = ref(new Set())
 const visible = computed(() => syncState.pendingConflicts.filter((c) => !deferred.value.has(c)))
 const hasCopies = ref(false)
+const hasOriginals = ref(false)
+const subjects = useSubjectsStore()
+const versions = computed(() => cloudVersions(visible.value[0], subjects))
+const decoded = ref(new Map())
+const attemptId = ref(0)
+const awaitingImages = computed(() =>
+  versions.value.some(
+    (version) =>
+      version.invalid || version.pictures.some(({ slot, key }) => decoded.value.get(slot) !== key),
+  ),
+)
+function retryPictures() {
+  decoded.value.clear()
+  attemptId.value++
+}
 function incompatibleTypes(entry) {
   return (
     entry.ambiguousTypes || (entry.serverRecord?.type && entry.serverRecord.type !== entry.type)
@@ -22,6 +40,8 @@ watch(
   () => visible.value[0],
   () => {
     hasCopies.value = false
+    hasOriginals.value = false
+    retryPictures()
     error.value = ''
     activeChoice?.abort()
     busy.value = false
@@ -30,7 +50,13 @@ watch(
 onBeforeUnmount(() => activeChoice?.abort())
 
 async function choose(entry, choice) {
-  if (busy.value || visible.value[0] !== entry) return
+  if (
+    busy.value ||
+    visible.value[0] !== entry ||
+    awaitingImages.value ||
+    (choice === 'cloud' && hasOriginals.value)
+  )
+    return
   const attempt = new AbortController()
   activeChoice = attempt
   const current = () => !attempt.signal.aborted && visible.value[0] === entry
@@ -46,6 +72,10 @@ async function choose(entry, choice) {
     }
     const result = await resolveConflict(entry.id, choice)
     if (!current()) return
+    if (result === 'originals') {
+      hasOriginals.value = true
+      error.value = '本机新增了尚未上传的原图，不能直接丢弃。可保留本机版本并补传，或稍后再处理。'
+    }
     if (result === 'copies') {
       hasCopies.value = true
       error.value = '发现其他本机副本，本次选择未生效。所有版本已保留，请先备份并核对。'
@@ -114,6 +144,28 @@ async function choose(entry, choice) {
             <span v-else>已删除</span>
           </div>
         </div>
+        <div v-else-if="versions.length" :key="attemptId" class="versions">
+          <div v-for="version in versions" :key="version.side">
+            <b>{{ version.side }}</b>
+            <div class="entry">
+              <strong>{{ version.title }}</strong>
+              <small v-for="field in version.fields" :key="field.key">
+                {{ field.label }} · {{ field.value }}
+              </small>
+              <figure v-for="picture in version.pictures" :key="picture.slot">
+                <figcaption>{{ picture.label }}</figcaption>
+                <VerifiedAttachmentImage
+                  mistake
+                  :image-key="picture.key"
+                  @decoded="decoded.set(picture.slot, $event)"
+                  @unavailable="decoded.delete(picture.slot)"
+                >
+                  <small>图片无法读取</small>
+                </VerifiedAttachmentImage>
+              </figure>
+            </div>
+          </div>
+        </div>
         <div v-else class="cf-hint">
           <span class="chip" :class="{ del: !c.localRecord }">
             本机：{{ c.localRecord ? '已修改' : '已删除' }}
@@ -128,10 +180,27 @@ async function choose(entry, choice) {
             <b>本机</b><span>{{ field.local }}</span> <b>云端</b><span>{{ field.cloud }}</span>
           </div>
         </div>
+        <p v-if="awaitingImages" class="cf-desc" role="status">
+          图片尚未全部显示，已保留两份记录。
+          <button type="button" class="retry-pictures" @click="retryPictures">重新加载图片</button>
+        </p>
+        <button
+          v-if="awaitingImages || hasOriginals"
+          type="button"
+          :disabled="busy"
+          class="defer"
+          @click="deferred.add(c)"
+        >
+          稍后处理
+        </button>
         <p v-if="error" class="cf-desc" role="alert">{{ error }}</p>
         <button v-if="hasCopies" class="cf-btn cloud" @click="deferred.add(c)">稍后处理</button>
         <div v-else class="cf-actions">
-          <button class="cf-btn cloud" :disabled="busy" @click="choose(c, 'cloud')">
+          <button
+            class="cf-btn cloud"
+            :disabled="busy || awaitingImages || hasOriginals"
+            @click="choose(c, 'cloud')"
+          >
             {{ c.invalidSession ? '确认后放弃本机无效修改' : '用云端' }}
             <small>{{
               c.invalidSession ? '云端有效版本保留；云端无此项则删除本机记录' : '丢弃本机改动'
@@ -140,7 +209,7 @@ async function choose(entry, choice) {
           <button
             v-if="!c.invalidSession"
             class="cf-btn local"
-            :disabled="busy"
+            :disabled="busy || awaitingImages"
             @click="choose(c, 'local')"
           >
             保留本机
@@ -204,6 +273,25 @@ async function choose(entry, choice) {
   font-size: 14px;
   line-height: 1.5;
   color: var(--night);
+}
+.entry {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.entry figure {
+  margin: 8px 0 0;
+}
+.entry img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.defer,
+.retry-pictures {
+  color: var(--primary-deep);
+  min-height: 44px;
+  font-size: 14px;
 }
 .setting strong {
   grid-column: 1 / -1;

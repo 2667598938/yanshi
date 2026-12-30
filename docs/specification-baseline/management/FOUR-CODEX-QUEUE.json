@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-355-SHARED-REVISION-REVIEW",
-    "scope": "支持同一已同步版本的离线分歧核对，按原修订提交并保留并发保护",
+    "task_id": "GOV-355-CLOUD-COPY-COMPARISON",
+    "scope": "云端冲突核对科目、时间节点、专注与错题，防止未展示的本机原图丢失",
     "workspace": "/workspace/yanshi-candidate",
-    "target_branch": "fix/shared-revision-review-355",
+    "target_branch": "fix/cloud-copy-comparison-355",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "17e4ba9601d69471ce1e0e120fa9d18beda815c1",
-    "current_action": "接续 #421 17e4ba96（CI 8/10，后端与隔离浏览器运行中，无独审）。按共同云端修订号核对七类离线记录，另一设备的较新修订触发再次确认。Vitest 1639 通过，唯一跳过的管理员流程另跑通过，Node 5 通过。Chromium 复验 SQLite 同版冲突、PostgreSQL 17.12 跨模块 7 项、游客升级 15 项、录分双宽度和错题校对通过。",
-    "next_action": "复核 #196、#199 与 #354 的账号切换和联动场景，回读 #343 最新集成的 CI 与独立审查结果。"
+    "code_base_ref": "95f9d2ade6c1ba491e6a93dc2c41755a50d3d786",
+    "current_action": "接续 #422 95f9d2ad（CI 8/10，后端与隔离浏览器运行中，尚无独审）。云端核对逐项展示科目、时间节点、专注和错题；未展示图片禁选，新增本机原件禁止云端覆盖。新增 6 项先复现后修复，前端定向 342 通过，Vitest 全量 1646 通过，唯一跳过的管理员流程另跑通过，Node 5 通过，构建与格式通过，SQLite Chromium 2 及隔离 PostgreSQL 17.12 Chromium 7 通过。",
+    "next_action": "继续 #343 回读最新候选 CI 及独审，核对其余已批准模块，保持 #354、#355、#356 的隔离回归。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9662,7 +9662,7 @@
         "web/tests/sync-boundaries.test.js"
       ],
       "delivery_gate_note": "新增 13 项本机核对及 2 项旧窗口测试在实现前失败。初版误拦无展示快照的同轮复习，已恢复原行为。最终 Vitest 1558 通过、1 跳过，Node 5 项、构建、管理工具 82 项通过。Chromium 断线重开和实际同步回读在 SQLite 及隔离 PostgreSQL 17.12 各通过 1 项。含图、未知字段及无法证明归属的版本保留，不提供破坏性选择。#415 当前候选与模拟合并树一致，8 项成功，2 项进行中，未独审。",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "pr": 416,
       "code_candidate_sha": "99bcafb7d00f0f263add39818cf00a70b32094ef",
       "candidate_sha": "99bcafb7d00f0f263add39818cf00a70b32094ef"
@@ -9699,7 +9699,7 @@
         "web/tests/settings-data-owner.test.js"
       ],
       "delivery_gate_note": "改动前 5 项界面测试和 2 项接口测试失败。整改后前端定向 296 项、构建、SQLite 附件 33 项通过。Chromium 验证确认期间写入的草稿引用仍受保护。首次 PostgreSQL 浏览器测试跳转时未找到设置入口，改为直接打开数据页后，隔离 PostgreSQL 17.12 的 3 项和 SQLite 浏览器 1 项通过。#416 模拟合并树与候选一致，8 项检查成功，2 项进行中，独审待办。",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "pr": 417,
       "code_candidate_sha": "ddbfeb7dfab190f81fcf7fbcfce33266a7e5a705",
       "candidate_sha": "ddbfeb7dfab190f81fcf7fbcfce33266a7e5a705"
@@ -9870,6 +9870,41 @@
         "web/tests/sync-boundaries.test.js"
       ],
       "delivery_gate_note": "接续 #421 17e4ba96（CI 8/10，后端与隔离浏览器运行中，无独审）。按共同云端修订号核对七类离线记录，另一设备的较新修订触发再次确认。Vitest 1639 通过，唯一跳过的管理员流程另跑通过，Node 5 通过。Chromium 复验 SQLite 同版冲突、PostgreSQL 17.12 跨模块 7 项、游客升级 15 项、录分双宽度和错题校对通过。",
+      "integration_ci": "in_progress",
+      "pr": 422,
+      "code_candidate_sha": "95f9d2ade6c1ba491e6a93dc2c41755a50d3d786",
+      "candidate_sha": "95f9d2ade6c1ba491e6a93dc2c41755a50d3d786"
+    },
+    {
+      "scope": "云端冲突核对科目、时间节点、专注与错题，防止未展示的本机原图丢失",
+      "workspace": "/workspace/yanshi-candidate",
+      "target_branch": "fix/cloud-copy-comparison-355",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "95f9d2ade6c1ba491e6a93dc2c41755a50d3d786",
+      "next_action": "继续 #343 回读最新候选 CI 及独审，核对其余已批准模块，保持 #354、#355、#356 的隔离回归。",
+      "id": "GOV-355-CLOUD-COPY-COMPARISON",
+      "issue": 355,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "release_status": "blocked",
+      "write_paths": [
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "server/app/tests/sync_conflict_browser_check.py",
+        "web/src/components/ConflictDialog.vue",
+        "web/src/components/LocalTaskCopies.vue",
+        "web/src/sync/engine.js",
+        "web/src/utils/cloudVersions.js",
+        "web/src/utils/recordDisplay.js",
+        "web/tests/sync-boundaries.test.js",
+        "web/tests/task-conflict-dialog.test.js"
+      ],
+      "delivery_gate_note": "接续 #422 95f9d2ad（CI 8/10，后端与隔离浏览器运行中，尚无独审）。云端核对逐项展示科目、时间节点、专注和错题；未展示图片禁选，新增本机原件禁止云端覆盖。新增 6 项先复现后修复，前端定向 342 通过，Vitest 全量 1646 通过，唯一跳过的管理员流程另跑通过，Node 5 通过，构建与格式通过，SQLite Chromium 2 及隔离 PostgreSQL 17.12 Chromium 7 通过。",
       "integration_ci": "not_run"
     }
   ],

@@ -359,7 +359,20 @@ export async function resolveConflict(id, choice) {
         return 'copies'
       const table = TABLE_BY_TYPE[c.type]
       if (await occupiedByOtherType(scope.db, id, table)) return 'copies'
-      if (table && !matchesHeldCopy(c, c.type, await scope.db[table].get(id))) return 'copies'
+      const live = table && (await scope.db[table].get(id))
+      if (table && !matchesHeldCopy(c, c.type, live)) return 'copies'
+      // Editing a held mistake can add a local original. It is deliberately
+      // absent from the wire snapshot, so accepting the cloud copy would
+      // discard an unseen image. Keeping local retains it for normal upload.
+      if (
+        choice === 'cloud' &&
+        c.type === 'mistake' &&
+        ['images', 'answerImages'].some(
+          (field) =>
+            Array.isArray(live?.[field]) && live[field].some((image) => typeof image !== 'string'),
+        )
+      )
+        return 'originals'
       await syncMeta.delete(key)
       if (choice === 'local') {
         await applyRevision(c.id, c.serverRevision, c.localRecord, c.type)
@@ -372,7 +385,7 @@ export async function resolveConflict(id, choice) {
     },
   )
   if (!current()) return
-  if (updated === 'copies') return updated
+  if (updated === 'copies' || updated === 'originals') return updated
   reflectConflict(id, updated)
   if (updated) return 'changed'
   if (await reloadStores({ scope, current })) scheduleSync()

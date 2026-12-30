@@ -219,3 +219,103 @@ it.each([
   expect(resolveConflict).toHaveBeenCalledWith(id, 'local')
   w.unmount()
 })
+
+it.each([
+  [
+    'subject',
+    { name: '数学', archived: 1 },
+    { name: '英语', archived: 0 },
+    ['数学', '英语', '已归档', '使用中'],
+  ],
+  [
+    'timeNode',
+    { value: { node_name: '初试', target_date: '2027-11-28' } },
+    { value: { node_name: '复试', target_date: '2028-02-29' } },
+    ['初试', '复试', '2028-02-29'],
+  ],
+  [
+    'session',
+    { date: '2026-02-01', mode: 'timer', actualSec: 300, note: '做题', status: 'quit' },
+    { date: '2026-02-01', mode: 'stopwatch', actualSec: 600, note: '整理错题', status: 'done' },
+    ['做题', '整理错题', '05:00', '10:00'],
+  ],
+  [
+    'mistake',
+    { content: '本机题目', analysis: '先代入' },
+    { content: '云端题目', analysis: '先化简' },
+    ['本机题目', '云端题目', '先代入', '先化简'],
+  ],
+])('云端冲突对照 %s 的真实内容，忽略额外元数据', (type, local, cloud, values) => {
+  syncState.pendingConflicts = [
+    {
+      id: 'a',
+      type,
+      label: '记录',
+      localRecord: { type, ...local },
+      serverRecord: { type, ...cloud, unknown: '内部字段' },
+    },
+  ]
+  const w = mount(ConflictDialog)
+  for (const value of values) expect(w.text()).toContain(value)
+  expect(w.text()).not.toContain('内部字段')
+  w.unmount()
+})
+
+it('题图和解析图逐张加载后才允许选择，重试和切换不会继承旧图状态', async () => {
+  const entry = (id) => ({
+    id,
+    type: 'mistake',
+    label: '错题',
+    localRecord: { type: 'mistake', content: '本机', images: ['q'] },
+    serverRecord: { type: 'mistake', content: '另一版', answerImages: ['a'] },
+  })
+  syncState.pendingConflicts = [entry('first')]
+  const image = {
+    name: 'VerifiedAttachmentImage',
+    props: ['imageKey'],
+    emits: ['decoded', 'unavailable'],
+    template: '<span class="test-image"/>',
+  }
+  const w = mount(ConflictDialog, { global: { stubs: { VerifiedAttachmentImage: image } } })
+  const disabled = () => w.get('.cf-btn.cloud').element.disabled
+  const pictures = () => w.findAllComponents(image)
+  expect(disabled()).toBe(true)
+  expect(pictures()).toHaveLength(2)
+  pictures()[0].vm.$emit('decoded', 'q')
+  pictures()[1].vm.$emit('unavailable')
+  await flushPromises()
+  expect(disabled()).toBe(true)
+  await w.get('.retry-pictures').trigger('click')
+  for (const p of pictures()) p.vm.$emit('decoded', p.props('imageKey'))
+  await flushPromises()
+  expect(disabled()).toBe(false)
+  syncState.pendingConflicts = [entry('next')]
+  await flushPromises()
+  expect(disabled()).toBe(true)
+  w.unmount()
+})
+
+it('历史错题的异常复习字段不能打断核对，未上传原图阻止选用云端', async () => {
+  syncState.pendingConflicts = [
+    {
+      id: 'legacy',
+      type: 'mistake',
+      label: '错题',
+      localRecord: { type: 'mistake', content: '原题', history: '无法识别' },
+      serverRecord: null,
+    },
+  ]
+  resolveConflict.mockResolvedValueOnce('originals')
+  const w = mount(ConflictDialog)
+  expect(w.text()).toContain('原题')
+  expect(w.text()).toContain('已删除')
+  await w.get('.cf-btn.cloud').trigger('click')
+  await flushPromises()
+  expect(w.get('[role=alert]').text()).toContain('尚未上传的原图')
+  expect(w.get('.cf-btn.cloud').element.disabled).toBe(true)
+  expect(w.get('.cf-btn.local').element.disabled).toBe(false)
+  await w.get('.defer').trigger('click')
+  expect(w.find('[role=dialog]').exists()).toBe(false)
+  expect(syncState.pendingConflicts).toHaveLength(1)
+  w.unmount()
+})

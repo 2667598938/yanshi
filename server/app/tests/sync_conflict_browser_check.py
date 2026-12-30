@@ -656,35 +656,56 @@ def test_reclaim_rechecks_offline_draft_after_confirmation(client, task_site):
     assert view(client, me, second).status_code == 404
 
 
-def test_shared_revision_local_choice_rechecks_cloud(client, task_site):
+@pytest.mark.parametrize("table", ["tasks", "mistakes"])
+def test_shared_revision_local_choice_rechecks_cloud(client, task_site, table):
     """Both offline copies started at revision 1; another device commits revision 2."""
     from playwright.sync_api import expect
 
     uid, me, ctx, open_tasks = task_site
-    key = "shared-task"
-    first = task(key, "原始学习任务")
-    local = task(key, "本机调整时间")
-    second = task(key, "另一窗口调整科目")
-    remote = task(key, "另一设备的新任务")
+    key = "shared-record"
+    seed = task("seed-task", "原始学习任务")
+    if table == "tasks":
+        heading = "title"
+        first = task(key, "初始版本")
+        local = task(key, "本机调整时间")
+        second = task(key, "另一窗口调整科目")
+        remote = task(key, "另一设备的新任务")
+    else:
+        from app.tests.test_attachment import upload
+
+        heading = "content"
+        question, answer = [
+            upload(client, "/api/v1/attachments/image", me, biz="mistake").json()["data"]["key"]
+            for _ in range(2)
+        ]
+        first = {"type": "mistake", "id": key, "content": "初始题干"}
+        local = {**first, "content": "本机订正"}
+        second = {**first, "content": "含题图的订正", "images": [question]}
+        remote = {**first, "content": "另一设备的解析", "answerImages": [answer]}
 
     def change(version, record):
         return {"id": key, "expectedRevision": version, "record": record}
 
-    assert send(client, me, op_id(), [change(0, first)]).is_success
+    assert send(
+        client,
+        me,
+        op_id(),
+        [change(0, first), {"id": seed["id"], "expectedRevision": 0, "record": seed}],
+    ).is_success
     page = open_tasks()
     expect(page.get_by_role("button", name="完成任务：原始学习任务")).to_be_visible(timeout=15000)
     ctx.set_offline(True)
     page.evaluate(
-        """async ({name, local, second}) => {
+        """async ({name, table, local, second}) => {
           const db = await new Promise((resolve, reject) => {
             const req = indexedDB.open(name)
             req.onsuccess = () => resolve(req.result)
             req.onerror = () => reject(req.error)
           })
           try {
-            const tx = db.transaction(['tasks','outbox'], 'readwrite')
+            const tx = db.transaction([table,'outbox'], 'readwrite')
             const {type, ...row} = local
-            tx.objectStore('tasks').put({...row, _rev:1})
+            tx.objectStore(table).put({...row, _rev:1})
             for (const [i, record] of [local,second].entries()) {
               tx.objectStore('outbox').add({
                 recordId:row.id, type, record, expectedRevision:1, version:'edit-'+i, opId:'', createdAt:i
@@ -696,7 +717,7 @@ def test_shared_revision_local_choice_rechecks_cloud(client, task_site):
             })
           } finally { db.close() }
         }""",
-        {"name": f"yanshi_db_u{uid}", "local": local, "second": second},
+        {"name": f"yanshi_db_u{uid}", "table": table, "local": local, "second": second},
     )
     page.close()
     ctx.set_offline(False)
@@ -704,17 +725,29 @@ def test_shared_revision_local_choice_rechecks_cloud(client, task_site):
     review = page.get_by_role("region", name="本机版本核对")
     review.locator("summary").click()
     expect(review).to_contain_text("云端第 1 版")
-    expect(review).to_contain_text(local["title"])
-    expect(review).to_contain_text(second["title"])
+    expect(review).to_contain_text(local[heading])
+    expect(review).to_contain_text(second[heading])
     review.get_by_role("button", name="保留版本 2").click()
     assert send(client, me, op_id(), [change(1, remote)]).is_success
+    pattern = "**/attachments/view?*"
+    if table == "mistakes":
+        page.route(pattern, lambda route: route.fulfill(status=404))
     with page.expect_response("**/api/v1/sync/commands") as conflict:
         page.get_by_test_id("confirm-ok").click()
     assert conflict.value.status == 409
     assert conflict.value.request.post_data_json["changes"] == [change(1, second)]
     dialog = page.locator(".cf-card")
-    expect(dialog).to_contain_text(second["title"])
-    expect(dialog).to_contain_text(remote["title"])
+    expect(dialog).to_contain_text(second[heading])
+    expect(dialog).to_contain_text(remote[heading])
+    if table == "mistakes":
+        expect(dialog.get_by_text("图片无法读取").first).to_be_visible()
+        expect(dialog.locator(".cf-btn.local")).to_be_disabled()
+        expect(dialog.locator(".cf-btn.cloud")).to_be_disabled()
+        page.unroute(pattern)
+        dialog.get_by_role("button", name="重新加载图片").click()
+        expect(dialog.locator("img")).to_have_count(2)
+        expect(dialog.locator(".cf-btn.local")).to_be_enabled()
+        expect(dialog.locator(".cf-btn.cloud")).to_be_enabled()
     with page.expect_response("**/api/v1/sync/commands") as retry:
         dialog.locator(".cf-btn.local").click()
     assert retry.value.ok
