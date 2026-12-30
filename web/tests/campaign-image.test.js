@@ -1,0 +1,49 @@
+// @vitest-environment happy-dom
+import { mount, flushPromises } from '@vue/test-utils'
+import { expect, it, vi } from 'vitest'
+import { fetchBlob } from '../src/api/http'
+import CampaignImage from '../src/components/CampaignImage.vue'
+
+vi.mock('../src/api', () => ({ attachmentApi: { viewUrl: (key) => '/view?key=' + key } }))
+vi.mock('../src/api/http', () => ({ fetchBlob: vi.fn() }))
+vi.mock('../src/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 21 } }) }))
+
+const key = 'ops/2/' + 'a'.repeat(32) + '.jpg'
+function open(imageKey) {
+  return mount(CampaignImage, { props: { imageKey }, slots: { default: '未展示' } })
+}
+
+it('旧响应中的个人附件和外链不会发起请求', async () => {
+  fetchBlob.mockClear()
+  const image = open(key.replace('ops/', 'mistake/'))
+  expect(image.text()).toBe('未展示')
+  await image.setProps({ imageKey: 'https://example.test/banner.jpg' })
+  expect(image.text()).toBe('未展示')
+  expect(fetchBlob).not.toHaveBeenCalled()
+  image.unmount()
+})
+
+it('文件丢失或解码失败时降级，切换后不回显旧图', async () => {
+  let finish
+  fetchBlob
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    .mockRejectedValueOnce(new Error('文件丢失'))
+    .mockResolvedValueOnce(new Blob(['bad image']))
+  const image = open(key)
+  await image.setProps({ imageKey: key.replace('/2/', '/3/') })
+  await flushPromises()
+  finish(new Blob(['old image']))
+  await flushPromises()
+  expect(image.text()).toBe('未展示')
+  expect(image.find('img').exists()).toBe(false)
+  await image.setProps({ imageKey: key })
+  await flushPromises()
+  await image.get('img').trigger('error')
+  expect(image.text()).toBe('未展示')
+  expect(image.find('img').exists()).toBe(false)
+  image.unmount()
+})

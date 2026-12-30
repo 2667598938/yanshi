@@ -1,4 +1,5 @@
 <script setup>
+import CampaignImage from '../components/CampaignImage.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, Gift, RefreshCw, Ticket, Trophy } from 'lucide-vue-next'
@@ -172,8 +173,16 @@ watch(requested, () => {
       </div>
       <div v-else class="campaign-list">
         <article v-for="item in campaigns" :key="item.id" class="card campaign">
+          <CampaignImage
+            v-if="item.banner_key"
+            class="campaign-banner"
+            :image-key="item.banner_key"
+          />
           <div class="campaign-head">
-            <div class="campaign-icon">{{ item.icon || '✦' }}</div>
+            <CampaignImage v-if="item.cover_key" class="campaign-icon" :image-key="item.cover_key">
+              <div class="campaign-icon">{{ item.icon || '✦' }}</div>
+            </CampaignImage>
+            <div v-else class="campaign-icon">{{ item.icon || '✦' }}</div>
             <div>
               <div class="campaign-title">{{ item.title }}</div>
               <div class="campaign-sub">{{ item.subtitle || item.description }}</div>
@@ -301,6 +310,7 @@ watch(requested, () => {
   line-height: 1.55;
 }
 .campaign-list {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 14px;
 }
@@ -315,7 +325,17 @@ watch(requested, () => {
   gap: 12px;
   align-items: flex-start;
 }
+.campaign-banner {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
 .campaign-icon {
+  object-fit: cover;
+  flex: none;
   width: 42px;
   height: 42px;
   display: grid;

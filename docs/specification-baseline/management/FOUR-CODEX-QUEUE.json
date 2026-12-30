@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-355-OFFLINE-COMMAND-RECOVERY",
-    "scope": "保留不符合服务端字段约束的离线副本，恢复旧批次中可独立上传的任务",
-    "workspace": "/workspace/yanshi",
-    "target_branch": "fix/offline-command-recovery-355",
+    "task_id": "GOV-356-CAMPAIGN-VISIBILITY",
+    "scope": "已发布历史活动的图片权限、展示降级及后台更换",
+    "workspace": "/workspace/yanshi-candidate",
+    "target_branch": "fix/campaign-media-visibility-356",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "81c3f178ae8a2e5764d243d12377f912d810867d",
-    "current_action": "合成数据复现 5 项失败，前端定向回归 296 项通过，生产构建通过。Chromium 与 SQLite 验证离线重开和旧回执 2 项通过，补充等待本地事务完成的断言后另跑隔离 PostgreSQL 浏览器回归。#413 本机及远端前端各 1525 项通过、1 项跳过，桌面换号流程降载后在原时限内通过。#412 同提交 10 项检查均已成功。",
-    "next_action": "汇总 #343 精确提交全量 CI、合并测试树、隔离数据库和浏览器复验，保留独立审核及正式发布门禁。"
+    "code_base_ref": "c1972e58aaf0f86b244ba0b8c19901eb2876d311",
+    "current_action": "两种存储下复现私有图片标识外泄。SQLite 附件保留与营销 23 项通过，前端定向 18 项、全量 1541 项通过 1 项跳过，Node 5 项、生产构建通过。Chromium 在 SQLite 上验证活动列表与详情、后台换图、清空和图片缺失。隔离 PostgreSQL 17.12 中两项附件测试和同一 Chromium 用例通过。 #413、#414 同版各 10 项检查均成功，#414 测试合并树与候选一致，独审待办。",
+    "next_action": "继续 #355 错题本机分歧副本的核对和保留，复核 #343 的累计候选 CI、独立审查和未闭合验收。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9558,7 +9558,7 @@
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
       "delivery_gate_note": "合成账号回归覆盖资料、偏好、通知、时间节点及重登后的表单。定向 13 文件 355 项通过，另 7 文件 66 项通过，范围有重叠。时间节点新增 10 项及表单 3 项先失败后通过。完整前端与隔离浏览器复验单列，未使用真实账号。",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "pr": 413,
       "code_candidate_sha": "81c3f178ae8a2e5764d243d12377f912d810867d",
       "candidate_sha": "81c3f178ae8a2e5764d243d12377f912d810867d"
@@ -9588,6 +9588,43 @@
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
       "delivery_gate_note": "合成数据复现 5 项失败，前端定向回归 296 项通过，生产构建通过。Chromium 与 SQLite 验证离线重开和旧回执 2 项通过，补充等待本地事务完成的断言后另跑隔离 PostgreSQL 浏览器回归。#413 本机及远端前端各 1525 项通过、1 项跳过，桌面换号流程降载后在原时限内通过。#412 同提交 10 项检查均已成功。",
+      "integration_ci": "success",
+      "pr": 414,
+      "code_candidate_sha": "c1972e58aaf0f86b244ba0b8c19901eb2876d311",
+      "candidate_sha": "c1972e58aaf0f86b244ba0b8c19901eb2876d311"
+    },
+    {
+      "scope": "已发布历史活动的图片权限、展示降级及后台更换",
+      "workspace": "/workspace/yanshi-candidate",
+      "target_branch": "fix/campaign-media-visibility-356",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "c1972e58aaf0f86b244ba0b8c19901eb2876d311",
+      "next_action": "继续 #355 错题本机分歧副本的核对和保留，复核 #343 的累计候选 CI、独立审查和未闭合验收。",
+      "id": "GOV-356-CAMPAIGN-VISIBILITY",
+      "issue": 356,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "release_status": "blocked",
+      "write_paths": [
+        "docs/marketing-operation.md",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "server/app/services/marketing.py",
+        "server/app/tests/campaign_images_browser_check.py",
+        "server/app/tests/test_attachment_retention.py",
+        "server/scripts/check_postgres_room_migration.sh",
+        "web/src/components/CampaignImage.vue",
+        "web/src/views/ActivitiesView.vue",
+        "web/src/views/AdminMarketingView.vue",
+        "web/tests/admin-publication.test.js",
+        "web/tests/campaign-image.test.js"
+      ],
+      "delivery_gate_note": "两种存储下复现私有图片标识外泄。SQLite 附件保留与营销 23 项通过，前端定向 18 项、全量 1541 项通过 1 项跳过，Node 5 项、生产构建通过。Chromium 在 SQLite 上验证活动列表与详情、后台换图、清空和图片缺失。隔离 PostgreSQL 17.12 中两项附件测试和同一 Chromium 用例通过。 #413、#414 同版各 10 项检查均成功，#414 测试合并树与候选一致，独审待办。",
       "integration_ci": "not_run"
     }
   ],

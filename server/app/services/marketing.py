@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from ..database import begin_development_transaction
 from ..errors import ApiError
 from ..models import (
+    Attachment,
     CommerceOrder,
     MarketingCampaign,
     MarketingClaim,
@@ -102,7 +103,25 @@ def _require_discount_terms(reward_type, value):
         raise ApiError(409, 40908, coupon_service.INVALID_DISCOUNT_MESSAGE)
 
 
-def campaign_payload(row, *, admin=False):
+def _public_campaign_images(db, rows):
+    # Legacy records may reference arbitrary personal attachments. Never use
+    # the viewer's own privileges to decide what can appear in a campaign.
+    keys = list({key for row in rows for key in (row.cover_key, row.banner_key) if key})
+    public = set()
+    for offset in range(0, len(keys), 500):
+        public.update(
+            db.scalars(
+                select(Attachment.object_key).where(
+                    Attachment.object_key.in_(keys[offset : offset + 500]),
+                    Attachment.deleted_at.is_(None),
+                    Attachment.biz_type == "ops",
+                )
+            )
+        )
+    return public
+
+
+def campaign_payload(row, public_images, *, admin=False):
     data = {
         "id": row.id,
         "code": row.code,
@@ -110,8 +129,8 @@ def campaign_payload(row, *, admin=False):
         "title": row.title,
         "subtitle": row.subtitle,
         "description": row.description,
-        "cover_key": row.cover_key,
-        "banner_key": row.banner_key,
+        "cover_key": row.cover_key if row.cover_key in public_images else "",
+        "banner_key": row.banner_key if row.banner_key in public_images else "",
         "icon": row.icon,
         "status": row.status,
         "starts_at": iso(row.starts_at),
@@ -137,6 +156,11 @@ def campaign_payload(row, *, admin=False):
     elif row.reward_type == "coupon" and data["reward_value"].get("kind") == "token_units":
         data["token_valid_days"] = REDEEMED_CREDIT_DAYS
     if admin:
+        data["unavailable_images"] = [
+            field
+            for field in ("cover_key", "banner_key")
+            if getattr(row, field) and not data[field]
+        ]
         if _invalid_discount_reward(row.reward_type, row.reward_value):
             data["reward_issue"] = coupon_service.INVALID_DISCOUNT_REASON
         data["created_by"] = row.created_by
@@ -354,6 +378,7 @@ def list_user_campaigns(db, user, placement="all", campaign_id=None):
         if rows
         else {}
     )
+    public_images = _public_campaign_images(db, rows)
     items = []
     for row in rows:
         if not _active_window(row):
@@ -368,7 +393,9 @@ def list_user_campaigns(db, user, placement="all", campaign_id=None):
             eligible, reason = False, coupon_service.INVALID_DISCOUNT_MESSAGE
         if eligible and participation.get(row.id, 0) >= row.per_user_limit:
             eligible, reason = False, "已达到每人参与次数"
-        items.append({**campaign_payload(row), "eligible": eligible, "reason": reason})
+        items.append(
+            {**campaign_payload(row, public_images), "eligible": eligible, "reason": reason}
+        )
         if eligible:
             _record_event(db, row, user, "exposure", utcnow().strftime("%Y-%m-%d"))
     return items
@@ -726,7 +753,12 @@ def admin_list_campaigns(db):
     rows = db.scalars(
         select(MarketingCampaign).order_by(MarketingCampaign.id.desc()).limit(200)
     ).all()
-    return [campaign_payload(row, admin=True) for row in rows]
+    public_images = _public_campaign_images(db, rows)
+    return [campaign_payload(row, public_images, admin=True) for row in rows]
+
+
+def _admin_campaign_payload(db, row):
+    return campaign_payload(row, _public_campaign_images(db, [row]), admin=True)
 
 
 def _validate_conditions(config):
@@ -778,7 +810,7 @@ def create_campaign(db, body, actor_id):
         db.rollback()
         raise ApiError(409, 40901, "活动编码已存在") from exc
     db.refresh(row)
-    return campaign_payload(row, admin=True)
+    return _admin_campaign_payload(db, row)
 
 
 def patch_campaign(db, row, body, actor_id):
@@ -807,12 +839,12 @@ def patch_campaign(db, row, body, actor_id):
     row.updated_at = utcnow()
     db.commit()
     db.refresh(row)
-    return campaign_payload(row, admin=True), 0
+    return _admin_campaign_payload(db, row), 0
 
 
 def set_status(db, row, status):
     if status == "published" and row.status == "published":
-        return campaign_payload(row, admin=True), 0
+        return _admin_campaign_payload(db, row), 0
     if status == "published" and row.status not in {"draft", "paused"}:
         raise ApiError(409, 40901, "已结束或归档活动不能再次发布")
     if status not in STATUSES:
@@ -848,7 +880,7 @@ def set_status(db, row, status):
     sent = scheduled_inbox.dispatch(db, row, utcnow())
     db.commit()
     db.refresh(row)
-    return campaign_payload(row, admin=True), sent
+    return _admin_campaign_payload(db, row), sent
 
 
 def admin_list_claims(db, status=""):

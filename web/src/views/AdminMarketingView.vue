@@ -1,4 +1,5 @@
 <script setup>
+import CampaignImage from '../components/CampaignImage.vue'
 import { campaignTerms, claimTerms, ticketTerms } from '../utils/creditTerms'
 import RecipientPicker from '../components/RecipientPicker.vue'
 import { askConfirm, askInput } from '../composables/useConfirm'
@@ -15,7 +16,7 @@ import {
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, BarChart3, Gift, Plus, RefreshCw, Ticket, X } from 'lucide-vue-next'
-import { adminMarketingApi } from '../api'
+import { adminMarketingApi, attachmentApi } from '../api'
 import { useToast } from '../composables/useToast'
 
 const router = useRouter()
@@ -23,6 +24,33 @@ const { toast } = useToast()
 const loading = ref(true)
 const saving = ref(false)
 const campaigns = ref([])
+const imageFields = { cover_key: '封面', banner_key: '横幅' }
+const uploading = ref('')
+const showArtwork = ref(false)
+let editorSession = 0
+
+function closeEditor() {
+  editorSession++
+  uploading.value = ''
+  showForm.value = false
+}
+
+async function uploadImage(event, field) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file || uploading.value || saving.value) return
+  const session = editorSession
+  uploading.value = field
+  try {
+    const { key } = await attachmentApi.uploadImage(file, 'ops')
+    if (session === editorSession) form[field] = key
+  } catch (error) {
+    if (session === editorSession) toast(error.message || '上传失败，请重试')
+  } finally {
+    if (session === editorSession) uploading.value = ''
+  }
+}
+
 const claims = ref([])
 const coupons = ref([])
 const editingId = ref(null)
@@ -81,6 +109,8 @@ const emptyForm = () => ({
   title: '',
   subtitle: '',
   description: '',
+  cover_key: '',
+  banner_key: '',
   send_inbox: true,
   version: null,
   inbox_locked: false,
@@ -131,6 +161,7 @@ function iso(value) {
 }
 
 function setForm(item) {
+  showArtwork.value = !!item.unavailable_images?.length
   Object.assign(form, emptyForm())
   editingId.value = item.id
   form.version = item.version
@@ -141,6 +172,11 @@ function setForm(item) {
   form.title = item.title
   form.subtitle = item.subtitle || ''
   form.description = item.description
+  for (const field of Object.keys(imageFields)) {
+    // null keeps an unavailable legacy reference untouched. Only an explicit
+    // clear sends the empty string back to the server.
+    form[field] = item.unavailable_images?.includes(field) ? null : item[field] || ''
+  }
   form.starts_at = toLocal(item.starts_at)
   form.ends_at = toLocal(item.ends_at)
   form.audience = item.audience
@@ -172,6 +208,8 @@ function setForm(item) {
 
 function duplicate(item) {
   setForm(item)
+  form.cover_key ??= ''
+  form.banner_key ??= ''
   editingId.value = null
   Object.assign(form, {
     code: campaignCode(),
@@ -183,6 +221,7 @@ function duplicate(item) {
   })
 }
 function newCampaign() {
+  showArtwork.value = false
   Object.assign(form, emptyForm())
   editingId.value = null
   showForm.value = true
@@ -228,6 +267,8 @@ function buildBody() {
     title: form.title.trim(),
     subtitle: form.subtitle.trim(),
     description: form.description,
+    ...(form.cover_key !== null ? { cover_key: form.cover_key } : {}),
+    ...(form.banner_key !== null ? { banner_key: form.banner_key } : {}),
     send_inbox: form.send_inbox,
     ...(form.version ? { expected_version: form.version } : {}),
     starts_at: iso(form.starts_at),
@@ -277,7 +318,7 @@ async function save() {
   if (['user', 'segment'].includes(form.audience) && !form.audience_value.trim())
     return toast('请先选择收件人或用户组')
   if (!form.placements.length) return toast('请至少选择一个展示位置')
-  if (saving.value) return
+  if (saving.value || uploading.value) return
   saving.value = true
   try {
     const body = buildBody()
@@ -430,7 +471,7 @@ onMounted(load)
       <div v-if="showForm" class="drawer">
         <div class="drawer-head">
           <h3>{{ editingId ? '编辑活动' : '新建活动' }}</h3>
-          <button class="back" aria-label="关闭编辑" @click="showForm = false">
+          <button class="back" aria-label="关闭编辑" :disabled="saving" @click="closeEditor">
             <X :size="18" />
           </button>
         </div>
@@ -580,6 +621,42 @@ onMounted(load)
               >
             </div>
           </details>
+          <details class="wide more" :open="showArtwork">
+            <summary>活动配图 · 封面和横幅（可选）</summary>
+            <p>
+              上传后即为公开运营素材。请勿上传个人照片、付款凭证等私密内容。清空仅移除活动引用，保存后生效。
+            </p>
+            <div class="form-grid">
+              <div v-for="(label, field) in imageFields" :key="field" class="artwork">
+                <label
+                  >{{ label }}
+                  <input
+                    type="file"
+                    :aria-label="'上传' + label"
+                    accept="image/jpeg,image/png,image/webp"
+                    :disabled="saving || !!uploading"
+                    @change="uploadImage($event, field)"
+                  />
+                </label>
+                <small v-if="uploading === field" role="status">正在上传…</small>
+                <small v-else-if="form[field] === null"
+                  >原{{ label }}不可用，未向用户展示。请更换或清空。</small
+                >
+                <CampaignImage v-else-if="form[field]" :image-key="form[field]">
+                  <small>{{ label }}加载失败，请核对或更换。</small>
+                </CampaignImage>
+                <button
+                  v-if="form[field] !== ''"
+                  class="ghost"
+                  type="button"
+                  :disabled="saving || !!uploading"
+                  @click="form[field] = ''"
+                >
+                  清空{{ label }}
+                </button>
+              </div>
+            </div>
+          </details>
           <details class="wide more">
             <summary>
               活动介绍和展示位置 · {{ form.placements.map(positionLabel).join('、') || '还没选择' }}
@@ -619,8 +696,8 @@ onMounted(load)
           </details>
         </div>
         <div class="drawer-actions">
-          <button class="ghost" @click="showForm = false">取消</button>
-          <button class="primary" :disabled="saving" @click="save">
+          <button class="ghost" :disabled="saving" @click="closeEditor">取消</button>
+          <button class="primary" :disabled="saving || !!uploading" @click="save">
             {{ saving ? '保存中…' : '保存活动' }}
           </button>
         </div>
@@ -643,6 +720,11 @@ onMounted(load)
                 >{{ optionLabel(audiences, item.audience) }} ·
                 {{ optionLabel(types, item.activity_type) }}</span
               >
+              <span v-if="item.unavailable_images?.length"
+                >{{
+                  item.unavailable_images.map((field) => imageFields[field]).join('、')
+                }}不可用，请编辑活动更换或清空</span
+              >
               <span v-if="item.reward_issue">{{ item.reward_issue }}，请编辑并核对折扣条件</span>
               <span
                 v-else-if="item.reward_type === 'coupon' && item.reward_value?.kind === 'discount'"
@@ -663,7 +745,7 @@ onMounted(load)
               <button
                 v-if="item.status === 'draft'"
                 class="primary"
-                :disabled="!!item.reward_issue"
+                :disabled="!!item.reward_issue || !!item.unavailable_images?.length"
                 @click="setStatus(item, 'published')"
               >
                 发布
@@ -678,7 +760,7 @@ onMounted(load)
               <button
                 v-if="item.status === 'paused'"
                 class="primary"
-                :disabled="!!item.reward_issue"
+                :disabled="!!item.reward_issue || !!item.unavailable_images?.length"
                 @click="setStatus(item, 'published')"
               >
                 恢复
@@ -1022,6 +1104,24 @@ onMounted(load)
 .checks input {
   width: auto;
 }
+.artwork {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 8px;
+}
+.artwork label,
+.artwork input {
+  min-width: 0;
+}
+.artwork img {
+  width: 100%;
+  max-height: 110px;
+  object-fit: contain;
+}
+.artwork small {
+  color: var(--muted);
+}
 .drawer-actions {
   display: flex;
   justify-content: flex-end;
@@ -1136,7 +1236,25 @@ onMounted(load)
 .ub-studio .drawer {
   scroll-margin-top: 5rem;
 }
-.ub-studio .drawer-actions {
+.ub-studio .artwork {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 8px;
+}
+.artwork label,
+.artwork input {
+  min-width: 0;
+}
+.artwork img {
+  width: 100%;
+  max-height: 110px;
+  object-fit: contain;
+}
+.artwork small {
+  color: var(--muted);
+}
+.drawer-actions {
   gap: 8px;
   flex-wrap: wrap;
 }

@@ -81,6 +81,7 @@ if [[ "$mode" != migration ]]; then
             app/tests/profile_goal_browser_check.py \
             app/tests/guest_timer_browser_check.py \
             app/tests/legacy_discount_browser_check.py \
+            app/tests/campaign_images_browser_check.py \
             app/tests/mistake_reasons_browser_check.py \
             app/tests/test_13456_features.py::test_help_html_is_sanitized_and_versions_keep_format \
             app/tests/test_13456_features.py::test_notice_html_sanitized_and_message_plain_text \
@@ -92,6 +93,7 @@ if [[ "$mode" != migration ]]; then
             app/tests/test_attachment_recovery.py::test_upload_shutdown_failure_preserves_intent_and_retry \
             app/tests/test_attachment_retention.py::test_business_references_survive_cleanup \
             app/tests/test_attachment_retention.py::test_campaign_images_require_shared_assets \
+            app/tests/test_attachment_retention.py::test_published_campaign_hides_legacy_images_without_changing_ownership \
             app/tests/test_attachment_retention.py::test_legacy_campaign_images_survive_cleanup_until_replaced \
             app/tests/test_attachment_retention.py::test_reclaim_storage_failure_retains_charged_tombstone_for_retry \
             app/tests/test_attachment_retention.py::test_audit_rollback_cannot_remove_live_bytes \

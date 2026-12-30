@@ -4,7 +4,7 @@ import { it, expect, vi } from 'vitest'
 import { askConfirm } from '../src/composables/useConfirm'
 import Notices from '../src/views/AdminNoticesView.vue'
 import Marketing from '../src/views/AdminMarketingView.vue'
-import { adminNoticeApi as n, adminMarketingApi as m } from '../src/api'
+import { adminNoticeApi as n, adminMarketingApi as m, attachmentApi } from '../src/api'
 vi.mock('../src/api', () => ({
   adminNoticeApi: { list: vi.fn(), create: vi.fn(), publish: vi.fn() },
   adminMarketingApi: {
@@ -15,7 +15,7 @@ vi.mock('../src/api', () => ({
     patchCampaign: vi.fn(),
     setStatus: vi.fn(),
   },
-  attachmentApi: {},
+  attachmentApi: { uploadImage: vi.fn(), viewUrl: vi.fn() },
 }))
 vi.mock('../src/composables/useConfirm', () => ({
   askConfirm: vi.fn(async () => true),
@@ -191,5 +191,50 @@ it('撤销前核对券码和实际归属，取消时不改变历史券', async (
   expect(m.revokeCoupon).not.toHaveBeenCalled()
   await click(w, '撤销')
   expect(m.revokeCoupon).toHaveBeenCalledExactlyOnceWith(91)
+  w.unmount()
+})
+
+async function legacyCampaign() {
+  m.campaigns.mockResolvedValue([{ ...item, unavailable_images: ['cover_key'], cover_key: '' }])
+  m.claims.mockResolvedValue([])
+  m.coupons.mockResolvedValue([])
+  const wrapper = mount(Marketing)
+  await flushPromises()
+  expect(wrapper.text()).toContain('封面不可用')
+  await click(wrapper, '编辑')
+  return wrapper
+}
+
+it('编辑其他字段时保留不可见的原附件，只有明确清空才解除引用', async () => {
+  const w = await legacyCampaign()
+  await click(w, '保存活动')
+  expect(m.patchCampaign.mock.lastCall[1]).not.toHaveProperty('cover_key')
+  await click(w, '编辑')
+  await click(w, '清空封面')
+  await click(w, '保存活动')
+  expect(m.patchCampaign.mock.lastCall[1].cover_key).toBe('')
+  w.unmount()
+})
+
+it('放弃上传后重新进入编辑，旧回执不能修改当前活动', async () => {
+  const w = await legacyCampaign()
+  let finish
+  attachmentApi.uploadImage.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  const input = w.get('input[aria-label="上传封面"]')
+  const file = new File(['a'], 'a.jpg', { type: 'image/jpeg' })
+  Object.defineProperty(input.element, 'files', { value: [file] })
+  await input.trigger('change')
+  expect(attachmentApi.uploadImage).toHaveBeenCalledWith(file, 'ops')
+  expect(w.get('.drawer-actions .primary').element.disabled).toBe(true)
+  await click(w, '取消')
+  await click(w, '编辑')
+  finish({ key: 'ops/1/' + 'a'.repeat(32) + '.jpg' })
+  await flushPromises()
+  await click(w, '保存活动')
+  expect(m.patchCampaign.mock.lastCall[1]).not.toHaveProperty('cover_key')
   w.unmount()
 })

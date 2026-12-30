@@ -467,3 +467,56 @@ def test_legacy_campaign_images_survive_cleanup_until_replaced(client, retention
     assert client.post(ROOT + "/reclaim", headers=owner).json()["data"]["deleted"] == 2
     assert all(not (retention_store / key).exists() for key in before)
     assert view(client, owner, replacement).is_success
+
+
+def test_published_campaign_hides_legacy_images_without_changing_ownership(client, retention_store):
+    token = login(client, "admin@test.com", "Admin2028")["access_token"]
+    admin = h(token)
+    reader = h(member(client, admin)["access_token"])
+    private = upload(client, ROOT + "/image", admin, biz="mistake").json()["data"]["key"]
+    public = upload_ops(client, token)
+    deleted = upload_ops(client, token)
+    with client.app.state.session_factory() as db:
+        attachments.mark_deleted(
+            db.scalar(select(Attachment).where(Attachment.object_key == deleted))
+        )
+        db.commit()
+    campaign = create_campaign(client, admin, banner_key=public)
+    other = create_campaign(client, admin, code="other_images")
+    for item in (campaign, other):
+        publish(client, admin, item["id"])
+    with client.app.state.session_factory() as db:
+        db.get(MarketingCampaign, campaign["id"]).cover_key = private
+        row = db.get(MarketingCampaign, other["id"])
+        row.cover_key, row.banner_key = deleted, "ops/missing.jpg"
+        db.commit()
+
+    def listed(headers, **params):
+        response = client.get("/api/v1/marketing/campaigns", headers=headers, params=params)
+        assert response.is_success
+        return {item["id"]: item for item in response.json()["data"]}
+
+    for headers in (reader, admin):
+        items = listed(headers, placement="activity")
+        first = items[campaign["id"]]
+        assert first["cover_key"] == "" and first["banner_key"] == public
+        assert "unavailable_images" not in first and first["eligible"]
+        assert listed(headers, campaign_id=campaign["id"]) == {campaign["id"]: first}
+        second = items[other["id"]]
+        assert second["cover_key"] == second["banner_key"] == ""
+    assert view(client, reader, private).status_code == 404
+    assert view(client, admin, private).is_success
+    assert view(client, reader, public).is_success
+    rows = {r["id"]: r for r in client.get(CAMPAIGNS, headers=admin).json()["data"]}
+    assert rows[campaign["id"]]["unavailable_images"] == ["cover_key"]
+    assert rows[campaign["id"]]["cover_key"] == ""
+    assert rows[other["id"]]["unavailable_images"] == ["cover_key", "banner_key"]
+    path = f"{CAMPAIGNS}/{campaign['id']}"
+    edit = client.patch(path, headers=admin, json={"title": "保留原图引用"}).json()["data"]
+    assert edit["cover_key"] == "" and edit["unavailable_images"] == ["cover_key"]
+    with client.app.state.session_factory() as db:
+        assert db.get(MarketingCampaign, campaign["id"]).cover_key == private
+    updated = client.patch(path, headers=admin, json={"cover_key": public}).json()["data"]
+    assert not updated.get("unavailable_images")
+    assert listed(reader)[campaign["id"]]["cover_key"] == public
+    assert view(client, admin, private).is_success
