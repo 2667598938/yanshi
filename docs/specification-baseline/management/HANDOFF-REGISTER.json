@@ -4839,7 +4839,7 @@
         "pr": 424,
         "code_candidate_sha": "9fc37f157d1daa49624c7c32298c54459b81b125",
         "candidate_sha": "9fc37f157d1daa49624c7c32298c54459b81b125",
-        "integration_ci": "in_progress"
+        "integration_ci": "success"
       }
     ],
     "queue_review": {
@@ -4869,7 +4869,7 @@
     "scope": "接续 SFU-01，复核 25 人媒体回环，修正共学房重连时已失败订阅的恢复及过期错误提示",
     "workspace": "/workspace/yanshi-candidate",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "integration_ci": "not_run",
+    "integration_ci": "success",
     "release_status": "blocked",
     "target_branch": "fix/sfu-subscription-reconnect",
     "code_base_ref": "9fc37f157d1daa49624c7c32298c54459b81b125",
@@ -4877,8 +4877,8 @@
     "base_branch": "dev",
     "audit_status": "pending",
     "task_id": "SFU-01-SUBSCRIPTION-RECOVERY",
-    "next_action": "按 #343 回读当前候选检查与独审，保持共学、离线与附件回归，核实已批准模块的后续验收。真实设备与跨网验收另计。",
-    "verification": "接续 #424 9fc37f15（8/10，后端与隔离 PostgreSQL 浏览器仍在运行，尚无独审）。共学房信令或媒体重连后按轨道补订暂时失败的内容，撤回、设备错误与切房分开处理。修复前 3 项失败，最终定向 104 项、Vitest 全量 1652 项、另启管理员浏览器双宽度、Node 5 项、管理 82 项、后端 20 项及构建格式检查通过。双 Chromium 本机信令中断后恢复播放与音量，屏幕共享、重入通过。另测 #424 未改动的 Python 回环脚本，在四核配额下 25 人全互订仅 1078/1200 路，未通过。仍需容量复测、跨网真机与独立审查。",
+    "next_action": "独立审查绑定 #425 精确提交。分离媒体服务和负载机复测 25 人 1200 路，在实际受限的 2 核 2 GiB 环境复测身份 T32、T35。接续前刷新远端、审查和授权台账，按反馈整改。保留真机、云服务和生产环境验收。",
+    "verification": "累计代码候选 #425 d95d13ab3a4a0de24270a173934f8f4dfc116380。#415 至 #425 各 10 项自动检查通过，均待独审。#425 前端 1652 项、隔离 PostgreSQL 扩展 286 项通过。25 人全互订两次未收齐，身份 T32、T35 限额未生效。验收记录见 HANDOFF-415-425.md。",
     "integration_checks": [
       {
         "pr": 373,
@@ -8945,7 +8945,550 @@
           }
         ],
         "timestamp": "2026-12-30 00:25:27 UTC"
+      },
+      {
+        "pr": 415,
+        "head": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2",
+        "branch": "fix/campaign-media-visibility-356",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "c9795a94f0fc5c19f79f427df8f4ba95742f98a8",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "2c95d369c3ca7646f7b6c12888529621d9fbe8b2"
+        ],
+        "tree": "0eef8fb9f6484a55f304db169004e79fd9bd00f6",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52658109344,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52658109344",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52658109339,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52658109339",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52658109369,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52658109369",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52658109321,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52658109321",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
+      },
+      {
+        "pr": 416,
+        "head": "99bcafb7d00f0f263add39818cf00a70b32094ef",
+        "branch": "fix/offline-mistake-review-355",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "89ed784beb5ed5d77ccc22abfc1eb130d840761c",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "99bcafb7d00f0f263add39818cf00a70b32094ef"
+        ],
+        "tree": "ec7e5dfd49334301453e4079d4d2a3a1632f9411",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52658725028,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52658725028",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52658725074,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52658725074",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52658725118,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52658725118",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52658725174,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52658725174",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
+      },
+      {
+        "pr": 417,
+        "head": "ddbfeb7dfab190f81fcf7fbcfce33266a7e5a705",
+        "branch": "fix/storage-reclaim-scope-354",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "1d4bb55f030a07da99d50c149704cf8266ffceef",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "ddbfeb7dfab190f81fcf7fbcfce33266a7e5a705"
+        ],
+        "tree": "ea007ee3ebc11b035b674d7ed4994a601ba5c2ee",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52659348899,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52659348899",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52659348898,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52659348898",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52659348897,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52659348897",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52659348938,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52659348938",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
+      },
+      {
+        "pr": 418,
+        "head": "a3cf9e90aa888547f198846b1730e059f76faa21",
+        "branch": "fix/mistake-image-versions-355",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "0038715b707d1fdc60e26d795515291f2f736fd3",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "a3cf9e90aa888547f198846b1730e059f76faa21"
+        ],
+        "tree": "6d8ebc845d4a74f910bf8f284e7f859bcb3ce2d5",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52660146469,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52660146469",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52660146478,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52660146478",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52660146514,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52660146514",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52660146502,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52660146502",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
+      },
+      {
+        "pr": 419,
+        "head": "2539374e4911433b3c9f0d644adcd67336a52841",
+        "branch": "fix/offline-mistake-originals-355",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "f4bd632e0de465908ea3513f5bf15cfff1ea5f8d",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "2539374e4911433b3c9f0d644adcd67336a52841"
+        ],
+        "tree": "87182a1cfc18b969caf4cd28c6a162b1f5077582",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52660704935,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52660704935",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52660705030,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52660705030",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52660704967,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52660704967",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52660704993,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52660704993",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
+      },
+      {
+        "pr": 420,
+        "head": "74e3c91dd176131262c56bde07003c54c7b9dfb5",
+        "branch": "fix/session-copy-review-355",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "38a9eb0e3f433241c342257d3912f39281985760",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "74e3c91dd176131262c56bde07003c54c7b9dfb5"
+        ],
+        "tree": "8399311305dbc7e8ef378a0a53fc5ce706a3b23d",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52661004313,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52661004313",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52661004304,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52661004304",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52661004285,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52661004285",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52661004357,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52661004357",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
+      },
+      {
+        "pr": 421,
+        "head": "17e4ba9601d69471ce1e0e120fa9d18beda815c1",
+        "branch": "fix/offline-setting-copies-355",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "fb9488a38b245fb0883cff2f677f34b58176e97e",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "17e4ba9601d69471ce1e0e120fa9d18beda815c1"
+        ],
+        "tree": "8f8cef9fdc615ad043b231bc4566eea09883b11b",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52661869451,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52661869451",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52661869665,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52661869665",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52661869452,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52661869452",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52661869465,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52661869465",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
+      },
+      {
+        "pr": 422,
+        "head": "95f9d2ade6c1ba491e6a93dc2c41755a50d3d786",
+        "branch": "fix/shared-revision-review-355",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "ceeb010bec7e7b03fb31dd3b181f8b9e7741dd7d",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "95f9d2ade6c1ba491e6a93dc2c41755a50d3d786"
+        ],
+        "tree": "f794c1c4ef82bcf9c537f819acd76436f40e32b2",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52662770812,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52662770812",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52662770596,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52662770596",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52662770644,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52662770644",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52662770881,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52662770881",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
+      },
+      {
+        "pr": 423,
+        "head": "01e00c7d76f4772b2540179458617af203984d60",
+        "branch": "fix/cloud-copy-comparison-355",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "011e287595a7c1e5a347118b4e21bc92c47180b4",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "01e00c7d76f4772b2540179458617af203984d60"
+        ],
+        "tree": "bcfb850e577dc06e3f01571d6848cad87bd89be8",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52663580829,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52663580829",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52663580781,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52663580781",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52663580838,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52663580838",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52663580823,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52663580823",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
+      },
+      {
+        "pr": 424,
+        "head": "9fc37f157d1daa49624c7c32298c54459b81b125",
+        "branch": "fix/reopen-sync-conflicts-355",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "1219dfde94e78d12577c78713cfd37c92a26cf43",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "9fc37f157d1daa49624c7c32298c54459b81b125"
+        ],
+        "tree": "964719aaf82a089cddbcdb8154f0a1a010dd39e4",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52704942383,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52704942383",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52704942385,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52704942385",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52704942371,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52704942371",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52704942468,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52704942468",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
+      },
+      {
+        "pr": 425,
+        "head": "d95d13ab3a4a0de24270a173934f8f4dfc116380",
+        "branch": "fix/sfu-subscription-reconnect",
+        "base": "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+        "merge": "f01257e4fedc21bd09a81e97d988f9a708708918",
+        "parents": [
+          "0cba3b48ce2f21dc10acdb94790eb444354931ce",
+          "d95d13ab3a4a0de24270a173934f8f4dfc116380"
+        ],
+        "tree": "d5526fb35a7f7a3661a1ce5716a680573b45c2ca",
+        "matching_tree": true,
+        "draft": true,
+        "review_count": 0,
+        "workflows": [
+          {
+            "id": 52706653008,
+            "name": "CI",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52706653008",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 7
+          },
+          {
+            "id": 52706653120,
+            "name": "PostgreSQL migrations",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52706653120",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52706653225,
+            "name": "R1 identity acceptance",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52706653225",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          },
+          {
+            "id": 52706653047,
+            "name": "Codex task status",
+            "url": "https://github.com/2667598938/yanshi/actions/runs/52706653047",
+            "status": "completed",
+            "conclusion": "success",
+            "job_count": 1
+          }
+        ]
       }
-    ]
+    ],
+    "pr": 425,
+    "code_candidate_sha": "d95d13ab3a4a0de24270a173934f8f4dfc116380",
+    "evidence_branch": "docs/acceptance-415-425",
+    "evidence_path": "docs/specification-baseline/management/HANDOFF-415-425.md"
   }
 }
