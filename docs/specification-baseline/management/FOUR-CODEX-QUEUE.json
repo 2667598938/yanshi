@@ -1,23 +1,21 @@
 {
   "schema_version": "four-codex-queue/1.0",
-  "date": "2026-12-07",
+  "date": "2026-12-30",
   "repository": "2667598938/yanshi",
   "queue_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
   "authorization_record": "AUTH-OWNER-SINGLE-20261207",
-  "purpose": "当前单执行者由 single_writer 登记。任务卡与旧派工字段保留原编号、归属和历史证据。",
+  "purpose": "single_writer 登记串行写入状态。空闲时没有领取任务，任务卡和历史交接仅用于追溯。",
   "single_writer": {
     "mode": "serial",
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "SFU-01-RECONNECT-QUEUE-426",
-    "scope": "25 人共学订阅排队期间断线，暂停未发出的订阅，重连后按当前成员和权限继续",
-    "workspace": "/workspace/yanshi-candidate",
-    "target_branch": "fix/sfu-queue-during-reconnect-426",
-    "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "fb19377f95eb2914e5a401057c933648c3a6a4f4",
-    "current_action": "接续 #428 fb19377f，CI 已过 7/10，尚无独审。修复前信令中断后队列仍发出全部 48 路。暂停排队并在连接恢复后重查有效成员、撤回及权限。模拟 25 人 1200 条不同请求，无重复。房间 103 项和双 Chromium 真实信令重连、共享及纯音频重入通过。SDK 25 人首帧仍未通过稳定性验收。",
-    "next_action": "回读本候选和 #428 的检查。前端队列检查与真实媒体首帧验收分别登记，保留 #426 独立容量、真机跨网及长稳门禁。"
+    "task_id": null,
+    "workspace": null,
+    "target_branch": null,
+    "spec_ref": null,
+    "code_base_ref": null,
+    "state": "idle"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9980,7 +9978,7 @@
       "target_branch": "fix/sfu-fanout-426",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "a82f2626dcbcf5305a1752d4e08e6509d63871d6",
-      "next_action": "复核当前候选的 25 人全互订、环形与浏览器重连，按 #343 核实同版 CI 与独立复审。保留 #426 独立环境及真实跨网、真机和长稳验收，未放行收费。",
+      "next_action": "代码已随 #429 合入，#428 未单独合并。保留 #426 独立容量验收和 #431 发布阻断。",
       "id": "SFU-01-FANOUT-426",
       "issue": 426,
       "base_branch": "dev",
@@ -9999,21 +9997,19 @@
         "server/scripts/check_sfu_loopback.py"
       ],
       "delivery_gate_note": "接续 #427 a82f2626。25 个进程独立订阅，先固定每名成员的收帧记录再同步退出。环形 50/50，全互订 1110/1200 与 1144/1200，缺失均为视频。实验版曾收齐一次。保留 #426 独立容量阻断。",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "pr": 428,
       "code_candidate_sha": "fb19377f95eb2914e5a401057c933648c3a6a4f4",
       "candidate_sha": "fb19377f95eb2914e5a401057c933648c3a6a4f4"
     },
     {
       "scope": "25 人共学订阅排队期间断线，暂停未发出的订阅，重连后按当前成员和权限继续",
-      "workspace": "/workspace/yanshi-candidate",
-      "target_branch": "fix/sfu-queue-during-reconnect-426",
       "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
       "code_base_ref": "fb19377f95eb2914e5a401057c933648c3a6a4f4",
-      "next_action": "回读本候选和 #428 的检查。前端队列检查与真实媒体首帧验收分别登记，保留 #426 独立容量、真机跨网及长稳门禁。",
+      "next_action": "独立复审绑定 #429 实际候选。#426 继续容量、跨网与长稳验收，#431 保持 SFU 关闭。",
       "id": "SFU-01-RECONNECT-QUEUE-426",
       "issue": 426,
-      "base_branch": "dev",
+      "base_branch": "main",
       "owner": "codex-current",
       "reviewer": null,
       "status": "review",
@@ -10027,8 +10023,19 @@
         "web/src/components/RoomSfuMedia.vue",
         "web/tests/room-sfu-media.test.js"
       ],
-      "delivery_gate_note": "接续 #428 fb19377f，CI 已过 7/10，尚无独审。修复前信令中断后队列仍发出全部 48 路。暂停排队并在连接恢复后重查有效成员、撤回及权限。模拟 25 人 1200 条不同请求，无重复。房间 103 项和双 Chromium 真实信令重连、共享及纯音频重入通过。SDK 25 人首帧仍未通过稳定性验收。",
-      "integration_ci": "not_run"
+      "delivery_gate_note": "接续 #428 fb19377f。#429 经 #355 修复后合入 main，候选和合并提交各 10 项检查通过，尚无独审。修复前信令中断后队列仍发出全部 48 路。暂停排队并在连接恢复后重查有效成员、撤回及权限。模拟 25 人 1200 条不同请求，无重复。房间 103 项和双 Chromium 真实信令重连、共享及纯音频重入通过。SDK 25 人首帧仍未通过稳定性验收。",
+      "integration_ci": "success",
+      "historical_workspace": "/workspace/yanshi-candidate",
+      "historical_branch": "fix/sfu-queue-during-reconnect-426",
+      "pr": 429,
+      "sfu_change_sha": "f27eeb4d8275e9874315c3d915b68c3251b637a7",
+      "code_candidate_sha": "cd4d555dd4dc9f44f4913677835ac99998691f4e",
+      "candidate_sha": "cd4d555dd4dc9f44f4913677835ac99998691f4e",
+      "merge_sha": "2b65c39a3bd623aef5cff7ad479ba32e0dc9084c",
+      "follow_up_issues": [
+        426,
+        431
+      ]
     }
   ],
   "required_workflows_by_pr": {

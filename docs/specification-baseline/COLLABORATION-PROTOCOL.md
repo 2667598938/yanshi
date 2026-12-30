@@ -8,6 +8,12 @@
 - 实施、修复、证据和队列维护依次由当前执行者持有。审查者可只读独立审查，或在执行者停写后串行接任。自测、独立审计、合并与生产发布分别登记。
 - 每次切片按[领取合同](management/NEXT-TASK.md)记录当前任务、分支、完整 SHA、结果和下一步；每次接任按[交接台账](management/HANDOFF-REGISTER.json)恢复并核对真实 GitHub 状态。
 
+### 暂无写入任务
+
+串行交接时，中央队列的 `single_writer` 与交接台账的 `current_checkpoint` 同步设置 `state: "idle"`，将 `task_id`、`target_branch`、`workspace`、`spec_ref`、`code_base_ref` 显式置为 `null`。清除当前写入指令，保留串行执行角色与原派工暂停标记。此时不得有 `assigned`、`working` 或 `fixing` 的任务。已交付记录、待审卡和发布阻断继续保留，历史分支名不授予写入权。
+
+重新领取时先核对授权、依赖、外部会话和远端提交。两份记录同步改为 `state: "claimed"`，绑定真实任务、工作目录、分支、规范和代码基准，并登记一致的下一步。旧记录缺少 `state` 时仍按原有领取规则核验。运行 `python3 tools/codex_queue.py` 和 `python3 -m unittest discover -s tools -p 'test_codex_*.py'` 核对队列及交接。
+
 ## 历史 C2 协议
 
 版本：2026-12-02 / C2。依据 Owner 已批准的统一入库 Q4、Q5、Q6；本协议只固化交付流程，不改变任何业务决策、准入闸门或代码写权限。唯一仓库 `2667598938/yanshi`，不得混同 StudyWeave 研序。
