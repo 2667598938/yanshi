@@ -6,6 +6,7 @@ import { getActivePinia } from 'pinia'
 import { db, activateAccount } from '../src/db'
 import LearningSettingsView from '../src/views/LearningSettingsView.vue'
 import TasksView from '../src/views/TasksView.vue'
+import { useAuthStore } from '../src/stores/auth'
 import { useSubjectsStore } from '../src/stores/subjects'
 import { useLearningSettingsStore } from '../src/stores/learningSettings'
 import { mdWeekLabel } from '../src/utils/date'
@@ -40,6 +41,7 @@ const settingsStepper = (label) => wrapper.find(`button[aria-label="${label}"]`)
 
 describe('专注与休息设置：步进器 + 预设胶囊（W1）', () => {
   async function render() {
+    useAuthStore().user = { id: 701 }
     wrapper = mount(LearningSettingsView, { global: { plugins: [getActivePinia()] } })
     await flushPromises()
     return wrapper
@@ -82,6 +84,17 @@ describe('专注与休息设置：步进器 + 预设胶囊（W1）', () => {
     const preset2 = wrapper.findAll('.pill').find((b) => b.text() === '2 次')
     await preset2.trigger('click')
     expect(wrapper.text()).toContain('2 次')
+  })
+
+  it('重登后旧设置表单不能提交到新会话', async () => {
+    await render()
+    const save = vi.spyOn(useLearningSettingsStore(), 'save')
+    useAuthStore().sessionGeneration++
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(save).not.toHaveBeenCalled()
+    expect(mocks.back).not.toHaveBeenCalled()
+    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('账号'))
   })
 
   it('长休息可按 5 分钟快调和 1 分钟微调，支持保存两轮后的 2 分钟长休息', async () => {

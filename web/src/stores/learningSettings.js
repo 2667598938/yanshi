@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { localAccountScope } from '../db'
+import { localSessionScope } from './localSessionScope'
 import { writeRecord } from '../sync/engine'
 import { DEFAULT_MAJOR_TRACK, MAJOR_TRACKS } from '../data/subjects'
 
@@ -92,20 +92,21 @@ export const useLearningSettingsStore = defineStore('learningSettings', {
   state: () => ({ value: { ...DEFAULT_LEARNING_SETTINGS }, loaded: false }),
   actions: {
     async load(force = false) {
-      const scope = localAccountScope()
-      if (this.loaded && !force) return
+      const scope = localSessionScope()
+      if ((this.loaded && !force) || !scope.current()) return
       const row = await scope.db.kv.get('learning-settings')
-      if (!scope.isCurrent()) return
+      if (!scope.current()) return
       this.value = { ...DEFAULT_LEARNING_SETTINGS, ...preferenceRepairPlan(row?.value).value }
       this.loaded = true
     },
     async save(value) {
-      const scope = localAccountScope()
+      const scope = localSessionScope()
+      scope.assertWritable()
       const { kv, outbox, syncMeta } = scope.db
       const saved = await scope.db.transaction('rw', kv, outbox, syncMeta, async () => {
         const old = await kv.get('learning-settings')
         const pending = await outbox.where('recordId').equals('learning-settings').toArray()
-        scope.assertCurrent()
+        scope.assertWritable()
         if (pending.some((item) => item.preferencesIssue))
           throw new Error('请先在数据页核对待修正的学习偏好')
         const clean = validateLearningSettings({
@@ -113,7 +114,7 @@ export const useLearningSettingsStore = defineStore('learningSettings', {
           ...old?.value,
           ...value,
         })
-        return writeRecord('kv', {
+        const row = await writeRecord('kv', {
           key: 'learning-settings',
           id: 'learning-settings',
           syncType: 'preferences',
@@ -121,8 +122,10 @@ export const useLearningSettingsStore = defineStore('learningSettings', {
           _rev: old?._rev || 0,
           updatedAt: Date.now(),
         })
+        scope.assertWritable()
+        return row
       })
-      scope.assertCurrent()
+      scope.assertWritable()
       this.value = saved.value
     },
   },

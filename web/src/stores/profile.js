@@ -1,23 +1,22 @@
 import { defineStore } from 'pinia'
-import { localAccountScope } from '../db'
 import { writeRecord } from '../sync/engine'
-import { useAuthStore } from './auth'
+import { localSessionScope } from './localSessionScope'
 import { useAppStore } from './app'
 import { EXAM_DATE } from '../data/schools'
 import { parseGoalMinutes } from '../composables/useStudyGoal'
 import { checkProfile, profileLabels } from '../utils/profileValidation'
 
 const FIELDS = Object.keys(profileLabels)
+
 export const useProfileStore = defineStore('profile', {
   state: () => ({ value: {}, loaded: false }),
   actions: {
     async load(force = false) {
-      const scope = localAccountScope()
       if (this.loaded && !force) return
-      const auth = useAuthStore()
-      const owner = auth.user?.id
-      const row = await scope.db.kv.get('profile')
-      if (!scope.isCurrent() || auth.user?.id !== owner) return
+      const { auth, db, current } = localSessionScope()
+      if (!current()) return
+      const row = await db.kv.get('profile')
+      if (!current()) return
       const base = Object.fromEntries(
         FIELDS.filter((field) => auth.user?.[field] !== undefined).map((field) => [
           field,
@@ -43,20 +42,18 @@ export const useProfileStore = defineStore('profile', {
       this.loaded = true
     },
     async save(patch) {
-      const scope = localAccountScope()
-      const auth = useAuthStore()
-      const owner = auth.user?.id
+      const { auth, db, assertWritable } = localSessionScope()
       if (!auth.user) throw new Error('请先登录')
+      assertWritable()
       const checked = checkProfile(patch)
       if (Object.keys(checked.errors).length) throw new Error(Object.values(checked.errors)[0])
       if (checked.value.daily_goal_min === 0 && parseGoalMinutes(auth.user.daily_goal_min) !== 0)
         throw new Error('每日专注目标应为1–1440分钟')
       // 多窗口可能同时编辑不同字段，读取最新资料、合并和入队须同属一个写事务。
-      const { kv, outbox, syncMeta } = scope.db
-      await scope.db.transaction('rw', kv, outbox, syncMeta, async () => {
+      const { kv, outbox, syncMeta } = db
+      await db.transaction('rw', kv, outbox, syncMeta, async () => {
         const old = await kv.get('profile')
-        scope.assertCurrent()
-        if (auth.user?.id !== owner) throw new Error('账号已切换，请重新操作')
+        assertWritable()
         const value = {
           ...Object.fromEntries(
             FIELDS.filter((key) => auth.user[key] !== undefined).map((key) => [
@@ -77,11 +74,11 @@ export const useProfileStore = defineStore('profile', {
           _rev: old?._rev || 0,
           updatedAt: Date.now(),
         })
-        scope.assertCurrent()
-        if (auth.user?.id !== owner) throw new Error('账号已切换，请重新操作')
+        assertWritable()
       })
-      scope.assertCurrent()
+      assertWritable()
       await this.load(true)
+      assertWritable()
     },
   },
 })

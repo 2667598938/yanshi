@@ -375,7 +375,8 @@ it.each(['subject', 'timeNode'])('同名 %s 显示版本差异，确认后更新
   await vi.waitFor(() => expect(store.list.find((row) => row.id === id)).toEqual(records[1]))
   expect(await db[table].get(id)).toEqual(records[1])
   expect(await db.outbox.toArray()).toMatchObject([{ type, record: { ...records[1], type } }])
-  expect(button('保留版本 2')).toBeUndefined()
+  // 列表先由 store 更新，版本按钮由独立的 Dexie liveQuery 订阅移除。
+  await vi.waitFor(() => expect(button('保留版本 2')).toBeUndefined())
 })
 
 it('核对时间节点时换号会撤回确认，另一账号不能看到寄语或选定原账号版本', async () => {

@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
-import { isDayKey } from '../utils/date'
-import { localAccountScope, uid, activeAccountId } from '../db'
+import { validateTimedRecord } from '../utils/learningRecordValidation'
+import { uid } from '../db'
 import { writeRecord, enqueueDelete } from '../sync/engine'
 import { RECORD_TABLES, conflictingIds } from '../sync/recordTypes'
 import { timeNodeApi } from '../api'
-import { useAuthStore } from './auth'
+import { localSessionScope } from './localSessionScope'
 
 const refreshes = new WeakMap()
 
@@ -21,13 +21,12 @@ async function mergeNodes(db, local, rows, current) {
       !id ||
       !Number.isSafeInteger(_rev) ||
       _rev < 1 ||
-      typeof value.node_name !== 'string' ||
-      !value.node_name ||
-      !isDayKey(value.target_date) ||
       incoming.has(id)
     )
       throw new Error('时间节点列表不完整')
-    incoming.set(id, { id, _rev, value })
+    const row = { id, _rev, value }
+    validateTimedRecord('timeNodes', row)
+    incoming.set(id, row)
   }
   const { timeNodes, outbox, syncMeta } = db
   await db.transaction(
@@ -66,25 +65,34 @@ async function mergeNodes(db, local, rows, current) {
   )
 }
 
+// 读原修订、写入或删除节点和更新待发记录共用事务，换号时一起回滚。
+async function changeNode(store, mutate) {
+  const { db, assertWritable } = localSessionScope()
+  assertWritable()
+  await db.transaction('rw', db.timeNodes, db.outbox, db.syncMeta, async () => {
+    assertWritable()
+    await mutate(db.timeNodes, assertWritable)
+    assertWritable()
+  })
+  assertWritable()
+  const latest = await db.timeNodes.toArray()
+  assertWritable()
+  store.list = latest
+}
+
 export const useTimeNodesStore = defineStore('timeNodes', {
   state: () => ({ list: [], loaded: false }),
   actions: {
     async load(force = false) {
-      const scope = localAccountScope()
       if (this.loaded && !force) return
-      const auth = useAuthStore()
-      const owner = auth.user?.id
-      const generation = auth.sessionGeneration
-      const current = () =>
-        scope.isCurrent() &&
-        auth.user?.id === owner &&
-        auth.sessionGeneration === generation &&
-        refreshes.get(this) === current
+      const scope = localSessionScope()
+      if (!scope.current()) return
+      const current = () => scope.current() && refreshes.get(this) === current
       refreshes.set(this, current)
       const local = await scope.db.timeNodes.toArray()
       if (!current()) return
       this.list = local
-      if (auth.isLoggedIn && owner === activeAccountId()) {
+      if (scope.auth.isLoggedIn) {
         try {
           const rows = await timeNodeApi.list()
           if (!current()) return
@@ -99,19 +107,15 @@ export const useTimeNodesStore = defineStore('timeNodes', {
       if (!current()) return
       this.loaded = true
     },
-    async save(id, value) {
-      const scope = localAccountScope()
-      const row = id ? await scope.db.timeNodes.get(id) : null
-      scope.assertCurrent()
-      await writeRecord('timeNodes', { id: id || uid('node-'), value, _rev: row?._rev || 0 })
-      const latest = await scope.db.timeNodes.toArray()
-      if (scope.isCurrent()) this.list = latest
+    save(id, value) {
+      return changeNode(this, async (table, assertWritable) => {
+        const row = id ? await table.get(id) : null
+        assertWritable()
+        await writeRecord('timeNodes', { id: id || uid('node-'), value, _rev: row?._rev || 0 })
+      })
     },
-    async remove(id) {
-      const scope = localAccountScope()
-      await enqueueDelete('timeNodes', id)
-      const latest = await scope.db.timeNodes.toArray()
-      if (scope.isCurrent()) this.list = latest
+    remove(id) {
+      return changeNode(this, () => enqueueDelete('timeNodes', id))
     },
   },
 })

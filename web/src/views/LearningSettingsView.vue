@@ -2,8 +2,10 @@
 import { reactive, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useLearningSettingsStore } from '../stores/learningSettings'
+import { localSessionScope } from '../stores/localSessionScope'
 import { useToast } from '../composables/useToast'
 const store = useLearningSettingsStore()
+const scope = localSessionScope()
 const router = useRouter()
 const { toast } = useToast()
 const form = reactive({ ...store.value })
@@ -16,14 +18,16 @@ function setVal(key, value) {
 }
 onMounted(async () => {
   await store.load()
-  Object.assign(form, store.value)
+  if (scope.current()) Object.assign(form, store.value)
 })
 async function save() {
   if (saving.value) return
   saving.value = true
   const { focusMin, shortBreakMin, longBreakMin, longBreakEvery } = form
   try {
+    scope.assertWritable()
     await store.save({ focusMin, shortBreakMin, longBreakMin, longBreakEvery })
+    if (!scope.current()) return
     toast('设置已保存，联网后同步')
     router.back()
   } catch (error) {

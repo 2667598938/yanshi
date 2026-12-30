@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-356-CAMPAIGN-IMAGES",
-    "scope": "保护营销活动的封面和横幅，核对历史引用、清理及备份恢复",
+    "task_id": "GOV-354-PROFILE-SESSION",
+    "scope": "将资料、偏好、通知及时间节点的读写绑定到当前账号会话",
     "workspace": "/workspace/yanshi",
-    "target_branch": "fix/campaign-attachment-retention-356",
+    "target_branch": "fix/profile-session-354",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "9d54c2a611f211d1c0af4e44b1ef4f3466e7dafe",
-    "current_action": "隔离数据复现 3 项失败。新增与更换封面、横幅以及发布时校验共享运营素材。旧活动的图片保留原权限，解除引用后才能回收。SQLite 图片专项 3 项、备份恢复与营销 18 项、PostgreSQL 8 项均通过。含本地存储和模拟对象存储，未触及真实云服务。#411 前端 1496 项通过、1 项跳过。",
-    "next_action": "回读 #406 至本累计候选的完整 CI、精确合并树与独立审查，登记 #343 全量和扩展验收。"
+    "code_base_ref": "15459cd57cd9080236d00ea4cf8715fe24faabcd",
+    "current_action": "合成账号回归覆盖资料、偏好、通知、时间节点及重登后的表单。定向 13 文件 355 项通过，另 7 文件 66 项通过，范围有重叠。时间节点新增 10 项及表单 3 项先失败后通过。完整前端与隔离浏览器复验单列，未使用真实账号。",
+    "next_action": "回读 #343 累计候选精确提交和合并树的全量 CI、同版独立审计及扩展验收，接续已授权整改。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9517,6 +9517,47 @@
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
       "delivery_gate_note": "隔离数据复现 3 项失败。新增与更换封面、横幅以及发布时校验共享运营素材。旧活动的图片保留原权限，解除引用后才能回收。SQLite 图片专项 3 项、备份恢复与营销 18 项、PostgreSQL 8 项均通过。含本地存储和模拟对象存储，未触及真实云服务。#411 前端 1496 项通过、1 项跳过。",
+      "integration_ci": "in_progress",
+      "pr": 412,
+      "code_candidate_sha": "15459cd57cd9080236d00ea4cf8715fe24faabcd",
+      "candidate_sha": "15459cd57cd9080236d00ea4cf8715fe24faabcd"
+    },
+    {
+      "scope": "将资料、偏好、通知及时间节点的读写绑定到当前账号会话",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "fix/profile-session-354",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "15459cd57cd9080236d00ea4cf8715fe24faabcd",
+      "next_action": "回读 #343 累计候选精确提交和合并树的全量 CI、同版独立审计及扩展验收，接续已授权整改。",
+      "id": "GOV-354-PROFILE-SESSION",
+      "issue": 354,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "release_status": "blocked",
+      "write_paths": [
+        "web/src/stores/localSessionScope.js",
+        "web/src/stores/learningSettings.js",
+        "web/src/stores/profile.js",
+        "web/src/stores/timeNodes.js",
+        "web/src/composables/useNotificationPreference.js",
+        "web/src/views/LearningSettingsView.vue",
+        "web/src/views/TimeNodesView.vue",
+        "web/tests/crud-w1.test.js",
+        "web/tests/crud-w4-time-nodes.test.js",
+        "web/tests/global-audit.test.js",
+        "web/tests/profile-daily-goal.test.js",
+        "web/tests/profile-session.test.js",
+        "web/tests/settings-data-owner.test.js",
+        "web/tests/time-nodes-refresh.test.js",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "合成账号回归覆盖资料、偏好、通知、时间节点及重登后的表单。定向 13 文件 355 项通过，另 7 文件 66 项通过，范围有重叠。时间节点新增 10 项及表单 3 项先失败后通过。完整前端与隔离浏览器复验单列，未使用真实账号。",
       "integration_ci": "not_run"
     }
   ],

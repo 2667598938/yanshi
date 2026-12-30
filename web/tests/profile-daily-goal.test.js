@@ -324,8 +324,11 @@ it('两个窗口同时修改目标和梦校，资料与待同步版本都保留�
   await activateAccount(userId)
   await openProfile('/me/learning')
   const profile = useProfileStore()
+  // useAuthStore(second) 会切换当前 Pinia，先捕获第一窗口的身份。
+  const user = { ...useAuthStore().user }
   const second = createPinia()
-  useAuthStore(second).user = { ...useAuthStore().user }
+  useAuthStore(second).user = user
+  expect(useAuthStore(second).user.id).toBe(userId)
   const other = useProfileStore(second)
   await Promise.all([
     profile.save({ daily_goal_min: 95 }),

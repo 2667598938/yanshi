@@ -2,6 +2,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { activateAccount, db } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
 import { useTimeNodesStore } from '../src/stores/timeNodes'
+import { resetSyncRuntime } from '../src/sync/engine'
 import { timeNodeApi } from '../src/api'
 
 vi.mock('../src/api', () => ({ timeNodeApi: { list: vi.fn() } }))
@@ -19,6 +20,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  resetSyncRuntime()
   await db.delete()
   await activateAccount(null)
 })
@@ -115,6 +117,11 @@ it('时间节点列表不能在同步拉取前引入与本机科目同编号的�
 
 it.each([
   ['空字符串', ''],
+  ['空白节点名', [{ ...remote('old', 2), node_name: '  ' }]],
+  ['过长节点名', [{ ...remote('old', 2), node_name: '测'.repeat(81) }]],
+  ['损坏的首页标记', [{ ...remote('old', 2), show_on_home: 'false' }]],
+  ['过长寄语', [{ ...remote('old', 2), custom_msg: '测'.repeat(501) }]],
+  ['未识别的节点字段', [{ ...remote('old', 2), unexpected: 1 }]],
   ['无效日期', [{ ...remote('old', 2), target_date: '2027-02-29' }]],
   ['缺少节点名', [{ id: 'old', _rev: 2, target_date: '2027-01-01' }]],
   ['缺少目标日期', [remote('new', 1), { id: 'old', _rev: 2, node_name: '初试' }]],
@@ -132,4 +139,51 @@ it('有效空数组仍可清除已同步的节点', async () => {
   timeNodeApi.list.mockResolvedValueOnce([])
   await useTimeNodesStore().load(true)
   expect(await db.timeNodes.toArray()).toEqual([])
+})
+
+it('本机库与账号不一致时不把上个账号的节点显示在新页面', async () => {
+  await db.timeNodes.put(local('old'))
+  useAuthStore().user = { id: 355 }
+  const nodes = useTimeNodesStore()
+  await nodes.load(true)
+  expect(nodes.list).toEqual([])
+  expect(nodes.loaded).toBe(false)
+})
+
+it.each(['save', 'remove'])('账号尚未激活时不执行节点 %s', async (action) => {
+  await db.timeNodes.put(local('old'))
+  useAuthStore().awaitingLocalAccount = true
+  await expect(useTimeNodesStore()[action]('old', local('new').value)).rejects.toThrow('账号')
+  expect(await db.timeNodes.toArray()).toEqual([local('old')])
+  expect(await db.outbox.count()).toBe(0)
+})
+
+it.each(['save', 'remove'])('节点 %s 入队期间同号重登，原件和队列一起回滚', async (action) => {
+  const nodes = useTimeNodesStore()
+  const auth = useAuthStore()
+  await db.timeNodes.put(local('old'))
+  const changeSession = () => {
+    auth.sessionGeneration++
+  }
+  db.outbox.hook('creating', changeSession)
+  try {
+    await expect(nodes[action]('old', local('new').value)).rejects.toThrow('账号')
+  } finally {
+    db.outbox.hook('creating').unsubscribe(changeSession)
+  }
+  expect(await db.timeNodes.toArray()).toEqual([local('old')])
+  expect(await db.outbox.count()).toBe(0)
+  expect(nodes.list).toEqual([])
+  await nodes[action]('old', local('new').value)
+  const saved = action === 'save' ? [{ ...local('old'), value: local('new').value }] : []
+  expect(nodes.list).toEqual(saved)
+  expect(await db.timeNodes.toArray()).toEqual(saved)
+  expect(await db.outbox.toArray()).toMatchObject([
+    {
+      recordId: 'old',
+      type: 'timeNode',
+      expectedRevision: 1,
+      record: action === 'save' ? { value: local('new').value } : null,
+    },
+  ])
 })

@@ -4658,6 +4658,20 @@
         "code_candidate_sha": "9d54c2a611f211d1c0af4e44b1ef4f3466e7dafe",
         "candidate_sha": "9d54c2a611f211d1c0af4e44b1ef4f3466e7dafe",
         "integration_ci": "in_progress"
+      },
+      {
+        "task_id": "GOV-356-CAMPAIGN-IMAGES",
+        "target_branch": "fix/campaign-attachment-retention-356",
+        "code_base_ref": "9d54c2a611f211d1c0af4e44b1ef4f3466e7dafe",
+        "issue": 356,
+        "verification": "隔离数据复现 3 项失败。新增与更换封面、横幅以及发布时校验共享运营素材。旧活动的图片保留原权限，解除引用后才能回收。SQLite 图片专项 3 项、备份恢复与营销 18 项、PostgreSQL 8 项均通过。含本地存储和模拟对象存储，未触及真实云服务。#411 前端 1496 项通过、1 项跳过。",
+        "next_action": "回读 #406 至本累计候选的完整 CI、精确合并树与独立审查，登记 #343 全量和扩展验收。",
+        "base_branch": "dev",
+        "audit_status": "pending",
+        "pr": 412,
+        "code_candidate_sha": "15459cd57cd9080236d00ea4cf8715fe24faabcd",
+        "candidate_sha": "15459cd57cd9080236d00ea4cf8715fe24faabcd",
+        "integration_ci": "in_progress"
       }
     ],
     "queue_review": {
@@ -4684,19 +4698,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "保护营销活动的封面和横幅，核对历史引用、清理及备份恢复",
+    "scope": "将资料、偏好、通知及时间节点的读写绑定到当前账号会话",
     "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "fix/campaign-attachment-retention-356",
-    "code_base_ref": "9d54c2a611f211d1c0af4e44b1ef4f3466e7dafe",
-    "issue": 356,
+    "target_branch": "fix/profile-session-354",
+    "code_base_ref": "15459cd57cd9080236d00ea4cf8715fe24faabcd",
+    "issue": 354,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "GOV-356-CAMPAIGN-IMAGES",
-    "next_action": "回读 #406 至本累计候选的完整 CI、精确合并树与独立审查，登记 #343 全量和扩展验收。",
-    "verification": "隔离数据复现 3 项失败。新增与更换封面、横幅以及发布时校验共享运营素材。旧活动的图片保留原权限，解除引用后才能回收。SQLite 图片专项 3 项、备份恢复与营销 18 项、PostgreSQL 8 项均通过。含本地存储和模拟对象存储，未触及真实云服务。#411 前端 1496 项通过、1 项跳过。",
+    "task_id": "GOV-354-PROFILE-SESSION",
+    "next_action": "回读 #343 累计候选精确提交和合并树的全量 CI、同版独立审计及扩展验收，接续已授权整改。",
+    "verification": "合成账号回归覆盖资料、偏好、通知、时间节点及重登后的表单。定向 13 文件 355 项通过，另 7 文件 66 项通过，范围有重叠。时间节点新增 10 项及表单 3 项先失败后通过。完整前端与隔离浏览器复验单列，未使用真实账号。",
     "integration_checks": [
       {
         "pr": 373,
