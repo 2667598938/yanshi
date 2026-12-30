@@ -19,6 +19,11 @@ const error = ref('')
 // publication identities intact so late events cannot clear a replacement.
 const subscriptionFailures = shallowReactive(new Map())
 const connectionState = ref('disconnected')
+const reconnecting = computed(() =>
+  [ConnectionState.SignalReconnecting, ConnectionState.Reconnecting].includes(
+    connectionState.value,
+  ),
+)
 const muted = ref(false)
 const cameraOff = ref(true)
 const needsAudio = ref(false)
@@ -50,7 +55,9 @@ function subscriptions(client, current) {
   const requested = new WeakSet()
   function drain() {
     subscriptionTimer = null
-    if (!current()) return
+    // During reconnect the SDK can still be rebuilding subscription state.
+    // Leave unsent publications out of requested until the connection is back.
+    if (!current() || reconnecting.value) return
     const batch = [...pending.values()]
       .sort((a, b) => Number(a.kind !== Track.Kind.Audio) - Number(b.kind !== Track.Kind.Audio))
       .slice(0, 2)
@@ -69,7 +76,8 @@ function subscriptions(client, current) {
   }
   function enqueue(pub) {
     if (!pub.isSubscribed && !requested.has(pub)) pending.set(pub.trackSid, pub)
-    if (!subscriptionTimer && pending.size) subscriptionTimer = setTimeout(drain, 0)
+    if (!reconnecting.value && !subscriptionTimer && pending.size)
+      subscriptionTimer = setTimeout(drain, 0)
   }
   function failed(sid, participant, reason) {
     if (!participant || client.remoteParticipants.get(participant.identity) !== participant) return
@@ -111,12 +119,7 @@ function subscriptions(client, current) {
 const statusText = computed(() => {
   if (connectionState.value === ConnectionState.Connected)
     return `${participantCount.value} / ${capacity.value} 在线`
-  if (
-    [ConnectionState.SignalReconnecting, ConnectionState.Reconnecting].includes(
-      connectionState.value,
-    )
-  )
-    return '正在重新连接…'
+  if (reconnecting.value) return '正在重新连接…'
   if (connecting.value) return '正在连接…'
   return '未连接'
 })
@@ -275,14 +278,16 @@ async function connect(withCamera = true) {
       client.on(event, (...args) => {
         if (current()) handler(...args)
       })
+    const queue = subscriptions(client, current)
     listen(RoomEvent.ConnectionStateChanged, (state) => {
+      const wasReconnecting = reconnecting.value
       connectionState.value = state
+      if (wasReconnecting && state === ConnectionState.Connected) queue.sync()
       if (state === ConnectionState.Disconnected) {
         error.value ||= '音视频连接已断开，请重新加入'
         stop()
       }
     })
-    const queue = subscriptions(client, current)
     listen(RoomEvent.TrackPublished, queue.enqueue)
     listen(RoomEvent.TrackSubscriptionFailed, queue.failed)
     listen(RoomEvent.TrackUnpublished, queue.remove)

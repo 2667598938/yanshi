@@ -267,3 +267,73 @@ it('重连排队期间收到确定失败或研友离开时，取消重试和已�
     vi.useRealTimers()
   }
 })
+
+it('25 人双轨排队期间暂停断线发送，重连后每人只请求其余 24 人的 48 路', async () => {
+  const requests = new Set()
+  for (let receiver = 1; receiver <= 25; receiver++) {
+    const w = mount(RoomSfuMedia, { props: { roomId: 1 } })
+    await w.findAll('button')[1].trigger('click')
+    await flushPromises()
+    vi.useFakeTimers()
+    const calls = []
+    try {
+      for (let sender = 1; sender <= 25; sender++) {
+        if (sender === receiver) continue
+        const tracks = new Map()
+        const member = {
+          identity: String(sender),
+          trackPublications: tracks,
+          videoTrackPublications: new Map(),
+        }
+        client.remoteParticipants.set(member.identity, member)
+        for (const kind of [Track.Kind.Video, Track.Kind.Audio]) {
+          const trackSid = sender + '-' + kind
+          const pub = { trackSid, kind, setSubscribed: () => calls.push(trackSid) }
+          tracks.set(trackSid, pub)
+          client.emit(RoomEvent.TrackPublished, pub, member)
+        }
+      }
+      vi.advanceTimersByTime(1)
+      expect(calls).toHaveLength(2)
+      client.emit(RoomEvent.ConnectionStateChanged, ConnectionState.SignalReconnecting)
+      vi.advanceTimersByTime(600)
+      client.emit(RoomEvent.ConnectionStateChanged, ConnectionState.Reconnecting)
+      vi.advanceTimersByTime(8000)
+      expect(calls).toHaveLength(2)
+      client.emit(RoomEvent.ConnectionStateChanged, ConnectionState.Connected)
+      client.emit(RoomEvent.Reconnected)
+      vi.advanceTimersByTime(7500)
+      expect(calls).toHaveLength(48)
+      for (const sid of calls) requests.add(receiver + '-' + sid)
+    } finally {
+      w.unmount()
+      vi.useRealTimers()
+    }
+  }
+  expect(requests.size).toBe(1200)
+})
+
+it('只恢复信令时按最新成员和权限补发，跳过断线时撤回和撤权的轨道', async () => {
+  const { w, member } = await subscriptionFixture(1)
+  try {
+    client.emit(RoomEvent.ConnectionStateChanged, ConnectionState.SignalReconnecting)
+    const added = ['withdrawn', 'denied', 'available'].map((trackSid) => {
+      const pub = { trackSid, kind: Track.Kind.Video, setSubscribed: vi.fn() }
+      member.trackPublications.set(trackSid, pub)
+      client.emit(RoomEvent.TrackPublished, pub, member)
+      return pub
+    })
+    vi.advanceTimersByTime(900)
+    for (const pub of added) expect(pub.setSubscribed).not.toHaveBeenCalled()
+    member.trackPublications.delete(added[0].trackSid)
+    added[1].permissionStatus = TrackPublication.PermissionStatus.NotAllowed
+    client.emit(RoomEvent.ConnectionStateChanged, ConnectionState.Connected)
+    vi.advanceTimersByTime(900)
+    expect(added[0].setSubscribed).not.toHaveBeenCalled()
+    expect(added[1].setSubscribed).not.toHaveBeenCalled()
+    expect(added[2].setSubscribed).toHaveBeenCalledExactlyOnceWith(true)
+  } finally {
+    w.unmount()
+    vi.useRealTimers()
+  }
+})
