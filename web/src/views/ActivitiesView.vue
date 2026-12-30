@@ -1,5 +1,5 @@
 <script setup>
-import CampaignImage from '../components/CampaignImage.vue'
+import VerifiedAttachmentImage from '../components/VerifiedAttachmentImage.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, Gift, RefreshCw, Ticket, Trophy } from 'lucide-vue-next'
@@ -173,15 +173,19 @@ watch(requested, () => {
       </div>
       <div v-else class="campaign-list">
         <article v-for="item in campaigns" :key="item.id" class="card campaign">
-          <CampaignImage
+          <VerifiedAttachmentImage
             v-if="item.banner_key"
             class="campaign-banner"
             :image-key="item.banner_key"
           />
           <div class="campaign-head">
-            <CampaignImage v-if="item.cover_key" class="campaign-icon" :image-key="item.cover_key">
+            <VerifiedAttachmentImage
+              v-if="item.cover_key"
+              class="campaign-icon"
+              :image-key="item.cover_key"
+            >
               <div class="campaign-icon">{{ item.icon || '✦' }}</div>
-            </CampaignImage>
+            </VerifiedAttachmentImage>
             <div v-else class="campaign-icon">{{ item.icon || '✦' }}</div>
             <div>
               <div class="campaign-title">{{ item.title }}</div>

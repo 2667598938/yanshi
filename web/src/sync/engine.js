@@ -14,7 +14,7 @@ import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
 import { useAuthStore } from '../stores/auth'
 import { toPlain as plain } from '../utils/plain'
-import { textMistakeCopy } from '../utils/mistakeCopy'
+import { reviewableMistake } from '../utils/mistakeCopy'
 import { isProvenMissedLegacyMigration } from '../utils/mistakeMigration'
 
 const TYPE_BY_TABLE = {
@@ -613,7 +613,7 @@ const subjectFields = [
 function reviewableRecord(type, id, record) {
   if (record === null) return type !== 'subject'
   if (record?.type !== type || record.id !== id || Object.hasOwn(record, '_rev')) return false
-  if (type === 'mistake') return textMistakeCopy(record)
+  if (type === 'mistake') return reviewableMistake(record, activeAccountId())
   if (type === 'subject')
     return (
       typeof record.name === 'string' &&
@@ -669,10 +669,19 @@ async function reviewCopies(db, group) {
   if (local?._rev) return
   if (type === 'mistake' && local) {
     const { _rev, ...live } = local
-    if (!textMistakeCopy(live)) return
+    if (!reviewableMistake(live, activeAccountId())) return
   }
   const current = rows.find((row) => matchesLocalCopy(row, type, local ?? null))
-  if (current) return { id, type, label: TYPE_LABEL[type], rows, current: current.id }
+  if (!current) return
+  const review = { id, type, label: TYPE_LABEL[type], rows, current: current.id }
+  if (type === 'mistake') {
+    const keys = rows.flatMap(({ record }) => [
+      ...(record?.images || []),
+      ...(record?.answerImages || []),
+    ])
+    if (keys.length) review.imageKeys = keys
+  }
+  return review
 }
 
 export function inspectLocalCopies(db) {
@@ -688,7 +697,7 @@ export function inspectLocalCopies(db) {
   })
 }
 
-export async function resolveLocalCopy(scope, snapshot, rowId) {
+export async function resolveLocalCopy(scope, snapshot, rowId, viewedImages = []) {
   const { db } = scope
   const saved = await db.transaction('rw', reviewTables, async () => {
     scope.assertCurrent()
@@ -696,6 +705,8 @@ export async function resolveLocalCopy(scope, snapshot, rowId) {
     const group = await copyGroup(db, batch, snapshot.id)
     const current = await reviewCopies(db, group)
     if (!current || JSON.stringify(current) !== JSON.stringify(snapshot)) return false
+    if (current.imageKeys && JSON.stringify(current.imageKeys) !== JSON.stringify(viewedImages))
+      return false
     const selected = current.rows.find((row) => row.id === rowId)
     if (!selected) return false
     const table = db[TABLE_BY_TYPE[current.type]]

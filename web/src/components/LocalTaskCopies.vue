@@ -8,6 +8,7 @@ import { useTimeNodesStore } from '../stores/timeNodes'
 import { useMistakesStore } from '../stores/mistakes'
 import { PHASE_MAP, REASON_MAP } from '../data/subjects'
 import { askConfirm } from '../composables/useConfirm'
+import VerifiedAttachmentImage from './VerifiedAttachmentImage.vue'
 import { useToast } from '../composables/useToast'
 
 const props = defineProps({ captureScope: { type: Function, required: true } })
@@ -25,10 +26,58 @@ const groups = ref([])
 const busy = ref(false)
 const error = ref('')
 let confirmation
+const previews = ref(new Map())
+const imageVersions = new Map()
+const imageFields = { images: '题目图', answerImages: '解析图' }
+
+function showImages(group, open) {
+  if (!group.imageKeys) return
+  if (open) previews.value.set(group.id, new Map())
+  else previews.value.delete(group.id)
+}
+
+function previewResult(group, slot, key) {
+  const preview = previews.value.get(group.id)
+  if (!preview || !scope.isCurrent()) return
+  if (key) preview.set(slot, key)
+  else preview.delete(slot)
+}
+
+function viewedImages(group) {
+  if (!group.imageKeys) return []
+  const preview = previews.value.get(group.id)
+  if (!preview) return null
+  const loaded = []
+  for (const row of group.rows) {
+    for (const field of Object.keys(imageFields)) {
+      for (const [index, key] of (row.record?.[field] || []).entries()) {
+        if (preview.get(row.id + ':' + field + ':' + index) !== key) return null
+        loaded.push(key)
+      }
+    }
+  }
+  return loaded
+}
 
 const subscription = liveQuery(() => inspectLocalCopies(scope.db)).subscribe({
   next(value) {
-    if (scope.isCurrent()) groups.value = value
+    if (!scope.isCurrent()) return
+    // A changed copy needs a fresh disclosure and fresh image load events.
+    const previous = new Map(groups.value.map((group) => [group.id, group]))
+    const images = value.filter((group) => group.imageKeys)
+    for (const id of imageVersions.keys()) {
+      if (!images.some((group) => group.id === id)) {
+        imageVersions.delete(id)
+        previews.value.delete(id)
+      }
+    }
+    for (const group of images) {
+      if (JSON.stringify(previous.get(group.id)) !== JSON.stringify(group)) {
+        previews.value.delete(group.id)
+        imageVersions.set(group.id, Symbol())
+      }
+    }
+    groups.value = value
   },
   error() {
     if (scope.isCurrent()) error.value = '未能读取本机待同步版本，请重新打开此页。'
@@ -70,7 +119,7 @@ const labels = {
   custom_msg: '自定义寄语',
 }
 function name(record) {
-  if (record.type === 'mistake') return record.content
+  if (record.type === 'mistake') return record.content || '图片错题'
   if (record.type === 'subject') return record.name
   if (record.type === 'timeNode') return record.value.node_name
   return record.title
@@ -137,7 +186,7 @@ function display(key, value, type) {
 }
 
 async function choose(group, row, index) {
-  if (busy.value || !scope.isCurrent()) return
+  if (busy.value || !scope.isCurrent() || !viewedImages(group)) return
   busy.value = true
   confirmation = new AbortController()
   const stop = watch(groups, (value) => {
@@ -153,7 +202,9 @@ async function choose(group, row, index) {
       { signal: confirmation.signal, confirmLabel: '确认选择', danger: true },
     )
     if (!accepted || confirmation.signal.aborted || !scope.isCurrent()) return
-    const saved = await resolveLocalCopy(scope, group, row.id)
+    const images = viewedImages(group)
+    if (!images) return toast('请重新核对图片')
+    const saved = await resolveLocalCopy(scope, group, row.id, images)
     if (!scope.isCurrent()) return
     if (!saved) return toast('内容已变化，请重新核对。')
     const { table, store } = targets[group.type]
@@ -177,8 +228,15 @@ async function choose(group, row, index) {
     <h3>{{ groups.length }} 条记录有多个本机版本</h3>
     <p>其他记录可继续同步。请展开记录，核对后选择要保留的版本。</p>
     <template v-for="group in groups" :key="group.id">
-      <details v-if="group.rows">
+      <details
+        v-if="group.rows"
+        :key="imageVersions.get(group.id)"
+        @toggle="showImages(group, $event.target.open)"
+      >
         <summary>{{ summary(group) }} · {{ group.rows.length }} 个版本</summary>
+        <p v-if="group.imageKeys && !viewedImages(group)" role="status">
+          请联网核对全部图片。图片未加载完整时保留所有版本，收起后再展开可重试。
+        </p>
         <div v-for="(row, index) in group.rows" :key="row.id" class="version">
           <small>版本 {{ index + 1 }}{{ row.id === group.current ? ' · 本机当前版本' : '' }}</small>
           <template v-if="row.record">
@@ -186,12 +244,27 @@ async function choose(group, row, index) {
             <span v-for="[key, value] in details(row.record)" :key="key">
               {{ labels[key] || key }} · {{ display(key, value, row.record.type) }}
             </span>
+            <template v-if="group.imageKeys && previews.has(group.id)">
+              <template v-for="(label, field) in imageFields" :key="field">
+                <figure v-for="(key, i) in row.record[field]" :key="key + ':' + i">
+                  <figcaption>{{ label }} {{ i + 1 }}</figcaption>
+                  <VerifiedAttachmentImage
+                    mistake
+                    :image-key="key"
+                    @decoded="previewResult(group, row.id + ':' + field + ':' + i, $event)"
+                    @unavailable="previewResult(group, row.id + ':' + field + ':' + i, null)"
+                  >
+                    <small>图片无法读取</small>
+                  </VerifiedAttachmentImage>
+                </figure>
+              </template>
+            </template>
           </template>
           <strong v-else>已删除</strong>
           <button
             type="button"
             class="btn btn-ghost"
-            :disabled="busy"
+            :disabled="busy || !viewedImages(group)"
             @click="choose(group, row, index)"
           >
             {{ row.record ? '保留版本 ' + (index + 1) : '保持删除' }}
@@ -237,6 +310,17 @@ async function choose(group, row, index) {
 }
 .version span {
   font-size: 13px;
+}
+.version figure {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+}
+.version img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
 }
 .version button {
   justify-self: start;

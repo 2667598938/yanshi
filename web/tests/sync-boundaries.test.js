@@ -1951,3 +1951,65 @@ it.each([
   if (['images', 'answerImages'].includes(change))
     expect(await live[change][0].text()).toBe('original')
 })
+
+async function pictureVersions() {
+  const { id, original, rows } = await mistakeVersions()
+  const question = 'mistake/31/' + 'a'.repeat(32) + '.jpg'
+  const answer = 'mistake/31/' + 'b'.repeat(32) + '.jpg'
+  await db.mistakes.put({ ...original, content: '', images: [question] })
+  await db.outbox.update(rows[0].id, { 'record.content': '', 'record.images': [question] })
+  await db.outbox.update(rows[1].id, { 'record.answerImages': [answer] })
+  return { id, rows, question, answer }
+}
+
+it('含图错题必须先核对所有版本的题图和解析图，重开只同步已确认的版本', async () => {
+  const { id, rows, question, answer } = await pictureVersions()
+  const [group] = await inspectLocalCopies(db)
+  expect(group.imageKeys).toEqual([question, answer])
+  const scope = localAccountScope()
+  const before = await db.outbox.toArray()
+  for (const keys of [undefined, [answer], [question, question]]) {
+    expect(await resolveLocalCopy(scope, group, rows[1].id, keys)).toBe(false)
+    expect(await db.outbox.toArray()).toEqual(before)
+  }
+  expect(await resolveLocalCopy(scope, group, rows[1].id, [question, answer])).toBe(true)
+  db.close()
+  await db.open()
+  expect(await db.mistakes.get(id)).toMatchObject({
+    content: '求极限',
+    images: [],
+    answerImages: [answer],
+  })
+  expect(await syncNow()).toBe(true)
+  expect(attachmentApi.uploadImage).not.toHaveBeenCalled()
+  expect(syncApi.commands.mock.calls[0][1]).toEqual([
+    { id, expectedRevision: 0, record: before[1].record },
+  ])
+})
+it.each(['foreign', 'external', 'pending', 'replaced', 'blank', 'over-limit'])(
+  '核对时错题图片 %s 不得沿用旧选择',
+  async (change) => {
+    const { id, rows, question, answer } = await pictureVersions()
+    const [group] = await inspectLocalCopies(db)
+    expect(group.rows).toHaveLength(2)
+    const changed = {
+      foreign: answer.replace('/31/', '/32/'),
+      external: 'https://example.test/image.jpg',
+      replaced: answer.replaceAll('b', 'c'),
+      blank: '',
+    }
+    if (change === 'pending')
+      await db.mistakes.update(id, { answerImages: [new Blob(['pending'])] })
+    else
+      await db.outbox.update(rows[1].id, {
+        'record.answerImages': change === 'over-limit' ? Array(10).fill(answer) : [changed[change]],
+      })
+    const before = await db.outbox.toArray()
+    if (change !== 'replaced') expect((await inspectLocalCopies(db))[0].rows).toBeUndefined()
+    expect(await resolveLocalCopy(localAccountScope(), group, rows[1].id, [question, answer])).toBe(
+      false,
+    )
+    expect(await db.outbox.toArray()).toEqual(before)
+    expect((await db.mistakes.get(id)).images).toEqual([question])
+  },
+)

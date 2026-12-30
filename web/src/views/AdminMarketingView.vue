@@ -1,5 +1,5 @@
 <script setup>
-import CampaignImage from '../components/CampaignImage.vue'
+import VerifiedAttachmentImage from '../components/VerifiedAttachmentImage.vue'
 import { campaignTerms, claimTerms, ticketTerms } from '../utils/creditTerms'
 import RecipientPicker from '../components/RecipientPicker.vue'
 import { askConfirm, askInput } from '../composables/useConfirm'
@@ -642,9 +642,9 @@ onMounted(load)
                 <small v-else-if="form[field] === null"
                   >原{{ label }}不可用，未向用户展示。请更换或清空。</small
                 >
-                <CampaignImage v-else-if="form[field]" :image-key="form[field]">
+                <VerifiedAttachmentImage v-else-if="form[field]" :image-key="form[field]">
                   <small>{{ label }}加载失败，请核对或更换。</small>
-                </CampaignImage>
+                </VerifiedAttachmentImage>
                 <button
                   v-if="form[field] !== ''"
                   class="ghost"

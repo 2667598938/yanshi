@@ -38,13 +38,21 @@ function reviewEntry(entry) {
   )
 }
 
+export function ownedMistakeImage(key, owner) {
+  return (
+    typeof key === 'string' &&
+    !!owner &&
+    /^mistake\/(\d+)\/[a-f0-9]{32}\.jpg$/.exec(key)?.[1] === String(owner)
+  )
+}
+
 // The outbox deliberately omits local Blobs. Inspect the unstripped live row
 // as well as every queued candidate before offering a destructive choice.
-export function textMistakeCopy(row) {
+export function reviewableMistake(row, owner) {
   return (
     Object.keys(row).every((key) => fields.has(key)) &&
     typeof row.content === 'string' &&
-    !!row.content.trim() &&
+    (!!row.content.trim() || row.images?.length > 0) &&
     textFields.every((key) => row[key] === undefined || typeof row[key] === 'string') &&
     (row.sessionId == null || typeof row.sessionId === 'string') &&
     (row.sourceDate === undefined || isDayKey(row.sourceDate)) &&
@@ -52,7 +60,11 @@ export function textMistakeCopy(row) {
       (Array.isArray(row.tags) && row.tags.every((tag) => typeof tag === 'string'))) &&
     ['createdAt', 'updatedAt'].every((key) => row[key] === undefined || timestamp(row[key])) &&
     ['images', 'answerImages'].every(
-      (key) => row[key] === undefined || (Array.isArray(row[key]) && row[key].length === 0),
+      (key) =>
+        row[key] === undefined ||
+        (Array.isArray(row[key]) &&
+          row[key].length <= 9 &&
+          Array.from(row[key]).every((image) => ownedMistakeImage(image, owner))),
     ) &&
     [undefined, 0, 1, true, false].includes(row.mastered) &&
     (row.mastered

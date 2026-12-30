@@ -95,6 +95,7 @@ def test_resolving_elsewhere_allows_next_task_edit(client, task_site):
         pytest.param("tasks", True, id="True"),
         pytest.param("subjects", True, id="subject"),
         pytest.param("mistakes", True, id="mistake"),
+        pytest.param("mistakes", "images", id="mistake-images"),
         pytest.param("timeNodes", True, id="timeNode"),
     ],
 )
@@ -111,6 +112,16 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
         original = {"id": key, "type": "mistake", "content": "极限计算", "analysis": "先代入"}
         other = {**original, "content": "另一版极限计算", "analysis": "先做等价替换"}
         details = ("极限计算 · 待复习", "另一版极限计算 · 待复习", "先代入", "先做等价替换")
+        if divergent == "images":
+            from app.tests.test_attachment import upload
+
+            question, answer = [
+                upload(client, "/api/v1/attachments/image", me, biz="mistake").json()["data"]["key"]
+                for _ in range(2)
+            ]
+            original.update(content="", images=[question])
+            other.update(answerImages=[answer])
+            details = ("图片错题", details[1], "题目图 1", "解析图 1")
     elif table == "timeNodes":
         value = {
             "node_name": "初试",
@@ -231,7 +242,20 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
         reopened.goto(urljoin(reopened.url, "/me/data"))
         review = reopened.get_by_role("region", name="本机版本核对")
         expect(review).to_be_visible(timeout=15000)
+        if divergent == "images":
+            # A missing picture in the unselected copy must block discarding it.
+            pattern = "**/attachments/view?*"
+            reopened.route(pattern, lambda route: route.fulfill(status=404))
+            review.locator("summary").click()
+            expect(review.get_by_text("图片无法读取").first).to_be_visible()
+            expect(review.get_by_role("button", name="保留版本 2")).to_be_disabled()
+            review.locator("summary").click()
+            expect(review.locator("figure")).to_have_count(0)
+            reopened.unroute(pattern)
         review.locator("summary").click()
+        if divergent == "images":
+            expect(review.locator("img")).to_have_count(2)
+            expect(review.get_by_role("button", name="保留版本 2")).to_be_enabled()
         for text in details:
             expect(review).to_contain_text(text)
         assert reopened.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
