@@ -4602,6 +4602,20 @@
         "issue": 355,
         "code_candidate_sha": "959ae687a6f2e38a5292ee92fcac5deeb575301f",
         "verification": "4 项修复前失败已复现。全量和增量按页核对其他类型的主键，跨类型记录保留本机行及云端版本，正常记录照常同步；辅助时间节点列表不抢写。前端 344 项、生产构建及 Ruff 通过。PostgreSQL 17.12 与 Chromium 的同步冲突 7 项通过，覆盖更新与删除后两次重开。JUnit SHA-256 分别为 e0d06d72a499f77b889e120416097a0fce1b46260e6ca064dddee861535e4f88、f4a0d07f1039d1bb6ee1486bdc60df100f2b71b2ad1b728c416ba8ceba4dd051。"
+      },
+      {
+        "task_id": "GOV-356-LOOPBACK",
+        "target_branch": "test/s3-loopback-356",
+        "code_base_ref": "959ae687a6f2e38a5292ee92fcac5deeb575301f",
+        "issue": 356,
+        "verification": "按 #343 最新复核意见，将原外部回环对象存储三项验收移入仓库。真实 boto3 经本机 HTTP 验证进程中断重试、主动删除和空间回收，核对私有图片隔离、占用量及订单、工单、帮助历史版本字节。默认隔离集成已纳入。SQLite 和 PostgreSQL 17.12 分别 9 项全通过，JUnit SHA-256 分别为 f005c7c3229acb66fcd14b3c319b28c6c34104c6c7f16922b063dbb0330f886e、a95d0893c0cb98f98ea2f87c4a4e2344ad7ea8006aee1de19445dd659ee59769。Ruff 与脚本语法通过，未访问真实云服务。",
+        "next_action": "按 Owner 要求提交后暂停。恢复时按本分支最新精确 SHA 回读 #406、#407 及本累计候选的完整 CI 与独审，复核 #343 历史富文本、#354 换号及 #356 真机和真实存储。未合并，未部署。",
+        "base_branch": "dev",
+        "audit_status": "pending",
+        "pr": 408,
+        "code_candidate_sha": "046f53710c3534963929f9ed59c14ae3821ac04e",
+        "candidate_sha": "046f53710c3534963929f9ed59c14ae3821ac04e",
+        "integration_ci": "in_progress"
       }
     ],
     "queue_review": {
@@ -4628,19 +4642,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "将对象写入中断、引用保留和回收三项回环验收入库",
-    "workspace": "/workspace/yanshi-revision",
+    "scope": "阻止非数组和缺少必填字段的时间节点列表清除本地缓存",
+    "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "test/s3-loopback-356",
-    "code_base_ref": "959ae687a6f2e38a5292ee92fcac5deeb575301f",
-    "issue": 356,
+    "target_branch": "fix/time-node-list-contract-354",
+    "code_base_ref": "046f53710c3534963929f9ed59c14ae3821ac04e",
+    "issue": 354,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "GOV-356-LOOPBACK",
-    "next_action": "按 Owner 要求提交后暂停。恢复时按本分支最新精确 SHA 回读 #406、#407 及本累计候选的完整 CI 与独审，复核 #343 历史富文本、#354 换号及 #356 真机和真实存储。未合并，未部署。",
-    "verification": "按 #343 最新复核意见，将原外部回环对象存储三项验收移入仓库。真实 boto3 经本机 HTTP 验证进程中断重试、主动删除和空间回收，核对私有图片隔离、占用量及订单、工单、帮助历史版本字节。默认隔离集成已纳入。SQLite 和 PostgreSQL 17.12 分别 9 项全通过，JUnit SHA-256 分别为 f005c7c3229acb66fcd14b3c319b28c6c34104c6c7f16922b063dbb0330f886e、a95d0893c0cb98f98ea2f87c4a4e2344ad7ea8006aee1de19445dd659ee59769。Ruff 与脚本语法通过，未访问真实云服务。",
+    "task_id": "GOV-354-NODE-LIST",
+    "next_action": "回读同版全量 CI、独审和集成结果，继续核验 #354 会话与 #356 附件保留。",
+    "verification": "修复前复现空字符串、缺少节点名、缺少日期三项失败。修复后时间节点和全局审计 18 项通过，包括合法空数组清除。全量结果待回读。",
     "integration_checks": [
       {
         "pr": 373,

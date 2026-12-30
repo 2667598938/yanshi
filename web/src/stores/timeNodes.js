@@ -10,6 +10,8 @@ const refreshes = new WeakMap()
 // 接口返回完整列表，但网络等待期间其他窗口可能已经完成了增删改及出队。
 // 仅对请求前后未变且已同步的行应用更新或删除，未入队的首次同步数据也要保留。
 async function mergeNodes(db, local, rows, current) {
+  // 空字符串也可迭代，只有接口约定的数组才能作为删除依据。
+  if (!Array.isArray(rows)) throw new Error('时间节点列表不完整')
   const before = new Map(local.map((row) => [row.id, row]))
   const incoming = new Map()
   for (const { id, _rev, ...value } of rows) {
@@ -18,6 +20,10 @@ async function mergeNodes(db, local, rows, current) {
       !id ||
       !Number.isSafeInteger(_rev) ||
       _rev < 1 ||
+      typeof value.node_name !== 'string' ||
+      !value.node_name ||
+      typeof value.target_date !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(value.target_date) ||
       incoming.has(id)
     )
       throw new Error('时间节点列表不完整')

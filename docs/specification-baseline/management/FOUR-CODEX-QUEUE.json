@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-356-LOOPBACK",
-    "scope": "将对象写入中断、引用保留和回收三项回环验收入库",
-    "workspace": "/workspace/yanshi-revision",
-    "target_branch": "test/s3-loopback-356",
+    "task_id": "GOV-354-NODE-LIST",
+    "scope": "阻止非数组和缺少必填字段的时间节点列表清除本地缓存",
+    "workspace": "/workspace/yanshi",
+    "target_branch": "fix/time-node-list-contract-354",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "959ae687a6f2e38a5292ee92fcac5deeb575301f",
-    "current_action": "按 #343 最新复核意见，将原外部回环对象存储三项验收移入仓库。真实 boto3 经本机 HTTP 验证进程中断重试、主动删除和空间回收，核对私有图片隔离、占用量及订单、工单、帮助历史版本字节。默认隔离集成已纳入。SQLite 和 PostgreSQL 17.12 分别 9 项全通过，JUnit SHA-256 分别为 f005c7c3229acb66fcd14b3c319b28c6c34104c6c7f16922b063dbb0330f886e、a95d0893c0cb98f98ea2f87c4a4e2344ad7ea8006aee1de19445dd659ee59769。Ruff 与脚本语法通过，未访问真实云服务。",
-    "next_action": "按 Owner 要求提交后暂停。恢复时按本分支最新精确 SHA 回读 #406、#407 及本累计候选的完整 CI 与独审，复核 #343 历史富文本、#354 换号及 #356 真机和真实存储。未合并，未部署。"
+    "code_base_ref": "046f53710c3534963929f9ed59c14ae3821ac04e",
+    "current_action": "修复前复现空字符串、缺少节点名、缺少日期三项失败。修复后时间节点和全局审计 18 项通过，包括合法空数组清除。全量结果待回读。",
+    "next_action": "回读同版全量 CI、独审和集成结果，继续核验 #354 会话与 #356 附件保留。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9386,7 +9386,7 @@
       "depends_on": [],
       "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
       "audit_status": "pending",
-      "integration_ci": "not_run",
+      "integration_ci": "in_progress",
       "release_status": "blocked",
       "write_paths": [
         "server/app/tests/test_attachment_loopback.py",
@@ -9396,7 +9396,36 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "按 #343 最新复核意见，将原外部回环对象存储三项验收移入仓库。真实 boto3 经本机 HTTP 验证进程中断重试、主动删除和空间回收，核对私有图片隔离、占用量及订单、工单、帮助历史版本字节。默认隔离集成已纳入。SQLite 和 PostgreSQL 17.12 分别 9 项全通过，JUnit SHA-256 分别为 f005c7c3229acb66fcd14b3c319b28c6c34104c6c7f16922b063dbb0330f886e、a95d0893c0cb98f98ea2f87c4a4e2344ad7ea8006aee1de19445dd659ee59769。Ruff 与脚本语法通过，未访问真实云服务。"
+      "delivery_gate_note": "按 #343 最新复核意见，将原外部回环对象存储三项验收移入仓库。真实 boto3 经本机 HTTP 验证进程中断重试、主动删除和空间回收，核对私有图片隔离、占用量及订单、工单、帮助历史版本字节。默认隔离集成已纳入。SQLite 和 PostgreSQL 17.12 分别 9 项全通过，JUnit SHA-256 分别为 f005c7c3229acb66fcd14b3c319b28c6c34104c6c7f16922b063dbb0330f886e、a95d0893c0cb98f98ea2f87c4a4e2344ad7ea8006aee1de19445dd659ee59769。Ruff 与脚本语法通过，未访问真实云服务。",
+      "pr": 408,
+      "code_candidate_sha": "046f53710c3534963929f9ed59c14ae3821ac04e",
+      "candidate_sha": "046f53710c3534963929f9ed59c14ae3821ac04e"
+    },
+    {
+      "scope": "阻止非数组和缺少必填字段的时间节点列表清除本地缓存",
+      "workspace": "/workspace/yanshi",
+      "target_branch": "fix/time-node-list-contract-354",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "046f53710c3534963929f9ed59c14ae3821ac04e",
+      "next_action": "回读同版全量 CI、独审和集成结果，继续核验 #354 会话与 #356 附件保留。",
+      "id": "GOV-354-NODE-LIST",
+      "issue": 354,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "release_status": "blocked",
+      "write_paths": [
+        "web/src/stores/timeNodes.js",
+        "web/tests/time-nodes-refresh.test.js",
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json"
+      ],
+      "delivery_gate_note": "修复前复现空字符串、缺少节点名、缺少日期三项失败。修复后时间节点和全局审计 18 项通过，包括合法空数组清除。全量结果待回读。",
+      "integration_ci": "not_run"
     }
   ],
   "required_workflows_by_pr": {

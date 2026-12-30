@@ -6,7 +6,11 @@ import { timeNodeApi } from '../src/api'
 
 vi.mock('../src/api', () => ({ timeNodeApi: { list: vi.fn() } }))
 
-const local = (id, _rev = 1) => ({ id, _rev, value: { node_name: id + _rev } })
+const local = (id, _rev = 1) => ({
+  id,
+  _rev,
+  value: { node_name: id + _rev, target_date: '2027-01-01' },
+})
 const remote = (id, _rev) => ({ id, _rev, ...local(id, _rev).value })
 
 beforeEach(async () => {
@@ -107,4 +111,24 @@ it('时间节点列表不能在同步拉取前引入与本机科目同编号的�
   await useTimeNodesStore().load(true)
   expect(await db.subjects.get(subject.id)).toEqual(subject)
   expect(await db.timeNodes.toArray()).toEqual([local('free')])
+})
+
+it.each([
+  ['空字符串', ''],
+  ['缺少节点名', [{ id: 'old', _rev: 2, target_date: '2027-01-01' }]],
+  ['缺少目标日期', [remote('new', 1), { id: 'old', _rev: 2, node_name: '初试' }]],
+])('%s不能覆盖本地节点或删除列表中未返回的节点', async (_, rows) => {
+  const original = [local('keep'), local('old')]
+  await db.timeNodes.bulkPut(original)
+  timeNodeApi.list.mockResolvedValueOnce(rows)
+  await useTimeNodesStore().load(true)
+  expect(await db.timeNodes.toArray()).toEqual(original)
+  expect(useTimeNodesStore().list).toEqual(original)
+})
+
+it('有效空数组仍可清除已同步的节点', async () => {
+  await db.timeNodes.put(local('old'))
+  timeNodeApi.list.mockResolvedValueOnce([])
+  await useTimeNodesStore().load(true)
+  expect(await db.timeNodes.toArray()).toEqual([])
 })
