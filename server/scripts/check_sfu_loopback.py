@@ -5,24 +5,24 @@ import json
 import multiprocessing
 import os
 import secrets
+import time
 from datetime import timedelta
 from pathlib import Path
-
-from livekit import rtc
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
-
-from app.config import Settings
-from app.database import Base
-from app.models import Room, RoomMember, User
-from app.services.room_sfu import issue_token
-from app.time import utcnow
 
 COUNT = 25
 URL = "ws://127.0.0.1:17880"
 
 
 def grants():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.config import Settings
+    from app.database import Base
+    from app.models import Room, RoomMember, User
+    from app.services.room_sfu import issue_token
+    from app.time import utcnow
+
     # Deliberately never read application environment or a production database.
     secret = Path(os.environ["LOCAL_SFU_CONFIG"]).read_text().split("localtest: ", 1)[1].strip()
     settings = Settings.model_construct(
@@ -65,12 +65,48 @@ def grants():
         return [issue_token(db, user, room.id)["token"] for user in users]
 
 
-async def run(tokens, start, barrier):
-    rooms = [rtc.Room() for _ in tokens]
-    received = set()
-    full = os.getenv("LOCAL_SFU_FANOUT") == "all"
+def routing_mode(value):
+    if value is None:
+        return "ring"
+    if value not in ("ring", "all"):
+        raise ValueError("LOCAL_SFU_FANOUT must be ring or all")
+    return value
+
+
+def receivers(member, routing):
+    if routing == "ring":
+        return [str(member % COUNT + 1)]
+    return [str(sender) for sender in range(1, COUNT + 1) if sender != member]
+
+
+def expected_frames(member, routing):
+    return {(sender, kind) for sender in receivers(member, routing) for kind in ("audio", "video")}
+
+
+def check_frames(member, routing, received):
+    expected = expected_frames(member, routing)
+    if received != expected:
+        raise RuntimeError(
+            f"member {member}: missing={sorted(expected - received)}, "
+            f"unexpected={sorted(received - expected)}"
+        )
+
+
+def check_workers(exitcodes):
+    if len(exitcodes) != COUNT or any(code != 0 for code in exitcodes):
+        raise RuntimeError(f"media check failed: {exitcodes}")
+
+
+async def run(token, member, routing, barrier):
+    from livekit import rtc
+
+    room = rtc.Room()
+    audio = rtc.AudioSource(48000, 1)
+    video = rtc.VideoSource(160, 90)
     tasks = []
-    sources = []
+    received = set()
+    subscribed = set()
+    expected = expected_frames(member, routing)
 
     async def consume(stream, key):
         try:
@@ -81,28 +117,37 @@ async def run(tokens, start, barrier):
         finally:
             await stream.aclose()
 
-    async def join(i, token):
-        room = rooms[i]
+    @room.on("track_subscribed")
+    def on_track(track, publication, participant):
+        if track.kind == rtc.TrackKind.KIND_AUDIO:
+            stream, kind = rtc.AudioStream(track), "audio"
+        elif track.kind == rtc.TrackKind.KIND_VIDEO:
+            stream, kind = rtc.VideoStream(track), "video"
+        else:
+            return
+        key = (participant.identity, kind)
+        subscribed.add(key)
+        tasks.append(asyncio.create_task(consume(stream, key)))
 
-        @room.on("track_subscribed")
-        def subscribed(track, publication, participant):
-            if track.kind == rtc.TrackKind.KIND_AUDIO:
-                stream = rtc.AudioStream(track)
-            else:
-                stream = rtc.VideoStream(track)
-            tasks.append(
-                asyncio.create_task(consume(stream, (i, participant.identity, track.kind)))
-            )
+    async def publish_frames():
+        silence = rtc.AudioFrame(bytes(1920), 48000, 1, 960)
+        frame = 0
+        while True:
+            if frame % 8 == 0:
+                data = bytes([(member - 1) * 8, frame % 255, 120, 255]) * (160 * 90)
+                video.capture_frame(rtc.VideoFrame(160, 90, rtc.VideoBufferType.RGBA, data))
+            await audio.capture_frame(silence)
+            await asyncio.sleep(0.02)
+            frame += 1
 
+    try:
         await room.connect(
             URL, token, options=rtc.RoomOptions(auto_subscribe=False, single_peer_connection=False)
         )
-
-    async def publish(i):
-        local = rooms[i].local_participant
-        audio = rtc.AudioSource(48000, 1)
-        video = rtc.VideoSource(160, 90)
-        sources.append((audio, video))
+        local = room.local_participant
+        if local.identity != str(member):
+            raise RuntimeError(f"unexpected synthetic identity for member {member}")
+        await asyncio.to_thread(barrier.wait, 45)
         await local.publish_track(
             rtc.LocalAudioTrack.create_audio_track("test", audio),
             rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE),
@@ -111,115 +156,98 @@ async def run(tokens, start, barrier):
             rtc.LocalVideoTrack.create_video_track("test", video),
             rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_CAMERA, simulcast=False),
         )
-
-    async def publish_frames():
-        silence = rtc.AudioFrame(bytes(1920), 48000, 1, 960)
-        frame = 0
-        while True:
-            if frame % 8 == 0:
-                for index, (_, video) in enumerate(sources):
-                    data = bytes([(start + index) * 8, frame % 255, 120, 255]) * (160 * 90)
-                    video.capture_frame(rtc.VideoFrame(160, 90, rtc.VideoBufferType.RGBA, data))
-            await asyncio.gather(*(audio.capture_frame(silence) for audio, _ in sources))
-            await asyncio.sleep(0.02)
-            frame += 1
-
-    try:
-        await asyncio.gather(*(join(i, t) for i, t in enumerate(tokens)))
-        await asyncio.to_thread(barrier.wait, 45)
-        for i in range(len(rooms)):
-            await publish(i)
         tasks.append(asyncio.create_task(publish_frames()))
+        others = set(receivers(member, "all"))
         for _ in range(300):
-            if all(
-                len(room.remote_participants) == COUNT - 1
-                and all(len(p.track_publications) == 2 for p in room.remote_participants.values())
-                for room in rooms
+            if set(room.remote_participants) == others and all(
+                len(p.track_publications) == 2 for p in room.remote_participants.values()
             ):
                 break
             await asyncio.sleep(0.1)
-        expected = set()
-        subscriptions = []
-        for i, room in enumerate(rooms):
-            assert len(room.remote_participants) == COUNT - 1
-            targets = list(room.remote_participants) if full else [str((start + i + 1) % COUNT + 1)]
-            streams = []
-            for sender in targets:
-                pubs = room.remote_participants[sender].track_publications
-                assert len(pubs) == 2
-                for pub in pubs.values():
-                    expected.add((i, sender, pub.kind))
-                    streams.append(pub)
-            subscriptions.append(streams)
+        else:
+            raise RuntimeError(f"member {member}: incomplete remote roster or publications")
+
+        streams = [
+            pub
+            for sender in receivers(member, routing)
+            for pub in room.remote_participants[sender].track_publications.values()
+        ]
         await asyncio.to_thread(barrier.wait, 45)
-        for slot in range(0, len(subscriptions[0]), 2):
-            for streams in subscriptions:
-                for pub in streams[slot : slot + 2]:
-                    pub.set_subscribed(True)
-            await asyncio.sleep(0.3)
+        # Keep all publishers running. Spread receivers over the original 7.2 s
+        # ramp instead of making every peer renegotiate in each of 24 rounds.
+        if routing == "all":
+            await asyncio.sleep((member - 1) * 0.3)
+        for pub in streams:
+            pub.set_subscribed(True)
         for _ in range(120):
             if received == expected:
                 break
             await asyncio.sleep(0.25)
+        snapshot = received.copy()
         print(
             json.dumps(
                 dict(
-                    first_member=start + 1,
-                    members=len(rooms),
+                    first_member=member,
+                    members=1,
                     subscriptions=len(expected),
-                    received_streams=len(received),
-                    routing="all" if full else "ring",
+                    subscribed=len(subscribed),
+                    received_streams=len(snapshot),
+                    missing=sorted(expected - snapshot),
+                    unexpected=sorted(snapshot - expected),
+                    routing=routing,
                 )
             ),
             flush=True,
         )
-        assert received == expected and len(received) == 2 * len(rooms) * (COUNT - 1 if full else 1)
+        # Freeze the result before waiting. A failed peer must not tear down the
+        # publishers other peers still need, or gain extra time to receive frames.
         await asyncio.to_thread(barrier.wait, 60)
-        # Drain subscriptions before destroying the native peer connections.
-        for streams in subscriptions:
-            for pub in streams:
-                pub.set_subscribed(False)
-            await asyncio.sleep(0.15)
+        for pub in streams:
+            pub.set_subscribed(False)
         for _ in range(100):
-            if not any(pub.subscribed for streams in subscriptions for pub in streams):
+            if not any(pub.subscribed for pub in streams):
                 break
             await asyncio.sleep(0.1)
         await asyncio.to_thread(barrier.wait, 30)
-        await asyncio.sleep(start * 0.05)
+        await asyncio.sleep((member - 1) * 0.05)
+        check_frames(member, routing, snapshot)
     finally:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        for room in rooms:
-            await room.disconnect()
+        await room.disconnect()
         await asyncio.sleep(0.5)
-        for audio, video in sources:
-            await audio.aclose()
-            await video.aclose()
+        await audio.aclose()
+        await video.aclose()
 
 
-def worker(tokens, start, barrier):
+def worker(token, member, routing, barrier):
     try:
-        asyncio.run(asyncio.wait_for(run(tokens, start, barrier), 160))
+        asyncio.run(asyncio.wait_for(run(token, member, routing, barrier), 160))
     except BaseException:
         barrier.abort()
         raise
 
 
 if __name__ == "__main__":
+    routing = routing_mode(os.getenv("LOCAL_SFU_FANOUT"))
     tokens = grants()
     ctx = multiprocessing.get_context("spawn")
-    barrier = ctx.Barrier(5)
+    barrier = ctx.Barrier(COUNT)
+    # Give each synthetic client its own event loop and native SDK event queue.
     workers = [
-        ctx.Process(target=worker, args=(tokens[i : i + 5], i, barrier)) for i in range(0, COUNT, 5)
+        ctx.Process(target=worker, args=(token, member, routing, barrier))
+        for member, token in enumerate(tokens, 1)
     ]
     try:
         for process in workers:
             process.start()
+        deadline = time.monotonic() + 180
         for process in workers:
-            process.join(180)
-            if process.exitcode != 0:
-                raise SystemExit(f"media check failed ({process.exitcode})")
+            process.join(max(0, deadline - time.monotonic()))
+        exits = [process.exitcode for process in workers]
+        print(json.dumps(dict(routing=routing, worker_exitcodes=exits)), flush=True)
+        check_workers(exits)
     finally:
         for process in workers:
             if process.is_alive():
