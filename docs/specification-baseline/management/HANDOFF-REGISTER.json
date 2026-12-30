@@ -4672,6 +4672,20 @@
         "code_candidate_sha": "15459cd57cd9080236d00ea4cf8715fe24faabcd",
         "candidate_sha": "15459cd57cd9080236d00ea4cf8715fe24faabcd",
         "integration_ci": "in_progress"
+      },
+      {
+        "task_id": "GOV-354-PROFILE-SESSION",
+        "target_branch": "fix/profile-session-354",
+        "code_base_ref": "15459cd57cd9080236d00ea4cf8715fe24faabcd",
+        "issue": 354,
+        "verification": "合成账号回归覆盖资料、偏好、通知、时间节点及重登后的表单。定向 13 文件 355 项通过，另 7 文件 66 项通过，范围有重叠。时间节点新增 10 项及表单 3 项先失败后通过。完整前端与隔离浏览器复验单列，未使用真实账号。",
+        "next_action": "回读 #343 累计候选精确提交和合并树的全量 CI、同版独立审计及扩展验收，接续已授权整改。",
+        "base_branch": "dev",
+        "audit_status": "pending",
+        "pr": 413,
+        "code_candidate_sha": "81c3f178ae8a2e5764d243d12377f912d810867d",
+        "candidate_sha": "81c3f178ae8a2e5764d243d12377f912d810867d",
+        "integration_ci": "in_progress"
       }
     ],
     "queue_review": {
@@ -4698,19 +4712,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "将资料、偏好、通知及时间节点的读写绑定到当前账号会话",
+    "scope": "保留不符合服务端字段约束的离线副本，恢复旧批次中可独立上传的任务",
     "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "fix/profile-session-354",
-    "code_base_ref": "15459cd57cd9080236d00ea4cf8715fe24faabcd",
-    "issue": 354,
+    "target_branch": "fix/offline-command-recovery-355",
+    "code_base_ref": "81c3f178ae8a2e5764d243d12377f912d810867d",
+    "issue": 355,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "GOV-354-PROFILE-SESSION",
-    "next_action": "回读 #343 累计候选精确提交和合并树的全量 CI、同版独立审计及扩展验收，接续已授权整改。",
-    "verification": "合成账号回归覆盖资料、偏好、通知、时间节点及重登后的表单。定向 13 文件 355 项通过，另 7 文件 66 项通过，范围有重叠。时间节点新增 10 项及表单 3 项先失败后通过。完整前端与隔离浏览器复验单列，未使用真实账号。",
+    "task_id": "GOV-355-OFFLINE-COMMAND-RECOVERY",
+    "next_action": "汇总 #343 精确提交全量 CI、合并测试树、隔离数据库和浏览器复验，保留独立审核及正式发布门禁。",
+    "verification": "合成数据复现 5 项失败，前端定向回归 296 项通过，生产构建通过。Chromium 与 SQLite 验证离线重开和旧回执 2 项通过，补充等待本地事务完成的断言后另跑隔离 PostgreSQL 浏览器回归。#413 本机及远端前端各 1525 项通过、1 项跳过，桌面换号流程降载后在原时限内通过。#412 同提交 10 项检查均已成功。",
     "integration_checks": [
       {
         "pr": 373,

@@ -982,6 +982,10 @@ it.each([
   ['missing', { record: undefined }],
   ['unknown', { type: 'future', record: { id: 'bad', type: 'future' } }],
   ['revision', { expectedRevision: -1 }],
+  ...['user_id', 'userId', 'owner', 'apiKey', 'password', 'token', 'revision'].map((key) => [
+    'body-' + key,
+    { record: { type: 'task', id: 'bad', title: '保留原件', [key]: null } },
+  ]),
   [
     'setting-key',
     {
@@ -1731,6 +1735,8 @@ it.each([
   ['dueDate', '2027-02-29'],
   ['estimatedMin', -1],
   ['title', '题'.repeat(201)],
+  ['revision', 1],
+  ['userId', 31],
   ['done', 'false'],
 ])('任务副本 %s 无效时不得用它覆盖有效原件', async (field, value) => {
   const { id, items } = await divergentCopies()
@@ -1796,4 +1802,53 @@ it.each(['same', 'new'])('原命令重放不能回退另一修订版的错题或
   expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
   expect(await syncNow()).toBe(true)
   expect((await db.mistakes.get(id))._rev).toBe(8)
+})
+
+async function pendingLegacyTasks(extra) {
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('tasks', { id: 'old', title: '原始版本', ...extra })
+  await writeRecord('tasks', { id: 'good', title: '正常任务' })
+  const items = await db.outbox.toArray()
+  const saved = { key: 'pendingLearningCommand', value: { operationId: 'old-command', items } }
+  await db.syncMeta.put(saved)
+  return { items, saved }
+}
+
+it('含受保护字段的历史命令先原样重试，明确拒绝后只重发正常项', async () => {
+  const { items, saved } = await pendingLegacyTasks({ revision: 4 })
+  const refuse = { status: 400, code: 40004, message: '记录包含受保护字段' }
+  syncApi.commands.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(refuse)
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  expect(await syncNow()).toBe(false)
+  expect(await db.syncMeta.get(saved.key)).toEqual(saved)
+  expect(await db.outbox.toArray()).toEqual(items)
+  db.close()
+  await db.open()
+  expect(await syncNow()).toBe(false)
+  const calls = syncApi.commands.mock.calls
+  expect(calls[0]).toEqual([
+    'old-command',
+    items.map(({ recordId: id, record, expectedRevision }) => ({ id, record, expectedRevision })),
+  ])
+  expect(calls[1]).toEqual(calls[0])
+  expect(calls).toHaveLength(3)
+  expect(calls[2][0]).not.toBe('old-command')
+  expect(calls[2][1].map((row) => row.id)).toEqual(['good'])
+  expect(await db.syncMeta.get(saved.key)).toBeUndefined()
+  expect(await db.outbox.toArray()).toEqual([items[0]])
+  expect(await db.tasks.get('old')).toEqual({ id: 'old', title: '原始版本', revision: 4 })
+  expect(await db.tasks.get('good')).toMatchObject({ _rev: 1 })
+})
+
+it.each([
+  ['记录内容无效', { revision: 4 }],
+  ['记录包含受保护字段', { details: { revision: 4 } }],
+])('拒绝信息与原始命令不匹配时保留历史命令（%s）', async (message, extra) => {
+  const { items, saved } = await pendingLegacyTasks(extra)
+  syncApi.commands.mockRejectedValueOnce({ status: 400, code: 40004, message })
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  expect(await syncNow()).toBe(false)
+  expect(syncApi.commands).toHaveBeenCalledTimes(1)
+  expect(await db.syncMeta.get(saved.key)).toEqual(saved)
+  expect(await db.outbox.toArray()).toEqual(items)
 })

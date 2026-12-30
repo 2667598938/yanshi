@@ -446,6 +446,13 @@ async function finishBatch(scope, batch, apply) {
   })
 }
 
+// 与 server/app/services/sync.py 的 PROTECTED_KEYS 一致，只检查记录顶层。
+// 保留异常原文，不允许把它当作可提交的副本覆盖正常记录。
+const protectedKeys = ['user_id', 'userId', 'owner', 'apiKey', 'password', 'token', 'revision']
+function hasProtectedField(record) {
+  return record != null && protectedKeys.some((key) => Object.hasOwn(record, key))
+}
+
 // Old queues may contain records with no surviving row to compare against.
 // The wire format omits the queue's type, so a mismatch can otherwise commit
 // successfully and leave an entire command with an unrecognizable receipt.
@@ -456,6 +463,7 @@ function consistentChange({ recordId, type, record, expectedRevision }) {
     [...recordId].length > 500 ||
     typeof type !== 'string' ||
     !Object.hasOwn(TABLE_BY_TYPE, type) ||
+    hasProtectedField(record) ||
     !Number.isSafeInteger(expectedRevision) ||
     expectedRevision < 0
   )
@@ -820,6 +828,12 @@ export async function repairRejectedDates(scope, snapshot, patch) {
 
 function rejectedChange(error, sentById) {
   if (error.status !== 400 || error.code !== 40004) return
+  // 旧命令必须先按原操作号重放。只有明确拒绝且原命令确有该字段，才释放
+  // 这次命令。后续扫描按正文隔离异常项，无需修改原件或增加持久化标记。
+  if (error.data == null && error.message === '记录包含受保护字段') {
+    const row = [...sentById.values()].find((item) => hasProtectedField(item.record))
+    if (row) return { id: row.recordId, marker: null }
+  }
   const detail = error.data
   if (detail?.record_type === 'task' || detail?.record_type === 'timeNode') {
     const row = sentById.get(detail.record_id)
@@ -971,7 +985,7 @@ async function pushOutbox(blocked, retries = 3) {
           queued = true
           return
         }
-        await db.outbox.update(current.id, marker)
+        if (marker) await db.outbox.update(current.id, marker)
       })
       // Bound immediate retries for long invalid backlogs. A timeout never
       // reaches this path and still replays the exact saved operation.

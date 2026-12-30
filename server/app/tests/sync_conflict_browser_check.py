@@ -328,6 +328,40 @@ def test_cross_type_pull_preserves_local_versions(client, task_site, update):
         page.close()
 
 
+def _store_pending_tasks(page, uid, operation, sent, current):
+    """Install a saved offline command and the local rows present at shutdown."""
+    page.evaluate(
+        """async ({name, operationId, sent, current}) => {
+            const db = await new Promise((resolve, reject) => {
+                const req = indexedDB.open(name)
+                req.onsuccess = () => resolve(req.result)
+                req.onerror = () => reject(req.error)
+            })
+            try {
+                const tx = db.transaction(['tasks', 'outbox', 'syncMeta'], 'readwrite')
+                const items = sent.map((record, index) => {
+                    const { type, ...local } = current[index]
+                    const item = {id: 101 + index, recordId: local.id, type, expectedRevision: 0,
+                                  version: 'same', createdAt: 101 + index, opId: '', record}
+                    tx.objectStore('tasks').add(local)
+                    tx.objectStore('outbox').add({...item, record: current[index]})
+                    return item
+                })
+                tx.objectStore('syncMeta').put({
+                    key: 'pendingLearningCommand', value: {operationId, items}
+                })
+                await new Promise((resolve, reject) => {
+                    tx.oncomplete = resolve
+                    tx.onabort = () => reject(tx.error)
+                })
+            } finally {
+                db.close()
+            }
+        }""",
+        {"name": f"yanshi_db_u{uid}", "operationId": operation, "sent": sent, "current": current},
+    )
+
+
 def test_replayed_receipt_keeps_replaced_offline_copy(client, task_site):
     """A saved command succeeded before shutdown. Its token survived a local replacement."""
     from playwright.sync_api import expect
@@ -343,38 +377,7 @@ def test_replayed_receipt_keeps_replaced_offline_copy(client, task_site):
     operation = op_id()
     command = {"id": key, "expectedRevision": 0, "record": original}
     assert send(client, me, operation, [command]).is_success
-    first.evaluate(
-        """async ({name, operationId, original, edited}) => {
-            const db = await new Promise((resolve, reject) => {
-                const req = indexedDB.open(name)
-                req.onsuccess = () => resolve(req.result)
-                req.onerror = () => reject(req.error)
-            })
-            try {
-                const tx = db.transaction(['tasks', 'outbox', 'syncMeta'], 'readwrite')
-                const { type, ...local } = edited
-                const item = {id: 101, recordId: local.id, type, expectedRevision: 0,
-                              version: 'same', createdAt: 101, opId: '', record: original}
-                tx.objectStore('tasks').add(local)
-                tx.objectStore('outbox').add({...item, record: edited})
-                tx.objectStore('syncMeta').put({
-                    key: 'pendingLearningCommand', value: {operationId, items: [item]}
-                })
-                await new Promise((resolve, reject) => {
-                    tx.oncomplete = resolve
-                    tx.onabort = () => reject(tx.error)
-                })
-            } finally {
-                db.close()
-            }
-        }""",
-        {
-            "name": f"yanshi_db_u{uid}",
-            "operationId": operation,
-            "original": original,
-            "edited": edited,
-        },
-    )
+    _store_pending_tasks(first, uid, operation, [original], [edited])
     first.close()
     ctx.set_offline(False)
     with ctx.expect_event(
@@ -398,3 +401,67 @@ def test_replayed_receipt_keeps_replaced_offline_copy(client, task_site):
     snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
     row = next(item for item in snapshot["records"] if item["id"] == key)
     assert row["revision"] == 2 and row["record"] == edited
+
+
+def test_rejected_legacy_command_keeps_original_and_syncs_other_task(client, task_site):
+    from playwright.sync_api import expect
+
+    uid, me, ctx, open_tasks = task_site
+    seed = {"id": "seed", "expectedRevision": 0, "record": task("seed", "同步准备")}
+    assert send(client, me, op_id(), [seed]).is_success
+    first = open_tasks()
+    expect(first.get_by_role("button", name="完成任务：同步准备")).to_be_visible(timeout=15000)
+    ctx.set_offline(True)
+    old = {**task("old-task", "本机原始计划"), "revision": 4}
+    good = task("good-task", "正常学习任务")
+    operation = op_id()
+    _store_pending_tasks(first, uid, operation, [old, good], [old, good])
+    first.close()
+    ctx.set_offline(False)
+
+    def command(response):
+        return response.url.endswith("/api/v1/sync/commands")
+
+    with (
+        ctx.expect_event(
+            "response", predicate=lambda r: command(r) and r.status == 400
+        ) as rejected,
+        ctx.expect_event("response", predicate=lambda r: command(r) and r.ok) as saved,
+    ):
+        reopened = open_tasks()
+    assert rejected.value.request.post_data_json["operationId"] == operation
+    assert rejected.value.json()["code"] == 40004
+    posted = saved.value.request.post_data_json
+    assert posted["operationId"] != operation
+    assert posted["changes"] == [{"id": good["id"], "expectedRevision": 0, "record": good}]
+    expect(reopened.get_by_role("button", name="完成任务：" + old["title"])).to_be_visible(
+        timeout=15000
+    )
+    snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
+    records = {row["id"]: row for row in snapshot["records"]}
+    assert old["id"] not in records
+    assert records[good["id"]]["record"] == good
+    assert records[good["id"]]["revision"] == 1
+    # A response event precedes the IndexedDB transaction that applies its receipt.
+    pending = reopened.wait_for_function(
+        """({name, id}) => new Promise((resolve, reject) => {
+            const req = indexedDB.open(name)
+            req.onerror = () => reject(req.error)
+            req.onsuccess = () => {
+                const db = req.result
+                const tx = db.transaction(['tasks', 'outbox', 'syncMeta'])
+                const saved = tx.objectStore('tasks').get(id)
+                const command = tx.objectStore('syncMeta').get('pendingLearningCommand')
+                const rows = tx.objectStore('outbox').getAll()
+                tx.oncomplete = () => {
+                    db.close()
+                    resolve(saved.result?._rev === 1 && !command.result &&
+                            rows.result.map(r => r.record))
+                }
+                tx.onabort = () => { db.close(); reject(tx.error) }
+            }
+        })""",
+        arg={"name": f"yanshi_db_u{uid}", "id": good["id"]},
+        timeout=15000,
+    )
+    assert pending.json_value() == [old]
