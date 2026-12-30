@@ -7,7 +7,7 @@ import { buildBackup } from '../src/utils/backup'
 import Settings from '../src/views/SettingsCategoryView.vue'
 import { db, activateAccount, currentKey, readCurrentRaw, writeCurrentRaw } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
-import { attachmentApi } from '../src/api'
+import { attachmentApi, syncApi } from '../src/api'
 import {
   pauseSyncForAccountSwitch,
   resumeSyncAfterAccountSwitch,
@@ -32,6 +32,7 @@ vi.mock('../src/api', () => ({
   authApi: {},
   publicApi: { config: vi.fn().mockResolvedValue({ enabled_auth_channels: [] }) },
   attachmentApi: { storage: vi.fn(), reclaim: vi.fn() },
+  syncApi: { records: vi.fn(), commands: vi.fn() },
   messageApi: { unread: vi.fn().mockResolvedValue({ count: 0 }) },
 }))
 vi.mock('../src/sync/engine', async (original) => ({
@@ -94,6 +95,26 @@ afterEach(async () => {
   db.close()
   for (const name of await Dexie.getDatabaseNames()) await Dexie.delete(name)
   await activateAccount(null)
+})
+
+it('立即同步提示修正失效错题图片，保留待发原文', async () => {
+  const item = {
+    type: 'mistake',
+    recordId: 'm',
+    expectedRevision: 0,
+    record: { id: 'm', type: 'mistake', images: ['gone'] },
+    createdAt: 1,
+    imageIssue: true,
+  }
+  await db.outbox.add(item)
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  syncApi.records.mockResolvedValue({ records: [] })
+  await button('立即同步').trigger('click')
+  await vi.waitFor(() =>
+    expect(toast).toHaveBeenCalledWith('有错题图片已失效，请在错题本中替换或移除后再同步'),
+  )
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(await db.outbox.toArray()).toMatchObject([item])
 })
 
 it('清除日期只对勾选的任务版本生效，不影响其他任务或必填节点，也不提前写入本机', async () => {

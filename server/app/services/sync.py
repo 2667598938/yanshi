@@ -261,6 +261,42 @@ def _used_bytes(db, user_id: int) -> int:
     )
 
 
+def _check_mistake_images(db, user_id, command):
+    from .attachments import invalid_image_keys
+
+    # One ordered lock pass for the entire command, including shared image keys.
+    by_record = {}
+    malformed = set()
+    for change in command["changes"]:
+        record = change["record"]
+        if not isinstance(record, dict) or record.get("type") != "mistake":
+            continue
+        keys = by_record[change["id"]] = set()
+        for field in ("images", "answerImages"):
+            values = record.get(field, [])
+            if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
+                malformed.add(change["id"])
+                break
+            keys.update(values)
+
+    invalid = invalid_image_keys(
+        db, set().union(*by_record.values()), {"mistake"}, owner_id=user_id
+    )
+    affected = [rid for rid, keys in by_record.items() if rid in malformed or keys & invalid]
+    if affected:
+        # Nothing was applied. Identify only the caller's changes, never attachment metadata.
+        raise ApiError(
+            400,
+            40004 if malformed else 40001,
+            "错题图片列表无效" if malformed else "图片不存在、已删除或不属于指定用途",
+            data={
+                "operation_id": command["operationId"],
+                "reason": "invalid_mistake_images",
+                "record_ids": affected,
+            },
+        )
+
+
 def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -> dict:
     changes = command_dict["changes"]
     if len({c["id"] for c in changes}) != len(changes):
@@ -293,23 +329,7 @@ def execute_commands(db, user_id: int, command_dict: dict, before_commit=None) -
                     raise ApiError(409, 40903, "同一操作 ID 不能提交不同内容")
                 return json.loads(previous.result)
 
-            # Lock in attachment ID order across the whole batch before saving
-            # references. A reclaim that wins the race must reject a stale key.
-            images = set()
-            for change in changes:
-                record = change["record"]
-                if isinstance(record, dict) and record.get("type") == "mistake":
-                    for field in ("images", "answerImages"):
-                        values = record.get(field, [])
-                        if not isinstance(values, list) or not all(
-                            isinstance(v, str) and v for v in values
-                        ):
-                            raise ApiError(400, 40004, "错题图片列表无效")
-                        images.update(values)
-            if images:
-                from .attachments import require_images
-
-                require_images(db, images, {"mistake"}, owner_id=user_id)
+            _check_mistake_images(db, user_id, command_dict)
             changed = []
             for change in changes:
                 record_id = change["id"]

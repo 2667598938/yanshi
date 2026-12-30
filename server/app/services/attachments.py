@@ -352,12 +352,17 @@ def lock_attachments(db, *, keys=(), ids=(), owner_id=None):
     ).all()
 
 
-def require_images(db, keys, kinds, *, owner_id=None):
+def invalid_image_keys(db, keys, kinds, *, owner_id=None):
+    """Lock once in attachment order. Never expose individual invalid keys to clients."""
     if not keys:
-        return
+        return set()
     rows = lock_attachments(db, keys=keys, owner_id=owner_id)
     valid = {row.object_key for row in rows if not row.deleted_at and row.biz_type in kinds}
-    if valid != set(keys):
+    return set(keys) - valid
+
+
+def require_images(db, keys, kinds, *, owner_id=None):
+    if invalid_image_keys(db, keys, kinds, owner_id=owner_id):
         raise ApiError(400, 40001, "图片不存在、已删除或不属于指定用途")
 
 

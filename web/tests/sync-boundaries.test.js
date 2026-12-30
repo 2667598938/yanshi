@@ -57,6 +57,99 @@ it('响应丢失后使用同一个持久化 operationId 和相同命令重试', 
   expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
 })
 
+const invalidImages = (operationId, ids) => ({
+  status: 400,
+  code: 40001,
+  data: { reason: 'invalid_mistake_images', operation_id: operationId, record_ids: ids },
+})
+
+it('错题图片失效只隔离受影响的记录，同批任务和正常错题继续同步', async () => {
+  const broken = ['a', 'b', 'c', 'd']
+  for (const id of broken) await writeRecord('mistakes', { id, images: ['gone'] })
+  await writeRecord('tasks', { id: 't', title: '保留' })
+  await writeRecord('mistakes', { id: 'ok', images: ['valid'] })
+  syncApi.commands.mockImplementationOnce(async (op) => {
+    throw invalidImages(op, broken)
+  })
+  expect(await syncNow()).toBe(false)
+  expect(syncApi.commands).toHaveBeenCalledTimes(2)
+  const [first, retry] = syncApi.commands.mock.calls
+  expect(first[1]).toHaveLength(6)
+  expect(retry[0]).not.toBe(first[0])
+  expect(retry[1].map((c) => c.id).sort()).toEqual(['ok', 't'])
+  expect((await db.tasks.get('t'))._rev).toBe(1)
+  expect((await db.mistakes.get('ok'))._rev).toBe(1)
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+  expect(await db.outbox.orderBy('recordId').keys()).toEqual(broken)
+  for (const id of broken) expect((await db.mistakes.get(id)).images).toEqual(['gone'])
+  expect(await syncNow()).toBe(false)
+  expect(syncApi.commands).toHaveBeenCalledTimes(2)
+})
+
+it('替换失效解析图后重开本机库，自动补传新图并同步，不重放旧图', async () => {
+  await writeRecord('mistakes', { id: 'm', answerImages: ['gone'], _rev: 3 })
+  syncApi.commands.mockImplementationOnce(async (op) => {
+    throw invalidImages(op, ['m'])
+  })
+  expect(await syncNow()).toBe(false)
+  await patchRecord('mistakes', 'm', { answerImages: [new Blob(['replacement'])] })
+  resetSyncRuntime()
+  db.close()
+  await db.open()
+  attachmentApi.uploadImage.mockResolvedValueOnce({ key: 'replacement.jpg' })
+  await initSyncForUser()
+  expect(attachmentApi.uploadImage).toHaveBeenCalledTimes(1)
+  const [first, retry] = syncApi.commands.mock.calls
+  expect(retry[0]).not.toBe(first[0])
+  expect(retry[1]).toMatchObject([
+    { id: 'm', expectedRevision: 3, record: { answerImages: ['replacement.jpg'] } },
+  ])
+  expect(await db.mistakes.get('m')).toMatchObject({ _rev: 4, answerImages: ['replacement.jpg'] })
+  expect(await db.outbox.count()).toBe(0)
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+})
+
+it('旧版命令丢失响应后先原样重放，迟到的图片拒绝不隔离已修正的新版', async () => {
+  await writeRecord('mistakes', { id: 'm', images: ['gone'] })
+  syncApi.commands.mockRejectedValueOnce(new Error('offline'))
+  expect(await syncNow()).toBe(false)
+  await patchRecord('mistakes', 'm', { images: [] })
+  resetSyncRuntime()
+  db.close()
+  await db.open()
+  syncApi.commands.mockImplementationOnce(async (op) => {
+    throw invalidImages(op, ['m'])
+  })
+  expect(await syncNow()).toBe(true)
+  const [first, replay, corrected] = syncApi.commands.mock.calls
+  expect(replay).toEqual(first)
+  expect(corrected[0]).not.toBe(first[0])
+  expect(corrected[1][0].record.images).toEqual([])
+  expect(await db.outbox.count()).toBe(0)
+  expect(await db.mistakes.get('m')).toMatchObject({ _rev: 1, images: [] })
+})
+
+it.each(['generic', 'operation', 'unrelated', 'task', 'empty', 'noImage', 'duplicate'])(
+  '图片拒绝无法对应原命令时不拆分批次 %s',
+  async (kind) => {
+    await writeRecord('mistakes', { id: 'm', images: ['photo'] })
+    await writeRecord('tasks', { id: 't', title: '保留' })
+    if (kind === 'noImage') await patchRecord('mistakes', 'm', { images: [] })
+    syncApi.commands.mockImplementationOnce(async (op) => {
+      const ids = { unrelated: ['m', 'unknown'], task: ['t'], empty: [], duplicate: ['m', 'm'] }
+      const error = invalidImages(kind === 'operation' ? 'other' : op, ids[kind] ?? ['m'])
+      if (kind === 'generic') error.data = null
+      throw error
+    })
+    expect(await syncNow()).toBe(false)
+    const first = syncApi.commands.mock.calls[0]
+    expect((await db.syncMeta.get('pendingLearningCommand')).value.operationId).toBe(first[0])
+    expect(await db.outbox.count()).toBe(2)
+    expect(await syncNow()).toBe(true)
+    expect(syncApi.commands.mock.calls[1]).toEqual(first)
+  },
+)
+
 it('请求期间再次编辑，旧响应不覆盖新内容或删除新队列，并正确 rebase', async () => {
   await writeRecord('tasks', { id: 't', title: 'old' }, { create: true })
   let release

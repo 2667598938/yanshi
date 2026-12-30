@@ -277,12 +277,15 @@ async function manualSync() {
     const preferences = ok === false && pending && (await inspectRejectedPreferences(db))
     const dates = ok === false && pending ? await inspectRejectedDates(db) : []
     const copies = ok === false && pending ? await inspectLocalCopies(db) : []
+    const staleImage =
+      ok === false && pending && (await db.outbox.filter((item) => item.imageIssue).first())
     scope.assertCurrent()
     lastSyncAt.value = meta?.value || 0
     if (rejected) return toast('个人资料待修正，请在本页核对')
     if (preferences) return toast('学习偏好待修正，请在本页核对')
     if (dates.length) return toast('有日期待修正，请在本页核对')
     if (copies.length) return toast('同步未完成，仍有多个本机版本需要核对')
+    if (staleImage) return toast('有错题图片已失效，请在错题本中替换或移除后再同步')
     if (ok === false) return toast('同步失败，请稍后再试')
     if (ok !== true) return toast('本轮同步尚未完成，请稍后查看')
     toast(pending ? `本轮同步完成，仍有${pending}项待同步或待处理` : '已同步')

@@ -149,6 +149,42 @@ def test_sync_requires_auth(client):
     )
 
 
+def test_invalid_mistake_images_identify_only_affected_records_and_roll_back(client):
+    from app.tests.test_attachment import upload
+
+    h = headers(client)
+    valid = upload(client, "/api/v1/attachments/image", h, biz="mistake").json()["data"]["key"]
+    wrong_kind = upload(client, "/api/v1/attachments/image", h, biz="school").json()["data"]["key"]
+    missing = "mistake/1/missing.jpg"
+    records = [
+        task("task"),
+        {"id": "ok", "type": "mistake", "images": [valid]},
+        {"id": "photo", "type": "mistake", "images": [valid, missing]},
+        {"id": "solution", "type": "mistake", "answerImages": [wrong_kind, missing]},
+    ]
+    changes = [{"id": r["id"], "expectedRevision": 0, "record": r} for r in records]
+    operation = op_id()
+    response = send(client, h, operation, changes)
+    assert response.status_code == 400
+    assert response.json()["code"] == 40001
+    assert response.json()["data"] == {
+        "operation_id": operation,
+        "reason": "invalid_mistake_images",
+        "record_ids": ["photo", "solution"],
+    }
+    assert all(key not in response.text for key in [valid, wrong_kind, missing])
+    assert client.get("/api/v1/sync/records", headers=h).json()["data"]["records"] == []
+    malformed = {"id": "bad", "type": "mistake", "answerImages": None}
+    mixed = send(
+        client, h, op_id(), [*changes, {"id": "bad", "expectedRevision": 0, "record": malformed}]
+    )
+    assert mixed.status_code == 400 and mixed.json()["code"] == 40004
+    assert mixed.json()["data"]["record_ids"] == ["photo", "solution", "bad"]
+    retry = send(client, h, op_id(), changes[:2])
+    assert retry.status_code == 200
+    assert {c["id"] for c in retry.json()["data"]["changed"]} == {"task", "ok"}
+
+
 def test_create_update_and_conflict(client):
     h = headers(client)
     # 初始为空

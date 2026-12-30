@@ -203,6 +203,8 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
   }
   if (existing) {
     const changes = { record: clean, expectedRevision, version: uid('change-') }
+    // Image rejection belongs to one version only. Recheck edits, uploads and deletions.
+    if (existing.imageIssue) changes.imageIssue = undefined
     if (
       existing.preferencesIssue &&
       JSON.stringify(clean?.value) !== JSON.stringify(existing.record.value)
@@ -527,6 +529,7 @@ async function readyChanges(db, blocked) {
         continue
       if (
         item.dateIssue ||
+        (item.type === 'mistake' && item.imageIssue) ||
         (item.type === 'profile' && item.profileIssue) ||
         (item.type === 'preferences' && item.preferencesIssue)
       ) {
@@ -540,8 +543,10 @@ async function readyChanges(db, blocked) {
       }
       if (item.type === 'mistake' && item.record) {
         if (
-          ['images', 'answerImages'].some((field) =>
-            target.live?.[field]?.some((image) => typeof image !== 'string'),
+          ['images', 'answerImages'].some(
+            (field) =>
+              Array.isArray(target.live?.[field]) &&
+              target.live[field].some((image) => typeof image !== 'string'),
           )
         )
           continue
@@ -944,15 +949,45 @@ export async function repairRejectedDates(scope, snapshot, patch) {
   if (scope.isCurrent()) scheduleSync(0)
 }
 
-function rejectedChange(error, sentById) {
-  if (error.status !== 400 || error.code !== 40004) return
+function rejectedChanges(error, sentById, operationId) {
+  if (error.status !== 400) return
+  const detail = error.data
+  if (detail?.reason === 'invalid_mistake_images') {
+    // A generic 400 or a response for another operation cannot release a durable command.
+    const ids = detail.record_ids
+    if (
+      ![40001, 40004].includes(error.code) ||
+      !operationId ||
+      detail.operation_id !== operationId ||
+      !Array.isArray(ids) ||
+      !ids.length ||
+      new Set(ids).size !== ids.length
+    )
+      return
+    for (const id of ids) {
+      const sent = sentById.get(id)
+      const record = sent?.record
+      if (
+        sent?.type !== 'mistake' ||
+        record?.type !== 'mistake' ||
+        record.id !== id ||
+        !['images', 'answerImages'].some(
+          (field) =>
+            Object.hasOwn(record, field) &&
+            (!Array.isArray(record[field]) || record[field].length > 0),
+        )
+      )
+        return
+    }
+    return ids.map((id) => ({ id, marker: { imageIssue: true } }))
+  }
+  if (error.code !== 40004) return
   // 旧命令必须先按原操作号重放。只有明确拒绝且原命令确有该字段，才释放
   // 这次命令。后续扫描按正文隔离异常项，无需修改原件或增加持久化标记。
   if (error.data == null && error.message === '记录包含受保护字段') {
     const row = [...sentById.values()].find((item) => hasProtectedField(item.record))
-    if (row) return { id: row.recordId, marker: null }
+    if (row) return [{ id: row.recordId, marker: null }]
   }
-  const detail = error.data
   if (detail?.record_type === 'task' || detail?.record_type === 'timeNode') {
     const row = sentById.get(detail.record_id)
     if (
@@ -969,10 +1004,10 @@ function rejectedChange(error, sentById) {
       !dates.every((key) => detail.fields.includes(key))
     )
       return
-    return { id: row.recordId, marker: { dateIssue: dates } }
+    return [{ id: row.recordId, marker: { dateIssue: dates } }]
   }
   const fields = rejectedProfileFields(error, sentById.get('profile'))
-  if (fields) return { id: 'profile', marker: { profileIssue: fields } }
+  if (fields) return [{ id: 'profile', marker: { profileIssue: fields } }]
   const id = SETTING_KEYS.get('preferences')
   const sent = sentById.get(id)
   if (
@@ -985,7 +1020,7 @@ function rejectedChange(error, sentById) {
     sent.record.key !== id
   )
     return
-  return { id, marker: { preferencesIssue: true } }
+  return [{ id, marker: { preferencesIssue: true } }]
 }
 
 function rejectedProfileFields(error, sent) {
@@ -1088,29 +1123,31 @@ async function pushOutbox(blocked, retries = 3) {
     data = await syncApi.commands(batch.operationId, changes)
   } catch (error) {
     scope.assertCurrent()
-    const rejected = rejectedChange(error, sentById)
+    const rejected = rejectedChanges(error, sentById, batch.operationId)
     if (rejected) {
-      const { id, marker } = rejected
-      const sent = sentById.get(id)
       const applied = await finishBatch(scope, batch, async () => {
-        const current = await receiptTarget(id)
-        if (!current) return
-        if (
-          current.version !== sent.version ||
-          current.expectedRevision !== sent.expectedRevision ||
-          JSON.stringify(current.record) !== JSON.stringify(sent.record)
-        ) {
-          queued = true
-          return
+        for (const { id, marker } of rejected) {
+          const sent = sentById.get(id)
+          const current = await receiptTarget(id)
+          if (!current) continue
+          if (
+            current.version !== sent.version ||
+            current.expectedRevision !== sent.expectedRevision ||
+            JSON.stringify(current.record) !== JSON.stringify(sent.record)
+          ) {
+            // A repaired image may already be waiting behind the rejected command.
+            // Let the next scan include that version immediately.
+            if (marker?.imageIssue) continue
+            queued = true
+          } else if (marker) {
+            await db.outbox.update(current.id, marker)
+          }
+          blocked.add(id)
         }
-        if (marker) await db.outbox.update(current.id, marker)
       })
       // Bound immediate retries for long invalid backlogs. A timeout never
       // reaches this path and still replays the exact saved operation.
-      if (applied) {
-        blocked.add(id)
-        if (retries > 0) await pushOutbox(blocked, retries - 1)
-      }
+      if (applied && retries > 0) await pushOutbox(blocked, retries - 1)
       return true
     }
     let conflict
