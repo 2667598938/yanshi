@@ -654,3 +654,72 @@ def test_reclaim_rechecks_offline_draft_after_confirmation(client, task_site):
     expect(page.get_by_role("button", name="回收 0 张未引用图片")).to_be_disabled()
     assert view(client, me, first).is_success
     assert view(client, me, second).status_code == 404
+
+
+def test_shared_revision_local_choice_rechecks_cloud(client, task_site):
+    """Both offline copies started at revision 1; another device commits revision 2."""
+    from playwright.sync_api import expect
+
+    uid, me, ctx, open_tasks = task_site
+    key = "shared-task"
+    first = task(key, "原始学习任务")
+    local = task(key, "本机调整时间")
+    second = task(key, "另一窗口调整科目")
+    remote = task(key, "另一设备的新任务")
+
+    def change(version, record):
+        return {"id": key, "expectedRevision": version, "record": record}
+
+    assert send(client, me, op_id(), [change(0, first)]).is_success
+    page = open_tasks()
+    expect(page.get_by_role("button", name="完成任务：原始学习任务")).to_be_visible(timeout=15000)
+    ctx.set_offline(True)
+    page.evaluate(
+        """async ({name, local, second}) => {
+          const db = await new Promise((resolve, reject) => {
+            const req = indexedDB.open(name)
+            req.onsuccess = () => resolve(req.result)
+            req.onerror = () => reject(req.error)
+          })
+          try {
+            const tx = db.transaction(['tasks','outbox'], 'readwrite')
+            const {type, ...row} = local
+            tx.objectStore('tasks').put({...row, _rev:1})
+            for (const [i, record] of [local,second].entries()) {
+              tx.objectStore('outbox').add({
+                recordId:row.id, type, record, expectedRevision:1, version:'edit-'+i, opId:'', createdAt:i
+              })
+            }
+            await new Promise((resolve, reject) => {
+              tx.oncomplete = resolve
+              tx.onabort = () => reject(tx.error)
+            })
+          } finally { db.close() }
+        }""",
+        {"name": f"yanshi_db_u{uid}", "local": local, "second": second},
+    )
+    page.close()
+    ctx.set_offline(False)
+    page = open_tasks("/me/data")
+    review = page.get_by_role("region", name="本机版本核对")
+    review.locator("summary").click()
+    expect(review).to_contain_text("云端第 1 版")
+    expect(review).to_contain_text(local["title"])
+    expect(review).to_contain_text(second["title"])
+    review.get_by_role("button", name="保留版本 2").click()
+    assert send(client, me, op_id(), [change(1, remote)]).is_success
+    with page.expect_response("**/api/v1/sync/commands") as conflict:
+        page.get_by_test_id("confirm-ok").click()
+    assert conflict.value.status == 409
+    assert conflict.value.request.post_data_json["changes"] == [change(1, second)]
+    dialog = page.locator(".cf-card")
+    expect(dialog).to_contain_text(second["title"])
+    expect(dialog).to_contain_text(remote["title"])
+    with page.expect_response("**/api/v1/sync/commands") as retry:
+        dialog.locator(".cf-btn.local").click()
+    assert retry.value.ok
+    assert retry.value.request.post_data_json["changes"] == [change(2, second)]
+    expect(dialog).to_have_count(0)
+    data = client.get("/api/v1/sync/records", headers=me).json()["data"]
+    [saved] = [r for r in data["records"] if r["id"] == key]
+    assert saved["revision"] == 3 and saved["record"] == second

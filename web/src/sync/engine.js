@@ -696,11 +696,14 @@ function reviewableRecord(type, id, record) {
 async function reviewCopies(db, group) {
   if (!group || group.redundant || group.sent.length) return
   const { id, rows } = group
-  const { type } = rows[0]
+  const { type, expectedRevision } = rows[0]
   if (
     (!SETTING_KEYS.has(type) &&
       !['task', 'subject', 'timeNode', 'mistake', 'session'].includes(type)) ||
-    !rows.every((row) => row.type === type && row.expectedRevision === 0 && consistentChange(row))
+    !rows.every(
+      (row) =>
+        row.type === type && row.expectedRevision === expectedRevision && consistentChange(row),
+    )
   )
     return
   if (await db.syncMeta.get('conflict:' + id)) return
@@ -717,8 +720,12 @@ async function reviewCopies(db, group) {
   const table = TABLE_BY_TYPE[type]
   if (await occupiedByOtherType(db, id, table)) return
   const local = await db[table].get(id)
-  if (local?._rev) return
-  const matches = rows.filter((row) => matchesLocalCopy(row, type, local ?? null))
+  // All edits must share the same base. A deletion has no live row with a
+  // revision, so only a single explicit tombstone can represent it.
+  const matches = local
+    ? rows.filter((row) => matchesLocalCopy(row, type, local))
+    : rows.filter((row) => row.record === null)
+  if (!local && matches.length !== 1) return
   const [current] = matches
   if (!current) return
   // The queue stores only uploaded keys. Only a unique matching live version
@@ -788,6 +795,7 @@ export async function resolveLocalCopy(scope, snapshot, rowId, viewedImages = []
     const table = db[TABLE_BY_TYPE[current.type]]
     if (selected.record) {
       const { type, ...record } = selected.record
+      if (selected.expectedRevision) record._rev = selected.expectedRevision
       await table.put(record)
     } else {
       await table.delete(current.id)
@@ -797,7 +805,7 @@ export async function resolveLocalCopy(scope, snapshot, rowId, viewedImages = []
       current.type === 'mistake' && selected.record
         ? stripLocal(selected.record, current.type)
         : selected.record
-    await addOutboxChange(db.outbox, current.id, current.type, 0, queued)
+    await addOutboxChange(db.outbox, current.id, current.type, selected.expectedRevision, queued)
     scope.assertCurrent()
     return true
   })

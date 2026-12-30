@@ -2311,3 +2311,110 @@ for (const type of ['preferences', 'profile']) {
     expect(await db.outbox.toArray()).toEqual(before)
   })
 }
+
+async function linkedVersions(type) {
+  const init = {
+    task: divergentCopies,
+    subject: () => offlineVersions(type),
+    timeNode: () => offlineVersions(type),
+    mistake: mistakeVersions,
+    session: sessionVersions,
+    profile: () => settingVersions(type),
+    preferences: () => settingVersions(type),
+  }
+  const table = {
+    task: 'tasks',
+    subject: 'subjects',
+    timeNode: 'timeNodes',
+    mistake: 'mistakes',
+    session: 'sessions',
+    profile: 'kv',
+    preferences: 'kv',
+  }[type]
+  const { id } = await init[type]()
+  await db[table].update(id, { _rev: 4 })
+  await db.outbox.where('recordId').equals(id).modify({ expectedRevision: 4 })
+  return { id, table, rows: await db.outbox.toArray() }
+}
+
+it.each(['task', 'subject', 'timeNode', 'mistake', 'session', 'profile', 'preferences'])(
+  '同一云端版本的 %s 分歧核对后按原修订提交',
+  async (type) => {
+    const { id, table, rows } = await linkedVersions(type)
+    const [group] = await inspectLocalCopies(db)
+    expect(group.current).toBe(rows[0].id)
+    expect(await resolveLocalCopy(localAccountScope(), group, rows[1].id)).toBe(true)
+    db.close()
+    await db.open()
+    expect((await db[table].get(id))._rev).toBe(4)
+    const queued = await db.outbox.toArray()
+    expect(queued).toHaveLength(1)
+    expect(queued[0].expectedRevision).toBe(4)
+    expect(queued[0].record).not.toHaveProperty('_rev')
+    expect(await syncNow()).toBe(true)
+    expect(syncApi.commands.mock.calls[0][1]).toEqual([
+      { id, expectedRevision: 4, record: rows[1].record },
+    ])
+    expect((await db[table].get(id))._rev).toBe(5)
+  },
+)
+
+it.each(['different-base', 'missing-revision', 'newer-live', 'same-content-new-revision'])(
+  '同源版本确认遇到 %s 时不能覆盖',
+  async (reason) => {
+    const { id, table, rows } = await linkedVersions('subject')
+    const [group] = await inspectLocalCopies(db)
+    expect(group.rows).toHaveLength(2)
+    if (reason === 'different-base') await db.outbox.update(rows[1].id, { expectedRevision: 3 })
+    else if (reason === 'missing-revision') await db[table].update(id, { _rev: undefined })
+    else {
+      await db[table].update(id, { _rev: 5 })
+      if (reason === 'same-content-new-revision')
+        await db.outbox.where('recordId').equals(id).modify({ expectedRevision: 5 })
+    }
+    const before = await db.outbox.toArray()
+    if (reason !== 'same-content-new-revision')
+      expect((await inspectLocalCopies(db))[0].rows).toBeUndefined()
+    expect(await resolveLocalCopy(localAccountScope(), group, rows[1].id)).toBe(false)
+    expect(await db.outbox.toArray()).toEqual(before)
+  },
+)
+
+it.each(['keep-deletion', 'restore-other'])(
+  '同一云端版本的本机删除可以明确选择 %s',
+  async (choice) => {
+    const { id, rows } = await linkedVersions('task')
+    await enqueueDelete('tasks', id)
+    const [group] = await inspectLocalCopies(db)
+    expect(group.current).toBe(rows[0].id)
+    expect(group.rows[0].record).toBeNull()
+    const index = choice === 'keep-deletion' ? 0 : 1
+    expect(await resolveLocalCopy(localAccountScope(), group, rows[index].id)).toBe(true)
+    if (index) expect((await db.tasks.get(id))._rev).toBe(4)
+    else expect(await db.tasks.get(id)).toBeUndefined()
+    await syncNow()
+    expect(syncApi.commands.mock.calls[0][1]).toEqual([
+      { id, expectedRevision: 4, record: index ? rows[1].record : null },
+    ])
+  },
+)
+
+it('确认后云端又有更新时保留所选内容，等用户处理新的云端版本', async () => {
+  const { id, rows } = await linkedVersions('task')
+  const [group] = await inspectLocalCopies(db)
+  expect(await resolveLocalCopy(localAccountScope(), group, rows[1].id)).toBe(true)
+  syncApi.commands.mockRejectedValueOnce({ code: 40902, data: { conflicts: [pulledTask(id, 5)] } })
+  await syncNow()
+  expect(syncState.pendingConflicts[0]).toMatchObject({
+    expectedRevision: 4,
+    serverRevision: 5,
+    localRecord: rows[1].record,
+  })
+  expect((await db.tasks.get(id)).title).toBe(rows[1].record.title)
+  await resolveConflict(id, 'local')
+  await syncNow()
+  expect(syncApi.commands.mock.calls[1][1]).toEqual([
+    { id, expectedRevision: 5, record: rows[1].record },
+  ])
+  expect((await db.tasks.get(id))._rev).toBe(6)
+})

@@ -10,14 +10,14 @@
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
     "external_session_stop_verification": "unknown",
-    "task_id": "GOV-355-SETTING-COPY-REVIEW",
-    "scope": "核对个人资料与学习偏好的本机分歧版本，保持账号、字段与修订边界",
+    "task_id": "GOV-355-SHARED-REVISION-REVIEW",
+    "scope": "支持同一已同步版本的离线分歧核对，按原修订提交并保留并发保护",
     "workspace": "/workspace/yanshi-candidate",
-    "target_branch": "fix/offline-setting-copies-355",
+    "target_branch": "fix/shared-revision-review-355",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
-    "code_base_ref": "74e3c91dd176131262c56bde07003c54c7b9dfb5",
-    "current_action": "接续 #420 74e3c91d（CI 8/10，后端与隔离浏览器运行中，无独审）。字段一致且通过原校验的偏好与资料可核对，云端冲突单独逐字段确认。前端 22 项先复现后修复，固定源码后 Vitest 1625 通过 1 跳过，Node 5 通过，构建与格式通过，SQLite 及隔离 PostgreSQL 17.12 的 Chromium 各 2 通过。",
-    "next_action": "核查 #354 会话恢复和 #355 版本选择的衔接，继续同版集成回归，回读 #343 最新 CI 和独立审查。"
+    "code_base_ref": "17e4ba9601d69471ce1e0e120fa9d18beda815c1",
+    "current_action": "接续 #421 17e4ba96（CI 8/10，后端与隔离浏览器运行中，无独审）。按共同云端修订号核对七类离线记录，另一设备的较新修订触发再次确认。Vitest 1639 通过，唯一跳过的管理员流程另跑通过，Node 5 通过。Chromium 复验 SQLite 同版冲突、PostgreSQL 17.12 跨模块 7 项、游客升级 15 项、录分双宽度和错题校对通过。",
+    "next_action": "复核 #196、#199 与 #354 的账号切换和联动场景，回读 #343 最新集成的 CI 与独立审查结果。"
   },
   "branch_evidence": {
     "observed_heads": {
@@ -9625,7 +9625,7 @@
         "web/tests/campaign-image.test.js"
       ],
       "delivery_gate_note": "两种存储下复现私有图片标识外泄。SQLite 附件保留与营销 23 项通过，前端定向 18 项、全量 1541 项通过 1 项跳过，Node 5 项、生产构建通过。Chromium 在 SQLite 上验证活动列表与详情、后台换图、清空和图片缺失。隔离 PostgreSQL 17.12 中两项附件测试和同一 Chromium 用例通过。 #413、#414 同版各 10 项检查均成功，#414 测试合并树与候选一致，独审待办。",
-      "integration_ci": "in_progress",
+      "integration_ci": "success",
       "pr": 415,
       "code_candidate_sha": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2",
       "candidate_sha": "2c95d369c3ca7646f7b6c12888529621d9fbe8b2"
@@ -9839,6 +9839,37 @@
         "web/tests/task-conflict-dialog.test.js"
       ],
       "delivery_gate_note": "接续 #420 74e3c91d（CI 8/10，后端与隔离浏览器运行中，无独审）。字段一致且通过原校验的偏好与资料可核对，云端冲突单独逐字段确认。前端 22 项先复现后修复，固定源码后 Vitest 1625 通过 1 跳过，Node 5 通过，构建与格式通过，SQLite 及隔离 PostgreSQL 17.12 的 Chromium 各 2 通过。",
+      "integration_ci": "in_progress",
+      "pr": 421,
+      "code_candidate_sha": "17e4ba9601d69471ce1e0e120fa9d18beda815c1",
+      "candidate_sha": "17e4ba9601d69471ce1e0e120fa9d18beda815c1"
+    },
+    {
+      "scope": "支持同一已同步版本的离线分歧核对，按原修订提交并保留并发保护",
+      "workspace": "/workspace/yanshi-candidate",
+      "target_branch": "fix/shared-revision-review-355",
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "code_base_ref": "17e4ba9601d69471ce1e0e120fa9d18beda815c1",
+      "next_action": "复核 #196、#199 与 #354 的账号切换和联动场景，回读 #343 最新集成的 CI 与独立审查结果。",
+      "id": "GOV-355-SHARED-REVISION-REVIEW",
+      "issue": 355,
+      "base_branch": "dev",
+      "owner": "codex-current",
+      "reviewer": null,
+      "status": "review",
+      "depends_on": [],
+      "execution_authorization": "AUTH-OWNER-SINGLE-20261207",
+      "audit_status": "pending",
+      "release_status": "blocked",
+      "write_paths": [
+        "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
+        "docs/specification-baseline/management/HANDOFF-REGISTER.json",
+        "server/app/tests/sync_conflict_browser_check.py",
+        "web/src/components/LocalTaskCopies.vue",
+        "web/src/sync/engine.js",
+        "web/tests/sync-boundaries.test.js"
+      ],
+      "delivery_gate_note": "接续 #421 17e4ba96（CI 8/10，后端与隔离浏览器运行中，无独审）。按共同云端修订号核对七类离线记录，另一设备的较新修订触发再次确认。Vitest 1639 通过，唯一跳过的管理员流程另跑通过，Node 5 通过。Chromium 复验 SQLite 同版冲突、PostgreSQL 17.12 跨模块 7 项、游客升级 15 项、录分双宽度和错题校对通过。",
       "integration_ci": "not_run"
     }
   ],
