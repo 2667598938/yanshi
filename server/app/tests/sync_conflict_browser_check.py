@@ -326,3 +326,75 @@ def test_cross_type_pull_preserves_local_versions(client, task_site, update):
         expect(page.get_by_role("button", name="完成任务：新任务")).to_be_visible()
         assert page.evaluate(check, params) == ["原科目", "原任务"]
         page.close()
+
+
+def test_replayed_receipt_keeps_replaced_offline_copy(client, task_site):
+    """A saved command succeeded before shutdown. Its token survived a local replacement."""
+    from playwright.sync_api import expect
+
+    uid, me, ctx, open_tasks = task_site
+    seed = {"id": "seed", "expectedRevision": 0, "record": task("seed", "同步准备")}
+    assert send(client, me, op_id(), [seed]).is_success
+    first = open_tasks()
+    expect(first.get_by_role("button", name="完成任务：同步准备")).to_be_visible(timeout=15000)
+    ctx.set_offline(True)
+    key = "replayed-task"
+    original, edited = task(key, "原版周计划"), task(key, "离线修订的周计划")
+    operation = op_id()
+    command = {"id": key, "expectedRevision": 0, "record": original}
+    assert send(client, me, operation, [command]).is_success
+    first.evaluate(
+        """async ({name, operationId, original, edited}) => {
+            const db = await new Promise((resolve, reject) => {
+                const req = indexedDB.open(name)
+                req.onsuccess = () => resolve(req.result)
+                req.onerror = () => reject(req.error)
+            })
+            try {
+                const tx = db.transaction(['tasks', 'outbox', 'syncMeta'], 'readwrite')
+                const { type, ...local } = edited
+                const item = {id: 101, recordId: local.id, type, expectedRevision: 0,
+                              version: 'same', createdAt: 101, opId: '', record: original}
+                tx.objectStore('tasks').add(local)
+                tx.objectStore('outbox').add({...item, record: edited})
+                tx.objectStore('syncMeta').put({
+                    key: 'pendingLearningCommand', value: {operationId, items: [item]}
+                })
+                await new Promise((resolve, reject) => {
+                    tx.oncomplete = resolve
+                    tx.onabort = () => reject(tx.error)
+                })
+            } finally {
+                db.close()
+            }
+        }""",
+        {
+            "name": f"yanshi_db_u{uid}",
+            "operationId": operation,
+            "original": original,
+            "edited": edited,
+        },
+    )
+    first.close()
+    ctx.set_offline(False)
+    with ctx.expect_event(
+        "response", predicate=lambda r: r.url.endswith("/api/v1/sync/commands")
+    ) as replay:
+        reopened = open_tasks()
+    assert replay.value.ok
+    assert replay.value.request.post_data_json == {"operationId": operation, "changes": [command]}
+    # The visibility listener is registered only after the initial replay finishes.
+    expect(reopened.get_by_role("button", name="完成任务：" + edited["title"])).to_be_visible(
+        timeout=15000
+    )
+    # The next sync must present both versions before writing the user's choice.
+    reopened.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    dialog = reopened.locator(".cf-card")
+    expect(dialog).to_contain_text(edited["title"], timeout=15000)
+    expect(dialog).to_contain_text(original["title"])
+    with reopened.expect_response("**/api/v1/sync/commands") as saved:
+        dialog.locator(".cf-btn.local").click()
+    assert saved.value.ok
+    snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
+    row = next(item for item in snapshot["records"] if item["id"] == key)
+    assert row["revision"] == 2 and row["record"] == edited

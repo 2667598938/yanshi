@@ -933,8 +933,8 @@ async function pushOutbox(blocked, retries = 3) {
     const rows = await db.outbox.where('recordId').equals(id).limit(2).toArray()
     const current = rows[0]
     const sent = sentById.get(id)
-    // A matching recordId alone cannot identify a queued version. Old rows
-    // without version tokens also need their original body and revision.
+    // 只有同一基础修订上的新编辑才能继承回执。版本标记相同（含旧队列均无标记）
+    // 时还要核对正文，避免旧回执覆盖另一份离线副本。
     if (
       rows.length > 1 ||
       (current && !(await queuedTarget(db, current))) ||
@@ -942,10 +942,10 @@ async function pushOutbox(blocked, retries = 3) {
       (current &&
         (current.id !== sent.id ||
           current.type !== sent.type ||
-          (!current.version &&
-            (sent.version ||
-              current.expectedRevision !== sent.expectedRevision ||
-              JSON.stringify(current.record) !== JSON.stringify(sent.record)))))
+          current.expectedRevision !== sent.expectedRevision ||
+          (current.version === sent.version
+            ? JSON.stringify(current.record) !== JSON.stringify(sent.record)
+            : !current.version)))
     )
       blocked.add(id)
     if (!blocked.has(id)) return current

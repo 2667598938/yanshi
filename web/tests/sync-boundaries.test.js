@@ -1743,3 +1743,57 @@ it.each([
   expect(await db.outbox.toArray()).toEqual(before)
   expect(await db.tasks.get(id)).toEqual(original)
 })
+
+it.each(['ack', 'conflict'])('迟到的 %s 不能按复用的版本标记覆盖另一份科目正文', async (result) => {
+  const id = 'subject-reused-version'
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('subjects', { id, name: '原科目', _rev: 2 })
+  await writeRecord('tasks', { id: 'other-task', title: '独立任务' })
+  const [sent] = await db.outbox.toArray()
+  const local = { id, name: '离线修改', _rev: 2 }
+  const changed = { ...sent, record: { ...sent.record, name: local.name } }
+  syncApi.commands.mockImplementationOnce(async (_, changes) => {
+    await db.subjects.put(local)
+    await db.outbox.put(changed)
+    if (result === 'conflict')
+      throw { code: 40902, data: { conflicts: [{ id, revision: 4, record: null }] } }
+    return ack(changes)
+  })
+  const synced = await syncNow()
+  db.close()
+  await db.open()
+  expect(await db.subjects.get(id)).toEqual(local)
+  expect(await db.outbox.get(sent.id)).toEqual(changed)
+  expect(await db.syncMeta.get('conflict:' + id)).toBeUndefined()
+  expect(synced).toBe(false)
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+  if (result === 'ack') expect((await db.tasks.get('other-task'))._rev).toBe(1)
+})
+
+it.each(['same', 'new'])('原命令重放不能回退另一修订版的错题或队列（%s 标记）', async (token) => {
+  const id = 'mistake-replayed'
+  const local = { id, content: '错题', _rev: 7 }
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('mistakes', { ...local, _rev: 2 })
+  syncApi.commands.mockRejectedValueOnce(new Error('response lost'))
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  expect(await syncNow()).toBe(false)
+  const [sent] = await db.outbox.toArray()
+  const changed = {
+    ...sent,
+    expectedRevision: 7,
+    version: token === 'same' ? sent.version : 'other',
+  }
+  await db.mistakes.put(local)
+  await db.outbox.put(changed)
+  db.close()
+  await db.open()
+  const synced = await syncNow()
+  expect(syncApi.commands.mock.calls[1]).toEqual(syncApi.commands.mock.calls[0])
+  expect(await db.mistakes.get(id)).toEqual(local)
+  expect(await db.outbox.toArray()).toEqual([changed])
+  expect(synced).toBe(false)
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeUndefined()
+  expect(await syncNow()).toBe(true)
+  expect((await db.mistakes.get(id))._rev).toBe(8)
+})
