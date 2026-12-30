@@ -277,3 +277,38 @@ def test_restored_room_roles_code_and_audits_match_accepted_transfer(client, tmp
             ) == sorted([source, target])
     finally:
         engine.dispose()
+
+
+def test_backup_requires_archived_campaign_image_with_old_deletion_marker(client, tmp_path):
+    from sqlalchemy import select
+
+    from app.models import MarketingCampaign
+    from app.services.attachments import mark_deleted, purge_deleted_attachments
+    from app.tests.conftest import login
+    from app.tests.test_attachment import ADMIN, ah, upload
+    from app.tests.test_marketing import create_campaign
+
+    state = client.app.state
+    headers = ah(login(client, **ADMIN)["access_token"])
+    key = upload(client, "/api/v1/attachments/image", headers, biz="school").json()["data"]["key"]
+    campaign = create_campaign(client, headers)
+    with state.session_factory.begin() as db:
+        row = db.get(MarketingCampaign, campaign["id"])
+        row.status = "archived"
+        row.banner_key = key
+        mark_deleted(db.scalar(select(Attachment).where(Attachment.object_key == key)))
+    local = state.settings.image_directory / key
+    original = local.read_bytes()
+    assert purge_deleted_attachments(state.session_factory, state.settings) == 0
+    output = tmp_path / "backups"
+    archive = create_backup(state.settings, output, verify_restore=True)
+    local.unlink()
+    with pytest.raises(ValueError, match="本地附件"):
+        create_backup(state.settings, output, verify_restore=True)
+    restored = tmp_path / "restored"
+    verify_and_restore(archive, restored)
+    assert (restored / "uploads" / key).read_bytes() == original
+    with closing(sqlite3.connect(restored / "database.sqlite")) as db:
+        assert db.execute(
+            "SELECT banner_key FROM marketing_campaigns WHERE id=?", (campaign["id"],)
+        ).fetchone() == (key,)

@@ -19,6 +19,7 @@ from ..models import (
     CommerceManualOrder,
     Inspiration,
     LearningRecord,
+    MarketingCampaign,
     Notice,
     School,
     SupportMessage,
@@ -426,6 +427,14 @@ def referenced_keys(db, user_id, *, withdraw=None):
     if withdraw != "inspiration":
         keys.update(db.scalars(select(Inspiration.image_key).where(Inspiration.user_id == user_id)))
     keys.update(db.scalars(select(Notice.image_key).where(Notice.image_key != "")))
+    # Older campaigns could reference another uploader's non-ops images.
+    # Protect these objects through cleanup and backup until the links are removed.
+    for cover, banner in db.execute(
+        select(MarketingCampaign.cover_key, MarketingCampaign.banner_key).where(
+            or_(MarketingCampaign.cover_key != "", MarketingCampaign.banner_key != "")
+        )
+    ):
+        keys.update(key for key in (cover, banner) if key)
     keys.update(business_keys_in_use(db, user_id))
     for image_keys in db.scalars(
         select(AIMessage.image_keys)

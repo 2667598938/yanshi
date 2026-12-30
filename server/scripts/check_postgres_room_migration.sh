@@ -91,6 +91,8 @@ if [[ "$mode" != migration ]]; then
             app/tests/test_attachment_recovery.py::test_recover_object_after_exit_before_commit \
             app/tests/test_attachment_recovery.py::test_upload_shutdown_failure_preserves_intent_and_retry \
             app/tests/test_attachment_retention.py::test_business_references_survive_cleanup \
+            app/tests/test_attachment_retention.py::test_campaign_images_require_shared_assets \
+            app/tests/test_attachment_retention.py::test_legacy_campaign_images_survive_cleanup_until_replaced \
             app/tests/test_attachment_retention.py::test_reclaim_storage_failure_retains_charged_tombstone_for_retry \
             app/tests/test_attachment_retention.py::test_audit_rollback_cannot_remove_live_bytes \
             app/tests/test_attachment_retention.py::test_proof_reference_committing_while_delete_waits \

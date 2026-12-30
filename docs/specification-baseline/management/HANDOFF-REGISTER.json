@@ -4644,6 +4644,20 @@
         "code_candidate_sha": "7eca83befe9107d9f8fb6a02373ce9bd84a289b5",
         "candidate_sha": "7eca83befe9107d9f8fb6a02373ce9bd84a289b5",
         "integration_ci": "in_progress"
+      },
+      {
+        "task_id": "GOV-355-RECEIPT-COPY",
+        "target_branch": "fix/sync-receipt-identity-355",
+        "code_base_ref": "7eca83befe9107d9f8fb6a02373ce9bd84a289b5",
+        "issue": 355,
+        "verification": "复现 4 项旧回执回退或移除副本，修复后 281 项前端专项通过。生产构建、Prettier 和 Ruff 通过。旧构建在 Chromium 重开后回退至原版，修复后 SQLite 和隔离 PostgreSQL 各 1 项验证离线重开、真实命令重放、本机选择与云端回读。#410 前端 1492 通过、1 跳过，独审待完成。",
+        "next_action": "回读 #406 起的同版全量 CI 与独审，复核 #354 会话及 #356 附件保留，记录扩展验收。",
+        "base_branch": "dev",
+        "audit_status": "pending",
+        "pr": 411,
+        "code_candidate_sha": "9d54c2a611f211d1c0af4e44b1ef4f3466e7dafe",
+        "candidate_sha": "9d54c2a611f211d1c0af4e44b1ef4f3466e7dafe",
+        "integration_ci": "in_progress"
       }
     ],
     "queue_review": {
@@ -4670,19 +4684,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "迟到回执必须对应原始修订和待发正文，保留离线副本",
+    "scope": "保护营销活动的封面和横幅，核对历史引用、清理及备份恢复",
     "workspace": "/workspace/yanshi",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "fix/sync-receipt-identity-355",
-    "code_base_ref": "7eca83befe9107d9f8fb6a02373ce9bd84a289b5",
-    "issue": 355,
+    "target_branch": "fix/campaign-attachment-retention-356",
+    "code_base_ref": "9d54c2a611f211d1c0af4e44b1ef4f3466e7dafe",
+    "issue": 356,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "GOV-355-RECEIPT-COPY",
-    "next_action": "回读 #406 起的同版全量 CI 与独审，复核 #354 会话及 #356 附件保留，记录扩展验收。",
-    "verification": "复现 4 项旧回执回退或移除副本，修复后 281 项前端专项通过。生产构建、Prettier 和 Ruff 通过。旧构建在 Chromium 重开后回退至原版，修复后 SQLite 和隔离 PostgreSQL 各 1 项验证离线重开、真实命令重放、本机选择与云端回读。#410 前端 1492 通过、1 跳过，独审待完成。",
+    "task_id": "GOV-356-CAMPAIGN-IMAGES",
+    "next_action": "回读 #406 至本累计候选的完整 CI、精确合并树与独立审查，登记 #343 全量和扩展验收。",
+    "verification": "隔离数据复现 3 项失败。新增与更换封面、横幅以及发布时校验共享运营素材。旧活动的图片保留原权限，解除引用后才能回收。SQLite 图片专项 3 项、备份恢复与营销 18 项、PostgreSQL 8 项均通过。含本地存储和模拟对象存储，未触及真实云服务。#411 前端 1496 项通过、1 项跳过。",
     "integration_checks": [
       {
         "pr": 373,

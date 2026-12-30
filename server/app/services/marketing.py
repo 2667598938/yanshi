@@ -26,6 +26,7 @@ from ..time import utcnow
 from . import coupon as coupon_service
 from . import scheduled_inbox
 from . import segments as segment_service
+from .attachments import require_images
 
 STATUSES = {"draft", "published", "paused", "ended", "archived"}
 AUDIENCES = {"all", "user", "vip", "new_user", "segment"}
@@ -740,6 +741,10 @@ def _validate_conditions(config):
         raise ApiError(400, 40001, "新用户天数或会员条件无效")
 
 
+def _require_campaign_images(db, cover, banner):
+    require_images(db, [key for key in (cover, banner) if key], {"ops"})
+
+
 def create_campaign(db, body, actor_id):
     values = body.model_dump()
     scheduled_inbox.configure(values)
@@ -758,6 +763,7 @@ def create_campaign(db, body, actor_id):
         raise ApiError(400, 40003, "结束时间必须晚于开始时间")
     _validate_reward(values["reward_type"], values["reward_value"])
     _write(db)
+    _require_campaign_images(db, values["cover_key"], values["banner_key"])
     values["starts_at"] = starts_at
     values["ends_at"] = ends_at
     values["audience_value"] = list(values["audience_value"] or [])
@@ -790,6 +796,9 @@ def patch_campaign(db, row, body, actor_id):
     target_reward_type = values.get("reward_type", row.reward_type)
     target_reward_value = values.get("reward_value", row.reward_value or {})
     _validate_reward(target_reward_type, target_reward_value)
+    # Publishing checks both resulting fields together, including legacy values.
+    if not (body.status == "published" and row.status != "published"):
+        _require_campaign_images(db, values.get("cover_key"), values.get("banner_key"))
     for key, value in values.items():
         setattr(row, key, value)
     if body.status and body.status != row.status:
@@ -816,6 +825,7 @@ def set_status(db, row, status):
             raise ApiError(400, 40002, "指定用户活动必须选择用户")
         if not row.audience_value and row.audience == "segment":
             raise ApiError(400, 40002, "分群活动必须选择至少一个分群")
+        _require_campaign_images(db, row.cover_key, row.banner_key)
         row.status = "published"
     elif status == "paused":
         if row.status != "published":

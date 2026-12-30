@@ -8,17 +8,19 @@ import pytest
 from sqlalchemy import select
 from starlette.staticfiles import StaticFiles
 
-from app.models import Attachment
+from app.models import Attachment, MarketingCampaign
 from app.services import attachments, coupon
 from app.services.image_storage import ImageStorage
 from app.tests.conftest import login
 from app.tests.test_attachment import upload
 from app.tests.test_attachment_recovery import FakeBucket
 from app.tests.test_help_versions import upload_ops
+from app.tests.test_marketing import create_campaign, publish
 from app.tests.test_operations import h, member, setup_contact
 from app.time import utcnow
 
 ROOT = "/api/v1/attachments"
+CAMPAIGNS = "/api/v1/admin/marketing/campaigns"
 
 
 def age(client, *keys):
@@ -406,3 +408,62 @@ def test_maintenance_skips_referenced_tombstones_without_starving_later_rows(cli
         )
         with state.session_factory() as db:
             assert {row.object_key for row in db.scalars(query)} == expected
+
+
+def test_campaign_images_require_shared_assets(client):
+    token = login(client, "admin@test.com", "Admin2028")["access_token"]
+    admin = h(token)
+    private = upload(client, ROOT + "/image", admin, biz="mistake").json()["data"]["key"]
+    public = upload_ops(client, token)
+    payload = {"code": "campaign-pictures", "title": "复习活动", "banner_key": public}
+    for invalid in (private, "ops/missing.jpg"):
+        response = client.post(CAMPAIGNS, headers=admin, json={**payload, "cover_key": invalid})
+        assert response.status_code == 400
+    campaign = create_campaign(client, admin, **payload, cover_key=public)
+    path = f"{CAMPAIGNS}/{campaign['id']}"
+    rejected = client.patch(path, headers=admin, json={"banner_key": private, "title": "未保存"})
+    assert rejected.status_code == 400
+    published = publish(client, admin, campaign["id"])
+    assert published["title"] == payload["title"]
+    assert published["banner_key"] == published["cover_key"] == public
+    assert client.patch(path, headers=admin, json={"cover_key": ""}).is_success
+
+
+def test_legacy_campaign_images_survive_cleanup_until_replaced(client, retention_store):
+    token = login(client, "admin@test.com", "Admin2028")["access_token"]
+    admin = h(token)
+    owner = h(member(client, admin)["access_token"])
+    cover, banner, orphan = [
+        upload(client, ROOT + "/image", owner, biz="mistake").json()["data"]["key"]
+        for _ in range(3)
+    ]
+    campaign = create_campaign(client, admin)
+    path = f"{CAMPAIGNS}/{campaign['id']}"
+    # Previous versions accepted non-ops keys. Preserve their bytes without
+    # changing ownership or making them readable as public material.
+    with client.app.state.session_factory() as db:
+        row = db.get(MarketingCampaign, campaign["id"])
+        row.cover_key, row.banner_key = cover, banner
+        db.commit()
+    age(client, cover, banner, orphan)
+    before = {key: (retention_store / key).read_bytes() for key in (cover, banner)}
+    for key in before:
+        assert client.delete(ROOT, headers=owner, params={"key": key}).status_code == 409
+    assert client.post(ROOT + "/reclaim", headers=owner).json()["data"]["deleted"] == 1
+    assert not (retention_store / orphan).exists()
+    for key, content in before.items():
+        assert content and view(client, owner, key).content == content
+        assert view(client, admin, key).status_code == 404
+    assert (
+        client.post(path + "/status", headers=admin, json={"status": "published"}).status_code
+        == 400
+    )
+    replacement = upload_ops(client, token)
+    assert client.patch(
+        path,
+        headers=admin,
+        json={"cover_key": replacement, "banner_key": "", "status": "published"},
+    ).is_success
+    assert client.post(ROOT + "/reclaim", headers=owner).json()["data"]["deleted"] == 2
+    assert all(not (retention_store / key).exists() for key in before)
+    assert view(client, owner, replacement).is_success
