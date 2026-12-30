@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { isDayKey } from '../utils/date'
 import { localAccountScope, uid, activeAccountId } from '../db'
 import { writeRecord, enqueueDelete } from '../sync/engine'
 import { RECORD_TABLES, conflictingIds } from '../sync/recordTypes'
@@ -22,8 +23,7 @@ async function mergeNodes(db, local, rows, current) {
       _rev < 1 ||
       typeof value.node_name !== 'string' ||
       !value.node_name ||
-      typeof value.target_date !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(value.target_date) ||
+      !isDayKey(value.target_date) ||
       incoming.has(id)
     )
       throw new Error('时间节点列表不完整')

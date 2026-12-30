@@ -16,7 +16,7 @@
     "target_branch": "fix/time-node-list-contract-354",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "code_base_ref": "046f53710c3534963929f9ed59c14ae3821ac04e",
-    "current_action": "修复前复现空字符串、缺少节点名、缺少日期三项失败。修复后时间节点和全局审计 18 项通过，包括合法空数组清除。全量结果待回读。",
+    "current_action": "修复前复现空字符串、缺少节点名、缺少日期三项失败。修复后时间节点和全局审计 18 项通过，包括合法空数组清除。追加复现非闰年 2 月 29 日覆盖缓存，复用 isDayKey 后专项 19 项通过。全量结果待回读。",
     "next_action": "回读同版全量 CI、独审和集成结果，继续核验 #354 会话与 #356 附件保留。"
   },
   "branch_evidence": {
@@ -9424,7 +9424,7 @@
         "docs/specification-baseline/management/FOUR-CODEX-QUEUE.json",
         "docs/specification-baseline/management/HANDOFF-REGISTER.json"
       ],
-      "delivery_gate_note": "修复前复现空字符串、缺少节点名、缺少日期三项失败。修复后时间节点和全局审计 18 项通过，包括合法空数组清除。全量结果待回读。",
+      "delivery_gate_note": "修复前复现空字符串、缺少节点名、缺少日期三项失败。修复后时间节点和全局审计 18 项通过，包括合法空数组清除。追加复现非闰年 2 月 29 日覆盖缓存，复用 isDayKey 后专项 19 项通过。全量结果待回读。",
       "integration_ci": "not_run"
     }
   ],
