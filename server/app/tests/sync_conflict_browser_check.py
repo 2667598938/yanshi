@@ -99,6 +99,8 @@ def test_resolving_elsewhere_allows_next_task_edit(client, task_site):
         pytest.param("mistakes", "images", id="mistake-images"),
         pytest.param("mistakes", "original", id="mistake-local-image"),
         pytest.param("timeNodes", True, id="timeNode"),
+        pytest.param("kv", "preferences", id="preferences"),
+        pytest.param("kv", "profile", id="profile"),
     ],
 )
 def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent):
@@ -107,7 +109,29 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
     uid, me, ctx, open_tasks = task_site
     key = "old-start"
     photo = None
-    if table == "subjects":
+    previous_revision = 0
+    if table == "kv":
+        key = "profile" if divergent == "profile" else "learning-settings"
+        if divergent == "profile":
+            value = {"nickname": "离线旧名", "signature": "原有签名", "notify_enabled": False}
+            alternate = {"nickname": "另一窗口", "signature": "", "notify_enabled": True}
+            details = ("离线旧名", "另一窗口", "原有签名", "（空）", "已关闭")
+        else:
+            value = {
+                "focusMin": 25,
+                "shortBreakMin": 5,
+                "longBreakMin": 15,
+                "longBreakEvery": 4,
+                "majorTrack": "stem",
+                "planningBudgetMin": 120,
+                "bulletEnabled": True,
+                "bulletText": "按时复习",
+            }
+            alternate = {**value, "focusMin": 45, "bulletText": "", "bulletEnabled": False}
+            details = ("专注 25 分钟", "专注 45 分钟", "按时复习", "（空）", "已关闭")
+        original = {"id": key, "key": key, "type": divergent, "syncType": divergent, "value": value}
+        other = {**original, "value": alternate}
+    elif table == "subjects":
         original = {"id": key, "type": "subject", "name": "高数", "archived": 0}
         other = {**original, "archived": 1}
         details = ("高数 · 使用中", "高数 · 已归档")
@@ -228,7 +252,8 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
                   const bytes = Uint8Array.from(atob(photo), c => c.charCodeAt(0))
                   local.images = [new Blob([bytes], {type:'image/jpeg'})]
                 }
-                tx.objectStore(table).add(local)
+                if (table === 'kv') tx.objectStore(table).put(local)
+                else tx.objectStore(table).add(local)
                 const items = [101, 102].map(id => ({
                   id, recordId: local.id, type, record, opId: '', expectedRevision: 0, createdAt: id
                 }))
@@ -289,7 +314,14 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
     if divergent:
         assert posted[0]["changes"] == [{"id": later["id"], "expectedRevision": 0, "record": later}]
         before = client.get("/api/v1/sync/records", headers=me).json()["data"]
-        assert not any(r["id"] == key for r in before["records"])
+        if divergent == "profile":
+            # Completing onboarding creates an independent cloud revision.
+            [cloud] = [r for r in before["records"] if r["id"] == key]
+            previous_revision = cloud["revision"]
+            assert previous_revision > 0
+            assert cloud["record"]["value"]["nickname"] not in ("离线旧名", "另一窗口")
+        else:
+            assert not any(r["id"] == key for r in before["records"])
         assert any(r["id"] == later["id"] for r in before["records"])
         reopened.set_viewport_size({"width": 390, "height": 844})
         reopened.goto(urljoin(reopened.url, "/me/data"))
@@ -325,7 +357,10 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
         review.get_by_role("button", name="保留版本 1" if photo else "保留版本 2").click()
         with reopened.expect_response("**/api/v1/sync/commands") as confirmed:
             reopened.get_by_test_id("confirm-ok").click()
-        assert confirmed.value.ok
+        if divergent == "profile":
+            assert confirmed.value.status == 409 and confirmed.value.json()["code"] == 40902
+        else:
+            assert confirmed.value.ok
         expect(review).to_have_count(0)
         assert len(posted) == 2
         assert posted[1]["operationId"] not in (old_id, posted[0]["operationId"])
@@ -335,13 +370,33 @@ def test_reopen_legacy_duplicate_first_login(client, task_site, table, divergent
             assert image.startswith(f"mistake/{uid}/")
             other = {**original, "images": [image]}
         assert posted[1]["changes"] == [{**command, "record": other}]
+        if divergent == "profile":
+            conflict = reopened.locator(".cf-card")
+            expect(conflict).to_contain_text("个人资料")
+            expect(conflict).to_contain_text("另一窗口")
+            expect(conflict).to_contain_text(cloud["record"]["value"]["nickname"])
+            expect(conflict).to_contain_text("已关闭")
+            expect(conflict).to_contain_text("已开启")
+            unchanged = client.get("/api/v1/auth/me", headers=me).json()["data"]
+            assert unchanged["nickname"] == cloud["record"]["value"]["nickname"]
+            with reopened.expect_response("**/api/v1/sync/commands") as retried:
+                conflict.locator(".cf-btn.local").click()
+            assert retried.value.ok
+            expect(conflict).to_have_count(0)
+            assert len(posted) == 3
+            assert posted[2]["changes"] == [
+                {**command, "record": other, "expectedRevision": previous_revision}
+            ]
     else:
         assert posted[0]["changes"] == [command]
     snapshot = client.get("/api/v1/sync/records", headers=me).json()["data"]
     rows = [r for r in snapshot["records"] if r["id"] == key]
-    assert len(rows) == 1 and rows[0]["revision"] == 1
+    assert len(rows) == 1 and rows[0]["revision"] == previous_revision + 1
     expected = {**other, "conflict_flag": False} if table == "sessions" else other
     assert rows[0]["record"] == expected
+    if divergent == "profile":
+        profile = client.get("/api/v1/auth/me", headers=me).json()["data"]
+        assert profile["nickname"] == "另一窗口" and profile["notify_enabled"]
     if mislabeled:
         assert not any(r["id"] == mislabeled["recordId"] for r in snapshot["records"])
         retained = reopened.evaluate(

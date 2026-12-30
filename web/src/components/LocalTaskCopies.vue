@@ -8,6 +8,9 @@ import { useTasksStore } from '../stores/tasks'
 import { useSubjectsStore } from '../stores/subjects'
 import { useTimeNodesStore } from '../stores/timeNodes'
 import { useMistakesStore } from '../stores/mistakes'
+import { useProfileStore } from '../stores/profile'
+import { useLearningSettingsStore } from '../stores/learningSettings'
+import { settingLabels, displaySetting } from '../utils/settingDiff'
 import { PHASE_MAP, REASON_MAP } from '../data/subjects'
 import { askConfirm } from '../composables/useConfirm'
 import VerifiedAttachmentImage from './VerifiedAttachmentImage.vue'
@@ -17,6 +20,7 @@ const props = defineProps({ captureScope: { type: Function, required: true } })
 const scope = props.captureScope()
 const tasks = useTasksStore()
 const subjects = useSubjectsStore()
+const settings = { preferences: useLearningSettingsStore(), profile: useProfileStore() }
 const targets = {
   session: { table: 'sessions', store: useTimerStore(), listKey: 'sessions' },
   mistake: { table: 'mistakes', store: useMistakesStore() },
@@ -96,6 +100,7 @@ onBeforeUnmount(() => {
 })
 
 const labels = {
+  ...settingLabels,
   subjectId: '科目',
   chapter: '章节',
   reason: '错因',
@@ -139,6 +144,8 @@ const labels = {
   custom_msg: '自定义寄语',
 }
 function name(record) {
+  if (record.type === 'preferences') return '专注 ' + record.value.focusMin + ' 分钟'
+  if (record.type === 'profile') return record.value.nickname || '资料更新'
   if (record.type === 'session')
     return (
       record.date +
@@ -152,6 +159,7 @@ function name(record) {
   return record.title
 }
 function description(record) {
+  if (settings[record.type]) return name(record)
   if (record.type === 'session')
     return name(record) + (record.status === 'done' ? ' · 已完成' : ' · 提前结束')
   if (record.type === 'mistake') return name(record) + (record.mastered ? ' · 已掌握' : ' · 待复习')
@@ -164,6 +172,11 @@ function summary(group) {
   return first ? group.label + ' · ' + name(first.record) : '已删除的' + group.label
 }
 function details(record) {
+  if (settings[record.type]) {
+    const entries = Object.entries(record.value)
+    if (record.updatedAt) entries.push(['updatedAt', record.updatedAt])
+    return entries
+  }
   const headings = {
     session: ['type', 'id', 'mode', 'status'],
     mistake: ['type', 'id', 'content', 'mastered', 'images', 'answerImages'],
@@ -181,6 +194,7 @@ function details(record) {
   )
 }
 function display(key, value, type) {
+  if (settings[type]) return displaySetting(key, value)
   if (type === 'session') {
     if (['startedAt', 'endedAt', 'createdAt'].includes(key))
       return new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) + '（北京时间）'
@@ -255,10 +269,15 @@ async function choose(group, row, index) {
     const saved = await resolveLocalCopy(scope, group, row.id, images)
     if (!scope.isCurrent()) return
     if (!saved) return toast('内容已变化，请重新核对。')
-    const { table, store, listKey = 'list' } = targets[group.type]
-    const rows = await scope.db[table].toArray()
-    if (!scope.isCurrent()) return
-    store[listKey] = rows
+    if (settings[group.type]) {
+      await settings[group.type].load(true)
+      if (!scope.isCurrent()) return
+    } else {
+      const { table, store, listKey = 'list' } = targets[group.type]
+      const rows = await scope.db[table].toArray()
+      if (!scope.isCurrent()) return
+      store[listKey] = rows
+    }
     toast('已保留所选版本，待同步')
   } catch {
     if (scope.isCurrent()) toast('请重新打开此页核对本机版本')

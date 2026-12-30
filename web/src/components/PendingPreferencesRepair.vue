@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { liveQuery } from 'dexie'
 import { inspectRejectedPreferences, repairRejectedPreferences } from '../sync/engine'
 import { preferenceRepairPlan, useLearningSettingsStore } from '../stores/learningSettings'
+import { preferenceLabels as labels } from '../utils/preferenceValidation'
 import { useToast } from '../composables/useToast'
 
 const props = defineProps({ captureScope: { type: Function, required: true } })
@@ -12,16 +13,6 @@ const { toast } = useToast()
 const row = shallowRef()
 const busy = ref(false)
 const error = ref('')
-const labels = {
-  bulletText: '个人寄语',
-  bulletEnabled: '寄语开关',
-  focusMin: '专注分钟数',
-  shortBreakMin: '短休分钟数',
-  longBreakMin: '长休分钟数',
-  longBreakEvery: '长休间隔',
-  majorTrack: '专业方向',
-  planningBudgetMin: '学习预算（分钟）',
-}
 const changes = computed(() => preferenceRepairPlan(row.value?.record.value).changes)
 const subscription = liveQuery(() => inspectRejectedPreferences(scope.db)).subscribe({
   next(value) {

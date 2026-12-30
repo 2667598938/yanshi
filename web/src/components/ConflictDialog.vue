@@ -4,6 +4,7 @@
 // 保证冲突可收敛、不再无限重试。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { syncState, resolveConflict } from '../sync/engine'
+import { settingDifferences } from '../utils/settingDiff'
 import { askConfirm } from '../composables/useConfirm'
 
 const busy = ref(false)
@@ -121,27 +122,12 @@ async function choose(entry, choice) {
             云端：{{ c.serverRecord ? '已修改' : '已删除' }}
           </span>
         </div>
-        <p
-          v-if="
-            c.type === 'preferences' &&
-            (c.localRecord?.value?.planningBudgetMin || 0) !==
-              (c.serverRecord?.value?.planningBudgetMin || 0)
-          "
-          class="cf-desc"
-        >
-          每日时间预算 · 本机
-          {{
-            c.localRecord?.value?.planningBudgetMin
-              ? `${c.localRecord.value.planningBudgetMin} 分钟`
-              : '未设置'
-          }}
-          · 云端
-          {{
-            c.serverRecord?.value?.planningBudgetMin
-              ? `${c.serverRecord.value.planningBudgetMin} 分钟`
-              : '未设置'
-          }}
-        </p>
+        <div v-if="c.type === 'preferences' || c.type === 'profile'" class="versions">
+          <div v-for="field in settingDifferences(c)" :key="field.key" class="setting">
+            <strong>{{ field.label }}</strong>
+            <b>本机</b><span>{{ field.local }}</span> <b>云端</b><span>{{ field.cloud }}</span>
+          </div>
+        </div>
         <p v-if="error" class="cf-desc" role="alert">{{ error }}</p>
         <button v-if="hasCopies" class="cf-btn cloud" @click="deferred.add(c)">稍后处理</button>
         <div v-else class="cf-actions">
@@ -218,6 +204,13 @@ async function choose(entry, choice) {
   font-size: 14px;
   line-height: 1.5;
   color: var(--night);
+}
+.setting strong {
+  grid-column: 1 / -1;
+  margin-bottom: 4px;
+}
+.setting span {
+  white-space: pre-wrap;
 }
 .versions b {
   color: var(--primary-deep);

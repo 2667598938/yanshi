@@ -186,3 +186,36 @@ it.each([
     w.unmount()
   }
 })
+
+it.each([
+  [
+    'profile',
+    { nickname: '另一窗口', signature: '', notify_enabled: false },
+    { nickname: '初始名字', signature: '原签名', notify_enabled: true },
+    ['另一窗口', '初始名字', '（空）', '原签名', '已关闭', '已开启'],
+  ],
+  [
+    'preferences',
+    { focusMin: 45, majorTrack: 'stem', planningBudgetMin: 120 },
+    { focusMin: 25, majorTrack: 'general', planningBudgetMin: 0 },
+    ['45', '25', '理工科', '通用考研', '120 分钟', '未设置'],
+  ],
+])('对照 %s 冲突的字段，隐藏未知数据，保持版本选择不变', async (type, local, cloud, values) => {
+  const id = type === 'profile' ? 'profile' : 'learning-settings'
+  syncState.pendingConflicts = [
+    {
+      id,
+      type,
+      label: '设置',
+      localRecord: { value: { ...local, unknown: '私密字段' } },
+      serverRecord: { value: cloud },
+    },
+  ]
+  const w = mount(ConflictDialog)
+  for (const value of values) expect(w.text()).toContain(value)
+  expect(w.text()).not.toContain('私密字段')
+  await w.get('.cf-btn.local').trigger('click')
+  await flushPromises()
+  expect(resolveConflict).toHaveBeenCalledWith(id, 'local')
+  w.unmount()
+})

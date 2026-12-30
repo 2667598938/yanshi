@@ -6,6 +6,7 @@ import { reactive } from 'vue'
 import Dexie from 'dexie'
 import { RECORD_TABLES, SETTING_KEYS, conflictingIds } from './recordTypes'
 import { invalidDates, validateTimedRecord } from '../utils/learningRecordValidation'
+import { restorePreferences } from '../utils/preferenceValidation'
 import { checkProfile, profileLabels } from '../utils/profileValidation'
 import { calibrateClock } from '../utils/clock'
 import { activeAccountId, db, localAccountScope, readCurrentRaw, uid } from '../db'
@@ -594,7 +595,7 @@ async function outboxCopies(db, batch) {
   return groups
 }
 
-const reviewTables = [...RECORD_TABLES, 'outbox', 'syncMeta']
+const reviewTables = [...SYNCABLE_TABLES, 'outbox', 'syncMeta']
 const subjectFields = [
   'id',
   'type',
@@ -608,6 +609,49 @@ const subjectFields = [
   'createdAt',
   'source',
 ]
+
+// Profile updates are patches, so a partial version must not silently inherit
+// fields from a discarded local version. Reject implicit repair or coercion.
+const settingFields = new Set(['key', 'id', 'type', 'syncType', 'updatedAt', 'value'])
+function reviewableSettings(type, rows) {
+  let shape
+  for (const row of rows) {
+    const { record } = row
+    if (
+      row.preferencesIssue ||
+      row.profileIssue ||
+      !record ||
+      record.syncType !== type ||
+      Object.keys(record).some((key) => !settingFields.has(key)) ||
+      (record.updatedAt !== undefined &&
+        (!Number.isSafeInteger(record.updatedAt) ||
+          record.updatedAt <= 0 ||
+          record.updatedAt > 8640000000000000))
+    )
+      return false
+    const value = record.value
+    if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.keys(value).length)
+      return false
+    const keys = JSON.stringify(Object.keys(value).sort())
+    if (shape && keys !== shape) return false
+    shape = keys
+    let clean
+    if (type === 'profile') {
+      const checked = checkProfile(value)
+      if (Object.keys(checked.errors).length || checked.value.daily_goal_min === 0) return false
+      clean = checked.value
+    } else {
+      try {
+        clean = restorePreferences(value)
+      } catch {
+        return false
+      }
+    }
+    if (!Object.entries(value).every(([key, raw]) => raw != null && raw === clean[key]))
+      return false
+  }
+  return true
+}
 
 // Only offer choices whose contents the review UI can display. Subjects are
 // archived in place so that historical study records keep their references.
@@ -654,7 +698,8 @@ async function reviewCopies(db, group) {
   const { id, rows } = group
   const { type } = rows[0]
   if (
-    !['task', 'subject', 'timeNode', 'mistake', 'session'].includes(type) ||
+    (!SETTING_KEYS.has(type) &&
+      !['task', 'subject', 'timeNode', 'mistake', 'session'].includes(type)) ||
     !rows.every((row) => row.type === type && row.expectedRevision === 0 && consistentChange(row))
   )
     return
@@ -690,7 +735,9 @@ async function reviewCopies(db, group) {
       current.record = { ...live, type }
     }
   }
-  if (
+  if (SETTING_KEYS.has(type)) {
+    if (!reviewableSettings(type, rows)) return
+  } else if (
     !rows.every((row) => (originals && row === current) || reviewableRecord(type, id, row.record))
   )
     return

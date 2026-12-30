@@ -2208,3 +2208,106 @@ it('确认专注副本时又发现同编号计时快照，保留计时和全部�
   expect(localStorage.getItem(currentKey())).toBe(timer)
   expect(await db.outbox.count()).toBe(2)
 })
+
+async function settingVersions(type) {
+  const profile = type === 'profile'
+  const id = profile ? 'profile' : 'learning-settings'
+  const base = profile
+    ? { nickname: '离线旧名', notify_enabled: true, daily_goal_min: 45, signature: '保持专注' }
+    : {
+        bulletEnabled: true,
+        bulletText: '按时复习',
+        focusMin: 25,
+        shortBreakMin: 5,
+        longBreakMin: 15,
+        longBreakEvery: 4,
+        majorTrack: 'stem',
+        planningBudgetMin: 120,
+      }
+  const alternate = profile
+    ? { ...base, nickname: '另一窗口', notify_enabled: false, signature: '' }
+    : { ...base, focusMin: 45, bulletText: '', bulletEnabled: false }
+  const row = { id, key: id, syncType: type, value: base, updatedAt: 1767369480000 }
+  const other = { ...row, value: alternate }
+  await db.kv.put(row)
+  await db.outbox.bulkAdd(
+    [row, other].map((record, index) => ({
+      type,
+      recordId: id,
+      expectedRevision: 0,
+      record: { ...record, type },
+      version: 'setting-' + index,
+      createdAt: index,
+    })),
+  )
+  return { id, row, other, rows: await db.outbox.toArray() }
+}
+
+for (const type of ['preferences', 'profile']) {
+  it(type + ' 断线编辑和重开后核对完整版本，仅提交明确选择的内容', async () => {
+    const { id, row, other, rows } = await settingVersions(type)
+    const patch = type === 'profile' ? { nickname: '本机新名' } : { focusMin: 50 }
+    await writeRecord('kv', { ...row, value: { ...row.value, ...patch } })
+    resetSyncRuntime()
+    db.close()
+    await db.open()
+    expect(await syncNow()).toBe(false)
+    expect(syncApi.commands).not.toHaveBeenCalled()
+    const [group] = await inspectLocalCopies(db)
+    expect(group.current).toBe(rows[0].id)
+    expect(group.rows[0].record.value).toMatchObject(patch)
+    expect(group.rows[1].record).toEqual(rows[1].record)
+    expect(await resolveLocalCopy(localAccountScope(), group, rows[1].id)).toBe(true)
+    expect(await db.kv.get(id)).toEqual(other)
+    expect(await syncNow()).toBe(true)
+    expect(syncApi.commands.mock.calls[0][1]).toEqual([
+      { id, expectedRevision: 0, record: rows[1].record },
+    ])
+    expect(await db.outbox.count()).toBe(0)
+    expect((await db.kv.get(id))._rev).toBe(1)
+  })
+  it.each([
+    'invalid',
+    'unknown',
+    'wrong-type',
+    'null',
+    'rejected',
+    'tombstone',
+    'table',
+    'partial',
+    'stale',
+    'sent',
+  ])(type + ' 遇到 %s 时不得覆盖现有个人数据', async (change) => {
+    const { id, row, rows } = await settingVersions(type)
+    const [snapshot] = await inspectLocalCopies(db)
+    expect(snapshot.rows).toHaveLength(2)
+    const isProfile = type === 'profile'
+    const value = { ...rows[1].record.value }
+    if (change === 'invalid')
+      Object.assign(value, isProfile ? { daily_goal_min: 0 } : { focusMin: 999 })
+    if (change === 'unknown') value.unknown = '不可丢弃'
+    if (change === 'null') value[isProfile ? 'signature' : 'planningBudgetMin'] = null
+    if (change === 'partial') delete value[isProfile ? 'signature' : 'focusMin']
+    if (change === 'rejected')
+      await db.outbox.update(rows[1].id, { [type + 'Issue']: isProfile ? ['nickname'] : true })
+    else if (change === 'wrong-type')
+      await db.outbox.update(rows[1].id, {
+        'record.syncType': isProfile ? 'preferences' : 'profile',
+      })
+    else if (change === 'tombstone') await db.outbox.update(rows[1].id, { record: null })
+    else if (change === 'table') await db.tasks.put({ id, title: '已占用' })
+    else if (change === 'stale') await writeRecord('kv', { ...row, updatedAt: row.updatedAt + 1 })
+    else if (change === 'sent')
+      await db.syncMeta.put({
+        key: 'pendingLearningCommand',
+        value: { operationId: 'sent', items: [rows[0]] },
+      })
+    else await db.outbox.update(rows[1].id, { 'record.value': value })
+    const before = await db.outbox.toArray()
+    const live = await db.kv.get(id)
+    if (change !== 'stale') expect((await inspectLocalCopies(db))[0].rows).toBeUndefined()
+    expect(await resolveLocalCopy(localAccountScope(), snapshot, rows[1].id)).toBe(false)
+    expect(await db.kv.get(id)).toEqual(live)
+    expect(await db.outbox.toArray()).toEqual(before)
+  })
+}
