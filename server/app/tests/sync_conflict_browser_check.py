@@ -743,6 +743,15 @@ def test_shared_revision_local_choice_rechecks_cloud(client, task_site, table):
         expect(dialog.get_by_text("图片无法读取").first).to_be_visible()
         expect(dialog.locator(".cf-btn.local")).to_be_disabled()
         expect(dialog.locator(".cf-btn.cloud")).to_be_disabled()
+        dialog.get_by_role("button", name="稍后处理").click()
+        expect(dialog).to_have_count(0)
+        reopen = page.get_by_role("button", name="重新核对同步冲突")
+        expect(reopen).to_contain_text("1 项")
+        reopen.click()
+        expect(dialog).to_contain_text(second[heading])
+        expect(dialog).to_contain_text(remote[heading])
+        expect(dialog.get_by_text("图片无法读取").first).to_be_visible()
+        expect(dialog.locator(".cf-btn.cloud")).to_be_disabled()
         page.unroute(pattern)
         dialog.get_by_role("button", name="重新加载图片").click()
         expect(dialog.locator("img")).to_have_count(2)
@@ -753,6 +762,7 @@ def test_shared_revision_local_choice_rechecks_cloud(client, task_site, table):
     assert retry.value.ok
     assert retry.value.request.post_data_json["changes"] == [change(2, second)]
     expect(dialog).to_have_count(0)
+    expect(page.get_by_role("button", name="重新核对同步冲突")).to_have_count(0)
     data = client.get("/api/v1/sync/records", headers=me).json()["data"]
     [saved] = [r for r in data["records"] if r["id"] == key]
     assert saved["revision"] == 3 and saved["record"] == second

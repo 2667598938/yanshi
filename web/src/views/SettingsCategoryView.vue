@@ -69,6 +69,7 @@ import ProfileCard from '../components/ProfileCard.vue'
 import PendingDateRepair from '../components/PendingDateRepair.vue'
 import PendingPreferencesRepair from '../components/PendingPreferencesRepair.vue'
 import PendingProfileRepair from '../components/PendingProfileRepair.vue'
+import { deferredCount, reopenConflicts } from '../composables/conflictReview'
 import LocalTaskCopies from '../components/LocalTaskCopies.vue'
 import { useLearningSettingsStore } from '../stores/learningSettings'
 import { useDailyGoalMinutes } from '../composables/useStudyGoal'
@@ -970,6 +971,17 @@ function closeAndManageSchools() {
             <span class="row-ic c-blue"><RefreshCw :size="18" /></span>
             <span class="row-label">立即同步</span>
             <span class="row-val">{{ syncing ? '同步中…' : lastSyncText }}</span>
+            <ChevronRight :size="17" class="row-arrow" />
+          </button>
+          <button
+            v-if="auth.user && !auth.activatingAccount && !auth.isSuperAdmin && deferredCount"
+            type="button"
+            class="row"
+            @click="reopenConflicts"
+          >
+            <span class="row-ic c-blue"><ListChecks :size="18" /></span>
+            <span class="row-label">重新核对同步冲突</span>
+            <span class="row-val">{{ deferredCount }} 项</span>
             <ChevronRight :size="17" class="row-arrow" />
           </button>
           <button type="button" class="row" @click="exportBackup">

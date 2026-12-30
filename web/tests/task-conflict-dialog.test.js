@@ -319,3 +319,50 @@ it('历史错题的异常复习字段不能打断核对，未上传原图阻止�
   expect(syncState.pendingConflicts).toHaveLength(1)
   w.unmount()
 })
+
+it('同名任务仍能比较科目、时段与原排期，隐藏额外字段', async () => {
+  const task = { type: 'task', title: '精读', subjectId: '英语', dayPeriod: 'morning' }
+  syncState.pendingConflicts = [
+    {
+      id: 'course',
+      type: 'task',
+      label: '任务',
+      localRecord: {
+        ...task,
+        originalScheduledDay: '2026-12-03',
+        privateField: '不显示',
+        nickname: '不显示跨类型字段',
+      },
+      serverRecord: { ...task, subjectId: '政治', dayPeriod: 'evening' },
+    },
+  ]
+  const w = mount(ConflictDialog)
+  try {
+    for (const detail of ['英语', '上午', '2026-12-03', '政治', '晚上'])
+      expect(w.text()).toContain(detail)
+    expect(w.text()).not.toContain('不显示')
+  } finally {
+    w.unmount()
+  }
+})
+
+it('暂缓只作用于当前副本，重登后的同编号冲突仍可处理', async () => {
+  const conflict = { id: 'one', type: 'task', label: '任务' }
+  syncState.pendingConflicts = [{ ...conflict, localRecord: { title: '甲的任务' } }]
+  const w = mount(ConflictDialog)
+  try {
+    expect(w.text()).toContain('数据与关于')
+    await w.get('.defer').trigger('click')
+    expect(w.find('[role=dialog]').exists()).toBe(false)
+    expect(syncState.pendingConflicts).toHaveLength(1)
+    expect(resolveConflict).not.toHaveBeenCalled()
+    syncState.pendingConflicts = []
+    await flushPromises()
+    syncState.pendingConflicts = [{ ...conflict, localRecord: { title: '乙的任务' } }]
+    await flushPromises()
+    expect(w.text()).toContain('乙的任务')
+    expect(w.text()).not.toContain('甲的任务')
+  } finally {
+    w.unmount()
+  }
+})

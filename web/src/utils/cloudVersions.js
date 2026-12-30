@@ -1,6 +1,16 @@
 import { labels, description, details, display } from './recordDisplay'
 
-const known = new Set(['mistake', 'session', 'timeNode', 'subject'])
+const known = new Set(['task', 'mistake', 'session', 'timeNode', 'subject'])
+const taskDetails = new Set([
+  'subjectId',
+  'phase',
+  'dayPeriod',
+  'originalScheduledDay',
+  'acceptCriteria',
+  'doneAt',
+  'createdAt',
+  'source',
+])
 const caption = { images: '题目图', answerImages: '解析图' }
 
 // Older records did not always pass today's schema. Only project known
@@ -48,8 +58,18 @@ export function cloudVersions(entry, subjects) {
     ([side, record]) => {
       if (!record) return { side, title: '已删除', fields: [], pictures: [] }
       const visible = fieldsOf({ ...record, type: entry.type })
+      const task = entry.type === 'task'
+      const schedule = task
+        ? [
+            visible.dueDate ? '截止 ' + visible.dueDate : '无截止日',
+            visible.scheduledDay ? '排期 ' + visible.scheduledDay : '待排',
+            visible.estimatedMin ? '预计 ' + visible.estimatedMin + ' 分钟' : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : ''
       const fields = details(visible)
-        .filter(([key]) => Object.hasOwn(labels, key))
+        .filter(([key]) => (task ? taskDetails.has(key) : Object.hasOwn(labels, key)))
         .map(([key, value]) => ({
           key,
           label: labels[key],
@@ -76,7 +96,7 @@ export function cloudVersions(entry, subjects) {
           }
         }
       }
-      return { side, title: description(visible), fields, pictures, invalid }
+      return { side, title: description(visible), schedule, fields, pictures, invalid }
     },
   )
 }

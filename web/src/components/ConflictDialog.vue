@@ -3,7 +3,8 @@
 // 本组件弹层让用户选择「保留本机（覆盖云端）」或「采用云端（丢弃本机改动）」，
 // 保证冲突可收敛、不再无限重试。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { syncState, resolveConflict } from '../sync/engine'
+import { resolveConflict } from '../sync/engine'
+import { visibleConflicts as visible, deferConflict } from '../composables/conflictReview'
 import { settingDifferences } from '../utils/settingDiff'
 import { cloudVersions } from '../utils/cloudVersions'
 import { useSubjectsStore } from '../stores/subjects'
@@ -12,8 +13,6 @@ import { askConfirm } from '../composables/useConfirm'
 
 const busy = ref(false)
 const error = ref('')
-const deferred = ref(new Set())
-const visible = computed(() => syncState.pendingConflicts.filter((c) => !deferred.value.has(c)))
 const hasCopies = ref(false)
 const hasOriginals = ref(false)
 const subjects = useSubjectsStore()
@@ -113,7 +112,6 @@ async function choose(entry, choice) {
             c.id
           }}」。已保留原有内容，请先备份并核对。其他记录可继续同步。
         </p>
-        <button class="cf-btn cloud" @click="deferred.add(c)">稍后处理</button>
       </div>
       <template v-else>
         <p class="cf-desc">
@@ -125,30 +123,12 @@ async function choose(entry, choice) {
             }}在另一台设备上被改动过，与本机待同步内容不一致。请选择保留哪一份。</template
           >
         </p>
-        <div v-if="c.type === 'task'" class="versions">
-          <div
-            v-for="(version, label) in { 本机: c.localRecord, 云端: c.serverRecord }"
-            :key="label"
-          >
-            <b>{{ label }}</b>
-            <div v-if="version">
-              <strong>{{ version.title }}</strong>
-              <small
-                >{{ version.done ? '已完成' : '未完成' }} ·
-                {{ version.dueDate ? '截止 ' + version.dueDate : '无截止日' }} ·
-                {{ version.scheduledDay ? '排期 ' + version.scheduledDay : '待排' }}</small
-              >
-              <small v-if="version.estimatedMin">预计 {{ version.estimatedMin }} 分钟</small>
-              <small v-if="version.acceptCriteria">验收要求 · {{ version.acceptCriteria }}</small>
-            </div>
-            <span v-else>已删除</span>
-          </div>
-        </div>
-        <div v-else-if="versions.length" :key="attemptId" class="versions">
+        <div v-if="versions.length" :key="attemptId" class="versions">
           <div v-for="version in versions" :key="version.side">
             <b>{{ version.side }}</b>
             <div class="entry">
               <strong>{{ version.title }}</strong>
+              <small v-if="version.schedule">{{ version.schedule }}</small>
               <small v-for="field in version.fields" :key="field.key">
                 {{ field.label }} · {{ field.value }}
               </small>
@@ -184,18 +164,8 @@ async function choose(entry, choice) {
           图片尚未全部显示，已保留两份记录。
           <button type="button" class="retry-pictures" @click="retryPictures">重新加载图片</button>
         </p>
-        <button
-          v-if="awaitingImages || hasOriginals"
-          type="button"
-          :disabled="busy"
-          class="defer"
-          @click="deferred.add(c)"
-        >
-          稍后处理
-        </button>
         <p v-if="error" class="cf-desc" role="alert">{{ error }}</p>
-        <button v-if="hasCopies" class="cf-btn cloud" @click="deferred.add(c)">稍后处理</button>
-        <div v-else class="cf-actions">
+        <div v-if="!hasCopies" class="cf-actions">
           <button
             class="cf-btn cloud"
             :disabled="busy || awaitingImages || hasOriginals"
@@ -217,6 +187,12 @@ async function choose(entry, choice) {
           </button>
         </div>
       </template>
+      <div class="defer-row">
+        <button type="button" :disabled="busy" class="defer" @click="deferConflict(c)">
+          稍后处理
+        </button>
+        <small>可在「我的」中的「数据与关于」重新核对</small>
+      </div>
     </div>
   </div>
 </template>
@@ -286,6 +262,15 @@ async function choose(entry, choice) {
   max-width: 100%;
   height: auto;
   border-radius: 8px;
+}
+.defer-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--sub);
+}
+.defer {
+  flex: none;
 }
 .defer,
 .retry-pictures {

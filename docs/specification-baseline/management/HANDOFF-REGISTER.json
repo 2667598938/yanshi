@@ -4755,7 +4755,7 @@
         "pr": 418,
         "code_candidate_sha": "a3cf9e90aa888547f198846b1730e059f76faa21",
         "candidate_sha": "a3cf9e90aa888547f198846b1730e059f76faa21",
-        "integration_ci": "in_progress"
+        "integration_ci": "success"
       },
       {
         "task_id": "GOV-355-MISTAKE-LOCAL-ORIGINALS",
@@ -4769,7 +4769,7 @@
         "pr": 419,
         "code_candidate_sha": "2539374e4911433b3c9f0d644adcd67336a52841",
         "candidate_sha": "2539374e4911433b3c9f0d644adcd67336a52841",
-        "integration_ci": "in_progress"
+        "integration_ci": "success"
       },
       {
         "task_id": "GOV-355-SESSION-COPY-REVIEW",
@@ -4783,7 +4783,7 @@
         "pr": 420,
         "code_candidate_sha": "74e3c91dd176131262c56bde07003c54c7b9dfb5",
         "candidate_sha": "74e3c91dd176131262c56bde07003c54c7b9dfb5",
-        "integration_ci": "in_progress"
+        "integration_ci": "success"
       },
       {
         "task_id": "GOV-355-SETTING-COPY-REVIEW",
@@ -4797,7 +4797,7 @@
         "pr": 421,
         "code_candidate_sha": "17e4ba9601d69471ce1e0e120fa9d18beda815c1",
         "candidate_sha": "17e4ba9601d69471ce1e0e120fa9d18beda815c1",
-        "integration_ci": "in_progress"
+        "integration_ci": "success"
       },
       {
         "task_id": "GOV-355-SHARED-REVISION-REVIEW",
@@ -4811,7 +4811,21 @@
         "pr": 422,
         "code_candidate_sha": "95f9d2ade6c1ba491e6a93dc2c41755a50d3d786",
         "candidate_sha": "95f9d2ade6c1ba491e6a93dc2c41755a50d3d786",
-        "integration_ci": "in_progress"
+        "integration_ci": "success"
+      },
+      {
+        "task_id": "GOV-355-CLOUD-COPY-COMPARISON",
+        "target_branch": "fix/cloud-copy-comparison-355",
+        "code_base_ref": "95f9d2ade6c1ba491e6a93dc2c41755a50d3d786",
+        "issue": 355,
+        "verification": "接续 #422 95f9d2ad（CI 8/10，后端与隔离浏览器运行中，尚无独审）。云端核对逐项展示科目、时间节点、专注和错题；未展示图片禁选，新增本机原件禁止云端覆盖。新增 6 项先复现后修复，前端定向 342 通过，Vitest 全量 1646 通过，唯一跳过的管理员流程另跑通过，Node 5 通过，构建与格式通过，SQLite Chromium 2 及隔离 PostgreSQL 17.12 Chromium 7 通过。",
+        "next_action": "继续 #343 回读最新候选 CI 及独审，核对其余已批准模块，保持 #354、#355、#356 的隔离回归。",
+        "base_branch": "dev",
+        "audit_status": "pending",
+        "pr": 423,
+        "code_candidate_sha": "01e00c7d76f4772b2540179458617af203984d60",
+        "candidate_sha": "01e00c7d76f4772b2540179458617af203984d60",
+        "integration_ci": "success"
       }
     ],
     "queue_review": {
@@ -4838,19 +4852,19 @@
         "learning": "codex-3"
       }
     },
-    "scope": "云端冲突核对科目、时间节点、专注与错题，防止未展示的本机原图丢失",
+    "scope": "从数据设置重新核对暂缓处理的同步冲突，补全任务科目与排期等对照，切换账号不复用旧选择",
     "workspace": "/workspace/yanshi-candidate",
     "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
     "integration_ci": "not_run",
     "release_status": "blocked",
-    "target_branch": "fix/cloud-copy-comparison-355",
-    "code_base_ref": "95f9d2ade6c1ba491e6a93dc2c41755a50d3d786",
+    "target_branch": "fix/reopen-sync-conflicts-355",
+    "code_base_ref": "01e00c7d76f4772b2540179458617af203984d60",
     "issue": 355,
     "base_branch": "dev",
     "audit_status": "pending",
-    "task_id": "GOV-355-CLOUD-COPY-COMPARISON",
-    "next_action": "继续 #343 回读最新候选 CI 及独审，核对其余已批准模块，保持 #354、#355、#356 的隔离回归。",
-    "verification": "接续 #422 95f9d2ad（CI 8/10，后端与隔离浏览器运行中，尚无独审）。云端核对逐项展示科目、时间节点、专注和错题；未展示图片禁选，新增本机原件禁止云端覆盖。新增 6 项先复现后修复，前端定向 342 通过，Vitest 全量 1646 通过，唯一跳过的管理员流程另跑通过，Node 5 通过，构建与格式通过，SQLite Chromium 2 及隔离 PostgreSQL 17.12 Chromium 7 通过。",
+    "task_id": "GOV-355-REOPEN-CLOUD-CONFLICTS",
+    "next_action": "继续按 #343 核对累计候选 CI 与独审，保持 #354、#355 和 #356 回归，检查其余已批准模块与共学本机验收。",
+    "verification": "接续 #423 01e00c7d（10/10 自动检查通过，尚无独审）。从数据与关于重新核对暂缓冲突，按副本身份避免重登沿用旧选择。补齐同名任务科目、时段、阶段、原排期等字段。新增 2 例修复前失败，修复后定向 50 项、Vitest 全量 1648 项、Node 5 项、管理 82 项、独立启动的管理员浏览器双宽度、构建和格式检查通过。SQLite 浏览器 3 项、隔离 PostgreSQL 17.12 浏览器 8 项通过，含两份离线版本、409、暂缓、重新核图和按第 2 版提交回读第 3 版。均为自测，独审及真实环境另计。",
     "integration_checks": [
       {
         "pr": 373,
