@@ -370,3 +370,95 @@ def test_unsigned_query_rejected():
         pytest.raises(PaymentError, match="验签头"),
     ):
         adapter.query("YS1", client=client)
+
+
+@pytest.fixture(params=["wechat", "alipay"])
+def outbound_adapter(request, monkeypatch):
+    from unittest.mock import Mock
+
+    if request.param == "wechat":
+        adapter = WechatPayAdapter(wechat_settings("fixture"))
+        sign = "_auth_header"
+    else:
+        adapter = AlipayAdapter(
+            SimpleNamespace(
+                alipay_app_id="fixture",
+                alipay_private_key="fixture",
+                alipay_public_key="fixture",
+                public_origin="https://fixture.invalid",
+            )
+        )
+        sign = "_sign"
+    monkeypatch.setattr(adapter, sign, Mock(return_value="fixture"))
+    return adapter, getattr(adapter, sign)
+
+
+@pytest.mark.parametrize("invalid", [True, False, "1", 1.5, 0, -1, None])
+def test_invalid_cents_never_signed_or_sent(outbound_adapter, invalid):
+    adapter, sign = outbound_adapter
+
+    def unexpected(request):
+        pytest.fail("invalid amount reached transport")
+
+    with httpx.Client(transport=httpx.MockTransport(unexpected)) as client:
+        with pytest.raises(PaymentError):
+            if isinstance(adapter, WechatPayAdapter):
+                adapter.create_native("ORDER", invalid, "fixture", client=client)
+            else:
+                adapter.create_page("ORDER", invalid, "fixture")
+        for amount, total in [(invalid, 100), (1, invalid)]:
+            with pytest.raises(PaymentError):
+                adapter.create_refund("ORDER", "REFUND", amount, total, client=client)
+    sign.assert_not_called()
+
+
+def test_over_refund_never_signed_or_sent(outbound_adapter):
+    adapter, sign = outbound_adapter
+    with (
+        httpx.Client(
+            transport=httpx.MockTransport(lambda _: pytest.fail("unexpected send"))
+        ) as client,
+        pytest.raises(PaymentError),
+    ):
+        adapter.create_refund("ORDER", "REFUND", 101, 100, client=client)
+    sign.assert_not_called()
+
+
+def test_injected_transport_cannot_fall_back_to_live_http(outbound_adapter, monkeypatch):
+    adapter, _ = outbound_adapter
+    calls = []
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("injected client was bypassed")
+
+    monkeypatch.setattr(httpx, "get", forbidden)
+    monkeypatch.setattr(httpx, "post", forbidden)
+
+    class OfflineClient:
+        def __bool__(self):
+            return False
+
+        def post(self, *args, **kwargs):
+            calls.append("post")
+            raise httpx.ConnectError("fixture")
+
+        def get(self, *args, **kwargs):
+            calls.append("get")
+            raise httpx.ConnectError("fixture")
+
+    client = OfflineClient()
+    with pytest.raises(PaymentError):
+        adapter.query("ORDER", client=client)
+    with pytest.raises(PaymentError):
+        adapter.create_refund("ORDER", "REFUND", 1, 100, client=client)
+    with pytest.raises(PaymentError):
+        if isinstance(adapter, WechatPayAdapter):
+            adapter.query_refund("REFUND", client=client)
+        else:
+            adapter.query_refund("REFUND", client=client, order_no="ORDER")
+    if isinstance(adapter, WechatPayAdapter):
+        with pytest.raises(PaymentError):
+            adapter.create_native("ORDER", 100, "fixture", client=client)
+        assert calls == ["get", "post", "get", "post"]
+    else:
+        assert calls == ["post", "post", "post"]
