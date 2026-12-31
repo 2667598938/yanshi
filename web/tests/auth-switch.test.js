@@ -582,3 +582,89 @@ it('本人本机库未就绪时，暂不处理已有冲突，保留两份内容�
   expect((await db.tasks.get(id)).title).toBe('云端')
   expect(await db.syncMeta.get('conflict:' + id)).toBeUndefined()
 })
+
+it('缓存身份离线激活后只先续期，Cookie 不属于本人时手动和自动同步均不发数据', async () => {
+  const auth = useAuthStore()
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('tasks', { id: 'offline', title: '本人缓存' })
+  const pending = await db.outbox.toArray()
+  authApi.refresh
+    .mockRejectedValueOnce(new TypeError('offline'))
+    .mockResolvedValue({ access_token: 'other', user: { id: 32 } })
+  await auth.restore()
+  await afterLogin(31)
+  await syncNow()
+  await vi.advanceTimersByTimeAsync(2000)
+  await waitForSync()
+  expect(authApi.refresh).toHaveBeenCalledTimes(2)
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(syncApi.records).not.toHaveBeenCalled()
+  expect(await db.outbox.toArray()).toEqual(pending)
+})
+
+it('恢复请求等待期间暂停旧会话同步，失败后保留原队列', async () => {
+  const auth = useAuthStore()
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('tasks', { id: 'before', title: '恢复前' })
+  const pending = await db.outbox.toArray()
+  const gate = Promise.withResolvers()
+  authApi.refresh.mockReturnValueOnce(gate.promise)
+  const restoring = auth.restore()
+  await syncNow()
+  await vi.advanceTimersByTimeAsync(2000)
+  await waitForSync()
+  gate.reject(new TypeError('offline'))
+  await restoring
+  expect(syncApi.commands).not.toHaveBeenCalled()
+  expect(syncApi.records).not.toHaveBeenCalled()
+  expect(await db.outbox.toArray()).toEqual(pending)
+})
+
+it.each(['logout', 'relogin', 'interrupted'])(
+  '在途回执遇到 %s，不确认原批次或继续拉取',
+  async (action) => {
+    const auth = useAuthStore()
+    await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+    await writeRecord('tasks', { id: 'held', title: '待回执' })
+    const pending = await db.outbox.toArray()
+    const gate = Promise.withResolvers()
+    const started = Promise.withResolvers()
+    syncApi.commands.mockImplementationOnce(async (operationId, changes) => {
+      started.resolve()
+      await gate.promise
+      return {
+        operationId,
+        changed: changes.map(({ id, record }) => ({ id, record, revision: 1 })),
+      }
+    })
+    const running = syncNow()
+    await started.promise
+    const batch = await db.syncMeta.get('pendingLearningCommand')
+    if (action === 'logout') auth.clear()
+    if (action === 'relogin') auth.sessionGeneration++
+    if (action === 'interrupted') auth.awaitingLocalAccount = true
+    gate.resolve()
+    await running
+    expect(await db.outbox.toArray()).toEqual(pending)
+    expect(await db.syncMeta.get('pendingLearningCommand')).toEqual(batch)
+    expect(syncApi.records).not.toHaveBeenCalled()
+  },
+)
+
+it('加载本人缓存后的凭证更新成功只能恢复原账号待发记录', async () => {
+  const auth = useAuthStore()
+  await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
+  await writeRecord('tasks', { id: 'offline-retry', title: '本人缓存' })
+  authApi.refresh
+    .mockRejectedValueOnce(new TypeError('offline'))
+    .mockResolvedValueOnce({ access_token: 'renewed-a', user: { id: 31 } })
+  syncApi.commands.mockImplementationOnce(async (operationId, changes) => {
+    expect(auth.accessToken).toBe('renewed-a')
+    return { operationId, changed: changes.map(({ id, record }) => ({ id, record, revision: 1 })) }
+  })
+  await auth.restore()
+  await afterLogin(31)
+  expect(auth.accessToken).toBe('renewed-a')
+  expect(syncApi.commands).toHaveBeenCalledTimes(1)
+  expect(await db.outbox.count()).toBe(0)
+})

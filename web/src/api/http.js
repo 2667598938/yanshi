@@ -1,5 +1,6 @@
 // 统一 HTTP 封装：Bearer 注入、access 过期自动刷新一次、统一 {code,message,data} 解包。
 // 开发期经 Vite proxy 转发到 127.0.0.1:8000，生产同源，无需写绝对地址。
+import { syncSession } from '../sync/session'
 import { useAuthStore } from '../stores/auth'
 
 const BASE = '/api/v1'
@@ -45,6 +46,8 @@ function buildOptions(method, body, headers) {
 }
 
 async function request(method, path, { body, query, auth = true, raw = false, timeoutMs } = {}) {
+  const sync = path.startsWith('/sync/') ? syncSession() : null
+  sync?.assertCurrent()
   const authStore = useAuthStore()
   const owner = authStore.user?.id
   const generation = authStore.sessionGeneration
@@ -80,6 +83,7 @@ async function request(method, path, { body, query, auth = true, raw = false, ti
     const ok = await authStore.tryRefresh({ throwOnError: true })
     if (auth) accountGuard(authStore, owner, generation)
     if (ok) {
+      sync?.assertCurrent()
       headers['Authorization'] = 'Bearer ' + authStore.accessToken
       options = buildOptions(method, body, headers)
       const retried = await perform(url, options, timeoutMs)
