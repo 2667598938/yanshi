@@ -66,6 +66,10 @@ const enabled = ref(true)
 const keyReady = ref(false)
 const access = ref(true)
 const personalApiRetired = ref(false)
+const personalEntryDisabled = computed(
+  () =>
+    features.value.personal_api_enabled === false || catalog.value?.personal_api_enabled === false,
+)
 // Legacy per-request quotas apply only while the personal service is available.
 const usage = ref(null)
 const usageText = computed(() => {
@@ -2130,6 +2134,9 @@ async function importTasks() {
           <p v-if="blocked === 'loading'" role="status">正在连接 AI 服务…</p>
           <div v-else-if="blocked === 'platform'">
             <p>{{ platformStatus }}</p>
+            <p v-if="personalEntryDisabled">
+              个人 API 密钥入口已停用，请联系管理员确认平台模型权限。
+            </p>
             <button class="btn btn-outline" :disabled="catalogLoading" @click="loadCatalog">
               刷新模型目录
             </button>
@@ -2861,6 +2868,9 @@ async function importTasks() {
                   {{ catalogModels.length }}</span
                 >
               </div>
+              <p v-if="personalEntryDisabled" class="msg-usage">
+                个人 API 密钥入口已停用，模型由平台统一配置。
+              </p>
               <p v-if="catalogLoading" class="msg-usage" role="status">正在读取授权模型…</p>
               <div v-else-if="catalogError" class="composer-status">
                 <span>{{ catalogError }}</span><button class="act-btn" @click="refreshModelCatalog">

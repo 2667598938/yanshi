@@ -1364,6 +1364,25 @@ function platformFileCatalog(capabilities = ['text']) {
   })
 }
 
+it('个人密钥入口停用后明确展示状态，目录失联也不读取历史密钥或切回个人服务', async () => {
+  aiApi.enabled.mockResolvedValue({ enabled: false, access: true, personal_api_enabled: false })
+  platformFileCatalog()
+  aiPlatform.wallet.mockRejectedValue(Object.assign(new Error('未启用'), { status: 404 }))
+  await render({ consent: false })
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('#ai-model-menu').text()).toContain('个人 API 密钥入口已停用')
+  expect(wrapper.text()).not.toContain('使用已配置的个人服务')
+  await wrapper.get('.model-trigger').trigger('click')
+  aiPlatform.catalog.mockRejectedValueOnce(new Error('离线'))
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.ai-guide').text()).toContain('个人 API 密钥入口已停用')
+  expect(aiApi.key).not.toHaveBeenCalled()
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
+
 it('目录已开放且钱包明确关闭时，可直接使用授权模型发送', async () => {
   platformFileCatalog()
   aiPlatform.wallet.mockRejectedValueOnce(
