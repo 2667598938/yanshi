@@ -28,6 +28,9 @@ from app.time import utcnow
         "invalid_snapshot",
         "invalid_days",
         "blank_reference",
+        "invalid_reference",
+        "unknown_channel",
+        "receipt_before_confirmation",
         "credit_after_fulfillment",
         "missing_receipt_time",
         "late_receipt",
@@ -69,6 +72,7 @@ def test_manual_grant_requires_exact_original_proof(case):
         order_id=7,
         user_id=2 if case == "wrong_user" else 1,
         confirmed_at=now,
+        payment_channel="unknown" if case == "unknown_channel" else "cash",
         payment_reference="offline-7",
         amount_cents=1 if case == "wrong_amount" else 1900,
         currency="CNY",
@@ -94,6 +98,10 @@ def test_manual_grant_requires_exact_original_proof(case):
         order.product_snapshot["days"] = True
     if case == "blank_reference":
         receipt.payment_reference = " "
+    if case == "invalid_reference":
+        receipt.payment_reference = evidence.payment_reference = "offline 7"
+    if case == "receipt_before_confirmation":
+        receipt.confirmed_at = order.confirmed_at - timedelta(seconds=1)
     if case == "credit_after_fulfillment":
         order.confirmed_at = now + timedelta(hours=1)
     if case == "missing_receipt_time":

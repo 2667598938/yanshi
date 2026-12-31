@@ -1,5 +1,7 @@
 """Validate offline evidence under order and buyer locks. Never transfer funds."""
 
+import re
+
 from sqlalchemy import select
 
 from ..errors import ApiError
@@ -88,9 +90,10 @@ def _verify_original(db, order, buyer, receipt, evidence, now):
         or receipt.order_id != order.id
         or receipt.user_id != buyer.id
         or not getattr(receipt, "confirmed_at", None)
-        or receipt.confirmed_at > order.fulfilled_at
+        or not order.confirmed_at <= receipt.confirmed_at <= order.fulfilled_at
         or (receipt.refunded_at is not None and receipt.refunded_at < order.fulfilled_at)
-        or not (receipt.payment_reference or "").strip()
+        or getattr(receipt, "payment_channel", None) not in {"wechat", "alipay", "bank", "cash"}
+        or not re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", receipt.payment_reference or "")
         or receipt.amount_cents != order.amount_cents
         or receipt.currency != order.currency
         or evidence is None
