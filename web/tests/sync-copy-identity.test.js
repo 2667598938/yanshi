@@ -11,6 +11,7 @@ import {
   resolveLocalCopy,
   syncNow,
   syncState,
+  waitForSync,
   writeRecord,
 } from '../src/sync/engine'
 
@@ -181,4 +182,51 @@ it('序列化相同的不同原图不能证明旧首登副本等价', async () =
   const saved = await db.outbox.toArray()
   expect(await Promise.all(saved.map((item) => item.record.images[0].text()))).toEqual(['x', 'y'])
   expect(syncApi.commands).not.toHaveBeenCalled()
+})
+
+it('本机编辑标记写入中断时，分表、两份原件和基线一并回滚', async () => {
+  const id = 'rollback'
+  await writeRecord('subjects', { id, name: '科目二', _rev: 4 })
+  const [mine] = await db.outbox.toArray()
+  await db.outbox.add({
+    ...mine,
+    id: undefined,
+    version: 'other',
+    record: { ...mine.record, name: '科目一' },
+  })
+  const original = await db.outbox.toArray()
+  function interrupt(key) {
+    if (key.startsWith('editing:')) throw new Error('存储中断')
+  }
+  db.syncMeta.hook('creating', interrupt)
+  try {
+    await expect(patchRecord('subjects', id, { name: '科目一' })).rejects.toThrow('存储中断')
+  } finally {
+    db.syncMeta.hook('creating').unsubscribe(interrupt)
+  }
+  await reopen()
+  expect(await db.outbox.toArray()).toEqual(original)
+  expect(await db.subjects.get(id)).toEqual({ id, name: '科目二', _rev: 4 })
+})
+
+it('在途命令之后连续两次编辑，断网重开继承原回执且只追发最后的版本', async () => {
+  const id = 'edits'
+  await writeRecord('tasks', { id, title: '初稿', _rev: 4 })
+  syncApi.commands.mockRejectedValueOnce(new Error('offline'))
+  expect(await syncNow()).toBe(false)
+  await patchRecord('tasks', id, { title: '第一轮' })
+  await patchRecord('tasks', id, { title: '第二轮' })
+  await reopen()
+  syncApi.commands.mockImplementation(async (operationId, changes) => ({
+    operationId,
+    changed: changes.map((change) => ({ ...change, revision: change.expectedRevision + 1 })),
+  }))
+  await syncNow()
+  await waitForSync()
+  expect(syncApi.commands.mock.calls[1]).toEqual(syncApi.commands.mock.calls[0])
+  expect(syncApi.commands.mock.calls[2][1]).toMatchObject([
+    { id, expectedRevision: 5, record: { title: '第二轮' } },
+  ])
+  expect(await db.outbox.count()).toBe(0)
+  expect(await db.tasks.get(id)).toEqual({ id, title: '第二轮', _rev: 6 })
 })
