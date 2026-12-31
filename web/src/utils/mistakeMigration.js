@@ -2,10 +2,11 @@ import { REVIEW_INTERVALS } from '../data/subjects'
 
 const OLD_TO_NEW_STAGE = [3, 4, 5, 6, 7, 7]
 
-// Keep the legacy conversion and the recovery comparator on the same rules.
+// 旧排期只保存学习日。与今日稍后分界一致，按北京时间零点首次转换。
+// 已有 UTC 时间戳和复习历史不参与转换。
 export function legacyMistakePatch(row, { allowFallback = true } = {}) {
   if (typeof row.nextReviewAt !== 'string') return null
-  const dueMs = new Date(`${row.nextReviewAt}T00:00:00`).getTime()
+  const dueMs = Date.parse(`${row.nextReviewAt}T00:00:00+08:00`)
   if (!row.mastered && !Number.isFinite(dueMs) && !allowFallback) return null
   return {
     stage: row.mastered
@@ -32,8 +33,13 @@ function canonical(value) {
 export function isProvenMissedLegacyMigration(localRecord, cloudRecord) {
   const patch = legacyMistakePatch(cloudRecord, { allowFallback: false })
   if (!patch || typeof localRecord.nextReviewAt === 'string') return false
-  return (
-    JSON.stringify(canonical(localRecord)) ===
-    JSON.stringify(canonical({ ...cloudRecord, ...patch }))
-  )
+  // 已按旧设备午夜转换但漏入队的记录，仍须逐字段匹配旧结果。
+  // 只识别已有时间戳，不能用设备时区生成新的排期。
+  if (localRecord.nextReviewAt !== patch.nextReviewAt) {
+    const previous = Date.parse(`${cloudRecord.nextReviewAt}T00:00:00`)
+    if (cloudRecord.mastered || !Number.isFinite(previous) || localRecord.nextReviewAt !== previous)
+      return false
+  }
+  const expected = { ...cloudRecord, ...patch, nextReviewAt: localRecord.nextReviewAt }
+  return JSON.stringify(canonical(localRecord)) === JSON.stringify(canonical(expected))
 }

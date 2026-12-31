@@ -1,6 +1,6 @@
 # 研时（yanshi）
 
-四个 Codex 共同开发请从[四人分工与开工指令](docs/specification-baseline/management/FOUR-CODEX.md)进入。[首轮任务队列](docs/specification-baseline/management/FOUR-CODEX-QUEUE.json)列出每人的负责人、输入提交、可写范围和验收条件。
+从[四通道协议](docs/specification-baseline/COLLABORATION-PROTOCOL.md)和[任务流程](docs/specification-baseline/management/NEXT-TASK.md)进入。各通道独立工作，按 PR 交付。
 
 > **重建工程入口（2026-12-02）**：[统一工程规范总索引](docs/specification-baseline/ENGINEERING-INDEX.md) · [豆包唯一开发入口](docs/specification-baseline/DOUBAO-START-HERE.md)。以下旧项目说明保留为既有实现资料，不代表新规范已实现；R1-01A/B 原始成果已归档，远端全量回读及历史资产处置见总索引；缺失合同不得自行补写或实施。
 
@@ -160,15 +160,14 @@ npm run build
 ## 分支与提交规范
 
 - `main`：稳定分支，只接受通过检查的合并
-- `dev`：日常开发分支
-- 功能 / 修复建议从 `dev` 切出独立分支，完成后发 PR 合回 `dev`
+- 从最新 `origin/main` 按通道建分支，目标为 `main`。旧 `dev` 停用。
 - 提交信息使用类型前缀：`feat` / `fix` / `docs` / `refactor` / `style` / `chore` / `test`
 
 ```bash
-git switch dev
-git switch -c feat/room-invite
+git fetch origin
+git switch -c web/room-invite origin/main
 # 开发、测试、提交
-git push -u origin feat/room-invite
+git push -u origin web/room-invite
 ```
 
 ## 部署
@@ -192,6 +191,8 @@ git push -u origin feat/room-invite
 - **没有选择按钮怎么办？** 只有尚未同步、能匹配本机内容且没有在途请求或云端冲突的上述记录才可能开放选择。看到「暂时无法在此选择」时请保留本机数据，不要清除浏览器存储或手动修改同步队列。
 
 ## 更多文档
+
+**[唯一项目状态入口](docs/specification-baseline/management/STATUS.md)** 汇总开放问题、合并与发布门禁。历史进度文档保留供追溯。
 
 - 当前架构基线（v4.0，2026-10-25）：[server/docs/ARCHITECTURE.md](server/docs/ARCHITECTURE.md)
 - 产品 / 数据 / 同步设计原文：[docs/design-2026-10-25/](docs/design-2026-10-25/)

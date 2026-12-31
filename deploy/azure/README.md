@@ -6,7 +6,7 @@
 
 ## 发布前门槛
 
-- 代码经PR进入dev，再发布到main；等待main的完整CI，不部署移动分支或失败提交。CI包括依赖审计、单元测试、迁移、镜像构建、Nginx配置、代理、安全头、生产密码登录、重启、卷与备份恢复。
+- 任务分支经 PR 进入 main；等待main的完整CI，不部署移动分支或失败提交。CI包括依赖审计、单元测试、迁移、镜像构建、Nginx配置、代理、安全头、生产密码登录、重启、卷与备份恢复。
 - Python直接版本在`server/requirements.txt`，完整解析与文件哈希在`server/requirements.lock`。安装用`pip install --require-hashes -r requirements.lock`；更新直接版本后，在干净Python3.12环境重新生成hash lock并验证Linux/Windows。cryptography已固定50.0.2，旧46.0.3密文有兼容测试。不要单独在服务器临时升级依赖。
 - Action固定完整commit，API与web制品记录digest。`release-azure.yml`只跟随main成功CI，默认仅构建；`DEPLOY_ENABLED=true`才会部署。构建/部署前均拒绝过期main SHA。
 - 当前私有仓库规则集功能受GitHub套餐限制，保护能力需核对；保持私有并限制写权限，默认先人工发布。无需为此公开仓库。不要把存在CI等同于强制合并门禁。
@@ -77,6 +77,10 @@ sudoedit /etc/yanshi/server.env
 不在首次发布脚本自动导入任何本地预览数据，不会清空服务器卷。不要在用户仍写入时直接复制SQLite主文件而漏掉WAL，应使用一致性快照。
 
 ### 发布前核对数据库
+
+`ROOM_SFU_ENABLED=false` 是当前发布条件。Azure 和阿里云均拒绝开启，见[独立容量验收](../../docs/specification-baseline/management/SFU-ACCEPTANCE.md)。
+
+发布期间冻结宿主配置和卷映射。脚本在停服前后及迁移前比对 server.env 与 compose.yaml 的摘要，不输出摘要或配置内容。配置变化、数据库父目录缺失或经符号链接间接访问均会中止。已有文件要求本次备份命令退出成功并输出完整的“隔离恢复校验通过”行。旧镜像如无此回执，先在隔离环境核验兼容性。保存本次备份、恢复输出和版本号，服务停写后的失败不自动启动旧版。
 
 更新宿主脚本时要一起替换 `yanshi-deploy` 和 `yanshi-backup`。单独更新 API 镜像不会替换宿主脚本。发布预检使用迁移和备份读取的 `Settings().database_url`，支持卷内绝对路径的 SQLite 文件，例如 `sqlite:////var/lib/yanshi/prod.sqlite` 或 `sqlite:////var/lib/yanshi/custom.sqlite`。文件所在目录应已创建，并允许容器用户 10001 访问。内存库、SQLite URI、文件符号链接、卷外路径和其他数据库后端不适用此发布流程。
 
@@ -163,3 +167,17 @@ df -h
 密码登录/刷新/退出及邮件找回；管理员创建成员；账号/VIP不自动入房；好友房间邀请、房主审批、共享确认和跨房间隔离；两设备计时独占、暂停、跨页共学、后台暂离/90秒离线；隐私后端隔离；七牛题图/解析/相册跨设备；AI本人Key/模型/真实SSE/公式/历史/学习摘要/人工确认导入与撤销；重启数据持久、备份与隔离恢复。电脑和手机都要实测。
 
 CI中的生产冒烟只在GitHub临时runner使用伪配置，不调用真实七牛、SMTP或收费模型，不代表上述真实环境验收已经完成。
+
+## #367 隔离回归记录
+
+2026-12-31 在 `df91dd29a82f6e9a693cf354da4b42d29ebd9526` 的 API 源码上挂载本次部署脚本。构建临时挂载系统 CA，保留依赖哈希校验。测试镜像 ID 为 `sha256:74a8e2abce71ba320d1dc833da5b3219a62d9cdca1c5e566e152867790fcdd48`，仅用于本机。按 [ci-smoke.sh](ci-smoke.sh) 的无网络、只读根目录及 tmpfs 参数执行 [ci-preflight.sh](ci-preflight.sh)，退出 0，共 33 次发布断言，7 次额外恢复回读（含失败后的原包复核）。
+
+| 场景 | 合成数据结果 |
+| --- | --- |
+| 首次无文件、首次零字节文件 | 前者允许初始化，后者先校验备份，两者均进入迁移和初始化入口 |
+| 默认库、自定义旧库 | 实际恢复 marker 分别为 prod 和 custom，附件原字节一致 |
+| 仅余上版记录且缺库、空库、错误库、卷外、链接、非 SQLite、SFU 强开 | 停服前拒绝 |
+| I/O 错误、空成功输出、外键恢复失败 | 停写后未进入迁移，原可恢复包不变，外键失败保留隔离故障包 |
+| 备份后配置漂移 | 当次快照可读，迁移被拒绝 |
+
+本轮默认库备份 SHA-256 为 `abda05013d6e1f12df7ee37fde27d0923abe3a9052243aedbdbdab8d3ba39d16`，首次自定义库备份为 `634522a0b5f11259715912e9081ea21f944677757f3f34765ab0b01e5dd68de7`。快照含时间，重跑摘要会变化。临时卷随测试销毁，不上传数据库。结果仅覆盖隔离脚本，真实主机和生产恢复未验收。

@@ -13,6 +13,14 @@ export API_IMAGE="ghcr.io/2667598938/yanshi-api@$2"
 export WEB_IMAGE="ghcr.io/2667598938/yanshi-web@$3"
 compose() { docker compose -p yanshi -f /opt/yanshi/compose.yaml "$@"; }
 [[ -r /etc/yanshi/server.env && -f /opt/yanshi/compose.yaml ]]
+# Compose re-reads both files on every invocation. Never migrate after a config swap.
+release_inputs() { sha256sum /etc/yanshi/server.env /opt/yanshi/compose.yaml; }
+inputs=$(release_inputs)
+check_inputs() {
+  local current
+  current=$(release_inputs)
+  [[ $current == "$inputs" ]] || { echo 'Release inputs changed. Recheck backup target.' >&2; exit 1; }
+}
 compose config --quiet
 compose pull
 # Check production configuration without printing secrets or changing business data.
@@ -34,8 +42,11 @@ if (url.drivername not in ("sqlite", "sqlite+pysqlite") or not url.database
     raise SystemExit("Azure release requires a SQLite file on the data volume")
 database=Path(url.database)
 if (not database.is_absolute() or ".." in database.parts or database.is_symlink()
+        or any(parent.is_symlink() for parent in database.parents)
         or data_root not in database.resolve().parents):
     raise SystemExit("Database must stay on the data volume")
+if s.room_sfu_enabled:
+    raise SystemExit("ROOM_SFU_ENABLED must remain false pending #426 and #431")
 assert s.environment=="production", "Production settings required"
 assert len(s.jwt_secret)>=48 and len(s.ai_key_enc_secret)>=48, "Strong independent secrets required"
 assert s.public_origin=="https://duzhi.xin" and s.cors_list==["https://duzhi.xin"], "Unexpected public origin"
@@ -50,6 +61,8 @@ if s.registration_open:
 assert len(s.admin_password)>=12 and len(s.admin_password.encode())<=72, "Strong administrator password required"
 assert not any("REPLACE_WITH" in str(v) for v in s.model_dump().values()), "Replace template values first"
 assert tuple(map(int,version("cryptography").split(".")[:3])) >= (50,0,2), "Security dependency upgrade required"
+if not database.parent.is_dir():
+    raise SystemExit("Missing database directory")
 if not database.exists():
     print("missing")
 elif not database.is_file():
@@ -82,7 +95,8 @@ else:
                 raise SystemExit("Unsupported Yanshi migration revision")
     print("present" if objects else "empty")')
 first_release=true
-if [[ -e /etc/yanshi/release.env || -e /etc/yanshi/previous-release.env ]]; then
+if [[ -e /etc/yanshi/release.env || -L /etc/yanshi/release.env ||
+      -e /etc/yanshi/previous-release.env || -L /etc/yanshi/previous-release.env ]]; then
   first_release=false
 fi
 case "$database_state" in
@@ -95,11 +109,16 @@ case "$database_state" in
   *) echo 'Unexpected database preflight result.' >&2; exit 1 ;;
 esac
 echo 'Production configuration preflight passed'
+check_inputs
 compose stop web api
+check_inputs
 if [[ $database_state != missing ]]; then
-  compose run --rm --no-deps -v /var/backups/yanshi:/backup api \
-    python scripts/backup.py --output /backup --keep 14 --verify-restore
+  report=$(compose run -T --rm --no-deps -v /var/backups/yanshi:/backup api \
+    python scripts/backup.py --output /backup --keep 14 --verify-restore)
+  grep -Fxq '隔离恢复校验通过' <<<"$report" || { echo 'Missing restore confirmation.' >&2; exit 1; }
+  printf '%s\n' "$report"
 fi
+check_inputs
 compose run --rm --no-deps api python -m alembic upgrade head
 if [[ $first_release == true ]]; then
   compose run --rm --no-deps api python -m app.seed --quiet

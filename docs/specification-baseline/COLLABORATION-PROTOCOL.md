@@ -1,46 +1,21 @@
-# Yanshi 研时｜Owner—研究审计方—实施方协作协议
+# 研时协作协议
 
 ## 当前协作模式
 
-2026-12-07，Owner 采用现有项目增量维护及单执行者串行研发。授权记录见 [AUTH-OWNER-SINGLE-20261207](management/AUTHORIZATION-LEDGER.json)。本节取代下方历史流程的并行派工、从零重建及已被替代的逐轮审批。沿用原任务 ID、合同、验收、独立审计和发布门禁。
+Owner 启用四通道并行，取代串行派工和交接锁。各通道可同时读、写、测试、推送自己的任务分支，无须等待其他通道空闲。旧卡与交接记录仅作证据。授权见 [AUTH-OWNER-PARALLEL](management/AUTHORIZATION-LEDGER.json)。
 
-- [中央队列](management/FOUR-CODEX-QUEUE.json) 的 `single_writer` 是当前写入权及活动卡的唯一记录。原角色字段保留用于历史追溯。原写入授权按 Owner 指令暂停；本地工作树检查和远端活动记录只能证明可观察范围。发现其他写入或未交接修改时，保存现场并暂停受影响分支。
-- 实施、修复、证据和队列维护依次由当前执行者持有。审查者可只读独立审查，或在执行者停写后串行接任。自测、独立审计、合并与生产发布分别登记。
-- 每次切片按[领取合同](management/NEXT-TASK.md)记录当前任务、分支、完整 SHA、结果和下一步；每次接任按[交接台账](management/HANDOFF-REGISTER.json)恢复并核对真实 GitHub 状态。
+| 通道与分支前缀 | 独占写入范围 |
+| --- | --- |
+| `platform/` | 根目录 `AGENTS.md`、`README.md`、`CONTRIBUTING.md`、`CHANGELOG.md`、`SECURITY.md`、`CODEOWNERS`，以及 `.github/`、`deploy/`、`tools/` 和下列规范管理路径 |
+| `backend/` | `server/` |
+| `web/` | `web/` |
+| `docs/` | `docs/` 中扣除规范管理路径后的部分 |
 
-### 暂无写入任务
+规范管理路径指 `docs/specification-baseline/` 下的 `management/`、`COLLABORATION-PROTOCOL.md`、`ENGINEERING-INDEX.md`、`DOUBAO-START-HERE.md`。未列路径只读。禁止用重命名、符号链接或生成物跨界。跨界需求按通道拆 PR 并互链，先落实共享合同，只有直接依赖方等待。遇到他人未提交修改时保留现场，另开工作树。
 
-串行交接时，中央队列的 `single_writer` 与交接台账的 `current_checkpoint` 同步设置 `state: "idle"`，将 `task_id`、`target_branch`、`workspace`、`spec_ref`、`code_base_ref` 显式置为 `null`。清除当前写入指令，保留串行执行角色与原派工暂停标记。此时不得有 `assigned`、`working` 或 `fixing` 的任务。已交付记录、待审卡和发布阻断继续保留，历史分支名不授予写入权。
+## 交付与验证
 
-重新领取时先核对授权、依赖、外部会话和远端提交。两份记录同步改为 `state: "claimed"`，绑定真实任务、工作目录、分支、规范和代码基准，并登记一致的下一步。旧记录缺少 `state` 时仍按原有领取规则核验。运行 `python3 tools/codex_queue.py` 和 `python3 -m unittest discover -s tools -p 'test_codex_*.py'` 核对队列及交接。
-
-## 历史 C2 协议
-
-版本：2026-12-02 / C2。依据 Owner 已批准的统一入库 Q4、Q5、Q6；本协议只固化交付流程，不改变任何业务决策、准入闸门或代码写权限。唯一仓库 `2667598938/yanshi`，不得混同 StudyWeave 研序。
-
-## 1. 职责与权力
-- Owner：唯一产品决策者；批准决策、每轮规范推送、实施范围、代码推送、合并与部署（分别授权）；对实质变更与风险作裁决。
-- ChatGPT：负责需求研究、交互与视觉规范、架构与 ADR、领域/数据权威、API/事件/安全合同、验收矩阵；获批后负责规范及原件入库、独立远端核验；独立审计实施结果；不自行实施业务代码。
-- 豆包：负责已授权切片的本地实施（前后端、DDL/迁移、联调、真实测试、修复）；不得自行改变产品、接口、权限、安全和业务规则；不得把候选合同或历史资料当正式规则。当前 A1–A5 仍仅既有本地隔离授权；任何远端写入、合并、部署另行授权。
-- GitHub：共同的版本化事实来源。聊天只用于讨论、决策及派发任务；聊天附件和本地 ZIP 不是已入库的证明。两套 AI 不假定能自动互相通信或读取彼此本机。
-
-## 2. 每轮状态机
-研究中 → 候选评审 → Owner 决策/批准规范写入 → 原件及规范实际入库 → 固定提交逐路径及摘要核验 → 更新总索引、开发入口和任务包 → Owner 独立实施授权 → 本地实施及证据 → 独立审计 → 整改/复审 → Owner 独立代码推送授权 → 远端核验 → Owner 独立合并授权 → 阶段结案。
-状态必须区分 local_generated、blob_created、ref_updated、remote_verified、research_approved、implementation_authorized、runtime_verified、merged；blocked、fail、not_run 不得改称通过。不得重复征求已批准的同范围文档入库，不得把批准文档写入视为批准实施。没有完整核验的依赖阶段不启动。
-
-## 3. 固定开发交接合同
-每轮入口须列 repository、stage/slice ID、spec_ref（规范固定提交）、code_base_ref（实际代码父提交，可能不同分支）、code_target（独立本地工作目录/目标分支）、授权范围与禁止项、必读文件相对路径及 SHA-256、源需求/决策/验收 ID、依赖与闸门、实施顺序、完成标准、提交证据格式。
-主规范在 main；隔离底座在 rebuild/r1-00-foundation。读取 main 的规范不能把 main 当成隔离代码父基线；分别取固定版本，不盲目 merge/cherry-pick。缺文件、摘要不一致、父基线漂移或权限不明即停止受影响任务，列出精确路径、期望/实际 SHA、错误，不使用旧版自行补齐。
-
-## 4. 豆包开工与返回
-开工前实际读取 [唯一开发入口](DOUBAO-START-HERE.md)、[总索引](ENGINEERING-INDEX.md)、[入库核验](review-archives/unified-inventory-20261202/import-status.json)，验证所需文件和原始 ZIP；提供 repo、规范提交、代码父提交、工作树、路径白名单、缺失项与摘要核验结果。候选物理字段按原合同先审查，冲突上报。禁止生产数据、真实用户/邮件、部署、旧业务修改。
-阶段返回：实际本地提交或 diff（不假造 Git SHA）、文件清单、需求/验收 ID 对应、DDL 与迁移日志、API 与 UI 实现、命令/环境/退出码/真实输出、证据路径和 SHA-256、pass/fail/blocked/not_run、未解决问题和风险。无远端写入授权时用安全去敏的补丁和证据包交接给 Owner，不称已推送。必要时 Owner 转交附件一次；不得为规避权限自动建立远端分支。获批准后将证据、代码及审计整改记录放在明确批准的远端分支，由研究审计方回读；不以静态检查替代运行测试，不以 SQLite 代替规定的 PostgreSQL 并发测试。
-
-## 5. 审计与授权
-研究审计方必须基于实际代码/补丁与原始证据，核对范围、产品行为、页面状态、API、事务/锁/权限、安全和运行测试；按 blocker/major/minor 分级，给出文件、复现步骤、影响及整改验收；证据不可访问即标 blocked，不能据实施方自述签字。整改只在批准范围内开展。每次实际远端写入报告完整 commit SHA、分支、变更路径、原始摘要及回读结果；任何跨分支合并、生产迁移、真实服务及部署均不隐含授权。
-
-## 6. 当前事实与限制
-截至本协议基线 main 491b0371217f3a703e330c5ae24098e34dfb69f2，R1-01A admission 18/18、handoff 11/11、R1-01B 17/17、隔离 CI 8/8 原件远端 SHA-256 核验已通过；具体固定读回提交见 import-status.json。较早历史资产仍待完整归档、去重及隔离；未通过的历史闸门保留，B1/B2/R1-02 新研究暂不启动，三者业务实施未授权。A00-05 partial、A00-08 blocked、F0-A01–09 blocked 保留。当前协议不声称本地业务实施已完成。公开仓库禁止上传密钥、.env、数据库或未经安全审核的旧源码 ZIP。
-
-## 7. C2 双轨管理（Owner 已批准 Q1–Q6）
-研究与实施独立排队：[管理入口](management/MASTER-ROADMAP.md)。历史归档核验后连续研究 B1、B2、R1-02，不等待 A 全部开发。按切片送审，无依赖阻断可继续已授权实施。四个任务池、依赖、授权、阻断、交接、状态和 Issues 使用同一任务 ID。每轮研究单独批准推送并核验；保留 C1 所有安全和授权边界。
+1. 按[任务流程](management/NEXT-TASK.md)刷新远端和分支，分别固定规范、代码父提交。各通道独立建分支和工作树，以 PR 记录进度。平台维护[静态队列](management/FOUR-CODEX-QUEUE.json)，登记与否不影响其他通道开工。
+2. 一任务一 PR，目标 `main`。提交后回读候选 SHA、改动路径、命令、环境、退出码、证据和未运行项。硬依赖按合同与验收结果判断。历史 HIST、V-A、#426 和 #431 等阻断继续生效。禁止把缺失合同、候选规范或静态验证当作已通过的运行验收。
+3. 自测、独立审计、合并和发布分别记录。独审由未参与编写者执行，绑定准确的候选 SHA，改动后重新审查。CI 全绿、核对当前基线、所需评审和合并规则后，在授权内用 merge commit。检查缺失或冲突时保留 PR 并写明原因。禁止强推、绕过保护或代签。
+4. 仅使用隔离环境与合成数据。禁止公开密钥、数据库及未经审查的历史包，禁止触碰生产或真实服务。合并不授予发布权限。无生产授权时合并标题须含 `[images only]`，避免 Azure 晋级与部署。

@@ -1,4 +1,5 @@
 // 社区离线队列与账号内镜像。网络请求之外的本地状态变更均在同一事务内完成。
+import { syncSession } from './session'
 import { reactive } from 'vue'
 import { db, uid, activeAccountId, localAccountScope } from '../db'
 import { postApi, resourceApi } from '../api'
@@ -132,10 +133,11 @@ export async function favoriteRows() {
     .map((s) => ({ ...s.resource, favorited: true, favorite_revision: s.revision }))
 }
 
-async function allPages(fetch) {
+async function allPages(fetch, scope) {
   const rows = []
   let after = 0
   for (;;) {
+    scope.assertCurrent()
     const data = await fetch(after)
     rows.push(...data.items)
     if (data.next == null) return rows
@@ -144,12 +146,12 @@ async function allPages(fetch) {
   }
 }
 
-export async function pullCommunityMirrors() {
-  const scope = localAccountScope()
+export async function pullCommunityMirrors(scope = syncSession()) {
+  scope.assertCurrent()
   const { db } = scope
   const [posts, favorites] = await Promise.all([
-    allPages(postApi.mirror),
-    allPages(resourceApi.favoriteMirror),
+    allPages(postApi.mirror, scope),
+    allPages(resourceApi.favoriteMirror, scope),
   ])
   if (!scope.isCurrent()) return
   await db.transaction('rw', db.kv, db.localFavs, db.outbox, async () => {
@@ -186,6 +188,7 @@ export async function pullCommunityMirrors() {
       else if (row.revision > incoming.revision) remaining.delete(row.resourceId)
     }
     for (const row of remaining.values()) if (!held.has(row.resourceId)) await db.localFavs.put(row)
+    scope.assertCurrent()
   })
 }
 
@@ -263,8 +266,8 @@ export async function resolveCommunityIssue(id, choice, content, version) {
   return resolved
 }
 
-export async function flushCommunity() {
-  const scope = localAccountScope()
+export async function flushCommunity(scope = syncSession()) {
+  scope.assertCurrent()
   const { db } = scope
   let changed = false
   const items = (await db.outbox.toArray()).filter((p) =>
@@ -291,6 +294,7 @@ export async function flushCommunity() {
       await db.transaction('rw', db.outbox, db.localPosts, db.localFavs, db.kv, async () => {
         scope.assertCurrent()
         const current = await db.outbox.get(item.id)
+        scope.assertCurrent()
         if (!current) return
         if (current.version !== item.version) {
           if (
@@ -299,6 +303,7 @@ export async function flushCommunity() {
             response.revision > current.expectedRevision
           )
             await db.outbox.update(item.id, { expectedRevision: response.revision })
+          scope.assertCurrent()
           return // 请求过程中发生了新修改；只推进基线，不删除新队列。
         }
         await db.outbox.delete(item.id)
@@ -309,6 +314,7 @@ export async function flushCommunity() {
           const local = await db.localFavs.get(item.record.resourceId)
           await db.localFavs.put({ ...local, ...response, resourceId: item.record.resourceId })
         }
+        scope.assertCurrent()
       })
       changed = true
     } catch (e) {
@@ -340,13 +346,14 @@ export async function flushCommunity() {
             errorStatus: e.status,
             cloud,
           })
+          scope.assertCurrent()
         })
       }
     }
   }
   scope.assertCurrent()
   try {
-    await pullCommunityMirrors()
+    await pullCommunityMirrors(scope)
   } catch {
     /* 离线保留上次完整镜像，学习同步可继续 */
   }
