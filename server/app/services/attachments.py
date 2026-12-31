@@ -183,6 +183,9 @@ def _check_upload(db, settings, user, size, fingerprint):
         if prior is not None:
             if prior.deleted_at:
                 raise ApiError(409, 40901, "旧图片正在清理，请稍后重试")
+            # A previously detached slot may be used again after a long absence.
+            if not prior.mistake_pending and prior.object_key not in referenced_keys(db, user.id):
+                prior.mistake_pending = True
             return prior
     if used_bytes(db, user.id, lock=True) + size > settings.storage_quota_bytes:
         raise ApiError(403, 40301, "图片存储配额不足（每人 200MB）")
@@ -222,6 +225,7 @@ def create_attachment(db, settings, user, biz_type, size, width, height, fingerp
     row = Attachment(
         object_key=key,
         mistake_fingerprint=fingerprint,
+        mistake_pending=fingerprint is not None,
         storage_backend=backend,
         uploader_id=user.id,
         biz_type=biz_type,
@@ -281,6 +285,7 @@ def mark_deleted(row):
     if not row.deleted_at:
         row.deleted_at = utcnow()
         row.mistake_fingerprint = None
+        row.mistake_pending = False
 
 
 def purge_marked(db, settings, *, keys=None, limit=100):
@@ -339,6 +344,13 @@ def purge_deleted_attachments(session_factory, settings, limit=100):
 
 
 ORPHAN_GRACE_HOURS = 24
+
+
+def lock_cleanup_actor(db, user_id):
+    # PostgreSQL FOR NO KEY UPDATE serializes cleanup with uploads and sync,
+    # but lets a ticket already holding an image lock validate its user FK.
+    if db.get_bind().dialect.name == "postgresql":
+        db.scalar(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
 
 
 def lock_attachments(db, *, keys=(), ids=(), owner_id=None):
@@ -482,9 +494,11 @@ def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS, lock=Fals
         Attachment.deleted_at.is_(None),
         Attachment.biz_type != "ops",
         Attachment.created_at <= cutoff,
+        Attachment.mistake_pending.is_(False),
     )
     if lock:
         _write_transaction(db)
+        lock_cleanup_actor(db, user_id)
         query = (
             query.order_by(Attachment.id)
             .with_for_update()

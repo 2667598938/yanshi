@@ -1,17 +1,19 @@
 # 研时项目状态
 
-**唯一状态入口**　2026-12-31 17:20:00（北京时间）核对 [main](https://github.com/2667598938/yanshi/commit/42bdc963b137b827689c23f28660e63b19d9c3cc) `42bdc963b137b827689c23f28660e63b19d9c3cc`。新进展在此更新，逐项证据留在 PR 和 issue。变更后先刷新远端，按完整候选和基线回读。旧[项目状态](PROJECT-STATUS.md)、交接、队列和矩阵仅供追溯及核验依赖。
+**唯一状态入口**　2026-12-31（北京时间）。18:30 复核时开放 27 项，下午 11 个 PR 已转待审，#462 等待依赖。以下保留 17:20:00 的 25 项快照，后续变动见[快照后进展](#快照后进展)。
+
+快照基线为 [main](https://github.com/2667598938/yanshi/commit/42bdc963b137b827689c23f28660e63b19d9c3cc) `42bdc963b137b827689c23f28660e63b19d9c3cc`。新进展在此更新，逐项证据留在 PR 和 issue。变更后先刷新远端，按完整候选和基线回读。旧[项目状态](PROJECT-STATUS.md)、交接、队列和矩阵仅供追溯及核验依赖。
 
 ## 合并与发布
 
 - [四通道 #435](https://github.com/2667598938/yanshi/pull/435) 和[主线 CI #437](https://github.com/2667598938/yanshi/pull/437) 均已合入，见 [#435 CI](https://github.com/2667598938/yanshi/actions/runs/52881837099) 和 [#437 CI](https://github.com/2667598938/yanshi/actions/runs/52885971438)。平台、后端、前端、文档按目录独占并行，目标为 main。旧 dev 停用。
 - Web 已将锁文件中的 `ws` 从 8.23.1 升至 8.23.4。[前端审计](https://github.com/2667598938/yanshi/actions/runs/52889453853/job/163737634112) 通过高危门禁，仍报告两项中危。检查策略及实际保护核对见 [#343](https://github.com/2667598938/yanshi/issues/343)，状态快照不能替代正式 CI。
 - [Azure 与 SFU #441](https://github.com/2667598938/yanshi/pull/441) 已合入。[隔离验收](https://github.com/2667598938/yanshi/actions/runs/52889453853/job/163737633991) 覆盖迁移前备份、缺库阻断与恢复失败。未核验生产，保持 `ROOM_SFU_ENABLED=false`，不开放 25 人付费入口。合并、独审、生产放行分别记录。
-- [#446](https://github.com/2667598938/yanshi/pull/446) 归档清单、[#447](https://github.com/2667598938/yanshi/pull/447) [#244 只读评估](PR-244-DECISION.md)、[#468](https://github.com/2667598938/yanshi/pull/468) 校园布局和 [#470](https://github.com/2667598938/yanshi/pull/470) 文档复核已合入。当前 [main CI](https://github.com/2667598938/yanshi/actions/runs/52934358278) 七项通过。#469 撤图场景另行验收。
+- [#446](https://github.com/2667598938/yanshi/pull/446) 归档清单、[#447](https://github.com/2667598938/yanshi/pull/447) [#244 只读评估](PR-244-DECISION.md)、[#468](https://github.com/2667598938/yanshi/pull/468) 校园布局和 [#470](https://github.com/2667598938/yanshi/pull/470) 文档复核已合入。快照基线的 [main CI](https://github.com/2667598938/yanshi/actions/runs/52934358278) 七项通过。#469 撤图场景另行验收。
 
 ## 下午草稿与依赖
 
-核对时下列 12 项均为草稿，原基线为 `886d6b99`。每项转待审前同步最新 main，核对实际差量和同一候选的主 CI 七项、R1 身份验收、PostgreSQL 迁移及其他适用检查。转待审后跟进重新触发的检查。基线或候选变化时重新核验，合入前须完成独立复审。
+17:20 时下列 12 项均为草稿，原基线为 `886d6b99`。每项转待审前同步最新 main，核对实际差量和同一候选的主 CI 七项、R1 身份验收、PostgreSQL 迁移及其他适用检查。转待审后跟进重新触发的检查。基线或候选变化时重新核验，合入前须完成独立复审。
 
 | 顺序 | PR | 依赖与验收 |
 | --- | --- | --- |
@@ -58,10 +60,17 @@
 
 ### 快照后进展
 
-17:20:20 新增 [#471](https://github.com/2667598938/yanshi/issues/471)（后端，前端配合）。管理员直接续期与 #453 商品赠送分开验收。以合成账号复测回执丢失、并发重试仅续期一次，旧页面须识别期限变化，核对通知与审计去重。17:22 复核时开放 **26 项**，其中后端 13 项。
+- 17:20:20 新增 [#471](https://github.com/2667598938/yanshi/issues/471)（后端，前端配合）。管理员直接续期与 #453 商品赠送分开验收。验证回执丢失、并发重试只续期一次，旧页面须识别期限变化，核对通知与审计去重。
+- 17:24，前端提交 [#474](https://github.com/2667598938/yanshi/pull/474) 跟进 #469。开发者报告用合成图片在 Chromium、Firefox 的两个宽度复现并复测。[候选 CI](https://github.com/2667598938/yanshi/actions/runs/52939880014) 通过，离线重开、授权与署名核验、独审仍待完成。
+- 18:20:21 新增 [#475](https://github.com/2667598938/yanshi/issues/475)（后端，前端配合）。合成测试额度发放后模拟响应丢失、切换面板和刷新，核对原操作回执、流水来源及防重复发放。至此共 **27 项**，后端增至 14 项，其他类别数量不变。
 
-- 17:24，前端提交 [#474](https://github.com/2667598938/yanshi/pull/474) 跟进 #469。开发者报告用合成图片在 Chromium、Firefox 的两个宽度复现并复测。离线重开、图片授权与署名、同版 CI 和独审仍待核对。
-- 17:26，#459 已转待审。转待审时 [新候选 CI](https://github.com/2667598938/yanshi/actions/runs/52939482062) 尚未完成，须按新 SHA 回读全部结果。#434、#438 已同步本次 main，仍须核对后续提交和组合验收。
+### 转待审记录
+
+以下链接指向 `42bdc963` 基线上的主 CI。除 #459 外，其余 10 项均在主 CI 七项、身份验收、迁移和状态检查通过后转待审。转待审触发的复验和后续独立审查须另查最新提交。
+
+- 后端依次为 [#457 `4f37942a`](https://github.com/2667598938/yanshi/actions/runs/52940707904)、[#463 `0486470a`](https://github.com/2667598938/yanshi/actions/runs/52940753015)、[#461 `50d4f1bb`](https://github.com/2667598938/yanshi/actions/runs/52940782428)、[#465 `1ec37cbd`](https://github.com/2667598938/yanshi/actions/runs/52940816932)、[#466 `565353aa`](https://github.com/2667598938/yanshi/actions/runs/52940844682)。#465 首次发生本机上传连接重置，原 SHA [重跑隔离作业](https://github.com/2667598938/yanshi/actions/runs/52940816932/job/163920410816) 通过，含浏览器 82 项、钱包 5 项。
+- 前端依次推进 [#456 `0abd550f`](https://github.com/2667598938/yanshi/actions/runs/52940900768)、[#458 `869e2ec7`](https://github.com/2667598938/yanshi/actions/runs/52940925070)、[#464 `f6215821`](https://github.com/2667598938/yanshi/actions/runs/52940952392)、[#467 `8f3acc25`](https://github.com/2667598938/yanshi/actions/runs/52940981633)，随后是文档 [#460 `e741bef4`](https://github.com/2667598938/yanshi/actions/runs/52941006204)。[#459 `f0732d05`](https://github.com/2667598938/yanshi/actions/runs/52939482062) 已于 17:26 提前转待审，当时新候选检查尚未结束，之后十项通过。
+- 18:29，#438 合入 [main `46513afc`](https://github.com/2667598938/yanshi/commit/46513afc265f63122cdaf41521a6973dfedca234)。截至 18:30，#456 未合入，#433 继续开放。#462 等待 #434、#456、#457、#458、#459、#465、#466、#467 合入后同步，按最终基线重验。
 
 ## 仓库清理
 
