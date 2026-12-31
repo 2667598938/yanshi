@@ -8,6 +8,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import make_url
 
 from alembic import command
+from app.tests.test_mistake_pending import verify_pending_migration
 from app.tests.test_mistake_reasons import verify_reason_migration
 
 BACKFILL = "d4f6a8b0c2e4"
@@ -143,6 +144,7 @@ def test_postgres_room_capacity_preserves_legacy_memberships(monkeypatch):
             assert connection.execute(memberships).all() == before
             assert connection.scalar(defaults) == len(before)
         verify_reason_migration(config, engine)
+        verify_pending_migration(config, engine)
         command.upgrade(config, "head")
         with engine.connect() as connection:
             assert connection.scalar(text("SELECT count(*) FROM room_positions")) == 0

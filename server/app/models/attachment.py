@@ -10,6 +10,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 
 from ..database import Base
@@ -34,6 +35,8 @@ class Attachment(Base):
 
     # Null for legacy requests and other image categories.
     mistake_fingerprint = Column(String(64))
+    # Cleared in the same transaction as the first successful learning command.
+    mistake_pending = Column(Boolean, default=False, server_default=false(), nullable=False)
 
     id = Column(Integer, primary_key=True)
     object_key = Column(String(255), unique=True, nullable=False, index=True)
