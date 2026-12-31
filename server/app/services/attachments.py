@@ -346,6 +346,13 @@ def purge_deleted_attachments(session_factory, settings, limit=100):
 ORPHAN_GRACE_HOURS = 24
 
 
+def lock_cleanup_actor(db, user_id):
+    _write_transaction(db)
+    # PostgreSQL FOR NO KEY UPDATE serializes cleanup with uploads and sync,
+    # but lets a ticket already holding an image lock validate its user FK.
+    db.scalar(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
+
+
 def lock_attachments(db, *, keys=(), ids=(), owner_id=None):
     """Serialize business submissions with deletion, in the same order as reclaim."""
     _write_transaction(db)
@@ -490,10 +497,7 @@ def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS, lock=Fals
         Attachment.mistake_pending.is_(False),
     )
     if lock:
-        _write_transaction(db)
-        # Match upload and sync. The later audit INSERT also references this
-        # user, so taking attachment locks first can deadlock on PostgreSQL.
-        db.scalar(select(User.id).where(User.id == user_id).with_for_update())
+        lock_cleanup_actor(db, user_id)
         query = (
             query.order_by(Attachment.id)
             .with_for_update()

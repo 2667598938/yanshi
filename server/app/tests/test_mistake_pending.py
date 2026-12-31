@@ -2,11 +2,11 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from threading import Barrier
+from threading import Barrier, Event
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.main import create_app
 from app.models import Attachment, Audit
@@ -43,6 +43,59 @@ def age_uploads(client, uid):
 
 def second_login(client):
     return h(login(client, "circle-1@test.com", "Circle2026!")["access_token"])
+
+
+@pytest.mark.parametrize("action", ["delete", "reclaim"])
+def test_ticket_can_commit_while_cleanup_waits_for_its_image(client, monkeypatch, action):
+    engine = client.app.state.engine
+    if engine.dialect.name != "postgresql":
+        pytest.skip("Requires PostgreSQL row and foreign key locks")
+    uid, owner = account(client, admin(client), 1)
+    key = upload(client, ROOT + "/image", owner, biz="proof").json()["data"]["key"]
+    age_uploads(client, uid)
+    locked, cleanup_ready = Event(), Event()
+    lock = attachments.lock_attachments
+
+    def hold_ticket_image(db, **kwargs):
+        rows = lock(db, **kwargs)
+        if kwargs.get("owner_id") == uid:
+            locked.set()
+            assert cleanup_ready.wait(10)
+        return rows
+
+    def before_sql(conn, cursor, statement, parameters, context, executemany):
+        if locked.is_set() and "FROM attachments" in statement and "FOR UPDATE" in statement:
+            cleanup_ready.set()
+
+    monkeypatch.setattr(attachments, "lock_attachments", hold_ticket_image)
+    event.listen(engine, "before_cursor_execute", before_sql)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            ticket = pool.submit(
+                client.post,
+                "/api/v1/support/tickets",
+                headers=owner,
+                json={
+                    "category": "learning",
+                    "subject": "图片保留",
+                    "description": "工单提交时另一设备正在清理图片",
+                    "attachment_keys": [key],
+                },
+            )
+            assert locked.wait(10)
+            if action == "delete":
+                cleanup = pool.submit(client.delete, ROOT, params={"key": key}, headers=owner)
+            else:
+                cleanup = pool.submit(client.post, ROOT + "/reclaim", headers=owner)
+            assert ticket.result(timeout=20).status_code == 200
+            result = cleanup.result(timeout=20)
+            if action == "delete":
+                assert result.status_code == 409
+            else:
+                assert result.json()["data"]["deleted"] == 0
+    finally:
+        event.remove(engine, "before_cursor_execute", before_sql)
+    assert view(client, owner, key).is_success
 
 
 @pytest.mark.parametrize("selected", [True, False])

@@ -181,8 +181,7 @@ def _reclaim(request, user, db, selected):
 def delete_attachment(
     key: str, request: Request, user: User = Depends(get_current_user), db=Depends(get_db)
 ):
-    # Order the actor lock for the audit FK before any attachment lock.
-    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    logic.lock_cleanup_actor(db, user.id)
     matches = logic.lock_attachments(db, keys=[key])
     row = matches[0] if matches else None
     if (
