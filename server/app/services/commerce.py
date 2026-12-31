@@ -847,6 +847,10 @@ def pay_sandbox(db, settings, user, order_no):
     order = _get_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
+    # Sandbox confirmation simulates a new payment. Keep settled receipts
+    # replayable when the credit channel has subsequently closed.
+    if order.status == "pending" and order.product_snapshot.get("kind") == "token":
+        ai_billing_gate.require_purchase(db, settings, user.id)
     trade_no = "SBX" + order.order_no
     return mark_paid(
         db,
