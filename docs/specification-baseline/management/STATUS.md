@@ -1,6 +1,42 @@
 # 研时项目状态
 
-**唯一状态入口**　2026-12-31 22:14（北京时间）核对 [main `d80550e4`](https://github.com/2667598938/yanshi/commit/d80550e41e1bdf30302e87bac25edeea10ec8ef6)。开放 issue 共 28 项，含新建的 [#476](https://github.com/2667598938/yanshi/issues/476)（#453 与 #471 请求标识切换顺序待裁决）。[实时列表](https://github.com/2667598938/yanshi/issues?q=is%3Aissue+is%3Aopen)不含 PR。
+**唯一状态入口**　2026-12-31 22:02:05 UTC 核对 main [`78637254`](https://github.com/2667598938/yanshi/commit/786372545a53f28ac1028c20eb3ee1156de94ac3)。开放 issue 30 项，排除 PR。以[开放列表](https://github.com/2667598938/yanshi/issues?q=is%3Aissue+is%3Aopen)与[合并队列](https://github.com/2667598938/yanshi/pulls)核对后续变动。下方 12 月 31 日记录仅供追溯。
+
+## 当前发布门禁
+
+- [#490](https://github.com/2667598938/yanshi/pull/490) 已合入 [`78637254`](https://github.com/2667598938/yanshi/commit/786372545a53f28ac1028c20eb3ee1156de94ac3)。候选 [`2727a80b`](https://github.com/2667598938/yanshi/commit/2727a80be5ffcab03a703ccf85ff03e90a3caddf) 在 [`ea479633`](https://github.com/2667598938/yanshi/commit/ea47963322f49e3c3cf307558d047ae731fc024e) 的主 CI 七项、R1、迁移和快照均成功。合并树与候选一致。[当前主线 CI](https://github.com/2667598938/yanshi/actions/runs/53043231382) 核对时为 `in_progress`。合并标题须保留 `[images only]`，仅构建版本镜像。核对发布流程的晋级条件和 deploy 跳过记录，禁止以 CI 代替生产授权。
+- [#480](https://github.com/2667598938/yanshi/pull/480) 统筹两云发布、恢复和回滚，[#478](https://github.com/2667598938/yanshi/pull/478) 单列 systemd，[#460](https://github.com/2667598938/yanshi/pull/460) 记录 SFU 关闭。按[合并要求](MERGE-GATES.md)重新核对最新基线、同一候选所有检查、独立复审与保护。分支保护详情读取返回 403，不能推定没有批准要求。每合入一项就重算后续候选。
+- [#462](https://github.com/2667598938/yanshi/pull/462) 的前置项已在主线历史确认 [#434](https://github.com/2667598938/yanshi/pull/434) [`1e39d999`](https://github.com/2667598938/yanshi/commit/1e39d9996617627f0642cf54a13fdd2fd38d1c30)、[#438](https://github.com/2667598938/yanshi/pull/438) [`46513afc`](https://github.com/2667598938/yanshi/commit/46513afc265f63122cdaf41521a6973dfedca234)、[#440](https://github.com/2667598938/yanshi/pull/440) [`1adecaf5`](https://github.com/2667598938/yanshi/commit/1adecaf502975e79b63afa7c1e66c86c9ba08a18)、[#457](https://github.com/2667598938/yanshi/pull/457) [`580b64a3`](https://github.com/2667598938/yanshi/commit/580b64a3bb7c7772c83959e60f78d8b018a5620b)、[#463](https://github.com/2667598938/yanshi/pull/463) [`76b9fe45`](https://github.com/2667598938/yanshi/commit/76b9fe4516642880372352c7e8216787d44086df)、[#461](https://github.com/2667598938/yanshi/pull/461) [`4ff5cc32`](https://github.com/2667598938/yanshi/commit/4ff5cc325337ead5e250614750b2f11b18f2bddb)、[#465](https://github.com/2667598938/yanshi/pull/465) [`d80550e4`](https://github.com/2667598938/yanshi/commit/d80550e41e1bdf30302e87bac25edeea10ec8ef6)、[#466](https://github.com/2667598938/yanshi/pull/466) [`047801c5`](https://github.com/2667598938/yanshi/commit/047801c552b740eb6a18ace7ba565947c67b7da6)。仍缺 [#456](https://github.com/2667598938/yanshi/pull/456)、[#458](https://github.com/2667598938/yanshi/pull/458)、[#459](https://github.com/2667598938/yanshi/pull/459)、[#464](https://github.com/2667598938/yanshi/pull/464)、[#467](https://github.com/2667598938/yanshi/pull/467)、[#460](https://github.com/2667598938/yanshi/pull/460)。依赖齐后同步主线，先通过草稿全量检查，再转待审。正式验收必须从日志核实严格入口、SQLite 9 项（含 390 与 1366 两项）和 PostgreSQL 分页 2 项，另有主 CI、身份、迁移、快照和最新 SHA 独审。草稿的 `--current-tree` 不能替代。#433 仅在 #456 合入并核对替代关系后关闭。
+- [#476 混版裁决](https://github.com/2667598938/yanshi/issues/476#issuecomment-8266193211) 要求切换前停写、同版验证后开放，旧页面不提交写入，丢失回执按原键查询。[#501 退款裁决](https://github.com/2667598938/yanshi/issues/501#issuecomment-8266194541) 要求原支付、原授权和当前权益可核对，禁止误扣后续会员。未确认的旧单须单独可发现和可复核。#497、#500、#507 等按裁决联验，未放行已履约人工退款。
+- [#505](https://github.com/2667598938/yanshi/pull/505) 在 [`c8b4b490`](https://github.com/2667598938/yanshi/commit/c8b4b490c526c98db0c6d770b3421be79bc5dc05) 的独立复测中，隔离网卡环形 5 轮均 50/50，全互订为 1193、1200、1200 路，未复现 SIGABRT。#493 与 #426 分开保留。容量未通过，#431 继续要求 `ROOM_SFU_ENABLED=false`。真机、外部服务和真实收付款均未测。
+
+## 当前开放议题
+
+| 主责 | 数量 | 编号 |
+| --- | ---: | --- |
+| 平台 | 5 | [#343](https://github.com/2667598938/yanshi/issues/343)、[#367](https://github.com/2667598938/yanshi/issues/367)、[#426](https://github.com/2667598938/yanshi/issues/426)、[#431](https://github.com/2667598938/yanshi/issues/431)、[#476](https://github.com/2667598938/yanshi/issues/476) |
+| 后端 | 16 | [#199](https://github.com/2667598938/yanshi/issues/199)、[#234](https://github.com/2667598938/yanshi/issues/234)、[#328](https://github.com/2667598938/yanshi/issues/328)、[#356](https://github.com/2667598938/yanshi/issues/356)、[#430](https://github.com/2667598938/yanshi/issues/430)、[#449](https://github.com/2667598938/yanshi/issues/449)、[#450](https://github.com/2667598938/yanshi/issues/450)、[#451](https://github.com/2667598938/yanshi/issues/451)、[#452](https://github.com/2667598938/yanshi/issues/452)、[#453](https://github.com/2667598938/yanshi/issues/453)、[#454](https://github.com/2667598938/yanshi/issues/454)、[#455](https://github.com/2667598938/yanshi/issues/455)、[#471](https://github.com/2667598938/yanshi/issues/471)、[#475](https://github.com/2667598938/yanshi/issues/475)、[#493](https://github.com/2667598938/yanshi/issues/493)、[#501](https://github.com/2667598938/yanshi/issues/501) |
+| 前端 | 3 | [#196](https://github.com/2667598938/yanshi/issues/196)、[#197](https://github.com/2667598938/yanshi/issues/197)、[#469](https://github.com/2667598938/yanshi/issues/469) |
+| 文档 | 4 | [#19](https://github.com/2667598938/yanshi/issues/19)、[#20](https://github.com/2667598938/yanshi/issues/20)、[#21](https://github.com/2667598938/yanshi/issues/21)、[#319](https://github.com/2667598938/yanshi/issues/319) |
+| 历史 | 2 | [#18](https://github.com/2667598938/yanshi/issues/18)、[#27](https://github.com/2667598938/yanshi/issues/27) |
+
+## 历史证据与关闭条件
+
+[#504](https://github.com/2667598938/yanshi/pull/504) 的候选 [`3b40b136`](https://github.com/2667598938/yanshi/commit/3b40b136e5f25e3f6bc18933583a6f0fc19a9053) 与清单逐项比对，39/39 原件摘要及 Git 对象吻合。002 旧提案 SQL 和说明两份迁入归档，原位保留指引，另 37 份保留现有路径。迁移、运行依赖和测试入口继续使用。该核验不代表归档 PR 已合入。五项均保留开放。
+
+| 议题与核对记录 | 现有证据 | 关闭前仍需 |
+| --- | --- | --- |
+| [#18](https://github.com/2667598938/yanshi/issues/18#issuecomment-8266265544) | 重新计算映射中 237 份摘要全部一致，含 F4-04 的 47 份 | 回读指定原包，核对第二轮原件及 17 份文件和 3 个包的处置。受限材料只记处置依据 |
+| [#19](https://github.com/2667598938/yanshi/issues/19#issuecomment-8266266007) | 六项恢复与身份绑定操作，支持合同未批准，B 组 63 项均未运行 | #18 完成后确认 G-B01 至 G-B03 及研究交付，实施另行授权 |
+| [#20](https://github.com/2667598938/yanshi/issues/20#issuecomment-8266266384) | 两项 Owner 身份操作，协助恢复仍受 G-B06 阻断 | 接续 #18、#19，明确 G-B04 至 G-B06 的 MFA、会话、再次验证与协助边界 |
+| [#21](https://github.com/2667598938/yanshi/issues/21#issuecomment-8266266883) | 49 条准备清单均未冻结、未运行 | 接续前述研究，核实来源、权限、版本和时间规则，逐项签收或明确移交 |
+| [#27](https://github.com/2667598938/yanshi/issues/27#issuecomment-8266267250) | A5 覆盖表中 44 项覆盖、4 项部分覆盖 | 补 T19、T23、T41、T48，T32/T35 在规定资源下复验，补正式入口、过渡、回滚及分片独审 |
+
+---
+
+## 2026-12-31 历史快照
+
+**历史核对**　2026-12-31 22:14（北京时间）核对 [main `d80550e4`](https://github.com/2667598938/yanshi/commit/d80550e41e1bdf30302e87bac25edeea10ec8ef6)。开放 issue 共 28 项，含新建的 [#476](https://github.com/2667598938/yanshi/issues/476)（#453 与 #471 请求标识切换顺序待裁决）。[实时列表](https://github.com/2667598938/yanshi/issues?q=is%3Aissue+is%3Aopen)不含 PR。
 
 ## 晚间进展
 
