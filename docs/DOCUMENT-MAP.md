@@ -34,6 +34,22 @@
 | 内容与运营 | [帮助](help-center-operation.md) · [反馈](help-feedback-operation.md) · [公告](notice-operation.md) · [实时事件](realtime-events-operation.md) · [分群](user-segments-operation.md) · [驾驶舱](cockpit-operation.md) · [装修](site-appearance-operation.md) | 核对可见性、发布版本、站内送达及回滚 |
 | 工程流程 | [ADR](adr/README.md) · [验证目录](specification-baseline/validation/) · [工作流](../.github/workflows/) | ADR 0001 记录积压 PR 的批次收口。以实际触发范围和候选 SHA 判断检查是否齐全 |
 
+### 12 月 31 日新增问题
+
+[#445](https://github.com/2667598938/yanshi/pull/445) 的归档清单与 [#470](https://github.com/2667598938/yanshi/pull/470) 的复核证据见[审计增补](DOCUMENT-AUDIT.md#两次文档变更)。下表按问题列出查阅起点，验收结果以对应 issue 的证据为准。
+
+| 问题 | 相关资料 | 核对重点 |
+| --- | --- | --- |
+| [#449](https://github.com/2667598938/yanshi/issues/449) | [人工交易](manual-commerce-operation.md) · [驾驶舱](cockpit-operation.md) | 确认实收后，终止前如何处置账款，待履约订单是否可见 |
+| [#450](https://github.com/2667598938/yanshi/issues/450) | [计费](specification-baseline/spec/05-billing.md) · [网关合同](ai-sprint/20261207/API-CONTRACT.md) | 商品能否消费，正式价目与供应商预算是否一致 |
+| [#451](https://github.com/2667598938/yanshi/issues/451) | [产品规范](specification-baseline/spec/01-product.md) · [网关交接](ai-sprint/20261207/GATEWAY-HANDOFF.md) | BYOK 退役后，历史密钥是否仍会自动启用 |
+| [#452](https://github.com/2667598938/yanshi/issues/452) | [会员规则](specification-baseline/spec/47-r0-12-membership.md) | 普通购买与赠送是否保留永久权益 |
+| [#453](https://github.com/2667598938/yanshi/issues/453) | [商业和工单](commerce-support-operation.md) · [钱包](specification-baseline/spec/48-r0-12-wallet.md) | 管理员重复赠送能否按业务请求去重并独立留痕 |
+| [#454](https://github.com/2667598938/yanshi/issues/454) | [营销](marketing-operation.md) · [用户分群](user-segments-operation.md) | 领取、审核和分群写入是否与审计记录一同提交 |
+| [#455](https://github.com/2667598938/yanshi/issues/455) | [支付](payment-operation.md) · [营销](marketing-operation.md) | 新增记录后，较早的待审退款和营销领取能否按总数逐页查全 |
+| [#469](https://github.com/2667598938/yanshi/issues/469) | [体验规范](specification-baseline/spec/07-ux.md) · [梦校轮播](../web/src/components/SchoolHero.vue) | 相册撤图后，即使新图加载失败也应停止展示旧图 |
+| [#471](https://github.com/2667598938/yanshi/issues/471) | [会员与支付](specification-baseline/spec/169-f3-membership-payment-refund-campaign.md) | 后台直接续期重试能否返回原回执，旧页面能否覆盖新状态 |
+
 ## 历史归档
 
 - [本次迁入的原件](archive/)包括 10 月[内测登录策略](archive/functional-qa-2026-10-29.md)、[旧登录布局](archive/login-layout-2026-10-28.md)、[房型变更](archive/room-type-edit-2026-10-30.md)、[旧图集](archive/screenshots/)、[AI 视觉复核](archive/ai-sprint/20261207/GEMINI-VISUAL-AUDIT.md)及[本地冒烟](archive/specification-baseline/evidence/20261209-deploy-readiness/README.md)。旧目录保留同名 `.ARCHIVED.md`，按清单末两列可以双向定位。
