@@ -181,6 +181,7 @@ def _reclaim(request, user, db, selected):
 def delete_attachment(
     key: str, request: Request, user: User = Depends(get_current_user), db=Depends(get_db)
 ):
+    logic.lock_cleanup_actor(db, user.id)
     matches = logic.lock_attachments(db, keys=[key])
     row = matches[0] if matches else None
     if (
