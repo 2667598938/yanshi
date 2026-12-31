@@ -31,7 +31,7 @@ EXPECTED = {
         "test_backup_restores_both_images_after_reclaim",
         "test_current_slot_survives_cross_device_cleanup",
     },
-    SFU: {"test_disabled_legacy_room"},
+    SFU: {"test_disabled_legacy_room[390]", "test_disabled_legacy_room[1366]"},
     ORDERS: {"test_confirmed[390]", "test_confirmed[1280]"},
     REVIEWS: {"test_pending_reviews[refund]", "test_pending_reviews[marketing]"},
 }

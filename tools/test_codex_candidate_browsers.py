@@ -70,6 +70,30 @@ class CandidateChecks(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "pending_reviews_browser_check"):
             select_checks(self.root, True)
 
+    def test_sfu_report_requires_both_viewports(self):
+        xml = self.root / "sfu.xml"
+        legacy = "test_disabled_legacy_room"
+        phone, desktop = f"{legacy}[390]", f"{legacy}[1366]"
+
+        def write_report(*names):
+            report = ET.Element("testsuite")
+            for name in names:
+                ET.SubElement(
+                    report,
+                    "testcase",
+                    name=name,
+                    classname="web.tests.sfu_disabled_browser_check",
+                )
+            ET.ElementTree(report).write(xml)
+
+        for names in ((legacy,), (phone,), (desktop,), (phone, phone)):
+            with self.subTest(names=names):
+                write_report(*names)
+                with self.assertRaisesRegex(SystemExit, "missing cases"):
+                    verify_report(xml, [SFU])
+        write_report(phone, desktop)
+        verify_report(xml, [SFU])
+
     def test_each_database_report_requires_both_distinct_review_cases(self):
         xml = self.root / "reviews.xml"
         report = ET.Element("testsuite")
