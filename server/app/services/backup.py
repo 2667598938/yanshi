@@ -77,7 +77,9 @@ def _required_objects(snapshot):
             fields = (
                 "uploader_id, biz_type" if has_owner else "NULL AS uploader_id, 'ops' AS biz_type"
             )
-            origin = _local_origin(db)
+            # Before this migration only interrupted writes had a tag. Old ZIPs
+            # had no verified root, so keep those writes pending after restore.
+            origin = _local_origin(db) if "location_tag" in columns else None
             rows = db.execute(
                 text(
                     f"SELECT object_key, storage_backend, size_bytes, deleted_at, {fields} "
@@ -243,7 +245,10 @@ def verify_and_restore(archive_path, target=None):
                     raise ValueError("数据库外键校验失败")
             # A matching ZIP and manifest alone cannot detect an omission at backup time.
             sizes, has_cloud, origin = _required_objects(staging / "database.sqlite")
-            if origin is not None and local_location(staging / "uploads") != origin:
+            marker = staging / "uploads" / LOCAL_ORIGIN
+            if marker.exists() != (origin is not None) or (
+                origin is not None and local_location(marker.parent) != origin
+            ):
                 raise ValueError("恢复的本地附件存储位置与数据库记录不一致")
             _check_local_objects(sizes, manifest["files"])
             if has_cloud or manifest.get("storage") != "local":

@@ -275,3 +275,49 @@ def test_backup_with_only_pending_cleanup_retains_location(client, tmp_path, unf
         assert (state.settings.image_directory / key).stat().st_size == saved["size"]
     finally:
         engine.dispose()
+
+
+def test_backup_legacy_write_without_marker_is_restorable_but_not_deletable(client, tmp_path):
+    from app.models import AttachmentWrite
+    from app.services.backup import create_backup, verify_and_restore
+
+    state = client.app.state
+    if not state.settings.is_sqlite:
+        pytest.skip("SQLite archive only")
+    saved = retry_upload(client, admin(client)).json()["data"]
+    key = saved["key"]
+    with state.session_factory.begin() as db:
+        row = _row(db, key)
+        db.add(
+            AttachmentWrite(
+                object_key=key,
+                storage_backend="local",
+                location_tag=row.location_tag,
+                retry_at=utcnow() - timedelta(hours=1),
+            )
+        )
+        db.delete(row)
+        db.flush()
+        db.execute(text("ALTER TABLE attachments DROP COLUMN location_tag"))
+
+    # The previous exporter always archived this schema without an origin marker.
+    archive = create_backup(state.settings, tmp_path / "archive")
+    with zipfile.ZipFile(archive) as source:
+        assert "uploads/" + LOCAL_ORIGIN not in source.namelist()
+    restored = tmp_path / "restored"
+    verify_and_restore(archive, restored)
+    url = "sqlite:///" + str(restored / "database.sqlite")
+    settings = state.settings.model_copy(
+        update={"image_directory": restored / "uploads", "database_url": url}
+    )
+    engine, sessions = make_database(url)
+    try:
+        assert not (settings.image_directory / LOCAL_ORIGIN).exists()
+        with engine.begin() as db:
+            db.execute(text("ALTER TABLE attachments ADD COLUMN location_tag VARCHAR(64)"))
+        assert attachments.recover_interrupted_writes(sessions, settings) == 0
+        with sessions() as db:
+            assert db.get(AttachmentWrite, key) is not None
+        assert (settings.image_directory / key).stat().st_size == saved["size"]
+    finally:
+        engine.dispose()
