@@ -390,3 +390,34 @@ it('重复删除已排队的已同步记录，沿用原删除版本', async () =
   await enqueueDelete('tasks', id)
   expect(await db.outbox.toArray()).toEqual(pending)
 })
+
+it('401 续期等待期间开始重新激活，旧请求不重发', async () => {
+  const auth = useAuthStore()
+  const refresh = Promise.withResolvers()
+  const waiting = Promise.withResolvers()
+  const commands = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, options) => {
+      if (url.endsWith('/auth/refresh')) {
+        waiting.resolve()
+        return refresh.promise
+      }
+      if (url.endsWith('/sync/commands')) {
+        commands.push(options.headers.Authorization)
+        return new Response('{}', { status: 401 })
+      }
+      return response({ items: [], records: [], cursor: 0 })
+    }),
+  )
+  await writeRecord('tasks', { id: 'retry', title: '待确认' })
+  const before = await db.outbox.toArray()
+  const running = syncNow()
+  await waiting.promise
+  auth.awaitingLocalAccount = true
+  refresh.resolve(response({ access_token: 'renewed', user: { id: 31 } }))
+  await running
+  expect(commands).toEqual(['Bearer synthetic-a'])
+  expect(await db.outbox.toArray()).toEqual(before)
+  expect(await db.syncMeta.get('pendingLearningCommand')).toBeDefined()
+})
