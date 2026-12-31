@@ -7,7 +7,6 @@ from unittest.mock import Mock
 
 from codex_pr_status import (
     MIGRATION_BASES,
-    PATH_FILTERS,
     GitHub,
     required_workflows,
     summarize,
@@ -159,7 +158,7 @@ class WorkflowCoverageTests(unittest.TestCase):
         config = status.read_text(encoding='utf-8')
         trigger = config.split('  workflow_run:\n', 1)[1].split('\n\n', 1)[0]
         watched = re.search(r'^    workflows: \[([^\]]+)\]$', trigger, re.MULTILINE)[1].split(', ')
-        for path in (CI, *PATH_FILTERS):
+        for path in (CI, IDENTITY, MIGRATIONS):
             name = (root / path).read_text(encoding='utf-8').splitlines()[0].removeprefix('name: ')
             with self.subTest(workflow=path):
                 self.assertIn(name, watched)
@@ -184,34 +183,30 @@ class WorkflowCoverageTests(unittest.TestCase):
         self.assertEqual(result['ci_state'], 'success')
         self.assertEqual(result['workflows'][MIGRATIONS]['attempt'], 2)
 
-    def test_changed_paths_match_checked_in_pull_request_filters(self):
+    def test_main_pr_automatically_runs_all_workflows(self):
         root = Path(__file__).resolve().parents[1]
-        for workflow in (IDENTITY, MIGRATIONS):
+        for workflow in (CI, IDENTITY, MIGRATIONS):
             config = (root / workflow).read_text(encoding='utf-8')
             block = re.split(r'^  [^ ]', config.split('  pull_request:\n', 1)[1], maxsplit=1, flags=re.MULTILINE)[0]
-            patterns = re.findall(r"^      - '([^']+)'$", block, re.MULTILINE)
-            self.assertCountEqual(patterns, PATH_FILTERS[workflow])
-            if workflow == MIGRATIONS:
-                branches = re.search(r'branches: \[([^\]]+)\]', block)
-                self.assertIsNotNone(branches)
-                self.assertCountEqual(branches[1].split(', '), MIGRATION_BASES)
-            else:
+            self.assertNotIn('paths', block)
+            self.assertNotIn('branches-ignore', block)
+            events = re.search(r'types: \[([^\]]+)\]', block)[1].split(', ')
+            self.assertTrue({'opened', 'synchronize', 'reopened', 'ready_for_review', 'edited'} <= set(events))
+            if workflow == IDENTITY:
                 self.assertNotIn('branches:', block)
-            for pattern in patterns:
-                with self.subTest(workflow=workflow, pattern=pattern):
-                    name = pattern.replace('**', 'nested/example.py').replace('*', '-ci')
-                    self.files = [{'filename': name}]
-                    result = self.snapshot()
-                    self.assertEqual(set(result['workflows']), {CI, workflow})
-                    self.assertEqual(result['ci_state'], 'missing')
+            else:
+                self.assertCountEqual(re.search(r'branches: \[([^\]]+)\]', block)[1].split(', '), MIGRATION_BASES)
+                self.assertIn('  push:', config)
+            self.assertIn('  workflow_dispatch:', config)
+        self.assertEqual(MIGRATION_BASES, {'main', 'dev'})
 
-    def test_paginated_rename_includes_previous_path(self):
-        self.files = [{'filename': 'README.md'}, {
-            'filename': 'archive/old.py', 'previous_filename': 'server/alembic/versions/legacy.py',
-        }]
-        result = self.snapshot(split=1)
-        self.assertIn(MIGRATIONS, result['workflows'])
-        self.assertIn('/pulls/99999999/files?per_page=100&page=2', self.reads)
+    def test_main_requires_all_checks_even_for_docs_or_renames(self):
+        self.pr['base']['ref'] = 'main'
+        self.files = [{'filename': 'README.md', 'previous_filename': 'old.md'}]
+        result = self.snapshot()
+        self.assertEqual(set(result['workflows']), {CI, IDENTITY, MIGRATIONS})
+        self.assertEqual(result['ci_state'], 'missing')
+        self.assertFalse(any('/files?' in p for p in self.reads))
 
     def test_identity_applies_to_any_branch_migrations_only_main_or_dev(self):
         for base in ('main', 'dev', 'integration/example'):
@@ -221,15 +216,10 @@ class WorkflowCoverageTests(unittest.TestCase):
                 self.assertIn(IDENTITY, workflows)
                 self.assertEqual(MIGRATIONS in workflows, base in ('main', 'dev'))
 
-    def test_unrelated_paths_and_manual_requirements(self):
-        self.files = [{'filename': name} for name in (
-            'README.md', 'server/requirements/other.lock', 'server/requirements.txt',
-            'web/server/requirements.lock', 'server/alembic.ini', 'rebuild/r1-01ab/doc',
-        )]
-        self.assertEqual(self.snapshot()['ci_state'], 'success')
-        result = self.snapshot(additional=[IDENTITY])
-        self.assertEqual(result['workflows'][IDENTITY]['state'], 'missing')
-        self.assertNotIn(MIGRATIONS, result['workflows'])
+    def test_manual_requirements_are_additive(self):
+        result = self.snapshot(additional=['another.yml'])
+        self.assertEqual(set(result['workflows']), {CI, IDENTITY, MIGRATIONS, 'another.yml'})
+        self.assertEqual(result['ci_state'], 'missing')
 
     def test_old_run_for_different_base_does_not_discharge_check(self):
         old = dict(self.pr, base={'sha': 'c' * 40})
@@ -271,19 +261,12 @@ class WorkflowCoverageTests(unittest.TestCase):
         self.assertEqual(self.snapshot()['ci_state'], 'success')
         self.assertFalse(any('/files?' in p for p in self.reads))
 
-    def test_incomplete_file_listing_cannot_establish_absence(self):
-        for paths in (['README.md'], ['README.md', 'README.md']):
-            with self.subTest(paths=paths):
-                self.files = [{'filename': name} for name in paths]
-                with self.assertRaisesRegex(ValueError, 'file'):
-                    self.snapshot(count=2)
+    def test_file_api_limits_cannot_exempt_a_check(self):
+        self.files = []
+        self.assertEqual(self.snapshot(count=3001)['ci_state'], 'missing')
+        self.assertFalse(any('/files?' in p for p in self.reads))
 
-    def test_empty_paths_or_unknown_base_cannot_clear_checks(self):
-        for name in (None, ''):
-            with self.subTest(name=name):
-                self.files = [{'filename': name}]
-                with self.assertRaisesRegex(ValueError, 'file'):
-                    self.snapshot()
+    def test_unknown_base_cannot_clear_checks(self):
         self.pr['base']['ref'] = ''
         self.files = [{'filename': MIGRATIONS}]
         with self.assertRaisesRegex(ValueError, 'base'):

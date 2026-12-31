@@ -110,8 +110,10 @@ it('时间节点刷新保留待裁决的本地冲突版本', async () => {
     key: 'conflict:node',
     value: { id: 'node', localRecord: { type: 'timeNode', value } },
   })
+  useAuthStore().accessToken = 'synthetic'
   timeNodeApi.list.mockResolvedValue([{ id: 'node', _rev: 2, ...value, node_name: '云端改名' }])
   await useTimeNodesStore().load(true)
+  expect(timeNodeApi.list).toHaveBeenCalledOnce()
   expect((await db.timeNodes.get('node')).value.node_name).toBe('本地改名')
 })
 

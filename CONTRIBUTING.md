@@ -17,7 +17,7 @@ cd web && npm run format:check && npm run build && npx vitest run
 
 ## 分支与提交
 
-- 分支：`feat/<scope>-<slug>`、`fix/<scope>-<slug>`、`chore/<scope>-<slug>`、`docs/<scope>-<slug>`
+- 按[四通道协议](docs/specification-baseline/COLLABORATION-PROTOCOL.md)从最新 `origin/main` 建 `platform/`、`backend/`、`web/` 或 `docs/` 任务分支，PR 目标为 `main`。
 - 提交信息：`type(scope): 说明`，type 取 feat/fix/chore/docs/test/refactor
 - 一个 PR 只做一件事；不要混入格式化全仓或无关重命名
 

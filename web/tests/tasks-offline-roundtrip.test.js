@@ -20,6 +20,7 @@ async function mountTaskPage() {
   const pinia = createPinia()
   setActivePinia(pinia)
   useAuthStore(pinia).user = { id: userId }
+  useAuthStore(pinia).accessToken = 'synthetic'
   await useTasksStore(pinia).load()
   const router = createRouter({
     history: createMemoryHistory(),

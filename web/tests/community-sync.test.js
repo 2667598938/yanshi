@@ -1,3 +1,4 @@
+import { useAuthStore } from '../src/stores/auth'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { reactive } from 'vue'
 import { db, activateAccount } from '../src/db'
@@ -17,7 +18,8 @@ vi.mock('../src/api', () => ({
   resourceApi: { setFavorite: vi.fn(), favoriteMirror: vi.fn() },
 }))
 beforeEach(async () => {
-  await db.open()
+  await activateAccount(31)
+  useAuthStore().$patch({ user: { id: 31 }, accessToken: 'synthetic' })
   postApi.mirror.mockResolvedValue({ items: [], next: null })
   resourceApi.favoriteMirror.mockResolvedValue({ items: [], next: null })
 })
@@ -208,7 +210,7 @@ it('切换账号再回来时，旧会话中发出的列表请求不覆盖当前�
     expect(await cachedPosts()).toEqual([])
   } finally {
     await db.delete()
-    await activateAccount(null)
+    await activateAccount(31)
   }
   await db.kv.put({ key: 'postMirror', value: [{ id: 51, content: '新会话' }] })
   finish({ items: [{ id: 51, content: '旧会话' }] })
@@ -231,4 +233,16 @@ it('旧窗口重复选择云端不能撤销已经确认的取消收藏操作', a
     record: { resourceId: 7, favorited: false },
   })
   expect(await favoriteRows()).toEqual([])
+})
+
+it('同号重登时旧社区回执不得删除队列或启动下一次镜像请求', async () => {
+  await queueFavorite(5, true)
+  const pending = await db.outbox.toArray()
+  resourceApi.setFavorite.mockImplementationOnce(async () => {
+    useAuthStore().sessionGeneration++
+    return { favorited: true, revision: 1 }
+  })
+  await expect(flushCommunity()).rejects.toThrow('账号')
+  expect(await db.outbox.toArray()).toEqual(pending)
+  expect(postApi.mirror).not.toHaveBeenCalled()
 })

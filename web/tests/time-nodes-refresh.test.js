@@ -17,6 +17,7 @@ const remote = (id, _rev) => ({ id, _rev, ...local(id, _rev).value })
 beforeEach(async () => {
   await activateAccount(354)
   useAuthStore().user = { id: 354 }
+  useAuthStore().accessToken = 'synthetic'
 })
 
 afterEach(async () => {
@@ -186,4 +187,17 @@ it.each(['save', 'remove'])('节点 %s 入队期间同号重登，原件和队�
       record: action === 'save' ? { value: local('new').value } : null,
     },
   ])
+})
+
+it('本机列表初始化时只读本机，激活完成后才允许云端刷新', async () => {
+  await db.timeNodes.put(local('offline'))
+  const auth = useAuthStore()
+  auth.awaitingLocalAccount = true
+  await useTimeNodesStore().load(true)
+  expect(timeNodeApi.list).not.toHaveBeenCalled()
+  expect(useTimeNodesStore().list).toEqual([local('offline')])
+  auth.awaitingLocalAccount = false
+  timeNodeApi.list.mockResolvedValueOnce([])
+  await useTimeNodesStore().load(true)
+  expect(useTimeNodesStore().list).toEqual([])
 })

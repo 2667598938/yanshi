@@ -3,6 +3,7 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { timerApi, syncApi } from '../api'
 import { syncNow, waitForSync } from '../sync/engine'
+import { syncSession } from '../sync/session'
 import { uid } from '../db'
 import { askConfirm } from '../composables/useConfirm'
 const auth = useAuthStore(),
@@ -35,12 +36,13 @@ const selectionHint = computed(() => {
   return '可保留多条互不重叠的记录；只会删除你勾选放弃的记录。'
 })
 async function load() {
-  if (!alive || !auth.isLoggedIn || busy.value) return
+  const scope = syncSession()
+  if (!alive || !scope.isCurrent() || busy.value) return
   const who = auth.user?.id,
     seq = ++generation
   try {
     const data = await timerApi.conflicts()
-    if (alive && seq === generation && who === auth.user?.id) {
+    if (alive && scope.isCurrent() && seq === generation && who === auth.user?.id) {
       groups.value = data.groups
       invalid.value = data.invalid
       abandoned.value = []
@@ -73,7 +75,8 @@ function fmt(ms) {
   return new Date(ms).toLocaleString()
 }
 async function confirmChange(message, submit) {
-  if (busy.value || !auth.isLoggedIn) return
+  const scope = syncSession()
+  if (busy.value || !scope.isCurrent()) return
   // 从展示提示时锁住选择，同时让在途的轮询结果失效。
   const seq = ++generation
   const owner = auth.user?.id
@@ -88,6 +91,7 @@ async function confirmChange(message, submit) {
     if (!(await askConfirm(message, { signal: confirmation.signal })) || !current()) return
     await waitForSync()
     if (!current()) return
+    scope.assertCurrent()
     submitted = true
     await submit()
     if (!current()) return
