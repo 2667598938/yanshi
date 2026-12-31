@@ -223,3 +223,55 @@ def test_backup_rejects_wrong_root_and_verified_restore_remains_readable(
         assert (wrong / key).read_bytes() == b"x" * len(original)
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("unfinished", [True, False])
+def test_backup_with_only_pending_cleanup_retains_location(client, tmp_path, unfinished):
+    from app.models import AttachmentWrite
+    from app.services.backup import create_backup, verify_and_restore
+
+    state = client.app.state
+    if not state.settings.is_sqlite:
+        pytest.skip("SQLite archive only")
+    saved = retry_upload(client, admin(client)).json()["data"]
+    key = saved["key"]
+    with state.session_factory.begin() as db:
+        row = _row(db, key)
+        uid = row.uploader_id
+        if unfinished:
+            db.add(
+                AttachmentWrite(
+                    object_key=key,
+                    storage_backend="local",
+                    location_tag=row.location_tag,
+                    retry_at=utcnow() - timedelta(hours=1),
+                )
+            )
+            db.delete(row)
+        else:
+            attachments.mark_deleted(row)
+
+    archive = create_backup(state.settings, tmp_path / "archive")
+    restored = tmp_path / "restored"
+    verify_and_restore(archive, restored)
+    url = "sqlite:///" + str(restored / "database.sqlite")
+    settings = state.settings.model_copy(
+        update={"image_directory": restored / "uploads", "database_url": url}
+    )
+    engine, sessions = make_database(url)
+    try:
+        cleanup = (
+            attachments.recover_interrupted_writes
+            if unfinished
+            else attachments.purge_deleted_attachments
+        )
+        assert cleanup(sessions, settings) == 1
+        assert cleanup(sessions, settings) == 0
+        with sessions() as db:
+            assert db.get(AttachmentWrite, key) is None
+            assert _row(db, key) is None
+            assert attachments.used_bytes(db, uid) == 0
+        assert not (settings.image_directory / key).exists()
+        assert (state.settings.image_directory / key).stat().st_size == saved["size"]
+    finally:
+        engine.dispose()

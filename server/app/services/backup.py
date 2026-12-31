@@ -37,13 +37,32 @@ def write_backup_file(archive, name, path):
     return {"sha256": digest.hexdigest(), "bytes": size}
 
 
+def _local_origin(db):
+    # A tombstone or interrupted upload can be the only evidence remaining.
+    # Its file may already have been removed, but retries still need its origin.
+    origins = set()
+    for table in ("attachments", "attachment_writes"):
+        columns = {row.name for row in db.execute(text(f"PRAGMA table_info({table})"))}
+        if {"location_tag", "storage_backend"} <= columns:
+            origins.update(
+                db.scalars(
+                    text(
+                        f"SELECT DISTINCT location_tag FROM {table} "
+                        "WHERE storage_backend='local' AND location_tag IS NOT NULL LIMIT 2"
+                    )
+                )
+            )
+    if len(origins) > 1:
+        raise ValueError("备份含多处本地附件存储位置")
+    return next(iter(origins), None)
+
+
 def _required_objects(snapshot):
     """Use only the frozen DB, including old tombstones still protecting business data."""
     engine = create_engine(
         "sqlite://", creator=lambda: sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)
     )
     local_sizes = {}
-    origin = None
     has_cloud = False
     try:
         with Session(engine) as db:
@@ -58,10 +77,7 @@ def _required_objects(snapshot):
             fields = (
                 "uploader_id, biz_type" if has_owner else "NULL AS uploader_id, 'ops' AS biz_type"
             )
-            if "location_tag" in columns:
-                fields += ", location_tag"
-            else:
-                fields += ", NULL AS location_tag"
+            origin = _local_origin(db)
             rows = db.execute(
                 text(
                     f"SELECT object_key, storage_backend, size_bytes, deleted_at, {fields} "
@@ -92,10 +108,6 @@ def _required_objects(snapshot):
                     if not legacy and used is not None and row.object_key not in used:
                         continue
                 if row.storage_backend == "local":
-                    if row.location_tag is not None:
-                        if origin is not None and row.location_tag != origin:
-                            raise ValueError("备份含多处本地附件存储位置")
-                        origin = row.location_tag
                     local_sizes["uploads/" + row.object_key] = row.size_bytes
                 else:
                     has_cloud = True
@@ -144,7 +156,7 @@ def create_backup(settings, output, *, verify_restore=False):
         # Legacy local attachments can coexist with new Qiniu uploads after migration.
         if uploads.exists():
             for path in uploads.rglob("*"):
-                if path.is_file() and not path.is_symlink():
+                if path != uploads / LOCAL_ORIGIN and path.is_file() and not path.is_symlink():
                     files["uploads/" + path.relative_to(uploads).as_posix()] = path
         if not expected_local_sizes.keys() <= files.keys():
             raise ValueError("备份缺少数据库中仍有效的本地附件")
