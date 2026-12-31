@@ -1,11 +1,13 @@
+import { useAuthStore } from '../src/stores/auth'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { db } from '../src/db'
+import { db, activateAccount } from '../src/db'
 import { attachmentApi } from '../src/api'
 import { flushMistakeImages } from '../src/sync/attachments'
 
 vi.mock('../src/api', () => ({ attachmentApi: { uploadImage: vi.fn() } }))
 beforeEach(async () => {
-  await db.open()
+  await activateAccount(31)
+  useAuthStore().$patch({ user: { id: 31 }, accessToken: 'synthetic' })
 })
 afterEach(async () => {
   await db.delete()
@@ -149,4 +151,16 @@ it('回执丢失和队列回滚后复用相同位置，题目图、解析图和�
   expect(receipts.size).toBe(4)
   expect(new Set([...a.images, ...a.answerImages, ...b.images]).size).toBe(4)
   expect(a.images[0]).toBe('key/0')
+})
+
+it('同号重登后补传回执不覆盖原图，不发送下一张', async () => {
+  await db.mistakes.put({ id: 'offline', images: [new Blob(['first']), new Blob(['second'])] })
+  attachmentApi.uploadImage.mockImplementationOnce(async () => {
+    useAuthStore().sessionGeneration++
+    return { key: 'old' }
+  })
+  await expect(flushMistakeImages()).rejects.toThrow('账号')
+  expect(attachmentApi.uploadImage).toHaveBeenCalledOnce()
+  const saved = await db.mistakes.get('offline')
+  expect(await Promise.all(saved.images.map((image) => image.text()))).toEqual(['first', 'second'])
 })

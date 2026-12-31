@@ -1,13 +1,19 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
-import { it, expect, vi } from 'vitest'
+import { activateAccount, db } from '../src/db'
+import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import SessionIssues from '../src/components/SessionIssues.vue'
 import { timerApi, syncApi } from '../src/api'
 import { useAuthStore } from '../src/stores/auth'
 import { waitForSync } from '../src/sync/engine'
 vi.mock('../src/stores/auth', async () => {
   const { reactive } = await import('vue')
-  const auth = reactive({ isLoggedIn: true, user: { id: 8 }, sessionGeneration: 1 })
+  const auth = reactive({
+    isLoggedIn: true,
+    accessToken: 'synthetic',
+    user: { id: 8 },
+    sessionGeneration: 1,
+  })
   return { useAuthStore: () => auth }
 })
 vi.mock('../src/api', () => ({
@@ -20,6 +26,13 @@ vi.mock('../src/sync/engine', () => ({
   waitForSync: vi.fn().mockResolvedValue(),
   syncNow: vi.fn().mockResolvedValue(),
 }))
+beforeEach(async () => {
+  useAuthStore().user = { id: 8 }
+  await activateAccount(8)
+})
+afterEach(async () => {
+  await db.delete()
+})
 const items = [
   { id: 'a', revision: 2, started_at: 1000, ended_at: 3000, seconds: 1200 },
   { id: 'b', revision: 1, started_at: 2000, ended_at: 4000, seconds: 1200 },
