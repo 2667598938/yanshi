@@ -69,7 +69,7 @@ it('断网时信任本人缓存的空目录，重连后按服务端目录恢复�
   expect(store.loaded).toBe(true)
 })
 
-it('内置目录扩充到十二所，新增五所标照片待补、校徽与纹章占位齐全', async () => {
+it('内置目录扩充到十二所，新增五所缺照片时只保留徽标，不生成风景图', async () => {
   schoolApi.list.mockRejectedValue(new Error('offline'))
   const store = useSchoolsStore()
   await store.load()
@@ -93,8 +93,7 @@ it('内置目录扩充到十二所，新增五所标照片待补、校徽与纹�
   expect(pending.map((row) => row.key)).toEqual(['njust', 'qqu', 'csu', 'seu', 'buaa'])
   for (const row of pending) {
     expect(row.logo).toBeTruthy()
-    expect(row.view).toContain('data:image/svg+xml')
-    expect(row.view).toContain(encodeURIComponent('校园风景照待补'))
+    expect(row.view).toBe('')
   }
   expect(store.nameFor('njust')).toBe('南京理工大学')
   expect(store.shortFor('buaa')).toBe('北航')
