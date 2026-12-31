@@ -6,7 +6,7 @@ import BlobImage from '../components/BlobImage.vue'
 import CampusAlbum from '../components/CampusAlbum.vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, MapPin, ChevronRight, Upload } from 'lucide-vue-next'
-import { SCHOOL_MAP } from '../data/schools'
+import { schoolWithAlbum } from '../data/schools'
 import { useAuthStore } from '../stores/auth'
 import { schoolApi, attachmentApi } from '../api'
 import { localAccountScope } from '../db'
@@ -71,9 +71,10 @@ async function uploadDreamImages(event) {
     uploading.value = false
   }
 }
-const image = computed(
-  () => active.value?.album?.[albumIndex.value % active.value.album.length] || active.value?.view,
-)
+const image = computed(() => {
+  const album = active.value?.album
+  return album?.length ? album[albumIndex.value % album.length] : ''
+})
 let interval
 let alive = true
 let lastManual = 0
@@ -103,25 +104,7 @@ async function closeAlbum() {
 }
 function merge(rows) {
   if (!Array.isArray(rows)) return
-  schools.value = rows.map((row) => {
-    const local = SCHOOL_MAP[row.key] || {
-      color: '#526484',
-      logo: '',
-      view: '',
-      motto: '',
-      city: '',
-    }
-    return {
-      ...local,
-      ...row.info,
-      key: row.key,
-      name: row.name,
-      short: row.short,
-      logo: row.logo_key || local.logo,
-      view: row.album_keys?.[0] || local.view,
-      album: row.album_keys?.length ? row.album_keys : [local.view],
-    }
-  })
+  schools.value = rows.map(schoolWithAlbum)
 }
 watch(
   () => catalog.rows,
@@ -246,16 +229,11 @@ onBeforeUnmount(() => {
           aria-haspopup="dialog"
           @click="pickSchool(s, $event.currentTarget)"
         >
-          <BlobImage class="sc-view" :src="s.view" :alt="s.name" />
+          <BlobImage v-if="s.view" class="sc-view" :src="s.view" :alt="s.name" />
+          <span v-else class="sc-no-photos">相册暂无照片</span>
           <span v-if="s.key === dreamKey" class="dream-badge">我的梦校</span>
-          <span
-            v-if="s.assetsPending"
-            class="pending-badge"
-            title="该校校园风景照尚未补齐，当前为纹章占位图"
-            >照片待补</span
-          >
           <div class="sc-body">
-            <BlobImage class="sc-logo" :src="s.logo" :alt="s.name" />
+            <BlobImage v-if="s.logo" class="sc-logo" :src="s.logo" :alt="s.name" />
             <div class="sc-main">
               <div class="sc-name">{{ s.name }}</div>
               <div class="sc-city"><MapPin :size="11" />{{ s.city }}</div>
@@ -280,6 +258,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.sc-no-photos {
+  display: grid;
+  min-height: 100px;
+  place-items: center;
+  background: var(--paper);
+  color: var(--sub);
+  font-size: 14px;
+}
 .back {
   border: none;
   background: #fff;

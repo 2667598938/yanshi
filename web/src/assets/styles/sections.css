@@ -1,0 +1,558 @@
+/* Local navigation belongs to the open area, not the global header. */
+.campus :where(.workspace-section, .section-frame) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: 20px var(--gutter) 12px;
+}
+.campus :where(.workspace-header, .section-index) {
+  min-width: 0;
+  align-self: start;
+}
+.campus .workspace-header h1,
+.campus .section-index h2 {
+  font-size: 21px;
+  line-height: 1.42;
+  margin: 0 0 22px;
+}
+.workspace-tabs,
+.section-index nav {
+  display: flex;
+  position: relative;
+  gap: 4px;
+}
+.campus .workspace-tab,
+.section-index a,
+.section-index button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 14px;
+  background: none;
+  text-decoration: none;
+  border: 0;
+  border-radius: 12px;
+  color: var(--sub);
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 540;
+  cursor: pointer;
+}
+.campus :is(.workspace-header, .section-index) a[aria-current='page'] {
+  color: var(--pine);
+  background: var(--mint);
+  font-weight: 720;
+}
+.campus .section-index .index-home {
+  padding-inline: 0;
+  font-size: 13px;
+  margin-bottom: 15px;
+}
+.campus .section-index nav a {
+  justify-content: space-between;
+}
+.campus .section-index nav a:not([aria-current]) svg {
+  opacity: 0;
+}
+.campus .workspace-content,
+.campus .section-body {
+  min-width: 0;
+}
+.campus
+  .app-main
+  :is(.workspace-content, .section-body)
+  :is(.nav, .page, .task-workspace, .mistake-workspace) {
+  padding-inline: 0;
+  max-width: none;
+}
+.campus .app-main :is(.workspace-content, .section-body) .nav {
+  margin: 0;
+  gap: 10px;
+  padding-block: 0 14px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+}
+.campus .app-main :is(.workspace-content, .section-body) .nav-title {
+  font-size: clamp(22px, 2vw, 30px);
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.campus .app-main :is(.workspace-content, .section-body) .nav-sub {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.campus .app-main :is(.workspace-content, .section-body) .page {
+  padding-block: 0 16px;
+}
+.campus :where(.workspace-content, .section-body) .nav :is(.back, .back-btn, .icon, .btn-back) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  box-shadow: none;
+  border: 1px solid var(--line);
+  border-radius: 50px;
+  color: var(--ink);
+  background: var(--card);
+}
+.campus .app-main .unbound-r2 {
+  --ub-muted: var(--sub);
+  --ub-stroke: var(--line);
+  --ub-blue: var(--primary);
+  --ub-surface: var(--card);
+  --ub-soft: var(--bg);
+  --ub-shadow: var(--shadow);
+}
+.campus :where(.section-frame, .workspace-section) :is(.page-head, .page-head h1) {
+  margin-top: 0;
+}
+.campus .section-body .page > .card:first-child,
+.campus .workspace-content .page > .card:first-child {
+  margin-top: 0;
+}
+.campus .section-body :is(.card, .group, .intro, .wall-hero, .hero, .vip-hero) {
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.campus .section-body .group {
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.campus .section-body .group .row {
+  min-height: 62px;
+  border-color: var(--line);
+  padding-inline: 18px;
+}
+.campus .group .row-ic {
+  border-radius: 11px;
+  box-shadow: none;
+}
+.campus .section-body .page :is(.hero, .wall-hero, .vip-hero) {
+  background: var(--primary);
+  color: white;
+  padding: clamp(22px, 3vw, 38px);
+  position: relative;
+  isolation: isolate;
+}
+.campus
+  .section-body
+  .page
+  :is(.hero, .wall-hero, .vip-hero)
+  :where(h1, h2, p, .sub, .status, .title) {
+  color: inherit;
+}
+.campus .section-body .page :is(.hero, .wall-hero, .vip-hero):before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: repeating-radial-gradient(
+    circle at 97% 125%,
+    transparent 0 30px,
+    #fff2 31px,
+    transparent 32px
+  );
+}
+.campus :where(.section-body, .workspace-content) :is(.card-title, .group-title, h2) {
+  letter-spacing: -0.02em;
+}
+.campus .section-frame :is(.rw-shell, .ad-shell, .tn-shell) {
+  width: 100%;
+  max-width: none;
+  color: var(--ink);
+  background: none;
+}
+.campus .section-body .settings-layout.account-layout > .profile-card {
+  background: var(--primary-grad);
+}
+.campus .section-body .page :where(input, select, textarea, button) {
+  max-width: 100%;
+}
+.campus .workspace-content .task-view-switch {
+  background: #e7ece5;
+  border-radius: 12px;
+}
+.campus .workspace-content .task-view-switch button.active {
+  color: var(--primary);
+  background: var(--card);
+}
+.campus .app-main .workspace-placeholder {
+  border-radius: 20px;
+  background: var(--mint);
+  color: #446157;
+  border: 0;
+  align-items: flex-start;
+  padding: 30px;
+}
+.campus .workspace-placeholder > svg {
+  color: var(--primary);
+}
+.campus .workspace-content :is(.rate-card, .due-card) {
+  border-radius: 18px;
+  background: var(--mint);
+  color: var(--pine);
+  box-shadow: none;
+  border: none;
+}
+.campus
+  .workspace-content
+  :is(.rate-card, .due-card)
+  :where(strong, p, .rate-label, .rate-num, .due-val, .rate-desc, .due-title) {
+  color: inherit;
+}
+.campus .app-main :is(.mistake-workspace, .task-workspace) {
+  padding-top: 6px;
+  gap: 20px;
+}
+.campus .app-main .workspace-content .rate-card + button {
+  border-radius: 14px;
+  min-height: 52px;
+}
+.campus .app-main .workspace-content :is(.empty-guide, .empty-block, .empty-card) {
+  padding: clamp(24px, 4vw, 52px);
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: none;
+}
+.campus .workspace-content .room-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.campus .workspace-content .room-top-actions button {
+  flex: 1 1 auto;
+}
+.campus .workspace-content :is(.room-card, .res-item, .post-card) {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 16px;
+  box-shadow: none;
+}
+.campus .workspace-content .room-card .rc-icon {
+  background: var(--mint);
+  color: var(--pine);
+}
+.campus .workspace-content :is(.room-list, .res-list) {
+  gap: 16px;
+}
+.campus .workspace-content .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: fit-content;
+  padding: 5px;
+  background: #e8eee7;
+  border: 0;
+  border-radius: 14px;
+}
+.campus .workspace-content .tabs button {
+  min-height: 38px;
+  background: none;
+  color: var(--sub);
+  border: 0;
+  border-radius: 10px;
+}
+.campus .workspace-content .tabs button:is(.active, .on, [aria-selected='true']) {
+  color: var(--primary);
+  background: var(--card);
+  font-weight: 700;
+}
+.campus .workspace-content .stats-layout :is(.overview, .triad) {
+  margin: 0;
+}
+.campus .workspace-content .stats-layout .overview {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  background: var(--card);
+  border-radius: 18px;
+}
+.campus .stats-layout :is(.tri-card, .goal-card) {
+  box-shadow: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.campus .stats-layout .goal-card {
+  background: var(--mint);
+  color: var(--pine);
+  border: 0;
+}
+.campus .stats-layout .goal-card .goal-fill {
+  background: var(--pine);
+}
+.campus .stats-layout .goal-card strong {
+  color: var(--pine);
+}
+.campus .stats-layout :is(.tri-num, .ov-num) {
+  font-weight: 670;
+}
+.campus .workspace-content :is(.pill, .fpill, .tag, .btn) {
+  box-shadow: none;
+}
+.campus .workspace-content :is(.pill, .fpill, .btn-primary):is(.active, .on) {
+  background: var(--primary);
+  border-color: transparent;
+  color: white;
+}
+.campus
+  :is(.section-body, .workspace-content)
+  :where(.page, .glass-card, .card, .empty-block, .form-grid, .mistake-workspace, .task-workspace) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1120px) {
+  .campus :where(.workspace-section, .section-frame) {
+    grid-template-columns: 196px minmax(0, 1fr);
+    gap: clamp(26px, 3vw, 48px);
+    padding-top: 34px;
+  }
+  .campus :where(.workspace-header, .section-index) {
+    position: sticky;
+    top: calc(var(--notice-h, 0px) + 22px);
+    border-right: 1px solid var(--line);
+    padding: 6px 21px 18px 0;
+    max-height: calc(100dvh - var(--notice-h, 0px) - 32px);
+    overflow: auto;
+  }
+  .campus .workspace-header h1 {
+    padding-left: 12px;
+  }
+  .workspace-tabs,
+  .section-index nav {
+    flex-direction: column;
+  }
+  .campus .section-index .index-toggle {
+    display: none;
+  }
+  .campus .app-main .workspace-content .room-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(266px, 1fr));
+  }
+  .campus .app-main :is(.ad-shell, .rw-shell) > .page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 20px;
+  }
+  .campus .app-main :is(.ad-shell, .rw-shell) > .page > .card {
+    margin: 0;
+  }
+  .campus .app-main :is(.ad-shell, .rw-shell) > .page > .card:first-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 1119px) {
+  .campus :where(.workspace-section, .section-frame) {
+    padding-top: 8px;
+  }
+  .workspace-header {
+    border-bottom: 1px solid var(--line);
+  }
+  .campus .workspace-header h1 {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .campus .workspace-tabs {
+    overflow-x: auto;
+    gap: 12px;
+  }
+  .campus .workspace-tab {
+    gap: 6px;
+    padding: 0 6px;
+    border: 0 solid transparent;
+    border-bottom-width: 3px;
+    font-size: 14px;
+    border-radius: 0;
+  }
+  .campus .workspace-header a[aria-current='page'] {
+    background: none;
+    color: var(--primary);
+    border-color: currentColor;
+  }
+  .section-index {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .campus .section-index .index-home {
+    margin: 0;
+  }
+  .campus .section-index h2,
+  .campus .section-index nav:not(.expanded) {
+    display: none;
+  }
+  .campus .section-index nav {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    padding-bottom: 10px;
+  }
+  .campus .section-index a,
+  .campus .section-index button {
+    font-size: 13px;
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  .campus .section-index button[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+}
+@media (max-width: 680px) {
+  .campus .workspace-tab {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .campus .workspace-tabs {
+    gap: 8px;
+  }
+  .campus .workspace-content .stats-layout .overview {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px 8px;
+  }
+  .campus .app-main .stats-layout > .triad {
+    gap: 6px;
+    margin: 12px 0;
+  }
+  .campus .stats-layout .tri-card {
+    padding: 14px 4px;
+  }
+  .campus .stats-layout .tri-num {
+    font-size: 14px;
+  }
+  .campus .stats-layout .tri-cap {
+    font-size: 11px;
+  }
+  .campus .workspace-content .room-top-actions {
+    gap: 6px;
+  }
+  .campus .section-body .group .row {
+    padding-inline: 12px;
+  }
+}
+@media (hover: hover) {
+  .campus :is(.workspace-header, .section-index) nav a:hover {
+    background: var(--mint);
+    color: var(--pine);
+  }
+}
+
+.campus .workspace-content :is(.search-row, .search-box, .search-box input) {
+  min-width: 0;
+}
+.campus .workspace-content .search-row .btn {
+  flex-shrink: 0;
+}
+.campus .workspace-content .workspace-placeholder .btn {
+  margin-top: 15px;
+}
+.campus .app-main .workspace-content .workspace-placeholder {
+  min-height: 0;
+  align-self: start;
+  gap: 8px;
+}
+.campus .app-main .workspace-content .task-workspace:not(.calendar-workspace) {
+  align-items: start;
+  min-height: 0;
+}
+.campus .app-main .workspace-content .task-workspace .rate-card {
+  background: var(--mint);
+  box-shadow: none;
+  border: none;
+}
+.campus .workspace-content .stats-layout .ov-note {
+  font-size: 12px;
+  margin: 0;
+  line-height: 1.7;
+}
+@media (min-width: 960px) {
+  .campus .app-main[data-view='stats'] .stats-layout {
+    align-items: stretch;
+    gap: 18px;
+  }
+  .campus .app-main[data-view='stats'] .stats-layout > .overview {
+    order: -6;
+  }
+  .campus .app-main[data-view='stats'] .stats-layout > .ov-note {
+    order: -5;
+  }
+  .campus .app-main[data-view='stats'] .stats-layout > .goal-card {
+    grid-column: 1;
+    order: -4;
+    margin: 0;
+  }
+  .campus .app-main[data-view='stats'] .stats-layout > .triad {
+    order: -3;
+    grid-column: auto;
+    margin: 0;
+  }
+  .campus .app-main[data-view='stats'] .triad .tri-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  .campus .app-main[data-view='rooms'] .room-sections {
+    min-height: 0;
+    grid-template-rows: auto;
+  }
+  .campus .app-main[data-view='rooms'] .room-top-actions {
+    justify-content: start;
+  }
+  .campus .app-main[data-view='rooms'] .room-top-actions button {
+    flex: none;
+  }
+}
+
+.campus .workspace-content :is(.cat-chip, .fpill, .pill, .export-btns .btn) {
+  box-shadow: none;
+}
+.campus .workspace-content :is(.cat-chip, .fpill, .pill):is(.on, .active) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+}
+.campus .workspace-content .heat-toolbar {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.campus .workspace-content .heat-toolbar .export-btns {
+  margin-left: auto;
+  gap: 8px;
+}
+.campus .workspace-content .heat-toolbar .export-btns button {
+  color: var(--primary);
+  background: var(--card);
+  border: 1px solid var(--line);
+  min-width: 62px;
+  box-shadow: none;
+}
+.campus .workspace-content .heat-toolbar .seg {
+  width: auto;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.campus .workspace-content .heat-toolbar .seg button {
+  white-space: nowrap;
+}
+@media (max-width: 400px) {
+  .campus .workspace-content .heat-toolbar .export-btns {
+    margin-left: 0;
+  }
+  .campus .workspace-content .heat-toolbar .seg {
+    flex-basis: 100%;
+  }
+}

@@ -1,0 +1,910 @@
+{
+  "baseline": "886d6b99f78febec3e506903e828681b19d96a34",
+  "date": "2026-12-31",
+  "room_candidates": [
+    {
+      "task": "ROOM-09",
+      "pr": 315,
+      "handoff": "H-ROOM-09",
+      "dependency": [
+        "ROOM-08"
+      ],
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "base": "f7f5840693b4d74475b7e6ee988f4a762c3abde2",
+      "code": "10b4419391d7f8a0b80fdeb1eb3f7955328b9397",
+      "head": "4900a2e64872438207ef6dc1b9faeb7b577b4a01",
+      "pr_state": "closed",
+      "merged_directly": false,
+      "merge_base_with_baseline": "4900a2e64872438207ef6dc1b9faeb7b577b4a01",
+      "baseline_ahead_by": 203,
+      "changed_path_count": 16,
+      "matrix_refs": [
+        "SOC-D03",
+        "SOC-D04",
+        "SOC-D13"
+      ],
+      "manifest": "docs/specification-baseline/evidence/20261229-room-session-switch/SHA256SUMS.txt",
+      "manifest_sha256": "e59ebfeb50125df855a5b5e4fb72c54359b968da69107d776e5f8463b2bdf4b2",
+      "verified_entries": 1,
+      "different_on_baseline": [],
+      "snapshot_runs": [
+        52758539082,
+        52433070858
+      ],
+      "review_count": 0,
+      "recorded_status": {
+        "status": "blocked",
+        "integration_ci": "not_run",
+        "audit_status": "pending",
+        "release_status": "blocked"
+      }
+    },
+    {
+      "task": "ROOM-10",
+      "pr": 316,
+      "handoff": "H-ROOM-10",
+      "dependency": [
+        "ROOM-09"
+      ],
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "base": "4900a2e64872438207ef6dc1b9faeb7b577b4a01",
+      "code": "75b2af0bdb4cd68b0b5662b90f9421cd28a3bc7b",
+      "head": "3cf79cf7aedc540ca10156979981043a2383008f",
+      "pr_state": "closed",
+      "merged_directly": false,
+      "merge_base_with_baseline": "3cf79cf7aedc540ca10156979981043a2383008f",
+      "baseline_ahead_by": 201,
+      "changed_path_count": 10,
+      "matrix_refs": [
+        "SOC-D05",
+        "SOC-D13"
+      ],
+      "manifest": "docs/specification-baseline/evidence/20261229-room-sharing-expiry/SHA256SUMS.txt",
+      "manifest_sha256": "9af2684add0ddc99b14c36b5e6cd2c8d53ba8140a816d103fde18602d452ad82",
+      "verified_entries": 1,
+      "different_on_baseline": [],
+      "snapshot_runs": [
+        52758525194,
+        52436270854
+      ],
+      "review_count": 0,
+      "recorded_status": {
+        "status": "blocked",
+        "integration_ci": "not_run",
+        "audit_status": "pending",
+        "release_status": "blocked"
+      }
+    },
+    {
+      "task": "ROOM-11",
+      "pr": 317,
+      "handoff": "H-ROOM-11",
+      "dependency": [
+        "ROOM-10"
+      ],
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "base": "3cf79cf7aedc540ca10156979981043a2383008f",
+      "code": "69b5e34a9c65bb6dc04ef031ade7aa4951d338f0",
+      "head": "6f4a62452cad2ca869ba64ec963bb2519ba15d1a",
+      "pr_state": "closed",
+      "merged_directly": false,
+      "merge_base_with_baseline": "6f4a62452cad2ca869ba64ec963bb2519ba15d1a",
+      "baseline_ahead_by": 199,
+      "changed_path_count": 11,
+      "matrix_refs": [
+        "SOC-D05",
+        "SOC-D13"
+      ],
+      "manifest": "docs/specification-baseline/evidence/20261229-room-sharing-revoke/SHA256SUMS.txt",
+      "manifest_sha256": "f9c9195022407fa3190dc52ed5332bc5ed1e1b923b73157c74c9d95bc62edf5c",
+      "verified_entries": 1,
+      "different_on_baseline": [],
+      "snapshot_runs": [
+        52758511886,
+        52438342973
+      ],
+      "review_count": 0,
+      "recorded_status": {
+        "status": "blocked",
+        "integration_ci": "not_run",
+        "audit_status": "pending",
+        "release_status": "blocked"
+      }
+    },
+    {
+      "task": "ROOM-12",
+      "pr": 318,
+      "handoff": "H-ROOM-12",
+      "dependency": [
+        "ROOM-11"
+      ],
+      "spec_ref": "89aee4c75d0fcfc61aec987359e27d28b3112d67",
+      "base": "6f4a62452cad2ca869ba64ec963bb2519ba15d1a",
+      "code": "ffbb3596077741b87f173b6476f8cacaaf8dbccd",
+      "head": "2c7ef65f2d1d7dd8f9ca1f68797f4d78ea2386aa",
+      "pr_state": "closed",
+      "merged_directly": false,
+      "merge_base_with_baseline": "2c7ef65f2d1d7dd8f9ca1f68797f4d78ea2386aa",
+      "baseline_ahead_by": 197,
+      "changed_path_count": 10,
+      "matrix_refs": [
+        "SOC-D05",
+        "SOC-D13"
+      ],
+      "manifest": "docs/specification-baseline/evidence/20261229-room-network-recovery/SHA256SUMS.txt",
+      "manifest_sha256": "3c43896899835040244d74533f5ac4a88f4dc89ede06c84e141ddcd64ee1ac37",
+      "verified_entries": 9,
+      "different_on_baseline": [
+        "server/app/tests/postgres_room_browser_check.py",
+        "web/src/api/index.js",
+        "web/src/views/RoomView.vue"
+      ],
+      "snapshot_runs": [
+        52758498829,
+        52447610199
+      ],
+      "review_count": 0,
+      "recorded_status": {
+        "status": "blocked",
+        "integration_ci": "not_run",
+        "audit_status": "pending",
+        "release_status": "blocked"
+      }
+    }
+  ],
+  "r1_main": [
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/original.zip",
+      "bytes": 41182,
+      "sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+      "git_blob": "d9cb207ca362d392d317cf1a663d767b5139fea2"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/README.md",
+      "bytes": 1422,
+      "sha256": "012e0103823894a803555ae28b62ef73d3a926b06c533bd84ea2341420405cce",
+      "git_blob": "7dd84998ef82eb75ba29a927f6cf7d58f70bfe1f"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/admission-gates.json",
+      "bytes": 2855,
+      "sha256": "4b316dc8310e900d9098cb2d234067413d8be06832e16b705f04f0ef8e815eea",
+      "git_blob": "24304b77f77e6eaf605de0cc140f9d93910ed4aa"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/approved-parameters.json",
+      "bytes": 1692,
+      "sha256": "4f566ad9a51a07fecd1ab311ca367078a5cb26aec42839b877b7a0178a427176",
+      "git_blob": "bebbfd925afe75fd3d99e6b14da2bd48baf671e2"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/data-authority.candidate.json",
+      "bytes": 6424,
+      "sha256": "6211c09cf50f7d0d83ff2e341b5cd94bc4f34843eff2c20174378b985f537a77",
+      "git_blob": "fb7e4dc82fd58b6293be62822b1267fa2e91639b"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/parallel-preparation.json",
+      "bytes": 14123,
+      "sha256": "8c0e36c901f53e31e0594c018cadfc8ebe46e500cf8b32cc171974c5d35355e1",
+      "git_blob": "3363e11b5778d545b5402c8d22335897988d2585"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/runtime-acceptance.candidate.json",
+      "bytes": 19089,
+      "sha256": "b0f21b8b0262f0c4e488cdefd2a164fa611dfd5c7eec5e4a075951fe79a0570d",
+      "git_blob": "23d87df2e29ec1544e40f91722f4cb64a4473e84"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/scope-and-requirements.json",
+      "bytes": 6834,
+      "sha256": "79495fbeaf5a257643902354665d605b2933cc1839c151fc0ba53fadeebd2372",
+      "git_blob": "3f60f52b67ef3be1fef402075ee2c74726b7e97d"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/source-index.json",
+      "bytes": 2614,
+      "sha256": "5c02ddd3af2cb6937fa6e74304ec69abafc6eef7d45ba6f637e731e3205eeca3",
+      "git_blob": "787ebea0e7da54d9ffeb74f06436fc42e610240f"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/ten-operation-contracts.candidate.json",
+      "bytes": 36592,
+      "sha256": "8c111f30e7733a5111807d1912c680ec447a92fb2884bba518c14ffd225f2293",
+      "git_blob": "7e35ef2d7ffd3c0ef72d22c1a494748d8294354f"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/contracts/transaction-lock-plan.candidate.json",
+      "bytes": 2202,
+      "sha256": "67b08320915cadaaba6eea01f7d5c51f81437012ceefd458359d2ac56cfcea94",
+      "git_blob": "94a61e14eb1d368dfb0310dac1e665220b066046"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/evidence/decision-draft.source.md",
+      "bytes": 6618,
+      "sha256": "5fc9558ca9c0f4b140bca050f383f7eaa0c34df1f3141984abaf7b43edb0654a",
+      "git_blob": "539177c6fd060265f53fd346823c015945b6ae3e"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/evidence/validation.results.json",
+      "bytes": 6033,
+      "sha256": "4f3795febfafe7affa734959b59380cbe8708249aa10b193d58b6d752b85037a",
+      "git_blob": "c8315366c732b72135b1631d4c8e5df5f4016a44"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/manifest.json",
+      "bytes": 2853,
+      "sha256": "ab0b38c4669ffca5816982443974ba81c8f9fd74966f5481b83468f893fed026",
+      "git_blob": "354eb53abd8c419f692138fa402230d69659796f"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/spec/01-implementation-contract.md",
+      "bytes": 9075,
+      "sha256": "df262525a3698843bc48bf6123be562f42e13294b20965d02575e83ec7f74771",
+      "git_blob": "423f4872499ba91fa30ef0fc4e1fae062eb88636"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/spec/02-parallel-roadmap.md",
+      "bytes": 1443,
+      "sha256": "e5b4dbb2475eaeb6490b21880a4494d41fdcc36dfaa014416bb54f570305e446",
+      "git_blob": "725dfe4014e1edf624131045e73008e4159185e5"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/spec/03-admission-report.md",
+      "bytes": 1864,
+      "sha256": "e0e463ab3c40c3faef08f0a7ad926b268fdc88f7ceb6f36b93d5bb800ff12782",
+      "git_blob": "3d3075441c3c2c9b2a8117050bcbbbcf8fc9dacc"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/validation/verify_contract.py",
+      "bytes": 5428,
+      "sha256": "35db009985186fbffbbd3c1d1771c992f969c555e7b0622b4665e58474c87e28",
+      "git_blob": "a43b1884a69a2b2de8b1f3340749e101bcf8838c"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/original.zip",
+      "bytes": 62330,
+      "sha256": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9",
+      "git_blob": "6ffb1a9f79835c19e32497373aa70ec882fcd862"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/validation.results.json",
+      "bytes": 939,
+      "sha256": "3e95a05ff0a180ef147b8727f3b05d6fbefc91aeb258e90ee2b13ebc7850faf2",
+      "git_blob": "c2e2f4d682ac3ce4a79b8791571dfd376af28a78"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/DOUBAO-开发总指令.md",
+      "bytes": 3926,
+      "sha256": "72f0a549f572953ae4bda82ff9f451413237b4c89ff1293890380626c6c2cc7b",
+      "git_blob": "883ce78a8b7c35d0e3bda09d5e7e80f5e095acdc"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/README.md",
+      "bytes": 1240,
+      "sha256": "e9dedda2c336c7eb415828399c1773a65ab19d6becbbeb0ec4f0072e3d35b30e",
+      "git_blob": "3c5cc9adf4e50f1cfd9f245f0f5504197bb9eba9"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/original-R1-01A-admission.zip",
+      "bytes": 41182,
+      "sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+      "git_blob": "d9cb207ca362d392d317cf1a663d767b5139fea2"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/database-design.md",
+      "bytes": 22326,
+      "sha256": "7f0c890da5b26ec65b649044568389b8db02ceca01e6e0ca8ac520c792ba1cd1",
+      "git_blob": "95bec52b62fbd5810e016f8ba86dafd712187647"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/manifest.json",
+      "bytes": 1497,
+      "sha256": "c36f73b6dc13e7e957c1f4806ce699314a5244dcde45d93a590059b05246a57b",
+      "git_blob": "aa252f7d47a8cf80f253222d7520b0b25cb44cfd"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/R1-01B-research.candidate.json",
+      "bytes": 3599,
+      "sha256": "c9ea14278f598d417f332e5c3f86d414e70ed0ec45b8fc43a3fd040cf7a8c8de",
+      "git_blob": "785f30540bb9b9794edf7c138dbcd72aa3294250"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/R1-02-preparation.json",
+      "bytes": 26027,
+      "sha256": "93b99698b4486806ada5157345c2be58258f866e84bad3d77ee48c43c71ed8f5",
+      "git_blob": "a150ceb99c168e524b8152a7ece4a78e928aa0ba"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/database-field-contract.candidate.json",
+      "bytes": 68666,
+      "sha256": "3bffb4fb5a634b160153ad9e7f44fbdd237c5a9760c79fbe93a8a6b0449b31c4",
+      "git_blob": "3a4be4c79f4ccb5d22297c1faaf6f328d0c057cf"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/contracts/development-worklist.json",
+      "bytes": 5179,
+      "sha256": "0bb9d877be5633651e39b04612ee7cf69c9f5713a942e1c9f4efbe976ab1ddd4",
+      "git_blob": "2bb6701f2157de0ac674217e33a84a9c5079792a"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/original.zip",
+      "bytes": 100616,
+      "sha256": "3e621fca46e149eec5d2ad79f5c7e72e531d307640adbb99abdedd161a5ef214",
+      "git_blob": "ce453471bd0f1949dfc0e9885176e441d5df00d1"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/README.md",
+      "bytes": 696,
+      "sha256": "37ec83ba662e4716e2b6b64cd2595e9e164469d3c307d3aa25bc34aafa0089ae",
+      "git_blob": "647e69ba132ed2d046fa44571e31f9b52ad478c0"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/contracts/R1-02-preparation.refined.json",
+      "bytes": 52623,
+      "sha256": "3c7d58c12d975aa1131cd31a1126da0e50757988bb33863a796ceb4648ca745d",
+      "git_blob": "ab6a5cf94651c453325ee32cdf3ab1917ba014dd"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/contracts/database-delta.candidate.json",
+      "bytes": 38814,
+      "sha256": "c42616dc7d4b03d12d9715be768b26dcb29b12e5734c039db1c7d670d404329c",
+      "git_blob": "96f49d426c67f1e04aff0597c10c67f359125dc7"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/contracts/eight-operations.candidate.json",
+      "bytes": 35048,
+      "sha256": "f62787b4323fb27f59a5a83f3c28e165d6782cb2d7c64c8bc251c5333d0f5752",
+      "git_blob": "af8ef11d52da9c16c317562ebfbf54a2f5b7a6a6"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/contracts/runtime-acceptance.candidate.json",
+      "bytes": 19600,
+      "sha256": "f30d9511f71046479ad90b41ce4e3198c378bb1b3f886e24335cc79091170b26",
+      "git_blob": "7f0beb824a7233ebf11a2b5d884242bef74344c3"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/contracts/source-lock.json",
+      "bytes": 1472,
+      "sha256": "d7aff810eaec1d7c5a9f40a760077b70a8468d5af4664935b8e97ef48b61f3ed",
+      "git_blob": "2bb4131a792a7400e350f60a57867c8164187d7d"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/contracts/states-locks.candidate.json",
+      "bytes": 4914,
+      "sha256": "40170b09b26230b64759627140e6f9006758b2f1393be5d12915b1c0538c6e32",
+      "git_blob": "463d5bb0ebae280677a986282f6ed675ebc8aa5f"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/contracts/supporting-contracts.candidate.json",
+      "bytes": 6834,
+      "sha256": "f258eef83980aa3e0349d850044bf43eeb85b3e2a9d55e7a6fb85dc886acf4f7",
+      "git_blob": "8dcc769c0578b1c854dc8ac7c6674303863a24f3"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/manifest.json",
+      "bytes": 2530,
+      "sha256": "7c02fae7d3f32e2c63ff9f59ad536d0f4a6a3e5dabb196c93fa776d231e846dc",
+      "git_blob": "072c574b18f0fcdbb4ee948ddd1328bf4ff12079"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/original-R1-01A-developer-handoff.zip",
+      "bytes": 62330,
+      "sha256": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9",
+      "git_blob": "6ffb1a9f79835c19e32497373aa70ec882fcd862"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/spec/01-database-design.md",
+      "bytes": 12291,
+      "sha256": "728e1b8bf715026cfe09a489cabf187a37a0309594a6f7614f8f1b680758d769",
+      "git_blob": "f9050c200b177609952f7a6e8548d9c549d2524a"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/spec/02-api-and-transaction.md",
+      "bytes": 10582,
+      "sha256": "e3ee198c95325ff0f4eb0b1f1158fe01aad2af96e27a5e1349293e789368b3cf",
+      "git_blob": "656d5648d284bc6a5c0f6c1cfad5692c2391736d"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/spec/03-ui-prompts.md",
+      "bytes": 3330,
+      "sha256": "371215ad47b6ec43524155bf17ddf9f6b7db0903a92b94cf6783b02204198047",
+      "git_blob": "0227cf1a042a83f97087766e9fd6aa08e32f44c8"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/spec/04-parallel-roadmap.md",
+      "bytes": 1337,
+      "sha256": "96cf8f19c50e91e46c07498ce509d33bd2bf37fc920dbbee5791a08e2619d600",
+      "git_blob": "d9c8c777ce57e132f776e4c67c21f64301413f06"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/spec/05-admission-and-delegation.md",
+      "bytes": 1642,
+      "sha256": "ed1412d9a3f35ee445f3ca267ed350037c4c63eb61335f265d393be411b147d9",
+      "git_blob": "e81603e41a41966a80aedb63139bf559298526a5"
+    },
+    {
+      "ref": "f4360154592d6e2635208b041792000691f04643",
+      "path": "docs/specification-baseline/review-archives/R1-01B/validation.results.json",
+      "bytes": 1236,
+      "sha256": "ace3afe09258b8c3c08d6b7e263e43b0fabf6c45954946953e0dcd6cb3d2e85e",
+      "git_blob": "7087156a7e3d4efee7809f3693f377eeecbd089b"
+    }
+  ],
+  "r1_isolated_ci": [
+    {
+      "ref": "deb4f444126905b90fef07dca35081ee347dc661",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/original.zip",
+      "bytes": 19742,
+      "sha256": "1fdb0ebb4d1ba5cd22d409cb45093570f503eac4c6b7b7415294c08c2987fc86",
+      "git_blob": "4e2b2936c9af7e6337cc5d2ab250a48beecee83f"
+    },
+    {
+      "ref": "deb4f444126905b90fef07dca35081ee347dc661",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/frontend.package-lock.json",
+      "bytes": 37076,
+      "sha256": "58e434514a884aaea6d82d185597065d2b86249144279883e73d233deece2509",
+      "git_blob": "c1a133bd2241c2970bb4e9760d2dfb3f36855a52"
+    },
+    {
+      "ref": "deb4f444126905b90fef07dca35081ee347dc661",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/frontend-build.results.json",
+      "bytes": 4673,
+      "sha256": "a6e421da28e547eb85b41d7d807620ec1e08e731bd876e45169baec548247be3",
+      "git_blob": "c862c80cf437c7f277856fa220662109c0404bf2"
+    },
+    {
+      "ref": "deb4f444126905b90fef07dca35081ee347dc661",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/dependency-license.results.json",
+      "bytes": 24473,
+      "sha256": "c8a948dad87e0959be4143e91f129523d016879c540484dfee2048670ab6d7da",
+      "git_blob": "caa54de3c814d31046741cc69e56f3c791a736bd"
+    },
+    {
+      "ref": "deb4f444126905b90fef07dca35081ee347dc661",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/npm-notices.results.json",
+      "bytes": 6102,
+      "sha256": "ace5f5769fae372b9e2c38c4aa82210ae4a54b9ecea488575e1e96fa1c47c4f7",
+      "git_blob": "dbffa4c26dc672112957db9cd2aa44bf75a23eb3"
+    },
+    {
+      "ref": "deb4f444126905b90fef07dca35081ee347dc661",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/python-clean.results.json",
+      "bytes": 11133,
+      "sha256": "fcda03703493a49a8eee0d2126d1ef462d91161628e23a80b06442209b7907d0",
+      "git_blob": "7f0464aeabdfa269e37c33f9360c6a67ec830c81"
+    },
+    {
+      "ref": "deb4f444126905b90fef07dca35081ee347dc661",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/python-linux-amd64-cp313.requirements.txt",
+      "bytes": 1834,
+      "sha256": "0ee468a559a3c7ea0ec8b5a9aedc137993f5154e19ab01457b64d7a4b72b0dda",
+      "git_blob": "0387d51bc46ed9c17fb06541f7fa694c1b6e0d69"
+    },
+    {
+      "ref": "deb4f444126905b90fef07dca35081ee347dc661",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/secret-scan.results.json",
+      "bytes": 454,
+      "sha256": "30679bcdd93d8ceae0f07427adda0674e1dd6ce7b87c9db5c672c3da71220e8a",
+      "git_blob": "7e97bf4539f2b37a858d775512275b4d96e43488"
+    }
+  ],
+  "historical_delta": [
+    {
+      "ref": "b0d6890084e7aafdd37fdee7c362078150bdc97a",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46814131987/original.zip",
+      "bytes": 19742,
+      "sha256": "1fdb0ebb4d1ba5cd22d409cb45093570f503eac4c6b7b7415294c08c2987fc86",
+      "git_blob": "4e2b2936c9af7e6337cc5d2ab250a48beecee83f"
+    },
+    {
+      "ref": "b0d6890084e7aafdd37fdee7c362078150bdc97a",
+      "path": "rebuild/r1-00-foundation/evidence/historical-originals/zips/yanshi-R1-00-ci-candidate.zip",
+      "bytes": 7758,
+      "sha256": "aba556937a3724c971bda81461a72bcf9b54d2eccc2431914a79c99931d8a228",
+      "git_blob": "a30992e3186db21ff9a120460dc1b23baaa75d05"
+    },
+    {
+      "ref": "b0d6890084e7aafdd37fdee7c362078150bdc97a",
+      "path": "rebuild/r1-00-foundation/evidence/ci-archive/46806643999/original.zip",
+      "bytes": 2106,
+      "sha256": "06d4f8c51953ba2c292199993819618d2457db3237d9af4c9b1f0a4ab428ad4f",
+      "git_blob": "f91f1baf075d47fc2bb23c32ffbdefc0caf4edc5"
+    },
+    {
+      "ref": "b0d6890084e7aafdd37fdee7c362078150bdc97a",
+      "path": "rebuild/r1-00-foundation/evidence/historical-originals/zips/yanshi-R1-00-foundation-review.zip",
+      "bytes": 39060,
+      "sha256": "939f115a60f433d3253e59593c166e516f244a47dc0365b8715ea0d8a95552dd",
+      "git_blob": "255b98c459ec412ff18dbc985a07f0b70c60ce2d"
+    },
+    {
+      "ref": "44b998928b7d97142bce4cc0f833376b47e954d4",
+      "path": "docs/specification-baseline/review-archives/R1-01A-admission/original.zip",
+      "bytes": 41182,
+      "sha256": "66d2a41c418c9bf7c0b98e7bf433231a60bb2c0d11e226d83800bf619fde9420",
+      "git_blob": "d9cb207ca362d392d317cf1a663d767b5139fea2"
+    },
+    {
+      "ref": "44b998928b7d97142bce4cc0f833376b47e954d4",
+      "path": "docs/specification-baseline/review-archives/R1-01A-handoff/original.zip",
+      "bytes": 62330,
+      "sha256": "ec8cc516d66b4747ade4f64d2d84846b9f3b2a357bbdc5e3357be9e19666b9c9",
+      "git_blob": "6ffb1a9f79835c19e32497373aa70ec882fcd862"
+    },
+    {
+      "ref": "44b998928b7d97142bce4cc0f833376b47e954d4",
+      "path": "docs/specification-baseline/review-archives/R1-01B/original.zip",
+      "bytes": 100616,
+      "sha256": "3e621fca46e149eec5d2ad79f5c7e72e531d307640adbb99abdedd161a5ef214",
+      "git_blob": "ce453471bd0f1949dfc0e9885176e441d5df00d1"
+    }
+  ],
+  "historical_inventory": {
+    "archive_lines_to_file_counts": {
+      "2": 6,
+      "3": 7,
+      "4": 5,
+      "5": 7,
+      "6": 8,
+      "7": 11,
+      "8": 135,
+      "9": 21,
+      "10": 23,
+      "11": 28,
+      "12": 33,
+      "13": 34,
+      "14": 33,
+      "15": 34,
+      "16": 31,
+      "17": 37,
+      "18": 39,
+      "19": 29,
+      "20": 81,
+      "21": 104,
+      "22": 108,
+      "23": 7,
+      "24": 12,
+      "25": 12,
+      "26": 19,
+      "28": 37,
+      "29": 7,
+      "30": 4,
+      "31": 33,
+      "32": 17,
+      "33": 10,
+      "34": 16,
+      "37": 27,
+      "38": 30,
+      "39": 34,
+      "41": 12,
+      "42": 17,
+      "43": 22,
+      "44": 18,
+      "45": 18,
+      "46": 18,
+      "47": 14,
+      "48": 18,
+      "49": 23,
+      "50": 19
+    },
+    "unconfirmed_archive_lines": [
+      27,
+      35,
+      36,
+      40
+    ],
+    "standalone_line_to_archive_lines": {
+      "2": [
+        28
+      ],
+      "3": [
+        33
+      ],
+      "4": [
+        33
+      ],
+      "5": [
+        33
+      ],
+      "6": [
+        34
+      ],
+      "7": [
+        21
+      ],
+      "8": [
+        21
+      ],
+      "9": [
+        21
+      ],
+      "10": [
+        21
+      ],
+      "11": [
+        8,
+        22
+      ],
+      "12": [
+        8,
+        22
+      ],
+      "13": [
+        8,
+        22
+      ],
+      "14": [
+        8,
+        22
+      ],
+      "15": [
+        8,
+        22
+      ],
+      "16": [
+        8,
+        22
+      ],
+      "17": [
+        21
+      ],
+      "18": [
+        21
+      ],
+      "19": [
+        8,
+        22
+      ],
+      "20": [
+        8
+      ],
+      "21": [
+        8
+      ],
+      "22": [
+        8
+      ],
+      "23": [
+        8
+      ],
+      "24": [
+        8
+      ],
+      "25": [
+        8
+      ],
+      "26": [
+        8
+      ],
+      "27": [
+        9
+      ],
+      "28": [
+        9
+      ],
+      "29": [
+        9
+      ],
+      "30": [
+        10
+      ],
+      "31": [
+        10
+      ],
+      "32": [
+        10
+      ],
+      "33": [
+        11
+      ],
+      "34": [
+        11
+      ],
+      "35": [
+        11
+      ],
+      "36": [
+        12
+      ],
+      "37": [
+        12
+      ],
+      "38": [
+        12
+      ],
+      "39": [
+        13
+      ],
+      "40": [
+        13
+      ],
+      "41": [
+        13
+      ],
+      "43": [
+        14
+      ],
+      "44": [
+        14,
+        15
+      ],
+      "46": [
+        15
+      ],
+      "47": [
+        15
+      ],
+      "48": [
+        14,
+        15
+      ],
+      "49": [
+        14,
+        15
+      ],
+      "50": [
+        16
+      ],
+      "51": [
+        16
+      ],
+      "52": [
+        16
+      ],
+      "53": [
+        16
+      ],
+      "54": [
+        16
+      ],
+      "55": [
+        17
+      ],
+      "56": [
+        17
+      ],
+      "57": [
+        17
+      ],
+      "58": [
+        18
+      ],
+      "59": [
+        18
+      ],
+      "60": [
+        18
+      ],
+      "61": [
+        18
+      ],
+      "62": [
+        18
+      ],
+      "63": [
+        18
+      ],
+      "64": [
+        19
+      ],
+      "65": [
+        19
+      ],
+      "66": [
+        19
+      ],
+      "67": [
+        20
+      ],
+      "68": [
+        20
+      ],
+      "69": [
+        20
+      ],
+      "70": [
+        24
+      ],
+      "71": [
+        25,
+        26
+      ],
+      "72": [
+        26
+      ],
+      "74": [
+        28
+      ],
+      "75": [
+        28
+      ],
+      "76": [
+        28
+      ],
+      "77": [
+        28
+      ],
+      "78": [
+        28
+      ],
+      "79": [
+        28
+      ],
+      "80": [
+        31
+      ],
+      "81": [
+        28
+      ]
+    },
+    "standalone_line_to_file": {
+      "73": "docs/specification-baseline/prototype/f4-04-linked-preview.html",
+      "84": "docs/specification-baseline/review-archives/F5/path-map.json"
+    },
+    "unmatched_standalone_lines": [
+      42,
+      45,
+      82,
+      83,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97
+    ]
+  }
+}
