@@ -19,6 +19,7 @@ from ..models.operations import CommerceManualLedger, CommerceManualOrder, Opera
 from ..serializers import iso
 from ..time import utcnow
 from . import coupon
+from .attachments import invalid_image_keys, require_images
 from .billing import is_vip
 from .commerce import grant_order_tokens, prepare_order, product_payload
 
@@ -137,6 +138,8 @@ def validate_contact_input(data):
 def create_contact(db, data, actor_id):
     validate_contact_input(data)
     values = data.model_dump()
+    if data.qr_key:
+        require_images(db, [data.qr_key], {"ops"})
     values["active"] = 1 if values.get("active") else 0
     row = OperationContact(**values)
     db.add(row)
@@ -148,6 +151,8 @@ def create_contact(db, data, actor_id):
 def update_contact(db, contact_id, data):
     row = _get_contact(db, contact_id)
     values = data.model_dump(exclude_unset=True)
+    if values.get("qr_key") and values["qr_key"] != row.qr_key:
+        require_images(db, [values["qr_key"]], {"ops"})
     changed = False
     for key, value in values.items():
         if key == "active":
@@ -270,6 +275,12 @@ def create_manual_order(
         return existing
     placement = "vip" if product.kind == "membership" else "token"
     contacts = visible_contacts(db, user, placement)
+    # Never copy a stale/private QR into a new order if a legacy contact is
+    # edited while the buyer is checking out. Keep other contact details.
+    invalid = invalid_image_keys(db, {c["qr_key"] for c in contacts if c["qr_key"]}, {"ops"})
+    for contact in contacts:
+        if contact["qr_key"] in invalid:
+            contact["qr_key"] = ""
     snapshot = product_payload(product)
     row = CommerceManualOrder(
         order_no=manual_order_no(),
