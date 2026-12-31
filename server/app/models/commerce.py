@@ -8,6 +8,7 @@ AIWalletBucket 账本承担，不能直接改余额。
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    false,
 )
 
 from ..database import Base
@@ -102,6 +104,7 @@ class CommerceOrder(Base):
     discount_cents = Column(Integer, nullable=False, default=0, server_default="0")
     paid_at = Column(DateTime)
     fulfilled_at = Column(DateTime)
+    membership_granted_until = Column(DateTime)
     closed_at = Column(DateTime)
     refunded_cents = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime, default=now, nullable=False, index=True)
@@ -168,6 +171,9 @@ class CommerceRefund(Base):
     reviewer_id = Column(ForeignKey("users.id"), nullable=True)
     provider_refund_no = Column(String(80), nullable=True)
     benefit_units = Column(BigInteger)
+    membership_review_required = Column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     held_units = Column(BigInteger, nullable=False, default=0, server_default="0")
     review_note = Column(String(300), nullable=False, default="", server_default="")
     created_at = Column(DateTime, default=now, nullable=False)

@@ -1118,8 +1118,11 @@ def test_migration_keeps_existing_conversations_and_encrypted_keys(tmp_path, mon
     command.upgrade(config, previous)
     engine = create_engine(url)
     with Session(engine) as db:
-        db.add(User(id=1, email="legacy@example.com", nickname="Legacy", password_hash="fixture"))
-        db.flush()
+        # Seed the schema at 68fa3d9f4664 without later User columns.
+        db.execute(
+            text("""INSERT INTO users (id, email, nickname, password_hash, role, status, created_at)
+                    VALUES (1, 'legacy@example.com', 'Legacy', 'fixture', 'member', 'active', CURRENT_TIMESTAMP)""")
+        )
         db.add_all(
             [
                 AIConversation(id=1, user_id=1, title="Existing history"),
