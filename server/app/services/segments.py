@@ -192,7 +192,7 @@ def create_segment(db, body, actor_id):
         updated_by=actor_id,
     )
     db.add(row)
-    db.commit()
+    db.flush()
     db.refresh(row)
     return segment_payload(row, len(members_for_rules(db, rules)) if row.enabled else 0)
 
@@ -217,7 +217,7 @@ def patch_segment(db, row, body, actor_id):
     row.version += 1
     row.updated_by = actor_id
     row.updated_at = utcnow()
-    db.commit()
+    db.flush()
     db.refresh(row)
     count = len(members_for_rules(db, row.rules or {})) if row.enabled else 0
     return segment_payload(row, count)
@@ -228,7 +228,7 @@ def disable_segment(db, row, actor_id):
     row.version += 1
     row.updated_by = actor_id
     row.updated_at = utcnow()
-    db.commit()
+    db.flush()
     return segment_payload(row, 0)
 
 

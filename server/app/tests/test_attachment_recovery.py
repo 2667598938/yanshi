@@ -199,21 +199,34 @@ def test_upload_shutdown_failure_preserves_intent_and_retry(client, monkeypatch)
         assert db.scalar(select(AttachmentWrite)) is None
 
 
-def interrupted_write(url, directory, uid, backend, port=""):
+def interrupted_write(url, directory, backend, port, phase):
+    """Only the disposable test app may run this hard-exit fault injector."""
+    from fastapi.testclient import TestClient
+    from sqlalchemy import event
+    from sqlalchemy.engine import make_url
+
     from app.config import Settings
-    from app.database import make_database
-    from app.models import User
-    from app.routers.attachments import _save
+    from app.main import create_app
+    from app.tests.conftest import login
 
     root = Path(directory)
+    target = make_url(url)
+    if target.drivername == "sqlite":
+        assert Path(target.database) == root.parent / "test.sqlite"
+    else:
+        assert target.drivername == "postgresql+psycopg" and target.username == "fixture"
+        assert target.host is None and target.database.startswith("room_")
+        assert target.query["host"].startswith("/tmp/yanshi-postgres-migration.")
     settings = Settings(
         _env_file=None,
         environment="test",
+        database_url=url,
         image_directory=root,
         image_storage=backend,
         qiniu_access_key="fixture",
         qiniu_bucket="synthetic",
         storage_min_free_bytes=0,
+        auth_email_domains="",
     )
     if port:
         from app.tests.test_attachment_loopback import use_loopback
@@ -221,20 +234,67 @@ def interrupted_write(url, directory, uid, backend, port=""):
         use_loopback(settings, int(port), pytest.MonkeyPatch())
     else:
         ImageStorage._s3_client = lambda self: FakeBucket(root)
-    _, sessions = make_database(url)
-    db = sessions()
-    user = db.get(User, int(uid))
-    file = SimpleNamespace(file=jpeg_bytes(), filename="x.jpg", content_type="image/jpeg")
-    row = _save(
-        db, settings, user, "mistake", file, False, settings.image_max_bytes, "images:0:mk-1"
-    )
-    if port:
-        assert ImageStorage(settings).read_private(row.object_key).startswith(b"\xff\xd8")
+    app = create_app(settings)
+    assert phase in {"save", "delete"}
+    operation = getattr(ImageStorage, phase)
+    completed = False
+
+    def store_then_arm(storage, key, *args):
+        nonlocal completed
+        operation(storage, key, *args)
+        if port and phase == "save":
+            assert storage.read_private(key).startswith(b"\xff\xd8")
+        completed = True
+
+    setattr(ImageStorage, phase, store_then_arm)
+
+    @event.listens_for(app.state.engine, "commit")
+    def before_driver_commit(connection):
+        # The intent transaction and rate limiter must commit normally.
+        # Exit after storage acknowledged the operation and the ORM flushed,
+        # immediately before DBAPI commit. Do not unwind any context managers.
+        if completed:
+            os._exit(73 if phase == "save" else 74)
+
+    if phase == "delete":
+        attachments.recover_interrupted_writes(app.state.session_factory, settings)
     else:
-        assert (root / row.object_key).is_file()
-    # Simulate the process disappearing after PUT, before the route calls commit.
-    # Do not unwind Python finally blocks or SQLAlchemy context managers.
-    os._exit(73)
+        token = login(TestClient(app), "circle-1@test.com", "Circle2026!")["access_token"]
+
+        async def observe_response(scope, receive, send):
+            async def observe(message):
+                if message["type"] == "http.response.start":
+                    # An early response would be visible even across os._exit.
+                    print("upload-response", message["status"], flush=True)
+                await send(message)
+
+            await app(scope, receive, observe)
+
+        retry_upload(TestClient(observe_response), {"Authorization": "Bearer " + token})
+    raise AssertionError("expected to reach the storage/commit boundary")
+
+
+def _crash_at_commit(settings, port, phase):
+    assert settings.environment == "test"
+    child = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; from app.tests.test_attachment_recovery import interrupted_write; "
+            "interrupted_write(*sys.argv[1:])",
+            settings.database_url,
+            str(settings.image_directory),
+            settings.image_storage,
+            str(port) if port else "",
+            phase,
+        ],
+        cwd=Path(__file__).resolve().parents[2],
+        timeout=90,
+        capture_output=True,
+        check=False,
+    )
+    assert child.returncode == (73 if phase == "save" else 74), child.stderr.decode()
+    assert b"upload-response" not in child.stdout
 
 
 @pytest.mark.parametrize("backend", ["local", "qiniu"])
@@ -254,23 +314,7 @@ def check_exit_before_commit(client, monkeypatch, root, *, port=None):
     settings = app.settings
     uid, me = account(client, admin(client), 1)
     _, other = account(client, admin(client), 2)
-    child = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import sys; from app.tests.test_attachment_recovery import interrupted_write; "
-            "interrupted_write(*sys.argv[1:])",
-            settings.database_url,
-            str(settings.image_directory),
-            str(uid),
-            settings.image_storage,
-            str(port) if port else "",
-        ],
-        cwd=Path(__file__).resolve().parents[2],
-        timeout=90,
-        check=False,
-    )
-    assert child.returncode == 73
+    _crash_at_commit(settings, port, "save")
     [abandoned] = list(root.glob(f"mistake/{uid}/*.jpg"))
     key = abandoned.relative_to(root).as_posix()
     with app.session_factory() as db:
@@ -279,9 +323,20 @@ def check_exit_before_commit(client, monkeypatch, root, *, port=None):
         assert db.get(AttachmentWrite, key) is not None
     view = "/api/v1/attachments/view"
     assert client.get(view, headers=me, params={"key": key}).status_code == 404
+    # Only one encoded object fits. A phantom charge would reject the retry.
+    original = abandoned.read_bytes()
+    assert original.startswith(b"\xff\xd8")
+    monkeypatch.setattr(settings, "storage_quota_bytes", len(original))
     saved = retry_upload(client, me).json()["data"]
     assert saved["key"] != key
     assert retry_upload(client, me).json()["data"] == saved
+    assert retry_upload(client, me, "answerImages:0:mk-1").status_code == 403
+    record = {"type": "mistake", "id": "mk-1", "images": [saved["key"]]}
+    command = {
+        "operationId": "recover-image",
+        "changes": [{"id": "mk-1", "expectedRevision": 0, "record": record}],
+    }
+    assert client.post("/api/v1/sync/commands", headers=me, json=command).is_success
     assert attachments.recover_interrupted_writes(app.session_factory, settings) == 0
     with app.session_factory() as db:
         db.get(AttachmentWrite, key).retry_at = utcnow()
@@ -299,16 +354,28 @@ def check_exit_before_commit(client, monkeypatch, root, *, port=None):
         assert intent.retry_at > utcnow()
         intent.retry_at = utcnow()
         db.commit()
+    # The reaper also dies after DELETE but before its own commit. Retain
+    # the journal and allow deleting the already absent key on the next run.
+    _crash_at_commit(settings, port, "delete")
+    assert not abandoned.exists()
+    with app.session_factory() as db:
+        assert db.get(AttachmentWrite, key) is not None
+        assert attachments.used_bytes(db, uid) == saved["size"]
     assert attachments.recover_interrupted_writes(app.session_factory, settings) == 1
     assert attachments.recover_interrupted_writes(app.session_factory, settings) == 0
     assert list(root.glob(f"mistake/{uid}/*.jpg")) == [root / saved["key"]]
     response = client.get(view, headers=me, params={"key": saved["key"]})
     assert response.status_code == 200 and response.headers["cache-control"] == "private, no-store"
-    assert response.content == (root / saved["key"]).read_bytes()
+    assert response.content == original == (root / saved["key"]).read_bytes()
     assert len(response.content) == saved["size"]
     assert client.get(view, headers=other, params={"key": saved["key"]}).status_code == 404
+    assert retry_upload(client, me).json()["data"] == saved
     with app.session_factory() as db:
-        assert attachments.used_bytes(db, uid) == saved["size"]
+        assert db.scalars(
+            select(Attachment.object_key).where(Attachment.uploader_id == uid)
+        ).all() == [saved["key"]]
+        assert saved["key"] in attachments.referenced_keys(db, uid)
+        assert attachments.used_bytes(db, uid) == saved["size"] == len(original)
         assert db.scalar(select(AttachmentWrite)) is None
 
 

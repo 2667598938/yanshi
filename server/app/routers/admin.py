@@ -6,7 +6,7 @@ from datetime import UTC, date, timedelta
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy import update as sa_update
 from sqlalchemy.exc import IntegrityError
 
@@ -163,6 +163,9 @@ def admin_request_dict(row, user):
     }
 
 
+MANUAL_PENDING = ("awaiting_contact", "awaiting_payment", "awaiting_review", "confirmed")
+
+
 # ---------------------------------------------------------------- 概览大盘
 @router.get("/overview")
 def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
@@ -220,9 +223,7 @@ def overview(request: Request, db=Depends(get_db), admin=Depends(get_admin)):
     manual_awaiting = (
         db.scalar(
             select(func.count(CommerceManualOrder.id)).where(
-                CommerceManualOrder.status.in_(
-                    ["awaiting_contact", "awaiting_payment", "awaiting_review"]
-                )
+                CommerceManualOrder.status.in_(MANUAL_PENDING)
             )
         )
         or 0
@@ -292,20 +293,20 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     month = now - timedelta(days=30)
 
-    manual_status = dict(
-        db.execute(
-            select(CommerceManualOrder.status, func.count(CommerceManualOrder.id)).group_by(
-                CommerceManualOrder.status
-            )
-        ).all()
+    # A confirmed order starts waiting for fulfillment at confirmation. Legacy
+    # rows missing that timestamp still count, using their creation time.
+    order = CommerceManualOrder
+    waiting_since = case(
+        (order.status == "confirmed", func.coalesce(order.confirmed_at, order.created_at)),
+        else_=order.created_at,
     )
-    oldest = db.scalar(
-        select(func.min(CommerceManualOrder.created_at)).where(
-            CommerceManualOrder.status.in_(
-                ["awaiting_contact", "awaiting_payment", "awaiting_review"]
-            )
-        )
-    )
+    pending = db.execute(
+        select(order.status, func.count(order.id), func.min(waiting_since))
+        .where(order.status.in_(MANUAL_PENDING))
+        .group_by(order.status)
+    ).all()
+    manual_status = {status: count for status, count, _ in pending}
+    oldest = min((started for _, _, started in pending), default=None)
     support_status = dict(
         db.execute(
             select(SupportTicket.status, func.count(SupportTicket.id)).group_by(
@@ -462,10 +463,10 @@ def cockpit(db=Depends(get_db), admin=Depends(get_admin)):
         {
             "queues": {
                 "manual": {
-                    "awaiting_contact": int(manual_status.get("awaiting_contact", 0)),
-                    "awaiting_payment": int(manual_status.get("awaiting_payment", 0)),
-                    "awaiting_review": int(manual_status.get("awaiting_review", 0)),
-                    "oldest_minutes": int((now - oldest).total_seconds() // 60) if oldest else 0,
+                    **{status: manual_status.get(status, 0) for status in MANUAL_PENDING},
+                    "oldest_minutes": max(0, int((now - oldest).total_seconds() // 60))
+                    if oldest
+                    else 0,
                 },
                 "support": {
                     "open": int(support_status.get("open", 0)),
