@@ -411,10 +411,23 @@ export const adminCommerceApi = {
     http.get('/admin/commerce/manual-orders', { query: status ? { status } : {} }),
   manualOrder: (orderNo) =>
     http.get(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}`),
-  transitionManual: (orderNo, action, note = '') =>
+  cashReceipt: (orderNo) =>
+    http.get(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}/cash-receipt`),
+  reconcileReceipt: (orderNo, body) =>
+    http.post(
+      `/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}/reconcile-receipt`,
+      body,
+    ),
+  recordRefund: (orderNo, body) =>
+    http.post(
+      `/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}/record-unfulfilled-refund`,
+      body,
+    ),
+  transitionManual: (orderNo, action, note = '', evidence) =>
     http.post(`/admin/commerce/manual-orders/${encodeURIComponent(orderNo)}/transition`, {
       action,
       note,
+      ...(evidence ? { evidence } : {}),
     }),
   giftManual: (body) => http.post('/admin/commerce/manual-orders/gift', body),
   config: () => http.get('/admin/commerce/config'),
