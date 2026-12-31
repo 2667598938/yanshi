@@ -4,12 +4,14 @@
 
 ## 晚间进展
 
+- 23:08，[#461](https://github.com/2667598938/yanshi/pull/461) 合入 [main `4ff5cc32`](https://github.com/2667598938/yanshi/commit/4ff5cc325337ead5e250614750b2f11b18f2bddb)。#462 仍缺 #456、#458、#459、#464、#466、#467，待全部合入后按下述步骤执行严格验收。旧基线的 CI 与独审须随主线同步重新核对。
+
 - 23:06 补查同一主线。[CI](https://github.com/2667598938/yanshi/actions/runs/52978811486)、手动隔离补跑的[迁移](https://github.com/2667598938/yanshi/actions/runs/52984161512)与 [R1](https://github.com/2667598938/yanshi/actions/runs/52984165291) 均成功。[镜像工作流](https://github.com/2667598938/yanshi/actions/runs/52983310890)的 images 成功、deploy 跳过。部署手册与清单在 [#478](https://github.com/2667598938/yanshi/pull/478) 和 [#480](https://github.com/2667598938/yanshi/pull/480) 复审。独立 [SFU 回环复测](https://github.com/2667598938/yanshi/issues/426#issuecomment-8256647998)分别收到 944 和 1,169 / 1,200 路首帧。环形两轮收齐首帧后仍有进程异常退出。保持关闭。
 
 
 - 自下午快照后，#438、#434、#440、#444、#457、#463、#465 已依次进入 main。[当前主线 CI](https://github.com/2667598938/yanshi/actions/runs/52978811486) 在 22:14 核对时仍运行。#457 合入后的[浏览器失败](https://github.com/2667598938/yanshi/actions/runs/52968099777/job/163997088922)及后续通过记录保留在 [#343](https://github.com/2667598938/yanshi/issues/343)。
 - [#472](https://github.com/2667598938/yanshi/pull/472) 索引、[#473](https://github.com/2667598938/yanshi/pull/473) 状态和 [#460](https://github.com/2667598938/yanshi/pull/460) SFU 说明均待合并。按[合并门禁](MERGE-GATES.md)复查同版 CI、独审及规则。完整保护接口返回 403，检查来源与审批条件未核实。
-- [#462](https://github.com/2667598938/yanshi/pull/462) 保留草稿，尚缺后端 #461、#466 和前端 #456、#458、#459、#464、#467。全部进入 main 后再同步，在隔离环境构建 Web，运行 `python tools/check_candidate_browsers.py`（不带 `--current-tree`），核对 SQLite 8 项和 PostgreSQL 分页 2 项均无缺失、跳过或失败。正式候选还需全量 CI 与独审。
+- [#462](https://github.com/2667598938/yanshi/pull/462) 在 22:14 保留草稿，当时尚缺后端 #461、#466 和前端 #456、#458、#459、#464、#467。全部进入 main 后再同步，在隔离环境构建 Web，运行 `python tools/check_candidate_browsers.py`（不带 `--current-tree`），核对 SQLite 8 项和 PostgreSQL 分页 2 项均无缺失、跳过或失败。正式候选还需全量 CI 与独审。
 - 发布目标为[阿里云 ECS](../../../deploy/aliyun/README.md)。[Azure](../../../deploy/azure/README.md) 仍有 GHCR 构建和条件部署路径。未获生产授权，合并标题保留 `[images only]`。#367 隔离回归不覆盖现网恢复，#426、#431 仍阻断开启 SFU。生产 SHA、SMTP、HTTPS、真机 PWA、异地恢复与告警待核验。
 
 ## 下午快照
