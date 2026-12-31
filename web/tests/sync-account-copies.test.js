@@ -421,3 +421,44 @@ it('401 续期等待期间开始重新激活，旧请求不重发', async () => 
   expect(await db.outbox.toArray()).toEqual(before)
   expect(await db.syncMeta.get('pendingLearningCommand')).toBeDefined()
 })
+
+it('同号重登后丢弃旧会话的补传回执，新会话仍可凭原图恢复', async () => {
+  const auth = useAuthStore()
+  const id = 'retry-after-relogin'
+  const key = 'mistakeUpload:' + id
+  const upload = vi.spyOn(attachmentApi, 'uploadImage').mockResolvedValueOnce({ key: 'expired' })
+  vi.spyOn(syncApi, 'records').mockResolvedValue({ records: [], cursor: 0 })
+  const commands = vi.spyOn(syncApi, 'commands').mockImplementationOnce(async (op) => {
+    throw {
+      status: 400,
+      code: 40001,
+      data: { reason: 'invalid_mistake_images', operation_id: op, record_ids: [id] },
+    }
+  })
+  await writeRecord('mistakes', {
+    id,
+    answerImages: [new Blob(['original'], { type: 'image/png' })],
+  })
+  await syncNow()
+  const pending = await db.outbox.toArray()
+  expect(pending[0].retryImages).toBe(true)
+  upload.mockImplementationOnce(async () => {
+    auth.sessionGeneration++
+    auth.accessToken = 'next-session'
+    return { key: 'stale' }
+  })
+  expect(await syncNow()).toBe(false)
+  expect(upload).toHaveBeenCalledTimes(2)
+  expect(commands).toHaveBeenCalledTimes(1)
+  expect(await db.outbox.toArray()).toEqual(pending)
+  expect((await db.mistakes.get(id)).answerImages).toEqual(['expired'])
+  expect(await (await db.syncMeta.get(key)).value[0].blob.text()).toBe('original')
+  upload.mockResolvedValueOnce({ key: 'fresh' })
+  commands.mockImplementationOnce(async (_, changes) => ({
+    changed: changes.map(({ id, record }) => ({ id, record, revision: 1 })),
+  }))
+  await syncNow()
+  expect((await db.mistakes.get(id)).answerImages).toEqual(['fresh'])
+  expect(await db.outbox.count()).toBe(0)
+  expect(await db.syncMeta.get(key)).toBeUndefined()
+})
