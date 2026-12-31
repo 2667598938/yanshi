@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 
-from ..deps import audit, get_admin, get_current_user, get_db
+from ..deps import get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
 from ..models import MarketingCampaign, MarketingClaim, MarketingCoupon
 from ..schemas.marketing import (
@@ -14,6 +14,7 @@ from ..schemas.marketing import (
     EventInput,
 )
 from ..services import coupon, marketing
+from ..services.marketing import audit_write as audit
 from ..services.review_pages import review_page
 from ..services.scheduled_inbox import locked
 
@@ -44,8 +45,9 @@ def claim(
     row, created = marketing.claim_campaign(
         db, user, campaign_id, body.idempotency_key, body.expected_version
     )
+    request_id = None
     if created:
-        audit(
+        request_id = audit(
             db,
             request,
             "marketing.claim",
@@ -53,7 +55,7 @@ def claim(
             detail=f"{campaign_id}:{row['claim_no']}:{row['status']}",
         )
     db.commit()
-    return ok(row)
+    return {**ok(row), "request_id": request_id}
 
 
 @router.post("/marketing/campaigns/{campaign_id}/event")
@@ -86,9 +88,11 @@ def redeem(
     db=Depends(get_db),
 ):
     row = marketing.redeem_coupon(db, user, code)
-    audit(db, request, "marketing.coupon.redeem", user.id, detail=f"{row['id']}:{row['status']}")
+    request_id = audit(
+        db, request, "marketing.coupon.redeem", user.id, detail=f"{row['id']}:{row['status']}"
+    )
     db.commit()
-    return ok(row)
+    return {**ok(row), "request_id": request_id}
 
 
 # ---------------------------------------------------------------- 后台
@@ -105,9 +109,9 @@ def admin_create_campaign(
     admin=Depends(get_admin),
 ):
     row = marketing.create_campaign(db, body, admin.id)
-    audit(db, request, "admin.marketing.create", admin.id, detail=row["code"])
+    request_id = audit(db, request, "admin.marketing.create", admin.id, detail=str(row["id"]))
     db.commit()
-    return ok(row)
+    return {**ok(row), "request_id": request_id}
 
 
 @router.patch("/admin/marketing/campaigns/{campaign_id}")
@@ -122,9 +126,9 @@ def admin_patch_campaign(
     if not row:
         raise ApiError(404, 40401, "活动不存在")
     data, sent = marketing.patch_campaign(db, row, body, admin.id)
-    audit(db, request, "admin.marketing.update", admin.id, detail=str(campaign_id))
+    request_id = audit(db, request, "admin.marketing.update", admin.id, detail=str(campaign_id))
     db.commit()
-    return ok({**data, "notified_users": sent})
+    return {**ok({**data, "notified_users": sent}), "request_id": request_id}
 
 
 @router.post("/admin/marketing/campaigns/{campaign_id}/status")
@@ -143,7 +147,7 @@ def admin_campaign_status(
     if body.expected_version is not None and row.version != body.expected_version:
         raise ApiError(409, 40901, "活动已被修改，请刷新后重新核对")
     data, sent = marketing.set_status(db, row, body.status)
-    audit(
+    request_id = audit(
         db,
         request,
         "admin.marketing.status",
@@ -151,7 +155,7 @@ def admin_campaign_status(
         detail=f"{campaign_id}:{body.status}:notified={sent}",
     )
     db.commit()
-    return ok({**data, "notified_users": sent})
+    return {**ok({**data, "notified_users": sent}), "request_id": request_id}
 
 
 @router.get("/admin/marketing/claims")
@@ -181,7 +185,7 @@ def admin_review_claim(
     if not claim:
         raise ApiError(404, 40401, "领取记录不存在")
     row = marketing.review_claim(db, claim, body.decision, body.note, admin.id)
-    audit(
+    request_id = audit(
         db,
         request,
         "admin.marketing.claim_review",
@@ -189,7 +193,7 @@ def admin_review_claim(
         detail=f"{claim_no}:{body.decision}:{row['status']}",
     )
     db.commit()
-    return ok(row)
+    return {**ok(row), "request_id": request_id}
 
 
 @router.get("/admin/marketing/campaigns/{campaign_id}/stats")
@@ -223,6 +227,8 @@ def admin_revoke_coupon(
     if row.status == "used":
         raise ApiError(409, 40901, "已使用的优惠券不能撤销")
     row.status = "revoked"
-    audit(db, request, "admin.marketing.coupon.revoke", admin.id, detail=str(coupon_id))
+    request_id = audit(
+        db, request, "admin.marketing.coupon.revoke", admin.id, detail=str(coupon_id)
+    )
     db.commit()
-    return ok(marketing.coupon_payload(row, admin=True))
+    return {**ok(marketing.coupon_payload(row, admin=True)), "request_id": request_id}

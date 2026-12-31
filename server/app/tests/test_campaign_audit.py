@@ -193,3 +193,43 @@ def test_rejected_write_does_not_create_ghost_audit(client):
     with client.app.state.session_factory() as db:
         assert db.query(UserSegment).count() == 1
         assert db.query(Audit).filter_by(action="admin.segment.create").count() == 1
+
+
+def test_server_request_id_survives_retry_and_filters_audit(client, monkeypatch):
+    from uuid import UUID, uuid4
+
+    admin, _, _, cid, claim = setup_claim(client, False)
+    with monkeypatch.context() as patch:
+        patch.setattr(marketing, "audit", fail_audit)
+        assert claim().status_code == 503
+    accepted = claim().json()
+    replay = claim().json()
+    assert replay["request_id"] is None
+    number = accepted["data"]["claim_no"]
+    assert number == replay["data"]["claim_no"]
+    supplied = str(uuid4())
+    review = client.post(
+        f"{ADMIN}/claims/{number}/review",
+        headers={**admin, "X-Request-Id": supplied},
+        json={"decision": "approve"},
+    ).json()
+    segment = client.post(SEGMENTS, headers=admin, json=SEGMENT).json()
+    expected = [
+        (accepted, "marketing.claim", f"{cid}:{number}"),
+        (review, "admin.marketing.claim_review", number),
+        (segment, "admin.segment.create", str(segment["data"]["id"])),
+    ]
+    assert len({item["request_id"] for item, _, _ in expected}) == 3
+    url = "/api/v1/admin/audit-logs"
+    assert client.get(url, headers=admin, params={"request_id": supplied}).json()["data"] == []
+    for result, action, target in expected:
+        rid = result["request_id"]
+        assert UUID(rid).version == 4
+        with client.app.state.session_factory() as db:
+            entry = db.query(Audit).filter_by(action=action).one()
+            assert entry.detail.startswith(f"request_id={rid} {target}:")
+            assert "claim-audit-retry" not in entry.detail
+            audit_id = entry.id
+        rows = client.get(url, headers=admin, params={"request_id": rid}).json()["data"]
+        assert [row["id"] for row in rows] == [audit_id]
+        assert rows[0]["action"] == action

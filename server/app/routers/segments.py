@@ -2,11 +2,12 @@
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from ..deps import audit, get_admin, get_db
+from ..deps import get_admin, get_db
 from ..errors import ApiError, ok
 from ..models import UserSegment
 from ..schemas.segment import SegmentInput, SegmentPatch, SegmentPreview
 from ..services import segments
+from ..services.marketing import audit_write as audit
 
 router = APIRouter(prefix="/api/v1/admin/segments", tags=["segments"])
 
@@ -28,7 +29,7 @@ def create_segment(
     admin=Depends(get_admin),
 ):
     row = segments.create_segment(db, body, admin.id)
-    audit(
+    request_id = audit(
         db,
         request,
         "admin.segment.create",
@@ -36,7 +37,7 @@ def create_segment(
         detail=f"{row['id']}:v{row['version']}:enabled={int(row['enabled'])}",
     )
     db.commit()
-    return ok(row)
+    return {**ok(row), "request_id": request_id}
 
 
 @router.post("/preview")
@@ -78,7 +79,7 @@ def patch_segment(
     if not row:
         raise ApiError(404, 40401, "分群不存在")
     data = segments.patch_segment(db, row, body, admin.id)
-    audit(
+    request_id = audit(
         db,
         request,
         "admin.segment.update",
@@ -86,7 +87,7 @@ def patch_segment(
         detail=f"{data['id']}:v{data['version']}:enabled={int(data['enabled'])}",
     )
     db.commit()
-    return ok(data)
+    return {**ok(data), "request_id": request_id}
 
 
 @router.delete("/{segment_id}")
@@ -100,7 +101,7 @@ def disable_segment(
     if not row:
         raise ApiError(404, 40401, "分群不存在")
     data = segments.disable_segment(db, row, admin.id)
-    audit(
+    request_id = audit(
         db,
         request,
         "admin.segment.disable",
@@ -108,7 +109,7 @@ def disable_segment(
         detail=f"{data['id']}:v{data['version']}:enabled={int(data['enabled'])}",
     )
     db.commit()
-    return ok(data)
+    return {**ok(data), "request_id": request_id}
 
 
 @router.get("/{segment_id}/members")

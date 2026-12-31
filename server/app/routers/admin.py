@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, date, timedelta
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -1019,6 +1020,7 @@ def list_announcements(db=Depends(get_db)):
 # ---------------------------------------------------------------- 审计日志
 @router.get("/audit-logs")
 def audit_logs(
+    request_id: UUID | None = None,
     limit: int = 100,
     before_id: int = 0,
     action: str = "",
@@ -1027,6 +1029,16 @@ def audit_logs(
 ):
     limit = min(max(limit, 1), 200)
     query = select(Audit)
+    if request_id is not None:
+        query = query.where(
+            or_(
+                Audit.action == "marketing.claim",
+                Audit.action.startswith("marketing.coupon."),
+                Audit.action.startswith("admin.marketing."),
+                Audit.action.startswith("admin.segment."),
+            ),
+            Audit.detail.startswith(f"request_id={request_id} ", autoescape=True),
+        )
     if before_id:
         query = query.where(Audit.id < before_id)
     if action:
