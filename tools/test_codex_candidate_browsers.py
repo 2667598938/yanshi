@@ -3,13 +3,17 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
+import check_candidate_browsers as runner
 from check_candidate_browsers import (
     EXPECTED,
     IMAGES,
     ORDERS,
     PENDING,
+    REVIEW_INPUTS,
+    REVIEWS,
     SFU,
     select_checks,
     verify_report,
@@ -18,6 +22,8 @@ from check_candidate_browsers import (
 
 class CandidateChecks(unittest.TestCase):
     def setUp(self):
+        # Synthetic reports must not print browser pass counts in coordination CI.
+        self.enterContext(patch.object(runner, "print", create=True))
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -27,6 +33,7 @@ class CandidateChecks(unittest.TestCase):
             "server/app/routers/admin.py",
             "web/src/views/AdminCockpitView.vue",
             ORDERS,
+            REVIEWS,
         ):
             self.put(path)
 
@@ -43,7 +50,77 @@ class CandidateChecks(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "pending_mistake_uploads"):
             select_checks(self.root, False)
         self.put(PENDING)
-        self.assertEqual(select_checks(self.root, False), ([IMAGES, SFU, ORDERS], True))
+        with self.assertRaisesRegex(SystemExit, "review_pages"):
+            select_checks(self.root, False)
+        for path in REVIEW_INPUTS:
+            self.put(path)
+        self.assertEqual(
+            select_checks(self.root, False), ([IMAGES, SFU, ORDERS, REVIEWS], True)
+        )
+
+    def test_draft_review_gate_requires_both_channels_and_the_browser_file(self):
+        for path in REVIEW_INPUTS:
+            self.put(path)
+            self.assertNotIn(REVIEWS, select_checks(self.root, True)[0])
+            (self.root / path).unlink()
+        for path in REVIEW_INPUTS:
+            self.put(path)
+        self.assertEqual(select_checks(self.root, True), ([REVIEWS], False))
+        (self.root / REVIEWS).unlink()
+        with self.assertRaisesRegex(SystemExit, "pending_reviews_browser_check"):
+            select_checks(self.root, True)
+
+    def test_each_database_report_requires_both_distinct_review_cases(self):
+        xml = self.root / "reviews.xml"
+        report = ET.Element("testsuite")
+        for name in ("refund", "refund", "marketing"):
+            ET.SubElement(
+                report,
+                "testcase",
+                name=f"test_pending_reviews[{name}]",
+                classname="tools.pending_reviews_browser_check",
+            )
+            ET.ElementTree(report).write(xml)
+            if name == "refund":
+                with self.assertRaisesRegex(SystemExit, "marketing"):
+                    verify_report(xml, [REVIEWS])
+        verify_report(xml, [REVIEWS])
+
+    def test_strict_entry_checks_postgres_again_after_complete_sqlite_report(self):
+        for path in (*EXPECTED, *REVIEW_INPUTS, PENDING, "web/dist/index.html"):
+            self.put(path)
+        databases = []
+
+        def run(command, *, cwd, env, check):
+            self.assertTrue(check)
+            database = env["REVIEW_TEST_DATABASE"]
+            databases.append(database)
+            xml = next(
+                arg.split("=", 1)[1] for arg in command if arg.startswith("--junitxml=")
+            )
+            self.assertFalse(Path(xml).exists())
+            report = ET.Element("testsuite")
+            for path, names in EXPECTED.items():
+                for name in names:
+                    if (
+                        database == "postgresql"
+                        and name != "test_pending_reviews[refund]"
+                    ):
+                        continue
+                    ET.SubElement(
+                        report, "testcase", name=name, classname=Path(path).stem
+                    )
+            ET.ElementTree(report).write(xml)
+
+        with (
+            patch.object(runner, "ROOT", self.root),
+            patch.object(runner.sys, "argv", ["check_candidate_browsers.py"]),
+            patch.dict(runner.os.environ, {}, clear=True),
+            patch.object(runner.subprocess, "run", side_effect=run),
+            self.assertRaisesRegex(SystemExit, "marketing"),
+        ):
+            runner.main()
+        self.assertEqual(databases, ["sqlite", "postgresql"])
 
     def test_missing_test_for_integrated_view_fails(self):
         self.put("web/src/views/RoomsView.vue", "sfuUnavailable")

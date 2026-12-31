@@ -1,9 +1,9 @@
 """Run the cross-channel Chromium checks after building web/dist.
 
-From the repository root, use the server browser-test Python environment:
+From the repository root, use Docker and the server browser-test Python environment:
     python tools/check_candidate_browsers.py
 
-Strict by default. CI on individual PRs can only run integrated slices. Never
+Strict by default. Draft PRs can run only integrated slices. Never
 report a partial branch run as a combined candidate or an independent audit.
 """
 
@@ -19,6 +19,11 @@ ROOT = Path(__file__).resolve().parents[1]
 IMAGES = "web/tests/mistake_recovery_browser_check.py"
 SFU = "web/tests/sfu_disabled_browser_check.py"
 ORDERS = "tools/confirmed_queue_browser_check.py"
+REVIEWS = "tools/pending_reviews_browser_check.py"
+REVIEW_INPUTS = (
+    "server/app/services/review_pages.py",
+    "web/src/composables/useReviewQueue.js",
+)
 PENDING = "server/alembic/versions/4ec0fdf293ac_pending_mistake_uploads.py"
 EXPECTED = {
     IMAGES: {
@@ -28,6 +33,7 @@ EXPECTED = {
     },
     SFU: {"test_disabled_legacy_room"},
     ORDERS: {"test_confirmed[390]", "test_confirmed[1280]"},
+    REVIEWS: {"test_pending_reviews[refund]", "test_pending_reviews[marketing]"},
 }
 
 
@@ -53,7 +59,10 @@ def select_checks(root, current_tree):
         and contains("web/src/views/AdminCockpitView.vue", "confirmed-orders")
     ):
         selected.append(ORDERS)
-    missing = [name for name in selected if not (root / name).is_file()]
+    if not current_tree or all((root / name).is_file() for name in REVIEW_INPUTS):
+        selected.append(REVIEWS)
+    required = selected + list(REVIEW_INPUTS) if REVIEWS in selected else selected
+    missing = [name for name in required if not (root / name).is_file()]
     require_pending = not current_tree or (root / PENDING).is_file()
     if IMAGES in selected and require_pending and not (root / PENDING).is_file():
         missing.append(PENDING)
@@ -79,12 +88,35 @@ def verify_report(path, selected):
         print(f"{name}: {len(cases)} passed")
 
 
+def run_reviews_postgres(env, report):
+    # An additional, targeted run of the repository's disposable 17.12 fixture.
+    # The normal wallet and browser jobs still run their entire suites in CI.
+    subprocess.run(
+        [
+            "bash",
+            "server/scripts/check_postgres_room_migration.sh",
+            "--runtime",
+            "--rootdir=..",
+            "../" + REVIEWS,
+            "-k",
+            Path(REVIEWS).stem,
+            "-vv",
+            "--tb=short",
+            f"--junitxml={report}",
+        ],
+        cwd=ROOT,
+        env=dict(env, REVIEW_TEST_DATABASE="postgresql"),
+        check=True,
+    )
+    verify_report(report, [REVIEWS])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--current-tree",
         action="store_true",
-        help="only for incremental PR CI, not for release acceptance",
+        help="only for draft PRs, not for release acceptance",
     )
     args = parser.parse_args()
     selected, pending = select_checks(ROOT, args.current_tree)
@@ -99,6 +131,7 @@ def main():
         raise SystemExit("Run separately from the PostgreSQL fixture")
     env = dict(
         os.environ,
+        REVIEW_TEST_DATABASE="sqlite",
         ROOM_SFU_ENABLED="false",
         COMMERCE_ONLINE_ENABLED="false",
         LITELLM_LOCAL_MODEL_COST_MAP="True",
@@ -123,6 +156,10 @@ def main():
             env=env,
         )
         verify_report(xml, selected)
+        if REVIEWS in selected:
+            run_reviews_postgres(env, Path(tmp) / "reviews-postgres.xml")
+    if not args.current_tree:
+        print("Strict candidate browser checks passed (SQLite + PostgreSQL).")
 
 
 if __name__ == "__main__":
