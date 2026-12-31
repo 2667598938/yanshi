@@ -4,7 +4,10 @@
 
 ## 晚间进展
 
-- 自下午快照后，#438、#434、#440、#444、#457、#463、#465 已依次进入 main。[当前主线 CI](https://github.com/2667598938/yanshi/actions/runs/52978811486) 在核对时仍运行。#457 合入后的[浏览器失败](https://github.com/2667598938/yanshi/actions/runs/52968099777/job/163997088922)及后续通过记录保留在 [#343](https://github.com/2667598938/yanshi/issues/343)。
+- 23:06 补查同一主线。[CI](https://github.com/2667598938/yanshi/actions/runs/52978811486)、手动隔离补跑的[迁移](https://github.com/2667598938/yanshi/actions/runs/52984161512)与 [R1](https://github.com/2667598938/yanshi/actions/runs/52984165291) 均成功。[镜像工作流](https://github.com/2667598938/yanshi/actions/runs/52983310890)的 images 成功、deploy 跳过。部署手册与清单在 [#478](https://github.com/2667598938/yanshi/pull/478) 和 [#480](https://github.com/2667598938/yanshi/pull/480) 复审。独立 [SFU 回环复测](https://github.com/2667598938/yanshi/issues/426#issuecomment-8256647998)分别收到 944 和 1,169 / 1,200 路首帧。环形两轮收齐首帧后仍有进程异常退出。保持关闭。
+
+
+- 自下午快照后，#438、#434、#440、#444、#457、#463、#465 已依次进入 main。[当前主线 CI](https://github.com/2667598938/yanshi/actions/runs/52978811486) 在 22:14 核对时仍运行。#457 合入后的[浏览器失败](https://github.com/2667598938/yanshi/actions/runs/52968099777/job/163997088922)及后续通过记录保留在 [#343](https://github.com/2667598938/yanshi/issues/343)。
 - [#472](https://github.com/2667598938/yanshi/pull/472) 索引、[#473](https://github.com/2667598938/yanshi/pull/473) 状态和 [#460](https://github.com/2667598938/yanshi/pull/460) SFU 说明均待合并。按[合并门禁](MERGE-GATES.md)复查同版 CI、独审及规则。完整保护接口返回 403，检查来源与审批条件未核实。
 - [#462](https://github.com/2667598938/yanshi/pull/462) 保留草稿，尚缺后端 #461、#466 和前端 #456、#458、#459、#464、#467。全部进入 main 后再同步，在隔离环境构建 Web，运行 `python tools/check_candidate_browsers.py`（不带 `--current-tree`），核对 SQLite 8 项和 PostgreSQL 分页 2 项均无缺失、跳过或失败。正式候选还需全量 CI 与独审。
 - 发布目标为[阿里云 ECS](../../../deploy/aliyun/README.md)。[Azure](../../../deploy/azure/README.md) 仍有 GHCR 构建和条件部署路径。未获生产授权，合并标题保留 `[images only]`。#367 隔离回归不覆盖现网恢复，#426、#431 仍阻断开启 SFU。生产 SHA、SMTP、HTTPS、真机 PWA、异地恢复与告警待核验。
@@ -72,7 +75,7 @@
 ### 快照后进展
 
 - 17:20:20 新增 [#471](https://github.com/2667598938/yanshi/issues/471)（后端，前端配合）。管理员直接续期与 #453 商品赠送分开验收。验证回执丢失、并发重试只续期一次，旧页面须识别期限变化，核对通知与审计去重。
-- 17:24，前端提交 [#474](https://github.com/2667598938/yanshi/pull/474) 跟进 #469。开发者报告用合成图片在 Chromium、Firefox 的两个宽度复现并复测。[候选 CI](https://github.com/2667598938/yanshi/actions/runs/52939880014) 通过，离线重开、授权与署名核验、独审仍待完成。
+- 17:24，前端提交 [#474](https://github.com/2667598938/yanshi/pull/474) 跟进 #469。开发者报告用合成图片在 Chromium、Firefox 的两个宽度复现并复测。[候选 CI](https://github.com/2667598938/yanshi/actions/runs/52939880014) 通过。[同上下文断网重开](https://github.com/2667598938/yanshi/issues/469#issuecomment-8250566844)由开发者报告四组通过，范围为合成素材、组件与 Service Worker。完整登录、浏览器进程冷启动、真实图片授权及署名、独审仍待核实。
 - 18:20:21 新增 [#475](https://github.com/2667598938/yanshi/issues/475)（后端，前端配合）。合成测试额度发放后模拟响应丢失、切换面板和刷新，核对原操作回执、流水来源及防重复发放。至此共 **27 项**，后端增至 14 项，其他类别数量不变。
 
 ### 转待审记录
