@@ -19,6 +19,7 @@ from ..models.operations import CommerceManualLedger, CommerceManualOrder, Opera
 from ..serializers import iso
 from ..time import utcnow
 from . import coupon
+from .attachments import invalid_image_keys, require_images
 from .billing import is_vip
 from .commerce import grant_order_tokens, prepare_order, product_payload
 
@@ -137,6 +138,8 @@ def validate_contact_input(data):
 def create_contact(db, data, actor_id):
     validate_contact_input(data)
     values = data.model_dump()
+    if data.qr_key:
+        require_images(db, [data.qr_key], {"ops"})
     values["active"] = 1 if values.get("active") else 0
     row = OperationContact(**values)
     db.add(row)
@@ -148,6 +151,8 @@ def create_contact(db, data, actor_id):
 def update_contact(db, contact_id, data):
     row = _get_contact(db, contact_id)
     values = data.model_dump(exclude_unset=True)
+    if values.get("qr_key") and values["qr_key"] != row.qr_key:
+        require_images(db, [values["qr_key"]], {"ops"})
     changed = False
     for key, value in values.items():
         if key == "active":
@@ -270,6 +275,12 @@ def create_manual_order(
         return existing
     placement = "vip" if product.kind == "membership" else "token"
     contacts = visible_contacts(db, user, placement)
+    # Never copy a stale/private QR into a new order if a legacy contact is
+    # edited while the buyer is checking out. Keep other contact details.
+    invalid = invalid_image_keys(db, {c["qr_key"] for c in contacts if c["qr_key"]}, {"ops"})
+    for contact in contacts:
+        if contact["qr_key"] in invalid:
+            contact["qr_key"] = ""
     snapshot = product_payload(product)
     row = CommerceManualOrder(
         order_no=manual_order_no(),
@@ -406,11 +417,16 @@ def _fulfill_manual(db, order):
         )
     order.status = "fulfilled"
     order.fulfilled_at = utcnow()
-    db.commit()
+    db.flush()
 
 
 def admin_transition(db, admin, order_no, action, note=""):
     order = _get_manual_order(db, order_no, lock=True)
+    # The router commits the transition and its audit entry together.
+    if action in {"reject", "close"} and (
+        order.status == "confirmed" or order.confirmed_at is not None
+    ):
+        raise ApiError(409, 40901, "已确认收款，不能直接驳回或关闭，请核对履约和退款记录")
     if action == "confirm":
         if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
             raise ApiError(409, 40901, "当前状态不能确认收款")
@@ -425,7 +441,7 @@ def admin_transition(db, admin, order_no, action, note=""):
             order.review_note = note
         _fulfill_manual(db, order)
     elif action == "reject":
-        if order.status not in {"awaiting_review", "confirmed"}:
+        if order.status != "awaiting_review":
             raise ApiError(409, 40901, "当前状态不能驳回")
         order.status = "rejected"
         order.reviewer_id = admin.id
@@ -433,8 +449,8 @@ def admin_transition(db, admin, order_no, action, note=""):
         order.cancelled_at = utcnow()
         coupon.release(db, order.order_no)
     elif action == "close":
-        if order.status in {"fulfilled", "refunded"}:
-            raise ApiError(409, 40901, "已履约订单不能直接关闭")
+        if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
+            raise ApiError(409, 40901, "当前状态不能直接关闭")
         order.status = "closed"
         order.cancelled_at = utcnow()
         order.review_note = note
@@ -443,7 +459,7 @@ def admin_transition(db, admin, order_no, action, note=""):
         _refund_manual(db, admin, order, note)
     else:
         raise ApiError(400, 40001, "未知操作")
-    db.commit()
+    db.flush()
     return order
 
 
