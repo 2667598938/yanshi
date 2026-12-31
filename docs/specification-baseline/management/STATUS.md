@@ -7,7 +7,7 @@
 - [四通道 #435](https://github.com/2667598938/yanshi/pull/435) 和[主线 CI #437](https://github.com/2667598938/yanshi/pull/437) 均已合入，见 [#435 CI](https://github.com/2667598938/yanshi/actions/runs/52881837099) 和 [#437 CI](https://github.com/2667598938/yanshi/actions/runs/52885971438)。平台、后端、前端、文档按目录独占并行，目标为 main。旧 dev 停用。
 - Web 已将锁文件中的 `ws` 从 8.23.1 升至 8.23.4。[前端审计](https://github.com/2667598938/yanshi/actions/runs/52889453853/job/163737634112) 通过高危门禁，仍报告两项中危。检查策略及实际保护核对见 [#343](https://github.com/2667598938/yanshi/issues/343)，状态快照不能替代正式 CI。
 - [Azure 与 SFU #441](https://github.com/2667598938/yanshi/pull/441) 已合入。[隔离验收](https://github.com/2667598938/yanshi/actions/runs/52889453853/job/163737633991) 覆盖迁移前备份、缺库阻断与恢复失败。未核验生产，保持 `ROOM_SFU_ENABLED=false`，不开放 25 人付费入口。合并、独审、生产放行分别记录。
-- [#446](https://github.com/2667598938/yanshi/pull/446) 归档清单、[#447](https://github.com/2667598938/yanshi/pull/447) [#244 只读评估](PR-244-DECISION.md)、[#468](https://github.com/2667598938/yanshi/pull/468) 校园布局和 [#470](https://github.com/2667598938/yanshi/pull/470) 文档复核已合入。当前 [main CI](https://github.com/2667598938/yanshi/actions/runs/52934358278) 七项通过，#469 撤图场景仍待复现。
+- [#446](https://github.com/2667598938/yanshi/pull/446) 归档清单、[#447](https://github.com/2667598938/yanshi/pull/447) [#244 只读评估](PR-244-DECISION.md)、[#468](https://github.com/2667598938/yanshi/pull/468) 校园布局和 [#470](https://github.com/2667598938/yanshi/pull/470) 文档复核已合入。当前 [main CI](https://github.com/2667598938/yanshi/actions/runs/52934358278) 七项通过。#469 撤图场景另行验收。
 
 ## 下午草稿与依赖
 
@@ -56,9 +56,12 @@
 
 快照合计 25 项，平台 4 项，后端 12 项，前端 3 项，文档 4 项，历史 2 项。#234 是 issue。#244 只读，保持开放并保留原分支，禁止作为清理分支处理。
 
-### 快照后新增
+### 快照后进展
 
 17:20:20 新增 [#471](https://github.com/2667598938/yanshi/issues/471)（后端，前端配合）。管理员直接续期与 #453 商品赠送分开验收。以合成账号复测回执丢失、并发重试仅续期一次，旧页面须识别期限变化，核对通知与审计去重。17:22 复核时开放 **26 项**，其中后端 13 项。
+
+- 17:24，前端提交 [#474](https://github.com/2667598938/yanshi/pull/474) 跟进 #469。开发者报告用合成图片在 Chromium、Firefox 的两个宽度复现并复测。离线重开、图片授权与署名、同版 CI 和独审仍待核对。
+- 17:26，#459 已转待审。转待审时 [新候选 CI](https://github.com/2667598938/yanshi/actions/runs/52939482062) 尚未完成，须按新 SHA 回读全部结果。#434、#438 已同步本次 main，仍须核对后续提交和组合验收。
 
 ## 仓库清理
 
