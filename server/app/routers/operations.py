@@ -11,10 +11,12 @@ from ..schemas.operations import (
     ContactPatch,
     ManualGiftInput,
     ManualOrderInput,
+    ManualPaymentEvidence,
     ManualProofInput,
+    ManualRefundRecord,
     ManualTransitionInput,
 )
-from ..services import operations
+from ..services import commerce_receipts, operations
 
 router = APIRouter(prefix="/api/v1", tags=["operations"])
 
@@ -189,7 +191,9 @@ def admin_manual_transition(
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
-    row = operations.admin_transition(db, admin, order_no, body.action, body.note)
+    row = operations.admin_transition(
+        db, admin, order_no, body.action, body.note, evidence=body.evidence
+    )
     audit(
         db,
         request,
@@ -221,3 +225,42 @@ def admin_manual_gift(
     audit(db, request, "admin.commerce.manual.gift", admin.id, detail=row.order_no)
     db.commit()
     return ok(operations.manual_order_payload(row, db, include_admin=True))
+
+
+@router.get("/admin/commerce/manual-orders/{order_no}/cash-receipt")
+def cash_receipt(order_no: str, db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(commerce_receipts.view(db, operations._get_manual_order(db, order_no)))
+
+
+@router.post("/admin/commerce/manual-orders/{order_no}/reconcile-receipt")
+def reconcile_receipt(
+    order_no: str,
+    body: ManualPaymentEvidence,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    order = operations._get_manual_order(db, order_no, lock=True)
+    commerce_receipts.reconcile(db, order, admin.id, body)
+    audit(db, request, "admin.commerce.manual.reconcile", order.user_id, detail=order_no)
+    result = commerce_receipts.view(db, order)
+    db.commit()
+    return ok(result)
+
+
+@router.post("/admin/commerce/manual-orders/{order_no}/record-unfulfilled-refund")
+def record_unfulfilled_refund(
+    order_no: str,
+    body: ManualRefundRecord,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    order = operations._get_manual_order(db, order_no, lock=True)
+    if commerce_receipts.record_refund(db, order, admin.id, body):
+        audit(
+            db, request, "admin.commerce.manual.unfulfilled_refund", order.user_id, detail=order_no
+        )
+    result = commerce_receipts.view(db, order)
+    db.commit()
+    return ok(result)

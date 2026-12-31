@@ -19,6 +19,7 @@ from app.models import (
 from app.services.coupon import INVALID_DISCOUNT_MESSAGE, INVALID_DISCOUNT_REASON, discount_terms
 from app.tests.conftest import login
 from app.tests.test_marketing import create_campaign, publish
+from app.tests.test_operations import manual_action
 from app.time import utcnow
 
 
@@ -161,7 +162,7 @@ def test_manual_order_uses_coupon_and_releases_on_cancel(client):
     confirmed = client.post(
         f"/api/v1/admin/commerce/manual-orders/{again['order_no']}/transition",
         headers=ah,
-        json={"action": "confirm", "note": "已核对到账"},
+        json=manual_action(again, note="已核对到账"),
     )
     assert confirmed.status_code == 200, confirmed.text
     fulfilled = client.post(

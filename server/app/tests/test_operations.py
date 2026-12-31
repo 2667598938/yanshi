@@ -5,6 +5,19 @@ from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.tests.conftest import login
 
 
+def manual_action(row, action="confirm", note=""):
+    body = {"action": action, "note": note}
+    if action == "confirm" and row["amount_cents"]:
+        body["evidence"] = {
+            "amount_cents": row["amount_cents"],
+            "currency": row["currency"],
+            "channel": "wechat",
+            "reference": "fixture-" + row["order_no"],
+            "received": True,
+        }
+    return body
+
+
 def h(token):
     return {"Authorization": "Bearer " + token}
 
@@ -158,7 +171,7 @@ def test_manual_proof_confirm_fulfill_and_finance(client):
     confirm = client.post(
         f"/api/v1/admin/commerce/manual-orders/{order['order_no']}/transition",
         headers=ah,
-        json={"action": "confirm", "note": "微信收款已核对"},
+        json=manual_action(order, note="微信收款已核对"),
     )
     assert confirm.status_code == 200, confirm.text
     assert confirm.json()["data"]["status"] == "confirmed"
@@ -250,7 +263,7 @@ def test_manual_token_fulfill_and_unused_refund(client):
         client.post(
             f"/api/v1/admin/commerce/manual-orders/{order['order_no']}/transition",
             headers=ah,
-            json={"action": "confirm"},
+            json=manual_action(order),
         ).status_code
         == 200
     )

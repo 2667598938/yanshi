@@ -5,7 +5,7 @@ from datetime import timedelta
 from app.models.operations import CommerceManualOrder
 from app.routers import admin as dashboard
 from app.tests.test_help import admin_headers
-from app.tests.test_operations import _proof_attachment, h, member, setup_contact
+from app.tests.test_operations import _proof_attachment, h, manual_action, member, setup_contact
 from app.time import utcnow
 
 
@@ -40,7 +40,11 @@ def test_manual_queue_keeps_confirmed_until_fulfillment(client, monkeypatch):
     assert client.post(f"{path}/{number}/proof", headers=uh, json={"proof_keys": [key]}).is_success
     assert queue(1)["awaiting_review"] == 1
     transition = f"{admin_path}/{number}/transition"
-    assert client.post(transition, headers=ah, json={"action": "confirm"}).is_success
+    assert client.post(
+        transition,
+        headers=ah,
+        json=manual_action(client.get(f"{path}/{number}", headers=uh).json()["data"]),
+    ).is_success
     with client.app.state.session_factory() as db:
         row = db.query(CommerceManualOrder).filter_by(order_no=number).one()
         row.confirmed_at = now - timedelta(minutes=17)

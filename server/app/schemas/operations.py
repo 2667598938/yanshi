@@ -85,7 +85,16 @@ class ManualProofInput(Strict):
     note: str = Field(default="", max_length=500)
 
 
+class ManualPaymentEvidence(Strict):
+    amount_cents: int = Field(strict=True, gt=0, le=2147483647)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    channel: Literal["wechat", "alipay", "bank", "cash"]
+    reference: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9._:-]+$")
+    received: bool = Field(strict=True)
+
+
 class ManualTransitionInput(Strict):
+    evidence: ManualPaymentEvidence | None = None
     action: Literal["confirm", "fulfill", "reject", "close", "refund"]
     note: str = Field(default="", max_length=500)
 
@@ -95,3 +104,11 @@ class ManualGiftInput(Strict):
     user_id: int = Field(ge=1)
     sku: str = Field(min_length=1, max_length=48)
     note: str = Field(default="管理员赠送", max_length=500)
+
+
+class ManualRefundRecord(Strict):
+    amount_cents: int = Field(strict=True, gt=0, le=2147483647)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    refund_reference: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9._:-]+$")
+    note: str = Field(min_length=1, max_length=500, pattern=r"\S")
+    refund_completed: bool = Field(strict=True)

@@ -15,6 +15,7 @@ from app.models.ai import AIWalletBucket, AIWalletEvent, AIWalletRun
 from app.models.operations import CommerceManualOrder
 from app.services import ai_wallet, segments
 from app.tests.test_checkout import ADMIN, BASE
+from app.tests.test_operations import manual_action
 from app.time import utcnow
 
 PACK = dict(sku="study-pack", kind="token", title="学习包", price_cents=500, token_units=500)
@@ -46,7 +47,9 @@ def fulfill(wallet, order, manual=False):
         for action in ("confirm", "fulfill", "fulfill"):
             data(
                 client.post(
-                    ADMIN + f"manual-orders/{no}/transition", headers=admin, json={"action": action}
+                    ADMIN + f"manual-orders/{no}/transition",
+                    headers=admin,
+                    json=manual_action(order, action),
                 )
             )
     else:
@@ -167,8 +170,26 @@ def test_migration_keeps_existing_grants_and_protects_pending_orders(wallet, mon
     order = order_pack(wallet, manual)
     with pytest.raises(RuntimeError, match="购买订单"):
         command.downgrade(cfg, "260d67ce1f81")
+    # SQLite may have committed earlier, empty revisions before the purchase guard.
+    command.upgrade(cfg, "head")
     fulfill(wallet, order, manual)
-    with pytest.raises(RuntimeError, match="购买额度"):
-        command.downgrade(cfg, "260d67ce1f81")
+    if manual:
+        with pytest.raises(RuntimeError, match="已有人工收款凭证"):
+            command.downgrade(cfg, "260d67ce1f81")
+        # Exercise the older purchase guard independently of the new receipt guard.
+        from alembic.migration import MigrationContext
+        from alembic.operations import Operations
+        from alembic.script import ScriptDirectory
+
+        revision = ScriptDirectory.from_config(cfg).get_revision("b31a4d8e76c2")
+        with (
+            client.app.state.engine.connect() as conn,
+            Operations.context(MigrationContext.configure(conn)),
+            pytest.raises(RuntimeError, match="购买额度"),
+        ):
+            revision.module.downgrade()
+    else:
+        with pytest.raises(RuntimeError, match="购买额度"):
+            command.downgrade(cfg, "260d67ce1f81")
     with sessions() as db:
         assert ai_wallet.balance(db, uid)["available"] == 525
