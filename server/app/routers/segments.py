@@ -28,7 +28,14 @@ def create_segment(
     admin=Depends(get_admin),
 ):
     row = segments.create_segment(db, body, admin.id)
-    audit(db, request, "admin.segment.create", admin.id, detail=str(row["id"]))
+    audit(
+        db,
+        request,
+        "admin.segment.create",
+        admin.id,
+        detail=f"{row['id']}:v{row['version']}:enabled={int(row['enabled'])}",
+    )
+    db.commit()
     return ok(row)
 
 
@@ -71,7 +78,14 @@ def patch_segment(
     if not row:
         raise ApiError(404, 40401, "分群不存在")
     data = segments.patch_segment(db, row, body, admin.id)
-    audit(db, request, "admin.segment.update", admin.id, detail=str(segment_id))
+    audit(
+        db,
+        request,
+        "admin.segment.update",
+        admin.id,
+        detail=f"{data['id']}:v{data['version']}:enabled={int(data['enabled'])}",
+    )
+    db.commit()
     return ok(data)
 
 
@@ -86,7 +100,14 @@ def disable_segment(
     if not row:
         raise ApiError(404, 40401, "分群不存在")
     data = segments.disable_segment(db, row, admin.id)
-    audit(db, request, "admin.segment.disable", admin.id, detail=str(segment_id))
+    audit(
+        db,
+        request,
+        "admin.segment.disable",
+        admin.id,
+        detail=f"{data['id']}:v{data['version']}:enabled={int(data['enabled'])}",
+    )
+    db.commit()
     return ok(data)
 
 
