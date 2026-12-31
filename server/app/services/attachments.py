@@ -2,11 +2,14 @@
 
 import contextlib
 import hashlib
+import html
 import json
+import re
 import secrets
 import tempfile
 import threading
 from datetime import timedelta
+from urllib.parse import parse_qs
 
 from sqlalchemy import func, or_, select, update
 
@@ -17,17 +20,22 @@ from ..models import (
     Attachment,
     AttachmentWrite,
     CommerceManualOrder,
+    HelpArticle,
+    HelpArticleRevision,
     Inspiration,
     LearningRecord,
     MarketingCampaign,
     Notice,
+    OperationContact,
     School,
+    SiteThemeVersion,
     SupportMessage,
     SupportTicket,
     User,
 )
 from ..time import utcnow
 from .image_codecs import attachment_jpeg
+from .image_storage import KEY_RE
 from .schools import visible_schools
 
 PROCESS_SLOTS = threading.BoundedSemaphore(2)
@@ -79,6 +87,7 @@ def used_bytes(db, user_id, *, lock=False):
             db.scalars(
                 select(Attachment.size_bytes)
                 .where(Attachment.uploader_id == user_id)
+                .order_by(Attachment.id)
                 .with_for_update()
             ).all()
         )
@@ -161,12 +170,14 @@ def _location(settings, backend):
 
 def _check_upload(db, settings, user, size, fingerprint):
     _write_transaction(db)
+    # Serialize quota checks while allowing a writer holding an image lock to
+    # finish a foreign key check on the uploader (e.g. a help revision).
     owner = db.scalar(
         select(User.id)
         .where(
             User.id == user.id, User.status == "active", User.token_version == user.token_version
         )
-        .with_for_update()
+        .with_for_update(key_share=True)
     )
     if owner is None:
         raise ApiError(403, 40301, "当前账号状态不能上传")
@@ -183,6 +194,9 @@ def _check_upload(db, settings, user, size, fingerprint):
         if prior is not None:
             if prior.deleted_at:
                 raise ApiError(409, 40901, "旧图片正在清理，请稍后重试")
+            # A previously detached slot may be used again after a long absence.
+            if not prior.mistake_pending and prior.object_key not in referenced_keys(db, user.id):
+                prior.mistake_pending = True
             return prior
     if used_bytes(db, user.id, lock=True) + size > settings.storage_quota_bytes:
         raise ApiError(403, 40301, "图片存储配额不足（每人 200MB）")
@@ -222,6 +236,7 @@ def create_attachment(db, settings, user, biz_type, size, width, height, fingerp
     row = Attachment(
         object_key=key,
         mistake_fingerprint=fingerprint,
+        mistake_pending=fingerprint is not None,
         storage_backend=backend,
         uploader_id=user.id,
         biz_type=biz_type,
@@ -281,6 +296,7 @@ def mark_deleted(row):
     if not row.deleted_at:
         row.deleted_at = utcnow()
         row.mistake_fingerprint = None
+        row.mistake_pending = False
 
 
 def purge_marked(db, settings, *, keys=None, limit=100):
@@ -307,7 +323,10 @@ def _purge_page(db, settings, keys, limit, after_id):
         .execution_options(populate_existing=True)
     ).all()
     # Pre-upgrade tombstones may still have references. Do not destroy their bytes.
-    used = {uid: referenced_keys(db, uid) for uid in {row.uploader_id for row in rows}}
+    shared = shared_reference_keys(db) if rows else set()
+    used = {
+        uid: referenced_keys(db, uid, shared=shared) for uid in {row.uploader_id for row in rows}
+    }
     purged = freed = 0
     for row in rows:
         if row.object_key in used[row.uploader_id]:
@@ -339,6 +358,13 @@ def purge_deleted_attachments(session_factory, settings, limit=100):
 
 
 ORPHAN_GRACE_HOURS = 24
+
+
+def lock_cleanup_actor(db, user_id):
+    # PostgreSQL FOR NO KEY UPDATE serializes cleanup with uploads and sync,
+    # but lets a ticket already holding an image lock validate its user FK.
+    if db.get_bind().dialect.name == "postgresql":
+        db.scalar(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
 
 
 def lock_attachments(db, *, keys=(), ids=(), owner_id=None):
@@ -400,13 +426,63 @@ def business_keys_in_use(db, user_id):
     return keys
 
 
-def referenced_keys(db, user_id, *, withdraw=None):
+def embedded_keys(content):
+    """Recognize attachment viewer URLs in retained HTML, Markdown and theme URLs."""
+    if not isinstance(content, str) or "/attachments/view?" not in content:
+        return set()
+    return {
+        key
+        for query in re.findall(r"""/attachments/view\?([^\s<>"')#]+)""", html.unescape(content))
+        for key in parse_qs(query).get("key", [])
+        if KEY_RE.fullmatch(key)
+    }
+
+
+def shared_reference_keys(db):
+    """These links can outlive the uploader, content editor or current version."""
+    keys = set()
+    for article in (HelpArticle, HelpArticleRevision):
+        for images, content in db.execute(select(article.image_keys, article.content)):
+            keys.update(key for key in images or [] if isinstance(key, str))
+            keys.update(embedded_keys(content))
+    for image, content in db.execute(select(Notice.image_key, Notice.content)):
+        if image:
+            keys.add(image)
+        keys.update(embedded_keys(content))
+    for config in db.scalars(select(SiteThemeVersion.config)):
+        if isinstance(config, dict):
+            keys.update(embedded_keys(config.get("hero_image_url")))
+    keys.update(db.scalars(select(OperationContact.qr_key).where(OperationContact.qr_key != "")))
+    for contacts in db.scalars(select(CommerceManualOrder.contact_snapshot)):
+        keys.update(
+            item["qr_key"]
+            for item in contacts or []
+            if isinstance(item, dict) and isinstance(item.get("qr_key"), str) and item["qr_key"]
+        )
+    # Personal overrides can inherit catalog images uploaded by a different owner.
+    for school in db.execute(select(School.logo_key, School.album_keys)):
+        if school.logo_key:
+            keys.add(school.logo_key)
+        with contextlib.suppress(TypeError, ValueError):
+            keys.update(key for key in json.loads(school.album_keys or "[]") if key)
+    # Older campaigns could reference another uploader's non-ops images.
+    # Protect these objects through cleanup and backup until the links are removed.
+    for cover, banner in db.execute(
+        select(MarketingCampaign.cover_key, MarketingCampaign.banner_key).where(
+            or_(MarketingCampaign.cover_key != "", MarketingCampaign.banner_key != "")
+        )
+    ):
+        keys.update(key for key in (cover, banner) if key)
+    return keys
+
+
+def referenced_keys(db, user_id, *, withdraw=None, shared=None):
     """Include every retained business reference, irrespective of upload category.
 
     Only the author may explicitly withdraw an avatar or inspiration image.
     Other references to that object still take precedence.
     """
-    keys = set()
+    keys = shared_reference_keys(db) if shared is None else shared.copy()
     if withdraw != "avatar":
         avatar = db.scalar(select(User.avatar_key).where(User.id == user_id))
         if avatar:
@@ -423,23 +499,8 @@ def referenced_keys(db, user_id, *, withdraw=None):
                 images = body.get(field)
                 if isinstance(images, list):
                     keys.update(key for key in images if isinstance(key, str))
-    # Personal overrides can inherit catalog images uploaded by a different owner.
-    for school in db.execute(select(School.logo_key, School.album_keys)):
-        if school.logo_key:
-            keys.add(school.logo_key)
-        with contextlib.suppress(TypeError, ValueError):
-            keys.update(key for key in json.loads(school.album_keys or "[]") if key)
     if withdraw != "inspiration":
         keys.update(db.scalars(select(Inspiration.image_key).where(Inspiration.user_id == user_id)))
-    keys.update(db.scalars(select(Notice.image_key).where(Notice.image_key != "")))
-    # Older campaigns could reference another uploader's non-ops images.
-    # Protect these objects through cleanup and backup until the links are removed.
-    for cover, banner in db.execute(
-        select(MarketingCampaign.cover_key, MarketingCampaign.banner_key).where(
-            or_(MarketingCampaign.cover_key != "", MarketingCampaign.banner_key != "")
-        )
-    ):
-        keys.update(key for key in (cover, banner) if key)
     keys.update(business_keys_in_use(db, user_id))
     for image_keys in db.scalars(
         select(AIMessage.image_keys)
@@ -482,9 +543,11 @@ def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS, lock=Fals
         Attachment.deleted_at.is_(None),
         Attachment.biz_type != "ops",
         Attachment.created_at <= cutoff,
+        Attachment.mistake_pending.is_(False),
     )
     if lock:
         _write_transaction(db)
+        lock_cleanup_actor(db, user_id)
         query = (
             query.order_by(Attachment.id)
             .with_for_update()
