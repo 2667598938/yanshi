@@ -18,7 +18,7 @@ from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
 from ..serializers import iso
 from ..time import utcnow
-from . import coupon
+from . import ai_wallet_source, coupon
 from .attachments import invalid_image_keys, require_images
 from .billing import is_vip
 from .commerce import (
@@ -503,6 +503,7 @@ def _refund_manual(db, admin, order, note):
         )
         if bucket is None:
             raise ApiError(409, 40901, "找不到发放的 Token 批次，需人工核对")
+        ai_wallet_source.verify(db, bucket)
         if bucket.reserved or bucket.available != int(snapshot.get("token_units") or 0):
             raise ApiError(409, 40901, "Token 已使用或存在预占，需人工处理退款")
         units = bucket.available

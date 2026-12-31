@@ -24,8 +24,8 @@ from ..models import (
 from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..serializers import iso
 from ..time import utcnow
+from . import ai_wallet_source, scheduled_inbox
 from . import coupon as coupon_service
-from . import scheduled_inbox
 from . import segments as segment_service
 from .attachments import require_images
 
@@ -602,6 +602,7 @@ def _grant_reward(db, campaign, claim, user):
         if units <= 0:
             raise ApiError(500, 50001, "Token 奖励数量无效")
         expires = claim.granted_at + timedelta(days=_reward_days(snapshot["valid_days"]))
+        ai_wallet_source.require_unused(db, f"campaign:{campaign.id}:{claim.claim_no}")
         bucket = AIWalletBucket(
             user_id=user.id,
             grant_key=f"campaign:{campaign.id}:{claim.claim_no}",
@@ -719,10 +720,9 @@ def redeem_coupon(db, user, code):
         base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
         user.vip_until = base + timedelta(days=days)
     elif row.kind == "token_units":
-        units = int((row.value or {}).get("units") or 0)
-        if units <= 0:
-            raise ApiError(500, 50001, "优惠券权益无效")
+        units = ai_wallet_source.coupon_units(db, row)
         expires = redeemed_at + timedelta(days=REDEEMED_CREDIT_DAYS)
+        ai_wallet_source.require_unused(db, f"coupon:{row.id}")
         bucket = AIWalletBucket(
             user_id=user.id,
             grant_key=f"coupon:{row.id}",

@@ -46,6 +46,7 @@ from ..services import (
     ai_supplier_budget,
     ai_usage,
     ai_wallet,
+    ai_wallet_source,
     ai_wallet_stream,
     commerce,
 )
@@ -188,16 +189,43 @@ def grant_wallet(body: WalletGrant, request: Request, actor=Depends(get_admin), 
     return ok({"bucket_id": bucket_id})
 
 
+@router.get("/wallet/grants")
+def recent_grants(
+    request: Request,
+    user_id: Annotated[int, Query(gt=0)],
+    before_id: BeforeID = None,
+    limit: PageSize = 20,
+    actor=Depends(get_admin),
+    db=Depends(get_db),
+):
+    require_isolated_wallet(request)
+    ai_wallet_source.lock_for_lookup(db, user_id)
+    return ok(ai_wallet_source.recent(db, user_id, actor.id, before_id, limit))
+
+
+@router.get("/wallet/grants/{grant_key}")
+def grant_receipt(
+    grant_key: str,
+    request: Request,
+    user_id: Annotated[int, Query(gt=0)],
+    actor=Depends(get_admin),
+    db=Depends(get_db),
+):
+    require_isolated_wallet(request)
+    return ok(ai_wallet.grant_receipt(db, user_id, actor.id, grant_key))
+
+
 @router.get("/wallet/reconciliation")
 def wallet_reconciliation(
     request: Request,
     user_id: Annotated[int, Query(gt=0)],
     after_id: Annotated[int, Query(ge=0)] = 0,
+    sources: bool = False,
     limit: PageSize = 50,
     db=Depends(get_db),
 ):
     require_isolated_wallet(request)
-    return ok(ai_wallet.reconcile_buckets(db, user_id, after_id, limit))
+    return ok(ai_wallet.reconcile_buckets(db, user_id, after_id, limit, sources=sources))
 
 
 @router.get("/wallet/reconciliation/runs/{run_id}")
