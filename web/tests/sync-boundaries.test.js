@@ -20,7 +20,7 @@ vi.mock('../src/api', () => ({
   attachmentApi: { uploadImage: vi.fn() },
 }))
 vi.mock('../src/stores/auth', () => ({
-  useAuthStore: () => ({ isLoggedIn: true, user: { id: 31 } }),
+  useAuthStore: () => ({ isLoggedIn: true, accessToken: 'synthetic', user: { id: 31 } }),
 }))
 vi.mock('../src/sync/community', () => ({ flushCommunity: vi.fn() }))
 const ack = (changes) => ({

@@ -1,3 +1,4 @@
+import { syncSession } from '../sync/session'
 import { defineStore } from 'pinia'
 import { validateTimedRecord } from '../utils/learningRecordValidation'
 import { uid } from '../db'
@@ -92,13 +93,14 @@ export const useTimeNodesStore = defineStore('timeNodes', {
       const local = await scope.db.timeNodes.toArray()
       if (!current()) return
       this.list = local
-      if (scope.auth.isLoggedIn) {
+      const session = syncSession()
+      if (session.isCurrent()) {
         try {
           const rows = await timeNodeApi.list()
-          if (!current()) return
-          await mergeNodes(scope.db, local, rows, current)
+          if (!current() || !session.isCurrent()) return
+          await mergeNodes(scope.db, local, rows, () => current() && session.isCurrent())
           const latest = await scope.db.timeNodes.toArray()
-          if (!current()) return
+          if (!current() || !session.isCurrent()) return
           this.list = latest
         } catch {
           /* 离线保留本人缓存 */
