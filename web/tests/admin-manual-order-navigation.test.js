@@ -186,3 +186,25 @@ it('履约后刷新移除待履约入口，兼容旧接口且保留全部订单�
   await flushPromises()
   expect(router.currentRoute.value.fullPath).toBe(base)
 })
+
+it('待履约详情返回驾驶舱时重新读取队列，不保留已履约订单的计数', async () => {
+  adminCockpitApi.get
+    .mockResolvedValueOnce(cockpit({ confirmed: 1 }))
+    .mockResolvedValueOnce(cockpit({ confirmed: 0 }))
+  const paid = { ...orders[0], status: 'confirmed' }
+  adminCommerceApi.manualOrders.mockResolvedValue([paid])
+  adminCommerceApi.manualOrder.mockResolvedValue(paid)
+  const router = await open('/admin/cockpit')
+  await view.get('.confirmed-orders').trigger('click')
+  await flushPromises()
+  await view.get('.table .row').trigger('click')
+  await flushPromises()
+  router.back()
+  await flushPromises()
+  expect(view.get('.toolbar select').element.value).toBe('confirmed')
+  router.back()
+  await flushPromises()
+  expect(view.get('.queue strong').text()).toBe('3')
+  expect(view.find('.confirmed-orders').exists()).toBe(false)
+  expect(adminCockpitApi.get).toHaveBeenCalledTimes(2)
+})
