@@ -24,6 +24,7 @@ async function openAccountPage(userId) {
   const pinia = createPinia()
   setActivePinia(pinia)
   useAuthStore(pinia).user = { id: userId }
+  useAuthStore(pinia).accessToken = 'synthetic'
   await useMistakesStore(pinia).load()
   const router = createRouter({
     history: createMemoryHistory(),

@@ -11,6 +11,7 @@ import { checkProfile, profileLabels } from '../utils/profileValidation'
 import { calibrateClock } from '../utils/clock'
 import { activeAccountId, db, localAccountScope, readCurrentRaw, uid } from '../db'
 import { syncApi } from '../api'
+import { pauseSessions, resumeSessions, syncSession } from './session'
 import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
 import { useAuthStore } from '../stores/auth'
@@ -122,8 +123,7 @@ function reflectConflict(id, value) {
 
 // The dialog is a snapshot for the user's decision, not a lock on shared data.
 // Leave an open choice untouched until resolveConflict checks its saved version.
-async function refreshConflictList() {
-  const scope = localAccountScope()
+async function refreshConflictList(scope) {
   const rows = await scope.db.syncMeta.where('key').startsWith('conflict:').toArray()
   scope.assertCurrent()
   const pending = new Map(rows.map(({ value }) => [value.id, value]))
@@ -338,7 +338,7 @@ export async function resolveConflict(id, choice) {
   const c = plain(syncState.pendingConflicts[idx])
   const { scope, current } = storeRefreshScope()
   const assertReady = () => {
-    if (!current() || !canSyncAccount()) throw new Error('账号数据尚未就绪，请稍后重试')
+    if (!current() || !syncSession().isCurrent()) throw new Error('账号数据尚未就绪，请稍后重试')
   }
   const { outbox, syncMeta } = scope.db
   const key = `conflict:${id}`
@@ -1055,8 +1055,7 @@ function rejectedProfileFields(error, sent) {
   return [...new Set(fields)]
 }
 
-async function pushOutbox(blocked, retries = 3) {
-  const scope = localAccountScope()
+async function pushOutbox(scope, blocked, retries = 3) {
   const { db } = scope
   let batch
   let replaying = false
@@ -1120,6 +1119,7 @@ async function pushOutbox(blocked, retries = 3) {
 
   let data
   try {
+    scope.assertCurrent()
     data = await syncApi.commands(batch.operationId, changes)
   } catch (error) {
     scope.assertCurrent()
@@ -1147,7 +1147,7 @@ async function pushOutbox(blocked, retries = 3) {
       })
       // Bound immediate retries for long invalid backlogs. A timeout never
       // reaches this path and still replays the exact saved operation.
-      if (applied && retries > 0) await pushOutbox(blocked, retries - 1)
+      if (applied && retries > 0) await pushOutbox(scope, blocked, retries - 1)
       return true
     }
     let conflict
@@ -1160,6 +1160,7 @@ async function pushOutbox(blocked, retries = 3) {
       const sent = sentById.get(id)
       if (sent?.type !== 'session' || !sent.record) throw error
       const cloud = await syncApi.records()
+      scope.assertCurrent()
       checkRecordPage(cloud)
       const current = cloud.records.find((row) => row.id === id)
       conflict = {
@@ -1204,6 +1205,7 @@ async function pushOutbox(blocked, retries = 3) {
           })
       }
     })
+    scope.assertCurrent()
     if (!applied) return true
     if (conflict) reflectConflict(conflict.id, entry)
     else console.warn('操作 ID 复用，下轮换新 opId 重试')
@@ -1268,8 +1270,7 @@ async function repairMissedMistake(scope, { id, record, revision }) {
 
 // An already-bootstrapped device may have a cursor past the old revision.
 // Inspect one full snapshot without changing the actual incremental cursor.
-async function reconcileLegacyMistakes() {
-  const scope = localAccountScope()
+async function reconcileLegacyMistakes(scope) {
   const { mistakes, syncMeta } = scope.db
   if (await syncMeta.get(LEGACY_MISTAKE_RECOVERY)) return
   const candidates = await mistakes
@@ -1278,6 +1279,7 @@ async function reconcileLegacyMistakes() {
     )
     .count()
   if (candidates) {
+    scope.assertCurrent()
     const data = await syncApi.records()
     scope.assertCurrent()
     checkRecordPage(data)
@@ -1300,11 +1302,11 @@ async function holdTypeConflict(syncMeta, { id, record, revision }) {
   })
 }
 
-async function pullAll() {
-  const scope = localAccountScope()
+async function pullAll(scope) {
   const localDb = scope.db
   const { outbox, syncMeta } = localDb
   const cursor = (await syncMeta.get('pullCursor'))?.value
+  scope.assertCurrent()
   const data = await syncApi.records(cursor === undefined ? undefined : { since: cursor })
   scope.assertCurrent()
   let changed = false
@@ -1367,6 +1369,7 @@ async function pullAll() {
       return true
     },
   )
+  scope.assertCurrent()
   // 另一窗口已推进游标或用户刚完成冲突裁决，重新加载其提交的本地视图。
   if (!applied) return true
   if (data.hasMore) queued = true
@@ -1428,8 +1431,7 @@ async function reloadStores({ scope, current } = storeRefreshScope()) {
 }
 
 // 首次登录：把本地所有未同步记录入队（换设备也能恢复）
-async function bootstrapLocal() {
-  const scope = localAccountScope()
+async function bootstrapLocal(scope) {
   const { db } = scope
   const tables = [...SYNCABLE_TABLES.map((name) => db[name]), db.outbox, db.syncMeta]
   await db.transaction('rw', tables, async () => {
@@ -1458,29 +1460,28 @@ let syncing = false
 let queued = false
 let timer = null
 let periodicStarted = false
-let accountSwitches = 0
 let syncCompletion = Promise.resolve()
 
 // 首次同步先把云端记录落到本地，再决定哪些本机记录需要入队。
 // 新设备会本地预置 8 个固定 ID 的默认科目；若先推送，它们的
 // expectedRevision=0 会与云端已有 revision 冲突，产生一串假冲突。
-async function ensureBootstrapped() {
-  if (await db.syncMeta.get('bootstrapDone')) return { ready: true, pulled: false }
+async function ensureBootstrapped(scope) {
+  if (await scope.db.syncMeta.get('bootstrapDone')) return { ready: true, pulled: false }
   let pulled = false
   try {
-    pulled = await pullAll()
+    pulled = await pullAll(scope)
   } catch (e) {
     // 离线首登不抢先入队；下次同步继续重试预拉取，避免制造假冲突。
     console.warn('首次同步预拉取失败，稍后重试', e?.message || e)
     return { ready: false, pulled: false }
   }
-  await bootstrapLocal()
+  await bootstrapLocal(scope)
   return { ready: true, pulled }
 }
 
 // 换号前等待当前批次结束，期间禁止新批次；旧请求始终在旧账号/旧库下收尾。
 export async function pauseSyncForAccountSwitch() {
-  accountSwitches += 1
+  pauseSessions()
   clearTimeout(timer)
   queued = false
   await syncCompletion
@@ -1489,31 +1490,16 @@ export async function pauseSyncForAccountSwitch() {
 }
 
 export function resumeSyncAfterAccountSwitch() {
-  accountSwitches = Math.max(0, accountSwitches - 1)
-  if (!accountSwitches) scheduleSync(0)
+  if (resumeSessions()) scheduleSync(0)
 }
 
 export async function waitForSync() {
   await syncCompletion
 }
 
-function canSyncAccount() {
-  const auth = useAuthStore()
-  const owner = activeAccountId()
-  return (
-    !accountSwitches &&
-    !auth.activatingAccount &&
-    !auth.awaitingLocalAccount &&
-    auth.isLoggedIn &&
-    !auth.isSuperAdmin &&
-    owner !== null &&
-    auth.user?.id === owner &&
-    localAccountScope().isCurrent()
-  )
-}
-
 export async function syncNow() {
-  if (!canSyncAccount()) return
+  const scope = syncSession()
+  if (!scope.ready()) return
   if (syncing) {
     queued = true
     return
@@ -1524,22 +1510,28 @@ export async function syncNow() {
     completeSync = resolve
   })
   try {
-    if (await refreshConflictList()) await reloadStores()
-    const bootstrap = await ensureBootstrapped()
+    // 离线启动时可能只有缓存资料。先验证 Cookie 归属，再允许任何业务请求。
+    if (!scope.auth.accessToken && !(await scope.auth.tryRefresh())) return false
+    scope.assertCurrent()
+    const refresh = { scope, current: scope.isCurrent }
+    if (await refreshConflictList(scope)) await reloadStores(refresh)
+    const bootstrap = await ensureBootstrapped(scope)
     if (!bootstrap.ready) return false
-    await reconcileLegacyMistakes()
+    await reconcileLegacyMistakes(scope)
+    scope.assertCurrent()
     // 先把离线拍的错题图补传为附件 key，再推送记录
-    const uploaded = await flushMistakeImages(enqueueRecord)
-    await flushCommunity()
+    const uploaded = await flushMistakeImages(enqueueRecord, scope)
+    await flushCommunity(scope)
     const blocked = new Set()
-    const pushed = await pushOutbox(blocked)
-    const changed = await pullAll()
+    const pushed = await pushOutbox(scope, blocked)
+    const changed = await pullAll(scope)
     // 首登预拉取后刷新一次：云端默认科目进入 UI，旧数据迁移在 push 之后入队，等下一轮发送。
-    const resolvedElsewhere = await refreshConflictList()
+    const resolvedElsewhere = await refreshConflictList(scope)
     if (changed || pushed || uploaded.length || bootstrap.pulled || resolvedElsewhere)
-      await reloadStores()
+      await reloadStores(refresh)
+    scope.assertCurrent()
     if (blocked.size) return false
-    await db.syncMeta.put({ key: 'lastSyncAt', value: Date.now() })
+    await scope.db.syncMeta.put({ key: 'lastSyncAt', value: Date.now() })
     return true
   } catch (e) {
     console.warn('同步失败，下次再试', e?.message || e)
@@ -1555,9 +1547,12 @@ export async function syncNow() {
 }
 
 export function scheduleSync(delay = 1500) {
-  if (!canSyncAccount()) return
+  const scope = syncSession()
+  if (!scope.ready()) return
   clearTimeout(timer)
-  timer = setTimeout(() => syncNow(), delay)
+  timer = setTimeout(() => {
+    if (scope.ready()) syncNow()
+  }, delay)
 }
 
 // 登录后调用：首登全量 + 定时 + 回到前台时同步
