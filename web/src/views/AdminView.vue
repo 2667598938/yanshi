@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowLeft,
@@ -96,6 +96,11 @@ const announcementForm = ref('')
 const resetTarget = ref(null)
 const newPwd = ref('')
 const vipTarget = ref(null)
+const vipBusy = ref(false)
+let mounted = true
+onBeforeUnmount(() => {
+  mounted = false
+})
 const vipForm = ref({ action: 'grant', days: 30, until: '', note: '' })
 const reviewTarget = ref(null)
 const reviewNote = ref('')
@@ -203,28 +208,61 @@ function switchTab(next) {
 }
 
 function openVip(m) {
+  if (vipBusy.value) return
   vipTarget.value = m
   vipForm.value = { action: 'grant', days: 30, until: '', note: '' }
   sheet.value = 'vip'
 }
 
 async function submitVip() {
+  if (vipBusy.value || sheet.value !== 'vip') return
+  const target = vipTarget.value
+  const owner = auth.user?.id
+  const session = auth.sessionGeneration
+  const current = () => mounted && auth.user?.id === owner && auth.sessionGeneration === session
   const f = vipForm.value
   if (f.note.trim().length < 5) return toast('请填写至少 5 个字的操作备注')
   const payload = { vip_action: f.action, note: f.note.trim() }
-  if (['grant', 'renew'].includes(f.action)) payload.vip_days = Number(f.days) || 30
+  if (['grant', 'renew'].includes(f.action)) {
+    const days = Number(f.days)
+    if (!Number.isInteger(days) || days < 1 || days > 3650) {
+      return toast('请填写 1 至 3650 的整数天数')
+    }
+    payload.vip_days = days
+  }
   if (f.action === 'set_expiry') {
     if (!f.until) return toast('请选择到期日期')
     payload.vip_until = new Date(`${f.until}T23:59:59+08:00`).toISOString()
   }
+  vipBusy.value = true
+  let submitted = false
   try {
-    const row = await adminApi.updateMember(vipTarget.value.id, payload)
-    Object.assign(vipTarget.value, row)
+    // 仅作提交前核对，跨窗口并发仍需服务端原子校验。
+    if (f.action === 'renew') {
+      const latest = (await adminApi.members()).find((row) => row.id === target.id)
+      if (!current()) return
+      if (!latest) return toast('未找到该成员，请刷新成员列表')
+      if (['vip_until', 'vip_permanent', 'is_vip'].some((key) => target[key] !== latest[key])) {
+        Object.assign(target, latest)
+        return toast('会员状态已变化，请核对最新期限后重新确认')
+      }
+    }
+    submitted = true
+    const row = await adminApi.updateMember(target.id, payload)
+    if (!current()) return
+    Object.assign(target, row)
     if (overview.value) overview.value.vip_count = members.value.filter((x) => x.is_vip).length
     sheet.value = null
     toast(`${row.nickname} ${f.action === 'revoke' ? '已降级' : '会员已更新'}`)
   } catch (e) {
-    toast(e.message)
+    if (!current()) return
+    if (submitted && (!e.status || e.status >= 500 || e.status === 408)) {
+      sheet.value = null
+      toast('会员调整结果未确认，请先核对会员状态和操作记录，勿重复提交')
+      await loadAll()
+    } else toast(e.message)
+  } finally {
+    vipBusy.value = false
   }
 }
 
@@ -742,7 +780,7 @@ function openReset(m) {
     </div>
 
     <!-- 弹层 -->
-    <div v-if="sheet" class="mask" @click.self="sheet = null">
+    <div v-if="sheet" class="mask" @click.self="!vipBusy && (sheet = null)">
       <div class="sheet">
         <template v-if="sheet === 'invite'">
           <div class="sheet-title">生成邀请码</div>
@@ -809,36 +847,43 @@ function openReset(m) {
                   : '未开通'
             }}
           </div>
-          <div class="seg" style="margin-bottom: 12px">
-            <button :class="{ on: vipForm.action === 'grant' }" @click="vipForm.action = 'grant'">
-              开通
+          <fieldset class="vip-fields" :disabled="vipBusy">
+            <div class="seg" style="margin-bottom: 12px">
+              <button :class="{ on: vipForm.action === 'grant' }" @click="vipForm.action = 'grant'">
+                开通
+              </button>
+              <button :class="{ on: vipForm.action === 'renew' }" @click="vipForm.action = 'renew'">
+                续期
+              </button>
+              <button
+                :class="{ on: vipForm.action === 'revoke' }"
+                @click="vipForm.action = 'revoke'"
+              >
+                降级
+              </button>
+              <button
+                :class="{ on: vipForm.action === 'set_expiry' }"
+                @click="vipForm.action = 'set_expiry'"
+              >
+                指定到期
+              </button>
+            </div>
+            <label v-if="['grant', 'renew'].includes(vipForm.action)" class="sf">
+              <span>会员天数</span>
+              <input v-model="vipForm.days" type="number" min="1" max="3650" placeholder="30" />
+            </label>
+            <label v-if="vipForm.action === 'set_expiry'" class="sf"
+              ><span>到期日期（当天23:59）</span><input v-model="vipForm.until" type="date"
+            /></label>
+            <label class="sf">
+              <span>操作备注（必填 ≥5 字）</span>
+              <input v-model="vipForm.note" maxlength="300" placeholder="如：研友续期一个月" />
+            </label>
+            <button class="btn btn-primary btn-block mt16" @click="submitVip">
+              {{ vipBusy ? '核对中…' : '确认调整' }}
             </button>
-            <button :class="{ on: vipForm.action === 'renew' }" @click="vipForm.action = 'renew'">
-              续期
-            </button>
-            <button :class="{ on: vipForm.action === 'revoke' }" @click="vipForm.action = 'revoke'">
-              降级
-            </button>
-            <button
-              :class="{ on: vipForm.action === 'set_expiry' }"
-              @click="vipForm.action = 'set_expiry'"
-            >
-              指定到期
-            </button>
-          </div>
-          <label v-if="['grant', 'renew'].includes(vipForm.action)" class="sf">
-            <span>会员天数</span>
-            <input v-model="vipForm.days" type="number" min="1" max="3650" placeholder="30" />
-          </label>
-          <label v-if="vipForm.action === 'set_expiry'" class="sf"
-            ><span>到期日期（当天23:59）</span><input v-model="vipForm.until" type="date"
-          /></label>
-          <label class="sf">
-            <span>操作备注（必填 ≥5 字）</span>
-            <input v-model="vipForm.note" maxlength="300" placeholder="如：研友续期一个月" />
-          </label>
-          <button class="btn btn-primary btn-block mt16" @click="submitVip">确认调整</button>
-          <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+            <button class="btn btn-ghost btn-block mt8" @click="sheet = null">取消</button>
+          </fieldset>
         </template>
 
         <template v-else-if="sheet === 'reject'">
@@ -916,6 +961,12 @@ function openReset(m) {
 </template>
 
 <style scoped>
+.vip-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
 .pending-admin {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
