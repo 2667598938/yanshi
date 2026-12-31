@@ -82,7 +82,9 @@ def _parse(raw, provider, day, settings):
                     len(totals) == len(values)
                     and totals[0].strip().removeprefix("`") == str(len(rows))
                 )
-                footer = dict(zip(values, totals, strict=True))
+                columns = [name.strip() for name in values]
+                _require(len(set(columns)) == len(columns))
+                footer = dict(zip(columns, totals, strict=True))
                 if "总手续费" in footer and all(r["fee_yuan"] for r in rows):
                     total_fee = footer["总手续费"].strip().removeprefix("`")
                     _require(re.fullmatch(r"-?[0-9]{1,14}(?:\.[0-9]{1,8})?", total_fee))
@@ -100,6 +102,10 @@ def _parse(raw, provider, day, settings):
                 _require(row.get("退款状态", "SUCCESS") == "SUCCESS")
             else:
                 _require(not row["商户退款单号"] and not row["渠道退款号"])
+                _require(
+                    not row["申请退款金额"]
+                    or re.fullmatch(r"0{1,9}(?:[.]0{1,2})?", row["申请退款金额"])
+                )
             fee = row["手续费"]
             _require(not fee or re.fullmatch(r"-?[0-9]{1,9}(?:\.[0-9]{1,8})?", fee))
             total = _cents(row["订单金额"])

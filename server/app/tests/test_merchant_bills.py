@@ -129,3 +129,34 @@ def test_atomic_rejection(client, admin):
     assert client.post(URL, headers=admin, content=b"x" * (MAX_BYTES + 1)).status_code == 413
     assert upload(client, admin, good, f"{ROOT}/alipay/{DAY}").status_code == 409
     assert client.get(ROOT + "?day=" + DAY, headers=admin).json()["data"] == []
+
+
+def test_inconsistent_success_amount_rejects_entire_statement(client, admin):
+    first = statement("YS1")
+    second = statement("YS2", trade="trade2")
+    for invalid in ("0.01", "19", "-1", "not-a-number"):
+        bad = second.replace(",0,", f",{invalid},")
+        response = upload(client, admin, first + bad)
+        assert response.status_code == 400 and "第 3 行" in response.text
+    with client.app.state.session_factory() as db:
+        assert db.query(CommerceBill).count() == db.query(CommerceCheck).count() == 0
+    for index, zero in enumerate(("", "0", "0.0", "0.00")):
+        row = statement(f"YS{index}").replace(",0,", f",{zero},")
+        assert upload(client, admin, row).is_success
+
+
+def test_native_fee_footer_has_unambiguous_columns(client, admin):
+    header = FIELDS.replace("渠道交易号", "微信订单号")
+    prefix = header + "\n" + statement("YS1")
+    for footer in (
+        "总交易单数,总手续费,总手续费\n1,999,0.11001\n",
+        "总交易单数, 总手续费 ,总手续费\n1,999,0.11001\n",
+        "总交易单数, 总手续费 \n1,999\n",
+    ):
+        assert (
+            client.post(URL, headers=admin, content=(prefix + footer).encode()).status_code == 400
+        )
+    with client.app.state.session_factory() as db:
+        assert db.query(CommerceBill).count() == db.query(CommerceCheck).count() == 0
+    valid = prefix + "总交易单数, 总手续费 \n1,0.11001\n"
+    assert client.post(URL, headers=admin, content=valid.encode()).is_success
