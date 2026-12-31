@@ -486,3 +486,131 @@ it.each(['rename', 'remove'])(
     expect(page.get('.add-row button').element.disabled).toBe(true)
   },
 )
+
+it.each(['rename', 'remove'])(
+  '两窗口重连列表交错并有新增，离线重开保留服务端最终 %s 结果',
+  async (action) => {
+    const old = { ...a, version: '1'.repeat(64) }
+    const renamed = { ...b, version: '2'.repeat(64) }
+    const added = { id: 4, name: '忽略范围', version: '3'.repeat(64) }
+    const expected = action === 'rename' ? [renamed, added] : [added]
+    const historical = { id: 'old', reason: a.name, content: '旧题', _rev: 5 }
+    await db.mistakes.put(historical)
+    api.list.mockResolvedValue({ custom: [old] })
+    render()
+    await ready()
+    const other = anotherManager()
+    try {
+      await vi.waitFor(() => expect(other.get('.add-row button').element.disabled).toBe(false))
+      await network(false)
+      const earlier = Promise.withResolvers()
+      const latest = Promise.withResolvers()
+      api.list
+        .mockReturnValueOnce(earlier.promise)
+        .mockReturnValueOnce(latest.promise)
+        .mockResolvedValue({ custom: expected })
+      await network(true)
+      await vi.waitFor(() => expect(api.list).toHaveBeenCalledTimes(4))
+      // 两个请求基于相同的缓存修订，旧列表先落库，随后才收到包含其他端修改的完整列表。
+      earlier.resolve({ custom: [old, added] })
+      await vi.waitFor(async () => expect(await cached()).toEqual([old, added]))
+      latest.resolve({ custom: expected })
+      await vi.waitFor(() =>
+        expect([page, other].every((view) => !view.get('.add-row button').element.disabled)).toBe(
+          true,
+        ),
+      )
+      expect(await cached()).toEqual(expected)
+      for (const view of [page, other]) {
+        await vi.waitFor(() =>
+          expect(view.findAll('.row-name').map((row) => row.text())).toEqual(
+            expected.map((x) => x.name),
+          ),
+        )
+      }
+      await network(false)
+      render(MistakeEditView)
+      await vi.waitFor(() => expect(reason(added.name)).toBeTruthy())
+      expect(reason(old.name)).toBeUndefined()
+      if (action === 'rename') expect(reason(renamed.name)).toBeTruthy()
+      expect(await db.mistakes.get(historical.id)).toEqual(historical)
+      expect(await db.outbox.count()).toBe(0)
+    } finally {
+      other.unmount()
+    }
+  },
+)
+
+it.each(['rename', 'remove'])('另一窗口 A → B → A 后旧 %s 确认不能凭同名写入', async (action) => {
+  const first = { ...a, version: '1'.repeat(64) }
+  const next = { ...b, version: '2'.repeat(64) }
+  const last = { ...a, version: '3'.repeat(64) }
+  api.list.mockResolvedValue({ custom: [first] })
+  api.rename.mockResolvedValueOnce(next).mockResolvedValueOnce(last)
+  render()
+  await ready()
+  const other = anotherManager()
+  try {
+    await vi.waitFor(() => expect(other.get('.add-row button').element.disabled).toBe(false))
+    if (action === 'rename') {
+      await page.get('.row .mini').trigger('click')
+      await page.get('.inline-input').setValue('保留草稿')
+    } else await page.get('.mini.danger').trigger('click')
+    for (const target of [next, last]) {
+      await other.get('.row .mini').trigger('click')
+      await other.get('.inline-input').setValue(target.name)
+      await other.get('.mini.ok').trigger('click')
+      await vi.waitFor(() => expect(page.vm.$.setupState.custom[0]).toEqual(target))
+    }
+    if (action === 'rename') await page.get('.mini.ok').trigger('click')
+    else confirmOk()
+    await flushPromises()
+    expect(api.rename.mock.calls).toEqual([
+      [a.id, b.name, first.version],
+      [a.id, a.name, next.version],
+    ])
+    expect(api.remove).not.toHaveBeenCalled()
+    expect(await cached()).toEqual([last])
+    expect(mocks.toast).toHaveBeenCalledWith('此错因已变更，请核对最新名称。')
+    await network(false)
+    render(MistakeEditView)
+    await vi.waitFor(() => expect(reason(a.name)).toBeTruthy())
+    expect(reason(b.name)).toBeUndefined()
+  } finally {
+    other.unmount()
+  }
+})
+
+it('重读期间再次有并发写入时保留新缓存并限制自动重试', async () => {
+  render()
+  await ready()
+  const other = anotherManager()
+  try {
+    await vi.waitFor(() => expect(other.get('.add-row button').element.disabled).toBe(false))
+    const first = Promise.withResolvers()
+    const second = Promise.withResolvers()
+    api.list.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const refreshing = page.vm.$.setupState.refresh()
+    await vi.waitFor(() => expect(api.list).toHaveBeenCalledTimes(3))
+    const c = { id: 4, name: '看错符号' }
+    const d = { id: 5, name: '代入错误' }
+    api.create.mockResolvedValueOnce(c).mockResolvedValueOnce(d)
+    await addReason(other, c.name)
+    await vi.waitFor(async () => expect(await cached()).toEqual([a, c]))
+    first.resolve({ custom: [a] })
+    await vi.waitFor(() => expect(api.list).toHaveBeenCalledTimes(4))
+    await addReason(other, d.name)
+    await vi.waitFor(async () => expect(await cached()).toEqual([a, c, d]))
+    second.resolve({ custom: [a, c] })
+    await refreshing
+    expect(api.list).toHaveBeenCalledTimes(4)
+    expect(await cached()).toEqual([a, c, d])
+    expect(page.get('.add-row button').element.disabled).toBe(true)
+    api.list.mockResolvedValue({ custom: [a, c, d] })
+    await page.get('.notice button').trigger('click')
+    await ready()
+    expect(await cached()).toEqual([a, c, d])
+  } finally {
+    other.unmount()
+  }
+})

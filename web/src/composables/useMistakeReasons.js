@@ -145,12 +145,20 @@ export function useMistakeReasons(resetDraft) {
         // Browser storage may be unavailable. Still try the authenticated API.
       }
       if (!valid() || !online.value) return
-      const before = s.revision
-      const { custom: rows } = await errorTypeApi.list()
-      if (!valid()) return
-      const data = snapshot(rows)
-      await publish(s, (_, version) => (version === before ? data : null), valid)
-      if (valid()) ready.value = online.value
+      // 两个窗口重连时，先提交的列表未必更新。若等响应期间缓存已变，
+      // 以最新本机修订重新请求一次，仍有分歧则保留缓存并等待手动重试。
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const before = s.revision
+        const { custom: rows } = await errorTypeApi.list()
+        if (!valid() || !online.value) return
+        const data = snapshot(rows)
+        const applied = await publish(s, (_, version) => (version === before ? data : null), valid)
+        if (!valid() || !online.value) return
+        if (applied) {
+          ready.value = true
+          return
+        }
+      }
     } catch {
       // A failed request is not an empty list. Keep the last verified choices.
     } finally {
