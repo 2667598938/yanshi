@@ -197,6 +197,24 @@ def _check_upload(db, settings, user, size, fingerprint):
     return None
 
 
+def _check_local_root(db, location):
+    # A single archive can represent only one verified local root. Serialize
+    # first-writer selection across accounts, until the intent commit (no I/O).
+    # SQLite already holds BEGIN IMMEDIATE from _check_upload.
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(select(func.pg_advisory_xact_lock(0x5953, 0x4154)))  # YS / AT
+
+    # One snapshot must cover both sides of an intent -> receipt commit.
+    # Use bounded index ranges, excluding historical NULL locations.
+    conflicts = [
+        select(1).where(model.storage_backend == "local", bound).exists()
+        for model in (Attachment, AttachmentWrite)
+        for bound in (model.location_tag < location, model.location_tag > location)
+    ]
+    if db.scalar(select(or_(*conflicts))):
+        raise ApiError(503, 50301, "本地附件位置已变化，请核对原目录或恢复经校验的备份")
+
+
 def create_attachment(db, settings, user, biz_type, size, width, height, fingerprint):
     """Commit a write intent first. Only the route can commit a visible receipt."""
     prior = _check_upload(db, settings, user, size, fingerprint)
@@ -204,11 +222,14 @@ def create_attachment(db, settings, user, biz_type, size, width, height, fingerp
         return prior, False
     key = f"{biz_type}/{user.id}/{secrets.token_hex(16)}.jpg"
     backend = settings.image_storage
+    location = _location(settings, backend)
+    if backend == "local":
+        _check_local_root(db, location)
     db.add(
         AttachmentWrite(
             object_key=key,
             storage_backend=backend,
-            location_tag=_location(settings, backend),
+            location_tag=location,
             retry_at=utcnow() + timedelta(hours=24),
         )
     )

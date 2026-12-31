@@ -278,7 +278,8 @@ def test_backup_with_only_pending_cleanup_retains_location(client, tmp_path, unf
 
 
 def test_backup_legacy_write_without_marker_is_restorable_but_not_deletable(client, tmp_path):
-    from app.models import AttachmentWrite
+    from app.errors import ApiError
+    from app.models import AttachmentWrite, User
     from app.services.backup import create_backup, verify_and_restore
 
     state = client.app.state
@@ -298,6 +299,8 @@ def test_backup_legacy_write_without_marker_is_restorable_but_not_deletable(clie
         )
         db.delete(row)
         db.flush()
+        db.execute(text("DROP INDEX ix_attachments_location"))
+        db.execute(text("DROP INDEX ix_attachment_writes_location"))
         db.execute(text("ALTER TABLE attachments DROP COLUMN location_tag"))
 
     # The previous exporter always archived this schema without an origin marker.
@@ -316,8 +319,141 @@ def test_backup_legacy_write_without_marker_is_restorable_but_not_deletable(clie
         with engine.begin() as db:
             db.execute(text("ALTER TABLE attachments ADD COLUMN location_tag VARCHAR(64)"))
         assert attachments.recover_interrupted_writes(sessions, settings) == 0
+        # Until the previous directory is verified, a second local root would
+        # create a mixed archive. Refuse both operations without losing the intent.
+        with pytest.raises(ValueError, match="存储位置"):
+            create_backup(settings, tmp_path / "unverified")
         with sessions() as db:
+            with pytest.raises(ApiError) as error:
+                attachments.create_attachment(
+                    db, settings, db.get(User, 1), "mistake", 1, 1, 1, None
+                )
+            assert error.value.status == 503
             assert db.get(AttachmentWrite, key) is not None
         assert (settings.image_directory / key).stat().st_size == saved["size"]
     finally:
         engine.dispose()
+
+
+def test_same_bucket_different_region_cannot_read_or_purge(client, tmp_path, monkeypatch):
+    from app.models import AttachmentWrite
+
+    state = client.app.state
+    settings = state.settings
+    headers = admin(client)
+    monkeypatch.setattr(settings, "image_storage", "qiniu")
+    monkeypatch.setattr(settings, "qiniu_bucket", "synthetic")
+    monkeypatch.setattr(settings, "qiniu_access_key", "fixture")
+    monkeypatch.setattr(settings, "qiniu_s3_region", "region-a")
+    calls = []
+
+    def bucket(storage):
+        region = storage.s.qiniu_s3_region
+        calls.append(region)
+        return FakeBucket(tmp_path / region)
+
+    monkeypatch.setattr(ImageStorage, "_s3_client", bucket)
+    saved = retry_upload(client, headers).json()["data"]
+    key = saved["key"]
+    other = tmp_path / "region-b" / key
+    other.parent.mkdir(parents=True)
+    other.write_bytes(b"unrelated")
+    calls.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(settings, "qiniu_s3_region", "region-b")
+        view = client.get(ROOT + "/view", headers=headers, params={"key": key})
+        retry = retry_upload(client, headers)
+        with state.session_factory.begin() as db:
+            row = _row(db, key)
+            uid = row.uploader_id
+            attachments.mark_deleted(row)
+            db.add(
+                AttachmentWrite(
+                    object_key=f"mistake/{uid}/{'a' * 32}.jpg",
+                    storage_backend="qiniu",
+                    location_tag=row.location_tag,
+                    retry_at=utcnow() - timedelta(hours=1),
+                )
+            )
+        purged = attachments.purge_deleted_attachments(state.session_factory, settings)
+        recovered = attachments.recover_interrupted_writes(state.session_factory, settings)
+        with state.session_factory() as db:
+            used = attachments.used_bytes(db, uid)
+        assert (view.status_code, retry.status_code, purged, recovered, used, calls) == (
+            503,
+            503,
+            0,
+            0,
+            saved["size"],
+            [],
+        )
+        assert other.read_bytes() == b"unrelated"
+        assert (tmp_path / "region-a" / key).stat().st_size == saved["size"]
+    assert attachments.purge_deleted_attachments(state.session_factory, settings) == 1
+    assert calls == ["region-a"]
+
+
+@pytest.mark.parametrize("prior", ["live", "deleted", "interrupted"])
+def test_unverified_directory_switch_blocks_new_local_writes(client, tmp_path, monkeypatch, prior):
+    from app.models import AttachmentWrite
+    from app.services.backup import create_backup
+
+    state = client.app.state
+    headers = admin(client)
+    key = upload(client, ROOT + "/image", headers).json()["data"]["key"]
+    with state.session_factory.begin() as db:
+        row = _row(db, key)
+        if prior == "deleted":
+            attachments.mark_deleted(row)
+        if prior == "interrupted":
+            db.add(
+                AttachmentWrite(
+                    object_key=key,
+                    storage_backend="local",
+                    location_tag=row.location_tag,
+                    retry_at=utcnow(),
+                )
+            )
+            db.delete(row)
+    other = tmp_path / "other"
+    with monkeypatch.context() as patch:
+        patch.setattr(state.settings, "image_directory", other)
+        response = upload(client, ROOT + "/image", headers)
+        assert response.status_code == 503
+        assert not other.exists()
+        with state.session_factory() as db:
+            writes = list(db.scalars(select(AttachmentWrite.object_key)))
+            assert writes == ([key] if prior == "interrupted" else [])
+    assert upload(client, ROOT + "/image", headers).is_success
+    if state.settings.is_sqlite:
+        create_backup(state.settings, tmp_path / "backups", verify_restore=True)
+
+
+def test_competing_first_local_directories_cannot_commit_mixed_intents(client, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.errors import ApiError
+    from app.models import AttachmentWrite, User
+    from app.tests.test_room_sharing import account
+
+    state = client.app.state
+    peer, _ = account(client, admin(client), 88)
+    barrier = Barrier(2)
+
+    def begin(uid):
+        settings = state.settings.model_copy(update={"image_directory": tmp_path / str(uid)})
+        with state.session_factory() as db:
+            user = db.get(User, uid)
+            barrier.wait(timeout=15)
+            try:
+                attachments.create_attachment(db, settings, user, "mistake", 1, 1, 1, None)
+            except ApiError as exc:
+                return exc.status
+            # Roll back the pending receipt, leaving just the durable intent.
+            return 200
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(begin, [1, peer])) == [200, 503]
+    with state.session_factory() as db:
+        assert len(list(db.scalars(select(AttachmentWrite)))) == 1

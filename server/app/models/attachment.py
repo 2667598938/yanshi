@@ -30,6 +30,7 @@ class Attachment(Base):
 
     __tablename__ = "attachments"
     __table_args__ = (
+        Index("ix_attachments_location", "storage_backend", "location_tag"),
         Index("uq_attachment_mistake_upload", "uploader_id", "mistake_fingerprint", unique=True),
     )
 
@@ -57,6 +58,7 @@ class AttachmentWrite(Base):
     """Durable, never user-visible intent for one random storage key."""
 
     __tablename__ = "attachment_writes"
+    __table_args__ = (Index("ix_attachment_writes_location", "storage_backend", "location_tag"),)
 
     object_key = Column(String(255), primary_key=True)
     storage_backend = Column(String(12), nullable=False)

@@ -37,7 +37,10 @@ def local_location(root):
 
 def storage_location(settings, backend):
     if backend == "qiniu":
-        return hashlib.sha256(settings.qiniu_bucket.encode()).hexdigest()
+        # Region selects the S3 endpoint. Older bucket-only write intents lack
+        # this evidence and stay pending instead of targeting the current region.
+        source = f"qiniu\0{settings.qiniu_s3_region}\0{settings.qiniu_bucket}"
+        return hashlib.sha256(source.encode()).hexdigest()
     return local_location(settings.image_directory)
 
 
