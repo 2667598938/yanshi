@@ -36,7 +36,7 @@ async function renewAccess(store, owner, generation) {
     const data = await authApi.refresh()
     if (store.user?.id !== owner || store.sessionGeneration !== generation) return false
     // Cookie 可能已在另一标签页切换账号；先核对身份，再接受凭证。
-    if (data.user?.id !== owner) {
+    if (data.user?.id !== owner || !data.access_token) {
       store.clear()
       return false
     }
@@ -86,6 +86,7 @@ export const useAuthStore = defineStore('auth', {
       else localStorage.removeItem(SESSION_KEY)
     },
     async acceptSession({ access_token, user }) {
+      if (!user?.id || !access_token) throw new Error('无法确认登录账号')
       const assertLatest = beginLogin(this)
       const sync = await import('../sync/engine')
       await sync.pauseSyncForAccountSwitch()
@@ -118,7 +119,11 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     setUser(user) {
-      if (this.user?.id !== user?.id) advanceSession(this)
+      if (this.user?.id !== user?.id) {
+        advanceSession(this)
+        this.accessToken = ''
+        this.awaitingLocalAccount = !!user
+      }
       this.vipNow = Date.now()
       this.user = user
       this.persist()
@@ -155,7 +160,9 @@ export const useAuthStore = defineStore('auth', {
     // 启动/刷新时用 httpOnly Cookie 恢复会话；离线时保留本地缓存资料
     async restore({ reportUnavailable = false } = {}) {
       if (this.activatingAccount) return false
-      const generation = this.sessionGeneration
+      // 立即废止上轮恢复的读取和回执，即使两次恢复的是同一个账号。
+      this.awaitingLocalAccount = true
+      const generation = advanceSession(this)
       const login = loginRequests.get(this)
       const current = () =>
         this.sessionGeneration === generation && loginRequests.get(this) === login
@@ -169,8 +176,10 @@ export const useAuthStore = defineStore('auth', {
         if (!current()) return false
         this.accessToken = ''
         if (isSessionRejected(error)) this.clear()
-        else if (this.user) this.awaitingLocalAccount = true
-        else if (reportUnavailable) throw error
+        else if (!this.user) {
+          this.awaitingLocalAccount = false
+          if (reportUnavailable) throw error
+        }
         return false
       }
       // Drain old work before publishing a different session. A cache failure
@@ -179,14 +188,12 @@ export const useAuthStore = defineStore('auth', {
       await sync.pauseSyncForAccountSwitch()
       try {
         if (!current()) return false
-        this.awaitingLocalAccount = true
-        const restored = advanceSession(this)
         this.accessToken = data.access_token
         this.user = data.user
         try {
           this.persist()
         } catch (error) {
-          if (this.sessionGeneration === restored) this.clear()
+          if (current()) this.clear()
           if (reportUnavailable) throw error
           return false
         }

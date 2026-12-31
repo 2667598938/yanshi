@@ -2,16 +2,16 @@ name: PostgreSQL migrations
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
     branches: [main, dev]
-    paths: &migration_paths
+  push:
+    branches: [main, dev]
+    paths:
       - 'server/alembic/**'
       - 'server/app/tests/postgres_room_migration_check.py'
       - 'server/scripts/check_postgres_room_migration.sh'
       - 'server/requirements*.lock'
       - '.github/workflows/postgres-migrations.yml'
-  push:
-    branches: [main, dev]
-    paths: *migration_paths
   workflow_dispatch:
 
 permissions:

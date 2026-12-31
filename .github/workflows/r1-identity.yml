@@ -1,10 +1,7 @@
 name: R1 identity acceptance
 on:
   pull_request:
-    paths:
-      - 'rebuild/r1-01a/**'
-      - '.github/workflows/r1-identity.yml'
-      - 'docs/specification-baseline/review-archives/R1-01A-admission/contracts/**'
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   workflow_dispatch:
     inputs:
       a5_proxy_preview:
