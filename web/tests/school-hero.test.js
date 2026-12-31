@@ -154,3 +154,52 @@ it('没选梦校时可直接选择并确认，保存到本人资料', async () =
   expect(mocks.save).toHaveBeenCalledWith({ target_school: 'tsinghua' })
   expect(wrapper.get('.hero-bg').attributes('src')).toBe('ts-1')
 })
+
+it('缺少校园照的梦校不显示插画、校徽或其他院校的照片', async () => {
+  setUser({ id: 1, target_school: 'njust' })
+  schoolApi.list.mockResolvedValue([
+    ...ROWS,
+    {
+      key: 'njust',
+      name: '南京理工大学',
+      logo_key: 'seal-only',
+      album_keys: ['seal-only', 'data:image/svg+xml;utf8,old', 'placeholder.svg'],
+    },
+  ])
+  await render()
+  expect(wrapper.find('.hero-bg').exists()).toBe(false)
+  expect(wrapper.find('.album-dots').exists()).toBe(false)
+  expect(wrapper.text()).toContain('相册暂无照片')
+  await wrapper.get('.school-name').trigger('click')
+  expect(mocks.push).toHaveBeenCalledWith('/dream-wall')
+})
+
+it('补齐照片后只展示本校相册，去掉校徽和重复项', async () => {
+  setUser({ id: 1, target_school: 'njust' })
+  schoolApi.list.mockResolvedValue([
+    ...ROWS,
+    {
+      key: 'njust',
+      name: '南京理工大学',
+      logo_key: 'nj-seal',
+      album_keys: ['nj-seal', 'nj-1', 'nj-1', 'nj-2'],
+    },
+  ])
+  await render()
+  expect(wrapper.get('.hero-bg').attributes('src')).toBe('nj-1')
+  expect(wrapper.findAll('.album-dot')).toHaveLength(2)
+  expect(wrapper.text()).not.toContain('照片待补')
+  await wrapper.get('[aria-label="下一张校园图"]').trigger('click')
+  expect(wrapper.get('.hero-bg').attributes('src')).toBe('nj-2')
+})
+
+it('内置学校仅回退到本校原有照片，断网时不生成缺失图片', async () => {
+  schoolApi.list.mockResolvedValue([])
+  setUser({ id: 1, target_school: 'fudan' })
+  await render()
+  expect(wrapper.get('.hero-bg').attributes('src')).toContain('view-fudan')
+  setUser({ id: 1, target_school: 'njust' })
+  await flushPromises()
+  expect(wrapper.find('.hero-bg').exists()).toBe(false)
+  expect(wrapper.find('.seal').exists()).toBe(false)
+})
