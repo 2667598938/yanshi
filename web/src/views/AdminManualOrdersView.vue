@@ -33,6 +33,11 @@ const STATUS = {
   refunded: '已退款',
 }
 const statusOptions = Object.entries(STATUS)
+const awaitingReceipt = computed(
+  () =>
+    !selected.value?.confirmed_at &&
+    ['awaiting_contact', 'awaiting_payment', 'awaiting_review'].includes(selected.value?.status),
+)
 const status = computed({
   get() {
     const value = route.query.status
@@ -247,12 +252,12 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         <p v-if="selected.coupon_expired" role="alert">
           原订单优惠已失效，请先核对实际收款，提醒用户不要转账。
         </p>
+        <p v-if="selected.status === 'confirmed'" class="hint" role="status">
+          已确认收款，不能直接驳回或关闭。如无法履约，请保留订单并核对收款及退款记录。
+        </p>
         <div class="actions">
           <button
-            v-if="
-              !selected.coupon_expired &&
-              ['awaiting_contact', 'awaiting_payment', 'awaiting_review'].includes(selected.status)
-            "
+            v-if="!selected.coupon_expired && awaitingReceipt"
             class="primary"
             :disabled="busy"
             @click="act('confirm')"
@@ -268,19 +273,14 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             开通/发放
           </button>
           <button
-            v-if="['awaiting_review', 'confirmed'].includes(selected.status)"
+            v-if="awaitingReceipt && selected.status === 'awaiting_review'"
             class="ghost"
             :disabled="busy"
             @click="act('reject')"
           >
             驳回
           </button>
-          <button
-            v-if="!['fulfilled', 'refunded', 'closed'].includes(selected.status)"
-            class="ghost"
-            :disabled="busy"
-            @click="act('close')"
-          >
+          <button v-if="awaitingReceipt" class="ghost" :disabled="busy" @click="act('close')">
             关闭
           </button>
           <button
