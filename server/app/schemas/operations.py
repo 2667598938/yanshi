@@ -2,10 +2,11 @@
 
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field
 
-from .account import Strict
+from .account import AdminMemberUpdate, Strict
 from .commerce import CreateOrderInput
 
 
@@ -95,3 +96,9 @@ class ManualGiftInput(Strict):
     user_id: int = Field(ge=1)
     sku: str = Field(min_length=1, max_length=48)
     note: str = Field(default="管理员赠送", max_length=500)
+
+
+class MemberChange(AdminMemberUpdate):
+    request_id: UUID | None = None
+    expected_vip_until: datetime | None = None
+    expected_vip_permanent: bool | None = Field(default=None, strict=True)

@@ -54,7 +54,14 @@ def test_vip_redeem_and_admin_adjust(client):
     renewed = client.put(
         f"/api/v1/admin/members/{m['id']}",
         headers=ah,
-        json={"vip_action": "renew", "vip_days": 30, "note": "研友续期一个月"},
+        json={
+            "vip_action": "renew",
+            "vip_days": 30,
+            "note": "研友续期一个月",
+            "request_id": "00000000-0000-4000-8000-000000000471",
+            "expected_vip_until": data["vip_until"],
+            "expected_vip_permanent": False,
+        },
     )
     assert renewed.status_code == 200, renewed.text
     assert renewed.json()["data"]["is_vip"] is True
