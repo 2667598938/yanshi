@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import re
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -79,10 +80,9 @@ def test_mistake_images_across_devices(client):
                 locale="zh-CN",
                 service_workers="block",
             )
-            ctx.route(
-                "**/*",
-                lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort(),
-            )
+            # Leave local requests to Chromium. A catch-all continue_ can race
+            # the one-shot abort when this device reconnects and retries.
+            ctx.route(re.compile(rf"^(?!{re.escape(origin)}/)"), lambda r: r.abort())
             assert ctx.request.post(
                 origin + "/api/v1/auth/login",
                 data={"email": "circle-1@test.com", "password": "Circle2026!"},
@@ -151,10 +151,13 @@ def test_mistake_images_across_devices(client):
                 # The server has stored and committed the image. Only its response is lost.
                 response = route.fetch()
                 assert response.ok and "mistake_slot" not in route.request.url
-                lost.append(response.json()["data"]["key"])
+                key = response.json()["data"]["key"]
                 route.abort()
+                lost.append(key)
 
-            small.route("**/api/v1/attachments/image?biz=mistake", drop_receipt, times=1)
+            small.context.route(
+                origin + "/api/v1/attachments/image?biz=mistake", drop_receipt, times=1
+            )
             small.context.set_offline(False)
             deadline = time.monotonic() + 15
             while not lost and time.monotonic() < deadline:
