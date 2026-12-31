@@ -5,7 +5,7 @@ import os
 import re
 from datetime import timedelta
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 import pytest
 from app.models import CommerceOrder, CommerceProduct, CommerceRefund, MarketingClaim
@@ -20,6 +20,8 @@ from sqlalchemy import select
 from starlette.responses import FileResponse
 
 pytest_plugins = ["app.tests.conftest"]
+
+REFUNDS = "/api/v1/admin/commerce/refunds"
 
 # The first page holds 25 rows. The last insert among the original requests
 # is the oldest. All the others share a timestamp across the page boundary.
@@ -81,12 +83,31 @@ def check_page(page, rows, expected):
     )
 
 
+def open_refunds(page, url, total):
+    # The tab is rendered only after both the first page and recent history load.
+    # Subscribe before navigation so a fast response cannot be missed.
+    endpoint = urljoin(url, REFUNDS)
+    with (
+        page.expect_response(lambda r: r.url.startswith(endpoint + "?")) as first,
+        page.expect_response(endpoint) as history,
+    ):
+        page.goto(url)
+    for response in (first.value, history.value):
+        assert response.request.method == "GET" and response.ok
+    query = parse_qs(urlsplit(first.value.url).query)
+    assert query["status"] == ["requested"] and query["paged"] == ["true"]
+    assert "after" not in query and "through" not in query
+    assert first.value.json()["data"]["total"] == total
+    assert len(history.value.json()["data"]) == 100
+
+
 def open_queue(page, url, refund, total):
-    page.goto(url)
     if refund:
+        open_refunds(page, url, total)
         entry = page.get_by_role("button", name=re.compile("订单与退款"))
         expect(entry).to_contain_text(f"待办 {total}")
     else:
+        page.goto(url)
         entry = page.get_by_role("button", name=re.compile("活动奖励待审"))
         expect(entry.locator("strong")).to_have_text(str(total))
     entry.click()
@@ -119,7 +140,7 @@ def test_pending_reviews(client, refund, width):
     user = member(client, admin)
     late = seed_queue(client, admin, user["user"]["id"], refund)
     pending = "requested" if refund else "pending"
-    endpoint = "/api/v1/admin/" + ("commerce/refunds" if refund else "marketing/claims")
+    endpoint = REFUNDS if refund else "/api/v1/admin/marketing/claims"
     history = client.get(endpoint, headers=admin).json()["data"]
     assert len(history) == (100 if refund else 200)
     assert all(row["status"] == "rejected" for row in history)
