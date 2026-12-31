@@ -14,11 +14,12 @@ import threading
 from datetime import UTC
 
 from pydantic import ValidationError
-from sqlalchemy import BLOB, cast, func, select
+from sqlalchemy import BLOB, cast, func, select, update
 
 from ..database import begin_development_transaction
 from ..errors import ApiError
 from ..models import (
+    Attachment,
     LearningChange,
     LearningOperation,
     LearningRecord,
@@ -279,9 +280,8 @@ def _check_mistake_images(db, user_id, command):
                 break
             keys.update(values)
 
-    invalid = invalid_image_keys(
-        db, set().union(*by_record.values()), {"mistake"}, owner_id=user_id
-    )
+    submitted = set().union(*by_record.values())
+    invalid = invalid_image_keys(db, submitted, {"mistake"}, owner_id=user_id)
     affected = [rid for rid, keys in by_record.items() if rid in malformed or keys & invalid]
     if affected:
         # Nothing was applied. Identify only the caller's changes, never attachment metadata.
@@ -294,6 +294,18 @@ def _check_mistake_images(db, user_id, command):
                 "reason": "invalid_mistake_images",
                 "record_ids": affected,
             },
+        )
+    if submitted:
+        # The entire set has already been locked in attachment id order.
+        # A conflict, quota failure or failed commit rolls the binding back.
+        db.execute(
+            update(Attachment)
+            .where(
+                Attachment.uploader_id == user_id,
+                Attachment.object_key.in_(submitted),
+                Attachment.mistake_pending.is_(True),
+            )
+            .values(mistake_pending=False)
         )
 
 
