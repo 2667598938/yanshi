@@ -244,7 +244,7 @@ sudo docker run --rm --pull=never --network none --read-only \
 
 未部署 LiveKit 时保持 `ROOM_SFU_ENABLED=false`，25 人 SFU 选项在房间管理里会显示“未部署”，不会放行。
 
-若启用：
+当前发布预检拒绝启用 SFU。先按[容量验收清单](../../docs/specification-baseline/management/SFU-ACCEPTANCE.md)完成独立复测和发布评审，再单独变更预检。下列为后续配置参考，仅用于隔离评估。
 
 1. 在独立域名（例如 `livekit.duzhi.xin`）配置 TLS，反代到 `127.0.0.1:7880`；安全组只额外放行 `7881/tcp` 与 `50000-50100/udp` 给 LiveKit，`7880` 只给本机 Nginx。
 2. 复制 `livekit.yaml.example` 到 `/etc/yanshi/livekit.yaml`，替换 `REPLACE_WITH_LIVEKIT_API_KEY/SECRET`；用固定 digest 的 `livekit/livekit-server` 启动，不要用 `:latest`。
