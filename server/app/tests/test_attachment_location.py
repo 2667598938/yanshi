@@ -1,0 +1,169 @@
+"""The same object key in a different store is not a deletion target."""
+
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from alembic.config import Config
+from sqlalchemy import create_engine, select, text
+
+from alembic import command
+from app.models import Attachment
+from app.services import attachments
+from app.services.image_storage import ImageStorage
+from app.tests.test_attachment import retry_upload, upload
+from app.tests.test_attachment_recovery import FakeBucket
+from app.tests.test_room_sharing import admin
+from app.time import utcnow
+
+ROOT = "/api/v1/attachments"
+
+
+def _row(db, key):
+    return db.scalar(select(Attachment).filter_by(object_key=key))
+
+
+@pytest.mark.parametrize("backend", ["local", "qiniu"])
+def test_retry_checks_original_store_and_skips_unavailable_page(
+    client, tmp_path, monkeypatch, backend
+):
+    state = client.app.state
+    settings = state.settings
+    headers = admin(client)
+    store_a = settings.image_directory if backend == "local" else tmp_path / "bucket"
+    store_b = tmp_path / "other"
+    calls = []
+    if backend == "qiniu":
+        monkeypatch.setattr(settings, "image_storage", "qiniu")
+        monkeypatch.setattr(settings, "qiniu_bucket", "synthetic")
+        monkeypatch.setattr(settings, "qiniu_access_key", "fixture")
+
+        def bucket(storage):
+            calls.append(storage.s.qiniu_bucket)
+            return FakeBucket(store_a)
+
+        monkeypatch.setattr(ImageStorage, "_s3_client", bucket)
+
+    saved = upload(client, ROOT + "/image", headers, biz="mistake").json()["data"]
+    key = saved["key"]
+    original = (store_a / key).read_bytes()
+    with state.session_factory.begin() as db:
+        row = _row(db, key)
+        uid = row.uploader_id
+        row.created_at = utcnow() - timedelta(hours=25)
+
+    def unavailable(*args):
+        raise OSError("fixture unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ImageStorage, "delete", unavailable)
+        response = client.post(ROOT + "/reclaim-selected", headers=headers, json=[key])
+        assert response.json()["data"]["failed"] == 1
+
+    calls.clear()
+    replaced = settings.model_copy(
+        update={"image_directory": store_b} if backend == "local" else {"qiniu_bucket": "other"}
+    )
+    for present in (False, True):
+        if present:
+            (store_b / key).parent.mkdir(parents=True)
+            (store_b / key).write_bytes(b"unrelated")
+        assert attachments.purge_deleted_attachments(state.session_factory, replaced) == 0
+        assert not calls
+        if present:
+            assert (store_b / key).read_bytes() == b"unrelated"
+        assert (store_a / key).read_bytes() == original
+        with state.session_factory() as db:
+            assert _row(db, key).deleted_at is not None
+            assert attachments.used_bytes(db, uid) == len(original)
+
+    # A retained old row at the front must not starve a later, verifiable one.
+    with state.session_factory.begin() as db:
+        row = _row(db, key)
+        row.location_tag = None
+    second = upload(client, ROOT + "/image", headers, biz="mistake").json()["data"]["key"]
+    with state.session_factory.begin() as db:
+        attachments.mark_deleted(_row(db, second))
+    calls.clear()
+    assert attachments.purge_deleted_attachments(state.session_factory, settings, limit=1) == 1
+    assert not (store_a / second).exists()
+    assert (store_a / key).read_bytes() == original
+    assert attachments.purge_deleted_attachments(state.session_factory, settings) == 0
+    with state.session_factory.begin() as db:
+        assert attachments.used_bytes(db, uid) == len(original)
+        _row(db, key).location_tag = attachments._location(settings, backend)
+    calls.clear()
+    assert attachments.purge_deleted_attachments(state.session_factory, settings) == 1
+    assert attachments.purge_deleted_attachments(state.session_factory, settings) == 0
+    assert calls == (["synthetic"] if backend == "qiniu" else [])
+    assert not (store_a / key).exists()
+    assert (store_b / key).read_bytes() == b"unrelated"
+    with state.session_factory() as db:
+        assert attachments.used_bytes(db, uid) == 0
+
+
+def test_replacement_store_is_not_a_receipt_or_a_reclaim_candidate(client, tmp_path, monkeypatch):
+    state = client.app.state
+    headers = admin(client)
+    saved = retry_upload(client, headers).json()["data"]
+    key = saved["key"]
+    with state.session_factory.begin() as db:
+        row = _row(db, key)
+        row.created_at = utcnow() - timedelta(hours=25)
+        row.mistake_pending = False
+    other = tmp_path / "replacement"
+    (other / key).parent.mkdir(parents=True)
+    (other / key).write_bytes(b"unrelated")
+
+    def candidates():
+        data = client.get(ROOT + "/storage?include_candidates=true", headers=headers).json()["data"]
+        assert data["used_bytes"] == saved["size"]
+        return data["candidates"]
+
+    with monkeypatch.context() as patch:
+        patch.setattr(state.settings, "image_directory", other)
+        assert client.get(ROOT + "/view", headers=headers, params={"key": key}).status_code == 503
+        assert retry_upload(client, headers).status_code == 503
+        assert client.delete(ROOT, headers=headers, params={"key": key}).status_code == 503
+        assert candidates() == []
+        assert client.post(ROOT + "/reclaim", headers=headers).json()["data"]["deleted"] == 0
+        assert (other / key).read_bytes() == b"unrelated"
+    assert [item["key"] for item in candidates()] == [key]
+    with state.session_factory.begin() as db:
+        _row(db, key).location_tag = None
+    assert client.get(ROOT + "/view", headers=headers, params={"key": key}).is_success
+    assert client.delete(ROOT, headers=headers, params={"key": key}).status_code == 503
+    assert candidates() == []
+
+
+def test_location_migration_does_not_infer_history_or_discard_evidence(tmp_path, monkeypatch):
+    root = Path(__file__).resolve().parents[2]
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "alembic"))
+    url = "sqlite:///" + str(tmp_path / "location.sqlite")
+    monkeypatch.setenv("DATABASE_URL", url)
+    engine = create_engine(url)
+    target = "3be78b59d413"
+    previous = "4ec0fdf293ac"
+    command.upgrade(config, previous)
+    with engine.begin() as db:
+        db.execute(
+            text("""INSERT INTO users (id,email,password_hash,nickname,role,status,created_at)
+            VALUES (1,'local@test.invalid','unused','Fixture','member','active',CURRENT_TIMESTAMP)""")
+        )
+        db.execute(
+            text("""INSERT INTO attachments (uploader_id,object_key,biz_type,created_at)
+            VALUES (1,'historical','mistake',CURRENT_TIMESTAMP)""")
+        )
+    command.upgrade(config, target)
+    with engine.begin() as db:
+        assert db.execute(text("SELECT location_tag FROM attachments")).scalar_one() is None
+    command.downgrade(config, previous)
+    command.upgrade(config, target)
+    with engine.begin() as db:
+        db.execute(text("UPDATE attachments SET location_tag=:tag"), {"tag": "f" * 64})
+    with pytest.raises(RuntimeError, match="attachment storage locations"):
+        command.downgrade(config, previous)
+    with engine.connect() as db:
+        assert db.execute(text("SELECT location_tag FROM attachments")).scalar_one() == "f" * 64
+    engine.dispose()

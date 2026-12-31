@@ -5,6 +5,7 @@ view 接口，七牛私有 bucket 由服务端生成短期 S3 签名 URL 后 302
 """
 
 import contextlib
+import hashlib
 import re
 import shutil
 
@@ -13,14 +14,33 @@ from ..errors import ApiError
 KEY_RE = re.compile(r"(avatar|mistake|school|inspiration|ai|ops|proof)/[0-9]+/[a-f0-9]{32}\.jpg")
 
 
+def storage_location(settings, backend):
+    # Never run an old cleanup against a replacement bucket or upload root.
+    source = (
+        settings.qiniu_bucket if backend == "qiniu" else str(settings.image_directory.resolve())
+    )
+    return hashlib.sha256(source.encode()).hexdigest()
+
+
 class ImageStorage:
     def __init__(self, settings):
         self.s = settings
 
     @classmethod
-    def for_attachment(cls, settings, row):
+    def for_attachment(cls, settings, row, *, require_location=False):
         if row.storage_backend not in {"local", "qiniu"}:
             raise ApiError(503, 50301, "附件存储类型不可用")
+        # Reads of legacy rows retain their historical behavior. Never infer a
+        # location for deletion from whichever backend happens to be configured.
+        if row.location_tag is not None and row.location_tag != storage_location(
+            settings, row.storage_backend
+        ):
+            raise ApiError(503, 50301, "原附件存储位置不可用")
+        if require_location and (
+            not row.location_tag
+            or (row.storage_backend == "qiniu" and not settings.qiniu_access_key)
+        ):
+            raise ApiError(503, 50301, "原附件存储位置待核对")
         return cls(settings.model_copy(update={"image_storage": row.storage_backend}))
 
     def path(self, key):

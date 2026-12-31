@@ -38,7 +38,7 @@ def _save(db, settings, user, biz_type, file, avatar, max_bytes, mistake_slot=No
             db, settings, user, biz_type, size, w, h, fingerprint
         )
         if created:
-            storage = ImageStorage(settings)
+            storage = ImageStorage.for_attachment(settings, row, require_location=True)
             storage.save(row.object_key, processed, size)
         return row
     except Exception:
@@ -130,11 +130,7 @@ def storage(
     db=Depends(get_db),
 ):
     settings = request.app.state.settings
-    return ok(
-        logic.storage_summary(
-            db, user.id, settings.storage_quota_bytes, include_candidates=include_candidates
-        )
-    )
+    return ok(logic.storage_summary(db, user.id, settings, include_candidates=include_candidates))
 
 
 @router.post("/reclaim")
@@ -158,7 +154,7 @@ def reclaim_selected(
 
 
 def _reclaim(request, user, db, selected):
-    rows = logic.orphan_attachments(db, user.id, lock=True)
+    rows = logic.orphan_attachments(db, user.id, request.app.state.settings, lock=True)
     if selected is not None:
         rows = [row for row in rows if row.object_key in selected]
     keys = [row.object_key for row in rows]
@@ -193,6 +189,7 @@ def delete_attachment(
         )
     ):
         raise ApiError(404, 40401, "图片不存在")
+    ImageStorage.for_attachment(request.app.state.settings, row, require_location=True)
     logic.mark_personal_delete(db, row, user)
     audit(db, request, "image.delete", user_id=user.id, detail=key)
     db.commit()

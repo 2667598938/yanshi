@@ -41,6 +41,8 @@ class Attachment(Base):
     id = Column(Integer, primary_key=True)
     object_key = Column(String(255), unique=True, nullable=False, index=True)
     storage_backend = Column(String(12), default="local", server_default="local", nullable=False)
+    # NULL on legacy objects. A backend name alone cannot identify the original store.
+    location_tag = Column(String(64))
     uploader_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     biz_type = Column(String(16), nullable=False)  # avatar | mistake | school | inspiration
     content_type = Column(String(32), default="image/jpeg", server_default="image/jpeg")

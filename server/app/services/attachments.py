@@ -35,7 +35,8 @@ from ..models import (
 )
 from ..time import utcnow
 from .image_codecs import attachment_jpeg
-from .image_storage import KEY_RE
+from .image_storage import KEY_RE, ImageStorage
+from .image_storage import storage_location as _location
 from .schools import visible_schools
 
 PROCESS_SLOTS = threading.BoundedSemaphore(2)
@@ -160,14 +161,6 @@ def _write_transaction(db):
         begin_development_transaction(db)
 
 
-def _location(settings, backend):
-    # Never run an old cleanup against a replacement bucket or upload root.
-    source = (
-        settings.qiniu_bucket if backend == "qiniu" else str(settings.image_directory.resolve())
-    )
-    return hashlib.sha256(source.encode()).hexdigest()
-
-
 def _check_upload(db, settings, user, size, fingerprint):
     _write_transaction(db)
     # Serialize quota checks while allowing a writer holding an image lock to
@@ -194,6 +187,7 @@ def _check_upload(db, settings, user, size, fingerprint):
         if prior is not None:
             if prior.deleted_at:
                 raise ApiError(409, 40901, "旧图片正在清理，请稍后重试")
+            ImageStorage.for_attachment(settings, prior)
             # A previously detached slot may be used again after a long absence.
             if not prior.mistake_pending and prior.object_key not in referenced_keys(db, user.id):
                 prior.mistake_pending = True
@@ -238,6 +232,7 @@ def create_attachment(db, settings, user, biz_type, size, width, height, fingerp
         mistake_fingerprint=fingerprint,
         mistake_pending=fingerprint is not None,
         storage_backend=backend,
+        location_tag=intent.location_tag,
         uploader_id=user.id,
         biz_type=biz_type,
         content_type="image/jpeg",
@@ -255,8 +250,6 @@ def create_attachment(db, settings, user, biz_type, size, width, height, fingerp
 
 def recover_interrupted_writes(session_factory, settings, limit=100):
     """Reap only expired write intents. Never scan or delete other storage keys."""
-    from .image_storage import ImageStorage
-
     recovered = 0
     cutoff = utcnow()
     for _ in range(limit):
@@ -277,11 +270,7 @@ def recover_interrupted_writes(session_factory, settings, limit=100):
                 db.delete(intent)
             else:
                 try:
-                    if intent.location_tag != _location(settings, intent.storage_backend) or (
-                        intent.storage_backend == "qiniu" and not settings.qiniu_access_key
-                    ):
-                        raise ApiError(503, 50301, "原附件存储位置不可用")
-                    ImageStorage.for_attachment(settings, intent).delete(key)
+                    ImageStorage.for_attachment(settings, intent, require_location=True).delete(key)
                 except (ApiError, OSError):
                     # Keep the recovery entry and let other pending keys proceed.
                     intent.retry_at = utcnow() + timedelta(hours=1)
@@ -306,8 +295,6 @@ def purge_marked(db, settings, *, keys=None, limit=100):
 
 
 def _purge_page(db, settings, keys, limit, after_id):
-    from .image_storage import ImageStorage
-
     _write_transaction(db)
     query = select(Attachment).where(
         Attachment.deleted_at.is_not(None), Attachment.biz_type != "ops"
@@ -332,7 +319,7 @@ def _purge_page(db, settings, keys, limit, after_id):
         if row.object_key in used[row.uploader_id]:
             continue
         try:
-            ImageStorage.for_attachment(settings, row).delete(row.object_key)
+            ImageStorage.for_attachment(settings, row, require_location=True).delete(row.object_key)
         except (ApiError, OSError):
             continue
         db.delete(row)
@@ -536,14 +523,24 @@ def mark_personal_delete(db, row, user):
     mark_deleted(row)
 
 
-def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS, lock=False):
+def orphan_attachments(db, user_id, settings, *, grace_hours=ORPHAN_GRACE_HOURS, lock=False):
     cutoff = utcnow() - timedelta(hours=grace_hours)
+    # Use the same eligibility for previews and for the locked reclaim pass.
+    stores = ["local"]
+    if settings.qiniu_access_key:
+        stores.append("qiniu")
+    locations = [
+        (Attachment.storage_backend == backend)
+        & (Attachment.location_tag == _location(settings, backend))
+        for backend in stores
+    ]
     query = select(Attachment).where(
         Attachment.uploader_id == user_id,
         Attachment.deleted_at.is_(None),
         Attachment.biz_type != "ops",
         Attachment.created_at <= cutoff,
         Attachment.mistake_pending.is_(False),
+        or_(*locations),
     )
     if lock:
         _write_transaction(db)
@@ -562,13 +559,13 @@ def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS, lock=Fals
 
 
 def storage_summary(
-    db, user_id, quota_bytes, *, grace_hours=ORPHAN_GRACE_HOURS, include_candidates=False
+    db, user_id, settings, *, grace_hours=ORPHAN_GRACE_HOURS, include_candidates=False
 ):
     used = used_bytes(db, user_id)
-    orphans = orphan_attachments(db, user_id, grace_hours=grace_hours)
+    orphans = orphan_attachments(db, user_id, settings, grace_hours=grace_hours)
     summary = {
         "used_bytes": used,
-        "quota_bytes": int(quota_bytes),
+        "quota_bytes": int(settings.storage_quota_bytes),
         "orphan_count": len(orphans),
         "orphan_bytes": sum(int(row.size_bytes or 0) for row in orphans),
         "grace_hours": grace_hours,
