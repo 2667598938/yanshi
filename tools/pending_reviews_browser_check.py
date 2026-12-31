@@ -117,15 +117,39 @@ def open_queue(page, url, refund, total):
     return counter
 
 
+def is_next_page(request, endpoint):
+    url = urlsplit(request.url)
+    return (
+        request.method == "GET"
+        and url.path == endpoint
+        and "after" in parse_qs(url.query)
+    )
+
+
+def interrupt_next_page(page, endpoint):
+    more = page.get_by_role("button", name="加载更多待审")
+    page.context.set_offline(True)
+    try:
+        with page.expect_event(
+            "requestfailed",
+            predicate=lambda req: is_next_page(req, endpoint),
+        ) as failed:
+            more.click()
+        assert failed.value.failure
+        expect(more).to_be_enabled()
+        return parse_qs(urlsplit(failed.value.url).query)
+    finally:
+        page.context.set_offline(False)
+
+
 def next_page(page, endpoint, status):
-    with page.expect_response(
-        lambda r: urlsplit(r.url).path == endpoint and "after=" in r.url
-    ) as response:
+    with page.expect_response(lambda r: is_next_page(r.request, endpoint)) as response:
         page.get_by_role("button", name="加载更多待审").click()
     assert response.value.ok
     query = parse_qs(urlsplit(response.value.url).query)
     assert query["status"] == [status] and query["paged"] == ["true"]
     assert 0 < int(query["after"][0]) <= int(query["through"][0])
+    return query
 
 
 @pytest.mark.parametrize(
@@ -167,14 +191,8 @@ def test_pending_reviews(client, refund, width):
                 viewport={"width": width, "height": 850},
                 service_workers="block",
             )
-            ctx.route(
-                "**/*",
-                lambda r: (
-                    r.continue_()
-                    if r.request.url.startswith(origin + "/")
-                    else r.abort()
-                ),
-            )
+            # Let Chromium handle local requests, including the offline transition.
+            ctx.route(re.compile(rf"^(?!{re.escape(origin)}/)"), lambda r: r.abort())
             login = ctx.request.post(
                 origin + "/api/v1/auth/login",
                 data={"email": cfg.admin_email, "password": cfg.admin_password},
@@ -192,7 +210,11 @@ def test_pending_reviews(client, refund, width):
                 has=page.get_by_role("button", name="驳回", exact=True)
             )
             check_page(page, rows, QUEUE[:25])
-            next_page(page, endpoint, pending)
+            interrupted = interrupt_next_page(page, endpoint)
+            expect(counter).to_contain_text("待审 27")
+            check_page(page, rows, QUEUE[:25])
+            retried = next_page(page, endpoint, pending)
+            assert retried == interrupted
             check_page(page, rows, QUEUE)
             rows.first.get_by_role("button", name="驳回", exact=True).click()
             page.get_by_role("button", name="确认驳回", exact=True).click()
