@@ -398,7 +398,7 @@ def _prepare_context(db, user_id, body, at, *, coverage=None):
             )
         )
     messages = [{"role": "user", "content": body.content}]
-    size = len(body.content.encode()) + 128
+    size = len(body.content.encode()) + ai_billing_gate.TEXT_REQUEST_OVERHEAD_BYTES
     instruction = SCENES[body.scene] if body.scene != "general" else None
     if instruction:
         size += len(instruction.encode()) + 64

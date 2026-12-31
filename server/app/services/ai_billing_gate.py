@@ -10,6 +10,10 @@ from ..schemas.ai import AISupplierRates
 from ..time import utcnow
 from . import ai_model_governance, ai_supplier_budget
 
+# An empty history and the shortest nonempty UTF-8 message in the general scene.
+TEXT_REQUEST_OVERHEAD_BYTES = 128
+MIN_TEXT_INPUT_BYTES = TEXT_REQUEST_OVERHEAD_BYTES + 1
+
 
 class PublishedPrice(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -62,7 +66,7 @@ def check_estimate(db, model, size, at):
 
 def usable(db, model, at):
     try:
-        check_estimate(db, model, 1, at)
+        check_estimate(db, model, MIN_TEXT_INPUT_BYTES, at)
         return True
     except ApiError:
         return False
@@ -99,7 +103,7 @@ def credit_status(db, user_id):
         if model is None:
             continue
         try:
-            check_estimate(db, model, 1, at)
+            check_estimate(db, model, MIN_TEXT_INPUT_BYTES, at)
         except ApiError as exc:
             reason = exc.detail or ("budget_exhausted" if exc.code == 42928 else "budget_invalid")
         models.append({"model_id": item["id"], "reason": reason, "credit_quotable": reason is None})

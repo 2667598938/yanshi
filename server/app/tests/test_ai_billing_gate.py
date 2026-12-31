@@ -76,6 +76,60 @@ def test_paid_gate_rechecks_price_and_budget_before_sale_and_run(wallet, upstrea
     assert balance(wallet) == before and not upstream[0]
 
 
+def test_purchase_requires_budget_for_shortest_quotable_message(wallet, upstream):
+    client, _, member, _, _, mid, sessions = wallet
+    create_pack(wallet, mode="manual")
+    # One minor unit per input byte and output token: 128 overhead + 1 byte + 64 output.
+    budgets(wallet, daily=500, ceiling=193)
+    before = balance(wallet)
+    with sessions.begin() as db:
+        model = db.get(AIPlatformModel, mid)
+        model.user_credit_pricing = {
+            "published": dict(
+                version="minimum",
+                effective_at=utcnow().isoformat() + "Z",
+                input_units_per_million=1000,
+                output_units_per_million=2000,
+                max_output=64,
+            )
+        }
+        model.supplier_rates = dict(
+            currency="USD", input_minor_per_million=1_000_000, output_minor_per_million=1_000_000
+        )
+    client.app.state.settings.environment = "development"
+
+    def quote(content):
+        return client.post(
+            AI + "/quotes", headers=member, json={"model_id": mid, "content": content}
+        )
+
+    def purchase():
+        return client.post(BASE + "quotes", headers=member, json={"sku": PACK["sku"]})
+
+    def check_availability(expected):
+        status = data(client.get(AI + "/credit-availability", headers=member))
+        assert status["can_buy_credits"] is expected
+        assert status["can_spend"] is expected
+        assert status["models"][0]["credit_quotable"] is expected
+        catalog = data(client.get(AI + "/catalog", headers=member))
+        assert [m["id"] for m in catalog["models"]] == ([mid] if expected else [])
+
+    check_availability(True)
+    confirmation = data(purchase())["confirmation"]
+    assert quote("x").status_code == 200
+    assert quote("字").json()["code"] == 40928
+
+    data(save(wallet, "models", mid, daily=500, ceiling=192))
+    assert quote("x").json()["code"] == 40928
+    check_availability(False)
+    assert purchase().json()["code"] == 40928
+    payload = dict(sku=PACK["sku"], idempotency_key="minimum-450", confirmation=confirmation)
+    order = client.post(BASE + "manual-orders", headers=member, json=payload)
+    assert order.json()["code"] == 40928
+    assert send(wallet, "minimum-450", content="x").json()["code"] == 40928
+    assert balance(wallet) == before and not upstream[0]
+
+
 def test_queued_sandbox_checkout_rechecks_credit_gate(wallet, upstream):
     client, _, member, _, _, mid, sessions = wallet
     create_pack(wallet)
