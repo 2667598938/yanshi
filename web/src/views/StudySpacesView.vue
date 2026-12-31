@@ -9,12 +9,8 @@ const studyMoves = useVisualMotion(study, () => true),
 </script>
 <template>
   <section class="space-redesign" aria-label="学习空间选择">
-    <header class="space-top">
-      <div class="space-brand"><b>∞</b> Unbound</div>
-      <router-link class="space-back" to="/">返回首页</router-link>
-    </header>
+    <header class="space-top"><router-link class="space-back" to="/">返回首页</router-link></header>
     <h1 class="space-title">选择你的学习空间</h1>
-    <p class="space-sub">从今天开始，向你的目标前进。</p>
     <section class="space-cards">
       <article ref="study" class="space-option" :class="{ 'motion-on': studyMoves }">
         <div class="space-kicker"><span>GRADUATE</span><span>01</span></div>
@@ -447,6 +443,112 @@ const studyMoves = useVisualMotion(study, () => true),
   .space-redesign * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+.campus .space-redesign {
+  background: transparent;
+  color: var(--ink);
+  --ink: #16342c;
+  --sub: #546961;
+  --line: #dbe5dd;
+  padding: clamp(21px, 3vw, 40px) var(--gutter);
+  min-height: auto;
+  max-width: 1240px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: center;
+}
+.space-redesign .space-top {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  padding: 0;
+}
+.space-redesign .space-title {
+  grid-row: 1;
+  grid-column: 1;
+  text-align: left;
+  font-size: clamp(21px, 2.8vw, 34px);
+  margin: 0;
+}
+.space-redesign .space-cards {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+  width: 100%;
+}
+.space-redesign .space-option {
+  background: var(--mint);
+  border: 0;
+  box-shadow: none;
+  padding: clamp(17px, 3vw, 34px);
+  min-width: 0;
+  min-height: auto;
+}
+.space-redesign .space-option + .space-option {
+  background: #fff1d1;
+}
+.space-redesign .space-art {
+  width: min(100%, 365px);
+  height: auto;
+  max-height: 290px;
+  margin: auto;
+  display: block;
+}
+.space-redesign .space-kicker {
+  color: var(--sub);
+}
+.space-redesign .space-action {
+  background: var(--pine);
+  color: white;
+  border: 0;
+  box-shadow: none;
+}
+.space-redesign .space-action.secondary {
+  background: #fff9e9;
+  color: #795421;
+}
+@media (min-width: 780px) {
+  .space-redesign .space-cards {
+    grid-template-columns: 1.1fr 1fr;
+    gap: 24px;
+  }
+}
+@media (max-width: 779px) {
+  .space-redesign .space-option {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 15px;
+  }
+  .space-redesign .space-art {
+    grid-column: 2;
+    grid-row: 1/3;
+    max-height: 155px;
+  }
+  .space-redesign .space-kicker {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .space-redesign .space-foot {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    text-align: left;
+    margin: 0;
+  }
+  .space-redesign .space-action {
+    padding: 9px 12px;
+  }
+  .space-redesign .space-foot p {
+    font-size: 12px;
   }
 }
 </style>
