@@ -66,3 +66,13 @@ it('已履约的普通人工订单保留退款入口', async () => {
   await open('fulfilled', { source: 'manual' })
   expect(buttons()).toEqual(['退款并收回'])
 })
+
+it('另一窗口已收款，旧页面关闭被拒后重读详情且不自动重试', async () => {
+  const order = await open('awaiting_payment')
+  adminCommerceApi.transitionManual.mockRejectedValueOnce({ status: 409, message: '已确认收款' })
+  adminCommerceApi.manualOrder.mockResolvedValueOnce({ ...order, status: 'confirmed' })
+  await wrapper.get('.detail .actions .ghost').trigger('click')
+  await flushPromises()
+  expect(buttons()).toEqual(['开通/发放'])
+  expect(adminCommerceApi.transitionManual).toHaveBeenCalledExactlyOnceWith('TEST', 'close', '')
+})

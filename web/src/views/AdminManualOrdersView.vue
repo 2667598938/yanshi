@@ -126,6 +126,10 @@ async function act(action) {
     await load()
   } catch (e) {
     toast(e.message)
+    // 其他管理员可能已确认收款，冲突后只重读当前订单，不重放操作。
+    if (e.status === 409 && request === detailRequest && route.params.orderNo === orderNo) {
+      await Promise.all([loadDetail(), load()])
+    }
   } finally {
     busy.value = false
   }
