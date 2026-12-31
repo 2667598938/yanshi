@@ -73,6 +73,7 @@ async function selectFile(text) {
 async function switchToB() {
   auth.setUser({ id: 32, nickname: '乙' })
   await activateAccount(32)
+  auth.$patch({ accessToken: 'synthetic-b', awaitingLocalAccount: false })
   await db.tasks.put({ id: 'stay', title: '乙的任务', _rev: 5 })
   await db.kv.put({ key: 'profile', value: { nickname: '乙' } })
   await flushPromises()
@@ -81,6 +82,7 @@ beforeEach(async () => {
   await activateAccount(31)
   auth = useAuthStore()
   auth.setUser({ id: 31, nickname: '甲' })
+  auth.$patch({ accessToken: 'synthetic', awaitingLocalAccount: false })
   vi.spyOn(auth, 'fetchMe').mockResolvedValue()
   await db.tasks.add({ id: 'a', title: '甲的任务', _rev: 3 })
   wrapper = mount(Settings, {

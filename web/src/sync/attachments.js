@@ -1,5 +1,5 @@
 // 离线图片补传：把错题题目图/解析图里尚未上传的 Blob 先传附件，成功后再同步记录
-import { localAccountScope } from '../db'
+import { syncSession } from './session'
 import { attachmentApi } from '../api'
 
 // 备份里的 Blob 没有文件名。服务端会一起核对格式、MIME 和扩展名。
@@ -55,9 +55,9 @@ async function currentUpload(db, id) {
   return { row, version: queued?.version, queueId: queued?.id }
 }
 
-export async function flushMistakeImages(enqueue) {
+export async function flushMistakeImages(enqueue, scope = syncSession()) {
+  scope.assertCurrent()
   const uploaded = []
-  const scope = localAccountScope()
   const { db } = scope
   const tables = [db.mistakes, db.outbox, db.syncMeta]
   const ids = await db.mistakes
