@@ -92,8 +92,14 @@ export const aiAdminApi = {
   usage: ({ model_id, limit, before_id } = {}) =>
     http.get(`${base}/usage`, { query: { model_id, limit, before_id } }),
   grantWallet: (body) => http.post(`${base}/wallet/grants`, body),
+  grantReceipt: (user_id, key) =>
+    http.get(`${base}/wallet/grants/${encodeURIComponent(key)}`, { query: { user_id } }),
+  recentGrants: (user_id, before_id) =>
+    http.get(`${base}/wallet/grants`, { query: { user_id, before_id, limit: 20 } }),
   walletBuckets: ({ user_id, after_id, limit }) =>
-    http.get(`${base}/wallet/reconciliation`, { query: { user_id, after_id, limit } }),
+    http.get(`${base}/wallet/reconciliation`, {
+      query: { user_id, after_id, limit, sources: true },
+    }),
   walletRun: (id) => http.get(`${base}/wallet/reconciliation/runs/${encodeURIComponent(id)}`),
   audit: ({ limit, before_id } = {}) => http.get(`${base}/audit`, { query: { limit, before_id } }),
   logs: ({ model_id, limit, before_id } = {}) =>

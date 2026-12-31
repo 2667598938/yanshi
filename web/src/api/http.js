@@ -107,6 +107,7 @@ async function request(method, path, { body, query, auth = true, raw = false, ti
     const err = new Error(data?.message || `请求失败（${res.status}）`)
     err.code = data?.code
     err.status = res.status
+    err.detail = data?.detail
     err.data = data?.data
     throw err
   }

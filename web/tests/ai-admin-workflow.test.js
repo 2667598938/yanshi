@@ -8,10 +8,10 @@ import { confirmOk } from '../src/composables/useConfirm'
 
 const base = '/api/v1/admin/ai'
 const envelope = (data) => ({ ok: true, status: 200, json: async () => ({ code: 0, data }) })
-const denied = (message, status) => ({
+const denied = (message, status, detail) => ({
   ok: false,
   status,
-  json: async () => ({ code: status, message }),
+  json: async () => ({ code: status, message, detail }),
 })
 const item = {
   id: 'conn',
@@ -854,6 +854,7 @@ describe('AI 管理合同', () => {
             : { items: [bucket], next_after_id: 12 },
         )
       }
+      if (pathname.startsWith(wallet + '/grants/')) return denied('未查到', 404, 'not_committed')
       if (pathname === wallet + '/grants' && method === 'POST') {
         requests.push(body)
         if (requests.length === 1) throw new Error('连接中断')
@@ -885,6 +886,9 @@ describe('AI 管理合同', () => {
     await click('关闭')
     await click('继续发放确认')
     expect(wrapper.get('dialog input[name=units]').attributes('readonly')).toBeDefined()
+    await submit()
+    expect(requests).toHaveLength(1)
+    expect(wrapper.get('dialog').text()).toContain('原键重试确认')
     await submit()
     expect(requests).toHaveLength(2)
     expect(requests[1]).toEqual(requests[0])
@@ -927,6 +931,8 @@ describe('AI 管理合同', () => {
     await render((url, method, body) => {
       const { pathname } = new URL(url, 'https://yanshi.example')
       if (pathname === base + '/overview') return envelope(overview)
+      if (pathname.startsWith(base + '/wallet/grants/'))
+        return denied('未查到', 404, 'not_committed')
       if (pathname === base + '/wallet/grants') {
         grants.push(body)
         if (grants.length === 1)
@@ -966,6 +972,9 @@ describe('AI 管理合同', () => {
     expect(wrapper.get('dialog input[name=units]').element.value).toBe('200')
     expect(wrapper.get('dialog input[name=units]').element.readOnly).toBe(true)
     await submit()
+    expect(grants).toHaveLength(1)
+    expect(wrapper.get('dialog').text()).toContain('原键重试确认')
+    await submit()
     expect(grants).toHaveLength(2)
     expect(grants[1]).toEqual(grants[0])
     auth.sessionGeneration++
@@ -978,6 +987,74 @@ describe('AI 管理合同', () => {
     expect(wrapper.text()).not.toContain('用户 ID 42')
   })
 
+  it('回执处理中、来源冲突或错人时只查不发，原记录可分页核对过期状态', async () => {
+    const grants = []
+    const outcomes = [
+      denied('稍候', 409, 'wallet_busy'),
+      denied('异常', 409, 'source_conflict'),
+      denied('未知', 404),
+    ]
+    const row = () => ({
+      ...grants[0],
+      bucket_id: 12,
+      actor_id: 17,
+      consistent: true,
+      source_complete: true,
+      expired: true,
+      status: 'committed',
+    })
+    await render((url, method, body) => {
+      const { pathname, searchParams } = new URL(url, 'https://yanshi.example')
+      if (pathname === base + '/overview') return envelope(overview)
+      if (pathname === base + '/wallet/reconciliation') {
+        expect(searchParams.get('sources')).toBe('true')
+        return envelope({ items: [{ bucket_id: 12, consistent: true, source_complete: false }] })
+      }
+      if (pathname === base + '/wallet/grants') {
+        if (method === 'POST') {
+          grants.push(body)
+          throw new Error('断线')
+        }
+        expect(searchParams.get('user_id')).toBe('42')
+        return searchParams.get('before_id') === '12'
+          ? envelope({ items: [] })
+          : envelope({ items: [row()], next_before_id: 12 })
+      }
+      if (pathname.startsWith(base + '/wallet/grants/')) {
+        expect(pathname.endsWith(grants[0].grant_key)).toBe(true)
+        expect(searchParams.get('user_id')).toBe('42')
+        return outcomes.shift() || envelope(row())
+      }
+      return envelope({ items: [] })
+    })
+    useAuthStore().user = { id: 17, role: 'admin' }
+    await click('用量与日志')
+    await click('隔离钱包')
+    const form = wrapper.get('form.ai-filters')
+    await form.get('input').setValue('42')
+    await form.trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('tbody').text()).toContain('来源待核')
+    await click('发放测试额度')
+    await wrapper.get('dialog input[name=units]').setValue('200')
+    await wrapper
+      .get('dialog input[type=datetime-local]')
+      .setValue(new Date(Date.now() + 3600000).toISOString().slice(0, 16))
+    await submit()
+    outcomes.push(envelope({ ...row(), actor_id: 18 }), envelope({ ...row(), user_id: 43 }))
+    for (const notice of ['处理中', '人工核对', '接口暂不可用', '不符', '不符']) {
+      await submit()
+      expect(wrapper.get('dialog').text()).toContain(notice)
+      expect(wrapper.get('dialog').text()).not.toContain('原键重试确认')
+    }
+    await submit()
+    expect(grants).toHaveLength(1)
+    expect(wrapper.text()).toContain('已核实原发放回执')
+    await click('我的发放记录')
+    expect(wrapper.get('[aria-label="我的发放记录"]').text()).toContain('已过期')
+    await click('更早的发放')
+    expect(wrapper.text()).toContain('暂无已确认的发放记录')
+  })
   it('隔离钱包不可用时不会出现发放入口', async () => {
     await render((url) => {
       const [path] = url.split('?')

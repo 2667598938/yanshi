@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, onBeforeUnmount } from 'vue'
+import { useAuthStore } from '../../stores/auth'
 import { storeToRefs } from 'pinia'
 import { useWalletGrantStore } from '../../stores/walletGrant'
 import { fmtDateTime } from '../../utils/time'
@@ -31,6 +32,41 @@ const cursors = ref([0])
 const page = ref(1)
 const runId = ref('')
 const receipt = ref(null)
+const auth = useAuthStore()
+const grantHistory = ref(null)
+const mayReplay = ref(false)
+function verified(row, userId) {
+  return (
+    row?.status === 'committed' &&
+    row.user_id === Number(userId) &&
+    row.actor_id === auth.user?.id &&
+    Number.isSafeInteger(row.bucket_id) &&
+    row.bucket_id > 0 &&
+    row.consistent === true &&
+    row.source_complete === true
+  )
+}
+function lookupError(e) {
+  if (e.detail === 'wallet_busy') return new Error('发放仍在处理中，请稍后回查，勿重复提交。')
+  if (e.detail === 'source_conflict')
+    return new Error('发放来源异常，请人工核对原始流水，勿再次发放。')
+  return e
+}
+async function history(before) {
+  const id = selectedUser.value
+  await run(async () => {
+    try {
+      const result = await aiAdminApi.recentGrants(id, before)
+      if (!mounted || id !== selectedUser.value) return
+      if (!Array.isArray(result?.items) || !result.items.every((row) => verified(row, id)))
+        throw new Error('无法核实发放记录，请人工核对。')
+      grantHistory.value = result
+    } catch (e) {
+      grantHistory.value = null
+      throw lookupError(e)
+    }
+  })
+}
 const grantOpen = ref(false)
 const grantDraft = ref(null)
 const refreshError = ref('')
@@ -62,6 +98,7 @@ async function searchUser() {
     error.value = '请输入有效的数字用户 ID。'
     return
   }
+  grantHistory.value = null
   selectedUser.value = null
   bucketPage.value = null
   grantDraft.value = null
@@ -88,6 +125,7 @@ async function searchRun() {
 }
 
 function openGrant() {
+  mayReplay.value = false
   clear()
   if (lockedGrant.value) {
     const payload = lockedGrant.value
@@ -112,6 +150,7 @@ function closeGrant() {
 async function submitGrant() {
   if (busy.value || sending.value) return
   refreshError.value = ''
+  const recovering = Boolean(lockedGrant.value)
   if (!lockedGrant.value) {
     const draft = grantDraft.value
     if (!/^[A-Za-z0-9._:-]{1,80}$/.test(draft.key)) {
@@ -136,25 +175,43 @@ async function submitGrant() {
     })
   }
   const payload = lockedGrant.value
+  const lookup = recovering && !mayReplay.value
+  mayReplay.value = false
   sending.value = true
   await run(
     async () => {
       try {
-        await aiAdminApi.grantWallet(payload)
+        if (lookup) {
+          const row = await aiAdminApi.grantReceipt(payload.user_id, payload.grant_key)
+          if (
+            !verified(row, payload.user_id) ||
+            row.grant_key !== payload.grant_key ||
+            row.units !== payload.units ||
+            row.scope !== payload.scope ||
+            Date.parse(row.expires_at) !== Date.parse(payload.expires_at)
+          )
+            throw new Error('回执与原操作不符，请人工核对。')
+        } else {
+          const row = await aiAdminApi.grantWallet(payload)
+          if (!Number.isSafeInteger(row?.bucket_id) || row.bucket_id <= 0)
+            throw new Error('未收到有效额度桶编号，请先回查。')
+        }
       } catch (cause) {
         if (lockedGrant.value !== payload) return
         sending.value = false
-        // Deterministic rejections permit corrections. A lost response retries the same immutable payload.
-        if (cause.status >= 400 && cause.status < 500 && ![408, 429].includes(cause.status)) {
-          lockedGrant.value = null
+        if (lookup && cause.status === 404 && cause.detail === 'not_committed') {
+          mayReplay.value = true
+          throw new Error('截至查询时尚未查到提交。可用原键和原参数再次确认。')
         }
-        throw cause
+        if (!recovering && [400, 422].includes(cause.status)) lockedGrant.value = null
+        throw lookupError(cause)
       }
       if (lockedGrant.value !== payload) return
       sending.value = false
       lockedGrant.value = null
       if (!mounted) return
       closeGrant()
+      grantHistory.value = null
       bucketPage.value = null
       cursors.value = [0]
       try {
@@ -163,7 +220,7 @@ async function submitGrant() {
         refreshError.value = `发放已确认，额度桶刷新失败。 ${errorMessage(cause)}`
       }
     },
-    { message: '隔离额度已发放。' },
+    { message: lookup ? '已核实原发放回执，未重复发放。' : '隔离额度已发放。' },
   )
 }
 </script>
@@ -174,7 +231,7 @@ async function submitGrant() {
     <p v-if="lockedGrant" class="ai-note" role="status">
       用户 ID {{ lockedGrant.user_id }} 的 {{ lockedGrant.units }} 点测试额度{{
         sending ? '正在提交' : '尚未确认，请核对原发放操作'
-      }}。请勿刷新页面或另行发放。
+      }}。请勿另行发放，刷新后可按该用户查询我的发放记录。
     </p>
     <div class="ai-wallet-lookups">
       <div class="ai-wallet-card">
@@ -219,6 +276,30 @@ async function submitGrant() {
     </div>
     <AiFeedback :busy="busy" :error="grantOpen ? '' : error || refreshError" :success="success" />
     <template v-if="bucketPage">
+      <button class="btn btn-outline btn-sm" :disabled="busy" @click="history()">
+        我的发放记录
+      </button>
+      <section v-if="grantHistory" aria-label="我的发放记录">
+        <p v-if="!grantHistory.items.length">当前经办人对该用户暂无已确认的发放记录。</p>
+        <p
+          v-for="row in grantHistory.items"
+          :key="row.bucket_id"
+          class="ai-note"
+          style="overflow-wrap: anywhere"
+        >
+          额度桶 {{ row.bucket_id }} · {{ row.units }} 点 · {{ labelFor(scopes, row.scope) }} ·
+          {{ row.expired ? '已过期' : '已提交' }} · {{ fmtDateTime(row.expires_at) }} 到期 · 发放键
+          {{ row.grant_key }}
+        </p>
+        <button
+          v-if="grantHistory.next_before_id != null"
+          class="btn btn-outline btn-sm"
+          :disabled="busy"
+          @click="history(grantHistory.next_before_id)"
+        >
+          更早的发放
+        </button>
+      </section>
       <p class="ai-note">
         当前用户 ID {{ selectedUser }} ·
         到期时间按本地时区显示。已过期批次不计入可用额度，原预占的未用部分到期作废。
@@ -237,7 +318,9 @@ async function submitGrant() {
               <th scope="col">有效期</th>
               <th scope="col">余额快照（可用 / 预占）</th>
               <th scope="col">账本重建（可用 / 预占）</th>
-              <th scope="col">核对结果</th>
+              <th scope="col">金额核对</th>
+              <th scope="col">来源核对</th>
+              <th scope="col">来源 / 经办人 / 业务编号</th>
             </tr>
           </thead>
           <tbody>
@@ -248,6 +331,11 @@ async function submitGrant() {
               <td>{{ number(bucket.available) }} / {{ number(bucket.reserved) }}</td>
               <td>{{ number(bucket.ledger_available) }} / {{ number(bucket.ledger_reserved) }}</td>
               <td>{{ bucket.consistent ? '一致' : '有差异' }}</td>
+              <td>{{ bucket.source_complete === true ? '来源完整' : '来源待核' }}</td>
+              <td>
+                {{ bucket.source || '—' }} / {{ bucket.actor_id ?? '—' }} /
+                {{ bucket.business_key || '—' }}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -371,14 +459,14 @@ async function submitGrant() {
         /></label>
         <p v-if="!lockedGrant" class="ai-note">再次确认同一笔发放时，请复用原发放键和参数。</p>
         <p v-if="lockedGrant && !busy" class="ai-note">
-          网络返回结果不确定。重试会沿用同一个发放键和参数。
+          先查询原回执。重试会沿用同一个发放键和参数。
         </p>
         <div class="ai-actions ai-dialog-actions">
           <button type="button" class="btn btn-outline btn-sm" :disabled="busy" @click="closeGrant">
             关闭
           </button>
           <button class="btn btn-primary btn-sm" :disabled="busy">
-            {{ lockedGrant ? '重试确认' : '确认发放' }}
+            {{ lockedGrant ? (mayReplay ? '原键重试确认' : '查询原回执') : '确认发放' }}
           </button>
         </div>
       </form>
