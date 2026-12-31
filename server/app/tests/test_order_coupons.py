@@ -5,7 +5,17 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select
 
-from app.models import MarketingCampaign, MarketingClaim, MarketingCoupon, MarketingEvent
+from app.models import (
+    CommerceLedger,
+    CommerceManualLedger,
+    CommerceManualOrder,
+    CommerceOrder,
+    CommercePayment,
+    MarketingCampaign,
+    MarketingClaim,
+    MarketingCoupon,
+    MarketingEvent,
+)
 from app.services.coupon import INVALID_DISCOUNT_MESSAGE, INVALID_DISCOUNT_REASON, discount_terms
 from app.tests.conftest import login
 from app.tests.test_marketing import create_campaign, publish
@@ -222,6 +232,22 @@ def test_expired_coupon_lock_is_released(client):
     assert coupon_status(client, uh, code)["status"] == "locked"
 
 
+def billing_rows(client):
+    # Check changes to existing rows as well as accidental inserts.
+    with client.app.state.session_factory() as db:
+        return {
+            model.__tablename__: db.execute(select(model.__table__).order_by(model.id)).all()
+            for model in (
+                CommerceManualOrder,
+                CommerceOrder,
+                CommercePayment,
+                CommerceManualLedger,
+                CommerceLedger,
+                MarketingCoupon,
+            )
+        }
+
+
 def test_legacy_discount_unavailable_without_changing_lifecycle(client):
     admin = login(client, "admin@test.com", "Admin2028")
     ah = h(admin["access_token"])
@@ -238,7 +264,7 @@ def test_legacy_discount_unavailable_without_changing_lifecycle(client):
 
     public = coupon_status(client, uh, code)
     assert public["status"] == "unavailable"
-    assert public["unavailable_reason"]
+    assert public["unavailable_reason"] == INVALID_DISCOUNT_MESSAGE
     assert "user_id" not in public
     admin_rows = client.get("/api/v1/admin/marketing/coupons", headers=ah).json()["data"]
     item = next(row for row in admin_rows if row["code"] == code)
@@ -246,19 +272,54 @@ def test_legacy_discount_unavailable_without_changing_lifecycle(client):
     assert item["status"] == "unavailable"
     assert client.get("/api/v1/admin/marketing/coupons", headers=uh).status_code == 403
 
+    good = discount_coupon(client, ah, uh, "explicit_discount_20")
     for mode, endpoint in (("manual", "manual-orders"), ("sandbox", "orders")):
         settings = client.put(
             "/api/v1/admin/commerce/config", headers=ah, json={"payment_mode": mode}
         )
         assert settings.status_code == 200
+        route = f"/api/v1/commerce/{endpoint}"
+        history = client.post(
+            route, headers=uh, json={"sku": "vip_monthly", "idempotency_key": f"history-{mode}"}
+        ).json()["data"]
+        before = billing_rows(client)
+        body = {"sku": "vip_monthly", "coupon_code": code}
+        key = f"legacy-retry-{mode}"
         for _ in range(2):
-            result = client.post(
-                f"/api/v1/commerce/{endpoint}",
-                headers=uh,
-                json={"sku": "vip_monthly", "idempotency_key": "legacy-test", "coupon_code": code},
-            )
-            assert result.status_code == 409, result.text
-            assert result.json()["code"] == 40908
+            for result in (
+                client.post("/api/v1/commerce/quotes", headers=uh, json=body),
+                client.post(route, headers=uh, json={**body, "idempotency_key": key}),
+                client.post(f"/api/v1/marketing/coupons/{code}/redeem", headers=uh),
+            ):
+                assert result.status_code == 409, result.text
+                assert result.json()["code"] == 40908
+                assert result.json()["message"] == INVALID_DISCOUNT_MESSAGE
+            assert billing_rows(client) == before
+        # A rejected checkout must not consume the retry key or change old orders.
+        body["coupon_code"] = good
+        assert (
+            client.post(f"/api/v1/marketing/coupons/{good}/redeem", headers=uh).json()["code"]
+            == 40903
+        )
+        quote = client.post("/api/v1/commerce/quotes", headers=uh, json=body).json()["data"]
+        order = client.post(
+            route,
+            headers=uh,
+            json={**body, "idempotency_key": key, "confirmation": quote["confirmation"]},
+        ).json()["data"]
+        assert (order["original_amount_cents"], order["discount_cents"], order["amount_cents"]) == (
+            1900,
+            380,
+            1520,
+        )
+        assert client.post(f"{route}/{order['order_no']}/cancel", headers=uh).is_success
+        assert coupon_status(client, uh, good)["status"] == "active"
+        old = client.get(f"{route}/{history['order_no']}", headers=uh).json()["data"]
+        assert (old["original_amount_cents"], old["discount_cents"], old["amount_cents"]) == (
+            1900,
+            0,
+            1900,
+        )
         denied = client.post(
             f"/api/v1/commerce/{endpoint}",
             headers=oh,
