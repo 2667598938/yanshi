@@ -234,7 +234,7 @@
 | T84 | AI分别返回合法任务、字段不一致、纯文字等待确认 | 只有合法建议显示预览入口；其他稳定降级并能重新生成，不写任务 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t84) |
 | T85 | AI预览取消部分任务再确认，重复提交 | 仅选中项导入，来源和已导入状态可追踪，相同确认返回原回执 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t85) |
 | T86 | 导入后改一项、完成一项，再撤销；同时另一设备修改 | 未改未完成项软删，变化项保留并说明，事务防并发误删 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t86) |
-| T87 | 发布资料/励志，待审时由B直接访问列表/详情/图片；批准、改版、驳回 | 未审不公开；批准快照与新版审核分开；通知含原因；个人备注不泄露 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t87) |
+| T87 | 发布资料/励志，待审时由B直接访问列表/详情/图片；批准、改版、驳回 | 未审不公开；批准快照与新版审核分开；通知含原因；个人备注不泄露 | 人工未测 · [PostgreSQL 不通过 #510](https://github.com/2667598938/yanshi/issues/510) · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t87) |
 | T88 | 管理员尝试删账号/改成员学习偏好，检查VIP日志 | 日常处置仅封禁保留数据，学习偏好不可越权修改，变更有操作人/前后值/原因 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t88) |
 
 这些是目标验收，不因列出即算实现。F-48本人摘要、F-49预览/撤销及F-50排除约束，与新增N项均由[当前规则](design-2026-10-25/PRD-当前规则.md)追踪，不再遗漏在原47项清单外。
@@ -271,7 +271,7 @@
 |---|---|---|---|
 | T105 | A正在载入/保存资料或偏好时退出并换B，之后回A | B无A资料/偏好/任务残留；旧操作不写入B，A原数据仍在 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t105) |
 | T106 | 普通成员投稿带配图，管理员打开待审队列；另一个普通成员直接请求该图 | 管理员/作者可看待审配图，其他成员不能看；管理员仍不能越权读取私有错题图 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t106) |
-| T107 | 准备超过100条资料，检索最早匹配记录；将其新版改成待审关键词后由别人检索 | 旧匹配能找到；他人只按已批准版本搜索，待审替换内容不公开 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t107) |
+| T107 | 准备超过100条资料，检索最早匹配记录；将其新版改成待审关键词后由别人检索 | 旧匹配能找到；他人只按已批准版本搜索，待审替换内容不公开 | 人工未测 · [PostgreSQL 不通过 #510](https://github.com/2667598938/yanshi/issues/510) · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t107) |
 | T108 | 新建任务清空截止日期，再编辑它只改标题 | 新建及编辑后均保持无截止日期，显示未设日期 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t108) |
 | T109 | 今日两个任务，完成一个 | 显示50%和今天1/2项一致 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t109) |
 | T110 | 两个已完成任务的截止日期顺序与完成时间相反 | 最近完成的排前面，历史按完成时间保留最近30条 | 未测 · [自动化范围与缺口](specification-baseline/evidence/20270101-platform-acceptance/README.md#t110) |

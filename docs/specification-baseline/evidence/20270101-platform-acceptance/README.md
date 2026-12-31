@@ -9,6 +9,19 @@
 - 不把模拟路由、测试登录、组件或浏览器尺寸当作真机。不接供应商、真实支付、真实消息或生产环境。T35、T54、T71、T102 中与当前规则不符的旧预期需要重新裁定，不能为匹配旧表开放权限。F-48 保持部分实现。
 - 本表“待验”只列主要缺口。没有对应断言的其他步骤也保留未测。以下为本地子集结果，候选全量检查以 GitHub Actions 同一提交为准。
 
+## 发布阻断 · T87 与 T107
+
+在 [#480 合入后的主线 5826ffc6](https://github.com/2667598938/yanshi/commit/5826ffc63d9f808d617e3fd8e3e04fa2968244c9) 独立复现 [#510](https://github.com/2667598938/yanshi/issues/510)。下表资料审核快照与搜索结果仅在 SQLite 通过。PostgreSQL 17.12 隔离集群迁移至 `4ec0fdf293ac` 后，同两个用例均失败，错误为 `operator does not exist: text ->> text`。查询将文本型已批准快照用于 JSON 取值。其他库的结果、六项工具检查及常规全量 CI 均不能解除该阻断。
+
+```bash
+files=(app/tests/test_current_workflows.py app/tests/test_global_audit.py)
+cases='test_resource_review_snapshot_note_and_cas or test_resource_search_filters_before_limit_and_uses_approved_version'
+(cd server && python -m pytest -q "${files[@]}" -k "$cases" --tb=short)
+bash server/scripts/check_postgres_room_migration.sh --runtime "${files[@]}" -k "$cases" --tb=short
+```
+
+SQLite 2 项通过、6 项未选，PostgreSQL 2 项失败、94 项未选。由后端修复后复测两库的可见版本和先过滤后限量，另须覆盖标题、简介和分类以及他人不可见的未审版本和私人备注。本轮不宣称已覆盖全部过滤组合。
+
 ## 新增接口验收
 
 [两会话用例](../../../../tools/acceptance_task_import.py) 与[个人资料与权限用例](../../../../tools/acceptance_personal_data.py)在 SQLite 和隔离 PostgreSQL 17.12 上各通过 6 项。PostgreSQL 使用迁移后的模板，命令筛出 6 项，另有 88 项未运行。导入用例模拟历史回复，使用同一账号两套独立登录及一个无权账号，未调用在线模型。
@@ -88,7 +101,7 @@ bash server/scripts/check_postgres_room_migration.sh --runtime --rootdir=.. \
 | <a id="t84"></a>T84 | 合法草稿、无效参数和纯文本降级 | 线上模型重新生成 | `test_group_v1.py`、`test_ai_tools_p3b.py`、`ai-view.test.js` |
 | <a id="t85"></a>T85 | 部分选择、原回执与更换选择冲突 | 真机交互 | `test_current_workflows.py`、`ai-view.test.js` |
 | <a id="t86"></a>T86 | 两会话并发编辑与撤销、修改与完成项保留、未变化项软删及撤销确认 | 真机离线恢复 | `test_current_workflows.py`、`ai-view.test.js` |
-| <a id="t87"></a>T87 | 资料审批快照、驳回、备注保护与图片访问 | 双端通知显示 | `test_current_workflows.py`、`test_phase0.py`、`test_global_audit.py` |
+| <a id="t87"></a>T87 | SQLite 资料审批快照、驳回、备注保护与图片访问 | PostgreSQL 搜索失败 #510，双端通知显示未测 | `test_current_workflows.py`、`test_phase0.py`、`test_global_audit.py` |
 | <a id="t88"></a>T88 | 管理员删除账号及改偏好受阻，开通审计含操作人、前后值和备注 | 封禁后保留数据及其他变更类型 | `test_current_workflows.py`、`test_admin.py` |
 | <a id="t99"></a>T99 | 仅已审投稿进入弹幕池 | 断网回退与防 HTML 执行 | `test_group_incremental.py`、`group-incremental.test.js` |
 | <a id="t100"></a>T100 | 弹幕偏好同账号同步、个人内容隔离 | 多入口即时显示 | `group-incremental.test.js`、`test_group_incremental.py`、`test_preferences_contract.py` |
@@ -98,7 +111,7 @@ bash server/scripts/check_postgres_room_migration.sh --runtime --rootdir=.. \
 | <a id="t104"></a>T104 | 减少动态时弹幕静态，普通模式相册手动切换 | 减少动态时相册停止轮播及切页卸载 | `group-incremental.test.js`、`school-hero.test.js` |
 | <a id="t105"></a>T105 | 换号后旧读写不能污染新账号 | 完整双机离线切换 | `global-audit.test.js`、`avatar-auth-race.test.js` |
 | <a id="t106"></a>T106 | 待审核配图仅作者与有权审核者可读 | 真实对象存储 | `test_global_audit.py`、`test_phase0.py` |
-| <a id="t107"></a>T107 | 先按已批准版本筛选再限量 | 页面实际搜索 | `test_global_audit.py` |
+| <a id="t107"></a>T107 | SQLite 先按已批准版本筛选再限量 | PostgreSQL 失败 #510，页面实际搜索未测 | `test_global_audit.py` |
 | <a id="t108"></a>T108 | 新建无日期、修改标题不补日期 | 跨设备回读 | `global-audit.test.js`、`task-clear-due-date.test.js` |
 | <a id="t109"></a>T109 | 今日任务数和比例口径一致 | 真实页面复核 | `global-audit.test.js`、`tasks-today-count.test.js` |
 | <a id="t110"></a>T110 | 完成历史按完成时间排序 | 跨端回读 | `global-audit.test.js` |
