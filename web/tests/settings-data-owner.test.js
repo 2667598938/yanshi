@@ -99,7 +99,10 @@ afterEach(async () => {
   await activateAccount(null)
 })
 
-it('立即同步提示修正失效错题图片，保留待发原文', async () => {
+it.each([
+  [undefined, '有错题图片已失效，请在错题本中替换或移除后再同步'],
+  [true, '本机已保留待补传的错题原图，将自动重试'],
+])('立即同步区分自动补传和手动修正，保留待发原文 %s', async (retryImages, message) => {
   const item = {
     type: 'mistake',
     recordId: 'm',
@@ -107,14 +110,13 @@ it('立即同步提示修正失效错题图片，保留待发原文', async () =
     record: { id: 'm', type: 'mistake', images: ['gone'] },
     createdAt: 1,
     imageIssue: true,
+    retryImages,
   }
   await db.outbox.add(item)
   await db.syncMeta.put({ key: 'bootstrapDone', value: 1 })
   syncApi.records.mockResolvedValue({ records: [] })
   await button('立即同步').trigger('click')
-  await vi.waitFor(() =>
-    expect(toast).toHaveBeenCalledWith('有错题图片已失效，请在错题本中替换或移除后再同步'),
-  )
+  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(message))
   expect(syncApi.commands).not.toHaveBeenCalled()
   expect(await db.outbox.toArray()).toMatchObject([item])
 })
@@ -154,7 +156,7 @@ it('清除日期只对勾选的任务版本生效，不影响其他任务或必�
   expect(forms()[0].get('input[type=date]').element.required).toBe(true)
 })
 
-it('图片打包期间换号不得下载混合备份', async () => {
+it.each(['本机', '待绑定'])('%s图片打包期间换号不得下载混合备份', async (source) => {
   const downloads = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   let finish
@@ -169,7 +171,11 @@ it('图片打包期间换号不得下载混合备份', async () => {
       }
     },
   )
-  await db.mistakes.add({ id: 'm', images: [new NativeBlob(['a'])] })
+  const image = new NativeBlob(['a'], { type: 'image/png' })
+  await db.mistakes.add({ id: 'm', images: [source === '本机' ? image : 'pending'] })
+  if (source === '待绑定') {
+    await db.syncMeta.put({ key: 'mistakeUpload:m', value: [{ image: 'pending', blob: image }] })
+  }
   await button('导出个人学习备份').trigger('click')
   await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
   await switchToB()
@@ -619,4 +625,24 @@ it('回收响应迟到时不刷新新账号的空间或显示旧结果', async (
   expect(attachmentApi.storage).toHaveBeenCalledTimes(2)
   expect(button('回收 2 张未引用图片').element.disabled).toBe(false)
   expect(toast).not.toHaveBeenCalled()
+})
+
+it('旧版待发图片只有键时提示备份可能不完整', async () => {
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  await db.mistakes.add({ id: 'm', answerImages: ['missing'] })
+  await db.outbox.add({ recordId: 'm', type: 'mistake', imageIssue: true })
+  await button('导出个人学习备份').trigger('click')
+  await vi.waitFor(() =>
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('图片可能不完整')),
+  )
+})
+
+it('打包后超出恢复上限时仍允许保存原件，并提示无法直接恢复', async () => {
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  vi.spyOn(Blob.prototype, 'size', 'get').mockReturnValue(100 * 1024 * 1024 + 1)
+  await button('导出个人学习备份').trigger('click')
+  await vi.waitFor(() => expect(download).toHaveBeenCalledOnce())
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('无法直接恢复'))
 })
