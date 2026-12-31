@@ -2,10 +2,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { adminCommerceApi } from '../src/api'
+import { adminCockpitApi, adminCommerceApi } from '../src/api'
 import { routes } from '../src/router'
 
 vi.mock('../src/api', () => ({
+  adminCockpitApi: { get: vi.fn() },
   adminApi: { members: async () => [{ id: 42, nickname: '测试用户' }] },
   adminCommerceApi: {
     manualOrders: vi.fn(),
@@ -129,4 +130,59 @@ it('赠送时绑定所见商品版本，期限变更后先刷新供重新确认'
   )
   expect(view.get('.gift-card').text()).toContain('赠送有效期 3 天')
   expect(selects[1].element.value).toBe('')
+})
+
+function cockpit(extra = {}) {
+  return {
+    queues: {
+      manual: { awaiting_contact: 1, awaiting_payment: 2, awaiting_review: 0, ...extra },
+      support: { open: 0, processing: 0, waiting_user: 0 },
+      marketing: {},
+      notices: {},
+      help: {},
+    },
+    commerce: {},
+    activity: [],
+  }
+}
+
+it('驾驶舱计入已收款待履约，可筛选到该单并保留筛选进入详情', async () => {
+  adminCockpitApi.get.mockResolvedValue(cockpit({ confirmed: 1, oldest_minutes: 17 }))
+  const paid = { ...orders[0], status: 'confirmed' }
+  adminCommerceApi.manualOrders.mockResolvedValue([paid])
+  adminCommerceApi.manualOrder.mockResolvedValue(paid)
+  const router = await open('/admin/cockpit')
+  expect(view.get('.queue strong').text()).toBe('4')
+  expect(view.get('.queue').text()).toContain('最久 17 分钟')
+  const link = view.get('.confirmed-orders')
+  expect(link.text()).toContain('其中 1 单已收款待履约')
+  await link.trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.fullPath).toBe(base + '?status=confirmed')
+  expect(adminCommerceApi.manualOrders).toHaveBeenCalledWith('confirmed')
+  expect(view.get('.toolbar select').element.value).toBe('confirmed')
+  await view.get('.table .row').trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.fullPath).toBe(base + '/A?status=confirmed')
+  expect(view.get('.detail-head strong').text()).toBe('A')
+  expect(adminCommerceApi.transitionManual).not.toHaveBeenCalled()
+  expect(adminCommerceApi.giftManual).not.toHaveBeenCalled()
+})
+
+it('履约后刷新移除待履约入口，兼容旧接口且保留全部订单入口', async () => {
+  adminCockpitApi.get
+    .mockResolvedValueOnce(cockpit({ confirmed: 2 }))
+    .mockResolvedValueOnce(cockpit({ confirmed: 0 }))
+    .mockResolvedValueOnce(cockpit())
+  const router = await open('/admin/cockpit')
+  expect(view.get('.queue strong').text()).toBe('5')
+  for (let i = 0; i < 2; i++) {
+    await view.get('.nav button:last-child').trigger('click')
+    await flushPromises()
+    expect(view.get('.queue strong').text()).toBe('3')
+    expect(view.find('.confirmed-orders').exists()).toBe(false)
+  }
+  await view.get('.queue').trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.fullPath).toBe(base)
 })
