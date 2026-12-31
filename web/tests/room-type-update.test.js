@@ -30,7 +30,9 @@ function state() {
   }
 }
 async function open() {
-  wrapper = mount(RoomView, { global: { stubs: { BlobImage: true, RoomMedia: Media } } })
+  wrapper = mount(RoomView, {
+    global: { stubs: { BlobImage: true, RoomMedia: Media, RoomSfuMedia: true } },
+  })
   await flushPromises()
   await wrapper.get('[aria-label="房间设置"]').trigger('click')
   await flushPromises()
@@ -127,4 +129,71 @@ it('只改名称不重设原有房间类型和容量', async () => {
     intro: '每天一起学',
     visibility: 'private',
   })
+})
+
+it.each([false, undefined, 'false'])('SFU 可用标志为 %s 时新切换只能选 Mesh', async (available) => {
+  if (available !== undefined) current.sfu_available = available
+  await open()
+  await field('房间类型').get('select').setValue('av_room')
+  const mode = field('音视频模式').get('select')
+  expect(mode.get('option[value="sfu"]').element.disabled).toBe(true)
+  expect(mode.get('option[value="sfu"]').text()).toContain('未部署')
+  expect(mode.element.value).toBe('mesh')
+  await save()
+  expect(roomApi.update.mock.calls[0][1]).toMatchObject({ capacity: 6, media_mode: 'mesh' })
+})
+
+it.each([false, undefined, 'false'])(
+  '历史 SFU 房可用标志为 %s 时不挂载媒体或擅自切换',
+  async (available) => {
+    Object.assign(current, { room_type: 'av_room', media_mode: 'sfu', capacity: 25 })
+    if (available !== undefined) current.sfu_available = available
+    await open()
+    expect(wrapper.find('room-sfu-media-stub').exists()).toBe(false)
+    expect(wrapper.find('[data-test="media"]').exists()).toBe(false)
+    expect(wrapper.get('[role="status"]').text()).toContain('SFU 未部署')
+    const mode = field('音视频模式').get('select')
+    expect(mode.element.value).toBe('sfu')
+    expect(mode.get('option[value="sfu"]').element.disabled).toBe(true)
+    await save()
+    const body = roomApi.update.mock.calls[0][1]
+    expect(body).not.toHaveProperty('media_mode')
+    expect(body).not.toHaveProperty('capacity')
+  },
+)
+
+it('历史 SFU 房主仍可明确切回六人 Mesh', async () => {
+  Object.assign(current, {
+    room_type: 'av_room',
+    media_mode: 'sfu',
+    capacity: 25,
+    sfu_available: false,
+  })
+  await open()
+  await field('音视频模式').get('select').setValue('mesh')
+  await save()
+  expect(roomApi.update.mock.calls[0][1]).toMatchObject({ capacity: 6, media_mode: 'mesh' })
+  expect(wrapper.find('[data-test="media"]').exists()).toBe(true)
+})
+
+it('只有明确可用才展示 SFU 组件占位', async () => {
+  Object.assign(current, {
+    room_type: 'av_room',
+    media_mode: 'sfu',
+    capacity: 25,
+    sfu_available: true,
+  })
+  await open()
+  expect(wrapper.find('room-sfu-media-stub').exists()).toBe(true)
+  expect(field('音视频模式').get('option[value="sfu"]').element.disabled).toBe(false)
+})
+
+it('不可用时即使表单残留 SFU 选择也不提交', async () => {
+  current.sfu_available = false
+  await open()
+  await field('房间类型').get('select').setValue('av_room')
+  await field('音视频模式').get('select').setValue('sfu')
+  await save()
+  expect(roomApi.update).not.toHaveBeenCalled()
+  expect(wrapper.find('.sheet').exists()).toBe(true)
 })
