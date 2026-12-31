@@ -2904,3 +2904,69 @@ it('空余额与服务暂停分开提示，刷新后解除限制', async () => {
   expect(wrapper.get('.send-btn').element.disabled).toBe(false)
   expect(aiPlatform.quote).not.toHaveBeenCalled()
 })
+
+const disabledWallet = { status: 409, code: 40920 }
+const paidStatus = {
+  balance: { available: 12, reserved: 0 },
+  can_spend: true,
+  can_buy_credits: true,
+  models: [{ model_id: 'platform-model', credit_quotable: true }],
+}
+it.each([
+  ['收费可用，钱包缺失', paidStatus, { status: 404 }],
+  ['收费可用，钱包停用', paidStatus, disabledWallet],
+  ['收费暂停', { ...paidStatus, can_spend: false, spend_reason: 'budget_paused' }, disabledWallet],
+  ['无效摘要', {}, disabledWallet],
+  ['无法读取状态', undefined, { status: 404 }],
+  [
+    '免费隔离策略与钱包停用冲突',
+    { ...paidStatus, can_spend: false, spend_reason: 'free_mode' },
+    disabledWallet,
+  ],
+  ['停用原因与消费标记冲突', { ...paidStatus, spend_reason: 'wallet_disabled' }, disabledWallet],
+  [
+    '未启用钱包但仅收到通用 404',
+    { ...paidStatus, can_spend: false, spend_reason: 'wallet_disabled' },
+    { status: 404 },
+  ],
+])('%s 时禁止降级普通请求并保留输入', async (_, status, error) => {
+  platformFileCatalog()
+  if (status === undefined) aiPlatform.creditAvailability.mockRejectedValue({ status: 503 })
+  else aiPlatform.creditAvailability.mockResolvedValue(status)
+  aiPlatform.wallet.mockRejectedValue(error)
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('保留这条草稿')
+  await draft.trigger('keydown', { key: 'Enter' })
+  await flushPromises()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  expect(draft.element.value).toBe('保留这条草稿')
+  expect(wrapper.get('.send-btn').element.disabled).toBe(true)
+  expect(wrapper.text()).toContain('额度暂不可读')
+})
+
+it('新协议失联后反复刷新不得当作旧版免费，明确停用后才恢复', async () => {
+  platformFileCatalog()
+  aiPlatform.creditAvailability.mockResolvedValueOnce(paidStatus).mockRejectedValue({ status: 404 })
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('待恢复')
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await wrapper.get('[aria-label="刷新平台额度"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.send-btn').element.disabled).toBe(true)
+  }
+  aiPlatform.creditAvailability.mockResolvedValue({
+    balance: { available: 12, reserved: 0 },
+    can_spend: false,
+    spend_reason: 'wallet_disabled',
+    can_buy_credits: false,
+    models: [],
+  })
+  await wrapper.get('[aria-label="刷新平台额度"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.send-btn').element.disabled).toBe(false)
+  expect(draft.element.value).toBe('待恢复')
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})

@@ -275,12 +275,16 @@ const privacyMessage = computed(() =>
     : '当前可用的个人服务需要学习记录授权。开启后可发送。',
 )
 
+// 旧版没有额度状态接口。见过新协议后，本页不能因后续 404 再退回旧协议。
+const legacyAvailability = Symbol('legacy availability')
+let sawAvailability = false
 async function refreshWallet() {
   const generation = ++walletGeneration
   const status = await aiPlatform
     .creditAvailability()
-    .catch((e) => (e.status === 404 && !availability.value ? null : false))
+    .catch((e) => (e?.status === 404 && !sawAvailability ? legacyAvailability : null))
   if (!alive || !account.isCurrent() || generation !== walletGeneration) return
+  if (status !== legacyAvailability) sawAvailability = true
   availability.value = validAvailability(status) ? status : null
   if (!platform.value) {
     wallet.value = null
@@ -294,7 +298,8 @@ async function refreshWallet() {
     if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
     // 只有明确的停用响应才允许走免费通道。异常摘要不能把计量请求降级成普通对话。
     if (
-      (status !== null && !availability.value) ||
+      (status !== legacyAvailability && !availability.value) ||
+      availability.value?.spend_reason === 'wallet_disabled' ||
       summary?.policy_version !== 'isolated-text-v1' ||
       !Number.isSafeInteger(summary.available) ||
       summary.available < 0 ||
@@ -311,9 +316,17 @@ async function refreshWallet() {
     walletUnavailable.value = false
   } catch (error) {
     if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
-    // An open model catalog can coexist with a disabled wallet during the free rollout.
+    // free_mode 仍须经过隔离钱包。只有明确停用且两个接口一致时才走普通对话。
+    const disabled =
+      availability.value?.spend_reason === 'wallet_disabled' &&
+      !availability.value.can_spend &&
+      !availability.value.can_buy_credits &&
+      availability.value.models.length === 0
     walletUnavailable.value =
-      !wallet.value && (error.status === 404 || (error.status === 409 && error.code === 40920))
+      !wallet.value &&
+      (status === legacyAvailability || disabled) &&
+      error?.status === 409 &&
+      error.code === 40920
     walletError.value = !walletUnavailable.value
   }
 }
