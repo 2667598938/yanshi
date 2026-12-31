@@ -13,7 +13,7 @@ import { activeAccountId, db, localAccountScope, readCurrentRaw, uid } from '../
 import { syncApi } from '../api'
 import { pauseSessions, resumeSessions, syncSession } from './session'
 import { flushCommunity } from './community'
-import { flushMistakeImages } from './attachments'
+import { flushMistakeImages, hasUploads, releaseUploads } from './attachments'
 import { useAuthStore } from '../stores/auth'
 import { toPlain as plain } from '../utils/plain'
 import { reviewableSession } from '../utils/sessionCopy'
@@ -261,7 +261,10 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
       changes.basedOnOperation = batch.operationId
     else if (existing.basedOnOperation) changes.basedOnOperation = undefined
     // Image rejection belongs to one version only. Recheck edits, uploads and deletions.
-    if (existing.imageIssue) changes.imageIssue = undefined
+    if (existing.imageIssue) {
+      changes.imageIssue = undefined
+      changes.retryImages = undefined
+    }
     if (
       existing.preferencesIssue &&
       JSON.stringify(clean?.value) !== JSON.stringify(existing.record.value)
@@ -1184,6 +1187,7 @@ async function pushOutbox(scope, blocked, retries = 3) {
     scope.assertCurrent()
     const rejected = rejectedChanges(error, sentById, batch.operationId)
     if (rejected) {
+      let retryImages = false
       const applied = await finishBatch(scope, batch, async () => {
         for (const { id, marker } of rejected) {
           const sent = sentById.get(id)
@@ -1199,11 +1203,16 @@ async function pushOutbox(scope, blocked, retries = 3) {
             if (marker?.imageIssue) continue
             queued = true
           } else if (marker) {
+            if (marker.imageIssue && (await hasUploads(db, id, current.record))) {
+              marker.retryImages = true
+              retryImages = true
+            }
             await db.outbox.update(current.id, marker)
           }
           blocked.add(id)
         }
       })
+      if (applied && retryImages && scope.isCurrent()) scheduleSync()
       // Bound immediate retries for long invalid backlogs. A timeout never
       // reaches this path and still replays the exact saved operation.
       if (applied && retries > 0) await pushOutbox(scope, blocked, retries - 1)
@@ -1289,6 +1298,7 @@ async function pushOutbox(scope, blocked, retries = 3) {
     for (const ch of data.changed) {
       const sent = sentById.get(ch.id)
       const current = await receiptTarget(ch.id)
+      if (sent.type === 'mistake' && ch.record) await releaseUploads(db, ch.id, ch.record)
       if (current && current.version === sent.version) {
         await applyServerRecord(ch.id, ch.revision, ch.record)
         await db.outbox.delete(current.id)
@@ -1582,7 +1592,7 @@ export async function syncNow() {
     await reconcileLegacyMistakes(scope)
     scope.assertCurrent()
     // 先把离线拍的错题图补传为附件 key，再推送记录
-    const uploaded = await flushMistakeImages(enqueueRecord, scope)
+    const uploaded = await flushMistakeImages(enqueueRecord, scope, matchesLocalCopy)
     await flushCommunity(scope)
     const blocked = new Set()
     const pushed = await pushOutbox(scope, blocked)
