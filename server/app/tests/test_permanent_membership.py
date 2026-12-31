@@ -1,6 +1,7 @@
 """Protect legacy permanent access from ordinary membership transactions."""
 
 from datetime import timedelta
+from uuid import uuid4
 
 import pytest
 
@@ -44,7 +45,14 @@ def test_permanent_rejects_limited_orders_and_gifts(client, mode):
     for sku in ("vip_monthly", "vip_quarterly", "vip_yearly"):
         if mode == "gift":
             result = client.post(
-                ADMIN + "/manual-orders/gift", headers=admin, json={"user_id": uid, "sku": sku}
+                ADMIN + "/manual-orders/gift",
+                headers=admin,
+                json={
+                    "request_id": str(uuid4()),
+                    "expected_version": 1,
+                    "user_id": uid,
+                    "sku": sku,
+                },
             )
         else:
             path = "/orders" if mode == "sandbox" else "/manual-orders"
@@ -182,7 +190,12 @@ def test_other_limited_paths_apply_once(client, mode, remaining):
         result = client.post(
             ADMIN + "/manual-orders/gift",
             headers=admin,
-            json={"user_id": uid, "sku": "vip_monthly"},
+            json={
+                "request_id": str(uuid4()),
+                "expected_version": 1,
+                "user_id": uid,
+                "sku": "vip_monthly",
+            },
         )
         assert result.is_success
         number = result.json()["data"]["order_no"]

@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field
 
@@ -91,7 +92,8 @@ class ManualTransitionInput(Strict):
 
 
 class ManualGiftInput(Strict):
-    expected_version: int | None = Field(default=None, ge=1, strict=True)
+    request_id: UUID
+    expected_version: int = Field(ge=1, strict=True)
     user_id: int = Field(ge=1)
     sku: str = Field(min_length=1, max_length=48)
     note: str = Field(default="管理员赠送", max_length=500)
