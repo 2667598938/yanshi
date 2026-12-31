@@ -826,7 +826,17 @@ def test_wallet_quote_rejects_expiration_and_context_change_before_dispatch(wall
 
 def test_wallet_quote_and_run_follow_the_switch_in_every_environment(wallet, upstream):
     client, admin, member, _, _, model_id, _ = wallet
-    # 所有者确认正式环境同样开放对话：是否开放只由对话计量开关决定，与环境无关。
+    from test_ai_supplier_budget import budgets
+    from test_ai_wallet_statements import configure
+
+    # Test only the switch here. A paid channel also needs a valid tariff,
+    # a supplier price and all three budgets outside the fixture environment.
+    configure(wallet)
+    budgets(wallet, ceiling=500, daily=1000, fund=False)
+    path = f"{ADMIN}/models/{model_id}/user-credit-pricing"
+    rates = {"input_units_per_million": 1000, "output_units_per_million": 2000, "max_output": 64}
+    draft = data(client.put(path + "/draft", headers=admin, json=rates))["draft"]
+    data(client.post(path + "/publish", headers=admin, json={"version": draft["version"]}))
     for environment in ("test", "production"):
         client.app.state.settings.environment = environment
         client.app.state.settings.ai_isolated_wallet_enabled = False
@@ -1592,7 +1602,9 @@ def test_native_stream_delivers_before_supplier_finishes_and_cancel_preserves_ho
         )
 
     async def watch():
-        response = ai_wallet_stream.stream_run(sessions, run, provider, call)
+        response = ai_wallet_stream.stream_run(
+            sessions, run, provider, call, settings=client.app.state.settings
+        )
         iterator = response.body_iterator
         try:
             status = json.loads((await anext(iterator)).split("data: ")[1])
