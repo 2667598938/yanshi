@@ -11,6 +11,7 @@ import { checkProfile, profileLabels } from '../utils/profileValidation'
 import { calibrateClock } from '../utils/clock'
 import { activeAccountId, db, localAccountScope, readCurrentRaw, uid } from '../db'
 import { syncApi } from '../api'
+import { pauseSessions, resumeSessions, syncSession } from './session'
 import { flushCommunity } from './community'
 import { flushMistakeImages } from './attachments'
 import { useAuthStore } from '../stores/auth'
@@ -122,8 +123,7 @@ function reflectConflict(id, value) {
 
 // The dialog is a snapshot for the user's decision, not a lock on shared data.
 // Leave an open choice untouched until resolveConflict checks its saved version.
-async function refreshConflictList() {
-  const scope = localAccountScope()
+async function refreshConflictList(scope) {
   const rows = await scope.db.syncMeta.where('key').startsWith('conflict:').toArray()
   scope.assertCurrent()
   const pending = new Map(rows.map(({ value }) => [value.id, value]))
@@ -137,16 +137,42 @@ async function refreshConflictList() {
   return resolved
 }
 
-function addOutboxChange(outbox, recordId, type, expectedRevision, record) {
+function addOutboxChange(
+  outbox,
+  recordId,
+  type,
+  expectedRevision,
+  record,
+  version = uid('change-'),
+) {
   return outbox.add({
     recordId,
     type,
     expectedRevision,
     record,
     opId: '',
-    version: uid('change-'),
+    version,
     createdAt: Date.now(),
   })
+}
+
+// JSON.stringify 会把不同 Blob 都写成 {}，还会忽略 undefined 等本机字段。
+// 只对可逐字段比较的普通对象和数组作等价判断。
+function sameCopy(a, b) {
+  if (a === null || typeof a !== 'object') return Object.is(a, b)
+  if (b === null || typeof b !== 'object') return false
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false
+  } else if (
+    Object.getPrototypeOf(a) !== Object.prototype ||
+    Object.getPrototypeOf(b) !== Object.prototype
+  )
+    return false
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameCopy(a[key], b[key]))
+  )
 }
 
 function matchesLocalCopy(row, type, previous) {
@@ -155,7 +181,7 @@ function matchesLocalCopy(row, type, previous) {
   if (!row.record || !previous) return row.record === null && !previous
   const { type: recordType, ...record } = row.record
   const { type: localType, ...local } = stripLocal(previous, type)
-  return recordType === localType && JSON.stringify(record) === JSON.stringify(local)
+  return recordType === localType && sameCopy(record, local)
 }
 
 // A held conflict and an outbox item can be different local versions.
@@ -176,6 +202,15 @@ function matchesHeldCopy(held, type, previous) {
   return matchesLocalCopy(change, type, previous)
 }
 
+// 多份独立修改可以收敛为相同正文，不能再按行序推断哪一份仍在编辑。
+// 标记只存在本机，与分表、待发项和挂起版本同时提交。旧库无法唯一定位时另存。
+const copyKey = (type, id) => `editing:${type}:${id}`
+async function editingCopy(syncMeta, type, id, matches) {
+  if (matches.length <= 1) return matches[0]
+  const marker = (await syncMeta.get(copyKey(type, id)))?.value
+  if (marker) return matches.find((row) => row.id === marker.id && row.version === marker.version)
+}
+
 async function upsertOutbox(recordId, type, expectedRevision, record, previous) {
   const scope = localAccountScope()
   const tx = Dexie.currentTransaction
@@ -183,8 +218,24 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
   const clean = record ? plain(record) : null
   const key = `conflict:${recordId}`
   const held = (await syncMeta.get(key))?.value
-  if (held && matchesHeldCopy(held, type, previous)) {
-    const updated = { ...held, localRecord: clean }
+  const rows = await outbox.where('recordId').equals(recordId).toArray()
+  const batch = (await syncMeta.get(pendingKey))?.value
+  const sent = batch?.items.filter((item) => item.recordId === recordId) ?? []
+  if (redundantSeeds(rows, sent) && matchesLocalCopy(rows[0], type, previous)) {
+    await outbox.bulkDelete(rows.splice(1).map((row) => row.id))
+  }
+  const matches = rows.filter((row) => matchesLocalCopy(row, type, previous ?? null))
+  const conflict = { id: null, version: held?.localVersion }
+  if (held && matchesHeldCopy(held, type, previous)) matches.push(conflict)
+  const existing = await editingCopy(syncMeta, type, recordId, matches)
+  const version = uid('change-')
+  const remember = async (id) => {
+    if (rows.length + Number(!!held) + Number(!existing) > 1)
+      await syncMeta.put({ key: copyKey(type, recordId), value: { id, version } })
+  }
+  if (existing === conflict) {
+    const updated = { ...held, localRecord: clean, localVersion: version }
+    await remember(null)
     await syncMeta.put({ key, value: updated })
     const update = () => {
       if (scope.isCurrent()) reflectConflict(recordId, updated)
@@ -193,16 +244,22 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
     else update()
     return
   }
-  const rows = await outbox.where('recordId').equals(recordId).toArray()
-  // Even a single queued change can belong to a different offline copy.
-  const existing = rows.find((row) => matchesLocalCopy(row, type, previous ?? null))
-  if (existing && redundantSeeds(rows, [])) {
-    const batch = (await syncMeta.get(pendingKey))?.value
-    const sent = batch?.items.filter((item) => item.recordId === recordId) ?? []
-    if (redundantSeeds(rows, sent)) await outbox.bulkDelete(rows.slice(1).map((row) => row.id))
-  }
   if (existing) {
-    const changes = { record: clean, expectedRevision, version: uid('change-') }
+    const changes = { record: clean, expectedRevision, version }
+    // 只有从本批原件连续编辑而来的版本才可继承回执，行号复用并非证据。
+    const base = sent.find(
+      (row) =>
+        row.id === existing.id &&
+        row.type === type &&
+        row.expectedRevision === existing.expectedRevision,
+    )
+    if (
+      base &&
+      ((base.version === existing.version && sameCopy(base.record, existing.record)) ||
+        existing.basedOnOperation === batch.operationId)
+    )
+      changes.basedOnOperation = batch.operationId
+    else if (existing.basedOnOperation) changes.basedOnOperation = undefined
     // Image rejection belongs to one version only. Recheck edits, uploads and deletions.
     if (existing.imageIssue) changes.imageIssue = undefined
     if (
@@ -224,8 +281,10 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
       changes.profileIssue = remaining.length ? remaining : undefined
     }
     await outbox.update(existing.id, changes)
+    await remember(existing.id)
   } else {
-    await addOutboxChange(outbox, recordId, type, expectedRevision, clean)
+    const id = await addOutboxChange(outbox, recordId, type, expectedRevision, clean, version)
+    await remember(id)
   }
 }
 
@@ -338,7 +397,7 @@ export async function resolveConflict(id, choice) {
   const c = plain(syncState.pendingConflicts[idx])
   const { scope, current } = storeRefreshScope()
   const assertReady = () => {
-    if (!current() || !canSyncAccount()) throw new Error('账号数据尚未就绪，请稍后重试')
+    if (!current() || !syncSession().isCurrent()) throw new Error('账号数据尚未就绪，请稍后重试')
   }
   const { outbox, syncMeta } = scope.db
   const key = `conflict:${id}`
@@ -581,8 +640,7 @@ function legacySeed(item) {
 function redundantSeeds([first, ...copies], sent) {
   const seed = copies[0]
   if (!seed || !legacySeed(seed)) return false
-  const body = JSON.stringify(seed.record)
-  const same = (row) => legacySeed(row) && JSON.stringify(row.record) === body
+  const same = (row) => legacySeed(row) && sameCopy(row.record, seed.record)
   // An edit or a tombstone can replace the first row. Only the saved command
   // can prove that its original value was identical to all the other copies.
   return (
@@ -744,7 +802,7 @@ async function reviewCopies(db, group) {
     ? rows.filter((row) => matchesLocalCopy(row, type, local))
     : rows.filter((row) => row.record === null)
   if (!local && matches.length !== 1) return
-  const [current] = matches
+  const current = await editingCopy(db.syncMeta, type, id, matches)
   if (!current) return
   // The queue stores only uploaded keys. Only a unique matching live version
   // can supply the missing originals (including a photo-only question).
@@ -819,6 +877,7 @@ export async function resolveLocalCopy(scope, snapshot, rowId, viewedImages = []
       await table.delete(current.id)
     }
     await db.outbox.bulkDelete(current.rows.map((row) => row.id))
+    await db.syncMeta.delete(copyKey(current.type, current.id))
     const queued =
       current.type === 'mistake' && selected.record
         ? stripLocal(selected.record, current.type)
@@ -1055,8 +1114,7 @@ function rejectedProfileFields(error, sent) {
   return [...new Set(fields)]
 }
 
-async function pushOutbox(blocked, retries = 3) {
-  const scope = localAccountScope()
+async function pushOutbox(scope, blocked, retries = 3) {
   const { db } = scope
   let batch
   let replaying = false
@@ -1111,8 +1169,8 @@ async function pushOutbox(blocked, retries = 3) {
           current.type !== sent.type ||
           current.expectedRevision !== sent.expectedRevision ||
           (current.version === sent.version
-            ? JSON.stringify(current.record) !== JSON.stringify(sent.record)
-            : !current.version)))
+            ? !sameCopy(current.record, sent.record)
+            : !current.version || current.basedOnOperation !== batch.operationId)))
     )
       blocked.add(id)
     if (!blocked.has(id)) return current
@@ -1120,6 +1178,7 @@ async function pushOutbox(blocked, retries = 3) {
 
   let data
   try {
+    scope.assertCurrent()
     data = await syncApi.commands(batch.operationId, changes)
   } catch (error) {
     scope.assertCurrent()
@@ -1147,7 +1206,7 @@ async function pushOutbox(blocked, retries = 3) {
       })
       // Bound immediate retries for long invalid backlogs. A timeout never
       // reaches this path and still replays the exact saved operation.
-      if (applied && retries > 0) await pushOutbox(blocked, retries - 1)
+      if (applied && retries > 0) await pushOutbox(scope, blocked, retries - 1)
       return true
     }
     let conflict
@@ -1160,6 +1219,7 @@ async function pushOutbox(blocked, retries = 3) {
       const sent = sentById.get(id)
       if (sent?.type !== 'session' || !sent.record) throw error
       const cloud = await syncApi.records()
+      scope.assertCurrent()
       checkRecordPage(cloud)
       const current = cloud.records.find((row) => row.id === id)
       conflict = {
@@ -1204,6 +1264,7 @@ async function pushOutbox(blocked, retries = 3) {
           })
       }
     })
+    scope.assertCurrent()
     if (!applied) return true
     if (conflict) reflectConflict(conflict.id, entry)
     else console.warn('操作 ID 复用，下轮换新 opId 重试')
@@ -1234,7 +1295,10 @@ async function pushOutbox(blocked, retries = 3) {
       } else if (current) {
         // Only rebase a newer local edit. Never replace it with the sent body.
         await applyRevision(ch.id, ch.revision, ch.record, sent.type)
-        await db.outbox.update(current.id, { expectedRevision: ch.revision })
+        await db.outbox.update(current.id, {
+          expectedRevision: ch.revision,
+          basedOnOperation: undefined,
+        })
         if (replaying) followUp = true
       }
     }
@@ -1268,8 +1332,7 @@ async function repairMissedMistake(scope, { id, record, revision }) {
 
 // An already-bootstrapped device may have a cursor past the old revision.
 // Inspect one full snapshot without changing the actual incremental cursor.
-async function reconcileLegacyMistakes() {
-  const scope = localAccountScope()
+async function reconcileLegacyMistakes(scope) {
   const { mistakes, syncMeta } = scope.db
   if (await syncMeta.get(LEGACY_MISTAKE_RECOVERY)) return
   const candidates = await mistakes
@@ -1278,6 +1341,7 @@ async function reconcileLegacyMistakes() {
     )
     .count()
   if (candidates) {
+    scope.assertCurrent()
     const data = await syncApi.records()
     scope.assertCurrent()
     checkRecordPage(data)
@@ -1300,11 +1364,11 @@ async function holdTypeConflict(syncMeta, { id, record, revision }) {
   })
 }
 
-async function pullAll() {
-  const scope = localAccountScope()
+async function pullAll(scope) {
   const localDb = scope.db
   const { outbox, syncMeta } = localDb
   const cursor = (await syncMeta.get('pullCursor'))?.value
+  scope.assertCurrent()
   const data = await syncApi.records(cursor === undefined ? undefined : { since: cursor })
   scope.assertCurrent()
   let changed = false
@@ -1367,6 +1431,7 @@ async function pullAll() {
       return true
     },
   )
+  scope.assertCurrent()
   // 另一窗口已推进游标或用户刚完成冲突裁决，重新加载其提交的本地视图。
   if (!applied) return true
   if (data.hasMore) queued = true
@@ -1428,8 +1493,7 @@ async function reloadStores({ scope, current } = storeRefreshScope()) {
 }
 
 // 首次登录：把本地所有未同步记录入队（换设备也能恢复）
-async function bootstrapLocal() {
-  const scope = localAccountScope()
+async function bootstrapLocal(scope) {
   const { db } = scope
   const tables = [...SYNCABLE_TABLES.map((name) => db[name]), db.outbox, db.syncMeta]
   await db.transaction('rw', tables, async () => {
@@ -1458,29 +1522,28 @@ let syncing = false
 let queued = false
 let timer = null
 let periodicStarted = false
-let accountSwitches = 0
 let syncCompletion = Promise.resolve()
 
 // 首次同步先把云端记录落到本地，再决定哪些本机记录需要入队。
 // 新设备会本地预置 8 个固定 ID 的默认科目；若先推送，它们的
 // expectedRevision=0 会与云端已有 revision 冲突，产生一串假冲突。
-async function ensureBootstrapped() {
-  if (await db.syncMeta.get('bootstrapDone')) return { ready: true, pulled: false }
+async function ensureBootstrapped(scope) {
+  if (await scope.db.syncMeta.get('bootstrapDone')) return { ready: true, pulled: false }
   let pulled = false
   try {
-    pulled = await pullAll()
+    pulled = await pullAll(scope)
   } catch (e) {
     // 离线首登不抢先入队；下次同步继续重试预拉取，避免制造假冲突。
     console.warn('首次同步预拉取失败，稍后重试', e?.message || e)
     return { ready: false, pulled: false }
   }
-  await bootstrapLocal()
+  await bootstrapLocal(scope)
   return { ready: true, pulled }
 }
 
 // 换号前等待当前批次结束，期间禁止新批次；旧请求始终在旧账号/旧库下收尾。
 export async function pauseSyncForAccountSwitch() {
-  accountSwitches += 1
+  pauseSessions()
   clearTimeout(timer)
   queued = false
   await syncCompletion
@@ -1489,31 +1552,16 @@ export async function pauseSyncForAccountSwitch() {
 }
 
 export function resumeSyncAfterAccountSwitch() {
-  accountSwitches = Math.max(0, accountSwitches - 1)
-  if (!accountSwitches) scheduleSync(0)
+  if (resumeSessions()) scheduleSync(0)
 }
 
 export async function waitForSync() {
   await syncCompletion
 }
 
-function canSyncAccount() {
-  const auth = useAuthStore()
-  const owner = activeAccountId()
-  return (
-    !accountSwitches &&
-    !auth.activatingAccount &&
-    !auth.awaitingLocalAccount &&
-    auth.isLoggedIn &&
-    !auth.isSuperAdmin &&
-    owner !== null &&
-    auth.user?.id === owner &&
-    localAccountScope().isCurrent()
-  )
-}
-
 export async function syncNow() {
-  if (!canSyncAccount()) return
+  const scope = syncSession()
+  if (!scope.ready()) return
   if (syncing) {
     queued = true
     return
@@ -1524,22 +1572,28 @@ export async function syncNow() {
     completeSync = resolve
   })
   try {
-    if (await refreshConflictList()) await reloadStores()
-    const bootstrap = await ensureBootstrapped()
+    // 离线启动时可能只有缓存资料。先验证 Cookie 归属，再允许任何业务请求。
+    if (!scope.auth.accessToken && !(await scope.auth.tryRefresh())) return false
+    scope.assertCurrent()
+    const refresh = { scope, current: scope.isCurrent }
+    if (await refreshConflictList(scope)) await reloadStores(refresh)
+    const bootstrap = await ensureBootstrapped(scope)
     if (!bootstrap.ready) return false
-    await reconcileLegacyMistakes()
+    await reconcileLegacyMistakes(scope)
+    scope.assertCurrent()
     // 先把离线拍的错题图补传为附件 key，再推送记录
-    const uploaded = await flushMistakeImages(enqueueRecord)
-    await flushCommunity()
+    const uploaded = await flushMistakeImages(enqueueRecord, scope)
+    await flushCommunity(scope)
     const blocked = new Set()
-    const pushed = await pushOutbox(blocked)
-    const changed = await pullAll()
+    const pushed = await pushOutbox(scope, blocked)
+    const changed = await pullAll(scope)
     // 首登预拉取后刷新一次：云端默认科目进入 UI，旧数据迁移在 push 之后入队，等下一轮发送。
-    const resolvedElsewhere = await refreshConflictList()
+    const resolvedElsewhere = await refreshConflictList(scope)
     if (changed || pushed || uploaded.length || bootstrap.pulled || resolvedElsewhere)
-      await reloadStores()
+      await reloadStores(refresh)
+    scope.assertCurrent()
     if (blocked.size) return false
-    await db.syncMeta.put({ key: 'lastSyncAt', value: Date.now() })
+    await scope.db.syncMeta.put({ key: 'lastSyncAt', value: Date.now() })
     return true
   } catch (e) {
     console.warn('同步失败，下次再试', e?.message || e)
@@ -1555,9 +1609,12 @@ export async function syncNow() {
 }
 
 export function scheduleSync(delay = 1500) {
-  if (!canSyncAccount()) return
+  const scope = syncSession()
+  if (!scope.ready()) return
   clearTimeout(timer)
-  timer = setTimeout(() => syncNow(), delay)
+  timer = setTimeout(() => {
+    if (scope.ready()) syncNow()
+  }, delay)
 }
 
 // 登录后调用：首登全量 + 定时 + 回到前台时同步
