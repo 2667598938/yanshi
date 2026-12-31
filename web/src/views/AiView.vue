@@ -277,6 +277,18 @@ async function refreshWallet() {
   try {
     const summary = await aiPlatform.wallet()
     if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
+    // 只有明确的停用响应才允许走免费通道。异常摘要不能把计量请求降级成普通对话。
+    if (
+      summary?.policy_version !== 'isolated-text-v1' ||
+      !Number.isSafeInteger(summary.available) ||
+      summary.available < 0 ||
+      !Number.isSafeInteger(summary.reserved) ||
+      summary.reserved < 0
+    ) {
+      walletUnavailable.value = false
+      walletError.value = true
+      return
+    }
     wallet.value = summary
     walletError.value = false
     walletUnavailable.value = false

@@ -174,6 +174,10 @@ beforeEach(async () => {
   localStorage.removeItem('yanshi:ai-theme')
   sessionStorage.clear()
   Object.values(aiPlatform).forEach((fn) => fn.mockReset())
+  // 普通免费模式由服务端明确返回钱包未启用。
+  aiPlatform.wallet.mockRejectedValue(
+    Object.assign(new Error('钱包未启用'), { status: 409, code: 40920 }),
+  )
   aiPlatform.catalog.mockResolvedValue({
     models: [],
     default_model_id: null,
@@ -2788,4 +2792,32 @@ it('当前窗口文字与另一窗口的草稿不一致时，不拼接另一份�
   expect(wrapper.text()).not.toContain('另一窗资料.pdf')
   expect(await db.kv.get('ai:draft')).toEqual(saved)
   expect(aiApi.chatStream).not.toHaveBeenCalled()
+})
+
+it.each([
+  null,
+  { policy_version: 'unknown', available: 10, reserved: 0 },
+  { policy_version: 'isolated-text-v1', available: -1, reserved: 0 },
+  { policy_version: 'isolated-text-v1', available: 1, reserved: null },
+])('钱包返回异常摘要 %j 时阻止报价和直接发送，恢复后区分零余额', async (summary) => {
+  isolatedCatalog()
+  aiPlatform.wallet.mockResolvedValueOnce(summary)
+  await render({ consent: false })
+  const draft = wrapper.get('.composer textarea')
+  await draft.setValue('保留这条问题')
+  await draft.trigger('keydown', { key: 'Enter' })
+  expect(wrapper.get('.send-btn').element.disabled).toBe(true)
+  expect(wrapper.text()).toContain('研时额度暂不可读')
+  expect(aiPlatform.quote).not.toHaveBeenCalled()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+  aiPlatform.wallet.mockResolvedValueOnce({
+    policy_version: 'isolated-text-v1',
+    available: 0,
+    reserved: 0,
+  })
+  await wrapper.get('[aria-label="刷新平台额度"]').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('研时额度可用 0')
+  expect(draft.element.value).toBe('保留这条问题')
 })
