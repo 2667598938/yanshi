@@ -211,6 +211,10 @@ function switchTab(next) {
 const pendingRenewal = ref('')
 const renewalMissing = ref(false)
 const renewalSlot = (id) => `yanshi:renewal:${auth.user.id}:${id}`
+function missingRenewal(error) {
+  // 旧服务未注册回执路由时也返回 404。只认可该路由明确给出的未命中。
+  return error?.status === 404 && error.code === 40401 && error.message === '续期回执不存在'
+}
 function matchesReceipt(receipt, id, key) {
   return (
     receipt?.user_id === id &&
@@ -241,7 +245,7 @@ async function readRenewal() {
     await loadAll()
   } catch (e) {
     if (!current()) return
-    renewalMissing.value = e.status === 404
+    renewalMissing.value = missingRenewal(e)
     toast(renewalMissing.value ? '暂未查到回执，请稍后再查' : '无法核实续期，请勿重复提交')
   } finally {
     vipBusy.value = false
@@ -318,6 +322,11 @@ async function submitVip() {
       )
         return toast('会员期限不完整，请刷新')
       payload.request_id = crypto.randomUUID()
+      const missing = await adminApi
+        .renewalReceipt(target.id, payload.request_id)
+        .then(() => false, missingRenewal)
+      if (!current()) return
+      if (!missing) return toast('无法确认续期接口版本，请刷新页面后再试')
       payload.expected_vip_until = latest.vip_until
       payload.expected_vip_permanent = latest.vip_permanent
       sessionStorage.setItem(renewalSlot(target.id), payload.request_id)
