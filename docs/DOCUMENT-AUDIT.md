@@ -4,6 +4,27 @@
 
 **本次归档 64 个文件，原件合计 6,845,790 字节，仓库实际释放 0 字节。** 22 组相同内容中有固定摘要、测试、原始交接和审计依赖，未删除任何副本。当前最容易误读的三处是身份准入 18/18、旧候选 CI 和发布清单的覆盖数。
 
+## 2026-12-31 复核增补
+
+主线 [886d6b99](https://github.com/2667598938/yanshi/tree/886d6b99f78febec3e506903e828681b19d96a34) 的文档核对详见[核验记录](specification-baseline/evidence/20261231-document-recheck/README.md)。以下各表、字节、重复组和阻塞引用行号仍以 df91dd29 为准，按原版本定位。未新增搬移。
+
+- K1 已切换为四通道并行。[项目状态](specification-baseline/management/STATUS.md)取代旧进度页。K3、K5 的人工用例差异见[旧预期对照](DOCUMENT-MAP.md#人工用例中的旧预期)。原清单仍受候选摘要约束。
+- K9 已从固定提交重新读取全部 54 份原件，包括隔离分支 8 份。历史 ZIP 清单另有 4 行未核实。[原件核验](specification-baseline/evidence/20261231-document-recheck/README.md#原件核验)列出范围与缺口。
+- [#319](https://github.com/2667598938/yanshi/issues/319) 四项任务和交接已可定位。12 项候选清单摘要相符，独审仍待完成。28 条失效链接均有[可用对照](specification-baseline/evidence/20261231-document-recheck/README.md#历史链接对照)，涉及四份需保留原字节的材料。
+
+### 归档后复查
+
+将 CSV 的“归档去向”优先于“基线路径”解析，在 886d6b99 可定位全部 1,196 份资料和 64 份指引。与 df91dd29 逐项核对，1,193 份字节相同。另三份为[迁移记录](#迁移记录和阻塞引用)中列明的两份改链原件与实现记录。加上地图、审计和 CSV，覆盖该版可治理范围内的全部 1,263 份文件。本次修改后的文档仍按各自提交追溯。
+
+将 [已归档的冒烟清单](archive/specification-baseline/evidence/20261209-deploy-readiness/SHA256SUMS.txt)计入，在 886d6b99 重算原有 94 份清单的 552 条路径。386 条相同、166 条不同、0 条缺失。仍有 27 份清单含差异。与 df91dd29 相比，新增差异均为 web 路径。
+
+| 旧清单 | 新增差异 |
+| --- | --- |
+| [20261229-confirm-account](specification-baseline/evidence/20261229-confirm-account/SHA256SUMS.txt) | `web/src/components/SessionIssues.vue`、`web/tests/session-issues.test.js` |
+| [20261229-image-codecs-ci](specification-baseline/evidence/20261229-image-codecs-ci/SHA256SUMS.txt) | `web/src/stores/timer.js`、`web/src/views/MeView.vue` |
+
+所有差异合计涉及 65 个不同路径。被清单列明的证据原件未见摘要变化。历史代码摘要须绑定对应候选，不能据此推断新版本的运行结果。
+
 ## 口径与复核
 
 - GitHub 的 main 与指定提交一致。普通 Git HTTPS 取回时返回 403，改用该提交的源码快照和仓库所有者连接。按原始字节及执行位重建的 Git 树为 `599bdf909282845dc6e58ef7dc94b0ea07469b7a`，与远端基线树一致。全仓检索覆盖 2,163 个跟踪文件。
@@ -45,7 +66,7 @@
 
 | 范围 | 基线核对结果 | 处理 |
 | --- | --- | --- |
-| [R1 原件](specification-baseline/review-archives/unified-inventory-20261202/import-status.json) | `r1_full_import` 的 main 回读版本为 `f4360154592d6e2635208b041792000691f04643`。18 + 11 + 17 份原件在本基线 SHA-256 全符。三个 original.zip 内的 17、10、16 个文件成员均可按摘要匹配 | A 准入目录现有 21 份，新增的 `evidence/a5-*` 三份不在 18 份中。隔离分支的 8 份登记于 `deb4f444126905b90fef07dca35081ee347dc661`，本次未重新下载 |
+| [R1 原件](specification-baseline/review-archives/unified-inventory-20261202/import-status.json) | `r1_full_import` 的 main 回读版本为 `f4360154592d6e2635208b041792000691f04643`。18 + 11 + 17 份原件在本基线 SHA-256 全符。三个 original.zip 内的 17、10、16 个文件成员均可按摘要匹配 | A 准入目录现有 21 份，新增的 `evidence/a5-*` 三份不在 18 份中。隔离分支的 8 份登记于 `deb4f444126905b90fef07dca35081ee347dc661`，df91dd29 审计时未重新下载，12 月 31 日已回读全部 8 份 |
 | [历史盘点](specification-baseline/review-archives/R-HIST-round2/README.md) | 49 条 ZIP 记录中，当前 historical-originals/zips 的 38 个均能匹配清单。第二轮另有 [7 条回读](specification-baseline/review-archives/R-HIST-round2/remote-readback-delta.json)，合计 45 条历史核验记录 | F4-04 原包 1 条待归档，3 条隔离。96 个独立文件为 77 个父包成员匹配、2 个 Git blob 匹配、17 个待处置。保留 [#18](https://github.com/2667598938/yanshi/issues/18)，不导入隔离包 |
 | 12 月 7–9 日 | [交接](specification-baseline/evidence/serial-handoff-20261207/README.md)基准 `591ad256`。8 日 7 包 23 份，9 日 18 包 103 份。含登录、商业、客服、公告、帮助与部署检查 | 旧浏览器截图与环境观察保留复现价值。[已迁入的 HTTP 冒烟](archive/specification-baseline/evidence/20261209-deploy-readiness/README.md)绑定迁移 `b4d6f8a0c2e4`，AI 计费跳过 |
 | 12 月 28–30 日 | 28 日 47 包 179 份，侧重 AI、支付、运营和媒体。29 日 46 包 95 份，侧重同步、错题、房间与集成。30 日 5 包 5 份，侧重账号恢复、游客升级与门禁工具 | 98 份 README 中 88 份提及旧基准 `89aee4c7`。按具体候选重新确认。检查范围见[工作流覆盖记录](specification-baseline/evidence/20261230-workflow-coverage/README.md) |
@@ -61,7 +82,7 @@
 
 | 编号 | 容易混用的记录 | 核对结果和清理建议 |
 | --- | --- | --- |
-| K1 | [根入口](../README.md)的四人开工、[旧派工](four-codex/codex-1/)与[当前协议](specification-baseline/COLLABORATION-PROTOCOL.md#当前协作模式) | 本基线串行空闲。旧分支不可据此领任务。建议入口维护者把历史分工移到当前说明后 |
+| K1 | [根入口](../README.md)的四人开工、[旧派工](four-codex/codex-1/)与[当前协议](specification-baseline/COLLABORATION-PROTOCOL.md#当前协作模式) | df91dd29 当时为串行空闲。旧分支不可据此领任务。建议入口维护者把历史分工移到当前说明后 |
 | K2 | [10 月规则](design-2026-10-25/PRD-当前规则.md)与[决策 16](specification-baseline/spec/16-decision-log.md)都带权威措辞 | 10 月包说明当时实现。规则变更按批准条款和后续增量核定，用需求 ID 连接人工用例和交付矩阵 |
 | K3 | [密码内测](archive/functional-qa-2026-10-29.md)、[开放目标](upgrade-53-61.md)、验收清单开头及 T225 | [代码默认](../server/app/config.py)为密码专用关闭、email、qq.com、上限 100。GitHub 与 10,000 是另列的开放配置。将默认、目标和已部署三栏分开 |
 | K4 | [双栏玻璃卡](archive/login-layout-2026-10-28.md)与[像素小屋](pixel-login-2026-10-28.md)，旧 Neural 与[阅读空间](neural-ai-and-brand-2026-10-28.md) | 视觉已更替，账号修复仍可追溯。保留 10 月 28 日图库和原图集跳转 |
