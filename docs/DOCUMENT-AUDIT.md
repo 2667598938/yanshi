@@ -12,6 +12,13 @@
 - K9 已从固定提交重新读取全部 54 份原件，包括隔离分支 8 份。历史 ZIP 清单另有 4 行未核实。[原件核验](specification-baseline/evidence/20261231-document-recheck/README.md#原件核验)列出范围与缺口。
 - [#319](https://github.com/2667598938/yanshi/issues/319) 四项任务和交接已可定位。12 项候选清单摘要相符，独审仍待完成。28 条失效链接均有[可用对照](specification-baseline/evidence/20261231-document-recheck/README.md#历史链接对照)，涉及四份需保留原字节的材料。
 
+### 两次文档变更
+
+- [#445](https://github.com/2667598938/yanshi/pull/445) 以 df91dd29 为基线建立[地图](DOCUMENT-MAP.md)、本审计和[逐文件清单](DOCUMENT-INVENTORY.csv)。64 份迁移材料按[迁移记录](#迁移记录和阻塞引用)查找，原位指引不重复计作原件。
+- [#470](https://github.com/2667598938/yanshi/pull/470) 以 886d6b99 为复核快照，除地图和审计外，还校订了[入群设计](group-admission-design.md)、[群组增量](group-incremental-and-atmosphere.md)、[实现记录](implementation-status.md)、[人工交易](manual-commerce-operation.md)、[发布准备](release-readiness-2026-12-09.md)和[房间共享](room-sharing-2026-10-29.md)。核验包包括[说明](specification-baseline/evidence/20261231-document-recheck/README.md)、[逐项结果](specification-baseline/evidence/20261231-document-recheck/checks.json)和[摘要清单](specification-baseline/evidence/20261231-document-recheck/SHA256SUMS.txt)。
+
+在 [42bdc963](https://github.com/2667598938/yanshi/tree/42bdc963b137b827689c23f28660e63b19d9c3cc) 补查当日新增的 9 个 issue，见[问题与资料对照](DOCUMENT-MAP.md#12-月-31-日新增问题)。按核验对象区分实收处置（#449）、AI 收费和凭据（#450、#451）、会员权益与重复操作（#452、#453、#471）、审计和待审列表（#454、#455）及梦校撤图（#469）。这些条目仅补充检索入口，不计入原清单统计，也不证明修复已通过验收。
+
 ### 归档后复查
 
 将 CSV 的“归档去向”优先于“基线路径”解析，在 886d6b99 可定位全部 1,196 份资料和 64 份指引。与 df91dd29 逐项核对，1,193 份字节相同。另三份为[迁移记录](#迁移记录和阻塞引用)中列明的两份改链原件与实现记录。加上地图、审计和 CSV，覆盖该版可治理范围内的全部 1,263 份文件。本次修改后的文档仍按各自提交追溯。
