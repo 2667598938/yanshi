@@ -1,5 +1,7 @@
 """The same object key in a different store is not a deletion target."""
 
+import json
+import zipfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -8,9 +10,10 @@ from alembic.config import Config
 from sqlalchemy import create_engine, select, text
 
 from alembic import command
+from app.database import make_database
 from app.models import Attachment
 from app.services import attachments
-from app.services.image_storage import ImageStorage
+from app.services.image_storage import LOCAL_ORIGIN, ImageStorage
 from app.tests.test_attachment import retry_upload, upload
 from app.tests.test_attachment_recovery import FakeBucket
 from app.tests.test_room_sharing import admin
@@ -167,3 +170,56 @@ def test_location_migration_does_not_infer_history_or_discard_evidence(tmp_path,
     with engine.connect() as db:
         assert db.execute(text("SELECT location_tag FROM attachments")).scalar_one() == "f" * 64
     engine.dispose()
+
+
+def test_backup_rejects_wrong_root_and_verified_restore_remains_readable(
+    client, tmp_path, monkeypatch
+):
+    from app.services.backup import create_backup, verify_and_restore
+
+    state = client.app.state
+    headers = admin(client)
+    if not state.settings.is_sqlite:
+        pytest.skip("SQLite archive only")
+    key = retry_upload(client, headers).json()["data"]["key"]
+    settings = state.settings
+    original = (settings.image_directory / key).read_bytes()
+    wrong = tmp_path / "different"
+    (wrong / key).parent.mkdir(parents=True)
+    (wrong / key).write_bytes(b"x" * len(original))
+    with pytest.raises(ValueError, match="存储位置"):
+        create_backup(settings.model_copy(update={"image_directory": wrong}), tmp_path / "wrong")
+
+    archive = create_backup(settings, tmp_path / "backups", verify_restore=True)
+    assert not (settings.image_directory / LOCAL_ORIGIN).exists()
+    # Losing the origin must fail even if an older exporter also dropped it
+    # from the manifest. Never silently bind to the new target directory.
+    incomplete = tmp_path / "missing-origin.zip"
+    with zipfile.ZipFile(archive) as source, zipfile.ZipFile(incomplete, "w") as copy:
+        manifest = json.loads(source.read("manifest.json"))
+        del manifest["files"]["uploads/" + LOCAL_ORIGIN]
+        for name in manifest["files"]:
+            copy.writestr(name, source.read(name))
+        copy.writestr("manifest.json", json.dumps(manifest))
+    restored = tmp_path / "verified"
+    with pytest.raises(ValueError, match="存储位置"):
+        verify_and_restore(incomplete, restored)
+    assert not restored.exists()
+    verify_and_restore(archive, restored)
+    url = "sqlite:///" + str(restored / "database.sqlite")
+    copied = settings.model_copy(
+        update={"image_directory": restored / "uploads", "database_url": url}
+    )
+    engine, sessions = make_database(url)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(state, "settings", copied)
+            patch.setattr(state, "session_factory", sessions)
+            view = client.get(ROOT + "/view", headers=headers, params={"key": key})
+            assert view.is_success and view.content == original
+            assert client.delete(ROOT, headers=headers, params={"key": key}).is_success
+            assert not (copied.image_directory / key).exists()
+        assert (settings.image_directory / key).read_bytes() == original
+        assert (wrong / key).read_bytes() == b"x" * len(original)
+    finally:
+        engine.dispose()

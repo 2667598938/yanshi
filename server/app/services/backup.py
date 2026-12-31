@@ -15,6 +15,8 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from .image_storage import LOCAL_ORIGIN, local_location
+
 
 def sha256(path):
     digest = hashlib.sha256()
@@ -41,13 +43,14 @@ def _required_objects(snapshot):
         "sqlite://", creator=lambda: sqlite3.connect(snapshot.as_uri() + "?mode=ro", uri=True)
     )
     local_sizes = {}
+    origin = None
     has_cloud = False
     try:
         with Session(engine) as db:
             if not db.scalar(
                 text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='attachments'")
             ):
-                return {}, False
+                return {}, False, None
             # Read legacy schemas without loading new ORM columns. When a very
             # old schema lacks ownership metadata we cannot prove safe deletion.
             columns = {row.name for row in db.execute(text("PRAGMA table_info(attachments)"))}
@@ -55,6 +58,10 @@ def _required_objects(snapshot):
             fields = (
                 "uploader_id, biz_type" if has_owner else "NULL AS uploader_id, 'ops' AS biz_type"
             )
+            if "location_tag" in columns:
+                fields += ", location_tag"
+            else:
+                fields += ", NULL AS location_tag"
             rows = db.execute(
                 text(
                     f"SELECT object_key, storage_backend, size_bytes, deleted_at, {fields} "
@@ -85,12 +92,16 @@ def _required_objects(snapshot):
                     if not legacy and used is not None and row.object_key not in used:
                         continue
                 if row.storage_backend == "local":
+                    if row.location_tag is not None:
+                        if origin is not None and row.location_tag != origin:
+                            raise ValueError("备份含多处本地附件存储位置")
+                        origin = row.location_tag
                     local_sizes["uploads/" + row.object_key] = row.size_bytes
                 else:
                     has_cloud = True
     finally:
         engine.dispose()
-    return local_sizes, has_cloud
+    return local_sizes, has_cloud, origin
 
 
 def _check_local_objects(expected, files):
@@ -119,9 +130,17 @@ def create_backup(settings, output, *, verify_restore=False):
             closing(sqlite3.connect(snapshot)) as dst,
         ):
             src.backup(dst)
-        expected_local_sizes, has_cloud_objects = _required_objects(snapshot)
+        expected_local_sizes, has_cloud_objects, origin = _required_objects(snapshot)
         files = {"database.sqlite": snapshot}
         uploads = Path(settings.image_directory).resolve()
+        if origin is not None:
+            if local_location(uploads) != origin:
+                raise ValueError("备份的本地附件存储位置与数据库记录不一致")
+            # Include the verified origin in the checksummed file list, without
+            # modifying the live uploads directory or the database.
+            marker = staging / LOCAL_ORIGIN
+            marker.write_text(origin, encoding="ascii")
+            files["uploads/" + LOCAL_ORIGIN] = marker
         # Legacy local attachments can coexist with new Qiniu uploads after migration.
         if uploads.exists():
             for path in uploads.rglob("*"):
@@ -211,7 +230,9 @@ def verify_and_restore(archive_path, target=None):
                 if db.execute("PRAGMA foreign_key_check").fetchone():
                     raise ValueError("数据库外键校验失败")
             # A matching ZIP and manifest alone cannot detect an omission at backup time.
-            sizes, has_cloud = _required_objects(staging / "database.sqlite")
+            sizes, has_cloud, origin = _required_objects(staging / "database.sqlite")
+            if origin is not None and local_location(staging / "uploads") != origin:
+                raise ValueError("恢复的本地附件存储位置与数据库记录不一致")
             _check_local_objects(sizes, manifest["files"])
             if has_cloud or manifest.get("storage") != "local":
                 manifest["objects_included"] = False

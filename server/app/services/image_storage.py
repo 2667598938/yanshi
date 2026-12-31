@@ -14,12 +14,31 @@ from ..errors import ApiError
 KEY_RE = re.compile(r"(avatar|mistake|school|inspiration|ai|ops|proof)/[0-9]+/[a-f0-9]{32}\.jpg")
 
 
+LOCAL_ORIGIN = ".yanshi-attachment-origin"
+
+
+def local_location(root):
+    # A verified backup can move as a unit without rewriting its SQLite snapshot.
+    root = root.resolve()
+    marker = root / LOCAL_ORIGIN
+    if marker.is_symlink():
+        raise ApiError(503, 50301, "附件存储位置标记无效")
+    try:
+        with marker.open("rb") as stream:
+            origin = stream.read(65)
+    except FileNotFoundError:
+        return hashlib.sha256(str(root).encode()).hexdigest()
+    except OSError:
+        raise ApiError(503, 50301, "附件存储位置不可用") from None
+    if not re.fullmatch(rb"[a-f0-9]{64}", origin):
+        raise ApiError(503, 50301, "附件存储位置标记无效")
+    return origin.decode("ascii")
+
+
 def storage_location(settings, backend):
-    # Never run an old cleanup against a replacement bucket or upload root.
-    source = (
-        settings.qiniu_bucket if backend == "qiniu" else str(settings.image_directory.resolve())
-    )
-    return hashlib.sha256(source.encode()).hexdigest()
+    if backend == "qiniu":
+        return hashlib.sha256(settings.qiniu_bucket.encode()).hexdigest()
+    return local_location(settings.image_directory)
 
 
 class ImageStorage:
