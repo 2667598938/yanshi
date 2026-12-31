@@ -81,8 +81,12 @@ def check_reclaim(client, *, from_backup, current_slot=False):
         browser = pw.chromium.launch(executable_path=os.getenv("MISTAKE_CHROMIUM"))
         errors = []
 
-        def device(path):
-            ctx = browser.new_context(locale="zh-CN", service_workers="block")
+        def device(path, width=1280):
+            ctx = browser.new_context(
+                locale="zh-CN",
+                service_workers="block",
+                viewport={"width": width, "height": 844},
+            )
             ctx.route(re.compile(rf"^(?!{re.escape(origin)}/)"), lambda r: r.abort())
             assert ctx.request.post(origin + "/api/v1/auth/login", data=credentials).ok
             p = ctx.new_page()
@@ -202,7 +206,10 @@ def check_reclaim(client, *, from_backup, current_slot=False):
                 assert old == saved["images"] + saved["answerImages"]
             else:
                 assert set(old).isdisjoint(saved["images"] + saved["answerImages"])
-            fresh = device("/mistakes")
+            fresh = device("/mistakes", width=390)
+            expect(fresh.locator(".mk-card")).to_have_count(1, timeout=20000)
+            fresh.reload(wait_until="domcontentloaded")
+            expect(fresh.locator(".mk-card")).to_have_count(1, timeout=20000)
             fresh.locator(".mk-card").click()
             expect(fresh.locator(".dk-imgs img")).to_have_js_property(
                 "naturalWidth", 101
@@ -211,6 +218,7 @@ def check_reclaim(client, *, from_backup, current_slot=False):
             expect(fresh.locator(".dk-imgs img").nth(1)).to_have_js_property(
                 "naturalWidth", 123
             )
+            assert records() == [saved]
             assert not errors, errors
         finally:
             browser.close()
