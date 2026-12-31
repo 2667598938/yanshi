@@ -92,6 +92,9 @@ if [[ "$mode" != migration ]]; then
             app/tests/test_attachment_loopback.py \
             app/tests/test_attachment_recovery.py::test_recover_object_after_exit_before_commit \
             app/tests/test_attachment_recovery.py::test_upload_shutdown_failure_preserves_intent_and_retry \
+            app/tests/test_attachment_retention.py::test_cross_owner_legacy_references_and_restore \
+            app/tests/test_attachment_retention.py::test_help_revision_commits_while_upload_waits_for_image \
+            app/tests/test_attachment_retention.py::test_shared_content_rejects_private_or_missing_images \
             app/tests/test_attachment_retention.py::test_business_references_survive_cleanup \
             app/tests/test_attachment_retention.py::test_reclaim_only_confirmed_images_still_unreferenced \
             app/tests/test_attachment_retention.py::test_campaign_images_require_shared_assets \
