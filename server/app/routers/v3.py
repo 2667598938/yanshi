@@ -42,7 +42,6 @@ from ..serializers import iso
 from ..services.stars import STAR_RULES, award_stars, star_balance
 from ..services.write_guard import account_write
 from ..time import utcnow
-from .public import config_get
 
 router = APIRouter(prefix="/api/v1/v3", tags=["v3"])
 
@@ -65,13 +64,6 @@ def _owned(db, model, row_id, user_id):
     if row is None or getattr(row, "user_id", None) != user_id:
         raise ApiError(404, 40401, "资源不存在")
     return row
-
-
-def _exam_date(db, user) -> date:
-    try:
-        return date.fromisoformat(user.exam_date or config_get(db, "exam_date", "2027-12-25"))
-    except (ValueError, TypeError):
-        return date(2027, 12, 25)
 
 
 def _task_records(db, user_id):
@@ -1152,11 +1144,21 @@ def apply_template(key: str, user=Depends(get_current_user), db=Depends(get_db))
     template = next((t for t in SCHEDULE_TEMPLATES if t["key"] == key), None)
     if template is None:
         raise ApiError(404, 40401, "模板不存在")
-    exam = _exam_date(db, user)
     created, skipped = [], 0
     with account_write(db, user.id):
-        for idx, item in enumerate(template["items"]):
-            target = (exam - timedelta(days=item["offset_days_before_exam"])).isoformat()
+        # Authentication may have loaded the profile before another device edited it.
+        db.refresh(user, attribute_names=["exam_date"])
+        try:
+            exam = date.fromisoformat(user.exam_date)
+            if exam.isoformat() != user.exam_date:
+                raise ValueError
+            targets = [
+                (exam - timedelta(days=item["offset_days_before_exam"])).isoformat()
+                for item in template["items"]
+            ]
+        except (ValueError, TypeError, OverflowError):
+            raise ApiError(409, 40901, "请先设置有效的个人考试日期，再应用备考模板") from None
+        for idx, (item, target) in enumerate(zip(template["items"], targets, strict=True)):
             record_id = f"tpl-{key}-{idx}"
             if _create_time_node(db, user.id, record_id, item["title"], target):
                 created.append({"id": record_id, "title": item["title"], "target_date": target})

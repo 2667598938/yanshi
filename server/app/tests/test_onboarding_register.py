@@ -106,3 +106,19 @@ def test_unknown_exam_date_defers_default_nodes_and_keeps_personal_nodes(client)
     assert after["node-personal"] == before["node-personal"]
     assert after["time-node-exam"]["target_date"] == personal["target_date"]
     assert nodes() == after
+
+
+def test_template_needs_personal_exam_date_and_can_retry(client):
+    data = _register(client, "template-anchor@test.com")
+    headers = {"Authorization": "Bearer " + data["access_token"]}
+    path = "/api/v1/v3/schedule-templates/foundation/apply"
+    rejected = client.post(path, headers=headers)
+    assert rejected.status_code == 409
+    assert client.get("/api/v1/time-nodes", headers=headers).json()["data"] == []
+    assert client.put(
+        "/api/v1/users/me", headers=headers, json={"exam_date": "2030-12-21"}
+    ).is_success
+    applied = client.post(path, headers=headers).json()["data"]
+    assert applied["exam_date"] == "2030-12-21"
+    assert applied["nodes"][0]["target_date"] == "2029-12-21"
+    assert client.post(path, headers=headers).json()["data"]["created"] == 0
