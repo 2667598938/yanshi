@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, get_admin, get_current_user, get_db
 from ..errors import ApiError, ok
-from ..models import CommerceProduct
+from ..models import CommerceProduct, CommerceRefund
 from ..models.commerce import CommerceBill
 from ..schemas.commerce import (
     CheckoutQuoteInput,
@@ -24,6 +24,7 @@ from ..schemas.commerce import (
 )
 from ..serializers import iso
 from ..services import commerce, commerce_checks, merchant_bills
+from ..services.review_pages import review_page
 from ..time import utcnow
 
 router = APIRouter(prefix="/api/v1", tags=["commerce"])
@@ -355,7 +356,17 @@ def admin_orders(db=Depends(get_db), admin=Depends(get_admin)):
 
 
 @router.get("/admin/commerce/refunds")
-def admin_refunds(db=Depends(get_db), admin=Depends(get_admin)):
+def admin_refunds(
+    status: str = Query(default=""),
+    paged: bool = False,
+    after: int = Query(0, ge=0, le=2147483647),
+    through: int = Query(0, ge=0, le=2147483647),
+    limit: int = Query(25, ge=1, le=100),
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    if paged:
+        return ok(review_page(db, CommerceRefund, status, after, through, limit))
     return ok(commerce.admin_refunds(db))
 
 
