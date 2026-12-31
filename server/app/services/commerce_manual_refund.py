@@ -1,4 +1,4 @@
-"""Validate a previously completed offline refund. Never initiate a transfer."""
+"""Validate offline evidence under order and buyer locks. Never transfer funds."""
 
 from sqlalchemy import select
 
@@ -12,9 +12,64 @@ def manual_source(order):
     return "manual:" + order.order_no
 
 
+def _owns_grant(order, buyer, now):
+    return (
+        not is_legacy_permanent(buyer)
+        and buyer.vip_until is not None
+        and buyer.vip_until > now
+        and getattr(buyer, "vip_source_order_no", None) == manual_source(order)
+    )
+
+
 def require_original_grant(db, order, buyer, receipt, evidence, now):
-    """Caller holds the order and buyer locks. Reject before any financial write."""
-    snapshot = order.product_snapshot or {}
+    """Reject before changing a receipt, the order, the ledger or membership."""
+    days = _verify_original(db, order, buyer, receipt, evidence)
+    if not _owns_grant(order, buyer, now) or _has_refund(receipt):
+        _reject()
+    return days
+
+
+def record_unresolved(db, order, buyer, receipt, evidence, now, actor_id):
+    """Explicit, already-paid evidence only. Keep the order, ledger and buyer intact.
+
+    Caller holds all three locks and commits the pending audit and receipt together.
+    An existing receipt can be replayed only by its original actor.
+    """
+    _verify_original(db, order, buyer, receipt, evidence)
+    if _has_refund(receipt):
+        if (
+            receipt.refunded_at is not None
+            and receipt.refunded_by == actor_id
+            and receipt.refund_reference == evidence.refund_reference
+            and receipt.refund_note == evidence.note
+        ):
+            return False
+        _reject()
+    if _owns_grant(order, buyer, now):
+        _reject()
+    receipt.refund_reference = evidence.refund_reference
+    receipt.refunded_at = now
+    receipt.refunded_by = actor_id
+    receipt.refund_note = evidence.note
+    return True
+
+
+def _has_refund(receipt):
+    return any(
+        value is not None
+        for value in (
+            receipt.refund_reference,
+            receipt.refunded_at,
+            receipt.refunded_by,
+            receipt.refund_note,
+        )
+    )
+
+
+def _verify_original(db, order, buyer, receipt, evidence):
+    snapshot = order.product_snapshot
+    if not isinstance(snapshot, dict):
+        _reject()
     days = snapshot.get("days")
     if (
         order.source != "manual"
@@ -23,31 +78,20 @@ def require_original_grant(db, order, buyer, receipt, evidence, now):
         or order.amount_cents <= 0
         or not order.confirmed_at
         or not order.fulfilled_at
+        or order.confirmed_at > order.fulfilled_at
         or order.cancelled_at is not None
         or snapshot.get("kind") != "membership"
         or type(days) is not int
         or days <= 0
-        or is_legacy_permanent(buyer)
-        or not buyer.vip_until
-        or buyer.vip_until <= now
-        or getattr(buyer, "vip_source_order_no", None) != manual_source(order)
         or receipt is None
         or receipt.order_id != order.id
         or receipt.user_id != buyer.id
-        or not receipt.payment_reference.strip()
+        or not (receipt.payment_reference or "").strip()
         or receipt.amount_cents != order.amount_cents
         or receipt.currency != order.currency
-        or any(
-            value is not None
-            for value in (
-                receipt.refund_reference,
-                receipt.refunded_at,
-                receipt.refunded_by,
-                receipt.refund_note,
-            )
-        )
         or evidence is None
         or evidence.refund_completed is not True
+        or getattr(evidence, "payment_reference", None) != receipt.payment_reference
         or evidence.amount_cents != order.amount_cents
         or evidence.currency != order.currency
         or not evidence.refund_reference.strip()

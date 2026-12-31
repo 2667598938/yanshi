@@ -5,7 +5,7 @@ import pytest
 
 from app.errors import ApiError
 from app.models.operations import CommerceManualLedger
-from app.services.commerce_manual_refund import require_original_grant
+from app.services.commerce_manual_refund import record_unresolved, require_original_grant
 from app.time import utcnow
 
 
@@ -23,6 +23,12 @@ from app.time import utcnow
         "wrong_amount",
         "no_proof",
         "wrong_currency",
+        "wrong_original_reference",
+        "missing_original_reference",
+        "invalid_snapshot",
+        "invalid_days",
+        "blank_reference",
+        "credit_after_fulfillment",
         "not_completed",
         "duplicate",
         "missing",
@@ -74,6 +80,18 @@ def test_manual_grant_requires_exact_original_proof(case):
         refund_reference="return-7",
         note="已线下完成",
     )
+    if case != "missing_original_reference":
+        evidence.payment_reference = (
+            "another" if case == "wrong_original_reference" else "offline-7"
+        )
+    if case == "invalid_snapshot":
+        order.product_snapshot = ["legacy"]
+    if case == "invalid_days":
+        order.product_snapshot["days"] = True
+    if case == "blank_reference":
+        receipt.payment_reference = " "
+    if case == "credit_after_fulfillment":
+        order.confirmed_at = now + timedelta(hours=1)
     engine = create_engine("sqlite://")
     CommerceManualLedger.__table__.create(engine)
     with Session(engine) as db:
@@ -107,4 +125,28 @@ def test_manual_grant_requires_exact_original_proof(case):
             with pytest.raises(ApiError) as exc:
                 require_original_grant(*args)
             assert exc.value.status == 409
+
+        original_order = vars(order).copy()
+        original_buyer = vars(buyer).copy()
+        original_receipt = vars(receipt).copy()
+        if case in {"expired", "online", "later_manual", "gift", "permanent"}:
+            assert record_unresolved(*args, actor_id=4) is True
+            assert receipt.refund_reference == "return-7"
+            assert receipt.refunded_at == now and receipt.refunded_by == 4
+            # A second submission, a different operator and a changed voucher
+            # must never replace the original proof.
+            saved = vars(receipt).copy()
+            assert record_unresolved(*args, actor_id=4) is False
+            with pytest.raises(ApiError) as other:
+                record_unresolved(*args, actor_id=5)
+            assert other.value.status == 409
+            evidence.refund_reference = "another"
+            with pytest.raises(ApiError) as changed:
+                record_unresolved(*args, actor_id=4)
+            assert changed.value.status == 409 and vars(receipt) == saved
+        else:
+            with pytest.raises(ApiError) as rejected:
+                record_unresolved(*args, actor_id=4)
+            assert rejected.value.status == 409 and vars(receipt) == original_receipt
+        assert vars(order) == original_order and vars(buyer) == original_buyer
         assert not db.new and not db.dirty and not db.deleted
