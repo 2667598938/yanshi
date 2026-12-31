@@ -25,7 +25,7 @@
 
 - [ ] 逐项填写实际主机、域名、证书、代理、启动器、卷、数据库位置及附件后端与目标的差异。只记录脱敏标识。若为 [systemd](../../../server/deploy/部署步骤.md)，代理直达回环 8000，不能并发启动两个写入方。[12 月 8 日观察](../evidence/20261208-production-check/README.md)当时 API 版本路径返回 404，Web 版本路径返回 HTML。当前生产版本、主机和 DNS 未据此认定。
 - [ ] 按[合并检查](MERGE-GATES.md)核对 PR 的 head、base、九项正式检查、独审和实际规则。合入后另查 main 同一 SHA 的 CI、迁移和 R1。核清 [#343](https://github.com/2667598938/yanshi/issues/343) 与[发布阻断](../spec/192-f5-release-gates-and-review.md)，未解决的安全、资金或数据完整性风险不得放行。
-- [ ] [#462](https://github.com/2667598938/yanshi/pull/462) 的业务依赖全部合入后，在同步候选按 CI 锁定环境构建 Web，运行 `python tools/check_candidate_browsers.py`。核对 SQLite 8 项和 PostgreSQL 分页 2 项 JUnit 均无缺项、跳过、错误与失败。保留原全量回归。草稿模式的 `Not integrated` 不计通过。
+- [ ] [#462](https://github.com/2667598938/yanshi/pull/462) 的业务依赖全部合入后，在同步候选按 CI 锁定环境构建 Web，运行 `python tools/check_candidate_browsers.py`。核对 SQLite 9 项和 PostgreSQL 分页 2 项 JUnit 均无缺项、跳过、错误与失败。按 [#462 候选](https://github.com/2667598938/yanshi/commit/68de669216286db306e8cde5d5a40345fddbccd8) 逐项比对用例名，SFU 关闭态必须分别包含 390 和 1366 像素，重复同一宽度不能抵数。保留原全量回归。草稿模式的 `Not integrated` 不计通过。
 - [ ] 无 Azure 晋级授权时合并标题含 `[images only]`，按[实际工作流](../../../.github/workflows/release-azure.yml)核实 images 成功、deploy 跳过。GHCR 取运行摘要，手工 ACR 取同 SHA 的构建和推送记录。逐一核实 API 与 Web 摘要和内嵌版本，禁止用移动标签。main 变化后重新选版。
 
 ## 2. 停写前准备与恢复演练
