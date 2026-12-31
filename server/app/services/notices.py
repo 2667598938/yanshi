@@ -10,7 +10,7 @@ from ..serializers import iso
 from ..time import utcnow
 from . import scheduled_inbox
 from . import segments as segment_service
-from .attachments import require_images
+from .attachments import embedded_keys, require_images
 from .richtext import html_to_text, normalize_content, sanitize_html
 
 STATUSES = {"draft", "published", "revoked"}
@@ -173,6 +173,13 @@ def _target_users(db, row):
     return db.scalars(query.order_by(User.id)).all()
 
 
+def _validate_artwork(db, values):
+    keys = embedded_keys(values.get("content"))
+    if values.get("image_key"):
+        keys.add(values["image_key"])
+    require_images(db, keys, {"ops"})
+
+
 def create(db, body, actor_id):
     values = body.model_dump()
     scheduled_inbox.configure(values)
@@ -195,8 +202,7 @@ def create(db, body, actor_id):
     values["ends_at"] = ends_at
     values["audience_value"] = list(values["audience_value"] or [])
     values["placements"] = list(values["placements"] or [])
-    if values.get("image_key"):
-        require_images(db, [values["image_key"]], {"ops"})
+    _validate_artwork(db, values)
     row = Notice(**values, status="draft", created_by=actor_id)
     db.add(row)
     db.commit()
@@ -206,8 +212,6 @@ def create(db, body, actor_id):
 
 def patch(db, row, body):
     values = body.model_dump(exclude_none=True, exclude={"status"})
-    if values.get("image_key") and values["image_key"] != row.image_key:
-        require_images(db, [values["image_key"]], {"ops"})
     scheduled_inbox.configure(values, row, body)
     content_format = values.get("content_format", row.content_format or "plain")
     if "content" in values or "content_format" in values:
@@ -215,6 +219,7 @@ def patch(db, row, body):
         if not content:
             raise ApiError(400, 40001, "公告正文不能为空")
         values["content"] = content
+    _validate_artwork(db, values)
     if "audience" in values and values["audience"] not in AUDIENCES:
         raise ApiError(400, 40001, "目标人群无效")
     target_audience = values.get("audience", row.audience)
