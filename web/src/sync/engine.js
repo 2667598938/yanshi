@@ -137,16 +137,42 @@ async function refreshConflictList() {
   return resolved
 }
 
-function addOutboxChange(outbox, recordId, type, expectedRevision, record) {
+function addOutboxChange(
+  outbox,
+  recordId,
+  type,
+  expectedRevision,
+  record,
+  version = uid('change-'),
+) {
   return outbox.add({
     recordId,
     type,
     expectedRevision,
     record,
     opId: '',
-    version: uid('change-'),
+    version,
     createdAt: Date.now(),
   })
+}
+
+// JSON.stringify 会把不同 Blob 都写成 {}，还会忽略 undefined 等本机字段。
+// 只对可逐字段比较的普通对象和数组作等价判断。
+function sameCopy(a, b) {
+  if (a === null || typeof a !== 'object') return Object.is(a, b)
+  if (b === null || typeof b !== 'object') return false
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false
+  } else if (
+    Object.getPrototypeOf(a) !== Object.prototype ||
+    Object.getPrototypeOf(b) !== Object.prototype
+  )
+    return false
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameCopy(a[key], b[key]))
+  )
 }
 
 function matchesLocalCopy(row, type, previous) {
@@ -155,7 +181,7 @@ function matchesLocalCopy(row, type, previous) {
   if (!row.record || !previous) return row.record === null && !previous
   const { type: recordType, ...record } = row.record
   const { type: localType, ...local } = stripLocal(previous, type)
-  return recordType === localType && JSON.stringify(record) === JSON.stringify(local)
+  return recordType === localType && sameCopy(record, local)
 }
 
 // A held conflict and an outbox item can be different local versions.
@@ -176,6 +202,15 @@ function matchesHeldCopy(held, type, previous) {
   return matchesLocalCopy(change, type, previous)
 }
 
+// 多份独立修改可以收敛为相同正文，不能再按行序推断哪一份仍在编辑。
+// 标记只存在本机，与分表、待发项和挂起版本同时提交。旧库无法唯一定位时另存。
+const copyKey = (type, id) => `editing:${type}:${id}`
+async function editingCopy(syncMeta, type, id, matches) {
+  if (matches.length <= 1) return matches[0]
+  const marker = (await syncMeta.get(copyKey(type, id)))?.value
+  if (marker) return matches.find((row) => row.id === marker.id && row.version === marker.version)
+}
+
 async function upsertOutbox(recordId, type, expectedRevision, record, previous) {
   const scope = localAccountScope()
   const tx = Dexie.currentTransaction
@@ -183,8 +218,24 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
   const clean = record ? plain(record) : null
   const key = `conflict:${recordId}`
   const held = (await syncMeta.get(key))?.value
-  if (held && matchesHeldCopy(held, type, previous)) {
-    const updated = { ...held, localRecord: clean }
+  const rows = await outbox.where('recordId').equals(recordId).toArray()
+  const batch = (await syncMeta.get(pendingKey))?.value
+  const sent = batch?.items.filter((item) => item.recordId === recordId) ?? []
+  if (redundantSeeds(rows, sent) && matchesLocalCopy(rows[0], type, previous)) {
+    await outbox.bulkDelete(rows.splice(1).map((row) => row.id))
+  }
+  const matches = rows.filter((row) => matchesLocalCopy(row, type, previous ?? null))
+  const conflict = { id: null, version: held?.localVersion }
+  if (held && matchesHeldCopy(held, type, previous)) matches.push(conflict)
+  const existing = await editingCopy(syncMeta, type, recordId, matches)
+  const version = uid('change-')
+  const remember = async (id) => {
+    if (rows.length + Number(!!held) + Number(!existing) > 1)
+      await syncMeta.put({ key: copyKey(type, recordId), value: { id, version } })
+  }
+  if (existing === conflict) {
+    const updated = { ...held, localRecord: clean, localVersion: version }
+    await remember(null)
     await syncMeta.put({ key, value: updated })
     const update = () => {
       if (scope.isCurrent()) reflectConflict(recordId, updated)
@@ -193,16 +244,22 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
     else update()
     return
   }
-  const rows = await outbox.where('recordId').equals(recordId).toArray()
-  // Even a single queued change can belong to a different offline copy.
-  const existing = rows.find((row) => matchesLocalCopy(row, type, previous ?? null))
-  if (existing && redundantSeeds(rows, [])) {
-    const batch = (await syncMeta.get(pendingKey))?.value
-    const sent = batch?.items.filter((item) => item.recordId === recordId) ?? []
-    if (redundantSeeds(rows, sent)) await outbox.bulkDelete(rows.slice(1).map((row) => row.id))
-  }
   if (existing) {
-    const changes = { record: clean, expectedRevision, version: uid('change-') }
+    const changes = { record: clean, expectedRevision, version }
+    // 只有从本批原件连续编辑而来的版本才可继承回执，行号复用并非证据。
+    const base = sent.find(
+      (row) =>
+        row.id === existing.id &&
+        row.type === type &&
+        row.expectedRevision === existing.expectedRevision,
+    )
+    if (
+      base &&
+      ((base.version === existing.version && sameCopy(base.record, existing.record)) ||
+        existing.basedOnOperation === batch.operationId)
+    )
+      changes.basedOnOperation = batch.operationId
+    else if (existing.basedOnOperation) changes.basedOnOperation = undefined
     // Image rejection belongs to one version only. Recheck edits, uploads and deletions.
     if (existing.imageIssue) changes.imageIssue = undefined
     if (
@@ -224,8 +281,10 @@ async function upsertOutbox(recordId, type, expectedRevision, record, previous) 
       changes.profileIssue = remaining.length ? remaining : undefined
     }
     await outbox.update(existing.id, changes)
+    await remember(existing.id)
   } else {
-    await addOutboxChange(outbox, recordId, type, expectedRevision, clean)
+    const id = await addOutboxChange(outbox, recordId, type, expectedRevision, clean, version)
+    await remember(id)
   }
 }
 
@@ -581,8 +640,7 @@ function legacySeed(item) {
 function redundantSeeds([first, ...copies], sent) {
   const seed = copies[0]
   if (!seed || !legacySeed(seed)) return false
-  const body = JSON.stringify(seed.record)
-  const same = (row) => legacySeed(row) && JSON.stringify(row.record) === body
+  const same = (row) => legacySeed(row) && sameCopy(row.record, seed.record)
   // An edit or a tombstone can replace the first row. Only the saved command
   // can prove that its original value was identical to all the other copies.
   return (
@@ -744,7 +802,7 @@ async function reviewCopies(db, group) {
     ? rows.filter((row) => matchesLocalCopy(row, type, local))
     : rows.filter((row) => row.record === null)
   if (!local && matches.length !== 1) return
-  const [current] = matches
+  const current = await editingCopy(db.syncMeta, type, id, matches)
   if (!current) return
   // The queue stores only uploaded keys. Only a unique matching live version
   // can supply the missing originals (including a photo-only question).
@@ -819,6 +877,7 @@ export async function resolveLocalCopy(scope, snapshot, rowId, viewedImages = []
       await table.delete(current.id)
     }
     await db.outbox.bulkDelete(current.rows.map((row) => row.id))
+    await db.syncMeta.delete(copyKey(current.type, current.id))
     const queued =
       current.type === 'mistake' && selected.record
         ? stripLocal(selected.record, current.type)
@@ -1111,8 +1170,8 @@ async function pushOutbox(blocked, retries = 3) {
           current.type !== sent.type ||
           current.expectedRevision !== sent.expectedRevision ||
           (current.version === sent.version
-            ? JSON.stringify(current.record) !== JSON.stringify(sent.record)
-            : !current.version)))
+            ? !sameCopy(current.record, sent.record)
+            : !current.version || current.basedOnOperation !== batch.operationId)))
     )
       blocked.add(id)
     if (!blocked.has(id)) return current
@@ -1234,7 +1293,10 @@ async function pushOutbox(blocked, retries = 3) {
       } else if (current) {
         // Only rebase a newer local edit. Never replace it with the sent body.
         await applyRevision(ch.id, ch.revision, ch.record, sent.type)
-        await db.outbox.update(current.id, { expectedRevision: ch.revision })
+        await db.outbox.update(current.id, {
+          expectedRevision: ch.revision,
+          basedOnOperation: undefined,
+        })
         if (replaying) followUp = true
       }
     }
