@@ -96,3 +96,28 @@ it('过期翻页响应不会覆盖审核后的刷新，待审数变化重新读�
   expect(read).toHaveBeenCalledTimes(5)
   expect(read).toHaveBeenLastCalledWith({ status: 'pending', paged: true })
 })
+
+it('翻页断线后保留已读条目，按原游标重试并去重', async () => {
+  const { useReviewQueue } = await import('../src/composables/useReviewQueue')
+  const toast = vi.fn()
+  const read = vi
+    .fn()
+    .mockResolvedValueOnce({ items: [{ id: 1 }], total: 2, through: 9, next_after: 5 })
+    .mockRejectedValueOnce(new Error('断线'))
+    .mockResolvedValueOnce({
+      items: [{ id: 1 }, { id: 2 }],
+      total: 2,
+      through: 9,
+      next_after: null,
+    })
+  const queue = useReviewQueue({ read, status: 'pending', key: 'id', toast })
+  await queue.refresh()
+  await queue.more()
+  expect(toast).toHaveBeenCalledWith('断线')
+  expect(queue.rows.value).toEqual([{ id: 1 }])
+  expect(queue.loadingMore.value).toBe(false)
+  await queue.more()
+  expect(read.mock.calls[2]).toEqual(read.mock.calls[1])
+  expect(queue.rows.value).toEqual([{ id: 1 }, { id: 2 }])
+  expect(queue.cursor.value).toBeNull()
+})
