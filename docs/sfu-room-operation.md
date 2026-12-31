@@ -5,7 +5,7 @@
 - `mesh`：6 人，浏览器之间点对点，沿用 `RoomMedia.vue`；
 - `sfu`：25 人，媒体流经 LiveKit 转发，使用 `RoomSfuMedia.vue`。
 
-SFU 代码已接入，但 **LiveKit 服务本身尚未部署**。没有配置时，`ROOM_SFU_ENABLED=false`，房间管理里的 25 人选项显示“未部署”，后端返回 403，不会放行。
+**当前发布必须保持 `ROOM_SFU_ENABLED=false`。** 阿里云和 Azure 的发布预检均拒绝开启。关闭时，房间管理中的 25 人选项应显示“未部署”，服务端拒绝新建、切换到 SFU 和签发 SFU 令牌。已有房间的类型不会因此改变。
 
 ## 1. 房间规则
 
@@ -27,19 +27,17 @@ SFU 代码已接入，但 **LiveKit 服务本身尚未部署**。没有配置时
 
 前端拿到令牌后直连 LiveKit；API 不转发媒体流，也不保存房间音频/视频。
 
-## 3. 配置
+## 3. 发布配置与核验
 
-`server.env`：
+在 `server.env` 中保持以下配置。
 
 ```dotenv
-ROOM_SFU_ENABLED=true
-ROOM_SFU_URL=wss://livekit.example.com
-ROOM_SFU_API_KEY=...
-ROOM_SFU_API_SECRET=...
-ROOM_SFU_TOKEN_TTL=3600
+ROOM_SFU_ENABLED=false
 ```
 
-`ROOM_SFU_URL` 必须是浏览器可访问的 `wss://` 地址；`ROOM_SFU_API_KEY/SECRET` 必须与 LiveKit `keys` 配置一致。部署步骤见 `deploy/aliyun/README.md` 第 9 节，示例配置见 `deploy/aliyun/livekit.yaml.example`。
+- 对照[阿里云预检](../deploy/aliyun/deploy.sh)和 [Azure 预检](../deploy/azure/deploy.sh)，核对候选 SHA、环境覆盖值和容器最终生效的布尔值。只记录脱敏结果，不复制环境文件或密钥。
+- 在隔离环境使用合成房主，确认 25 人选项不可用。历史 SFU 房间应在列表提示未部署，不能通过卡片进入或复制邀请。直接访问历史房间时，服务端应拒绝读取详情，前端不加载媒体组件，也不自动切换到 Mesh。核对 SFU 令牌接口返回 HTTP 403、业务码 40310，普通文字房和 6 人 Mesh 房仍可用。
+- [容量验收 #426](https://github.com/2667598938/yanshi/issues/426) 要求固定候选在独立环境稳定收齐 1,200 / 1,200 路首帧，逐进程无缺失、无额外轨道且正常退出。详见[验收清单](specification-baseline/management/SFU-ACCEPTANCE.md)。通过后仍需按[发布条件 #431](https://github.com/2667598938/yanshi/issues/431) 单独评审和授权。下文的隔离测试步骤不适用于发布环境。
 
 ## 4. 前端行为
 
