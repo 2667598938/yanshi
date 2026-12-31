@@ -1365,6 +1365,63 @@ function platformFileCatalog(capabilities = ['text']) {
   })
 }
 
+async function openLegacyCheck() {
+  aiApi.enabled.mockResolvedValue({ enabled: false, access: true, personal_api_enabled: false })
+  platformFileCatalog()
+  await render({ consent: false })
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  expect(aiApi.key).not.toHaveBeenCalled()
+  return wrapper.findAll('#ai-model-menu button').find((b) => b.text() === '检查并清除历史密钥')
+}
+it('仅主动查询本人退役记录，经二次确认才清除，禁止重复提交', async () => {
+  const btn = await openLegacyCheck()
+  aiApi.key.mockResolvedValue({
+    configured: false,
+    legacy_status: 'retired',
+    key_mask: 'should-never-display',
+  })
+  mocks.askConfirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+  await btn.trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('should-never-display')
+  expect(aiApi.deleteKey).not.toHaveBeenCalled()
+  aiApi.deleteKey.mockResolvedValue({ configured: false, legacy_status: 'absent' })
+  await Promise.all([btn.trigger('click'), btn.trigger('click')])
+  await flushPromises()
+  expect(aiApi.deleteKey).toHaveBeenCalledTimes(1)
+  expect(wrapper.text()).toContain('到原服务商处撤销密钥')
+  await wrapper.get('.model-trigger').trigger('click')
+  aiPlatform.catalog.mockRejectedValueOnce(new Error('目录暂不可用'))
+  await wrapper.get('.model-trigger').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.ai-guide').text()).toContain('个人 API 密钥入口已停用')
+  expect(aiApi.key).toHaveBeenCalledTimes(2)
+  expect(aiApi.chatStream).not.toHaveBeenCalled()
+  expect(aiPlatform.chatStream).not.toHaveBeenCalled()
+})
+it.each([
+  [{ configured: false }, '不支持'],
+  [{ configured: false, legacy_status: 'absent' }, '未保存'],
+])('无本人退役标识时不删除 %j', async (data, text) => {
+  const btn = await openLegacyCheck()
+  aiApi.key.mockResolvedValueOnce(data)
+  await btn.trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain(text)
+  expect(aiApi.deleteKey).not.toHaveBeenCalled()
+})
+it('历史凭据清除失联后只允许重新查询', async () => {
+  const btn = await openLegacyCheck()
+  aiApi.key.mockResolvedValueOnce({ configured: false, legacy_status: 'retired' })
+  mocks.askConfirm.mockResolvedValueOnce(true)
+  aiApi.deleteKey.mockRejectedValueOnce(new Error())
+  await btn.trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('请重新查询')
+  expect(aiApi.deleteKey).toHaveBeenCalledTimes(1)
+})
+
 it('个人密钥入口停用后明确展示状态，目录失联也不读取历史密钥或切回个人服务', async () => {
   aiApi.enabled.mockResolvedValue({ enabled: false, access: true, personal_api_enabled: false })
   platformFileCatalog()
@@ -2808,53 +2865,4 @@ it('当前窗口文字与另一窗口的草稿不一致时，不拼接另一份�
   expect(wrapper.text()).not.toContain('另一窗资料.pdf')
   expect(await db.kv.get('ai:draft')).toEqual(saved)
   expect(aiApi.chatStream).not.toHaveBeenCalled()
-})
-
-async function openLegacyCheck() {
-  aiApi.enabled.mockResolvedValue({ enabled: false, access: true, personal_api_enabled: false })
-  platformFileCatalog()
-  await render({ consent: false })
-  await wrapper.get('.model-trigger').trigger('click')
-  await flushPromises()
-  expect(aiApi.key).not.toHaveBeenCalled()
-  return wrapper.findAll('#ai-model-menu button').find((b) => b.text() === '检查并清除历史密钥')
-}
-it('仅主动查询本人退役记录，经二次确认才清除，禁止重复提交', async () => {
-  const btn = await openLegacyCheck()
-  aiApi.key.mockResolvedValue({
-    configured: false,
-    legacy_status: 'retired',
-    key_mask: 'should-never-display',
-  })
-  mocks.askConfirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
-  await btn.trigger('click')
-  await flushPromises()
-  expect(wrapper.text()).not.toContain('should-never-display')
-  expect(aiApi.deleteKey).not.toHaveBeenCalled()
-  aiApi.deleteKey.mockResolvedValue({ configured: false, legacy_status: 'absent' })
-  await Promise.all([btn.trigger('click'), btn.trigger('click')])
-  await flushPromises()
-  expect(aiApi.deleteKey).toHaveBeenCalledTimes(1)
-  expect(wrapper.text()).toContain('到原服务商处撤销密钥')
-})
-it.each([
-  [{ configured: false }, '不支持'],
-  [{ configured: false, legacy_status: 'absent' }, '未保存'],
-])('无本人退役标识时不删除 %j', async (data, text) => {
-  const btn = await openLegacyCheck()
-  aiApi.key.mockResolvedValueOnce(data)
-  await btn.trigger('click')
-  await flushPromises()
-  expect(wrapper.text()).toContain(text)
-  expect(aiApi.deleteKey).not.toHaveBeenCalled()
-})
-it('历史凭据清除失联后只允许重新查询', async () => {
-  const btn = await openLegacyCheck()
-  aiApi.key.mockResolvedValueOnce({ configured: false, legacy_status: 'retired' })
-  mocks.askConfirm.mockResolvedValueOnce(true)
-  aiApi.deleteKey.mockRejectedValueOnce(new Error())
-  await btn.trigger('click')
-  await flushPromises()
-  expect(wrapper.text()).toContain('请重新查询')
-  expect(aiApi.deleteKey).toHaveBeenCalledTimes(1)
 })
