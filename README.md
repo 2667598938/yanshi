@@ -192,6 +192,8 @@ git push -u origin web/room-invite
 
 ## 更多文档
 
+**[唯一项目状态入口](docs/specification-baseline/management/STATUS.md)** 汇总开放问题、合并与发布门禁。历史进度文档保留供追溯。
+
 - 当前架构基线（v4.0，2026-10-25）：[server/docs/ARCHITECTURE.md](server/docs/ARCHITECTURE.md)
 - 产品 / 数据 / 同步设计原文：[docs/design-2026-10-25/](docs/design-2026-10-25/)
 - 历史四人版架构（仅存档）：`server/docs/ARCHITECTURE-v3-4person-HISTORICAL.md`
