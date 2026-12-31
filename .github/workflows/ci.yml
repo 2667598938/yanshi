@@ -184,6 +184,8 @@ jobs:
         env:
           AI_ADMIN_BROWSER: '1'
         run: npx --no-install vitest run tests/ai-admin-browser.test.js
+      - name: 核验当前分支已集成的跨设备恢复、房间入口与运营待办
+        run: python tools/check_candidate_browsers.py --current-tree
       - name: 检出游客计时升级前的固定版本
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
