@@ -35,6 +35,7 @@ from ..schemas.ai import (
 )
 from ..serializers import iso
 from ..services import (
+    ai_billing_gate,
     ai_capability_probe,
     ai_free_budget,
     ai_gateway,
@@ -46,6 +47,7 @@ from ..services import (
     ai_usage,
     ai_wallet,
     ai_wallet_stream,
+    commerce,
 )
 from ..time import utcnow
 
@@ -123,6 +125,26 @@ def create_platform_run(
         raise
     return ai_wallet_stream.stream_run(
         request.app.state.session_factory, run, provider, call, settings=request.app.state.settings
+    )
+
+
+@catalog_router.get("/credit-availability")
+def credit_availability(user=Depends(get_current_user), db=Depends(get_db)):
+    settings = db.info["settings"]
+    status = ai_billing_gate.credit_status(db, user.id)
+    balance = ai_wallet.balance(db, user.id)
+    enabled = status["reason"] is None
+    payment = commerce.manual_purchasable(db, settings) or commerce.purchasable(db, settings)
+    return ok(
+        {
+            **status,
+            "balance": balance,
+            "can_spend": enabled and balance["available"] > 0,
+            "spend_reason": status["reason"]
+            or ("empty_balance" if not balance["available"] else None),
+            "can_buy_credits": enabled and payment,
+            "purchase_reason": status["reason"] or ("payment_disabled" if not payment else None),
+        }
     )
 
 

@@ -4,7 +4,8 @@ from ..deps import get_current_user, get_db
 from ..errors import ApiError
 from ..models.ai import AIPlatformModel
 from ..schemas.ai import PLATFORM_MESSAGE_CHARS
-from . import ai_model_governance
+from ..time import utcnow
+from . import ai_billing_gate, ai_model_governance
 from .ai_output_limits import model_output_limit
 
 BILLING_BLOCKED_CODE = 40920
@@ -41,6 +42,7 @@ def user_catalog(db, user_id):
     if ready:
         # The wallet carries plain text only. Every model the administrator has published and the user may use
         # is listed, and the user picks one. An unpublished or unauthorised model never reaches this list.
+        at = utcnow()
         models = [
             {
                 **item,
@@ -54,6 +56,10 @@ def user_catalog(db, user_id):
             }
             for item in result["models"]
             if "text" in item["capabilities"]
+            and (
+                settings.ai_isolated_free_enabled
+                or ai_billing_gate.usable(db, db.get(AIPlatformModel, item["id"]), at)
+            )
         ]
         ids = [item["id"] for item in models]
         default = next(
