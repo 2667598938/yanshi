@@ -5,7 +5,7 @@
   "baseline_spec_ref": "948243aadca54c3da806b9d0b47eefaffd268d43",
   "foundation_evidence_ref": "5a9aba64299a533b3f19aa3979a19fa79eac20d7",
   "note": "foundation evidence ref is not assumed to be actual local code parent",
-  "serial_cutover": {
+  "historical_serial_cutover": {
     "mode": "serial",
     "executor": "codex-current",
     "previous_dispatch": "suspended_by_owner",
@@ -3762,7 +3762,7 @@
     "runtime_results",
     "audit_status"
   ],
-  "current_checkpoint": {
+  "historical_checkpoint": {
     "date": "2026-12-30",
     "main_sha": "2b65c39a3bd623aef5cff7ad479ba32e0dc9084c",
     "authorization": "AUTH-OWNER-SINGLE-20261207",

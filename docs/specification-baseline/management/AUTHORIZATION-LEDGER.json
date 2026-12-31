@@ -138,6 +138,18 @@
         "不重发真实失败，不将模型标识自行等价，不生成腾讯请求，不变更收费开关，不泄露凭据",
         "不得合并、部署或代签，费用须以真实账单为准"
       ]
+    },
+    {
+      "id": "AUTH-OWNER-PARALLEL",
+      "state": "approved",
+      "source": "Owner 四通道并行指令",
+      "supersedes": "AUTH-OWNER-SINGLE-20261207 的串行写入与交接要求",
+      "scope": [
+        "platform / backend / web / docs 独占目录与分支，按任务授权并行推进"
+      ],
+      "conditions": [
+        "保留合同、硬依赖、独立审计和发布阻断。不得接触生产与真实密钥。"
+      ]
     }
   ],
   "future_research_push": "authorized by AUTH-OWNER-FULL-20261206 within project scope"
