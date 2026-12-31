@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from ..errors import ApiError
 from ..models.appearance import SiteThemeVersion
 from ..time import utcnow
+from .attachments import embedded_keys, require_images
 
 DEFAULT_CONFIG = {
     "brand_name": "Unbound",
@@ -135,8 +136,14 @@ def _next_version(db):
     return int(db.scalar(select(func.max(SiteThemeVersion.version))) or 0) + 1
 
 
+def _checked_config(db, raw):
+    config = normalize_config(raw)
+    require_images(db, embedded_keys(config["hero_image_url"]), {"ops"})
+    return config
+
+
 def create(db, name, config, admin_id):
-    config = normalize_config(config)
+    config = _checked_config(db, config)
     version = _next_version(db)
     row = SiteThemeVersion(
         version=version,
@@ -159,7 +166,7 @@ def patch(db, row, name, config):
             raise ApiError(400, 40001, "版本名称需要 1-60 个字符")
         row.name = clean
     if config is not None:
-        row.config = normalize_config(config)
+        row.config = _checked_config(db, config)
     db.flush()
     return _payload(row)
 
@@ -179,7 +186,7 @@ def publish(db, row):
 def rollback(db, source, admin_id):
     if source.status == "draft":
         raise ApiError(409, 40901, "草稿不能作为回滚源，请先发布或选择历史版本")
-    config = normalize_config(dict(source.config or {}))
+    config = _checked_config(db, dict(source.config or {}))
     rows = db.scalars(select(SiteThemeVersion).where(SiteThemeVersion.status == "published")).all()
     for old in rows:
         old.status = "archived"
