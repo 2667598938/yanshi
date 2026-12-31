@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
+import { useAuthStore } from '../src/stores/auth'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useAuthStore } from '../src/stores/auth'
 import { adminCommerceApi } from '../src/api'
 import { routes } from '../src/router'
 
@@ -195,4 +195,21 @@ it('重复点击、回执失联、刷新与换号均不重新发放', async () =
   expect(adminCommerceApi.giftReceipt).toHaveBeenLastCalledWith(body.request_id, 42)
   expect(adminCommerceApi.giftManual).toHaveBeenCalledTimes(1)
   expect(sessionStorage.getItem('yanshi:pending-gift:7')).toBeNull()
+})
+
+it('核对赠送能力期间切换管理员时中止原授权', async () => {
+  const btn = await chooseGift()
+  let finish
+  adminCommerceApi.giftReceipt.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        finish = reject
+      }),
+  )
+  await btn.trigger('click')
+  useAuthStore().user = { id: 8, role: 'admin' }
+  finish({ status: 404, code: 40401, message: '赠送回执不存在' })
+  await flushPromises()
+  expect(adminCommerceApi.giftManual).not.toHaveBeenCalled()
+  expect(sessionStorage.getItem('yanshi:pending-gift:8')).toBeNull()
 })
