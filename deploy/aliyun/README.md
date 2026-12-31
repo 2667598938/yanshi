@@ -1,20 +1,19 @@
 # 阿里云 ECS 部署（研时 yanshi）
 
-> **当前状态：部署资产已准备，尚未执行任何阿里云发布。**
-> 必须等全部开发完成、你明确确认后，才运行带 `YANSHI_CONFIRM_DEPLOY=YES` 的发布命令。
-> 本目录不会自动登录 ECS、不会自动拉线上流量、不会自动改域名解析。
+> **当前发布目标为阿里云 ECS。** 主机、域名、备案、证书、凭据可用性和运行版本均须按[上线清单](../../docs/specification-baseline/management/RELEASE-CHECKLIST.md)核实。本文不证明已部署或已获授权。确认部署窗口和回滚责任人后，才可按授权运行带 `YANSHI_CONFIRM_DEPLOY=YES` 的命令。DNS 变更另行确认。
+>
+> [Azure 备选](../azure/README.md)仍有条件部署入口，不受上述变量保护。无生产授权时合并标题须含 `[images only]`。
 
-适用目标（沿用仓库已记录的阿里云实例；如换机请替换 IP/域名）：
+目标规格与示例配置如下。
 
-- ECS 2 核 2G / Ubuntu 24.04 / 公网 IP `139.196.205.43`
-- 域名 `duzhi.xin`，已在阿里云备案；同厂商换机只需改解析
+- ECS 2 核 2G / Ubuntu 24.04，示例域名 `duzhi.xin`。使用前核对获批的实例与站点。
 - 浏览器 HTTPS → 宿主 Nginx → `127.0.0.1:18080` → web/api 容器
-- SQLite 单 worker，数据与 uploads 在 Docker volume `yanshi-data`
+- SQLite 单 worker，数据与本地 uploads 在 Docker volume `yanshi-data`
 
 ## 硬性发布门槛
 
 1. 代码已合并到 `main`，CI 通过；部署使用 **commit + 镜像 digest**，禁止 `:main`、`:latest`。
-2. 真实 SMTP 已配置，QQ 邮箱验证码可真实送达。
+2. 真实 SMTP 已配置，QQ 邮箱验证码可真实送达。保持 `ROOM_SFU_ENABLED=false`。
 3. 生产环境保持：`AUTH_PASSWORD_ONLY=false`、`AUTH_CHANNELS=email`、`AUTH_EMAIL_DOMAINS=qq.com`、`REGISTRATION_OPEN=true`。
 4. 微信/QQ/手机号/GitHub 默认不加入 `AUTH_CHANNELS`；没有凭证和真实联调不启用。
 5. `COMMERCE_PAYMENT_MODE=manual`、`COMMERCE_ONLINE_ENABLED=false`；真实扣费/退款联调另行确认。
@@ -54,16 +53,11 @@ free -h
 ## 3. 安装部署资产
 
 ```bash
+set -eu
 sudo install -d -m 0755 /opt/yanshi
 sudo install -d -m 0700 /etc/yanshi
 sudo install -d -o 10001 -g 10001 -m 0700 /var/backups/yanshi
 sudo install -m 0644 deploy/aliyun/compose.yaml /opt/yanshi/compose.yaml
-# 现网已有 /etc/yanshi/server.env 时绝不覆盖；先备份，再按需迁移 SMTP 凭证。
-if [ -f /etc/yanshi/server.env ]; then
-  sudo cp -a /etc/yanshi/server.env "/etc/yanshi/server.env.bak.$(date +%Y%m%d%H%M%S)"
-else
-  sudo install -m 0600 deploy/aliyun/server.env.example /etc/yanshi/server.env
-fi
 sudo install -m 0750 deploy/aliyun/deploy.sh /usr/local/sbin/yanshi-deploy
 sudo install -m 0750 deploy/aliyun/backup.sh /usr/local/sbin/yanshi-backup
 sudo install -m 0644 deploy/aliyun/yanshi-backup.service /etc/systemd/system/
@@ -71,7 +65,22 @@ sudo install -m 0644 deploy/aliyun/yanshi-backup.timer /etc/systemd/system/
 sudo install -D -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yanshi-security-headers.conf
 ```
 
-编辑 `/etc/yanshi/server.env`，至少替换：
+**仅限确认首次安装时创建配置。** 已有部署跳过下方整段，先核对并备份原配置，已有部署缺文件时停下排查。确认 `/etc/yanshi` 是受控的 root 专用目录。以下命令以 0600 的临时文件写入模板，再用同目录硬链接排他创建。目标已存在（含悬空链接）、权限不足或写入失败时停止，禁止强制覆盖或继续发布。
+
+```bash
+set -eu
+sudo sh -eu -c '
+  umask 077
+  stage=$(mktemp /etc/yanshi/.server.env.XXXXXXXX)
+  cleanup() { rm -f -- "$stage"; }
+  trap cleanup EXIT
+  cat > "$stage"
+  test -s "$stage"
+  ln -T -- "$stage" /etc/yanshi/server.env
+' < deploy/aliyun/server.env.example
+```
+
+仅首次新库按下列要求配置 `/etc/yanshi/server.env`。已有库须保留原加密材料、数据库路径及附件映射，禁止套用新库密钥生成步骤。
 
 - `JWT_SECRET`、`AI_KEY_ENC_SECRET`：各运行一次 `openssl rand -hex 48`，两个值必须不同。
 - `ADMIN_EMAIL`、`ADMIN_PASSWORD`：管理员账号，密码至少 12 位。
@@ -92,9 +101,9 @@ sudo install -D -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/
 
 ### 3.1 现网邮箱凭证迁移
 
-- 现网服务器 `/etc/yanshi/server.env` 里的 `SMTP_*` 凭证不写入仓库、不贴到聊天或工单。
+- 若现网使用 `/etc/yanshi/server.env`，其中的 `SMTP_*` 凭证不写入仓库、不贴到聊天或工单。
 - 新机部署时保留现有 env 文件，只补新增变量；如果部署当天更换邮箱授权码，只替换 `SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`，不要覆盖 `JWT_SECRET`、`AI_KEY_ENC_SECRET` 和数据库路径。
-- 旧服务器先保持运行；新机 `health/ready` 和真实验证码发送通过后，再切 DNS/停旧机，最后在邮箱服务商侧吊销旧授权码。
+- 切流前保持单一写入方。新机通过上线清单后，另按授权安排 DNS、旧机和旧凭据处置。
 - 发信验收必须真实收到 QQ 邮箱验证码，不能以 `MAIL_CONSOLE` 或控制台打印代替。
 
 ## 4. 镜像来源
@@ -127,7 +136,7 @@ docker buildx imagetools inspect "$REGISTRY/$NAMESPACE/web:$SHA"
 ```
 
 把输出中的 `Digest: sha256:...` 与仓库名拼成 `repo@sha256:...`，交给第 6 节。
-仓库现有 `release-azure.yml` 只构建 GHCR；ACR 沿用上面的手工/CI 构建，不新增自动部署工作流。
+仓库现有 [release-azure.yml](../../.github/workflows/release-azure.yml) 推送 GHCR 并可有条件部署 Azure。ACR 使用上面的单独构建步骤。
 
 ### 方案 B：GHCR
 
@@ -178,13 +187,13 @@ curl -f https://duzhi.xin/health/ready
 
 ## 6. 首次发布（需你确认后执行）
 
-从 ACR/GHCR 摘要复制完整引用。命令本身带确认闸门，缺少 `YANSHI_CONFIRM_DEPLOY=YES` 会直接拒绝：
+先按[上线清单](../../docs/specification-baseline/management/RELEASE-CHECKLIST.md)核对卷来源、两代发布记录、配置冻结和恢复点。脚本只根据当前 `release.env` 判断缺库更新，不能把仅有上版记录、空文件或错误数据库误判为可初始化。
+
+将获批的 40 位提交号写入 `RELEASE_SHA`，将 ACR/GHCR 的两个完整引用分别写入 `API_IMAGE` 和 `WEB_IMAGE`。命令本身带确认闸门，缺少 `YANSHI_CONFIRM_DEPLOY=YES` 会直接拒绝：
 
 ```bash
 sudo env YANSHI_CONFIRM_DEPLOY=YES /usr/local/sbin/yanshi-deploy \
-  <40位commit> \
-  registry.cn-hangzhou.aliyuncs.com/yanshi/api@sha256:<api摘要> \
-  registry.cn-hangzhou.aliyuncs.com/yanshi/web@sha256:<web摘要>
+  "${RELEASE_SHA:?}" "${API_IMAGE:?}" "${WEB_IMAGE:?}"
 ```
 
 脚本会依次：
@@ -238,23 +247,15 @@ sudo docker run --rm --pull=never --network none --read-only \
 
 ## 8. 更新与回滚
 
-更新只能使用新 commit 的新摘要，重复第 6 节。旧摘要和旧 commit 保存在 `/etc/yanshi/previous-release.env`；回滚前必须确认数据库迁移可降级，否则应恢复备份到新目录，不能盲目换镜像。
+更新只能使用新 commit 的新摘要，重复第 6 节。核对 `/etc/yanshi/previous-release.env` 与发布前的记录，按[回滚步骤](../../docs/specification-baseline/management/RELEASE-CHECKLIST.md#4-观察停止与回滚)验证旧版和当前库的兼容性。不兼容时在新卷恢复，禁止直接降级或覆盖现库。
 
-## 9. LiveKit SFU（25 人音视频，可选）
+## 9. LiveKit SFU（本次关闭）
 
-未部署 LiveKit 时保持 `ROOM_SFU_ENABLED=false`，25 人 SFU 选项在房间管理里会显示“未部署”，不会放行。
-
-当前发布预检拒绝启用 SFU。先按[容量验收清单](../../docs/specification-baseline/management/SFU-ACCEPTANCE.md)完成独立复测和发布评审，再单独变更预检。下列为后续配置参考，仅用于隔离评估。
-
-1. 在独立域名（例如 `livekit.duzhi.xin`）配置 TLS，反代到 `127.0.0.1:7880`；安全组只额外放行 `7881/tcp` 与 `50000-50100/udp` 给 LiveKit，`7880` 只给本机 Nginx。
-2. 复制 `livekit.yaml.example` 到 `/etc/yanshi/livekit.yaml`，替换 `REPLACE_WITH_LIVEKIT_API_KEY/SECRET`；用固定 digest 的 `livekit/livekit-server` 启动，不要用 `:latest`。
-3. 在 `/etc/yanshi/server.env` 同步：
-   `ROOM_SFU_ENABLED=true`、`ROOM_SFU_URL=wss://livekit.duzhi.xin`、`ROOM_SFU_API_KEY`、`ROOM_SFU_API_SECRET`（与 LiveKit keys 完全一致）。
-4. 先在测试房用两台设备验证入房、双向音视频、静音、关闭画面、断线重连与 25 人容量；通过后再打开生产入口。
+两个发布脚本均拒绝开启 SFU。保持 `ROOM_SFU_ENABLED=false`，核对最终容器设置、历史房间和令牌拒绝。按[独立验收清单](../../docs/specification-baseline/management/SFU-ACCEPTANCE.md)保留 #426 与 #431 两项阻断。隔离评估使用 [LiveKit 模板](livekit.yaml.example)，不得将评估配置复制到生产。启用须另行评审、授权并变更预检。
 
 ## 10. 尚未完成的外部依赖
 
-- SMTP 凭证已在现网运行服务器，部署时迁移/更换；真实发信送达尚未验收。
+- SMTP 运行配置和真实发信送达待授权核验。
 - 阿里云 ACR 仓库/账号（若选 ACR）。
 - 微信/支付宝商户凭证、真实小额支付与退款联调（本轮明确不做）。
 - 微信/QQ/GitHub 第三方登录 AppID/Secret、短信签名模板。
