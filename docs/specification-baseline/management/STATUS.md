@@ -1,6 +1,17 @@
 # 研时项目状态
 
-**唯一状态入口**　2026-12-31（北京时间）。18:30 复核时开放 27 项，下午 11 个 PR 已转待审，#462 等待依赖。以下保留 17:20:00 的 25 项快照，后续变动见[快照后进展](#快照后进展)。
+**唯一状态入口**　2026-12-31 22:14（北京时间）核对 [main `d80550e4`](https://github.com/2667598938/yanshi/commit/d80550e41e1bdf30302e87bac25edeea10ec8ef6)。开放 issue 共 28 项，含新建的 [#476](https://github.com/2667598938/yanshi/issues/476)（#453 与 #471 请求标识切换顺序待裁决）。[实时列表](https://github.com/2667598938/yanshi/issues?q=is%3Aissue+is%3Aopen)不含 PR。
+
+## 晚间进展
+
+- 自下午快照后，#438、#434、#440、#444、#457、#463、#465 已依次进入 main。[当前主线 CI](https://github.com/2667598938/yanshi/actions/runs/52978811486) 在核对时仍运行。#457 合入后的[浏览器失败](https://github.com/2667598938/yanshi/actions/runs/52968099777/job/163997088922)及后续通过记录保留在 [#343](https://github.com/2667598938/yanshi/issues/343)。
+- [#472](https://github.com/2667598938/yanshi/pull/472) 索引、[#473](https://github.com/2667598938/yanshi/pull/473) 状态和 [#460](https://github.com/2667598938/yanshi/pull/460) SFU 说明均待合并。按[合并门禁](MERGE-GATES.md)复查同版 CI、独审及规则。完整保护接口返回 403，检查来源与审批条件未核实。
+- [#462](https://github.com/2667598938/yanshi/pull/462) 保留草稿，尚缺后端 #461、#466 和前端 #456、#458、#459、#464、#467。全部进入 main 后再同步，在隔离环境构建 Web，运行 `python tools/check_candidate_browsers.py`（不带 `--current-tree`），核对 SQLite 8 项和 PostgreSQL 分页 2 项均无缺失、跳过或失败。正式候选还需全量 CI 与独审。
+- 发布目标为[阿里云 ECS](../../../deploy/aliyun/README.md)。[Azure](../../../deploy/azure/README.md) 仍有 GHCR 构建和条件部署路径。未获生产授权，合并标题保留 `[images only]`。#367 隔离回归不覆盖现网恢复，#426、#431 仍阻断开启 SFU。生产 SHA、SMTP、HTTPS、真机 PWA、异地恢复与告警待核验。
+
+## 下午快照
+
+17:20 时开放 25 项，18:30 增至 27 项，详见[快照后进展](#快照后进展)。
 
 快照基线为 [main](https://github.com/2667598938/yanshi/commit/42bdc963b137b827689c23f28660e63b19d9c3cc) `42bdc963b137b827689c23f28660e63b19d9c3cc`。新进展在此更新，逐项证据留在 PR 和 issue。变更后先刷新远端，按完整候选和基线回读。旧[项目状态](PROJECT-STATUS.md)、交接、队列和矩阵仅供追溯及核验依赖。
 
