@@ -136,6 +136,7 @@ def test_queue_rechecks_policy_and_day_then_releases_both_reservations(wallet, u
                 },
             }
     with sessions() as db:
+        db.info["settings"] = wallet[0].app.state.settings
         assert ai_wallet.claim_dispatch(db, uid, run_id) is None
     with sessions() as db:
         result = ai_wallet.finish(db, uid, run_id, reason="interrupted")
