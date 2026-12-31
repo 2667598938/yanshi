@@ -1,5 +1,7 @@
 # 研时发布就绪与未完成清单（2026-12-09）
 
+> **历史快照。** 当前进度见[项目状态](specification-baseline/management/STATUS.md)，合并与生产放行分开核实，见[合并检查](specification-baseline/management/MERGE-GATES.md)。文中未对账的 1,702 行是旧统计。[交付矩阵](specification-baseline/management/DELIVERY-CROSSWALK.tsv)在 df91dd29 为 1,668 / 1,773，详见[审计 K11](DOCUMENT-AUDIT.md)。差额不能推定为验收通过。
+
 ## 结论
 
 平台**尚未完成全部开发**；阿里云部署资产已准备并加了人工确认闸门，**尚未执行云上部署**。以下按“代码缺口、外部凭证、验收缺口、部署状态”分开，避免把代码通过误写成线上完成。

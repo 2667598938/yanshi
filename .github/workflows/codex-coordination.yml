@@ -7,7 +7,7 @@ on:
         required: true
         type: number
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
+    types: [opened, synchronize, reopened, ready_for_review, edited, converted_to_draft, closed]
   pull_request_review:
     types: [submitted, edited, dismissed]
   workflow_run:

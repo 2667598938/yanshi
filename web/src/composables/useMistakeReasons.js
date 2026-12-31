@@ -104,6 +104,7 @@ export function useMistakeReasons(resetDraft) {
         const removed = !useLocal && cached ? cached.removed : s.removed
         const rows = update(source, revision, removed)
         if (!rows) return { ...cached, stale: true }
+        if (rows === source && cached && !useLocal) return cached
         // Both a full list and a DELETE receipt can confirm that an ID disappeared.
         const ids = new Set(rows.map((row) => row.id))
         const missing = source.filter((row) => !ids.has(row.id))
@@ -145,12 +146,31 @@ export function useMistakeReasons(resetDraft) {
         // Browser storage may be unavailable. Still try the authenticated API.
       }
       if (!valid() || !online.value) return
-      const before = s.revision
-      const { custom: rows } = await errorTypeApi.list()
-      if (!valid()) return
-      const data = snapshot(rows)
-      await publish(s, (_, version) => (version === before ? data : null), valid)
-      if (valid()) ready.value = online.value
+      // 两个窗口重连时，先提交的列表未必更新。若等响应期间缓存已变，
+      // 以最新本机修订重新请求一次，仍有分歧则保留缓存并等待手动重试。
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const before = s.revision
+        const { custom: rows } = await errorTypeApi.list()
+        if (!valid() || !online.value) return
+        const data = snapshot(rows)
+        const applied = await publish(
+          s,
+          (source, version) => {
+            if (version === before) return data
+            // 多窗同时重连，另一窗已提交同一份带版本的列表时无需重写或重试。
+            return source.length === data.length &&
+              data.every((row, i) => sameLabel(row, source[i]))
+              ? source
+              : null
+          },
+          valid,
+        )
+        if (!valid() || !online.value) return
+        if (applied) {
+          ready.value = true
+          return
+        }
+      }
     } catch {
       // A failed request is not an empty list. Keep the last verified choices.
     } finally {

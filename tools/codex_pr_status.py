@@ -5,7 +5,6 @@ import json
 import os
 import re
 import sys
-from fnmatch import fnmatchcase
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -14,30 +13,8 @@ PROJECT = '2667598938/yanshi'
 IDENTITY = '.github/workflows/r1-identity.yml'
 MIGRATIONS = '.github/workflows/postgres-migrations.yml'
 
-# Mirror the pull_request filters in trusted code. The status reader uses
-# only the standard library and does not load workflow definitions from a PR.
-PATH_FILTERS = {
-    IDENTITY: (
-        'rebuild/r1-01a/**',
-        IDENTITY,
-        'docs/specification-baseline/review-archives/R1-01A-admission/contracts/**',
-    ),
-    MIGRATIONS: (
-        'server/alembic/**',
-        'server/app/tests/postgres_room_migration_check.py',
-        'server/scripts/check_postgres_room_migration.sh',
-        'server/requirements*.lock',
-        MIGRATIONS,
-    ),
-}
+# No path exemptions on main. Trust the target from GitHub, never PR files.
 MIGRATION_BASES = {'main', 'dev'}
-
-
-def matches_path(name, pattern):
-    if pattern.endswith('/**'):
-        return name.startswith(pattern[:-2])
-    # GitHub's single * never matches a slash.
-    return name.count('/') == pattern.count('/') and fnmatchcase(name, pattern)
 
 
 def revision(pr):
@@ -158,40 +135,6 @@ class GitHub:
                 return
             page += 1
 
-    def missing_workflows(self, pr, accounted):
-        """Look up changed files only for project checks with no requirement or matching run."""
-        if self.repo.casefold() != PROJECT:
-            return set()
-        base = pr['base']['ref']
-        if not isinstance(base, str) or not base:
-            raise ValueError('missing PR base branch')
-        possible = {IDENTITY}
-        if base in MIGRATION_BASES:
-            possible.add(MIGRATIONS)
-        possible.difference_update(accounted)
-        if not possible:
-            return set()
-
-        matched, seen = set(), set()
-        for change in self.pages(f"/pulls/{pr['number']}/files"):
-            name = change['filename']
-            if not isinstance(name, str) or not name:
-                raise ValueError('missing PR filename')
-            if name in seen:
-                raise ValueError('duplicate file during PR pagination')
-            seen.add(name)
-            names = (name, change.get('previous_filename'))
-            for workflow in possible - matched:
-                if any(matches_path(path, pattern) for path in names if path
-                       for pattern in PATH_FILTERS[workflow]):
-                    matched.add(workflow)
-            if possible <= matched:
-                return possible
-        # GitHub caps this endpoint at 3,000 files. An unseen path may require a check.
-        if len(seen) != pr['changed_files']:
-            raise ValueError('incomplete PR file list')
-        return possible & matched
-
     def snapshot(self, number, required):
         path = f'/pulls/{number}'
         pr, _ = self.get(path)
@@ -201,10 +144,14 @@ class GitHub:
                 raise ValueError(f'unexpected {ref} SHA')
         reviews = list(self.pages(path + '/reviews'))
         runs = list(self.pages('/actions/runs?event=pull_request&head_sha=' + sha, 'workflow_runs'))
-        snapshot = summarize(pr, reviews, runs, required)
-        missing = self.missing_workflows(pr, snapshot['workflows'])
-        if missing:
-            snapshot = summarize(pr, reviews, runs, [*required, *missing])
+        if self.repo.casefold() == PROJECT:
+            base = pr['base']['ref']
+            if not isinstance(base, str) or not base:
+                raise ValueError('missing PR base branch')
+            required = [*required, IDENTITY]
+            if base in MIGRATION_BASES:
+                required.append(MIGRATIONS)
+        snapshot = summarize(pr, reviews, runs, list(dict.fromkeys(required)))
         end, _ = self.get(path)
         if revision(pr) != revision(end):
             raise ValueError('PR changed during this read; retry')
