@@ -29,7 +29,7 @@ class WalletStreamResponse(StreamingResponse):
             await super().stream_response(send)
 
 
-def stream_run(sessions, run, provider, call, *, settings=None):
+def stream_run(sessions, run, provider, call, *, settings):
     run_id, user_id = run.id, run.user_id
     native = bool(
         provider is not None and run.policy.get("free_ai") and run.policy.get("native_stream")
@@ -63,6 +63,7 @@ def stream_run(sessions, run, provider, call, *, settings=None):
         # Claim only once a worker is available. A closed or expired queue item must not send.
         try:
             with sessions() as db:
+                db.info["settings"] = settings
                 claimed = ai_wallet.claim_dispatch(
                     db, user_id, run_id, generation_timeout=provider.generation_timeout
                 )
