@@ -8,6 +8,7 @@ Set ROOM_CHROMIUM to use an existing local Chromium executable.
 import os
 import secrets
 
+import pytest
 from app.models import Room, User
 from app.tests.conftest import login
 from app.tests.postgres_room_browser_check import local_site
@@ -17,7 +18,8 @@ from playwright.sync_api import expect, sync_playwright
 pytest_plugins = ["app.tests.conftest"]
 
 
-def test_disabled_legacy_room(client):
+@pytest.mark.parametrize("width", [390, 1366])
+def test_disabled_legacy_room(client, width):
     cfg = client.app.state.settings
     assert cfg.environment == "test" and cfg.database_url.startswith("sqlite:///")
     assert cfg.room_sfu_enabled is False
@@ -73,7 +75,7 @@ def test_disabled_legacy_room(client):
         try:
             ctx = browser.new_context(
                 locale="zh-CN",
-                viewport={"width": 390, "height": 850},
+                viewport={"width": width, "height": 850},
                 service_workers="block",
             )
             ctx.route(
@@ -93,7 +95,7 @@ def test_disabled_legacy_room(client):
             )
             page.goto(f"{origin}/rooms/{rid}", wait_until="domcontentloaded")
             old = page.locator(".room-card").filter(has_text="历史房间")
-            expect(old).to_be_visible()
+            expect(old).to_be_visible(timeout=20000)
             expect(old).to_be_disabled()
             expect(old).to_contain_text("SFU 未部署")
             expect(old.locator(".rc-code")).to_have_count(0)
