@@ -62,17 +62,20 @@ def _required_objects(snapshot):
                 )
             )
             # Hold the reference set for only one uploader while streaming the snapshot.
+            shared = None
             last_owner = None
             used = None
             legacy = not has_owner
             for row in rows:
                 if row.deleted_at is not None and row.biz_type != "ops" and not legacy:
                     if row.uploader_id != last_owner:
-                        from .attachments import referenced_keys
+                        from .attachments import referenced_keys, shared_reference_keys
 
                         last_owner = row.uploader_id
                         try:
-                            used = referenced_keys(db, last_owner)
+                            if shared is None:
+                                shared = shared_reference_keys(db)
+                            used = referenced_keys(db, last_owner, shared=shared)
                         except OperationalError as exc:
                             # A snapshot predating a business table cannot rule out
                             # references. Keep all remaining tombstones in scope.

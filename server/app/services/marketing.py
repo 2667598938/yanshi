@@ -709,6 +709,7 @@ def redeem_coupon(db, user, code):
         db.commit()
         raise ApiError(409, 40902, "优惠券已过期")
     if row.kind == "discount":
+        coupon_service.require_discount_terms(row)
         raise ApiError(409, 40903, "折扣券需在购买时使用")
     if row.kind == "membership_days":
         days = int((row.value or {}).get("days") or 0)

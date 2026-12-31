@@ -9,7 +9,6 @@ from sqlalchemy.exc import OperationalError
 
 from ..errors import ApiError
 from ..models import (
-    Attachment,
     HelpArticle,
     HelpArticleRevision,
     HelpCategory,
@@ -18,6 +17,7 @@ from ..models import (
     User,
 )
 from ..time import utcnow
+from .attachments import embedded_keys, invalid_image_keys
 from .richtext import normalize_content, sanitize_html
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -54,18 +54,9 @@ def _slug(value):
     return slug
 
 
-def _validate_images(db, keys):
+def _validate_images(db, keys, content):
     keys = [key for key in dict.fromkeys(keys or []) if key]
-    if not keys:
-        return []
-    rows = db.scalars(
-        select(Attachment).where(
-            Attachment.object_key.in_(keys),
-            Attachment.biz_type == "ops",
-            Attachment.deleted_at.is_(None),
-        )
-    ).all()
-    if {row.object_key for row in rows} != set(keys):
+    if invalid_image_keys(db, set(keys) | embedded_keys(content), {"ops"}):
         raise ApiError(400, 40002, "文章图片不存在或不是运营图片")
     return keys
 
@@ -306,7 +297,7 @@ def create_article(db, body, actor_id=None):
         summary=body.summary.strip(),
         content=content,
         content_format=body.content_format,
-        image_keys=_validate_images(db, body.image_keys),
+        image_keys=_validate_images(db, body.image_keys, content),
         tags=list(body.tags),
         status="draft",
         featured=int(body.featured),
@@ -334,14 +325,16 @@ def patch_article(db, row, body, actor_id=None):
             raise ApiError(409, 40901, "文章标识已存在")
     if "category_id" in values and not db.get(HelpCategory, values["category_id"]):
         raise ApiError(400, 40002, "分类不存在")
-    if "image_keys" in values:
-        values["image_keys"] = _validate_images(db, values["image_keys"])
     content_format = values.get("content_format", row.content_format or "plain")
     if "content" in values or "content_format" in values:
         content = normalize_content(values.get("content", row.content), content_format)
         if not content:
             raise ApiError(400, 40001, "正文不能为空")
         values["content"] = content
+    if "image_keys" in values or "content" in values:
+        images = _validate_images(db, values.get("image_keys"), values.get("content"))
+        if "image_keys" in values:
+            values["image_keys"] = images
     for key in ("featured",):
         if key in values:
             values[key] = int(values[key])
@@ -390,6 +383,7 @@ def restore_revision(db, row, revision_id, actor_id=None):
     )
     if not revision:
         raise ApiError(404, 40401, "版本不存在")
+    _validate_images(db, revision.image_keys, revision.content)
     if revision.slug != row.slug:
         exists = db.scalar(
             select(HelpArticle.id).where(
