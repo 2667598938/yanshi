@@ -136,3 +136,50 @@ def test_transfer_eligibility_and_concurrent_cancel(client, monkeypatch):
         assert db.get(RoomTransfer, request_id).state == (
             "accepted" if accept.result() == 200 else "cancelled"
         )
+
+
+def test_transfer_relogin_rechecks_identity_and_room_code(client):
+    from app.tests.conftest import login
+
+    setup = admin(client)
+    source, owner = account(client, setup, 61)
+    target, recipient = account(client, setup, 62)
+    _, bystander = account(client, setup, 63)
+    group = room(client, owner)
+    join(client, recipient, group)
+    join(client, bystander, group)
+    path = f"/api/v1/rooms/{group['id']}"
+    offer = client.post(
+        path + "/transfer",
+        headers=owner,
+        json={"to_account": target, "expected_revision": 0},
+    ).json()["data"]
+    accept = f"/api/v1/room-transfers/{offer['id']}/accept"
+    body = {"expected_revision": offer["revision"]}
+
+    def relogin(number):
+        token = login(client, f"circle-{number}@test.com", "Circle2026!")["access_token"]
+        return {"Authorization": "Bearer " + token}
+
+    def read(headers):
+        return client.get(path, headers=headers).json()["data"]["room"]
+
+    assert client.post("/api/v1/auth/logout", headers=recipient).is_success
+    current = relogin(62)
+    assert client.post(accept, headers=recipient, json=body).status_code == 401
+    assert client.post(accept, headers=bystander, json=body).status_code == 403
+    assert read(current)["transfer"]["id"] == offer["id"]
+    assert read(owner)["owner"]["id"] == source
+    assert client.post(accept, headers=current, json=body).is_success
+    assert client.post(accept, headers=current, json=body).status_code == 409
+
+    for number in (61, 62, 63):
+        state = read(relogin(number))
+        assert state["owner"]["id"] == target
+        assert "transfer" not in state
+        if number == 62:
+            assert state["my_role"] == "owner"
+            assert state["code"] and state["code"] != group["code"]
+        else:
+            assert state["my_role"] == "member"
+            assert not state["code"]
