@@ -534,6 +534,8 @@ export const adminApi = {
   overview: () => http.get('/admin/overview'),
   members: () => http.get('/admin/members'),
   createMember: (body) => http.post('/admin/members', body),
+  renewalReceipt: (id, requestId) =>
+    http.get(`/admin/members/${id}/renewals/${encodeURIComponent(requestId)}`),
   updateMember: (id, body) => http.put(`/admin/members/${id}`, body),
   resetMemberPassword: (id, new_password) =>
     http.post(`/admin/members/${id}/reset-password`, { new_password }),

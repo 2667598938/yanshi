@@ -207,15 +207,81 @@ function switchTab(next) {
   if (next === 'content') loadInspirations('pending')
 }
 
+// 仅在当前标签页按管理员和成员保留未确认的 UUID，不落盘备注或会员资料。
+const pendingRenewal = ref('')
+const renewalMissing = ref(false)
+const renewalSlot = (id) => `yanshi:renewal:${auth.user.id}:${id}`
+function matchesReceipt(receipt, id, key) {
+  return (
+    receipt?.user_id === id &&
+    receipt.request_id === key &&
+    Number.isFinite(Date.parse(receipt.renewed_until))
+  )
+}
+function clearRenewal(id, key) {
+  if (sessionStorage.getItem(renewalSlot(id)) === key) sessionStorage.removeItem(renewalSlot(id))
+  pendingRenewal.value = ''
+  renewalMissing.value = false
+}
+async function readRenewal() {
+  if (vipBusy.value || !pendingRenewal.value) return
+  const id = vipTarget.value.id
+  const key = pendingRenewal.value
+  const session = auth.sessionGeneration
+  const current = () => mounted && auth.sessionGeneration === session && auth.isAdmin
+  vipBusy.value = true
+  renewalMissing.value = false
+  try {
+    const receipt = await adminApi.renewalReceipt(id, key)
+    if (!current()) return
+    if (!matchesReceipt(receipt, id, key)) throw new Error()
+    clearRenewal(id, key)
+    sheet.value = null
+    toast(`已核实续期，本次续至 ${fmtDateTime(receipt.renewed_until)}`)
+    await loadAll()
+  } catch (e) {
+    if (!current()) return
+    renewalMissing.value = e.status === 404
+    toast(renewalMissing.value ? '暂未查到回执，请稍后再查' : '无法核实续期，请勿重复提交')
+  } finally {
+    vipBusy.value = false
+  }
+}
+async function dismissMissing() {
+  const key = pendingRenewal.value
+  const session = auth.sessionGeneration
+  if (!key || vipBusy.value || !renewalMissing.value) return
+  vipBusy.value = true
+  try {
+    if (
+      (await askConfirm('回执可能仍在生成。已人工核实未续期，结束跟踪？此操作不会撤销请求。')) &&
+      mounted &&
+      session === auth.sessionGeneration
+    ) {
+      clearRenewal(vipTarget.value.id, key)
+      sheet.value = null
+      await loadAll()
+    }
+  } finally {
+    vipBusy.value = false
+  }
+}
+
 function openVip(m) {
   if (vipBusy.value) return
+  renewalMissing.value = false
+  try {
+    pendingRenewal.value = sessionStorage.getItem(renewalSlot(m.id)) || ''
+  } catch {
+    return toast('无法读取本标签页的续期记录，请检查浏览器存储权限')
+  }
   vipTarget.value = m
   vipForm.value = { action: 'grant', days: 30, until: '', note: '' }
   sheet.value = 'vip'
 }
 
 async function submitVip() {
-  if (vipBusy.value || sheet.value !== 'vip') return
+  if (vipBusy.value || pendingRenewal.value || sheet.value !== 'vip') return
   const target = vipTarget.value
   const owner = auth.user?.id
   const session = auth.sessionGeneration
@@ -237,7 +303,7 @@ async function submitVip() {
   vipBusy.value = true
   let submitted = false
   try {
-    // 仅作提交前核对，跨窗口并发仍需服务端原子校验。
+    // 服务端在同一事务中校验提交前看到的期限。
     if (f.action === 'renew') {
       const latest = (await adminApi.members()).find((row) => row.id === target.id)
       if (!current()) return
@@ -246,16 +312,43 @@ async function submitVip() {
         Object.assign(target, latest)
         return toast('会员状态已变化，请核对最新期限后重新确认')
       }
+      if (
+        typeof latest.vip_permanent !== 'boolean' ||
+        (latest.vip_until !== null && !Number.isFinite(Date.parse(latest.vip_until)))
+      )
+        return toast('会员期限不完整，请刷新')
+      payload.request_id = crypto.randomUUID()
+      payload.expected_vip_until = latest.vip_until
+      payload.expected_vip_permanent = latest.vip_permanent
+      sessionStorage.setItem(renewalSlot(target.id), payload.request_id)
+      pendingRenewal.value = payload.request_id
     }
     submitted = true
     const row = await adminApi.updateMember(target.id, payload)
     if (!current()) return
+    if (payload.request_id) {
+      if (!matchesReceipt(row?.renewal, target.id, payload.request_id)) throw new Error()
+      clearRenewal(target.id, payload.request_id)
+    }
     Object.assign(target, row)
     if (overview.value) overview.value.vip_count = members.value.filter((x) => x.is_vip).length
     sheet.value = null
     toast(`${row.nickname} ${f.action === 'revoke' ? '已降级' : '会员已更新'}`)
   } catch (e) {
     if (!current()) return
+    if (submitted && payload.request_id) {
+      if ([400, 403, 404, 409, 422].includes(e.status)) {
+        clearRenewal(target.id, payload.request_id)
+        sheet.value = null
+        toast(e.message)
+        await loadAll()
+      } else {
+        toast('续期结果未确认，正在查询原回执')
+        vipBusy.value = false
+        await readRenewal()
+      }
+      return
+    }
     if (submitted && (!e.status || e.status >= 500 || e.status === 408)) {
       sheet.value = null
       toast('会员调整结果未确认，请先核对会员状态和操作记录，勿重复提交')
@@ -847,7 +940,21 @@ function openReset(m) {
                   : '未开通'
             }}
           </div>
-          <fieldset class="vip-fields" :disabled="vipBusy">
+          <fieldset v-if="pendingRenewal" class="vip-fields" :disabled="vipBusy">
+            <p role="status">上次续期尚未确认，请先查询原回执，勿重复续期。</p>
+            <button class="btn btn-primary btn-block mt16" @click="readRenewal">
+              查询续期回执
+            </button>
+            <button
+              v-if="renewalMissing"
+              class="btn btn-ghost btn-block mt8"
+              @click="dismissMissing"
+            >
+              已人工核对未提交
+            </button>
+            <button class="btn btn-ghost btn-block mt8" @click="sheet = null">稍后再查</button>
+          </fieldset>
+          <fieldset v-else class="vip-fields" :disabled="vipBusy">
             <div class="seg" style="margin-bottom: 12px">
               <button :class="{ on: vipForm.action === 'grant' }" @click="vipForm.action = 'grant'">
                 开通
