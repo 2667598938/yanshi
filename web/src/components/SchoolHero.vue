@@ -78,6 +78,12 @@ watch(
   { immediate: true },
 )
 
+// 目标图可能未变，但用于过渡的上一张已被撤下。先校正索引，再处理切图。
+watch(albumImages, (images) => {
+  if (albumIndex.value >= images.length) albumIndex.value = 0
+  if (shownPhoto.value && !images.includes(shownPhoto.value.source)) shownPhoto.value = null
+})
+
 watch(campusImage, (source) => {
   if (loadingPhoto.value?.source !== source) loadingPhoto.value = null
   if (!source) {
@@ -155,12 +161,6 @@ onBeforeUnmount(() => {
   clearInterval(albumTimer)
   observer?.disconnect()
 })
-watch(
-  () => albumImages.value.length,
-  (n) => {
-    if (albumIndex.value >= n) albumIndex.value = 0
-  },
-)
 function goDreamWall(key) {
   router.push(key ? { path: '/dream-wall', query: { school: key } } : '/dream-wall')
 }
