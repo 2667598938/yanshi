@@ -23,7 +23,7 @@ def _owns_grant(order, buyer, now):
 
 def require_original_grant(db, order, buyer, receipt, evidence, now):
     """Reject before changing a receipt, the order, the ledger or membership."""
-    days = _verify_original(db, order, buyer, receipt, evidence)
+    days = _verify_original(db, order, buyer, receipt, evidence, now)
     if not _owns_grant(order, buyer, now) or _has_refund(receipt):
         _reject()
     return days
@@ -35,7 +35,7 @@ def record_unresolved(db, order, buyer, receipt, evidence, now, actor_id):
     Caller holds all three locks and commits the pending audit and receipt together.
     An existing receipt can be replayed only by its original actor.
     """
-    _verify_original(db, order, buyer, receipt, evidence)
+    _verify_original(db, order, buyer, receipt, evidence, now)
     if _has_refund(receipt):
         if (
             receipt.refunded_at is not None
@@ -66,7 +66,7 @@ def _has_refund(receipt):
     )
 
 
-def _verify_original(db, order, buyer, receipt, evidence):
+def _verify_original(db, order, buyer, receipt, evidence, now):
     snapshot = order.product_snapshot
     if not isinstance(snapshot, dict):
         _reject()
@@ -79,6 +79,7 @@ def _verify_original(db, order, buyer, receipt, evidence):
         or not order.confirmed_at
         or not order.fulfilled_at
         or order.confirmed_at > order.fulfilled_at
+        or order.fulfilled_at > now
         or order.cancelled_at is not None
         or snapshot.get("kind") != "membership"
         or type(days) is not int
@@ -86,6 +87,9 @@ def _verify_original(db, order, buyer, receipt, evidence):
         or receipt is None
         or receipt.order_id != order.id
         or receipt.user_id != buyer.id
+        or not getattr(receipt, "confirmed_at", None)
+        or receipt.confirmed_at > order.fulfilled_at
+        or (receipt.refunded_at is not None and receipt.refunded_at < order.fulfilled_at)
         or not (receipt.payment_reference or "").strip()
         or receipt.amount_cents != order.amount_cents
         or receipt.currency != order.currency

@@ -29,6 +29,9 @@ from app.time import utcnow
         "invalid_days",
         "blank_reference",
         "credit_after_fulfillment",
+        "missing_receipt_time",
+        "late_receipt",
+        "future_fulfillment",
         "not_completed",
         "duplicate",
         "missing",
@@ -65,6 +68,7 @@ def test_manual_grant_requires_exact_original_proof(case):
     receipt = SimpleNamespace(
         order_id=7,
         user_id=2 if case == "wrong_user" else 1,
+        confirmed_at=now,
         payment_reference="offline-7",
         amount_cents=1 if case == "wrong_amount" else 1900,
         currency="CNY",
@@ -92,6 +96,12 @@ def test_manual_grant_requires_exact_original_proof(case):
         receipt.payment_reference = " "
     if case == "credit_after_fulfillment":
         order.confirmed_at = now + timedelta(hours=1)
+    if case == "missing_receipt_time":
+        receipt.confirmed_at = None
+    if case == "late_receipt":
+        receipt.confirmed_at = now + timedelta(seconds=1)
+    if case == "future_fulfillment":
+        order.fulfilled_at = now + timedelta(seconds=1)
     engine = create_engine("sqlite://")
     CommerceManualLedger.__table__.create(engine)
     with Session(engine) as db:
@@ -140,6 +150,12 @@ def test_manual_grant_requires_exact_original_proof(case):
             with pytest.raises(ApiError) as other:
                 record_unresolved(*args, actor_id=5)
             assert other.value.status == 409
+            receipt.refunded_at = order.fulfilled_at - timedelta(seconds=1)
+            with pytest.raises(ApiError) as premature:
+                record_unresolved(*args, actor_id=4)
+            assert premature.value.status == 409
+            assert receipt.refunded_at == order.fulfilled_at - timedelta(seconds=1)
+            receipt.refunded_at = now
             evidence.refund_reference = "another"
             with pytest.raises(ApiError) as changed:
                 record_unresolved(*args, actor_id=4)
