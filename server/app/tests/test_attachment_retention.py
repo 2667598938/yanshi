@@ -551,3 +551,116 @@ def test_reclaim_only_confirmed_images_still_unreferenced(client, retention_stor
     assert not (retention_store / free).exists()
     for key in (reserved, foreign, later):
         assert (retention_store / key).is_file()
+
+
+def test_cross_owner_legacy_references_and_restore(client, retention_store, tmp_path):
+    from urllib.parse import quote
+
+    from app.models import (
+        Audit,
+        CommerceManualOrder,
+        HelpArticle,
+        HelpArticleRevision,
+        OperationContact,
+        SiteThemeVersion,
+    )
+    from app.services.backup import create_backup, verify_and_restore
+
+    _, admin, buyer, _ = manual_order(client)
+    state = client.app.state
+    current, history, inline, contact, snapshot, hero, orphan = [
+        upload(client, ROOT + "/image", buyer, biz="mistake").json()["data"]["key"]
+        for _ in range(7)
+    ]
+    category = client.post(
+        "/api/v1/admin/help/categories", headers=admin, json={"name": "旧版", "slug": "old"}
+    ).json()["data"]["id"]
+    path = "/api/v1/admin/help/articles"
+    payload = {
+        "category_id": category,
+        "title": "旧版文章",
+        "slug": "old-article",
+        "content": "旧内容",
+        "content_format": "html",
+    }
+    article = client.post(path, headers=admin, json=payload).json()["data"]["id"]
+
+    def url(key):
+        return "/api/v1/attachments/view?key=" + quote(key, safe="")
+
+    # Old data can reference non-ops objects uploaded by somebody else.
+    with state.session_factory.begin() as db:
+        db.get(HelpArticle, article).image_keys = [current]
+        revision = db.scalar(
+            select(HelpArticleRevision).where(HelpArticleRevision.article_id == article)
+        )
+        revision.image_keys = [history]
+        revision.content = f'<img src="{url(inline)}">'
+        db.scalar(select(OperationContact)).qr_key = contact
+        db.scalar(select(CommerceManualOrder)).contact_snapshot = [{"qr_key": snapshot}]
+        db.add(
+            SiteThemeVersion(
+                version=1, status="archived", name="old", config={"hero_image_url": url(hero)}
+            )
+        )
+    retained = [current, history, inline, contact, snapshot, hero]
+    age(client, *retained, orphan)
+    before = {key: (retention_store / key).read_bytes() for key in retained}
+    preview = client.get(ROOT + "/storage?include_candidates=true", headers=buyer).json()["data"]
+    assert [item["key"] for item in preview["candidates"]] == [orphan]
+    for key in retained:
+        assert client.delete(ROOT, headers=buyer, params={"key": key}).status_code == 409
+        assert view(client, admin, key).status_code == 404
+    assert client.post(ROOT + "/reclaim", headers=buyer).json()["data"]["deleted"] == 1
+    assert not (retention_store / orphan).exists()
+    with state.session_factory.begin() as db:
+        assert (
+            db.scalar(select(Audit.detail).where(Audit.action == "image.reclaim"))
+            == "marked 1 items"
+        )
+        assert db.scalar(select(Audit.id).where(Audit.action == "image.delete")) is None
+        for row in db.scalars(select(Attachment).where(Attachment.object_key.in_(retained))):
+            attachments.mark_deleted(row)
+    assert attachments.purge_deleted_attachments(state.session_factory, state.settings) == 0
+    for key in retained:
+        assert (retention_store / key).read_bytes() == before[key]
+        assert view(client, buyer, key).status_code == 404
+    if state.settings.is_sqlite and state.settings.image_storage == "local":
+        archive = create_backup(state.settings, tmp_path / "backups", verify_restore=True)
+        restored = tmp_path / "restored"
+        verify_and_restore(archive, restored)
+        for key in retained:
+            assert (restored / "uploads" / key).read_bytes() == before[key]
+        (retention_store / history).unlink()
+        with pytest.raises(ValueError, match="本地附件"):
+            create_backup(state.settings, tmp_path / "backups")
+
+
+def test_shared_content_rejects_private_or_missing_images(client):
+    token, admin, buyer, _ = manual_order(client)
+    key = upload(client, ROOT + "/image", buyer, biz="mistake").json()["data"]["key"]
+    public = upload_ops(client, token)
+    contacts = "/api/v1/admin/operation/contacts"
+    body = {"channel": "wechat_qr", "name": "客服", "qr_key": key}
+    assert client.post(contacts, headers=admin, json=body).status_code == 400
+    created = client.post(contacts, headers=admin, json={**body, "qr_key": public}).json()["data"]
+    category = client.post(
+        "/api/v1/admin/help/categories", headers=admin, json={"name": "指南", "slug": "guide"}
+    ).json()["data"]["id"]
+    for invalid in (key, "ops/1/" + "f" * 32 + ".jpg"):
+        update = client.patch(
+            f"{contacts}/{created['id']}", headers=admin, json={"qr_key": invalid}
+        )
+        assert update.status_code == 400
+        payload = {
+            "category_id": category,
+            "title": "使用指南",
+            "slug": "usage",
+            "content": f'<img src="/api/v1/attachments/view?key={invalid}">',
+            "content_format": "html",
+        }
+        assert (
+            client.post("/api/v1/admin/help/articles", headers=admin, json=payload).status_code
+            == 400
+        )
+    assert view(client, buyer, public).is_success
