@@ -131,19 +131,22 @@ it('只改名称不重设原有房间类型和容量', async () => {
   })
 })
 
-it.each([false, undefined, 'false'])('SFU 可用标志为 %s 时新切换只能选 Mesh', async (available) => {
-  if (available !== undefined) current.sfu_available = available
-  await open()
-  await field('房间类型').get('select').setValue('av_room')
-  const mode = field('音视频模式').get('select')
-  expect(mode.get('option[value="sfu"]').element.disabled).toBe(true)
-  expect(mode.get('option[value="sfu"]').text()).toContain('未部署')
-  expect(mode.element.value).toBe('mesh')
-  await save()
-  expect(roomApi.update.mock.calls[0][1]).toMatchObject({ capacity: 6, media_mode: 'mesh' })
-})
+it.each([false, undefined, 'false', 'true', 1, null])(
+  'SFU 可用标志为 %s 时新切换只能选 Mesh',
+  async (available) => {
+    if (available !== undefined) current.sfu_available = available
+    await open()
+    await field('房间类型').get('select').setValue('av_room')
+    const mode = field('音视频模式').get('select')
+    expect(mode.get('option[value="sfu"]').element.disabled).toBe(true)
+    expect(mode.get('option[value="sfu"]').text()).toContain('未部署')
+    expect(mode.element.value).toBe('mesh')
+    await save()
+    expect(roomApi.update.mock.calls[0][1]).toMatchObject({ capacity: 6, media_mode: 'mesh' })
+  },
+)
 
-it.each([false, undefined, 'false'])(
+it.each([false, undefined, 'false', 'true', 1, null])(
   '历史 SFU 房可用标志为 %s 时不挂载媒体或擅自切换',
   async (available) => {
     Object.assign(current, { room_type: 'av_room', media_mode: 'sfu', capacity: 25 })
