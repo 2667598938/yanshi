@@ -1,22 +1,10 @@
 {
-  "schema_version": "four-codex-queue/1.0",
-  "date": "2026-12-30",
+  "schema_version": "four-codex-queue/2.0",
+  "date": "2026-12-31",
   "repository": "2667598938/yanshi",
-  "queue_base_ref": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
-  "authorization_record": "AUTH-OWNER-SINGLE-20261207",
-  "purpose": "single_writer 登记串行写入状态。空闲时没有领取任务，任务卡和历史交接仅用于追溯。",
-  "single_writer": {
-    "mode": "serial",
-    "executor": "codex-current",
-    "previous_dispatch": "suspended_by_owner",
-    "external_session_stop_verification": "unknown",
-    "task_id": null,
-    "workspace": null,
-    "target_branch": null,
-    "spec_ref": null,
-    "code_base_ref": null,
-    "state": "idle"
-  },
+  "queue_base_ref": "df91dd29a82f6e9a693cf354da4b42d29ebd9526",
+  "authorization_record": "AUTH-OWNER-PARALLEL",
+  "purpose": "按通道并行，PR 记录实时进度。历史卡保留证据、依赖和阻断，无写入权。",
   "branch_evidence": {
     "observed_heads": {
       "main": "cf308935f6f6606de06da60bd314bb6ee48d4ce8",
@@ -38,55 +26,77 @@
     ]
   },
   "coordination": {
-    "single_dispatcher": "codex-1",
-    "claim": "codex-1串行登记任务owner、spec_ref、code_base_ref、工作目录、分支和领取时间；其他人提交事件，不同时写共享池。assigned表示规划派单，不表示已启动或已验证。",
-    "workspace_policy": "同机使用各卡 workspace 指定的独立 worktree。跨环境使用独立 clone。开工前核对 HEAD、目标分支及已有工作树。",
-    "branch_policy": "每任务独立target_branch；首次领取核实分支是否已有成果。规范SHA与代码父SHA分别固定；不盲目合并历史分支。",
-    "shared_files": "codex-1唯一协调管理池、全局合同及集成；其余卡仅写write_paths。路径交叉需求先交接再调度。",
-    "review_policy": "Codex 1 审查 Codex 2、3 的交付及支援交付。Codex 1 自编变更由未参与编写的 Codex 2 或 3 复核；支援审查可补充证据。审查绑定候选 SHA。",
-    "events": [
-      "claimed",
-      "ready_for_review",
-      "review_changes_requested",
-      "blocked",
-      "new_commit_for_review",
-      "review_passed"
-    ],
-    "dependency_policy": "depends_on仅板内ID；external_gates保留旧D/V/R硬依赖。四卡首轮可独立领取准备，后续实施按真实依赖解锁。blocker只冻结受影响依赖链。",
-    "delivery": "task_id/spec_ref/code_base_ref/candidate_sha/变更路径/命令环境退出码原始输出/测试ID/证据路径SHA-256/失败未运行/下一动作。",
-    "activation_limit": "独立会话通过 GitHub 和队列交接。支援角色按实际可用时间领取，关键路径由主线执行者继续。",
-    "continuous_delivery": "每次恢复先查在途 PR 和最新派工。review 中的卡仍保留写范围，负责人可以领取无硬依赖且路径独立的下一卡。同步正式范围、验收和集成证据后由总控判定全局完成；全局阻断时记录并在后续接续中重查。",
-    "seat_handoffs": {
-      "codex-4": {
-        "executor": "codex-5",
-        "scope": "历史上 Codex 5 接任原席位。现由 Codex 1 接手在途主责，Codex 4、5 按可用时间分别支援，历史审查保留实际署名。",
-        "handoffs": [
-          "https://github.com/2667598938/yanshi/pull/47#issuecomment-7458408441",
-          "https://github.com/2667598938/yanshi/pull/29#issuecomment-7458447968"
-        ],
-        "state": "historical",
-        "active_task_reassigned": true
-      }
+    "mode": "parallel",
+    "lanes": {
+      "platform": [
+        "AGENTS.md",
+        "README.md",
+        "CONTRIBUTING.md",
+        "CHANGELOG.md",
+        "SECURITY.md",
+        "CODEOWNERS",
+        ".github/",
+        "deploy/",
+        "tools/",
+        "docs/specification-baseline/management/",
+        "docs/specification-baseline/COLLABORATION-PROTOCOL.md",
+        "docs/specification-baseline/ENGINEERING-INDEX.md",
+        "docs/specification-baseline/DOUBAO-START-HERE.md"
+      ],
+      "backend": [
+        "server/"
+      ],
+      "web": [
+        "web/"
+      ],
+      "docs": [
+        "docs/"
+      ]
     },
-    "execution_roles": {
-      "primary": [
-        "codex-1",
-        "codex-2",
-        "codex-3"
-      ],
-      "support": [
-        "codex-4",
-        "codex-5"
-      ],
-      "support_policy": "可用时先在对应 PR 提交可用时间、已有 SHA 和建议范围。总控确认无写入交叉后分配独立短卡；关键任务和所需复核保留主线负责人。",
-      "coverage": {
-        "coordination_rooms_ai": "codex-1",
-        "identity": "codex-2",
-        "learning": "codex-3"
-      }
-    }
+    "exclusions": {
+      "docs": "platform"
+    },
+    "branch_policy": "<owner>/<task> → main",
+    "dependency_policy": "只阻断有硬依赖的任务。独审绑定候选 SHA，保留外部门禁。"
   },
-  "tasks": [
+  "tasks": [],
+  "required_workflows_by_pr": {
+    "145": [
+      ".github/workflows/r1-identity.yml"
+    ],
+    "32": [
+      ".github/workflows/r1-identity.yml"
+    ],
+    "29": [
+      ".github/workflows/personal-ai-audit.yml"
+    ],
+    "345": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/postgres-migrations.yml",
+      ".github/workflows/r1-identity.yml"
+    ],
+    "352": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/postgres-migrations.yml",
+      ".github/workflows/r1-identity.yml"
+    ],
+    "373": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/postgres-migrations.yml",
+      ".github/workflows/r1-identity.yml"
+    ],
+    "374": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/postgres-migrations.yml",
+      ".github/workflows/r1-identity.yml"
+    ],
+    "376": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/postgres-migrations.yml",
+      ".github/workflows/r1-identity.yml"
+    ]
+  },
+  "history": [
     {
       "id": "4C-GOV-001",
       "owner": "codex-1",
@@ -10038,43 +10048,7 @@
       ]
     }
   ],
-  "required_workflows_by_pr": {
-    "145": [
-      ".github/workflows/r1-identity.yml"
-    ],
-    "32": [
-      ".github/workflows/r1-identity.yml"
-    ],
-    "29": [
-      ".github/workflows/personal-ai-audit.yml"
-    ],
-    "345": [
-      ".github/workflows/ci.yml",
-      ".github/workflows/postgres-migrations.yml",
-      ".github/workflows/r1-identity.yml"
-    ],
-    "352": [
-      ".github/workflows/ci.yml",
-      ".github/workflows/postgres-migrations.yml",
-      ".github/workflows/r1-identity.yml"
-    ],
-    "373": [
-      ".github/workflows/ci.yml",
-      ".github/workflows/postgres-migrations.yml",
-      ".github/workflows/r1-identity.yml"
-    ],
-    "374": [
-      ".github/workflows/ci.yml",
-      ".github/workflows/postgres-migrations.yml",
-      ".github/workflows/r1-identity.yml"
-    ],
-    "376": [
-      ".github/workflows/ci.yml",
-      ".github/workflows/postgres-migrations.yml",
-      ".github/workflows/r1-identity.yml"
-    ]
-  },
-  "dispatch_checkpoint": {
+  "historical_dispatch": {
     "reconciliation_ref": "docs/specification-baseline/management/RECONCILIATION-2026-12-08.md",
     "record_pr": 34,
     "configuration_pr": 33,

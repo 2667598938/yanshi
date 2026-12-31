@@ -1,6 +1,6 @@
 # Yanshi 研时｜统一工程规范总索引
 
-> 当前执行按[单执行者研发协议](COLLABORATION-PROTOCOL.md#当前协作模式)。下文保留历史分工、工程门禁及原始交接记录。
+> 当前执行按[四通道并行协议](COLLABORATION-PROTOCOL.md#当前协作模式)。下文保留历史分工、工程门禁及原始交接记录。
 
 > **2026-12-06 四人开发入口。** 当前分工和派单见[协作手册](management/FOUR-CODEX.md)。下文记录原 C2 流程。实施与远端操作的权限按[C2.2 授权台账](management/AUTHORIZATION-LEDGER.json)执行，具体任务仍须核验正式合同、技术依赖和验收证据。
 
