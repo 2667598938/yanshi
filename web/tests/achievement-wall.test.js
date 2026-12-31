@@ -241,3 +241,159 @@ it('重力只在明确开启并获得授权后生效，遮挡或离开时解绑�
   tiltRight()
   expect(set).toHaveBeenLastCalledWith(0)
 })
+
+// happy-dom 没有排版引擎。给真实碰撞区提供尺寸，手势仍从组件的 DOM 入口分发。
+async function mountInteractiveWall({ touch = false, reduced = false } = {}) {
+  vi.stubGlobal('IntersectionObserver', undefined)
+  vi.stubGlobal('matchMedia', (query) => ({
+    matches:
+      query === '(pointer: coarse)'
+        ? touch
+        : query === '(prefers-reduced-motion: reduce)' && reduced,
+  }))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(layout) {
+        this.layout = layout
+      }
+      observe(stage) {
+        Object.defineProperties(stage, {
+          clientWidth: { value: touch ? 348 : 538 },
+          clientHeight: { value: touch ? 182 : 234 },
+        })
+        this.layout()
+      }
+      disconnect() {}
+    },
+  )
+  wrapper = mount(AchievementWall, {
+    attachTo: document.body,
+    global: { plugins: [getActivePinia()], stubs: { RouterLink: RouterLinkStub } },
+  })
+  await nextTick()
+  return wrapper.get('[data-sticker=tomato]')
+}
+
+async function pointer(target, type, y, pointerType = 'touch') {
+  const el = target.element
+  if (type === 'pointerdown') el.setPointerCapture = vi.fn()
+  el.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      pointerId: 7,
+      isPrimary: true,
+      button: 0,
+      clientX: 100,
+      clientY: y,
+      pointerType,
+    }),
+  )
+  await nextTick()
+}
+
+it.each(['mouse', 'touch'])('%s 拖拽释放不误开详情，下一次轻点可打开并暂停碰撞', async (kind) => {
+  const sticker = await mountInteractiveWall({ touch: kind === 'touch' })
+  const pile = wrapper.get('.pile')
+  expect(pile.classes()).toContain('playable')
+  await pointer(sticker, 'pointerdown', 100, kind)
+  await pointer(sticker, 'pointermove', 55, kind)
+  expect(sticker.classes()).toContain('held')
+  await pointer(sticker, 'pointerup', 55, kind)
+  await sticker.trigger('click', { detail: 1 })
+  expect(sticker.classes()).not.toContain('held')
+  expect(wrapper.find('dialog').exists()).toBe(false)
+  await pointer(sticker, 'pointerdown', 55, kind)
+  await pointer(sticker, 'pointerup', 56, kind)
+  await sticker.trigger('click', { detail: 1 })
+  expect(wrapper.get('dialog').attributes('aria-label')).toBe('番茄收藏家')
+  expect(pile.classes()).not.toContain('playable')
+})
+
+it('桌面键盘激活显示最近五条记录，Esc 关闭后可再次打开', async () => {
+  useTimerStore().sessions = Array.from({ length: 6 }, (_, i) => ({
+    ...session,
+    id: String(i),
+    startedAt: session.startedAt + i * 1800000,
+    learningContent: '专注' + i,
+  }))
+  const sticker = await mountInteractiveWall()
+  await sticker.trigger('click', { detail: 0 })
+  expect(wrapper.findAll('.entries strong').map((el) => el.text())).toEqual([
+    '专注5',
+    '专注4',
+    '专注3',
+    '专注2',
+    '专注1',
+  ])
+  expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe('/stats')
+  await wrapper.get('dialog').trigger('cancel')
+  expect(wrapper.find('dialog').exists()).toBe(false)
+  expect(wrapper.get('.pile').classes()).toContain('playable')
+  await wrapper.get('[data-sticker=books]').trigger('click', { detail: 0 })
+  expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe('/tasks')
+})
+
+it('移动端短滑和系统取消复位面板，长下滑才关闭并恢复拖动', async () => {
+  const sticker = await mountInteractiveWall({ touch: true })
+  await sticker.trigger('click')
+  const head = wrapper.get('.detail-head')
+  const dialog = wrapper.get('dialog').element
+  for (const [event, distance] of [
+    ['pointerup', 35],
+    ['pointercancel', 90],
+  ]) {
+    await pointer(head, 'pointerdown', 100)
+    await pointer(head, 'pointermove', 100 + distance)
+    expect(dialog.style.translate).toContain(distance + 'px')
+    await pointer(head, event, 100 + distance)
+    expect(dialog.style.translate).toBe('')
+    expect(wrapper.get('dialog').element).toBe(dialog)
+  }
+  await pointer(head, 'pointerdown', 100)
+  await pointer(head, 'pointermove', 180)
+  await pointer(head, 'pointerup', 180)
+  expect(wrapper.find('dialog').exists()).toBe(false)
+  expect(wrapper.get('.pile').classes()).toContain('playable')
+})
+
+it('减少动态效果时仍可点按贴纸、查看条件与跳转，隐藏运动控制', async () => {
+  const sticker = await mountInteractiveWall({ touch: true, reduced: true })
+  expect(wrapper.get('.pile').classes()).not.toContain('playable')
+  expect(wrapper.get('.motion-controls').isVisible()).toBe(false)
+  await pointer(sticker, 'pointerdown', 100)
+  await pointer(sticker, 'pointerup', 100)
+  await sticker.trigger('click', { detail: 1 })
+  expect(wrapper.get('.condition').text()).toContain('倒计时')
+  expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe('/focus')
+  await wrapper.get('.close-detail').trigger('click')
+  expect(wrapper.find('dialog').exists()).toBe(false)
+  expect(wrapper.get('.pile').classes()).not.toContain('playable')
+})
+
+it('手机倾斜只在点按后申请权限，拒绝时可继续操作，重试成功可手动关闭', async () => {
+  const permission = Promise.withResolvers()
+  const requestPermission = vi
+    .fn()
+    .mockReturnValueOnce(permission.promise)
+    .mockResolvedValue('granted')
+  vi.stubGlobal('DeviceOrientationEvent', { requestPermission })
+  vi.stubGlobal('isSecureContext', true)
+  const sticker = await mountInteractiveWall({ touch: true })
+  const tilt = wrapper.get('.tilt')
+  expect(requestPermission).not.toHaveBeenCalled()
+  await tilt.trigger('click')
+  expect(tilt.element.disabled).toBe(true)
+  permission.resolve('denied')
+  await vi.waitFor(() => expect(tilt.element.disabled).toBe(false))
+  expect(tilt.attributes('aria-pressed')).toBe('false')
+  await sticker.trigger('click')
+  expect(wrapper.get('.condition').text()).toContain('倒计时')
+  await wrapper.get('.close-detail').trigger('click')
+  await tilt.trigger('click')
+  await nextTick()
+  expect(tilt.attributes('aria-pressed')).toBe('true')
+  await tilt.trigger('click')
+  expect(tilt.attributes('aria-pressed')).toBe('false')
+  expect(requestPermission).toHaveBeenCalledTimes(2)
+})
