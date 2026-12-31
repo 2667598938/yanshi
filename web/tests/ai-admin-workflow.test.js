@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminAIView from '../src/views/AdminAIView.vue'
+import { useAuthStore } from '../src/stores/auth'
 import { confirmOk } from '../src/composables/useConfirm'
 
 const base = '/api/v1/admin/ai'
@@ -918,6 +919,63 @@ describe('AI 管理合同', () => {
     expect(details).toContain('已匹配 · 无估算')
     expect(details).toContain('额度账本核对')
     expect(wrapper.get('.ai-details').text()).toContain('供应商请求 IDsupplier-ref-42')
+  })
+
+  it('发放中和丢回执后切换面板保留原操作，离开管理员会话后清除', async () => {
+    const grants = []
+    let fail
+    await render((url, method, body) => {
+      const { pathname } = new URL(url, 'https://yanshi.example')
+      if (pathname === base + '/overview') return envelope(overview)
+      if (pathname === base + '/wallet/grants') {
+        grants.push(body)
+        if (grants.length === 1)
+          return new Promise((_, reject) => {
+            fail = reject
+          })
+        throw new Error('断线')
+      }
+      return envelope({ items: [], next_before_id: null })
+    })
+    const auth = useAuthStore()
+    auth.user = { id: 17, role: 'admin' }
+    async function openWallet() {
+      await click('用量与日志')
+      await click('隔离钱包')
+    }
+    await openWallet()
+    const form = wrapper.get('form.ai-filters')
+    await form.get('input').setValue('42')
+    await form.trigger('submit')
+    await flushPromises()
+    await click('发放测试额度')
+    await wrapper.get('dialog input[name=units]').setValue('200')
+    const expiry = new Date(Date.now() + 3600000).toISOString().slice(0, 16)
+    await wrapper.get('dialog input[type=datetime-local]').setValue(expiry)
+    await submit()
+    await click('运行概览')
+    await openWallet()
+    expect(button('继续发放确认').element.disabled).toBe(true)
+    fail(new Error('连接中断'))
+    await flushPromises()
+    await click('运行概览')
+    await openWallet()
+    expect(grants).toHaveLength(1)
+    expect(wrapper.get('form.ai-filters input').element.value).toBe('42')
+    await click('继续发放确认')
+    expect(wrapper.get('dialog input[name=units]').element.value).toBe('200')
+    expect(wrapper.get('dialog input[name=units]').element.readOnly).toBe(true)
+    await submit()
+    expect(grants).toHaveLength(2)
+    expect(grants[1]).toEqual(grants[0])
+    auth.sessionGeneration++
+    await flushPromises()
+    expect(wrapper.find('dialog').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('继续发放确认')
+    expect(wrapper.get('form.ai-filters input').element.value).toBe('')
+    auth.user = { id: 18, role: 'admin' }
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('用户 ID 42')
   })
 
   it('隔离钱包不可用时不会出现发放入口', async () => {

@@ -1,5 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onBeforeUnmount } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useWalletGrantStore } from '../../stores/walletGrant'
 import { fmtDateTime } from '../../utils/time'
 import { bucketDeadline } from '../../utils/creditTerms'
 import { aiAdminApi } from '../../api/aiAdmin'
@@ -17,8 +19,13 @@ const runStates = {
   canceled: '已取消',
   expired: '已过期',
 }
-const user = ref('')
-const selectedUser = ref(null)
+const { pending: lockedGrant, sending } = storeToRefs(useWalletGrantStore())
+const user = ref(lockedGrant.value ? String(lockedGrant.value.user_id) : '')
+const selectedUser = ref(user.value || null)
+let mounted = true
+onBeforeUnmount(() => {
+  mounted = false
+})
 const bucketPage = ref(null)
 const cursors = ref([0])
 const page = ref(1)
@@ -26,7 +33,6 @@ const runId = ref('')
 const receipt = ref(null)
 const grantOpen = ref(false)
 const grantDraft = ref(null)
-const lockedGrant = ref(null)
 const refreshError = ref('')
 const { busy, error, success, clear, run } = useRequest()
 
@@ -83,7 +89,15 @@ async function searchRun() {
 
 function openGrant() {
   clear()
-  if (!grantDraft.value) {
+  if (lockedGrant.value) {
+    const payload = lockedGrant.value
+    grantDraft.value = {
+      key: payload.grant_key,
+      units: payload.units,
+      scope: payload.scope,
+      expiresAt: payload.expires_at.replace(/(\.000)?Z$/, ''),
+    }
+  } else {
     grantDraft.value = { units: '', expiresAt: '', scope: 'general', key: crypto.randomUUID() }
   }
   grantOpen.value = true
@@ -96,6 +110,7 @@ function closeGrant() {
 }
 
 async function submitGrant() {
+  if (busy.value || sending.value) return
   refreshError.value = ''
   if (!lockedGrant.value) {
     const draft = grantDraft.value
@@ -112,27 +127,33 @@ async function submitGrant() {
       error.value = '请选择未来的 UTC 到期时间。'
       return
     }
-    lockedGrant.value = {
+    lockedGrant.value = Object.freeze({
       user_id: Number(selectedUser.value),
       grant_key: draft.key,
       units: draft.units,
       scope: draft.scope,
       expires_at: expiry.toISOString(),
-    }
+    })
   }
   const payload = lockedGrant.value
+  sending.value = true
   await run(
     async () => {
       try {
         await aiAdminApi.grantWallet(payload)
       } catch (cause) {
+        if (lockedGrant.value !== payload) return
+        sending.value = false
         // Deterministic rejections permit corrections. A lost response retries the same immutable payload.
         if (cause.status >= 400 && cause.status < 500 && ![408, 429].includes(cause.status)) {
           lockedGrant.value = null
         }
         throw cause
       }
+      if (lockedGrant.value !== payload) return
+      sending.value = false
       lockedGrant.value = null
+      if (!mounted) return
       closeGrant()
       bucketPage.value = null
       cursors.value = [0]
@@ -150,12 +171,18 @@ async function submitGrant() {
 <template>
   <div>
     <h3>隔离测试钱包</h3>
+    <p v-if="lockedGrant" class="ai-note" role="status">
+      用户 ID {{ lockedGrant.user_id }} 的 {{ lockedGrant.units }} 点测试额度{{
+        sending ? '正在提交' : '尚未确认，请核对原发放操作'
+      }}。请勿刷新页面或另行发放。
+    </p>
     <div class="ai-wallet-lookups">
       <div class="ai-wallet-card">
         <form class="ai-filters" @submit.prevent="searchUser">
           <label
             >用户 ID<input
               v-model.trim="user"
+              :readonly="Boolean(lockedGrant)"
               inputmode="numeric"
               pattern="[1-9][0-9]*"
               required
@@ -172,7 +199,7 @@ async function submitGrant() {
             v-if="selectedUser"
             type="button"
             class="btn btn-primary btn-sm"
-            :disabled="busy || (!bucketPage && !lockedGrant)"
+            :disabled="busy || sending || (!bucketPage && !lockedGrant)"
             @click="openGrant"
           >
             {{ lockedGrant ? '继续发放确认' : '发放测试额度' }}
