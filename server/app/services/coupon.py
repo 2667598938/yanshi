@@ -63,7 +63,8 @@ def unavailable_reason(row):
     return ""
 
 
-def _coupon_value(row):
+def require_discount_terms(row):
+    """Apply the same legacy rejection to checkout and direct redemption."""
     try:
         return discount_terms(row.value)
     except (ValueError, TypeError, OverflowError) as exc:
@@ -172,7 +173,7 @@ def quote(db: Session, user, code, amount_cents):
         raise ApiError(409, 40904, "优惠券已被使用、锁定或已失效")
     if row.expires_at and row.expires_at <= now:
         raise ApiError(409, 40905, "优惠券已过期")
-    percent, minimum, maximum = _coupon_value(row)
+    percent, minimum, maximum = require_discount_terms(row)
     if amount_cents < minimum:
         raise ApiError(409, 40906, "订单金额未达到该优惠券的使用门槛")
     discount = amount_cents * percent // 100
