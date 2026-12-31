@@ -20,7 +20,13 @@ from ..serializers import iso
 from ..time import utcnow
 from . import coupon
 from .billing import is_vip
-from .commerce import grant_order_tokens, prepare_order, product_payload
+from .commerce import (
+    grant_order_tokens,
+    lock_buyer,
+    prepare_order,
+    product_payload,
+    require_term_eligible,
+)
 
 CONTACT_PLACEMENTS = {"vip", "token", "support", "me", "activity", "all"}
 CONTACT_AUDIENCES = {"all", "user", "vip"}
@@ -356,18 +362,16 @@ def _fulfill_manual(db, order):
         return
     if order.status != "confirmed":
         raise ApiError(409, 40901, "人工订单未确认收款，不能履约")
-    user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
-    if user is None:
-        raise ApiError(404, 40401, "用户不存在")
+    user = lock_buyer(db, order.user_id)
     snapshot = order.product_snapshot or {}
     kind = snapshot.get("kind")
     if kind == "membership":
         days = int(snapshot.get("days") or 0)
         if days <= 0:
             raise ApiError(500, 50001, "会员商品天数配置错误")
+        require_term_eligible(user)
         base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
         user.vip_until = base + timedelta(days=days)
-        user.vip_permanent = False
         user.vip_expiry_notified_until = None
         db.add(
             CommerceManualLedger(
@@ -524,9 +528,14 @@ def _refund_manual(db, admin, order, note):
 
 
 def admin_gift(db, admin, user, sku, note="管理员赠送", *, expected_version=None):
+    # Match prepare_order's buyer-before-product lock order.
+    _write(db)
+    user = lock_buyer(db, user.id)
     product = _product_for_order(db, sku)
     if expected_version is not None and expected_version != product.version:
         raise ApiError(409, 40901, "商品已更新，请重新核对赠送权益和期限")
+    if product.kind == "membership":
+        require_term_eligible(user)
     snapshot = product_payload(product)
     if product.kind == "token":
         snapshot["token_valid_days"] = product.token_valid_days
