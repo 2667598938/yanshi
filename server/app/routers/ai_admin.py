@@ -76,9 +76,9 @@ def get_isolated_wallet_user(request: Request, user=Depends(get_current_user)):
 
 class WalletGrant(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    user_id: int = Field(gt=0)
+    user_id: int = Field(strict=True, gt=0, le=2147483647)
     grant_key: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9._:-]+$")
-    units: int = Field(ge=1, le=1_000_000)
+    units: int = Field(strict=True, ge=1, le=1_000_000)
     scope: Literal["general", "local_only"] = "general"
     expires_at: datetime
 
@@ -182,7 +182,10 @@ def grant_wallet(body: WalletGrant, request: Request, actor=Depends(get_admin), 
     require_isolated_wallet(request)
     if body.expires_at.tzinfo is None:
         raise ApiError(400, 40022, "到期时间须带时区")
-    expiry = body.expires_at.astimezone(UTC).replace(tzinfo=None)
+    try:
+        expiry = body.expires_at.astimezone(UTC).replace(tzinfo=None)
+    except OverflowError:
+        raise ApiError(400, 40022, "到期时间超出 UTC 日期范围") from None
     bucket_id = ai_wallet.grant(
         db, body.user_id, actor.id, body.grant_key, body.units, expiry, scope=body.scope
     )

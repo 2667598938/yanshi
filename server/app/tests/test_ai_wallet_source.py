@@ -112,3 +112,33 @@ def test_grant_lookup_distinguishes_busy_expired_and_orphan(wallet, monkeypatch)
     assert send_grant().status_code == 409
     with sessions() as db:
         assert db.query(AIWalletBucket).count() == 0
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"user_id": True},
+        {"user_id": 1 << 70},
+        {"units": True},
+        {"expires_at": "0001-01-01T00:00:00+01:00"},
+        {"expires_at": "9999-12-31T23:59:59-01:00"},
+    ],
+)
+def test_grant_validation_never_creates_a_phantom_receipt(wallet, invalid):
+    client, admin, _, _, uid, _, sessions = wallet
+    url = ADMIN + "/wallet/grants"
+    body = dict(
+        user_id=uid,
+        grant_key="invalid-475",
+        units=80,
+        expires_at=iso(utcnow() + timedelta(hours=1)),
+    )
+    response = client.post(url, headers=admin, json=body | invalid)
+    assert response.status_code == 400
+    with sessions() as db:
+        assert db.query(AIWalletBucket).count() == 0
+        assert db.query(AIWalletEvent).count() == 0
+        assert db.query(AIPlatformAudit).filter_by(action="wallet.grant").count() == 0
+    # A rejected request must not occupy the grant key.
+    created = data(client.post(url, headers=admin, json=body))
+    assert data(client.post(url, headers=admin, json=body)) == created
