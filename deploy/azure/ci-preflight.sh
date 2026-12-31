@@ -32,7 +32,13 @@ docker() {
         'python -m alembic upgrade head') echo migrate >>/tmp/trace ;;
         'python -m app.seed --quiet') echo seed >>/tmp/trace ;;
         'python scripts/backup.py '*)
+          [[ " $* " == *' --verify-restore '* ]] || return 94
+          case ${BACKUP_FAULT:-} in
+            io) echo 'fixture backup I/O error' >&2; return 95 ;;
+            silent) return 0 ;;
+          esac
           api "$@" || return 1
+          if [[ ${BACKUP_FAULT:-} == drift ]]; then echo '# drift' >>/etc/yanshi/server.env; fi
           echo verified >>/tmp/trace ;;
         *) api "$@" ;;
       esac ;;
@@ -47,9 +53,16 @@ deploy() {
   bash /fixture/deploy.sh "$(printf '%040d' 1)" "sha256:$(printf '%064d' 2)" "sha256:$(printf '%064d' 3)" >/tmp/log 2>&1 || status=$?
   if [[ $expected == reject ]]; then
     [[ $status != 0 && ! -s /tmp/trace ]] || { cat /tmp/log /tmp/trace; exit 1; }
-  elif [[ $expected == failed-restore ]]; then
+  elif [[ $expected == failed-* ]]; then
     [[ $status != 0 && $(cat /tmp/trace) == stop ]] || { cat /tmp/log /tmp/trace; exit 1; }
-    grep -Fq '外键校验失败' /tmp/log
+    case $expected in
+      failed-restore) grep -Fq '外键校验失败' /tmp/log ;;
+      failed-io) grep -Fq 'fixture backup I/O error' /tmp/log ;;
+      failed-silent) grep -Fq 'Missing restore confirmation' /tmp/log ;;
+    esac
+  elif [[ $expected == drift ]]; then
+    [[ $status != 0 && $(paste -sd, /tmp/trace) == stop,verified ]]
+    grep -Fq 'Release inputs changed' /tmp/log
   else
     [[ $status == 0 && $(paste -sd, /tmp/trace) == "$expected" ]] || { cat /tmp/log /tmp/trace; exit 1; }
     if [[ $expected == *verified* ]]; then grep -Fq '隔离恢复校验通过' /tmp/log; fi
@@ -78,6 +91,8 @@ PY
 }
 url=sqlite:////var/lib/yanshi
 export DATABASE_URL=$url/prod.sqlite
+ROOM_SFU_ENABLED=true deploy reject "SFU override"
+grep -Fq 'ROOM_SFU_ENABLED must remain false' /tmp/log
 deploy stop,migrate,seed
 # Genuine initial and current schemas, including the migration ledger.
 api python -m alembic upgrade b964f68e6489
@@ -125,6 +140,11 @@ api mv /var/lib/yanshi/prod.sqlite /tmp/old-default.sqlite
 export DATABASE_URL=$url/custom.sqlite
 deploy stop,verified,migrate
 snapshot 2 custom
+BACKUP_FAULT=io deploy failed-io
+BACKUP_FAULT=silent deploy failed-silent
+snapshot 2 custom
+api ln -s /var/lib/yanshi /var/lib/yanshi/alias
+DATABASE_URL=$url/alias/custom.sqlite deploy reject "symlink parent"
 reject_wrong_database() {
   local name
   for name in foreign version-only unknown unversioned multiple partial views; do
@@ -141,6 +161,7 @@ for invalid in "$url/missing.sqlite" "$url/empty.sqlite" "$url/no-tables.sqlite"
 done
 # With no release marker, importing an existing DB still requires a verified snapshot.
 mv /etc/yanshi/release.env /tmp/last-release
+DATABASE_URL=$url/missing.sqlite deploy reject "previous marker only"
 mv /etc/yanshi/previous-release.env /tmp/older-release
 reject_wrong_database
 export DATABASE_URL=$url/custom.sqlite
@@ -154,3 +175,9 @@ export DATABASE_URL=$url/custom.sqlite
 bash /fixture/backup.sh >/tmp/scheduled
 grep -Fq '隔离恢复校验通过' /tmp/scheduled
 snapshot 4 custom
+
+BACKUP_FAULT=drift deploy drift
+snapshot 5 custom
+mv /etc/yanshi/release.env /tmp/last-import
+export DATABASE_URL=$url/empty.sqlite
+deploy stop,verified,migrate,seed "first release with an empty file"

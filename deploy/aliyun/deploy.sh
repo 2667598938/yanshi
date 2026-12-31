@@ -75,6 +75,7 @@ assert s.commerce_payment_mode == "manual", "Payment mode must stay manual at la
 if s.room_sfu_enabled:
     assert s.room_sfu_url.startswith("wss://"), "ROOM_SFU_URL must be a browser-facing wss:// URL"
     assert s.room_sfu_api_key and s.room_sfu_api_secret, "LiveKit API key/secret required"
+    raise SystemExit("ROOM_SFU_ENABLED must remain false pending #426 and #431")
 data_root = Path("/var/lib/yanshi")
 database = make_url(s.database_url)
 assert database.get_backend_name() == "sqlite" and database.database, "SQLite database file required"
