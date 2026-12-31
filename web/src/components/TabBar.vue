@@ -26,7 +26,7 @@ const active = computed(() => activeNavigation(route))
         <span v-if="timer.current" class="run-dot" aria-label="当前有专注记录正在计时" />
       </span>
       <component v-else :is="link.icon" :size="21" :stroke-width="2.1" />
-      <span :class="{ 'tab-label-hidden': link.id === 'focus' }">{{ link.label }}</span>
+      <span>{{ link.label }}</span>
       <span
         v-if="link.id === 'me' && notifications.unread"
         class="notification-count"
@@ -44,46 +44,6 @@ body .tabbar {
 .tab-item {
   position: relative;
   min-width: 0;
-  white-space: nowrap;
-}
-.tab-item.tab-focus {
-  color: var(--faint);
-  padding-top: 0;
-}
-/* 原型中央专注钮：渐变圆角胶囊（无文字），重置 main.css 中的浮动定位 */
-.tab-item.tab-focus .tab-fab {
-  position: static;
-  top: auto;
-  left: auto;
-  width: auto;
-  height: auto;
-  transform: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 7px clamp(8px, 3vw, 15px);
-  border-radius: 999px;
-  background: var(--primary-grad);
-  color: #fff;
-  box-shadow: 0 8px 22px rgba(79, 70, 229, 0.28);
-  transition:
-    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms ease;
-}
-
-.tab-item.tab-focus:active .tab-fab {
-  transform: scale(0.94);
-}
-.tab-item.is-active {
-  color: var(--primary);
-}
-/* 原型中央专注钮无可见文字：视觉隐藏，文本仍在 DOM（测试与无障碍保留） */
-.tab-label-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
   white-space: nowrap;
 }
 .notification-count {
