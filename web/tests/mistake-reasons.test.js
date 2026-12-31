@@ -614,3 +614,28 @@ it('重读期间再次有并发写入时保留新缓存并限制自动重试', a
     other.unmount()
   }
 })
+
+it('三窗同时重连拿到相同列表时全部恢复可写，无需互相重试', async () => {
+  const latest = { ...a, version: '2'.repeat(64) }
+  await network(false)
+  render()
+  const views = [page, anotherManager(), anotherManager()]
+  try {
+    const gate = Promise.withResolvers()
+    api.list.mockReturnValue(gate.promise)
+    await network(true)
+    await vi.waitFor(() => expect(api.list).toHaveBeenCalledTimes(3))
+    gate.resolve({ custom: [latest] })
+    await vi.waitFor(() => {
+      for (const view of views) expect(view.vm.$.setupState.loading).toBe(false)
+    })
+    for (const view of views) {
+      expect(view.get('.add-row button').element.disabled).toBe(false)
+      expect(view.get('.row-name').text()).toBe(a.name)
+    }
+    expect(api.list).toHaveBeenCalledTimes(3)
+    expect(await cached()).toEqual([latest])
+  } finally {
+    for (const view of views.slice(1)) view.unmount()
+  }
+})
