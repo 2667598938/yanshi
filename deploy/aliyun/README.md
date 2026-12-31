@@ -53,21 +53,31 @@ free -h
 ## 3. 安装部署资产
 
 ```bash
+set -eu
 sudo install -d -m 0755 /opt/yanshi
 sudo install -d -m 0700 /etc/yanshi
 sudo install -d -o 10001 -g 10001 -m 0700 /var/backups/yanshi
 sudo install -m 0644 deploy/aliyun/compose.yaml /opt/yanshi/compose.yaml
-# 现网已有 /etc/yanshi/server.env 时绝不覆盖；存在时仅提示，由获授权人员单独备份。
-if sudo test -e /etc/yanshi/server.env || sudo test -L /etc/yanshi/server.env; then
-  echo "保留已有配置，请核对来源及备份"
-else
-  sudo install -m 0600 deploy/aliyun/server.env.example /etc/yanshi/server.env
-fi
 sudo install -m 0750 deploy/aliyun/deploy.sh /usr/local/sbin/yanshi-deploy
 sudo install -m 0750 deploy/aliyun/backup.sh /usr/local/sbin/yanshi-backup
 sudo install -m 0644 deploy/aliyun/yanshi-backup.service /etc/systemd/system/
 sudo install -m 0644 deploy/aliyun/yanshi-backup.timer /etc/systemd/system/
 sudo install -D -m 0644 deploy/aliyun/security-headers.conf /etc/nginx/snippets/yanshi-security-headers.conf
+```
+
+**仅限确认首次安装时创建配置。** 已有部署跳过下方整段，先核对并备份原配置，已有部署缺文件时停下排查。确认 `/etc/yanshi` 是受控的 root 专用目录。以下命令以 0600 的临时文件写入模板，再用同目录硬链接排他创建。目标已存在（含悬空链接）、权限不足或写入失败时停止，禁止强制覆盖或继续发布。
+
+```bash
+set -eu
+sudo sh -eu -c '
+  umask 077
+  stage=$(mktemp /etc/yanshi/.server.env.XXXXXXXX)
+  cleanup() { rm -f -- "$stage"; }
+  trap cleanup EXIT
+  cat > "$stage"
+  test -s "$stage"
+  ln -T -- "$stage" /etc/yanshi/server.env
+' < deploy/aliyun/server.env.example
 ```
 
 仅首次新库按下列要求配置 `/etc/yanshi/server.env`。已有库须保留原加密材料、数据库路径及附件映射，禁止套用新库密钥生成步骤。

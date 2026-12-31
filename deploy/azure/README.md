@@ -56,21 +56,31 @@ Compose需2.30+，支持`env_file.format: raw`。保持SSH白名单，不额外�
 通过现有SSH/SCP，把已验收发布版本的`deploy/azure/`传到服务器。从该目录执行：
 
 ```bash
+set -eu
 sudo install -d -m 0755 /opt/yanshi
 sudo install -d -m 0700 /etc/yanshi
 sudo install -d -o 10001 -g 10001 -m 0700 /var/backups/yanshi
 sudo install -m 0644 compose.yaml /opt/yanshi/compose.yaml
 sudo install -m 0750 deploy.sh /usr/local/sbin/yanshi-deploy
 sudo install -m 0750 backup.sh /usr/local/sbin/yanshi-backup
-if sudo test -e /etc/yanshi/server.env || sudo test -L /etc/yanshi/server.env; then
-  echo "保留已有配置，请核对来源及备份"
-else
-  sudo install -m 0600 server.env.example /etc/yanshi/server.env
-fi
-sudoedit /etc/yanshi/server.env
 ```
 
-新库用两次`openssl rand -hex 48`生成独立JWT_SECRET与AI_KEY_ENC_SECRET；在服务器填写，不提交Git或镜像。填真实管理员强密码、SMTP授权码。默认使用卷内本地存储，选用七牛时再配私有 bucket 与地域，替换全部REPLACE_WITH。raw文件直接写字面值，无包围引号。公开登录只开放 QQ 邮箱验证码、密码和 QQ 邮箱注册；生产必须配置 SMTP 后注册才会真正开放，账号上限100，视频房型关闭。
+**仅限确认首次安装时创建配置。** 已有部署跳过下方整段，先核对并备份原配置，已有部署缺文件时停下排查。确认 `/etc/yanshi` 是受控的 root 专用目录。以下命令以 0600 的临时文件写入模板，再用同目录硬链接排他创建。目标已存在（含悬空链接）、权限不足或写入失败时停止，禁止强制覆盖或继续发布。
+
+```bash
+set -eu
+sudo sh -eu -c '
+  umask 077
+  stage=$(mktemp /etc/yanshi/.server.env.XXXXXXXX)
+  cleanup() { rm -f -- "$stage"; }
+  trap cleanup EXIT
+  cat > "$stage"
+  test -s "$stage"
+  ln -T -- "$stage" /etc/yanshi/server.env
+' < server.env.example
+```
+
+新库用两次`openssl rand -hex 48`生成独立JWT_SECRET与AI_KEY_ENC_SECRET；在服务器填写，不提交Git或镜像。填真实管理员强密码、SMTP授权码。默认使用卷内本地存储，选用七牛时再配私有 bucket 与地域，替换全部REPLACE_WITH。raw文件直接写字面值，无包围引号。公开登录只开放 QQ 邮箱验证码、密码和 QQ 邮箱注册；生产必须配置 SMTP 后注册才会真正开放，账号上限100，SFU 关闭。
 
 容器以10001身份读写卷`yanshi-data`，新卷自动继承镜像内目录所有权；不要改卷名或用`down -v`删除数据。root文件系统只读，临时文件在受限tmpfs。备份目录所有者必须10001，否则备份会失败。
 
