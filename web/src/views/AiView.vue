@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, onMounted, onBeforeUnmount, nextTick, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { creditReason, validAvailability } from '../utils/creditAvailability'
 import { fmtDateTime } from '../utils/time'
 import {
   Sparkles,
@@ -149,6 +150,15 @@ function messageTooLong(text) {
 function messageLimitText() {
   return `单条消息最多 ${maxMessageChars.value.toLocaleString('zh-CN')} 个字符，请分段发送`
 }
+const availability = ref(null)
+const creditBlock = computed(() => {
+  const data = availability.value
+  if (!data || !isolatedText.value || data.spend_reason === 'free_mode') return ''
+  if (!data.can_spend) return creditReason(data.spend_reason)
+  if (!modelId.value && catalog.value?.automatic_routing) return ''
+  const model = data.models.find((m) => m.model_id === currentModel.value?.id)
+  return model?.credit_quotable ? '' : creditReason(model?.reason)
+})
 const wallet = ref(null)
 const walletError = ref(false)
 const walletUnavailable = ref(false)
@@ -267,6 +277,11 @@ const privacyMessage = computed(() =>
 
 async function refreshWallet() {
   const generation = ++walletGeneration
+  const status = await aiPlatform
+    .creditAvailability()
+    .catch((e) => (e.status === 404 && !availability.value ? null : false))
+  if (!alive || !account.isCurrent() || generation !== walletGeneration) return
+  availability.value = validAvailability(status) ? status : null
   if (!platform.value) {
     wallet.value = null
     walletError.value = false
@@ -279,6 +294,7 @@ async function refreshWallet() {
     if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
     // 只有明确的停用响应才允许走免费通道。异常摘要不能把计量请求降级成普通对话。
     if (
+      (status !== null && !availability.value) ||
       summary?.policy_version !== 'isolated-text-v1' ||
       !Number.isSafeInteger(summary.available) ||
       summary.available < 0 ||
@@ -289,6 +305,7 @@ async function refreshWallet() {
       walletError.value = true
       return
     }
+    if (availability.value) isolatedFree.value = availability.value.spend_reason === 'free_mode'
     wallet.value = summary
     walletError.value = false
     walletUnavailable.value = false
@@ -1024,6 +1041,8 @@ function reconcilePendingWallet() {
 }
 
 const walletRejection = {
+  40928: '当前价目或预算不可用，请稍后刷新额度。',
+  42928: '当前服务预算已用尽，请稍后再试。',
   42927: '该模型渠道正在限流或冷却，请稍后重试。',
   40220: '研时额度不足，当前请求没有生成回答。',
   40421: '研时额度报价不存在，请重新发送原问题。',
@@ -1124,6 +1143,7 @@ async function send(attempt) {
   if (files.length && !canUseDocuments.value)
     return toast('当前文档问答不可用，请移除文档或稍后再试')
   if (walletError.value) return toast('暂时无法确认研时额度，请刷新模型目录')
+  if (creditBlock.value && !attempt?.walletRequest) return toast(creditBlock.value)
   if (privacyLocked.value) return toast(privacyMessage.value)
   if (catalogLoading.value || modelUnavailable.value || (modelId.value && !platform.value)) {
     return toast('所选模型暂不可用，请检查模型目录')
@@ -2555,6 +2575,22 @@ async function importTasks() {
         >
           上一条隔离请求尚未确认，免费问答可继续。
         </p>
+        <div
+          v-if="
+            availability &&
+            (!isolatedText || isolatedFree) &&
+            (availability.balance.available || availability.balance.reserved)
+          "
+          class="composer-status"
+          role="status"
+        >
+          <span
+            >账户余额 {{ availability.balance.available }} · 预占 {{ availability.balance.reserved
+            }}<template v-if="!availability.can_spend">
+              · {{ creditReason(availability.spend_reason) }}</template
+            ></span
+          >
+        </div>
         <div v-if="isolatedText" class="composer-status telemetry-pill" role="status">
           <span
             class="telemetry-dot"
@@ -2571,7 +2607,13 @@ async function importTasks() {
             >
             <span v-if="wallet.reserved"> · 已过期的预占余额不会退回</span>
           </span>
-          <button v-if="walletError" class="act-btn" type="button" @click="refreshWallet">
+          <span v-if="!walletError && creditBlock"> · {{ creditBlock }}，暂不能使用额度</span>
+          <button
+            v-if="walletError || creditBlock"
+            class="act-btn"
+            type="button"
+            @click="refreshWallet"
+          >
             刷新额度
           </button>
         </div>
@@ -2965,6 +3007,7 @@ async function importTasks() {
               :disabled="
                 !!blocked ||
                 walletError ||
+                !!creditBlock ||
                 pendingWalletBlocksSend ||
                 walletRecovering ||
                 historyPending ||
