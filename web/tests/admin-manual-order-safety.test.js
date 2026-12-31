@@ -32,13 +32,18 @@ async function open(status, extra = {}) {
 }
 const buttons = () => wrapper.findAll('.detail .actions button').map((b) => b.text())
 
-it('确认收款后立即移除驳回和关闭，保留履约', async () => {
-  const order = await open('awaiting_review')
+it('零元人工单确认后立即移除驳回和关闭，保留履约', async () => {
+  const order = await open('awaiting_review', {
+    source: 'manual',
+    amount_cents: 0,
+    currency: 'CNY',
+  })
   expect(buttons()).toEqual(['确认已收款', '驳回', '关闭'])
   adminCommerceApi.transitionManual.mockResolvedValueOnce({ ...order, status: 'confirmed' })
   await wrapper.get('.detail .actions .primary').trigger('click')
   await flushPromises()
   expect(buttons()).toEqual(['开通/发放'])
+  expect(wrapper.get('.detail .actions .primary').element.disabled).toBe(false)
   expect(wrapper.get('.detail').text()).toContain('不能直接驳回或关闭')
   expect(adminCommerceApi.transitionManual).toHaveBeenCalledExactlyOnceWith('TEST', 'confirm', '')
 })
