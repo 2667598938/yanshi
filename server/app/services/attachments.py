@@ -87,6 +87,7 @@ def used_bytes(db, user_id, *, lock=False):
             db.scalars(
                 select(Attachment.size_bytes)
                 .where(Attachment.uploader_id == user_id)
+                .order_by(Attachment.id)
                 .with_for_update()
             ).all()
         )
@@ -169,12 +170,14 @@ def _location(settings, backend):
 
 def _check_upload(db, settings, user, size, fingerprint):
     _write_transaction(db)
+    # Serialize quota checks while allowing a writer holding an image lock to
+    # finish a foreign key check on the uploader (e.g. a help revision).
     owner = db.scalar(
         select(User.id)
         .where(
             User.id == user.id, User.status == "active", User.token_version == user.token_version
         )
-        .with_for_update()
+        .with_for_update(key_share=True)
     )
     if owner is None:
         raise ApiError(403, 40301, "当前账号状态不能上传")

@@ -10,6 +10,7 @@ from starlette.staticfiles import StaticFiles
 
 from app.models import Attachment, MarketingCampaign
 from app.services import attachments, coupon
+from app.services import help as help_service
 from app.services.image_storage import ImageStorage
 from app.tests.conftest import login
 from app.tests.test_attachment import upload
@@ -158,6 +159,52 @@ def check_business_references(client, action, retention_store, read):
     assert client.patch(path, headers=admin, json={"image_keys": []}).is_success
     assert client.delete(ROOT, headers=admin, params={"key": picture}).status_code == 409
     assert read(client, admin, picture).content == before[picture]
+
+
+def test_help_revision_commits_while_upload_waits_for_image(client, monkeypatch):
+    if client.app.state.engine.dialect.name != "postgresql":
+        pytest.skip("Requires PostgreSQL row and foreign key locks")
+    token = login(client, "admin@test.com", "Admin2028")["access_token"]
+    admin = h(token)
+    key = upload_ops(client, token)
+    category = client.post(
+        "/api/v1/admin/help/categories", headers=admin, json={"name": "文档", "slug": "media"}
+    ).json()["data"]
+    path = "/api/v1/admin/help/articles"
+    article = client.post(
+        path,
+        headers=admin,
+        json={
+            "category_id": category["id"],
+            "title": "配图测试",
+            "slug": "images",
+            "content": "初稿",
+        },
+    ).json()["data"]
+    path += f"/{article['id']}"
+    locked, checking = Event(), Event()
+    snapshot, used = help_service._snapshot, attachments.used_bytes
+
+    def after_validation(db, row, actor_id):
+        locked.set()
+        assert checking.wait(10)
+        return snapshot(db, row, actor_id)
+
+    def quota(db, user_id, *, lock=False):
+        if lock:
+            checking.set()
+        return used(db, user_id, lock=lock)
+
+    monkeypatch.setattr(help_service, "_snapshot", after_validation)
+    monkeypatch.setattr(attachments, "used_bytes", quota)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        edit = pool.submit(client.patch, path, headers=admin, json={"image_keys": [key]})
+        assert locked.wait(10)
+        other = pool.submit(upload_ops, client, token)
+        assert edit.result(timeout=20).status_code == 200
+        assert other.result(timeout=20) != key
+    revisions = client.get(path + "/revisions", headers=admin).json()["data"]
+    assert any(row["image_keys"] == [key] for row in revisions)
 
 
 def test_proof_reference_committing_while_delete_waits(client, monkeypatch):
