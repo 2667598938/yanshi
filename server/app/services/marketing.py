@@ -490,6 +490,7 @@ def _used_budget(db, campaign):
 
 
 def claim_campaign(db, user, campaign_id, idempotency_key, expected_version=None):
+    # The caller audits only newly issued claims, never a retry receipt.
     # 在核对名额和预算前锁定活动。先锁活动再锁用户，避免并发延长会员时覆盖。
     row = scheduled_inbox.locked(db, MarketingCampaign, campaign_id)
     if not row:
@@ -502,7 +503,7 @@ def claim_campaign(db, user, campaign_id, idempotency_key, expected_version=None
         )
     )
     if existing:
-        return claim_payload(existing, db)
+        return claim_payload(existing, db), False
     if expected_version is not None and expected_version != row.version:
         raise ApiError(409, 40905, "活动已更新，请核对最新奖励和期限后再领取")
     if not _active_window(row):
@@ -561,7 +562,7 @@ def claim_campaign(db, user, campaign_id, idempotency_key, expected_version=None
         )
     )
     try:
-        db.commit()
+        db.flush()
     except IntegrityError:
         db.rollback()
         existing = db.scalar(
@@ -572,10 +573,10 @@ def claim_campaign(db, user, campaign_id, idempotency_key, expected_version=None
             )
         )
         if existing:
-            return claim_payload(existing, db)
+            return claim_payload(existing, db), False
         raise
     db.refresh(claim)
-    return claim_payload(claim, db)
+    return claim_payload(claim, db), True
 
 
 def _grant_reward(db, campaign, claim, user):
@@ -745,7 +746,7 @@ def redeem_coupon(db, user, code):
         raise ApiError(500, 50001, "优惠券类型暂不支持")
     row.status = "used"
     row.used_at = redeemed_at
-    db.commit()
+    db.flush()
     db.refresh(row)
     return coupon_payloads(db, [row])[0]
 
@@ -806,7 +807,7 @@ def create_campaign(db, body, actor_id):
     row = MarketingCampaign(**values, status="draft", created_by=actor_id)
     db.add(row)
     try:
-        db.commit()
+        db.flush()
     except IntegrityError as exc:
         db.rollback()
         raise ApiError(409, 40901, "活动编码已存在") from exc
@@ -838,7 +839,7 @@ def patch_campaign(db, row, body, actor_id):
         return set_status(db, row, body.status)
     row.version += 1
     row.updated_at = utcnow()
-    db.commit()
+    db.flush()
     db.refresh(row)
     return _admin_campaign_payload(db, row), 0
 
@@ -879,7 +880,7 @@ def set_status(db, row, status):
     row.version += 1
     row.updated_at = utcnow()
     sent = scheduled_inbox.dispatch(db, row, utcnow())
-    db.commit()
+    db.flush()
     db.refresh(row)
     return _admin_campaign_payload(db, row), sent
 
@@ -903,7 +904,7 @@ def review_claim(db, claim, decision, note, actor_id):
         claim.note = note[:500]
         claim.reviewed_by = actor_id
         claim.reviewed_at = utcnow()
-        db.commit()
+        db.flush()
         return claim_payload(claim, db, admin=True)
     campaign = db.get(MarketingCampaign, claim.campaign_id)
     if not campaign:
@@ -915,7 +916,7 @@ def review_claim(db, claim, decision, note, actor_id):
     _grant_reward(db, campaign, claim, user)
     claim.reviewed_by = actor_id
     claim.reviewed_at = utcnow()
-    db.commit()
+    db.flush()
     db.refresh(claim)
     return claim_payload(claim, db, admin=True)
 

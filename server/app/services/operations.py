@@ -417,11 +417,16 @@ def _fulfill_manual(db, order):
         )
     order.status = "fulfilled"
     order.fulfilled_at = utcnow()
-    db.commit()
+    db.flush()
 
 
 def admin_transition(db, admin, order_no, action, note=""):
     order = _get_manual_order(db, order_no, lock=True)
+    # The router commits the transition and its audit entry together.
+    if action in {"reject", "close"} and (
+        order.status == "confirmed" or order.confirmed_at is not None
+    ):
+        raise ApiError(409, 40901, "已确认收款，不能直接驳回或关闭，请核对履约和退款记录")
     if action == "confirm":
         if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
             raise ApiError(409, 40901, "当前状态不能确认收款")
@@ -436,7 +441,7 @@ def admin_transition(db, admin, order_no, action, note=""):
             order.review_note = note
         _fulfill_manual(db, order)
     elif action == "reject":
-        if order.status not in {"awaiting_review", "confirmed"}:
+        if order.status != "awaiting_review":
             raise ApiError(409, 40901, "当前状态不能驳回")
         order.status = "rejected"
         order.reviewer_id = admin.id
@@ -444,8 +449,8 @@ def admin_transition(db, admin, order_no, action, note=""):
         order.cancelled_at = utcnow()
         coupon.release(db, order.order_no)
     elif action == "close":
-        if order.status in {"fulfilled", "refunded"}:
-            raise ApiError(409, 40901, "已履约订单不能直接关闭")
+        if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
+            raise ApiError(409, 40901, "当前状态不能直接关闭")
         order.status = "closed"
         order.cancelled_at = utcnow()
         order.review_note = note
@@ -454,7 +459,7 @@ def admin_transition(db, admin, order_no, action, note=""):
         _refund_manual(db, admin, order, note)
     else:
         raise ApiError(400, 40001, "未知操作")
-    db.commit()
+    db.flush()
     return order
 
 
