@@ -81,7 +81,7 @@
 
 - 后端：`app/tests/test_operations.py` 覆盖默认人工模式、联系方式可见性/停用、待付款流转、凭证审核、确认收款、履约、幂等、赠送不记收入、Token 未使用退款。
 - 浏览器：`docs/specification-baseline/evidence/20261208-manual-commerce-browser/`，真实 Chromium 完成“会员页人工购买 → 上传凭证 → 管理员确认 → 开通 → 用户看到已履约 → 客服页展示联系方式”。
-- 前端构建通过；后端全量与前端全量结果以 `PROJECT-STATUS.md` 为准。
+- 当时的前端构建通过。全量结果按[项目状态](specification-baseline/management/STATUS.md)及对应候选的 GitHub Actions 核实。
 
 ## 8. 外部阻断
 
