@@ -2,7 +2,12 @@
 import { computed, ref, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { storeToRefs } from 'pinia'
-import { useWalletGrantStore } from '../../stores/walletGrant'
+import {
+  useWalletGrantStore,
+  pendingGrantKey,
+  reserveGrant,
+  clearGrant,
+} from '../../stores/walletGrant'
 import { fmtDateTime } from '../../utils/time'
 import { bucketDeadline } from '../../utils/creditTerms'
 import { aiAdminApi } from '../../api/aiAdmin'
@@ -34,6 +39,48 @@ const runId = ref('')
 const receipt = ref(null)
 const auth = useAuthStore()
 const grantHistory = ref(null)
+const previousKey = ref(null)
+
+function readPrevious() {
+  try {
+    previousKey.value = pendingGrantKey(auth.user?.id, Number(selectedUser.value))
+    return true
+  } catch {
+    error.value = '无法核对本机待确认记录，已暂停发放。'
+    return false
+  }
+}
+
+async function recoverPrevious() {
+  const actor = auth.user?.id
+  const target = Number(selectedUser.value)
+  const key = previousKey.value
+  const session = auth.sessionGeneration
+  if (!key || !auth.isAdmin || !mounted) return
+  await run(
+    async () => {
+      try {
+        const row = await aiAdminApi.grantReceipt(target, key)
+        if (
+          !mounted ||
+          session !== auth.sessionGeneration ||
+          target !== Number(selectedUser.value) ||
+          !verified(row, target) ||
+          row.grant_key !== key
+        )
+          throw new Error('回执与原操作不符，请人工核对。')
+        await clearGrant(actor, target, key)
+        if (!mounted || session !== auth.sessionGeneration) return
+        readPrevious()
+        grantHistory.value = { items: [row], next_before_id: null }
+      } catch (e) {
+        if (e.status === 404) throw new Error('尚未查到原回执，请稍后回查或人工对账，勿再次发放。')
+        throw lookupError(e)
+      }
+    },
+    { message: '已核实原发放回执，未重复发放。' },
+  )
+}
 const mayReplay = ref(false)
 function verified(row, userId) {
   return (
@@ -81,6 +128,7 @@ async function fetchBuckets(userId, cursor = 0, destination = 1) {
   const result = await aiAdminApi.walletBuckets({ user_id: userId, after_id: cursor, limit: 25 })
   bucketPage.value = result
   selectedUser.value = userId
+  readPrevious()
   page.value = destination
   cursors.value = cursors.value.slice(0, destination)
   if (result.next_after_id != null) cursors.value.push(result.next_after_id)
@@ -100,6 +148,7 @@ async function searchUser() {
   }
   grantHistory.value = null
   selectedUser.value = null
+  previousKey.value = null
   bucketPage.value = null
   grantDraft.value = null
   cursors.value = [0]
@@ -125,6 +174,10 @@ async function searchRun() {
 }
 
 function openGrant() {
+  if (!lockedGrant.value) {
+    if (!readPrevious()) return
+    if (previousKey.value !== null) return recoverPrevious()
+  }
   mayReplay.value = false
   clear()
   if (lockedGrant.value) {
@@ -175,6 +228,7 @@ async function submitGrant() {
     })
   }
   const payload = lockedGrant.value
+  const actor = auth.user?.id
   const lookup = recovering && !mayReplay.value
   mayReplay.value = false
   sending.value = true
@@ -192,22 +246,50 @@ async function submitGrant() {
           )
             throw new Error('回执与原操作不符，请人工核对。')
         } else {
+          const current = () =>
+            lockedGrant.value === payload && auth.user?.id === actor && auth.isAdmin
+          let reserved = false
+          try {
+            reserved = await reserveGrant(actor, payload, recovering, current)
+          } catch {
+            // 存储或跨标签页互斥不可用时，不发送请求。
+          }
+          if (!current()) throw new Error('当前会话已更换，请重新核对。')
+          if (!reserved) {
+            sending.value = false
+            lockedGrant.value = null
+            closeGrant()
+            readPrevious()
+            throw new Error(
+              previousKey.value !== null
+                ? '已有待核发放，请先查询原回执。'
+                : '无法核对本机待确认记录，未发送请求。',
+            )
+          }
           const row = await aiAdminApi.grantWallet(payload)
           if (!Number.isSafeInteger(row?.bucket_id) || row.bucket_id <= 0)
             throw new Error('未收到有效额度桶编号，请先回查。')
         }
       } catch (cause) {
-        if (lockedGrant.value !== payload) return
+        if (lockedGrant.value !== payload) throw cause
         sending.value = false
         if (lookup && cause.status === 404 && cause.detail === 'not_committed') {
           mayReplay.value = true
           throw new Error('截至查询时尚未查到提交。可用原键和原参数再次确认。')
         }
-        if (!recovering && [400, 422].includes(cause.status)) lockedGrant.value = null
+        if (!recovering && [400, 422].includes(cause.status)) {
+          await clearGrant(actor, payload.user_id, payload.grant_key)
+          if (lockedGrant.value === payload) lockedGrant.value = null
+        }
         throw lookupError(cause)
       }
       if (lockedGrant.value !== payload) return
-      sending.value = false
+      try {
+        await clearGrant(actor, payload.user_id, payload.grant_key)
+      } finally {
+        if (lockedGrant.value === payload) sending.value = false
+      }
+      if (lockedGrant.value !== payload) return
       lockedGrant.value = null
       if (!mounted) return
       closeGrant()
@@ -232,6 +314,9 @@ async function submitGrant() {
       用户 ID {{ lockedGrant.user_id }} 的 {{ lockedGrant.units }} 点测试额度{{
         sending ? '正在提交' : '尚未确认，请核对原发放操作'
       }}。请勿另行发放，刷新后可按该用户查询我的发放记录。
+    </p>
+    <p v-else-if="previousKey !== null && selectedUser" class="ai-note" role="status">
+      用户 ID {{ selectedUser }} 有待确认的发放。仅可回查原回执，请勿重新发放。
     </p>
     <div class="ai-wallet-lookups">
       <div class="ai-wallet-card">
@@ -259,7 +344,9 @@ async function submitGrant() {
             :disabled="busy || sending || (!bucketPage && !lockedGrant)"
             @click="openGrant"
           >
-            {{ lockedGrant ? '继续发放确认' : '发放测试额度' }}
+            {{
+              lockedGrant ? '继续发放确认' : previousKey !== null ? '回查待核发放' : '发放测试额度'
+            }}
           </button>
         </form>
       </div>

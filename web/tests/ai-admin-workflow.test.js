@@ -110,6 +110,8 @@ async function render(handler) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  vi.stubGlobal('navigator', { locks: { request: async (_, fn) => fn() } })
   vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function () {
     this.open = true
   })
@@ -863,6 +865,7 @@ describe('AI 管理合同', () => {
       if (pathname === wallet + '/reconciliation/runs/' + runId) return envelope(receipt)
       throw new Error('Unexpected API request ' + method + ' ' + url)
     })
+    useAuthStore().user = { id: 17, role: 'admin' }
     await click('用量与日志')
     await click('隔离钱包')
     expect(fetch.mock.calls.every(([url]) => !url.includes('/wallet'))).toBe(true)
@@ -1055,6 +1058,101 @@ describe('AI 管理合同', () => {
     await click('更早的发放')
     expect(wrapper.text()).toContain('暂无已确认的发放记录')
   })
+  it('另一标签页先登记发放键时，已打开的表单也不得再提交', async () => {
+    const posts = []
+    await render((url, method, body) => {
+      if (method === 'POST') posts.push(body)
+      if (url.endsWith('/overview')) return envelope(overview)
+      return envelope({ items: [], next_before_id: null })
+    })
+    useAuthStore().user = { id: 17, role: 'admin' }
+    await click('用量与日志')
+    await click('隔离钱包')
+    const form = wrapper.get('form.ai-filters')
+    await form.get('input').setValue('42')
+    await form.trigger('submit')
+    await flushPromises()
+    await click('发放测试额度')
+    await wrapper.get('dialog input[name=units]').setValue('200')
+    await wrapper
+      .get('dialog input[type=datetime-local]')
+      .setValue(new Date(Date.now() + 3600000).toISOString().slice(0, 16))
+    localStorage.setItem('yanshi:pending-grant:17:42', 'first-tab')
+    await submit()
+    expect(wrapper.text()).toContain('已有待核发放')
+    expect(wrapper.text()).not.toContain('隔离额度已发放')
+    expect(localStorage.getItem('yanshi:pending-grant:17:42')).toBe('first-tab')
+    expect(posts).toHaveLength(0)
+  })
+
+  it('刷新或新标签页没有原表单时只回查，空历史与 404 不解除待核', async () => {
+    const grants = []
+    let receipt
+    let finish
+    const handler = (url, method, body) => {
+      const { pathname } = new URL(url, 'https://yanshi.example')
+      if (pathname === base + '/overview') return envelope(overview)
+      if (pathname.startsWith(base + '/wallet/grants/')) {
+        expect(pathname.endsWith(grants[0].grant_key)).toBe(true)
+        return receipt ? envelope(receipt) : denied('未查到', 404, 'not_committed')
+      }
+      if (pathname === base + '/wallet/grants' && method === 'POST') {
+        grants.push(body)
+        return new Promise((_, reject) => {
+          finish = reject
+        })
+      }
+      return envelope({ items: [], next_before_id: null })
+    }
+    async function open(actor, id) {
+      await render(handler)
+      useAuthStore().user = { id: actor, role: 'admin' }
+      await click('用量与日志')
+      await click('隔离钱包')
+      const form = wrapper.get('form.ai-filters')
+      await form.get('input').setValue(String(id))
+      await form.trigger('submit')
+      await flushPromises()
+    }
+    await open(17, 42)
+    await click('发放测试额度')
+    await wrapper.get('dialog input[name=units]').setValue('200')
+    await wrapper
+      .get('dialog input[type=datetime-local]')
+      .setValue(new Date(Date.now() + 3600000).toISOString().slice(0, 16))
+    await submit()
+    expect(grants).toHaveLength(1)
+    const name = 'yanshi:pending-grant:17:42'
+    expect(localStorage.getItem(name)).toBe(grants[0].grant_key)
+    wrapper.unmount()
+    await open(18, 42)
+    expect(wrapper.text()).toContain('发放测试额度')
+    wrapper.unmount()
+    await open(17, 43)
+    expect(wrapper.text()).toContain('发放测试额度')
+    wrapper.unmount()
+    await open(17, 42)
+    await click('我的发放记录')
+    await click('回查待核发放')
+    expect(wrapper.text()).toContain('尚未查到原回执')
+    expect(wrapper.text()).not.toContain('发放测试额度')
+    finish(new Error('丢失回执'))
+    await flushPromises()
+    receipt = {
+      ...grants[0],
+      actor_id: 17,
+      bucket_id: 12,
+      status: 'committed',
+      consistent: true,
+      source_complete: true,
+    }
+    await click('回查待核发放')
+    expect(wrapper.text()).toContain('已核实原发放回执')
+    expect(localStorage.getItem(name)).toBeNull()
+    expect(grants).toHaveLength(1)
+    expect(wrapper.text()).toContain('发放测试额度')
+  })
+
   it('隔离钱包不可用时不会出现发放入口', async () => {
     await render((url) => {
       const [path] = url.split('?')
