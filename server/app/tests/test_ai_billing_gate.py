@@ -17,6 +17,12 @@ def test_paid_gate_rechecks_price_and_budget_before_sale_and_run(wallet, upstrea
     settings = client.app.state.settings
     settings.environment = "development"
 
+    def status():
+        return data(client.get(AI + "/credit-availability", headers=member))
+
+    assert client.get(AI + "/credit-availability").status_code == 401
+    assert status()["reason"] == "pricing_invalid"
+
     def purchase():
         return client.post(BASE + "quotes", headers=member, json={"sku": PACK["sku"]})
 
@@ -47,15 +53,24 @@ def test_paid_gate_rechecks_price_and_budget_before_sale_and_run(wallet, upstrea
     assert quote().status_code == 409
     publish(timedelta(days=-1))
     assert purchase().status_code == 200
-    assert quote().status_code == 200
+    original = data(quote())
+    assert status()["can_buy_credits"] and status()["can_spend"]
+    price["version"] = "fixture-2"
+    publish(timedelta(days=-1))
+    assert send(wallet, "expired-price", quote_id=original["quote_id"]).json()["code"] == 40923
     settings.ai_isolated_free_enabled = True
+    assert status()["reason"] == "free_mode"
     assert purchase().status_code == 409
     settings.ai_isolated_free_enabled = False
     settings.ai_isolated_wallet_enabled = False
+    assert status()["reason"] == "wallet_disabled" and status()["balance"] == before
     assert purchase().status_code == 409
     settings.ai_isolated_wallet_enabled = True
     data(save(wallet, "models", mid, paused=True))
     assert quote().status_code == 409
+    assert status()["models"][0]["reason"] == "budget_paused"
     assert send(wallet, "paused-model").status_code == 409
     assert purchase().status_code == 409
+    data(save(wallet, "models", mid, daily=0))
+    assert status()["reason"] == "budget_exhausted"
     assert balance(wallet) == before and not upstream[0]

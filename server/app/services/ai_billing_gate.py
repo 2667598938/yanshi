@@ -37,9 +37,11 @@ def require_price(settings, model, at, *, snapshot=None):
         if snapshot is not None and any(
             snapshot.get(k) != published[k] for k in PublishedPrice.model_fields
         ):
-            raise ValueError
+            raise ApiError(409, 40923, "报价已失效，请重新获取报价", detail="quote_stale")
     except (ValueError, KeyError, TypeError) as exc:
-        raise ApiError(409, 40928, "模型价目或成本费率不可用，请重新报价") from exc
+        raise ApiError(
+            409, 40928, "模型价目或成本费率不可用，请重新报价", detail="pricing_invalid"
+        ) from exc
 
 
 def check_estimate(db, model, size, at):
@@ -78,3 +80,32 @@ def require_purchase(db, settings, user_id):
             ):
                 return
     raise ApiError(409, 40928, "当前没有可消费额度的文本模型，暂不可购买，原余额保留")
+
+
+def credit_status(db, user_id):
+    """A read-only indication for a minimal text request, never a reservation."""
+    settings = db.info["settings"]
+    if not settings.ai_isolated_wallet_ready:
+        return {"reason": "wallet_disabled", "models": []}
+    if settings.ai_isolated_free_enabled:
+        return {"reason": "free_mode", "models": []}
+    at = utcnow()
+    models = []
+    for item in ai_model_governance.catalog(db, user_id)["models"]:
+        if "text" not in item["capabilities"]:
+            continue
+        model = db.get(AIPlatformModel, item["id"])
+        reason = None
+        if model is None:
+            continue
+        try:
+            check_estimate(db, model, 1, at)
+        except ApiError as exc:
+            reason = exc.detail or ("budget_exhausted" if exc.code == 42928 else "budget_invalid")
+        models.append({"model_id": item["id"], "reason": reason, "credit_quotable": reason is None})
+    reason = (
+        None
+        if any(m["credit_quotable"] for m in models)
+        else (models[0]["reason"] if models else "no_model")
+    )
+    return {"reason": reason, "models": models}

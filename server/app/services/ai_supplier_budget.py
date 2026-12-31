@@ -75,19 +75,33 @@ def configuration(db, settings):
 
 
 def policies(db, connection_id, model_id):
-    rows = [
-        read_policy(db, PREFIX + suffix)
-        for suffix in (
-            "platform",
-            f"connection:{connection_id}",
-            f"model:{model_id}",
+    try:
+        rows = [
+            read_policy(db, PREFIX + suffix)
+            for suffix in ("platform", f"connection:{connection_id}", f"model:{model_id}")
+        ]
+    except (ValueError, TypeError) as exc:
+        raise ApiError(409, 40928, "供应商预算数据异常", detail="budget_invalid") from exc
+    if any(not isinstance(row, dict) or not row for row in rows):
+        raise ApiError(409, 40928, "供应商支出预算未配置完整", detail="budget_missing")
+    if any(row.get("paused") for row in rows):
+        raise ApiError(409, 40928, "供应商支出预算已暂停", detail="budget_paused")
+    currency, ceiling = rows[0].get("currency"), rows[-1].get("max_request_minor")
+    if (
+        not isinstance(currency, str)
+        or len(currency) != 3
+        or type(ceiling) is not int
+        or ceiling <= 0
+        or any(
+            row.get("currency") != currency
+            or type(row.get("daily_minor")) is not int
+            or row["daily_minor"] < 0
+            for row in rows
         )
-    ]
-    if any(not row or row.get("paused") for row in rows):
-        raise ApiError(409, 40928, "供应商支出预算未配置完整或已暂停")
-    currency, ceiling = rows[0]["currency"], rows[-1].get("max_request_minor")
-    if not ceiling or any(row["currency"] != currency for row in rows):
-        raise ApiError(409, 40928, "供应商支出需要同币种的三级预算和单次成本上限")
+    ):
+        raise ApiError(
+            409, 40928, "供应商支出需要同币种的三级预算和单次成本上限", detail="budget_invalid"
+        )
     return rows, currency, ceiling
 
 
