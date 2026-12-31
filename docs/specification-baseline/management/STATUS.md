@@ -1,16 +1,28 @@
 # 研时项目状态
 
-**唯一状态入口**　2026-12-31 核对 [main](https://github.com/2667598938/yanshi/commit/2d191ee5baf13b5acb5d7f47964f453e46969cea) `2d191ee5baf13b5acb5d7f47964f453e46969cea`。新进展在此更新，逐项证据留在 PR 和 issue。变更后先刷新远端，按完整候选和基线回读。旧[项目状态](PROJECT-STATUS.md)、交接、队列和矩阵仅供追溯及核验依赖。
+**唯一状态入口**　2026-12-31 17:20:00（北京时间）核对 [main](https://github.com/2667598938/yanshi/commit/42bdc963b137b827689c23f28660e63b19d9c3cc) `42bdc963b137b827689c23f28660e63b19d9c3cc`。新进展在此更新，逐项证据留在 PR 和 issue。变更后先刷新远端，按完整候选和基线回读。旧[项目状态](PROJECT-STATUS.md)、交接、队列和矩阵仅供追溯及核验依赖。
 
 ## 合并与发布
 
 - [四通道 #435](https://github.com/2667598938/yanshi/pull/435) 和[主线 CI #437](https://github.com/2667598938/yanshi/pull/437) 均已合入，见 [#435 CI](https://github.com/2667598938/yanshi/actions/runs/52881837099) 和 [#437 CI](https://github.com/2667598938/yanshi/actions/runs/52885971438)。平台、后端、前端、文档按目录独占并行，目标为 main。旧 dev 停用。
 - Web 已将锁文件中的 `ws` 从 8.23.1 升至 8.23.4。[前端审计](https://github.com/2667598938/yanshi/actions/runs/52889453853/job/163737634112) 通过高危门禁，仍报告两项中危。检查策略及实际保护核对见 [#343](https://github.com/2667598938/yanshi/issues/343)，状态快照不能替代正式 CI。
 - [Azure 与 SFU #441](https://github.com/2667598938/yanshi/pull/441) 已合入。[隔离验收](https://github.com/2667598938/yanshi/actions/runs/52889453853/job/163737633991) 覆盖迁移前备份、缺库阻断与恢复失败。未核验生产，保持 `ROOM_SFU_ENABLED=false`，不开放 25 人付费入口。合并、独审、生产放行分别记录。
+- [#446](https://github.com/2667598938/yanshi/pull/446) 归档清单、[#447](https://github.com/2667598938/yanshi/pull/447) [#244 只读评估](PR-244-DECISION.md)、[#468](https://github.com/2667598938/yanshi/pull/468) 校园布局和 [#470](https://github.com/2667598938/yanshi/pull/470) 文档复核已合入。当前 [main CI](https://github.com/2667598938/yanshi/actions/runs/52934358278) 七项通过，#469 撤图场景仍待复现。
+
+## 下午草稿与依赖
+
+核对时下列 12 项均为草稿，原基线为 `886d6b99`。每项转待审前同步最新 main，核对实际差量和同一候选的主 CI 七项、R1 身份验收、PostgreSQL 迁移及其他适用检查。转待审后跟进重新触发的检查。基线或候选变化时重新核验，合入前须完成独立复审。
+
+| 顺序 | PR | 依赖与验收 |
+| --- | --- | --- |
+| 1 后端 | [#457](https://github.com/2667598938/yanshi/pull/457) → [#463](https://github.com/2667598938/yanshi/pull/463) → [#461](https://github.com/2667598938/yanshi/pull/461) → [#465](https://github.com/2667598938/yanshi/pull/465) → [#466](https://github.com/2667598938/yanshi/pull/466) | #449 待履约统计及终止保护、#452 永久权益、#454 营销审计、#455 待审分页。#466 与 #465 联验审核及审计。 |
+| 2 前端 | [#456](https://github.com/2667598938/yanshi/pull/456) → [#458](https://github.com/2667598938/yanshi/pull/458) → [#459](https://github.com/2667598938/yanshi/pull/459) → [#464](https://github.com/2667598938/yanshi/pull/464) → [#467](https://github.com/2667598938/yanshi/pull/467) | #456 联验 [#434](https://github.com/2667598938/yanshi/pull/434)、[#438](https://github.com/2667598938/yanshi/pull/438)，合入 main 后再关闭被替代的 [#433](https://github.com/2667598938/yanshi/pull/433)。#458 对应 #457，#459 验证 SFU 关闭，#464 对应 #463，#467 对应 #465、#466。 |
+| 2 文档 | [#460](https://github.com/2667598938/yanshi/pull/460) | 与 #459 核对禁用示例、历史房间入口和令牌拒绝，保留 #426 容量阻断。 |
+| 3 平台 | [#462](https://github.com/2667598938/yanshi/pull/462) | [候选 2264fafb](https://github.com/2667598938/yanshi/commit/2264fafb8ff44fde1f54489cd06e7fbe77c39616) 已补齐 #455 浏览器用例。业务依赖进入 main 后同步，在最终候选执行严格组合。SQLite 8 项、PostgreSQL 分页 2 项均须通过，草稿检查和本地组合不能替代。 |
 
 ## 开放 issue
 
-初核时的 21 项中，前端 #355、#354、#331、#322 已关闭。新增 #449 至 #454 为待验证的后端风险，尚未确认生产影响。下表列出本次核对时仍开放的 23 项。
+17:20:00 的快照共 25 项，排除 PR，较上次 23 项新增 #455、#469。快照后新增的议题单列在表后。
 
 按主责单列，联合事项在原单互链。分类不改变写入路径、验收标准或授权。实时增减核对 [GitHub 开放列表](https://github.com/2667598938/yanshi/issues?q=is%3Aissue+is%3Aopen)。
 
@@ -26,11 +38,13 @@
 | 后端 | [#452](https://github.com/2667598938/yanshi/issues/452) | 验证购买和赠送不会覆盖永久会员权益 |
 | 后端 | [#453](https://github.com/2667598938/yanshi/issues/453) | 复测管理员赠送的业务幂等性和独立审计 |
 | 后端 | [#454](https://github.com/2667598938/yanshi/issues/454) | 核对营销领取、审核及分群写入的审计持久化 |
+| 后端 | [#455](https://github.com/2667598938/yanshi/issues/455) | 退款与营销待审独立计数、稳定翻页。用 101 / 201 条更新记录验证旧申请仍可达，核对并发变更、权限、驳回和审计（#465、#466、#467、#462） |
 | 后端 | [#430](https://github.com/2667598938/yanshi/issues/430) | 跨设备保护待同步原图及解析图，联动前端重传 |
 | 后端 | [#356](https://github.com/2667598938/yanshi/issues/356) | 核查所有业务引用与回收、删除和恢复边界 |
 | 后端 | [#328](https://github.com/2667598938/yanshi/issues/328) | 复测对象写入、删除与数据库提交之间的中断恢复 |
 | 后端 | [#234](https://github.com/2667598938/yanshi/issues/234) | 复测旧折扣券在升级后的结算兼容性 |
 | 后端 | [#199](https://github.com/2667598938/yanshi/issues/199) | 核对房主转让双方确认、并发和权限 |
+| 前端 | [#469](https://github.com/2667598938/yanshi/issues/469) | 梦校相册撤下旧图后让新图加载失败，验证撤下的旧图不再显示且迟到响应不能恢复。两种浏览器覆盖 390 / 1366 像素、切校和换号，仅用合成图 |
 | 前端 | [#197](https://github.com/2667598938/yanshi/issues/197) | 核对游客过期计时和迁移重试 |
 | 前端 | [#196](https://github.com/2667598938/yanshi/issues/196) | 主线逐项核对引导、梦校与历史录分 |
 | 文档 | [#319](https://github.com/2667598938/yanshi/issues/319) | 核对 ROOM-09 至 12 的证据、审计与任务登记，管理区由平台回填 |
@@ -40,7 +54,11 @@
 | 历史 | [#18](https://github.com/2667598938/yanshi/issues/18) | 历史资产远端固定版本核验与敏感材料隔离 |
 | 历史 | [#27](https://github.com/2667598938/yanshi/issues/27) | R1-01A 逐切片独立审计，不能凭已合并关闭 |
 
-平台 4 项，后端 11 项，前端 2 项，文档 4 项，历史 2 项。#234 是 issue。#244 只读，保持开放并保留原分支，禁止作为清理分支处理。
+快照合计 25 项，平台 4 项，后端 12 项，前端 3 项，文档 4 项，历史 2 项。#234 是 issue。#244 只读，保持开放并保留原分支，禁止作为清理分支处理。
+
+### 快照后新增
+
+17:20:20 新增 [#471](https://github.com/2667598938/yanshi/issues/471)（后端，前端配合）。管理员直接续期与 #453 商品赠送分开验收。以合成账号复测回执丢失、并发重试仅续期一次，旧页面须识别期限变化，核对通知与审计去重。17:22 复核时开放 **26 项**，其中后端 13 项。
 
 ## 仓库清理
 
