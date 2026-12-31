@@ -1,20 +1,20 @@
-name: Yanshi reviewed refs archive 20261231
+name: Yanshi reviewed refs retire 20261231
 on:
   push:
     branches: [platform/legacy-cleanup]
 permissions:
   contents: write
 jobs:
-  archive:
+  retire:
     if: >-
-      github.repository == '2667598938/yanshi' && github.event.head_commit.message == 'chore(platform): archive reviewed legacy refs 20261231' && github.run_attempt == 1
+      github.repository == '2667598938/yanshi' && github.event.head_commit.message == 'chore(platform): retire reviewed legacy refs 20261231' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           fetch-depth: 0
-      - name: Check immutable allowlist and archive as a single transaction
+      - name: Check immutable allowlist and retire as a single transaction
         shell: bash
         run: |
           set -euo pipefail
@@ -27,12 +27,9 @@ jobs:
             current=$(awk -v r="$ref" '$2==r {print $1}' <<<"$remote")
             [[ "$current" == "$expected" ]] || { echo "Ref moved: $ref"; exit 1; }
             saved=$(awk -v r="$archive" '$2==r {print $1}' <<<"$remote")
-            if [[ -n "$saved" ]]; then
-              [[ "$saved" == "$expected" ]] || { echo "Conflicting archive: $archive"; exit 1; }
-            else
-              git cat-file -e "$expected^{commit}"
-              specs+=("$expected:$archive")
-            fi
+            [[ "$saved" == "$expected" ]] || { echo "Wrong archive: $archive"; exit 1; }
+            specs+=(":$ref")
+            leases+=("--force-with-lease=$ref:$expected")
             echo "Checked $branch $expected $tag"
           done <<'REFS'
           feat/unbound-brand-motion 90183845343f0a7ecfd3c7cfc1210440c6767a29 archive/pr-206
