@@ -1,14 +1,16 @@
 # Azure Ubuntu 24.04 部署与恢复
 
-适配：4vCPU/16GiB/64GiB，宿主已有Nginx 1.24、Certbot和duzhi.xin/www证书，SSH限定来源IP。当前账号总数上限100、使用SQLite单worker；不用安装宿主Python、Node、Java、MySQL或宝塔。
+> **备选部署路径。** 当前目标是[阿里云 ECS Compose](../aliyun/README.md)。本文保留 Azure 维护和 #367 回归说明。以下均为方案假设，实际环境按[上线清单](../../docs/specification-baseline/management/RELEASE-CHECKLIST.md)复核。未明确获批不得运行发布命令、开启部署或调整 DNS。
 
-流向：浏览器HTTPS → **已有宿主Nginx** → `127.0.0.1:18080` → web容器 → api容器8000 → 持久卷/七牛/SMTP/本人AI服务商。容器不发布80/443或api8000，既有证书与续期保留。
+参考规格为 4vCPU/16GiB/64GiB，使用宿主 Nginx、Certbot、duzhi.xin 证书、限定来源的 SSH 和 SQLite 单 worker。模板账号上限为 100。
+
+流向：浏览器HTTPS → **已有宿主Nginx** → `127.0.0.1:18080` → web容器 → api容器8000 → 持久卷/可选七牛/SMTP/获批的供应商。容器不发布80/443或api8000，既有证书与续期保留。
 
 ## 发布前门槛
 
 - 任务分支经 PR 进入 main；等待main的完整CI，不部署移动分支或失败提交。CI包括依赖审计、单元测试、迁移、镜像构建、Nginx配置、代理、安全头、生产密码登录、重启、卷与备份恢复。
 - Python直接版本在`server/requirements.txt`，完整解析与文件哈希在`server/requirements.lock`。安装用`pip install --require-hashes -r requirements.lock`；更新直接版本后，在干净Python3.12环境重新生成hash lock并验证Linux/Windows。cryptography已固定50.0.2，旧46.0.3密文有兼容测试。不要单独在服务器临时升级依赖。
-- Action固定完整commit，API与web制品记录digest。`release-azure.yml`只跟随main成功CI，默认仅构建；`DEPLOY_ENABLED=true`才会部署。构建/部署前均拒绝过期main SHA。
+- Action固定完整commit，API与web制品记录digest。[release-azure.yml](../../.github/workflows/release-azure.yml) 跟随 main 的 CI。无生产授权时合并标题须含 `[images only]`，仅推送带 SHA 和运行编号的镜像。允许晋级时即使部署关闭也会更新 GHCR 的 `:main` 标签。部署还要求 `DEPLOY_ENABLED=true`。构建与部署均检查 main 是否过期。Azure 脚本不检查阿里云确认变量。
 - 当前私有仓库规则集功能受GitHub套餐限制，保护能力需核对；保持私有并限制写权限，默认先人工发布。无需为此公开仓库。不要把存在CI等同于强制合并门禁。
 
 ## 1. 检查服务器，不覆盖现有站点
@@ -27,7 +29,7 @@ sudo systemctl status docker --no-pager || true
 
 本机查看`sudo nginx -T`，找到真正生效的duzhi.xin站点并备份。不要把完整环境文件、私钥或密码贴到Issue/聊天。确认18080未占用；如果已有旧yanshi.service或其他业务，先确认数据位置，不能两个启动器写同一SQLite。
 
-宿主需能出站访问GHCR、Docker镜像源、Azure管理端点、七牛、SMTP和所选AI服务商。Indonesia到国内供应商的延迟、地域权限与邮件端口须从实际服务器验收。
+检查宿主到 GHCR、Docker 镜像源、Azure 管理端点、SMTP 和获批供应商的出站访问。延迟、地域权限与邮件端口须从实际服务器验收。
 
 ## 2. 安装Docker（确认未安装且无冲突后）
 
@@ -60,11 +62,15 @@ sudo install -d -o 10001 -g 10001 -m 0700 /var/backups/yanshi
 sudo install -m 0644 compose.yaml /opt/yanshi/compose.yaml
 sudo install -m 0750 deploy.sh /usr/local/sbin/yanshi-deploy
 sudo install -m 0750 backup.sh /usr/local/sbin/yanshi-backup
-sudo install -m 0600 server.env.example /etc/yanshi/server.env
+if sudo test -e /etc/yanshi/server.env || sudo test -L /etc/yanshi/server.env; then
+  echo "保留已有配置，请核对来源及备份"
+else
+  sudo install -m 0600 server.env.example /etc/yanshi/server.env
+fi
 sudoedit /etc/yanshi/server.env
 ```
 
-新库用两次`openssl rand -hex 48`生成独立JWT_SECRET与AI_KEY_ENC_SECRET；在服务器填写，不提交Git或镜像。填真实管理员强密码、SMTP授权码、七牛**私有**bucket与地域，替换全部REPLACE_WITH。raw文件直接写字面值，无包围引号。公开登录只开放 QQ 邮箱验证码、密码和 QQ 邮箱注册；生产必须配置 SMTP 后注册才会真正开放，账号上限100，视频房型关闭。
+新库用两次`openssl rand -hex 48`生成独立JWT_SECRET与AI_KEY_ENC_SECRET；在服务器填写，不提交Git或镜像。填真实管理员强密码、SMTP授权码。默认使用卷内本地存储，选用七牛时再配私有 bucket 与地域，替换全部REPLACE_WITH。raw文件直接写字面值，无包围引号。公开登录只开放 QQ 邮箱验证码、密码和 QQ 邮箱注册；生产必须配置 SMTP 后注册才会真正开放，账号上限100，视频房型关闭。
 
 容器以10001身份读写卷`yanshi-data`，新卷自动继承镜像内目录所有权；不要改卷名或用`down -v`删除数据。root文件系统只读，临时文件在受限tmpfs。备份目录所有者必须10001，否则备份会失败。
 
@@ -93,15 +99,15 @@ sudoedit /etc/yanshi/server.env
 
 GitHub构建job使用GITHUB_TOKEN推GHCR。服务器拉私有镜像时，使用专用、限期、仅`read:packages`的PAT classic，通过`sudo docker login ghcr.io --username 2667598938 --password-stdin`输入。不要把Token写进命令参数、仓库或工作流正文；限制root Docker凭据文件权限并轮换，条件允许时使用凭据助手。[官方认证说明](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-the-container-registry)。
 
-从GitHub发布工作流摘要取得完整commit及API/web digest。保持DEPLOY_ENABLED未设置或false，先SSH手动发布：
+仅在 Azure 人工发布获批后使用。保持 `DEPLOY_ENABLED` 未设置或为 false。从 GitHub 摘要取得完整 `RELEASE_SHA` 和两个含 `sha256:` 前缀的摘要 `API_DIGEST`、`WEB_DIGEST`。
 
 ```bash
-sudo /usr/local/sbin/yanshi-deploy <40位commit> sha256:<API的64位摘要> sha256:<WEB的64位摘要>
+sudo /usr/local/sbin/yanshi-deploy "${RELEASE_SHA:?}" "${API_DIGEST:?}" "${WEB_DIGEST:?}"
 curl --fail http://127.0.0.1:18080/health/ready
 sudo docker compose --env-file /etc/yanshi/release.env -p yanshi -f /opt/yanshi/compose.yaml ps
 ```
 
-必须出现`YANSHI_DEPLOY_OK <commit>`。脚本会检查生产模式/密码开关/域名/强密钥/配置/依赖；已有库先停写备份，再迁移；首次seed不会在发布日志打印管理员密码。发布有短维护窗口，失败不自动倒退数据库，保留日志等待处理。
+必须出现`YANSHI_DEPLOY_OK <commit>`。脚本会检查生产模式、域名、强密钥、配置与依赖。另按上线清单核验两端版本、QQ 邮箱登录、注册、人工支付和在线购买关闭。已有库先停写备份，再迁移；首次seed不会在发布日志打印管理员密码。发布有短维护窗口，失败不自动倒退数据库，保留日志等待处理。
 
 字段完整的预检不能证明bucket私有、SMTP送达或AI服务可用，首次发布还必须走真实业务验收。
 
@@ -153,7 +159,7 @@ df -h
 
 带构建版本的镜像可以通过站点 `/health/version` 和 `/version.json` 分别回读 API 和 Web 实际镜像内的 `source_sha`。发布验证时将两个 SHA 与工作流摘要及主机 `release.env` 对照。镜像未携带版本时返回 `null`，旧镜像可能没有该入口。
 
-## 7. 后续自动部署
+## 7. Azure 自动部署条件（另需授权）
 
 保留SSH白名单，采用[Azure OIDC](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect)+[VM Run Command](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command)。需要VM Agent正常、出站443可达Azure管理端点。
 
@@ -164,7 +170,7 @@ df -h
 
 ## 首次业务验收
 
-密码登录/刷新/退出及邮件找回；管理员创建成员；账号/VIP不自动入房；好友房间邀请、房主审批、共享确认和跨房间隔离；两设备计时独占、暂停、跨页共学、后台暂离/90秒离线；隐私后端隔离；七牛题图/解析/相册跨设备；AI本人Key/模型/真实SSE/公式/历史/学习摘要/人工确认导入与撤销；重启数据持久、备份与隔离恢复。电脑和手机都要实测。
+密码登录/刷新/退出及邮件找回；管理员创建成员；账号/VIP不自动入房；好友房间邀请、房主审批、共享确认和跨房间隔离；两设备计时独占、暂停、跨页共学、后台暂离/90秒离线；隐私后端隔离；七牛题图/解析/相册跨设备；已授权的 AI 模型、SSE、历史及学习摘要；重启数据持久、备份与隔离恢复。电脑和手机都要实测。
 
 CI中的生产冒烟只在GitHub临时runner使用伪配置，不调用真实七牛、SMTP或收费模型，不代表上述真实环境验收已经完成。
 
