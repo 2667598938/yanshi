@@ -16,6 +16,7 @@ from ..schemas.commerce import (
     CheckReviewInput,
     CommerceConfigInput,
     CreateOrderInput,
+    MembershipResolution,
     ProductInput,
     ProductPatchInput,
     RefundRequestInput,
@@ -24,6 +25,7 @@ from ..schemas.commerce import (
 )
 from ..serializers import iso
 from ..services import commerce, commerce_checks, merchant_bills
+from ..services import commerce_membership_reviews as membership_reviews
 from ..services.review_pages import review_page
 from ..time import utcnow
 
@@ -552,3 +554,39 @@ def export_bill(bill_id: int, request: Request, db=Depends(get_db), admin=Depend
             "Content-Disposition": f'attachment; filename="bill-{bill_id}.csv"',
         },
     )
+
+
+@router.get("/admin/commerce/membership-reviews")
+def membership_review_queue(
+    order_no: str = Query("", max_length=32),
+    refund_no: str = Query("", max_length=32),
+    after: int = Query(0, ge=0, le=2147483647),
+    through: int = Query(0, ge=0, le=2147483647),
+    limit: int = Query(25, ge=1, le=100),
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    return ok(membership_reviews.pending(db, order_no, refund_no, after, through, limit))
+
+
+@router.get("/admin/commerce/membership-reviews/{refund_no}")
+def membership_review_receipt(refund_no: str, db=Depends(get_db), admin=Depends(get_admin)):
+    return ok(membership_reviews.receipt(db, refund_no))
+
+
+@router.post("/admin/commerce/membership-reviews/{refund_no}")
+def resolve_membership_review(
+    refund_no: str,
+    body: MembershipResolution,
+    request: Request,
+    db=Depends(get_db),
+    admin=Depends(get_admin),
+):
+    result = membership_reviews.resolve(db, admin, refund_no, body)
+    if result is not None:
+        uid, detail = result
+        audit(db, request, membership_reviews.action(refund_no), uid, detail=detail)
+        db.flush()
+    receipt = membership_reviews.receipt(db, refund_no)
+    db.commit()
+    return ok(receipt)

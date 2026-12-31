@@ -153,6 +153,28 @@ def test_late_success_records_money_once_and_keeps_new_term(client, monkeypatch,
         audit = db.query(Audit).filter_by(action="commerce.refund.membership_review").one()
         assert audit.user_id == uid and audit.detail == refund
 
+    # Closing the operational case must not replay settlement, even when the
+    # channel resends its notice after the administrator has reconciled it.
+    queue = "/api/v1/admin/commerce/membership-reviews"
+    pending = client.get(queue, headers=admin, params={"order_no": number}).json()["data"]
+    assert pending["total"] == 1 and pending["items"][0]["refund_no"] == refund
+    resolution = client.post(
+        f"{queue}/{refund}",
+        headers=admin,
+        json=dict(
+            order_no=number, amount_cents=1900, decision="keep_membership", note="保留后续授权"
+        ),
+    )
+    assert resolution.is_success, resolution.text
+    with sessions() as db:
+        assert commerce._receive_refund(db, adapter, "wechat", event)["received"]
+    assert client.get(queue, headers=admin).json()["data"]["total"] == 0
+    with sessions() as db:
+        assert db.get(User, uid).vip_until == extended
+        assert db.query(CommerceRefund).one().status == "success"
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 1
+        assert db.query(CommercePaymentEvent).filter_by(event_id=event.event_id).count() == 1
+
 
 def test_membership_proof_migration_preserves_history_and_refuses_loss(client, monkeypatch):
     from pathlib import Path

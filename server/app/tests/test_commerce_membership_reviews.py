@@ -1,0 +1,177 @@
+"""Synthetic refunds whose cash already settled before membership ownership changed."""
+
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+import pytest
+from sqlalchemy import select
+
+from app.errors import ApiError
+from app.models import Audit, CommerceLedger, CommerceOrder, CommerceRefund, User
+from app.routers import commerce as router
+from app.tests.test_commerce import h, login, member
+from app.tests.test_commerce_reservations import buy
+from app.time import utcnow
+
+QUEUE = "/api/v1/admin/commerce/membership-reviews"
+
+
+def prepare(client):
+    admin, buyer, number = buy(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        order = db.scalar(select(CommerceOrder).where(CommerceOrder.order_no == number))
+        order.status = "refunded"
+        order.refunded_cents = order.amount_cents
+        refund = CommerceRefund(
+            refund_no="RF-early",
+            user_id=order.user_id,
+            order_id=order.id,
+            amount_cents=order.amount_cents,
+            status="success",
+            completed_at=utcnow(),
+            membership_review_required=True,
+            reason="原授权待核",
+            provider_refund_no="fake-remote",
+        )
+        db.add(refund)
+        db.flush()
+        db.add(
+            CommerceLedger(
+                order_id=order.id,
+                refund_id=refund.id,
+                amount_cents=order.amount_cents,
+                account="cash",
+                direction="debit",
+            )
+        )
+        db.add(
+            Audit(
+                user_id=order.user_id,
+                action="commerce.refund.membership_review",
+                detail=refund.refund_no,
+            )
+        )
+        payload = dict(
+            order_no=number,
+            amount_cents=order.amount_cents,
+            decision="keep_membership",
+            note="已核对替代授权",
+        )
+    return admin, buyer, payload
+
+
+def test_old_membership_review_search_cursor_and_receipt(client):
+    admin, buyer, body = prepare(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        original = db.query(CommerceOrder).one()
+        for i in range(101):
+            db.add(
+                CommerceRefund(
+                    refund_no=f"RF-later-{i}",
+                    user_id=original.user_id,
+                    order_id=original.id,
+                    amount_cents=1,
+                    status="success",
+                    completed_at=utcnow(),
+                    reason="合成后续记录",
+                    membership_review_required=True,
+                )
+            )
+        before = db.get(User, original.user_id).vip_until
+
+    def page(**params):
+        response = client.get(QUEUE, headers=admin, params=params)
+        assert response.status_code == 200, response.text
+        return response.json()["data"]
+
+    result = page(limit=1)
+    assert result["total"] == 102 and result["items"][0]["refund_no"] == "RF-early"
+    assert page(order_no="missing")["total"] == 0
+    assert page(order_no=body["order_no"])["total"] == 102
+    assert page(refund_no="RF-early")["total"] == 1
+    assert client.get(QUEUE, headers=buyer).status_code == 403
+    url = QUEUE + "/RF-early"
+    assert client.post(url, headers=buyer, json=body).status_code == 403
+    assert client.post(url, headers=admin, json=body | {"amount_cents": 2}).status_code == 409
+    assert client.post(url, headers=admin, json=body | {"order_no": "other"}).status_code == 409
+    assert client.post(url, headers=admin, json=body | {"note": " "}).status_code in (400, 422)
+    original = client.post(url, headers=admin, json=body)
+    assert original.status_code == 200, original.text
+    receipt = original.json()["data"]
+    assert (
+        receipt["status"] == "resolved" and receipt["actor_id"] and receipt["note"] == body["note"]
+    )
+    admin = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    assert client.get(url, headers=admin).json()["data"] == receipt
+    assert client.get(url, headers=buyer).status_code == 403
+    assert client.post(url, headers=admin, json=body).json()["data"] == receipt
+    assert client.post(url, headers=admin, json=body | {"note": "不同处置"}).status_code == 409
+    assert page(refund_no="RF-early")["total"] == 0
+    next_page = page(limit=100, after=result["next_after"], through=result["through"])
+    assert next_page["total"] == 101 and len(next_page["items"]) == 100
+    assert (
+        page(after=next_page["next_after"], through=result["through"])["items"][0]["refund_no"]
+        == "RF-later-100"
+    )
+    with sessions() as db:
+        order = db.query(CommerceOrder).one()
+        assert db.get(User, order.user_id).vip_until == before
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 1
+        assert (
+            not db.query(CommerceRefund)
+            .filter_by(refund_no="RF-early")
+            .one()
+            .membership_review_required
+        )
+
+
+def test_review_locks_refund_and_rolls_back_with_audit(client, monkeypatch):
+    admin, _, body = prepare(client)
+    url = QUEUE + "/RF-early"
+    sessions = client.app.state.session_factory
+    member(client, admin, "reviewer@test.com")
+    with sessions.begin() as db:
+        db.query(User).filter_by(email="reviewer@test.com").one().role = "admin"
+    other = h(login(client, "reviewer@test.com", "Friend2028")["access_token"])
+
+    def fail(db, *args, **kwargs):
+        db.flush()
+        raise ApiError(503, 50301, "合成审计中断")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(router, "audit", fail)
+        assert client.post(url, headers=admin, json=body).status_code == 503
+    assert client.get(QUEUE, headers=admin).json()["data"]["total"] == 1
+    barrier = Barrier(2)
+
+    def settle(headers):
+        barrier.wait(timeout=15)
+        return client.post(url, headers=headers, json=body).status_code
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(settle, [admin, other])) == [200, 409]
+    assert client.get(QUEUE, headers=admin).json()["data"]["total"] == 0
+    with sessions() as db:
+        assert (
+            db.query(Audit).filter(Audit.action.like("commerce.refund.reconciled.%")).count() == 1
+        )
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 1
+
+
+def test_no_receipt_for_ambiguous_cash(client):
+    admin, _, body = prepare(client)
+    with client.app.state.session_factory.begin() as db:
+        debit = db.query(CommerceLedger).filter_by(direction="debit").one()
+        db.add(
+            CommerceLedger(
+                order_id=debit.order_id,
+                refund_id=debit.refund_id,
+                account="cash",
+                direction="debit",
+                amount_cents=debit.amount_cents,
+            )
+        )
+    assert client.post(QUEUE + "/RF-early", headers=admin, json=body).status_code == 409
+    assert client.get(QUEUE, headers=admin).json()["data"]["total"] == 1

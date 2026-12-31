@@ -1125,7 +1125,15 @@ def _owns_membership_term(db, order, user, now):
         or db.scalar(
             select(CommerceRefund.id).where(
                 CommerceRefund.order_id == order.id,
-                CommerceRefund.membership_review_required.is_(True),
+                # A keep-membership receipt closes the queue item only. The
+                # original ownership ambiguity still rules out later debits.
+                CommerceRefund.membership_review_required.is_(True)
+                | CommerceRefund.refund_no.in_(
+                    select(Audit.detail).where(
+                        Audit.action == "commerce.refund.membership_review",
+                        Audit.user_id == order.user_id,
+                    )
+                ),
             )
         )
     ):

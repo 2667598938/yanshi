@@ -94,3 +94,10 @@ class CommerceConfigInput(Strict):
 
 class CheckReviewInput(Strict):
     note: str = Field(min_length=1, max_length=300)
+
+
+class MembershipResolution(Strict):
+    order_no: str = Field(min_length=1, max_length=32)
+    amount_cents: int = Field(strict=True, gt=0)
+    decision: Literal["keep_membership"]
+    note: str = Field(min_length=1, max_length=300)
