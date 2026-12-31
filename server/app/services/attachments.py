@@ -347,10 +347,10 @@ ORPHAN_GRACE_HOURS = 24
 
 
 def lock_cleanup_actor(db, user_id):
-    _write_transaction(db)
     # PostgreSQL FOR NO KEY UPDATE serializes cleanup with uploads and sync,
     # but lets a ticket already holding an image lock validate its user FK.
-    db.scalar(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
+    if db.get_bind().dialect.name == "postgresql":
+        db.scalar(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
 
 
 def lock_attachments(db, *, keys=(), ids=(), owner_id=None):
@@ -497,6 +497,7 @@ def orphan_attachments(db, user_id, *, grace_hours=ORPHAN_GRACE_HOURS, lock=Fals
         Attachment.mistake_pending.is_(False),
     )
     if lock:
+        _write_transaction(db)
         lock_cleanup_actor(db, user_id)
         query = (
             query.order_by(Attachment.id)
