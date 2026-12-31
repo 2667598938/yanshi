@@ -416,6 +416,10 @@ export const adminCommerceApi = {
       action,
       note,
     }),
+  giftReceipt: (requestId, user_id) =>
+    http.get(`/admin/commerce/manual-orders/gift/${encodeURIComponent(requestId)}`, {
+      query: { user_id },
+    }),
   giftManual: (body) => http.post('/admin/commerce/manual-orders/gift', body),
   config: () => http.get('/admin/commerce/config'),
   setConfig: (paymentMode) => http.put('/admin/commerce/config', { payment_mode: paymentMode }),

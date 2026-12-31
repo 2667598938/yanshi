@@ -1,4 +1,7 @@
 <script setup>
+import { useAuthStore } from '../stores/auth'
+import { askConfirm } from '../composables/useConfirm'
+import { onBeforeUnmount } from 'vue'
 import { manualGiftTerms } from '../utils/creditTerms'
 import { productBenefit } from '../utils/productBenefit'
 import { computed, ref, watch } from 'vue'
@@ -126,33 +129,162 @@ async function act(action) {
   }
 }
 
+const auth = useAuthStore()
+let mounted = true
+onBeforeUnmount(() => {
+  mounted = false
+})
+const giftSlot = computed(() => `yanshi:pending-gift:${auth.user?.id}`)
+const pendingGift = ref(null)
+const giftMissing = ref(false)
+const storageBlocked = ref(false)
+const giftNotice = ref('')
+function restoreGift() {
+  pendingGift.value = null
+  storageBlocked.value = false
+  giftMissing.value = false
+  giftNotice.value = ''
+  gift.value = { user_id: '', sku: '', note: '管理员赠送' }
+  if (!auth.isAdmin) return
+  try {
+    const saved = sessionStorage.getItem(giftSlot.value)
+    if (!saved) return
+    const { request_id, user_id, sku } = JSON.parse(saved)
+    if (
+      !Number.isSafeInteger(user_id) ||
+      user_id < 1 ||
+      typeof sku !== 'string' ||
+      !sku ||
+      !/^[a-f0-9-]{36}$/i.test(request_id)
+    )
+      throw new Error()
+    pendingGift.value = { request_id, user_id, sku }
+  } catch {
+    storageBlocked.value = true
+  }
+}
+watch([giftSlot, () => auth.sessionGeneration, () => auth.isAdmin], restoreGift, {
+  immediate: true,
+  flush: 'sync',
+})
+function giftSession() {
+  const slot = giftSlot.value
+  const generation = auth.sessionGeneration
+  return () =>
+    mounted && auth.isAdmin && generation === auth.sessionGeneration && slot === giftSlot.value
+}
+function missingReceipt(e) {
+  return e?.status === 404 && e.code === 40401 && e.message === '赠送回执不存在'
+}
+function clearGift() {
+  sessionStorage.removeItem(giftSlot.value)
+  restoreGift()
+}
+async function inspectGift() {
+  if (busy.value || !pendingGift.value) return
+  const current = giftSession()
+  const { request_id, user_id, sku } = pendingGift.value
+  busy.value = true
+  giftMissing.value = false
+  try {
+    const row = await adminCommerceApi.giftReceipt(request_id, user_id)
+    if (!current()) return
+    if (
+      row?.request_id !== request_id ||
+      row.user_id !== user_id ||
+      row.sku !== sku ||
+      !row.order_no ||
+      !Object.hasOwn(STATUS, row.status)
+    )
+      throw new Error()
+    clearGift()
+    giftNotice.value = `原赠送订单 ${row.order_no} · ${STATUS[row.status]}`
+    await load()
+  } catch (e) {
+    if (!current()) return
+    giftMissing.value = missingReceipt(e)
+    giftNotice.value = giftMissing.value
+      ? '暂未查到回执，请稍后再查。'
+      : '无法核实原赠送，请人工核对，勿重复发放。'
+  } finally {
+    busy.value = false
+  }
+}
+async function dismissGift() {
+  if (busy.value || !giftMissing.value || !pendingGift.value) return
+  const current = giftSession()
+  busy.value = true
+  try {
+    if (
+      (await askConfirm('回执可能仍在生成。已人工核实未发放，结束跟踪？这不会撤销请求。')) &&
+      current()
+    )
+      clearGift()
+  } finally {
+    busy.value = false
+  }
+}
 async function sendGift() {
-  if (busy.value) return
-  if (!gift.value.user_id || !giftProduct.value) {
-    toast('请选择用户和商品')
+  if (busy.value || pendingGift.value || storageBlocked.value || !auth.isAdmin) return
+  if (
+    !gift.value.user_id ||
+    !giftProduct.value ||
+    !Number.isSafeInteger(giftProduct.value.version) ||
+    giftProduct.value.version < 1
+  ) {
+    toast('请选择用户并核对商品版本')
     return
   }
   if (giftProduct.value.kind === 'token' && !(giftDays.value > 0)) {
     toast('请先核对商品的赠送期限')
     return
   }
+  const current = giftSession()
   busy.value = true
+  giftNotice.value = ''
   try {
-    const row = await adminCommerceApi.giftManual({
-      expected_version: giftProduct.value.version,
+    const key = {
+      request_id: crypto.randomUUID(),
       user_id: Number(gift.value.user_id),
       sku: gift.value.sku,
+    }
+    const payload = {
+      ...key,
+      expected_version: giftProduct.value.version,
       note: gift.value.note || '管理员赠送',
-    })
+    }
+    // 旧服务的通用 404 不代表支持回执。只认可授权接口自身的未命中。
+    const supported = await adminCommerceApi
+      .giftReceipt(key.request_id, key.user_id)
+      .then(() => false, missingReceipt)
+    if (!current()) return
+    if (!supported) return toast('无法确认赠送接口版本，请刷新页面后再试')
+    sessionStorage.setItem(giftSlot.value, JSON.stringify(key))
+    pendingGift.value = key
+    const row = await adminCommerceApi.giftManual(payload)
+    if (!current()) return
+    if (
+      row?.source !== 'gift' ||
+      row.user?.id !== key.user_id ||
+      row.product?.sku !== key.sku ||
+      !row.order_no ||
+      row.status !== 'fulfilled'
+    )
+      throw new Error()
+    clearGift()
+    giftNotice.value = `赠送订单 ${row.order_no} · 已履约`
     toast(manualGiftTerms(row) || '已赠送并履约，金额为 0，不计入营业收入')
-    gift.value = { user_id: '', sku: '', note: '管理员赠送' }
     await load()
   } catch (e) {
-    toast(e.message)
-    if (e.status === 409) {
-      gift.value.sku = ''
-      await load()
+    if (!current()) return
+    if (pendingGift.value && ![400, 403, 404, 409, 422].includes(e.status)) {
+      busy.value = false
+      await inspectGift()
+      return
     }
+    if (pendingGift.value) clearGift()
+    toast(e.message || '无法确认赠送状态，请核对后刷新')
+    if (e.status === 409) await load()
   } finally {
     busy.value = false
   }
@@ -308,14 +440,25 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
               : '赠送期限待核对'
           }}
         </p>
-        <div class="gift-form">
-          <select v-model="gift.user_id">
+        <p v-if="giftNotice" role="status" class="hint">{{ giftNotice }}</p>
+        <p v-if="storageBlocked" class="hint">
+          无法读取本标签页赠送记录，请核对订单和浏览器存储权限。
+        </p>
+        <div v-else-if="pendingGift" class="gift-form">
+          <p class="hint">
+            用户 {{ pendingGift.user_id }} 的 {{ pendingGift.sku }} 赠送尚未确认，请勿重复发放。
+          </p>
+          <button class="primary" :disabled="busy" @click="inspectGift">查询原赠送回执</button>
+          <button v-if="giftMissing" :disabled="busy" @click="dismissGift">已人工核实未发放</button>
+        </div>
+        <div v-else class="gift-form">
+          <select :disabled="busy" v-model="gift.user_id">
             <option value="">选择用户</option>
             <option v-for="m in members" :key="m.id" :value="m.id">
               {{ m.nickname }}（{{ m.email }}）
             </option>
           </select>
-          <select v-model="gift.sku">
+          <select :disabled="busy" v-model="gift.sku">
             <option value="">选择商品</option>
             <option v-for="p in membershipProducts" :key="p.sku" :value="p.sku">
               {{ p.title }} ·
@@ -328,7 +471,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
               }}
             </option>
           </select>
-          <input v-model="gift.note" maxlength="500" placeholder="赠送原因" />
+          <input :disabled="busy" v-model="gift.note" maxlength="500" placeholder="赠送原因" />
           <button class="primary" :disabled="busy" @click="sendGift">
             <UserPlus :size="15" />赠送并履约
           </button>
