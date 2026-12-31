@@ -1,5 +1,7 @@
 """Pending manual receipts. Never initiates a transfer or calls a payment provider."""
 
+import re
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -103,8 +105,14 @@ def require_fulfillable(db, order):
 
 def pending(db, order):
     row = db.get(ManualCashReceipt, order.id)
+    # Reject invalid evidence before fulfillment or a new refund. Keep
+    # historical receipts readable and completed refunds replayable.
     if (
         not _matches(row, order)
+        or row.payment_channel not in {"wechat", "alipay", "bank", "cash"}
+        or not re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", row.payment_reference or "")
+        or row.confirmed_at is None
+        or not order.confirmed_at <= row.confirmed_at <= utcnow()
         or order.status != "confirmed"
         or order.fulfilled_at is not None
         or order.cancelled_at is not None

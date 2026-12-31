@@ -1,6 +1,7 @@
 """Synthetic manual receipt and refund records. No payment adapter is involved."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 
 import pytest
@@ -251,3 +252,39 @@ def test_confirm_requires_independent_evidence_and_reconciles_legacy(client):
             is None
         )
     assert transition("fulfill").is_success
+
+
+@pytest.mark.parametrize("action", ["fulfill", "record_refund"])
+@pytest.mark.parametrize("invalid", ["reference", "channel", "future_receipt"])
+def test_invalid_stored_receipt_blocks_settlement(client, action, invalid):
+    transition, buyer, code, row, uid = prepare(client)
+    admin = admin_headers(client)
+    assert transition("confirm").is_success
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        cash = db.query(ManualCashReceipt).one()
+        if invalid == "reference":
+            cash.payment_reference = " "
+        elif invalid == "channel":
+            cash.payment_channel = "unknown"
+        else:
+            cash.confirmed_at += timedelta(days=1)
+        before = db.query(Audit).filter_by(detail=row["order_no"]).count()
+
+    if action == "fulfill":
+        result = transition("fulfill")
+    else:
+        result = client.post(
+            f"{ADMIN}/{row['order_no']}/record-unfulfilled-refund",
+            headers=admin,
+            json=refund_record(row),
+        )
+    assert result.status_code == 409, result.text
+    assert coupon_status(client, buyer, code)["status"] == "locked"
+    with sessions() as db:
+        order = db.query(CommerceManualOrder).one()
+        assert order.status == "confirmed" and order.fulfilled_at is None
+        assert order.cancelled_at is None and db.get(User, uid).vip_until is None
+        assert db.query(ManualCashReceipt).one().refund_reference is None
+        assert db.query(CommerceManualLedger).count() == 0
+        assert db.query(Audit).filter_by(detail=row["order_no"]).count() == before
