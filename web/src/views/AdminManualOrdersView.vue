@@ -147,7 +147,7 @@ function restoreGift() {
   gift.value = { user_id: '', sku: '', note: '管理员赠送' }
   if (!auth.isAdmin) return
   try {
-    const saved = sessionStorage.getItem(giftSlot.value)
+    const saved = localStorage.getItem(giftSlot.value) ?? sessionStorage.getItem(giftSlot.value)
     if (!saved) return
     const { request_id, user_id, sku } = JSON.parse(saved)
     if (
@@ -177,7 +177,12 @@ function missingReceipt(e) {
   return e?.status === 404 && e.code === 40401 && e.message === '赠送回执不存在'
 }
 function clearGift() {
-  sessionStorage.removeItem(giftSlot.value)
+  // 迟到的回查不能清除另一标签页的新授权。兼容原标签页尚未结清的记录。
+  for (const storage of [localStorage, sessionStorage]) {
+    const saved = storage.getItem(giftSlot.value)
+    if (saved && JSON.parse(saved).request_id === pendingGift.value?.request_id)
+      storage.removeItem(giftSlot.value)
+  }
   restoreGift()
 }
 async function inspectGift() {
@@ -253,27 +258,53 @@ async function sendGift() {
       expected_version: giftProduct.value.version,
       note: gift.value.note || '管理员赠送',
     }
-    // 旧服务的通用 404 不代表支持回执。只认可授权接口自身的未命中。
-    const supported = await adminCommerceApi
-      .giftReceipt(key.request_id, key.user_id)
-      .then(() => false, missingReceipt)
-    if (!current()) return
-    if (!supported) return toast('无法确认赠送接口版本，请刷新页面后再试')
-    sessionStorage.setItem(giftSlot.value, JSON.stringify(key))
-    pendingGift.value = key
-    const row = await adminCommerceApi.giftManual(payload)
+    // 从能力确认到请求结束只允许一个标签页经办。失联时保留原键，禁止换键补发。
+    if (!navigator.locks?.request)
+      return toast('无法跨标签页核对赠送，请使用支持 Web Locks 的安全浏览器')
+    const result = await navigator.locks.request(
+      giftSlot.value,
+      { ifAvailable: true },
+      async (lock) => {
+        if (!current()) return
+        if (!lock) {
+          toast('其他标签页正在赠送，请稍后核对原订单')
+          return
+        }
+        const slot = giftSlot.value
+        if (localStorage.getItem(slot) !== null || sessionStorage.getItem(slot) !== null) {
+          restoreGift()
+          return
+        }
+        const supported = await adminCommerceApi
+          .giftReceipt(key.request_id, key.user_id)
+          .then(() => false, missingReceipt)
+        if (!current()) return
+        if (!supported) {
+          toast('无法确认赠送接口版本，请刷新页面后再试')
+          return
+        }
+        const saved = JSON.stringify(key)
+        localStorage.setItem(slot, saved)
+        if (localStorage.getItem(slot) !== saved)
+          throw new Error('无法保存赠送回查标识，已暂停赠送')
+        pendingGift.value = key
+        return { order: await adminCommerceApi.giftManual(payload) }
+      },
+    )
+    if (!result) return
+    const { order } = result
     if (!current()) return
     if (
-      row?.source !== 'gift' ||
-      row.user?.id !== key.user_id ||
-      row.product?.sku !== key.sku ||
-      !row.order_no ||
-      row.status !== 'fulfilled'
+      order?.source !== 'gift' ||
+      order.user?.id !== key.user_id ||
+      order.product?.sku !== key.sku ||
+      !order.order_no ||
+      order.status !== 'fulfilled'
     )
       throw new Error()
     clearGift()
-    giftNotice.value = `赠送订单 ${row.order_no} · 已履约`
-    toast(manualGiftTerms(row) || '已赠送并履约，金额为 0，不计入营业收入')
+    giftNotice.value = `赠送订单 ${order.order_no} · 已履约`
+    toast(manualGiftTerms(order) || '已赠送并履约，金额为 0，不计入营业收入')
     await load()
   } catch (e) {
     if (!current()) return
@@ -442,7 +473,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         </p>
         <p v-if="giftNotice" role="status" class="hint">{{ giftNotice }}</p>
         <p v-if="storageBlocked" class="hint">
-          无法读取本标签页赠送记录，请核对订单和浏览器存储权限。
+          无法读取此浏览器的赠送记录，请核对订单和浏览器存储权限。
         </p>
         <div v-else-if="pendingGift" class="gift-form">
           <p class="hint">

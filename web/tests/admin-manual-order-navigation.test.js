@@ -34,6 +34,8 @@ async function open(path) {
 }
 beforeEach(() => {
   sessionStorage.clear()
+  localStorage.clear()
+  vi.stubGlobal('navigator', { locks: { request: async (name, options, run) => run({ name }) } })
   useAuthStore().user = { id: 7, role: 'admin' }
   adminCommerceApi.giftReceipt.mockRejectedValue({
     status: 404,
@@ -172,7 +174,7 @@ it('重复点击、回执失联、刷新与换号均不重新发放', async () =
     expected_version: 3,
     request_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
   })
-  expect(sessionStorage.getItem('yanshi:pending-gift:7')).not.toContain('管理员赠送')
+  expect(localStorage.getItem('yanshi:pending-gift:7')).not.toContain('管理员赠送')
   view.unmount()
   await open(base)
   expect(view.get('.gift-card').text()).toContain('查询原赠送回执')
@@ -194,7 +196,7 @@ it('重复点击、回执失联、刷新与换号均不重新发放', async () =
   expect(view.text()).toContain('原赠送订单 S-1')
   expect(adminCommerceApi.giftReceipt).toHaveBeenLastCalledWith(body.request_id, 42)
   expect(adminCommerceApi.giftManual).toHaveBeenCalledTimes(1)
-  expect(sessionStorage.getItem('yanshi:pending-gift:7')).toBeNull()
+  expect(localStorage.getItem('yanshi:pending-gift:7')).toBeNull()
 })
 
 it('核对赠送能力期间切换管理员时中止原授权', async () => {
@@ -211,5 +213,33 @@ it('核对赠送能力期间切换管理员时中止原授权', async () => {
   finish({ status: 404, code: 40401, message: '赠送回执不存在' })
   await flushPromises()
   expect(adminCommerceApi.giftManual).not.toHaveBeenCalled()
-  expect(sessionStorage.getItem('yanshi:pending-gift:8')).toBeNull()
+  expect(localStorage.getItem('yanshi:pending-gift:8')).toBeNull()
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('旧表单遇到其他标签页的待核赠送，只回查原键', async () => {
+  const button = await chooseGift()
+  const key = crypto.randomUUID()
+  const slot = 'yanshi:pending-gift:7'
+  localStorage.setItem(slot, JSON.stringify({ user_id: 42, sku: 'month', request_id: key }))
+  await button.trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.giftManual).not.toHaveBeenCalled()
+  expect(view.text()).toContain('查询原赠送回执')
+  await view.get('.gift-form button').trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.giftReceipt).toHaveBeenLastCalledWith(key, 42)
+  expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(key)
+})
+it.each(['unsupported', 'busy'])('无法独占赠送授权时不发送 %s', async (mode) => {
+  const button = await chooseGift()
+  vi.stubGlobal(
+    'navigator',
+    mode === 'busy' ? { locks: { request: async (name, options, run) => run(null) } } : {},
+  )
+  await button.trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.giftManual).not.toHaveBeenCalled()
+  expect(localStorage.getItem('yanshi:pending-gift:7')).toBeNull()
 })
