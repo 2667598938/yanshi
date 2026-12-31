@@ -1592,7 +1592,9 @@ def test_native_stream_delivers_before_supplier_finishes_and_cancel_preserves_ho
         )
 
     async def watch():
-        response = ai_wallet_stream.stream_run(sessions, run, provider, call)
+        response = ai_wallet_stream.stream_run(
+            sessions, run, provider, call, settings=client.app.state.settings
+        )
         iterator = response.body_iterator
         try:
             status = json.loads((await anext(iterator)).split("data: ")[1])

@@ -31,7 +31,7 @@ from ..models.commerce import CommerceCheck
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..serializers import iso
 from ..time import utcnow
-from . import coupon, payment_adapters
+from . import ai_billing_gate, coupon, payment_adapters
 from .billing import VIP_PLANS_DEFAULT
 
 MODES = {"disabled", "manual", "sandbox", "wechat", "alipay"}
@@ -339,6 +339,8 @@ def _checkout(db, settings, user, sku, coupon_code, *, manual=None):
         raise ApiError(404, 40401, "商品不存在或已下架")
     if (product.days if product.kind == "membership" else product.token_units) <= 0:
         raise ApiError(409, 40901, "商品权益暂不可用，请联系客服")
+    if product.kind == "token":
+        ai_billing_gate.require_purchase(db, settings, user.id)
     _check_purchase(db, product, user)
     ticket, discount = coupon.quote(db, user, coupon_code, product.price_cents)
     amount = product.price_cents - discount
@@ -426,6 +428,8 @@ def start_payment(db, settings, user, order_no, provider):
         raise ApiError(404, 40401, "订单不存在")
     if order.status in {"closed", "refunded"} or order.payment_status == "paid":
         raise ApiError(409, 40901, "订单当前状态不可支付")
+    if order.product_snapshot.get("kind") == "token":
+        ai_billing_gate.require_purchase(db, settings, user.id)
     if provider in REAL_PROVIDERS and order.amount_cents <= 0:
         raise ApiError(400, 40001, "零元订单不能发起在线支付，请使用免费权益或人工开通")
     if order.payment_status == "processing":

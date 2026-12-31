@@ -166,7 +166,7 @@ def totals(db, at, currency, *, exclude_run=None, connection_id=None, model_id=N
     return db.execute(query).one()
 
 
-def _check(db, run, connection_id, at, ceiling=None):
+def check_cost(db, run, connection_id, at, ceiling=None):
     budgets, currency, configured_ceiling = policies(db, connection_id, run.model_id)
     if ceiling is None:
         ceiling = configured_ceiling
@@ -205,9 +205,9 @@ def _check(db, run, connection_id, at, ceiling=None):
 def reserve(db, run, connection_id, at, *, replace_unsent=False):
     lock_configuration(db)
     old = run.policy.get("supplier_budget")
-    if not old and not configured(db):
+    if not old and not configured(db) and db.info["settings"].environment == "test":
         return
-    currency, ceiling = _check(db, run, connection_id, at)
+    currency, ceiling = check_cost(db, run, connection_id, at)
     if replace_unsent and (
         not old
         or old["state"] != "reserved"
@@ -232,11 +232,11 @@ def can_dispatch_locked(db, run, at):
     """The wallet holds configuration from the time check through dispatch commit."""
     snapshot = run.policy.get("supplier_budget")
     if not snapshot:
-        return not configured(db)
+        return db.info["settings"].environment == "test" and not configured(db)
     if snapshot["day"] != at.date().isoformat() or snapshot["state"] != "reserved":
         return False
     try:
-        currency, _ = _check(db, run, snapshot["connection_id"], at, snapshot["ceiling_minor"])
+        currency, _ = check_cost(db, run, snapshot["connection_id"], at, snapshot["ceiling_minor"])
         return currency == snapshot["currency"]
     except ApiError:
         return False

@@ -1,0 +1,61 @@
+from datetime import timedelta
+
+from test_ai_isolated_wallet import balance, send, wallet, wallet_database
+from test_ai_platform_gateway import AI, data, upstream
+from test_ai_supplier_budget import budgets, save
+from test_purchased_credits import BASE, PACK, create_pack
+
+from app.models.ai import AIPlatformModel
+from app.time import utcnow
+
+
+def test_paid_gate_rechecks_price_and_budget_before_sale_and_run(wallet, upstream):
+    client, _, member, _, _, mid, sessions = wallet
+    create_pack(wallet, mode="manual")
+    budgets(wallet)
+    before = balance(wallet)
+    settings = client.app.state.settings
+    settings.environment = "development"
+
+    def purchase():
+        return client.post(BASE + "quotes", headers=member, json={"sku": PACK["sku"]})
+
+    def quote():
+        return client.post(AI + "/quotes", headers=member, json={"model_id": mid, "content": "ok"})
+
+    assert purchase().status_code == 409
+    assert quote().status_code == 409
+    assert send(wallet, "missing-price").status_code == 409
+    price = dict(
+        version="fixture-1",
+        input_units_per_million=1000,
+        output_units_per_million=2000,
+        max_output=64,
+    )
+
+    def publish(delta):
+        with sessions.begin() as db:
+            model = db.get(AIPlatformModel, mid)
+            model.user_credit_pricing = {
+                "published": dict(price, effective_at=(utcnow() + delta).isoformat() + "Z")
+            }
+            model.supplier_rates = dict(
+                currency="USD", input_minor_per_million=10, output_minor_per_million=10
+            )
+
+    publish(timedelta(days=1))
+    assert quote().status_code == 409
+    publish(timedelta(days=-1))
+    assert purchase().status_code == 200
+    assert quote().status_code == 200
+    settings.ai_isolated_free_enabled = True
+    assert purchase().status_code == 409
+    settings.ai_isolated_free_enabled = False
+    settings.ai_isolated_wallet_enabled = False
+    assert purchase().status_code == 409
+    settings.ai_isolated_wallet_enabled = True
+    data(save(wallet, "models", mid, paused=True))
+    assert quote().status_code == 409
+    assert send(wallet, "paused-model").status_code == 409
+    assert purchase().status_code == 409
+    assert balance(wallet) == before and not upstream[0]

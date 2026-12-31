@@ -24,6 +24,7 @@ from ..models.ai import (
 from ..serializers import iso
 from ..time import utcnow
 from . import (
+    ai_billing_gate,
     ai_free_budget,
     ai_history,
     ai_model_governance,
@@ -463,6 +464,8 @@ def create_quote(db, user_id, body):
     model, route = ai_routing.select_model_locked(db, user_id, body.model_id, at)
     coverage = {}
     _, messages, size = _prepare_context(db, user_id, body, at, coverage=coverage)
+    if not db.info["settings"].ai_isolated_free_enabled:
+        ai_billing_gate.check_estimate(db, model, size, at)
     policy = _policy_for_model(model, size, db.info["settings"].ai_isolated_free_enabled)
     policy.update(route)
     quote = AIWalletQuote(
@@ -530,6 +533,11 @@ def begin_run(db, user, body, request_key, quote_id=None):
             or quote.context_hash != _context_hash(messages)
         ):
             raise ApiError(409, 40923, "报价已失效，请重新获取报价")
+    if not free:
+        ai_billing_gate.require_price(
+            db.info["settings"], model, at, snapshot=quote.policy if quote else None
+        )
+        ai_billing_gate.check_estimate(db, model, size, at)
     connection = ai_platform_connections.get_connection(db, model.connection_id)
     provider = ai_platform_connections.open_provider(connection, db.info["settings"])
     provider.require_model_match = True
@@ -622,6 +630,17 @@ def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERAT
         return None
     at = _admission_time(db)
     budget = ai_free_budget if run.policy.get("free_ai") else ai_supplier_budget
+    settings = db.info.get("settings")
+    if settings is None:
+        db.commit()
+        return None
+    if settings.environment != "test" and (
+        not settings.ai_isolated_wallet_ready
+        or bool(run.policy.get("free_ai")) != settings.ai_isolated_free_enabled
+        or "provider_connection_revision" not in run.policy
+    ):
+        db.commit()
+        return None
     if run.expires_at <= at or not budget.can_dispatch_locked(db, run, at):
         db.commit()
         return None
@@ -652,6 +671,13 @@ def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERAT
             db.commit()
             return None
         try:
+            if not run.policy.get("free_ai"):
+                ai_billing_gate.require_price(settings, model, at, snapshot=run.policy)
+                if settings.environment != "test" and model.supplier_rates != run.policy.get(
+                    "supplier_rates"
+                ):
+                    db.commit()
+                    return None
             ai_routing.require_text_access(db, user_id, run.model_id)
         except ApiError:
             db.commit()
@@ -676,6 +702,7 @@ def claim_dispatch(db, user_id, run_id, *, generation_timeout=DEFAULT_AI_GENERAT
 def switch_before_send(db, settings, user_id, run_id):
     """Only the dispatch owner may call this after a transport-proven pre-send failure."""
     lock_wallet(db, user_id)
+    db.info["settings"] = settings
     routing = ai_model_governance.lock_configuration(db)
     run = db.get(AIWalletRun, run_id, populate_existing=True)
     at = utcnow()
@@ -688,6 +715,11 @@ def switch_before_send(db, settings, user_id, run_id):
     ):
         return None
     policy = run.policy
+    if (
+        not settings.ai_isolated_wallet_ready
+        or bool(policy.get("free_ai")) != settings.ai_isolated_free_enabled
+    ):
+        return None
     backup_id = policy.get("backup_id")
     if (
         not policy.get("automatic")
@@ -715,6 +747,8 @@ def switch_before_send(db, settings, user_id, run_id):
         or (policy.get("native_stream") and "stream_text" not in model.verified_capabilities)
     ):
         return None
+    if not policy.get("free_ai"):
+        ai_billing_gate.require_price(settings, model, at)
     replacement = _policy_for_model(model, policy["input_max"], policy.get("free_ai", False))
     if not ai_routing.priced_like(policy, replacement):
         return None
