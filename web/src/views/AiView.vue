@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, onMounted, onBeforeUnmount, nextTick, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { creditReason, validAvailability } from '../utils/creditAvailability'
 import { fmtDateTime } from '../utils/time'
 import {
   Sparkles,
@@ -66,6 +67,47 @@ const enabled = ref(true)
 const keyReady = ref(false)
 const access = ref(true)
 const personalApiRetired = ref(false)
+const personalEntryDisabled = computed(
+  () =>
+    features.value.personal_api_enabled === false || catalog.value?.personal_api_enabled === false,
+)
+const checkingCredential = ref(false)
+const credentialNotice = ref('')
+async function checkLegacyCredential() {
+  const current = () => alive && account.isCurrent() && personalEntryDisabled.value
+  if (!current() || checkingCredential.value) return
+  checkingCredential.value = true
+  credentialNotice.value = ''
+  try {
+    const status = await aiApi.key()
+    if (!current()) return
+    if (status?.configured !== false || !['retired', 'absent'].includes(status.legacy_status)) {
+      credentialNotice.value = '当前服务暂不支持历史凭据查询'
+      return
+    }
+    if (status.legacy_status === 'absent') {
+      credentialNotice.value = '研时未保存你的历史密钥'
+      return
+    }
+    credentialNotice.value = '历史密钥已停用，尚未清除'
+    const confirmed = await askConfirm(
+      '清除研时保存的本人历史密钥和模型目录缓存？此操作无法撤销。仍需到原服务商处撤销密钥。',
+      { danger: true, confirmLabel: '清除历史密钥' },
+    )
+    if (!confirmed || !current()) return
+    const result = await aiApi.deleteKey()
+    if (!current()) return
+    if (result?.configured !== false || result.legacy_status !== 'absent') throw new Error()
+    credentialNotice.value = '研时已清除历史密钥，请到原服务商处撤销密钥'
+    toast(credentialNotice.value)
+  } catch {
+    if (!current()) return
+    credentialNotice.value = '无法确认历史密钥状态，请重新查询'
+    toast(credentialNotice.value)
+  } finally {
+    checkingCredential.value = false
+  }
+}
 // Legacy per-request quotas apply only while the personal service is available.
 const usage = ref(null)
 const usageText = computed(() => {
@@ -149,6 +191,15 @@ function messageTooLong(text) {
 function messageLimitText() {
   return `单条消息最多 ${maxMessageChars.value.toLocaleString('zh-CN')} 个字符，请分段发送`
 }
+const availability = ref(null)
+const creditBlock = computed(() => {
+  const data = availability.value
+  if (!data || !isolatedText.value || data.spend_reason === 'free_mode') return ''
+  if (!data.can_spend) return creditReason(data.spend_reason)
+  if (!modelId.value && catalog.value?.automatic_routing) return ''
+  const model = data.models.find((m) => m.model_id === currentModel.value?.id)
+  return model?.credit_quotable ? '' : creditReason(model?.reason)
+})
 const wallet = ref(null)
 const walletError = ref(false)
 const walletUnavailable = ref(false)
@@ -265,8 +316,17 @@ const privacyMessage = computed(() =>
     : '当前可用的个人服务需要学习记录授权。开启后可发送。',
 )
 
+// 旧版没有额度状态接口。见过新协议后，本页不能因后续 404 再退回旧协议。
+const legacyAvailability = Symbol('legacy availability')
+let sawAvailability = false
 async function refreshWallet() {
   const generation = ++walletGeneration
+  const status = await aiPlatform
+    .creditAvailability()
+    .catch((e) => (e?.status === 404 && !sawAvailability ? legacyAvailability : null))
+  if (!alive || !account.isCurrent() || generation !== walletGeneration) return
+  if (status !== legacyAvailability) sawAvailability = true
+  availability.value = validAvailability(status) ? status : null
   if (!platform.value) {
     wallet.value = null
     walletError.value = false
@@ -277,14 +337,37 @@ async function refreshWallet() {
   try {
     const summary = await aiPlatform.wallet()
     if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
+    // 只有明确的停用响应才允许走免费通道。异常摘要不能把计量请求降级成普通对话。
+    if (
+      (status !== legacyAvailability && !availability.value) ||
+      availability.value?.spend_reason === 'wallet_disabled' ||
+      summary?.policy_version !== 'isolated-text-v1' ||
+      !Number.isSafeInteger(summary.available) ||
+      summary.available < 0 ||
+      !Number.isSafeInteger(summary.reserved) ||
+      summary.reserved < 0
+    ) {
+      walletUnavailable.value = false
+      walletError.value = true
+      return
+    }
+    if (availability.value) isolatedFree.value = availability.value.spend_reason === 'free_mode'
     wallet.value = summary
     walletError.value = false
     walletUnavailable.value = false
   } catch (error) {
     if (!alive || !account.isCurrent() || generation !== walletGeneration || !platform.value) return
-    // An open model catalog can coexist with a disabled wallet during the free rollout.
+    // free_mode 仍须经过隔离钱包。只有明确停用且两个接口一致时才走普通对话。
+    const disabled =
+      availability.value?.spend_reason === 'wallet_disabled' &&
+      !availability.value.can_spend &&
+      !availability.value.can_buy_credits &&
+      availability.value.models.length === 0
     walletUnavailable.value =
-      !wallet.value && (error.status === 404 || (error.status === 409 && error.code === 40920))
+      !wallet.value &&
+      (status === legacyAvailability || disabled) &&
+      error?.status === 409 &&
+      error.code === 40920
     walletError.value = !walletUnavailable.value
   }
 }
@@ -1012,6 +1095,8 @@ function reconcilePendingWallet() {
 }
 
 const walletRejection = {
+  40928: '当前价目或预算不可用，请稍后刷新额度。',
+  42928: '当前服务预算已用尽，请稍后再试。',
   42927: '该模型渠道正在限流或冷却，请稍后重试。',
   40220: '研时额度不足，当前请求没有生成回答。',
   40421: '研时额度报价不存在，请重新发送原问题。',
@@ -1112,6 +1197,7 @@ async function send(attempt) {
   if (files.length && !canUseDocuments.value)
     return toast('当前文档问答不可用，请移除文档或稍后再试')
   if (walletError.value) return toast('暂时无法确认研时额度，请刷新模型目录')
+  if (creditBlock.value && !attempt?.walletRequest) return toast(creditBlock.value)
   if (privacyLocked.value) return toast(privacyMessage.value)
   if (catalogLoading.value || modelUnavailable.value || (modelId.value && !platform.value)) {
     return toast('所选模型暂不可用，请检查模型目录')
@@ -2130,6 +2216,18 @@ async function importTasks() {
           <p v-if="blocked === 'loading'" role="status">正在连接 AI 服务…</p>
           <div v-else-if="blocked === 'platform'">
             <p>{{ platformStatus }}</p>
+            <p v-if="personalEntryDisabled">
+              个人 API 密钥入口已停用，请联系管理员确认平台模型权限。
+              <button
+                type="button"
+                class="act-btn"
+                :disabled="checkingCredential"
+                @click="checkLegacyCredential"
+              >
+                {{ checkingCredential ? '核对中…' : '检查并清除历史密钥' }}
+              </button>
+              <span role="status">{{ credentialNotice }}</span>
+            </p>
             <button class="btn btn-outline" :disabled="catalogLoading" @click="loadCatalog">
               刷新模型目录
             </button>
@@ -2543,6 +2641,22 @@ async function importTasks() {
         >
           上一条隔离请求尚未确认，免费问答可继续。
         </p>
+        <div
+          v-if="
+            availability &&
+            (!isolatedText || isolatedFree) &&
+            (availability.balance.available || availability.balance.reserved)
+          "
+          class="composer-status"
+          role="status"
+        >
+          <span
+            >账户余额 {{ availability.balance.available }} · 预占 {{ availability.balance.reserved
+            }}<template v-if="!availability.can_spend">
+              · {{ creditReason(availability.spend_reason) }}</template
+            ></span
+          >
+        </div>
         <div v-if="isolatedText" class="composer-status telemetry-pill" role="status">
           <span
             class="telemetry-dot"
@@ -2559,7 +2673,13 @@ async function importTasks() {
             >
             <span v-if="wallet.reserved"> · 已过期的预占余额不会退回</span>
           </span>
-          <button v-if="walletError" class="act-btn" type="button" @click="refreshWallet">
+          <span v-if="!walletError && creditBlock"> · {{ creditBlock }}，暂不能使用额度</span>
+          <button
+            v-if="walletError || creditBlock"
+            class="act-btn"
+            type="button"
+            @click="refreshWallet"
+          >
             刷新额度
           </button>
         </div>
@@ -2861,6 +2981,18 @@ async function importTasks() {
                   {{ catalogModels.length }}</span
                 >
               </div>
+              <p v-if="personalEntryDisabled" class="msg-usage">
+                个人 API 密钥入口已停用，模型由平台统一配置。
+                <button
+                  type="button"
+                  class="act-btn"
+                  :disabled="checkingCredential"
+                  @click="checkLegacyCredential"
+                >
+                  {{ checkingCredential ? '核对中…' : '检查并清除历史密钥' }}
+                </button>
+                <span role="status">{{ credentialNotice }}</span>
+              </p>
               <p v-if="catalogLoading" class="msg-usage" role="status">正在读取授权模型…</p>
               <div v-else-if="catalogError" class="composer-status">
                 <span>{{ catalogError }}</span><button class="act-btn" @click="refreshModelCatalog">
@@ -2953,6 +3085,7 @@ async function importTasks() {
               :disabled="
                 !!blocked ||
                 walletError ||
+                !!creditBlock ||
                 pendingWalletBlocksSend ||
                 walletRecovering ||
                 historyPending ||

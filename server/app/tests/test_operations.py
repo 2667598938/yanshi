@@ -196,7 +196,13 @@ def test_manual_gift_is_not_revenue_and_token_refund_requires_unused(client):
     gift = client.post(
         "/api/v1/admin/commerce/manual-orders/gift",
         headers=ah,
-        json={"user_id": uid, "sku": "vip_monthly", "note": "活动赠送"},
+        json={
+            "request_id": "00000000-0000-4000-8000-000000000001",
+            "expected_version": 1,
+            "user_id": uid,
+            "sku": "vip_monthly",
+            "note": "活动赠送",
+        },
     )
     assert gift.status_code == 200, gift.text
     data = gift.json()["data"]
