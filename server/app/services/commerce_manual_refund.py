@@ -105,20 +105,28 @@ def _verify_original(db, order, buyer, receipt, evidence, now):
     snapshot = order.product_snapshot
     if not isinstance(snapshot, dict):
         _reject()
+    # Reconcile the frozen sale, never today's catalogue or a reconstructed price.
+    price = snapshot.get("price_cents")
     days = snapshot.get("days")
     if (
         order.source != "manual"
         or order.status != "fulfilled"
         or order.user_id != buyer.id
+        or type(snapshot.get("id")) is not int
+        or snapshot["id"] != order.product_id
+        or type(price) is not int
+        or price != order.amount_cents + order.discount_cents
         or order.amount_cents <= 0
-        or not order.confirmed_at
-        or not order.fulfilled_at
-        or order.confirmed_at > order.fulfilled_at
-        or order.fulfilled_at > now
+        or order.currency != "CNY"
+        or snapshot.get("currency") != order.currency
+        or order.created_at is None
+        or order.confirmed_at is None
+        or order.fulfilled_at is None
+        or not order.created_at <= order.confirmed_at <= order.fulfilled_at <= now
         or order.cancelled_at is not None
         or snapshot.get("kind") != "membership"
         or type(days) is not int
-        or days <= 0
+        or not 1 <= days <= 3650
         or receipt is None
         or receipt.order_id != order.id
         or receipt.user_id != buyer.id

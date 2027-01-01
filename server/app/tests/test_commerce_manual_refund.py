@@ -11,11 +11,26 @@ from app.models.system import Audit
 from app.services.commerce_manual_refund import record_unresolved, require_original_grant
 from app.time import utcnow
 
+SALE_MISMATCHES = (
+    "wrong_product_id",
+    "missing_product_id",
+    "non_integer_product_id",
+    "wrong_snapshot_price",
+    "missing_snapshot_price",
+    "non_integer_snapshot_price",
+    "wrong_snapshot_currency",
+    "non_cny_order",
+    "wrong_discount",
+    "created_after_confirmation",
+    "excessive_days",
+)
+
 
 @pytest.mark.parametrize(
     "case",
     [
         "valid",
+        *SALE_MISMATCHES,
         "expired",
         "online",
         "later_manual",
@@ -66,11 +81,13 @@ def test_manual_grant_requires_exact_original_proof(client, case):
         source="manual",
         status="fulfilled",
         amount_cents=1900,
+        discount_cents=101 if case == "wrong_discount" else 100,
         currency="CNY",
+        created_at=now + timedelta(seconds=1) if case == "created_after_confirmation" else now,
         confirmed_at=now,
         fulfilled_at=now,
         cancelled_at=None,
-        product_snapshot={"kind": "membership", "days": 30},
+        product_snapshot={"kind": "membership", "days": 30, "price_cents": 2000, "currency": "CNY"},
     )
     buyer = SimpleNamespace(
         id=1,
@@ -139,7 +156,31 @@ def test_manual_grant_requires_exact_original_proof(client, case):
         )
         db.add(product)
         db.flush()
-        db.add(CommerceManualOrder(product_id=product.id, **vars(order)))
+        # The frozen price includes the 100-cent discount. The current catalogue
+        # price may have changed since purchase and cannot prove the original sale.
+        order.product_id = product.id
+        snapshot = order.product_snapshot
+        if isinstance(snapshot, dict):
+            snapshot["id"] = order.product_id
+        if case == "wrong_product_id":
+            snapshot["id"] += 1
+        elif case == "missing_product_id":
+            del snapshot["id"]
+        elif case == "non_integer_product_id":
+            snapshot["id"] = float(order.product_id)
+        elif case == "wrong_snapshot_price":
+            snapshot["price_cents"] += 1
+        elif case == "missing_snapshot_price":
+            del snapshot["price_cents"]
+        elif case == "non_integer_snapshot_price":
+            snapshot["price_cents"] = 2000.0
+        elif case == "wrong_snapshot_currency":
+            snapshot["currency"] = "USD"
+        elif case == "non_cny_order":
+            order.currency = receipt.currency = evidence.currency = snapshot["currency"] = "USD"
+        elif case == "excessive_days":
+            snapshot["days"] = 1_000_000_000
+        db.add(CommerceManualOrder(**vars(order)))
         db.flush()
         if case in {"token_bucket", "foreign_token_bucket", "valid"}:
             db.add(
@@ -167,6 +208,7 @@ def test_manual_grant_requires_exact_original_proof(client, case):
             accounts.append("cash")
         if case == "duplicate":
             accounts.append("membership")
+        days = {"wrong_days": 29, "excessive_days": 1_000_000_000}.get(case, 30)
         for account in accounts:
             credited_at = now
             if case == f"early_{account}":
@@ -180,7 +222,7 @@ def test_manual_grant_requires_exact_original_proof(client, case):
                     account=account,
                     direction="credit",
                     amount_cents=1900,
-                    units=(29 if case == "wrong_days" else 30) if account == "membership" else 0,
+                    units=days if account == "membership" else 0,
                 )
             )
         db.flush()
@@ -199,13 +241,18 @@ def test_manual_grant_requires_exact_original_proof(client, case):
                 require_original_grant(*args)
             assert exc.value.status == 409
 
-        # The same residual audit also forbids filling in a missing refund
-        # after a new grant has replaced the original one.
-        if case in history or case in {
-            "token_bucket",
-            "foreign_token_bucket",
-            "invalid_refund_reference",
-        }:
+        # An unproven sale must not become eligible for registration just
+        # because a later purchase has replaced the original grant.
+        if (
+            case in SALE_MISMATCHES
+            or case in history
+            or case
+            in {
+                "token_bucket",
+                "foreign_token_bucket",
+                "invalid_refund_reference",
+            }
+        ):
             buyer.vip_source_order_no = "YS8"
         original_order = vars(order).copy()
         original_buyer = vars(buyer).copy()
