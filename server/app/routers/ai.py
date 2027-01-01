@@ -20,7 +20,7 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from ..deps import audit, get_current_user, get_db
 from ..errors import ApiError, ok
 from ..models import AIConversation, AIMessage, UserAIKey
-from ..models.ai import AIConversationBranch
+from ..models.ai import AIConversationBranch, AIModelCache
 from ..schemas.ai import (
     AIPreferencesInput,
     ChatInput,
@@ -121,25 +121,18 @@ def is_vip(user):
     return feature_service.is_vip(user)
 
 
-def require_ai_setup(db, user):
-    """Key 配置 / 模型列表 / 偏好设置：任何登录用户都可配自己的 Key。
-
-    免费用户必须先配本人 Key（BYOK）才能用免费额度；配置本身不消耗额度，
-    额度只在发对话时扣。
-    """
-    return
-
-
-def key_dict(row):
+def key_dict(present):
+    # Preserve the old unconfigured shape without loading any credential fields.
     return {
-        "configured": row is not None,
-        "provider": row.provider if row else "deepseek",
-        "base_url": row.base_url if row else "",
-        "model": row.model if row else "",
-        "key_mask": row.key_mask if row else "",
-        "supports_images": bool(row and row.supports_images),
-        "supports_tools": bool(row and row.supports_tools),
-        "updated_at": iso(row.updated_at) if row else None,
+        "configured": False,
+        "legacy_status": "retired" if present else "absent",
+        "provider": "deepseek",
+        "base_url": "",
+        "model": "",
+        "key_mask": "",
+        "supports_images": False,
+        "supports_tools": False,
+        "updated_at": None,
     }
 
 
@@ -193,7 +186,8 @@ def enabled(request: Request, user=Depends(get_current_user), db=Depends(get_db)
 # ---------------------------------------------------------------- AI Key（VIP）
 @router.get("/key")
 def get_key(request: Request, user=Depends(get_current_user), db=Depends(get_db)):
-    return ok(key_dict(None))
+    present = db.scalar(select(UserAIKey.user_id).where(UserAIKey.user_id == user.id))
+    return ok(key_dict(present is not None))
 
 
 @router.put("/key")
@@ -203,12 +197,12 @@ def save_key(user=Depends(get_current_user)):
 
 @router.delete("/key")
 def delete_key(request: Request, user=Depends(get_current_user), db=Depends(get_db)):
-    row = db.get(UserAIKey, user.id)
-    if row:
-        db.delete(row)
+    removed = db.execute(delete(UserAIKey).where(UserAIKey.user_id == user.id))
+    db.execute(delete(AIModelCache).where(AIModelCache.user_id == user.id))
+    if removed.rowcount:
         audit(db, request, "ai.delete_key", user_id=user.id)
-        db.commit()
-    return ok(key_dict(None))
+    db.commit()
+    return ok(key_dict(False))
 
 
 @router.get("/usage")
@@ -229,7 +223,6 @@ def usage(request: Request, user=Depends(get_current_user), db=Depends(get_db)):
 
 @router.put("/preferences")
 def preferences(body: AIPreferencesInput, user=Depends(get_current_user), db=Depends(get_db)):
-    require_ai_setup(db, user)
     user.ai_context_turns = body.context_turns
     db.commit()
     return ok({"context_turns": user.ai_context_turns})
@@ -1050,7 +1043,6 @@ class TaskImportInput(BaseModel):
 def import_tasks(
     mid: int, body: TaskImportInput, user=Depends(get_current_user), db=Depends(get_db)
 ):
-    require_ai_setup(db, user)
     if not body.confirmed:
         raise ApiError(400, 40001, "必须先预览并手动确认导入")
     return ok(
