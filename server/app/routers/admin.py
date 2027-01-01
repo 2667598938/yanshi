@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, date, timedelta
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -39,24 +40,26 @@ from ..models import (
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..schemas.account import (
     AdminCreateMember,
-    AdminMemberUpdate,
     AdminResetPassword,
     AnnouncementInput,
     AnnouncementUpdate,
     FeatureRequestReview,
     InviteCreate,
 )
+from ..schemas.operations import MemberChange
 from ..serializers import iso
 from ..services import billing, operation_policy
 from ..services import features as feature_service
 from ..services import room as room_service
 from ..services.messages import create_message
+from ..services.operations import _write
 from ..services.presence import visible_room_presences
 from ..services.profile import profile_write
 from ..services.security import hash_password, new_invite_code
 from ..services.support import OPEN_STATUSES
 from ..services.sync import sync_write_lock
 from ..services.transient import digest
+from ..services.vip import read_receipt, reserve_renewal
 from ..time import utcnow
 from .vip import FEATURE_LABELS
 
@@ -564,9 +567,24 @@ def legacy_permanent_vip(db=Depends(get_db)):
     return ok([member_dict(u) for u in rows])
 
 
+@router.get("/members/{uid}/renewals/{request_id}")
+def renewal_receipt(uid: int, request_id: UUID, db=Depends(get_db), admin=Depends(get_admin)):
+    _get_member(db, uid)
+    return ok(read_receipt(db, admin.id, uid, request_id))
+
+
 @router.put("/members/{uid}")
 @profile_write
-def update_member(uid: int, body: AdminMemberUpdate, request: Request, db=Depends(get_db)):
+def update_member(
+    uid: int, body: MemberChange, request: Request, db=Depends(get_db), admin=Depends(get_admin)
+):
+    receipt = None
+    if body.vip_action == "renew":
+        _write(db)
+    elif body.model_fields_set.intersection(
+        {"request_id", "expected_vip_until", "expected_vip_permanent"}
+    ):
+        raise ApiError(400, 40001, "续期标识仅可用于续期")
     user = _get_member(db, uid)
     db.refresh(user, with_for_update=True)
     if body.target_school is not None or body.daily_goal_min is not None:
@@ -601,13 +619,9 @@ def update_member(uid: int, body: AdminMemberUpdate, request: Request, db=Depend
             user.vip_permanent = False
             user.vip_until = now + timedelta(days=days)
         elif body.vip_action == "renew":
-            # legacy 永久用户续期即转为有到期时间的 VIP（从当前起算）。
-            if user.vip_permanent:
-                user.vip_permanent = False
-                user.vip_until = now + timedelta(days=days)
-            else:
-                base = user.vip_until if (user.vip_until and user.vip_until > now) else now
-                user.vip_until = base + timedelta(days=days)
+            receipt, created = reserve_renewal(db, admin.id, user, body)
+            if not created:
+                return ok({**member_dict(user), "renewal": receipt})
         elif body.vip_action == "permanent":
             # P5：永久 VIP 已停售，不再新发；历史永久见 /admin/vip/legacy。
             raise ApiError(
@@ -643,6 +657,7 @@ def update_member(uid: int, body: AdminMemberUpdate, request: Request, db=Depend
             title,
             content,
             link="/vip",
+            dedupe_key=f"renew:{body.request_id}" if receipt else None,
             email=body.vip_action != "revoke",
             settings=request.app.state.settings,
         )
@@ -674,7 +689,7 @@ def update_member(uid: int, body: AdminMemberUpdate, request: Request, db=Depend
         snapshot_profile(db, user)
     db.commit()
     db.refresh(user)
-    return ok(member_dict(user))
+    return ok({**member_dict(user), "renewal": receipt} if receipt else member_dict(user))
 
 
 @router.post("/members/{uid}/reset-password")

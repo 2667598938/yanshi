@@ -263,11 +263,23 @@ def test_admin_cannot_delete_learning_or_modify_preferences(client, friend):
         ).status_code
         == 403
     )
+    current = next(
+        member
+        for member in client.get("/api/v1/admin/members", headers=ah).json()["data"]
+        if member["id"] == uid
+    )
     assert (
         client.put(
             f"/api/v1/admin/members/{uid}",
             headers=ah,
-            json={"vip_action": "renew", "vip_days": 5, "note": "延长测试授权"},
+            json={
+                "vip_action": "renew",
+                "vip_days": 5,
+                "note": "延长测试授权",
+                "request_id": str(uuid.uuid4()),
+                "expected_vip_until": current["vip_until"],
+                "expected_vip_permanent": current["vip_permanent"],
+            },
         ).status_code
         == 200
     )
