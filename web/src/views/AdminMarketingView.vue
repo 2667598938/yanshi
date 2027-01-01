@@ -1,4 +1,5 @@
 <script setup>
+import { useReviewQueue } from '../composables/useReviewQueue'
 import VerifiedAttachmentImage from '../components/VerifiedAttachmentImage.vue'
 import { campaignTerms, claimTerms, ticketTerms } from '../utils/creditTerms'
 import RecipientPicker from '../components/RecipientPicker.vue'
@@ -51,7 +52,19 @@ async function uploadImage(event, field) {
   }
 }
 
-const claims = ref([])
+const {
+  rows: pendingClaims,
+  total,
+  cursor,
+  more,
+  loadingMore,
+  refresh,
+} = useReviewQueue({
+  read: ({ status, ...page }) => adminMarketingApi.claims(status, page),
+  status: 'pending',
+  key: 'claim_no',
+  toast,
+})
 const coupons = ref([])
 const editingId = ref(null)
 const showForm = ref(false)
@@ -146,7 +159,7 @@ const form = reactive(emptyForm())
 const formTerms = computed(() =>
   campaignTerms({ ...form, reward_value: { kind: form.coupon_kind } }),
 )
-const pendingClaims = computed(() => claims.value.filter((item) => item.status === 'pending'))
+
 const campaignTitle = computed(() => {
   const map = new Map(campaigns.value.map((item) => [item.id, item.title]))
   return (id) => map.get(id) || `活动 #${id}`
@@ -299,13 +312,12 @@ function buildBody() {
 async function load() {
   loading.value = true
   try {
-    const [c, cl, cp] = await Promise.all([
+    const [c, , cp] = await Promise.all([
       adminMarketingApi.campaigns(),
-      adminMarketingApi.claims(),
+      refresh(),
       adminMarketingApi.coupons(),
     ])
     campaigns.value = c
-    claims.value = cl
     coupons.value = cp
   } catch (e) {
     toast(e.message)
@@ -785,7 +797,13 @@ onMounted(load)
         </div>
 
         <section v-if="pendingClaims.length" class="section">
-          <h3><Gift :size="18" /> 待审核领取</h3>
+          <h3>
+            <Gift :size="18" /> 待审核领取 ·
+            {{ total === null ? '仅显示近期记录' : '待审 ' + total }}
+          </h3>
+          <button v-if="cursor" class="ghost" :disabled="loadingMore" @click="more">
+            加载更多待审
+          </button>
           <div v-for="item in pendingClaims" :key="item.claim_no" class="card row">
             <div>
               <strong
