@@ -1,4 +1,6 @@
 <script setup>
+import { aiPlatform } from '../api/aiPlatform'
+import { creditReason, validAvailability } from '../utils/creditAvailability'
 import { productBenefit } from '../utils/productBenefit'
 import ProductCard from '../components/ProductCard.vue'
 import CampaignStrip from '../components/CampaignStrip.vue'
@@ -32,6 +34,19 @@ const commerce = ref({
   manual_purchasable: false,
   payment_mode: 'manual',
 })
+const creditRestriction = ref('')
+async function checkCredits() {
+  const owner = auth.user?.id
+  const generation = auth.sessionGeneration
+  const state = await aiPlatform.creditAvailability().catch(() => null)
+  if (!active || auth.user?.id !== owner || auth.sessionGeneration !== generation) return false
+  creditRestriction.value = !validAvailability(state)
+    ? '暂时无法核实额度购买条件'
+    : state.can_buy_credits
+      ? ''
+      : creditReason(state.purchase_reason)
+  return !creditRestriction.value
+}
 const loading = ref(true)
 const buying = ref('')
 let active = true
@@ -130,6 +145,7 @@ async function preview(plan) {
   buying.value = plan.sku
   const owner = auth.user.id
   try {
+    if (plan.kind === 'token' && !(await checkCredits())) return
     const quote = await commerceApi.quote(plan.sku, couponCode.value.trim())
     if (auth.user?.id !== owner) return toast('账号已切换，请重新选择')
     checkout.value = {
@@ -164,8 +180,13 @@ async function submit() {
   }
   const manual = confirmation.payment_mode === 'manual'
   buying.value = sku
-  rememberCheckout()
   try {
+    // 丢回执时仍可回查原订单，不因当前停售而丢弃已提交的确认单。
+    if (!uncertain.value && checkout.value.product.kind === 'token' && !(await checkCredits())) {
+      if (active && auth.user?.id === owner) checkout.value = null
+      return
+    }
+    rememberCheckout()
     const order = manual
       ? await commerceApi.createManualOrder(sku, key, '', confirmation.coupon_code, confirmation)
       : await commerceApi.createOrder(sku, key, confirmation.coupon_code, confirmation)
@@ -216,6 +237,7 @@ async function load() {
       unavailable.value = true
       plans.value = await vipApi.plans()
     }
+    if (canBuy.value && products.value.some((p) => p.kind === 'token')) await checkCredits()
     status.value = await vipApi.status()
     if (auth.user) {
       try {
@@ -391,6 +413,9 @@ onMounted(load)
           <p v-if="!products.length && !loading" class="plan-note">暂无在售商品</p>
           <ProductCard v-for="p in products" :key="p.sku" :p="p">
             <span v-if="p.limit_reached" class="plan-closed">已达限购</span>
+            <span v-else-if="canBuy && p.kind === 'token' && creditRestriction" class="plan-closed"
+              >{{ creditRestriction }}，暂不可购买</span
+            >
             <button
               v-else-if="canBuy"
               class="buy-btn"
