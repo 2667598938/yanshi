@@ -4,8 +4,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
+from ..errors import ApiError
 from .account import Strict
 from .commerce import CreateOrderInput
 
@@ -97,3 +98,16 @@ class ManualGiftInput(Strict):
     user_id: int = Field(ge=1)
     sku: str = Field(min_length=1, max_length=48)
     note: str = Field(default="管理员赠送", max_length=500)
+
+    @model_validator(mode="before")
+    @classmethod
+    def require_current_gift_request(cls, data):
+        # Keep both fields required in the API contract. Never mint an ID for a stale page.
+        if isinstance(data, dict) and ("request_id" not in data or "expected_version" not in data):
+            raise ApiError(
+                400,
+                40001,
+                "赠送请求缺少授权标识或商品版本，请刷新页面并核对原回执，勿重复赠送",
+                detail="gift_client_upgrade_required",
+            )
+        return data

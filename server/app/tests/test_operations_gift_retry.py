@@ -40,11 +40,21 @@ def test_gift_retry(client, monkeypatch, sku, account):
     def post(**changes):
         return client.post(URL, headers=headers, json=payload | changes)
 
-    assert post(expected_version=1).status_code == 400
+    def assert_upgrade_required(response):
+        assert response.status_code == 400
+        assert response.json()["detail"] == "gift_client_upgrade_required"
+        assert "刷新" in response.json()["message"]
+
+    assert_upgrade_required(post())
+    assert_upgrade_required(post(expected_version=1))
     payload["request_id"] = str(uuid4())
-    assert post().status_code == 400
+    assert_upgrade_required(post())
     for invalid in (None, False, 0, "1"):
         assert post(expected_version=invalid).status_code == 400
+    with session() as db:
+        assert db.query(GiftReceipt).count() == 0
+        assert db.query(CommerceManualOrder).filter_by(user_id=uid).count() == 0
+        assert db.query(Audit).filter_by(action="admin.commerce.manual.gift").count() == 0
     payload["expected_version"] = 1
 
     def fail(*args, **kwargs):
