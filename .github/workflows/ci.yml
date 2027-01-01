@@ -193,6 +193,15 @@ jobs:
         env:
           AI_ADMIN_BROWSER: '1'
         run: npx --no-install vitest run tests/ai-admin-browser.test.js
+      - name: 跨设备恢复、房间入口、运营待办与退款和营销分页组合验收
+        env:
+          DRAFT_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+        run: |
+          if [[ "$DRAFT_PR" == "true" ]]; then
+            python tools/check_candidate_browsers.py --current-tree
+          else
+            python tools/check_candidate_browsers.py
+          fi
       - name: 检出游客计时升级前的固定版本
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
