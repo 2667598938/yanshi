@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { mount, flushPromises } from '@vue/test-utils'
+import { reactive } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { adminCommerceApi } from '../src/api'
 import AdminManualOrdersView from '../src/views/AdminManualOrdersView.vue'
@@ -11,7 +12,7 @@ vi.mock('vue-router', () => ({
 vi.mock('../src/api', () => ({
   adminApi: { members: async () => [] },
   adminCommerceApi: {
-    manualOrders: async () => [],
+    manualOrders: vi.fn(async () => []),
     manualOrder: vi.fn(),
     transitionManual: vi.fn(),
     products: async () => [],
@@ -24,7 +25,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 async function open(status, extra = {}) {
-  const order = { order_no: 'TEST', status, product: { title: '测试月卡' }, ...extra }
+  const order = reactive({ order_no: 'TEST', status, product: { title: '测试月卡' }, ...extra })
   adminCommerceApi.manualOrder.mockResolvedValue(order)
   wrapper = mount(AdminManualOrdersView)
   await flushPromises()
@@ -67,9 +68,80 @@ it('历史数据已有确认时间时不显示直接驳回或关闭', async () =
   expect(buttons()).not.toContain('关闭')
 })
 
-it('已履约的普通人工订单保留退款入口', async () => {
-  await open('fulfilled', { source: 'manual' })
+const token = { title: '测试额度', kind: 'token', token_units: 100 }
+const membership = { title: '测试月卡', kind: 'membership' }
+
+it('已履约的人工额度单仍能提交一次旧退款', async () => {
+  const order = await open('fulfilled', { source: 'manual', product: token })
   expect(buttons()).toEqual(['退款并收回'])
+  adminCommerceApi.transitionManual.mockResolvedValueOnce({ ...order, status: 'refunded' })
+  await wrapper.get('.detail textarea').setValue(' 核对额度 ')
+  await wrapper.get('.actions .danger').trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.transitionManual).toHaveBeenCalledExactlyOnceWith(
+    'TEST',
+    'refund',
+    '核对额度',
+  )
+  expect(wrapper.get('.detail-head').text()).toContain('已退款')
+  expect(buttons()).toEqual([])
+})
+
+it.each([
+  ['人工会员', 'manual', membership],
+  ['商品类型缺失', 'manual', { title: '测试额度' }],
+  ['未知商品', 'manual', { kind: 'unknown' }],
+  ['来源缺失', undefined, token],
+  ['其他来源', 'unknown', token],
+])('%s 仅供查询，提示对账并防止重复退款', async (_, source, product) => {
+  await open('fulfilled', { source, product })
+  expect(buttons()).toEqual([])
+  expect(wrapper.find('.detail textarea').exists()).toBe(false)
+  expect(wrapper.get('.detail [role="status"]').text()).toMatch(/原.*凭证.*人工对账.*勿再次转账/)
+  expect(adminCommerceApi.transitionManual).not.toHaveBeenCalled()
+})
+
+it('快照缺失仍可通过列表和详情定位订单，未知来源不显示为人工', async () => {
+  adminCommerceApi.manualOrders.mockResolvedValueOnce([{ order_no: 'TEST', product: null }])
+  await open('fulfilled', { source: 'manual', product: null })
+  expect(wrapper.get('.row').text()).toContain('来源待核对')
+  expect(wrapper.get('.detail-head strong').text()).toBe('TEST')
+  expect(wrapper.get('.detail').text()).toContain('商品信息待核对')
+  expect(wrapper.get('.detail [role="status"]').text()).toContain('勿再次转账')
+  expect(buttons()).toEqual([])
+})
+
+it.each([token, membership])('已履约的赠送 $kind 单不能按营业收入退款', async (product) => {
+  await open('fulfilled', { source: 'gift', product })
+  expect(wrapper.get('.detail [role="status"]').text()).toContain('赠送订单不能退款')
+  expect(buttons()).toEqual([])
+  expect(adminCommerceApi.transitionManual).not.toHaveBeenCalled()
+})
+
+it.each([{ product: membership }, { source: 'gift' }, { status: 'refunded' }])(
+  '详情已变更为 %o 时，即使旧退款按钮尚未卸载也不能发送',
+  async (change) => {
+    const order = await open('fulfilled', { source: 'manual', product: token })
+    const staleButton = wrapper.get('.actions .danger')
+    Object.assign(order, change)
+    await staleButton.trigger('click')
+    await flushPromises()
+    expect(adminCommerceApi.transitionManual).not.toHaveBeenCalled()
+    expect(buttons()).toEqual([])
+  },
+)
+
+it('额度单退款冲突只回读列表和详情，若变成会员则锁定旧入口', async () => {
+  const order = await open('fulfilled', { source: 'manual', product: token })
+  adminCommerceApi.transitionManual.mockRejectedValueOnce({ status: 409, message: '请人工对账' })
+  adminCommerceApi.manualOrder.mockResolvedValueOnce({ ...order, product: membership })
+  await wrapper.get('.actions .danger').trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.transitionManual).toHaveBeenCalledExactlyOnceWith('TEST', 'refund', '')
+  expect(adminCommerceApi.manualOrder).toHaveBeenCalledTimes(2)
+  expect(adminCommerceApi.manualOrders).toHaveBeenCalledTimes(2)
+  expect(wrapper.get('.detail [role="status"]').text()).toContain('勿再次转账')
+  expect(buttons()).toEqual([])
 })
 
 it('另一窗口已收款，旧页面关闭被拒后重读详情且不自动重试', async () => {

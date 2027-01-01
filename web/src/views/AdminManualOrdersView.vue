@@ -38,6 +38,13 @@ const awaitingReceipt = computed(
     !selected.value?.confirmed_at &&
     ['awaiting_contact', 'awaiting_payment', 'awaiting_review'].includes(selected.value?.status),
 )
+// 旧接口无法核实当前会员权益是否来自原订单，只保留明确的人工额度单退款。
+const allowLegacyRefund = computed(
+  () =>
+    selected.value?.status === 'fulfilled' &&
+    selected.value.source === 'manual' &&
+    selected.value.product?.kind === 'token',
+)
 const status = computed({
   get() {
     const value = route.query.status
@@ -113,6 +120,7 @@ function select(item) {
 async function act(action) {
   const orderNo = route.params.orderNo
   if (busy.value || !selected.value || selected.value.order_no !== orderNo) return
+  if (action === 'refund' && !allowLegacyRefund.value) return
   const request = detailRequest
   busy.value = true
   try {
@@ -206,9 +214,11 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           </div>
           <div class="r2">
             <span>{{ item.user?.nickname || item.user?.email || '用户' }}</span>
-            <span>{{ item.product.title }}</span>
+            <span>{{ item.product?.title || '商品信息待核对' }}</span>
             <strong>{{ fmt(item.amount_cents) }}</strong>
-            <span class="muted">{{ item.source === 'gift' ? '赠送' : '人工' }}</span>
+            <span class="muted">{{
+              item.source === 'gift' ? '赠送' : item.source === 'manual' ? '人工' : '来源待核对'
+            }}</span>
           </div>
         </button>
       </div>
@@ -222,10 +232,16 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           <span>用户</span><b>{{ selected.user?.nickname }}（{{ selected.user?.email }}）</b>
         </div>
         <div class="kv">
-          <span>商品</span><b>{{ selected.product.title }}</b>
+          <span>商品</span><b>{{ selected.product?.title || '商品信息待核对' }}</b>
         </div>
-        <div v-if="selected.product.kind === 'token'" class="kv">
-          <span>{{ selected.source === 'gift' ? '赠送额度' : '购买额度' }}</span>
+        <div v-if="selected.product?.kind === 'token'" class="kv">
+          <span>{{
+            selected.source === 'gift'
+              ? '赠送额度'
+              : selected.source === 'manual'
+                ? '购买额度'
+                : '额度'
+          }}</span>
           <b>{{ manualGiftTerms(selected) || productBenefit(selected.product) }}</b>
         </div>
         <div class="kv">
@@ -247,7 +263,14 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             class="proof"
           />
         </div>
+        <p v-if="selected.status === 'fulfilled' && !allowLegacyRefund" class="hint" role="status">
+          <template v-if="selected.source === 'gift'">赠送订单不能退款。</template>
+          <template v-else>
+            此订单的退款和权益收回已暂停。请保留原订单和收付款凭证，交由人工对账。若已线下退款，请勿再次转账。
+          </template>
+        </p>
         <textarea
+          v-else
           v-model="note"
           rows="2"
           maxlength="500"
@@ -287,12 +310,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           <button v-if="awaitingReceipt" class="ghost" :disabled="busy" @click="act('close')">
             关闭
           </button>
-          <button
-            v-if="selected.status === 'fulfilled'"
-            class="danger"
-            :disabled="busy"
-            @click="act('refund')"
-          >
+          <button v-if="allowLegacyRefund" class="danger" :disabled="busy" @click="act('refund')">
             退款并收回
           </button>
         </div>
