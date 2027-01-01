@@ -66,6 +66,47 @@ const enabled = ref(true)
 const keyReady = ref(false)
 const access = ref(true)
 const personalApiRetired = ref(false)
+const personalEntryDisabled = computed(
+  () =>
+    features.value.personal_api_enabled === false || catalog.value?.personal_api_enabled === false,
+)
+const checkingCredential = ref(false)
+const credentialNotice = ref('')
+async function checkLegacyCredential() {
+  const current = () => alive && account.isCurrent() && personalEntryDisabled.value
+  if (!current() || checkingCredential.value) return
+  checkingCredential.value = true
+  credentialNotice.value = ''
+  try {
+    const status = await aiApi.key()
+    if (!current()) return
+    if (status?.configured !== false || !['retired', 'absent'].includes(status.legacy_status)) {
+      credentialNotice.value = '当前服务暂不支持历史凭据查询'
+      return
+    }
+    if (status.legacy_status === 'absent') {
+      credentialNotice.value = '研时未保存你的历史密钥'
+      return
+    }
+    credentialNotice.value = '历史密钥已停用，尚未清除'
+    const confirmed = await askConfirm(
+      '清除研时保存的本人历史密钥和模型目录缓存？此操作无法撤销。仍需到原服务商处撤销密钥。',
+      { danger: true, confirmLabel: '清除历史密钥' },
+    )
+    if (!confirmed || !current()) return
+    const result = await aiApi.deleteKey()
+    if (!current()) return
+    if (result?.configured !== false || result.legacy_status !== 'absent') throw new Error()
+    credentialNotice.value = '研时已清除历史密钥，请到原服务商处撤销密钥'
+    toast(credentialNotice.value)
+  } catch {
+    if (!current()) return
+    credentialNotice.value = '无法确认历史密钥状态，请重新查询'
+    toast(credentialNotice.value)
+  } finally {
+    checkingCredential.value = false
+  }
+}
 // Legacy per-request quotas apply only while the personal service is available.
 const usage = ref(null)
 const usageText = computed(() => {
@@ -2130,6 +2171,18 @@ async function importTasks() {
           <p v-if="blocked === 'loading'" role="status">正在连接 AI 服务…</p>
           <div v-else-if="blocked === 'platform'">
             <p>{{ platformStatus }}</p>
+            <p v-if="personalEntryDisabled">
+              个人 API 密钥入口已停用，请联系管理员确认平台模型权限。
+              <button
+                type="button"
+                class="act-btn"
+                :disabled="checkingCredential"
+                @click="checkLegacyCredential"
+              >
+                {{ checkingCredential ? '核对中…' : '检查并清除历史密钥' }}
+              </button>
+              <span role="status">{{ credentialNotice }}</span>
+            </p>
             <button class="btn btn-outline" :disabled="catalogLoading" @click="loadCatalog">
               刷新模型目录
             </button>
@@ -2861,6 +2914,18 @@ async function importTasks() {
                   {{ catalogModels.length }}</span
                 >
               </div>
+              <p v-if="personalEntryDisabled" class="msg-usage">
+                个人 API 密钥入口已停用，模型由平台统一配置。
+                <button
+                  type="button"
+                  class="act-btn"
+                  :disabled="checkingCredential"
+                  @click="checkLegacyCredential"
+                >
+                  {{ checkingCredential ? '核对中…' : '检查并清除历史密钥' }}
+                </button>
+                <span role="status">{{ credentialNotice }}</span>
+              </p>
               <p v-if="catalogLoading" class="msg-usage" role="status">正在读取授权模型…</p>
               <div v-else-if="catalogError" class="composer-status">
                 <span>{{ catalogError }}</span><button class="act-btn" @click="refreshModelCatalog">
