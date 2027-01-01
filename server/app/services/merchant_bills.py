@@ -137,6 +137,7 @@ def _local(db, day, provider):
     # Compare against local finalisation time, never creation time or a later duplicate webhook.
     start = datetime.combine(day, time.min) - OFFSET
     end = start + timedelta(days=1)
+    now = utcnow()
     base = (
         select(CommerceOrder, CommercePayment)
         .join(CommercePayment, CommercePayment.order_id == CommerceOrder.id)
@@ -172,7 +173,16 @@ def _local(db, day, provider):
                 and order.amount_cents == payment.amount_cents
                 and order.payment_status == "paid"
                 and payment.verified_at is not None
-                and (refund is None or refund.user_id == order.user_id),
+                and order.paid_at == payment.verified_at
+                and order.created_at <= payment.verified_at <= now
+                and (
+                    refund is None
+                    or (
+                        refund.user_id == order.user_id
+                        and order.paid_at <= refund.completed_at <= now
+                        and 0 < refund.amount_cents <= order.refunded_cents <= order.amount_cents
+                    )
+                ),
                 fulfillment=order.fulfillment_status,
             )
     return result

@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -15,7 +15,8 @@ URL = f"{ROOT}/wechat/{DAY}"
 
 
 @pytest.fixture
-def admin(client):
+def admin(client, monkeypatch):
+    monkeypatch.setattr("app.services.merchant_bills.utcnow", lambda: datetime(2026, 12, 29))
     s = client.app.state.settings
     s.wechat_pay_app_id = "app"
     s.wechat_pay_mch_id = "123"
@@ -35,6 +36,8 @@ def completed_refund(paid):
     refund = setup_refund(paid)
     refund.status = "success"
     refund.completed_at = order.paid_at = datetime(2026, 12, 27, 16, 1, 2)
+    payment.verified_at = order.paid_at
+    order.created_at = order.paid_at - timedelta(minutes=1)
     order.status = payment.status = "refunded"
     order.refunded_cents = 1900
     return refund
@@ -87,6 +90,8 @@ def test_exceptions_and_permissions(client, paid, admin):
     payment.provider = "alipay"
     payment.provider_trade_no = "trade"
     order.paid_at = datetime(2026, 12, 27, 16)
+    payment.verified_at = order.paid_at
+    order.created_at = order.paid_at - timedelta(minutes=1)
     db.commit()
     client.app.state.settings.alipay_app_id = "app"
     client.app.state.settings.alipay_seller_id = "123"
@@ -168,14 +173,43 @@ def test_native_fee_footer_has_unambiguous_columns(client, admin):
     assert client.post(URL, headers=admin, content=valid.encode()).is_success
 
 
-@pytest.mark.parametrize("fault", ["unverified_payment", "wrong_refund_owner"])
-def test_statement_cannot_establish_missing_local_proof(client, paid, admin, fault):
+@pytest.mark.parametrize(
+    "fault, payment_status",
+    [
+        ("unverified_payment", "mismatch"),
+        ("wrong_refund_owner", "matched"),
+        ("verification_drift", "mismatch"),
+        ("before_order", "mismatch"),
+        ("future_payment", "mismatch"),
+        ("early_refund", "matched"),
+        ("future_refund", "matched"),
+        ("unrecorded_amount", "matched"),
+    ],
+)
+def test_statement_cannot_establish_missing_local_proof(
+    client, paid, admin, fault, payment_status, monkeypatch
+):
     from app.models import User
 
     db, order, payment = paid
     refund = completed_refund(paid)
     if fault == "unverified_payment":
         payment.verified_at = None
+    elif fault == "verification_drift":
+        payment.verified_at -= timedelta(seconds=1)
+    elif fault == "before_order":
+        order.created_at = order.paid_at + timedelta(seconds=1)
+    elif fault == "future_payment":
+        now = order.paid_at - timedelta(seconds=1)
+        monkeypatch.setattr("app.services.merchant_bills.utcnow", lambda: now)
+    elif fault == "early_refund":
+        refund.completed_at = order.paid_at - timedelta(seconds=1)
+    elif fault == "future_refund":
+        now = order.paid_at
+        refund.completed_at = now + timedelta(seconds=1)
+        monkeypatch.setattr("app.services.merchant_bills.utcnow", lambda: now)
+    elif fault == "unrecorded_amount":
+        order.refunded_cents = 0
     else:
         refund.user_id = db.query(User).filter_by(email="admin@test.com").one().id
         assert refund.user_id != order.user_id
@@ -184,6 +218,9 @@ def test_statement_cannot_establish_missing_local_proof(client, paid, admin, fau
     def original_records():
         return (
             payment.verified_at,
+            order.created_at,
+            order.paid_at,
+            refund.completed_at,
             payment.status,
             refund.user_id,
             refund.status,
@@ -202,7 +239,7 @@ def test_statement_cannot_establish_missing_local_proof(client, paid, admin, fau
     report = client.get(path, headers=admin).json()["data"]
     items = {item["refund_no"]: item for item in report["items"]}
     assert items["RF1"]["status"] == "mismatch"
-    assert items[""]["status"] == ("mismatch" if fault == "unverified_payment" else "matched")
+    assert items[""]["status"] == payment_status
     review = "/api/v1/admin/commerce/checks/" + items["RF1"]["subject"] + "/review"
     assert client.post(review, headers=admin, json={"note": "合成异常待核"}).is_success
     db.refresh(payment)
