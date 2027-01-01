@@ -110,6 +110,9 @@ def snapshot(sessions):
         "event_amount",
         "other_buyer",
         "prior_refund",
+        "cancel_audit",
+        "reject_audit",
+        "close_audit",
         "gift_audit",
         "gift_receipt",
         "refund_audit",
@@ -223,16 +226,13 @@ def test_unproven_token_refund_preserves_all_evidence(client, fault):
             )
         elif fault == "gift_receipt":
             db.add(GiftReceipt(request_id="gift", fingerprint="fixture", order_no=order.order_no))
-        elif fault in {"gift_audit", "refund_audit"}:
+        elif fault == "cancel_audit":
             db.add(
-                Audit(
-                    action="admin.commerce.manual.gift"
-                    if fault == "gift_audit"
-                    else "admin.commerce.manual.refund",
-                    detail=order.order_no,
-                    user_id=order.reviewer_id,
-                )
+                Audit(action="commerce.manual.cancel", detail=order.order_no, user_id=order.user_id)
             )
+        elif fault in {"reject_audit", "close_audit", "gift_audit", "refund_audit"}:
+            action = "admin.commerce.manual." + fault.removesuffix("_audit")
+            db.add(Audit(action=action, detail=order.order_no, user_id=order.reviewer_id))
     before = snapshot(sessions)
     result = refund()
     assert result.status_code == 409, result.text
@@ -444,6 +444,9 @@ def test_unused_token_refund_audit_failure_and_concurrent_retry(client, monkeypa
         other = db.query(CommerceManualOrder).one().order_no + "0"
         db.add(GiftReceipt(request_id="other", fingerprint="fixture", order_no=other))
         db.add(Audit(action="admin.commerce.manual.gift", detail=other))
+        db.add(Audit(action="commerce.manual.cancel", detail=other))
+        db.add(Audit(action="admin.commerce.manual.reject", detail=other))
+        db.add(Audit(action="admin.commerce.manual.close", detail=other))
     before = snapshot(sessions)
 
     def fail(db, *args, **kwargs):

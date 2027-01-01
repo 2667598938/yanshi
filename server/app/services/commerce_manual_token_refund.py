@@ -193,12 +193,16 @@ def unused_bucket(db, order):
         is not None
     ):
         conflict()
+    # A cancelled, rejected or closed order cannot also be a fulfilled sale.
     if (
         db.scalar(
             select(Audit.id)
             .where(
                 Audit.action.in_(
                     (
+                        "commerce.manual.cancel",
+                        "admin.commerce.manual.reject",
+                        "admin.commerce.manual.close",
                         "admin.commerce.manual.refund",
                         "admin.commerce.manual.unfulfilled_refund",
                         "admin.commerce.manual.gift",
