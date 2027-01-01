@@ -35,6 +35,11 @@ from app.time import utcnow
         "missing_receipt_time",
         "late_receipt",
         "future_fulfillment",
+        "early_cash",
+        "future_cash",
+        "early_membership",
+        "future_membership",
+        "credit_after_recorded_refund",
         "not_completed",
         "duplicate",
         "missing",
@@ -110,6 +115,13 @@ def test_manual_grant_requires_exact_original_proof(case):
         receipt.confirmed_at = now + timedelta(seconds=1)
     if case == "future_fulfillment":
         order.fulfilled_at = now + timedelta(seconds=1)
+    if case == "credit_after_recorded_refund":
+        buyer.vip_source_order_no = "YS8"
+        receipt.refunded_at = now
+        receipt.refunded_by = 4
+        receipt.refund_reference = evidence.refund_reference
+        receipt.refund_note = evidence.note
+        now += timedelta(seconds=1)
     engine = create_engine("sqlite://")
     CommerceManualLedger.__table__.create(engine)
     with Session(engine) as db:
@@ -119,9 +131,15 @@ def test_manual_grant_requires_exact_original_proof(case):
         if case == "duplicate":
             accounts.append("membership")
         for account in accounts:
+            credited_at = now
+            if case == f"early_{account}":
+                credited_at -= timedelta(seconds=1)
+            elif case == f"future_{account}":
+                credited_at += timedelta(seconds=1)
             db.add(
                 CommerceManualLedger(
                     order_id=7,
+                    created_at=credited_at,
                     account=account,
                     direction="credit",
                     amount_cents=1900,

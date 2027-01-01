@@ -110,15 +110,25 @@ def _verify_original(db, order, buyer, receipt, evidence, now):
 
     ledger = CommerceManualLedger
     entries = db.execute(
-        select(ledger.account, ledger.direction, ledger.amount_cents, ledger.units)
+        select(
+            ledger.account, ledger.direction, ledger.amount_cents, ledger.units, ledger.created_at
+        )
         .where(ledger.order_id == order.id)
         .order_by(ledger.account)
         .limit(3)
     ).all()
-    if entries != [
+    if [row[:4] for row in entries] != [
         ("cash", "credit", order.amount_cents, 0),
         ("membership", "credit", order.amount_cents, days),
     ]:
+        _reject()
+    # Both credits must already exist when the offline refund is recorded.
+    # A later review must not legitimize a credit posted after that refund.
+    cutoff = receipt.refunded_at or now
+    if any(
+        row.created_at is None or not receipt.confirmed_at <= row.created_at <= cutoff
+        for row in entries
+    ):
         _reject()
     return days
 
