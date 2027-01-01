@@ -50,7 +50,10 @@ def test_tencent_sms_request_and_provider_errors(monkeypatch):
 
     def post(url, **kwargs):
         captured.update(url=url, **kwargs)
-        return httpx.Response(200, json={"Response": {"SendStatusSet": [{"Code": "Ok"}]}})
+        return httpx.Response(
+            200,
+            json={"Response": {"SendStatusSet": [{"Code": "Ok", "PhoneNumber": "+8613800138000"}]}},
+        )
 
     monkeypatch.setattr("app.services.sms.httpx.post", post)
     monkeypatch.setattr("app.services.sms.time.time", lambda: 1700000000)
@@ -107,7 +110,7 @@ def test_oauth_requires_browser_state_cookie_and_consumes_it(client, monkeypatch
 
 def test_phone_binding_requires_scoped_code_and_prevents_account_takeover(client, monkeypatch):
     ah = h(login(client, **ADMIN)["access_token"])
-    member = make_member(client, ah, "phone@test.com")
+    make_member(client, ah, "phone@test.com")
     mh = h(login(client, "phone@test.com", "Friend2028")["access_token"])
     assert (
         client.post(
@@ -118,7 +121,7 @@ def test_phone_binding_requires_scoped_code_and_prevents_account_takeover(client
         == 403
     )
     client.app.state.settings.auth_channels = "email,phone"
-    store = client.app.state.transient
+    monkeypatch.setattr("app.routers.phone.send_sms", lambda *args: None)
     monkeypatch.setattr("app.routers.oauth.secrets.randbelow", lambda n: 123456)
     monkeypatch.setattr("app.routers.oauth._send_sms", lambda *args: None)
     assert (
@@ -133,7 +136,12 @@ def test_phone_binding_requires_scoped_code_and_prevents_account_takeover(client
         ).status_code
         == 400
     )
-    store.set(f"bind-phone:{member['id']}:" + digest("13800138000"), digest("123456"), 300)
+    assert (
+        client.post(
+            "/api/v1/users/me/phone/send-code", headers=mh, json={"phone": "13800138000"}
+        ).status_code
+        == 200
+    )
     assert (
         client.put(
             "/api/v1/users/me/phone",
@@ -142,7 +150,12 @@ def test_phone_binding_requires_scoped_code_and_prevents_account_takeover(client
         ).status_code
         == 200
     )
-    store.set("bind-phone:1:" + digest("13800138000"), digest("123456"), 300)
+    assert (
+        client.post(
+            "/api/v1/users/me/phone/send-code", headers=ah, json={"phone": "13800138000"}
+        ).status_code
+        == 200
+    )
     assert (
         client.put(
             "/api/v1/users/me/phone",
@@ -206,6 +219,10 @@ def test_account_capacity_is_independent_from_room_and_diagnostics_redacted(clie
     client.app.state.settings.sms_secret_key = "secret-must-never-be-returned"
     response = client.get("/api/v1/admin/diagnostics", headers=ah)
     assert response.status_code == 200 and "secret-must-never-be-returned" not in response.text
-    assert (
-        client.get("/health/ready").status_code == 503
-    )  # create_all测试库没有alembic版本，不可假报可上线。
+    readiness = client.get("/health/ready")
+    if client.app.state.engine.dialect.name == "postgresql":
+        # The isolated runtime fixture verifies its migrated template at Alembic head.
+        assert readiness.status_code == 200 and readiness.json() == {"status": "ready"}
+    else:
+        # create_all 测试库没有 Alembic 版本，不可假报可上线。
+        assert readiness.status_code == 503 and readiness.json() == {"status": "not_ready"}

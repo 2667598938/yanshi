@@ -95,7 +95,7 @@ def send_sms(settings, phone, code):
             or not isinstance(statuses, list)
             or len(statuses) != 1
             or statuses[0].get("Code") != "Ok"
-            or statuses[0].get("PhoneNumber", number) != number
+            or statuses[0].get("PhoneNumber") != number
         ):
             raise ApiError(502, 50201, "短信发送失败，请稍后重试或使用邮箱登录")
     except (httpx.HTTPError, ValueError, AttributeError, TypeError):

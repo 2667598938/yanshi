@@ -12,6 +12,7 @@ from ..errors import ApiError, ok
 from ..models import TransientState, User, UserAuth
 from ..schemas.account import PhoneCodeInput, PhoneVerifyInput
 from ..services.security import user_payload
+from ..services.session_security import require_active_sid
 from ..services.sms import login_code_key, send_sms
 from ..services.transient import digest
 
@@ -23,16 +24,24 @@ def require_phone(request):
         raise ApiError(403, 40310, "手机号绑定暂未开放")
 
 
+def binding_digest(user, sid, code):
+    # A code may only authorize the same login and the same initial binding.
+    return digest(f"{user.token_version}:{user.phone or ''}:{sid}:{code}")
+
+
 @router.post("/send-code")
-def send_code(body: PhoneCodeInput, request: Request, user=Depends(get_current_user)):
+def send_code(
+    body: PhoneCodeInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
+):
     require_phone(request)
     store = request.app.state.transient
     store.limit(f"bind-phone-user:{user.id}", 1, 60)
     store.limit("phone-day:" + digest(body.phone), 10, 86400)
     store.limit("phone-ip:" + request.client.host, 20, 3600)
     code = f"{secrets.randbelow(1000000):06}"
+    challenge = binding_digest(user, db.info["login_sid"], code)
     send_sms(request.app.state.settings, body.phone, code)
-    store.set(f"bind-phone:{user.id}:" + digest(body.phone), digest(code), 300)
+    store.set(f"bind-phone:{user.id}:" + digest(body.phone), challenge, 300)
     return ok({"sent": True})
 
 
@@ -41,15 +50,19 @@ def bind_phone(
     body: PhoneVerifyInput, request: Request, user=Depends(get_current_user), db=Depends(get_db)
 ):
     require_phone(request)
+    version, original = user.token_version, user.phone
+    sid = db.info["login_sid"]
     if not request.app.state.transient.verify(
-        f"bind-phone:{user.id}:" + digest(body.phone), digest(body.code), 5
+        f"bind-phone:{user.id}:" + digest(body.phone), binding_digest(user, sid, body.code), 5
     ):
         raise ApiError(400, 40001, "验证码错误或过期")
-    version = user.token_version
     begin_development_transaction(db)
     db.refresh(user, with_for_update=True)
     if user.status != "active" or user.token_version != version:
         raise ApiError(401, 40101, "请重新登录")
+    require_active_sid(db, sid)
+    if user.phone != original:
+        raise ApiError(409, 40901, "手机号已变更，请重新获取验证码")
     existing = db.scalar(
         select(UserAuth).where(UserAuth.provider == "phone", UserAuth.provider_uid == body.phone)
     )
@@ -60,7 +73,13 @@ def bind_phone(
         raise ApiError(409, 40901, "该手机号已被其他账号绑定")
     # Invalidate both numbers' outstanding login challenges in the binding transaction.
     keys = [login_code_key(number) for number in (user.phone, body.phone) if number]
-    db.execute(delete(TransientState).where(TransientState.state_key.in_(keys)))
+    # Drop all outstanding targets, including when the old number is later restored.
+    db.execute(
+        delete(TransientState).where(
+            TransientState.state_key.in_(keys)
+            | TransientState.state_key.startswith(f"bind-phone:{user.id}:")
+        )
+    )
     db.execute(delete(UserAuth).where(UserAuth.user_id == user.id, UserAuth.provider == "phone"))
     db.flush()
     user.phone = body.phone

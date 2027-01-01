@@ -2,13 +2,16 @@
 
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from types import SimpleNamespace
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.models import RefreshToken, User, UserAuth
+from app.models import Audit, RefreshToken, TransientState, User, UserAuth
 from app.tests.conftest import login
 from app.tests.test_admin import ADMIN, h, make_member
 
@@ -176,3 +179,158 @@ def test_incomplete_provider_settings_and_console_fail_closed(client, sms, capsy
         cfg.sms_provider, cfg.environment = "console", env
         assert client.post(LOGIN + "/send-code", json={"phone": PHONE}).status_code == 403
     assert PHONE not in capsys.readouterr().out
+
+
+def binding_state(client):
+    with client.app.state.session_factory() as db:
+        return (
+            list(db.execute(select(User.id, User.phone).order_by(User.id))),
+            list(
+                db.execute(
+                    select(UserAuth.user_id, UserAuth.provider_uid)
+                    .where(UserAuth.provider == "phone")
+                    .order_by(UserAuth.user_id)
+                )
+            ),
+            list(
+                db.execute(
+                    select(RefreshToken.id, RefreshToken.revoked_at).order_by(RefreshToken.id)
+                )
+            ),
+            list(
+                db.scalars(
+                    select(Audit.id).where(Audit.action == "user.bind_phone").order_by(Audit.id)
+                )
+            ),
+        )
+
+
+@pytest.mark.parametrize(
+    "extra", [{}, {"PhoneNumber": ""}, {"PhoneNumber": None}, {"PhoneNumber": "+86" + OTHER}]
+)
+def test_incomplete_receipt_creates_no_challenge_for_either_purpose(
+    client, sms, monkeypatch, extra
+):
+    headers = h(login(client, **ADMIN)["access_token"])
+    before = binding_state(client)
+    receipt = {"Response": {"SendStatusSet": [{"Code": "Ok", **extra}]}}
+    monkeypatch.setattr(
+        "app.services.sms.httpx.post", lambda *a, **kw: httpx.Response(200, json=receipt)
+    )
+    for endpoint, auth in [(LOGIN, None), (BIND, headers)]:
+        sent = client.post(endpoint + "/send-code", headers=auth, json={"phone": PHONE})
+        assert sent.status_code == 502
+    with client.app.state.session_factory() as db:
+        from app.services.sms import login_code_key
+
+        assert db.get(TransientState, login_code_key(PHONE)) is None
+        assert (
+            db.scalar(
+                select(TransientState).where(TransientState.state_key.startswith("bind-phone:"))
+            )
+            is None
+        )
+    assert verify(client, {"phone": PHONE, "code": "111111"}).status_code == 400
+    assert (
+        client.put(BIND, headers=headers, json={"phone": PHONE, "code": "222222"}).status_code
+        == 400
+    )
+    assert binding_state(client) == before
+
+
+def test_replacement_invalidates_other_outstanding_binding_codes_even_after_return(client, sms):
+    headers = h(login(client, **ADMIN)["access_token"])
+    first = sms(headers=headers)
+    assert client.put(BIND, headers=headers, json=first).status_code == 200
+    change = sms(OTHER, headers=headers)
+    stale = sms("13800000003", headers=headers)
+    assert client.put(BIND, headers=headers, json=change).status_code == 200
+    before = binding_state(client)
+    assert client.put(BIND, headers=headers, json=stale).status_code == 400
+    assert binding_state(client) == before
+    assert client.put(BIND, headers=headers, json=sms(headers=headers)).status_code == 200
+    before = binding_state(client)
+    assert client.put(BIND, headers=headers, json=stale).status_code == 400
+    assert binding_state(client) == before
+
+
+@pytest.mark.parametrize("action", ["password_reset", "logout", "another_session"])
+def test_binding_challenge_cannot_cross_login_contexts(client, sms, action):
+    admin = h(login(client, **ADMIN)["access_token"])
+    email = "binding@test.com"
+    member = make_member(client, admin, email)
+    password = "Friend2028"
+    original = h(login(client, email, password)["access_token"])
+    challenge = sms(headers=original)
+    if action == "password_reset":
+        password = "Changed2028"
+        assert (
+            client.post(
+                f"/api/v1/admin/members/{member['id']}/reset-password",
+                headers=admin,
+                json={"new_password": password},
+            ).status_code
+            == 200
+        )
+    elif action == "logout":
+        assert client.post("/api/v1/auth/logout", headers=original).is_success
+    fresh = h(login(client, email, password)["access_token"])
+    before = binding_state(client)
+    assert client.put(BIND, headers=fresh, json=challenge).status_code == 400
+    assert binding_state(client) == before
+    if action == "another_session":
+        assert client.put(BIND, headers=original, json=challenge).status_code == 200
+
+
+def test_competing_bindings_recheck_initial_phone_under_lock(client, sms, monkeypatch):
+    owners = [h(login(client, **ADMIN)["access_token"]) for _ in range(2)]
+    codes = [
+        sms(phone, headers=headers) for phone, headers in zip([PHONE, OTHER], owners, strict=True)
+    ]
+    before = binding_state(client)
+    barrier = Barrier(2, timeout=15)
+    store = client.app.state.transient
+    consume = store.verify
+
+    def verified(*args):
+        assert consume(*args)
+        barrier.wait()
+        return True
+
+    def bind(i):
+        with TestClient(client.app) as other:
+            return other.put(BIND, headers=owners[i], json=codes[i]).status_code
+
+    monkeypatch.setattr(store, "verify", verified)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(bind, range(2)))
+    assert sorted(results) == [200, 409]
+    winner = codes[results.index(200)]["phone"]
+    users, bindings, tokens, audits = binding_state(client)
+    assert users == bindings == [(1, winner)]
+    assert tokens == before[2] and len(audits) == len(before[3]) + 1
+
+
+@pytest.mark.parametrize("change", ["version", "logout"])
+def test_revocation_between_binding_verification_and_lock(client, sms, monkeypatch, change):
+    owner = h(login(client, **ADMIN)["access_token"])
+    code = sms(headers=owner)
+    store = client.app.state.transient
+    consume = store.verify
+    after_revocation = []
+
+    def revoke(*args):
+        assert consume(*args)
+        if change == "version":
+            with client.app.state.session_factory() as db:
+                db.get(User, 1).token_version += 1
+                db.commit()
+        else:
+            with TestClient(client.app) as other:
+                assert other.post("/api/v1/auth/logout", headers=owner).is_success
+        after_revocation.append(binding_state(client))
+        return True
+
+    monkeypatch.setattr(store, "verify", revoke)
+    assert client.put(BIND, headers=owner, json=code).status_code == 401
+    assert binding_state(client) == after_revocation[0]
