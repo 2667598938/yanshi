@@ -245,3 +245,187 @@ def test_gift_lost_response_remains_pending(client, damage):
         assert client.post(URL, headers=other, json=data).status_code == 409
         assert client.post(URL, headers=admin, json=data | {"user_id": other_id}).status_code == 409
         assert state() == before
+
+
+@pytest.mark.parametrize("reason", ["version_changed", "permanent_member", "unavailable"])
+def test_gift_denial_is_final_for_one_authorization(client, reason):
+    admin = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    uid = member(client, admin)["user"]["id"]
+    person = member(client, admin, "second@example.com")
+    other = h(person["access_token"])
+    other_id = person["user"]["id"]
+    session = client.app.state.session_factory
+    with session.begin() as db:
+        db.get(User, other_id).role = "admin"
+        db.get(User, uid).vip_permanent = reason == "permanent_member"
+        product = db.query(CommerceProduct).filter_by(sku="vip_monthly").one()
+        product.active = int(reason != "unavailable")
+        product.version = 2 if reason == "version_changed" else 1
+    key = str(uuid4())
+    data = dict(
+        user_id=uid,
+        request_id=key,
+        sku="vip_monthly",
+        expected_version=1,
+        note="仅用于测试的授权备注",
+    )
+    path = f"{URL}/{key}"
+
+    def read(auth=admin, target=uid):
+        return client.get(path, headers=auth, params={"user_id": target})
+
+    unknown = read()
+    assert unknown.status_code == 404
+    assert read().json() == unknown.json()
+    with session() as db:
+        assert db.get(GiftReceipt, key) is None
+    # An input error before reservation proves nothing about earlier submissions.
+    assert client.post(URL, headers=admin, json=data | {"expected_version": 0}).status_code == 400
+    assert read().json() == unknown.json()
+    barrier = Barrier(2)
+
+    def submit(_):
+        barrier.wait(timeout=10)
+        return client.post(URL, headers=admin, json=data).status_code
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(submit, range(2)))
+    assert sorted(results) == ([404, 409] if reason == "unavailable" else [409, 409])
+    response = read()
+    assert response.status_code == 200, response.text
+    assert response.json()["data"] == {
+        "request_id": key,
+        "user_id": uid,
+        "sku": data["sku"],
+        "expected_version": 1,
+        "status": "not_issued",
+        "reason": reason,
+        "order_no": None,
+    }
+    for denied in (read(other), read(target=other_id)):
+        assert denied.status_code == 404 and denied.json() == unknown.json()
+    with session.begin() as db:
+        order = db.query(CommerceManualOrder)
+        assert order.count() == db.query(CommerceManualLedger).count() == 0
+        assert db.get(User, uid).vip_until is None
+        assert db.get(GiftReceipt, key)
+        event = db.query(Audit).filter(Audit.action.startswith("admin.commerce.gift_denied.")).one()
+        actor = db.query(User).filter_by(email="admin@test.com").one()
+        assert (event.user_id, event.actor_id) == (uid, actor.id)
+        action = event.action
+        assert key not in event.detail and data["note"] not in event.detail
+        assert db.query(Audit).filter_by(action="admin.commerce.manual.gift").count() == 0
+        db.get(User, uid).vip_permanent = False
+        product = db.query(CommerceProduct).filter_by(sku=data["sku"]).one()
+        product.active = 1
+        version = product.version
+    # Restoring eligibility never revives the rejected UUID.
+    for auth, payload in [
+        (admin, data),
+        (admin, data | {"expected_version": version}),
+        (other, data),
+    ]:
+        assert client.post(URL, headers=auth, json=payload).status_code == 409
+    fresh = data | {"request_id": str(uuid4()), "expected_version": version}
+    assert client.post(URL, headers=admin, json=fresh).is_success
+    assert read().json() == response.json()
+    with session() as db:
+        assert db.query(CommerceManualOrder).count() == db.query(CommerceManualLedger).count() == 1
+        assert db.query(Audit).filter_by(action="admin.commerce.manual.gift").count() == 1
+        assert db.query(Audit).filter_by(action=action).count() == 1
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "audit",
+        "duplicate",
+        "changed",
+        "malformed",
+        "fingerprint",
+        "receipt",
+        "order",
+        "gift_audit",
+        "actor",
+    ],
+)
+def test_gift_denial_cannot_be_inferred_from_incomplete_evidence(client, monkeypatch, damage):
+    admin = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    uid = member(client, admin)["user"]["id"]
+    session = client.app.state.session_factory
+    key = str(uuid4())
+    if damage == "actor":
+        alternate = member(client, admin, "alternate@example.com")
+        other = h(alternate["access_token"])
+        with session.begin() as db:
+            db.get(User, alternate["user"]["id"]).role = "admin"
+    data = dict(user_id=uid, request_id=key, sku="vip_monthly", expected_version=9)
+
+    def read():
+        return client.get(f"{URL}/{key}", headers=admin, params={"user_id": uid})
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("fixture audit failure")
+
+    if damage == "audit":
+        with monkeypatch.context() as patch:
+            patch.setattr(operations, "audit", fail)
+            with pytest.raises(RuntimeError, match="fixture audit failure"):
+                client.post(URL, headers=admin, json=data)
+        with session() as db:
+            assert db.get(GiftReceipt, key) is None
+        assert read().status_code == 404
+    assert client.post(URL, headers=admin, json=data).status_code == 409
+    assert read().json()["data"]["status"] == "not_issued"
+    with session.begin() as db:
+        event = db.query(Audit).filter(Audit.action.startswith("admin.commerce.gift_denied.")).one()
+        receipt = db.get(GiftReceipt, key)
+        if damage == "audit":
+            db.delete(event)
+        elif damage == "duplicate":
+            db.add(
+                Audit(
+                    action=event.action, actor_id=event.actor_id, user_id=uid, detail=event.detail
+                )
+            )
+        elif damage == "changed":
+            event.detail = event.detail.replace("vip_monthly", "vip_yearly")
+        elif damage == "actor":
+            event.actor_id = alternate["user"]["id"]
+        elif damage == "malformed":
+            event.detail = "{"
+        elif damage == "fingerprint":
+            receipt.fingerprint = "0" * 64
+        elif damage == "receipt":
+            db.delete(receipt)
+        elif damage == "gift_audit":
+            db.add(
+                Audit(
+                    action="admin.commerce.manual.gift",
+                    user_id=uid,
+                    actor_id=event.actor_id,
+                    detail=receipt.order_no,
+                )
+            )
+        else:
+            item = db.query(CommerceProduct).filter_by(sku=data["sku"]).one()
+            db.add(
+                CommerceManualOrder(
+                    order_no=receipt.order_no,
+                    user_id=uid,
+                    product_id=item.id,
+                    product_snapshot={},
+                    amount_cents=0,
+                    source="gift",
+                    status="fulfilled",
+                )
+            )
+    assert read().status_code in {404, 409}
+    if damage == "actor":
+        denied = client.get(f"{URL}/{key}", headers=other, params={"user_id": uid})
+        unknown = client.get(f"{URL}/{uuid4()}", headers=other, params={"user_id": uid})
+        assert denied.status_code == 404 and denied.json() == unknown.json()
+    assert client.post(URL, headers=admin, json=data | {"expected_version": 1}).status_code == 409
+    with session() as db:
+        assert db.query(CommerceManualLedger).count() == 0
+        assert db.get(User, uid).vip_until is None

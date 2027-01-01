@@ -217,15 +217,22 @@ def admin_manual_gift(
     user = db.get(User, body.user_id)
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
-    row, created = operations.admin_gift(
-        db,
-        admin,
-        user,
-        body.sku,
-        body.note,
-        request_id=body.request_id,
-        expected_version=body.expected_version,
-    )
+    try:
+        row, created = operations.admin_gift(
+            db,
+            admin,
+            user,
+            body.sku,
+            body.note,
+            request_id=body.request_id,
+            expected_version=body.expected_version,
+        )
+    except operations.GiftNotIssued as error:
+        # Commit only the reservation and its refusal audit. Every other
+        # exception, including an audit failure, must roll back as before.
+        audit(db, request, error.action, user.id, detail=error.audit_detail)
+        db.commit()
+        raise
     if created:
         audit(db, request, "admin.commerce.manual.gift", user.id, detail=row.order_no)
     db.commit()
@@ -236,6 +243,9 @@ def admin_manual_gift(
 def read_gift(
     request_id: UUID, user_id: int = Query(gt=0), db=Depends(get_db), admin=Depends(get_admin)
 ):
+    denial = operations.gift_denial(db, admin.id, user_id, request_id)
+    if denial is not None:
+        return ok(denial)
     row = operations.gift_receipt(db, admin.id, user_id, request_id)
     return ok(
         {

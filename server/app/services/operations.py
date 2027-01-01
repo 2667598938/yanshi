@@ -566,6 +566,103 @@ def _gift_pending():
     )
 
 
+def _gift_unverified():
+    # Unknown and other administrators' authorizations must be indistinguishable.
+    raise ApiError(
+        404, 40401, "无法核实赠送回执，请保留原请求标识并人工核对", "gift_receipt_unverified"
+    )
+
+
+def _denial_action(key):
+    # Indexed lookup also blocks retries if a partial restore loses the receipt.
+    return "admin.commerce.gift_denied." + hashlib.sha256(str(key).encode()).hexdigest()[:40]
+
+
+def _denial_detail(key, actor, user_id, number, fingerprint, sku, version, reason):
+    # Bind both records without copying the original UUID or free-text note to the log.
+    facts = [str(key), actor, user_id, number, fingerprint, sku, version, reason]
+    proof = hashlib.sha256(json.dumps(facts).encode()).hexdigest()
+    return json.dumps(dict(sku=sku, expected_version=version, reason=reason, proof=proof))
+
+
+class GiftNotIssued(ApiError):
+    """Only a definitive refusal under the reservation, before creating an order."""
+
+    def __init__(self, error, action, audit_detail):
+        super().__init__(error.status, error.code, error.message, "gift_not_issued")
+        self.action = action
+        self.audit_detail = audit_detail
+
+
+def gift_denial(db, admin_id, user_id, request_id):
+    rows = db.scalars(
+        select(Audit).where(Audit.action == _denial_action(request_id)).limit(2)
+    ).all()
+    if not rows:
+        return None
+    if len(rows) != 1 or (rows[0].actor_id, rows[0].user_id) != (admin_id, user_id):
+        _gift_unverified()
+    receipt = db.get(GiftReceipt, str(request_id))
+    if receipt is None:
+        _gift_unverified()
+    event = rows[0]
+    try:
+        fields = json.loads(event.detail)
+        sku, version, reason = fields["sku"], fields["expected_version"], fields["reason"]
+    except (TypeError, ValueError, KeyError, RecursionError):
+        _gift_unverified()
+    if (
+        not isinstance(sku, str)
+        or type(version) is not int
+        or reason not in ("unavailable", "version_changed", "permanent_member")
+        or event.detail
+        != _denial_detail(
+            request_id,
+            admin_id,
+            user_id,
+            receipt.order_no,
+            receipt.fingerprint,
+            sku,
+            version,
+            reason,
+        )
+    ):
+        _gift_unverified()
+    # Never treat missing records as proof of refusal. Surviving evidence of
+    # fulfillment also overrides a seemingly valid negative receipt.
+    orders = CommerceManualOrder
+    if (
+        db.scalar(
+            select(orders.id)
+            .where(
+                (orders.order_no == receipt.order_no)
+                | (
+                    (orders.source == "gift")
+                    & orders.idempotency_key.startswith(_gift_prefix(request_id))
+                )
+            )
+            .limit(1)
+        )
+        is not None
+        or db.scalar(
+            select(Audit.id)
+            .where(Audit.action == "admin.commerce.manual.gift", Audit.detail == receipt.order_no)
+            .limit(1)
+        )
+        is not None
+    ):
+        _gift_pending()
+    return dict(
+        request_id=str(request_id),
+        user_id=user_id,
+        sku=sku,
+        expected_version=version,
+        status="not_issued",
+        reason=reason,
+        order_no=None,
+    )
+
+
 def gift_receipt(db, admin_id, user_id, request_id, *, replay=False):
     # Count all gift audits before checking ownership. A refund may change the
     # reviewer, but must never change the original authorization.
@@ -615,10 +712,7 @@ def gift_receipt(db, admin_id, user_id, request_id, *, replay=False):
         is not None
     ):
         _gift_pending()
-    # Unknown and other administrators' authorizations must be indistinguishable.
-    raise ApiError(
-        404, 40401, "无法核实赠送回执，请保留原请求标识并人工核对", "gift_receipt_unverified"
-    )
+    _gift_unverified()
 
 
 def admin_gift(db, admin, user, sku, note, *, request_id, expected_version):
@@ -638,6 +732,8 @@ def admin_gift(db, admin, user, sku, note, *, request_id, expected_version):
         .on_conflict_do_nothing(index_elements=["request_id"])
         .returning(GiftReceipt.request_id)
     )
+    if db.scalar(select(Audit.id).where(Audit.action == _denial_action(key)).limit(1)) is not None:
+        raise ApiError(409, 40901, "赠送请求标识已用于其他操作，请核对原回执")
     if reserved is None:
         receipt = db.get(GiftReceipt, key)
         if receipt.fingerprint != fingerprint:
@@ -655,11 +751,30 @@ def admin_gift(db, admin, user, sku, note, *, request_id, expected_version):
     collision = (orders.user_id == user.id) & (orders.idempotency_key == binding)
     if db.scalar(select(orders.id).where(issued | collision).limit(1)) is not None:
         _gift_pending()
-    product = _product_for_order(db, sku)
+
+    def denied(error, reason):
+        detail = _denial_detail(
+            key, admin.id, user.id, number, fingerprint, sku, expected_version, reason
+        )
+        return GiftNotIssued(error, _denial_action(key), detail)
+
+    try:
+        product = _product_for_order(db, sku)
+    except ApiError as error:
+        if error.status != 404:
+            raise
+        raise denied(error, "unavailable") from error
     if expected_version != product.version:
-        raise ApiError(409, 40901, "商品已更新，请重新核对赠送权益和期限")
+        raise denied(
+            ApiError(409, 40901, "商品已更新，请重新核对赠送权益和期限"), "version_changed"
+        )
     if product.kind == "membership":
-        require_term_eligible(user)
+        try:
+            require_term_eligible(user)
+        except ApiError as error:
+            if error.status != 409:
+                raise
+            raise denied(error, "permanent_member") from error
     snapshot = product_payload(product)
     if product.kind == "token":
         snapshot["token_valid_days"] = product.token_valid_days
