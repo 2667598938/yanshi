@@ -6,11 +6,12 @@ from datetime import timedelta
 from threading import Barrier
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.errors import ApiError
 from app.models import Audit, CommerceLedger, CommerceOrder, CommerceRefund, User
 from app.routers import commerce as router
+from app.services import commerce_membership_reviews
 from app.tests.test_commerce import h, login, member
 from app.tests.test_commerce_reservations import approve, buy, request
 from app.time import utcnow
@@ -135,6 +136,28 @@ def test_old_membership_review_search_cursor_and_receipt(client):
     assert recovered["total"] == 102 and recovered["items"][0]["refund_no"] == "RF-early"
     following = page(limit=1, after=recovered["next_after"], through=recovered["through"])
     assert following["total"] == 102 and following["items"][0]["refund_no"] == "RF-later-0"
+
+
+def test_queue_checks_restored_history_without_loading_entities(client):
+    admin, _, body = prepare(client)
+    assert client.post(QUEUE + "/RF-early", headers=admin, json=body).is_success
+    sessions = client.app.state.session_factory
+
+    def page():
+        loaded = []
+        with sessions() as db:
+            event.listen(db, "loaded_as_persistent", lambda _, obj: loaded.append(type(obj)))
+            result = commerce_membership_reviews.pending(db, "", "", 0, 0, 1)
+            assert not loaded
+            return result
+
+    assert page()["total"] == 0
+    with sessions.begin() as db:
+        db.query(CommerceLedger).filter_by(direction="debit").one().amount_cents += 1
+    result = page()
+    assert result["total"] == 1
+    assert result["items"][0]["refund_no"] == "RF-early"
+    assert client.get(QUEUE + "/RF-early", headers=admin).status_code == 409
 
 
 def test_review_locks_refund_and_rolls_back_with_audit(client, monkeypatch):

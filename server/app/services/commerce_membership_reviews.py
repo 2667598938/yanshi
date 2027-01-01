@@ -58,13 +58,32 @@ def _cases(refund_no):
     total = select(func.sum(entry.amount_cents)).where(
         entry.order_id == order.id, entry.account == "cash", entry.direction == "debit"
     )
+    # A queue read may inspect many already resolved cases. Project only
+    # settlement evidence, without building three ORM entities per refund.
     query = (
         select(
-            refund,
-            order,
-            Audit,
-            review,
-            closed,
+            refund.id,
+            refund.refund_no,
+            refund.status,
+            refund.membership_review_required,
+            refund.user_id,
+            refund.amount_cents,
+            refund.provider_refund_no,
+            refund.completed_at,
+            order.order_no,
+            order.user_id.label("buyer_id"),
+            order.product_snapshot,
+            order.amount_cents.label("order_cents"),
+            order.refunded_cents,
+            Audit.id.label("receipt_id"),
+            Audit.actor_id,
+            Audit.user_id.label("receipt_user_id"),
+            Audit.detail,
+            Audit.created_at.label("reviewed_at"),
+            review.c.reviews,
+            review.c.owner,
+            review.c.registered_at,
+            closed.c.closures,
             postings.scalar_subquery().label("postings"),
             cash.exists().label("cash_matches"),
             total.scalar_subquery().label("debited"),
@@ -86,53 +105,58 @@ def _cases(refund_no):
 
 
 def _proven(case, now):
-    refund, order = case.CommerceRefund, case.CommerceOrder
     return (
-        refund.status == "success"
-        and refund.user_id == order.user_id
-        and isinstance(order.product_snapshot, dict)
-        and order.product_snapshot.get("kind") == "membership"
+        case.status == "success"
+        and case.user_id == case.buyer_id
+        and isinstance(case.product_snapshot, dict)
+        and case.product_snapshot.get("kind") == "membership"
         and case.reviews == 1
-        and case.owner == order.user_id
+        and case.owner == case.buyer_id
         and case.registered_at <= now
         and case.postings == 1
         and case.cash_matches
-        and 0 < refund.amount_cents <= order.refunded_cents <= order.amount_cents
-        and case.debited == order.refunded_cents
-        and bool((refund.provider_refund_no or "").strip())
-        and refund.completed_at is not None
-        and refund.completed_at <= now
+        and 0 < case.amount_cents <= case.refunded_cents <= case.order_cents
+        and case.debited == case.refunded_cents
+        and bool((case.provider_refund_no or "").strip())
+        and case.completed_at is not None
+        and case.completed_at <= now
     )
 
 
-def _resolution(case, now):
-    refund, order, row = case.CommerceRefund, case.CommerceOrder, case.Audit
+def _verified_record(case, now):
     if (
-        refund.membership_review_required
+        case.membership_review_required
         or case.closures != 1
         or not _proven(case, now)
-        or row is None
-        or row.actor_id is None
-        or row.user_id != order.user_id
-        or not max(refund.completed_at, case.registered_at) <= row.created_at <= now
+        or case.receipt_id is None
+        or case.actor_id is None
+        or case.receipt_user_id != case.buyer_id
+        or not max(case.completed_at, case.registered_at) <= case.reviewed_at <= now
     ):
         return None
     try:
-        record = _RecordedResolution.model_validate_json(row.detail)
+        record = _RecordedResolution.model_validate_json(case.detail)
     except ValueError:
         return None
     if (
-        record.refund_no != refund.refund_no
-        or record.order_no != order.order_no
-        or record.amount_cents != refund.amount_cents
+        record.refund_no != case.refund_no
+        or record.order_no != case.order_no
+        or record.amount_cents != case.amount_cents
     ):
+        return None
+    return record
+
+
+def _resolution(case, now):
+    record = _verified_record(case, now)
+    if record is None:
         return None
     return dict(
         record.model_dump(),
         status="resolved",
-        actor_id=row.actor_id,
-        reviewed_at=iso(row.created_at),
-        receipt_id=row.id,
+        actor_id=case.actor_id,
+        reviewed_at=iso(case.reviewed_at),
+        receipt_id=case.receipt_id,
     )
 
 
@@ -151,10 +175,9 @@ def pending(db, order_no, refund_no, after, through, limit):
     total = maximum = 0
     items = []
     last_id = next_after = None
-    for case in db.execute(query):
-        if _resolution(case, now) is not None:
+    for row in db.execute(query):
+        if _verified_record(row, now) is not None:
             continue
-        row = case.CommerceRefund
         total += 1
         maximum = row.id
         if row.id <= after:
@@ -164,7 +187,7 @@ def pending(db, order_no, refund_no, after, through, limit):
             continue
         items.append(
             dict(
-                order_no=case.CommerceOrder.order_no,
+                order_no=row.order_no,
                 refund_no=row.refund_no,
                 amount_cents=row.amount_cents,
                 completed_at=iso(row.completed_at),
@@ -190,7 +213,7 @@ def receipt(db, refund_no):
         if db.scalar(select(Audit.id).where(Audit.action == action(refund_no)).limit(1)):
             _conflict()
         raise ApiError(404, 40401, "尚无核销回执")
-    if not case.closures and case.CommerceRefund.membership_review_required:
+    if not case.closures and case.membership_review_required:
         raise ApiError(404, 40401, "尚无核销回执")
     result = _resolution(case, utcnow())
     if result is None:
