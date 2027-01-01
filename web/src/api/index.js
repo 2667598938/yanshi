@@ -379,7 +379,8 @@ export const adminMarketingApi = {
   patchCampaign: (id, body) => http.patch(`/admin/marketing/campaigns/${id}`, body),
   setStatus: (id, status, expected_version) =>
     http.post(`/admin/marketing/campaigns/${id}/status`, { status, expected_version }),
-  claims: (status = '') => http.get('/admin/marketing/claims', { query: status ? { status } : {} }),
+  claims: (status = '', page = {}) =>
+    http.get('/admin/marketing/claims', { query: status ? { ...page, status } : page }),
   reviewClaim: (claimNo, decision, note = '') =>
     http.post(`/admin/marketing/claims/${claimNo}/review`, { decision, note }),
   stats: (id) => http.get(`/admin/marketing/campaigns/${id}/stats`),
@@ -428,7 +429,7 @@ export const adminCommerceApi = {
   patchProduct: (sku, body) =>
     http.patch(`/admin/commerce/products/${encodeURIComponent(sku)}`, body),
   orders: () => http.get('/admin/commerce/orders'),
-  refunds: () => http.get('/admin/commerce/refunds'),
+  refunds: (query = {}) => http.get('/admin/commerce/refunds', { query }),
   reviewRefund: (refundNo, decision, note = '', units = null) =>
     http.post(`/admin/commerce/refunds/${refundNo}/review`, {
       decision,
