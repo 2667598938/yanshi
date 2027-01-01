@@ -1,5 +1,6 @@
 """Synthetic refunds whose cash already settled before membership ownership changed."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
@@ -176,6 +177,70 @@ def test_no_receipt_for_ambiguous_cash(client):
         )
     assert client.post(QUEUE + "/RF-early", headers=admin, json=body).status_code == 409
     assert client.get(QUEUE, headers=admin).json()["data"]["total"] == 1
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "duplicate",
+        "wrong_owner",
+        "missing_actor",
+        "pending",
+        "early",
+        "future",
+        "bad_json",
+        "wrong_refund",
+        "wrong_order",
+        "wrong_amount",
+    ],
+)
+def test_receipt_and_replay_reject_inconsistent_resolution(client, fault):
+    admin, _, body = prepare(client)
+    sessions = client.app.state.session_factory
+    url = QUEUE + "/RF-early"
+    assert client.post(url, headers=admin, json=body).is_success
+    action = "commerce.refund.reconciled.RF-early"
+    with sessions.begin() as db:
+        refund = db.query(CommerceRefund).one()
+        row = db.query(Audit).filter_by(action=action).one()
+        if fault == "duplicate":
+            db.add(
+                Audit(actor_id=row.actor_id, user_id=row.user_id, action=action, detail=row.detail)
+            )
+        elif fault == "wrong_owner":
+            assert row.actor_id != row.user_id
+            row.user_id = row.actor_id
+        elif fault == "missing_actor":
+            row.actor_id = None
+        elif fault == "pending":
+            refund.membership_review_required = True
+        elif fault == "early":
+            row.created_at = refund.completed_at - timedelta(seconds=1)
+        elif fault == "future":
+            row.created_at = utcnow() + timedelta(days=1)
+        elif fault == "bad_json":
+            row.detail = "{"
+        else:
+            edits = {
+                "wrong_refund": {"refund_no": "RF-other"},
+                "wrong_order": {"order_no": "YS-other"},
+                "wrong_amount": {"amount_cents": refund.amount_cents + 1},
+            }
+            row.detail = json.dumps(json.loads(row.detail) | edits[fault])
+        before = db.get(User, refund.user_id).vip_until
+
+    for response in (client.get(url, headers=admin), client.post(url, headers=admin, json=body)):
+        assert response.status_code == 409, response.text
+        assert "人工对账" in response.text and "勿再次转账" in response.text
+    with sessions() as db:
+        refund = db.query(CommerceRefund).one()
+        assert refund.status == "success"
+        assert refund.membership_review_required is (fault == "pending")
+        assert db.get(User, refund.user_id).vip_until == before
+        assert db.query(CommerceLedger).filter_by(direction="debit").count() == 1
+        assert db.query(Audit).filter_by(action=action).count() == (
+            2 if fault == "duplicate" else 1
+        )
 
 
 @pytest.mark.parametrize(

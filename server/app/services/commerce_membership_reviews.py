@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 
 from ..errors import ApiError
 from ..models import Audit, CommerceLedger, CommerceOrder, CommerceRefund
+from ..schemas.commerce import MembershipResolution
 from ..serializers import iso
 from ..time import utcnow
 from . import commerce
@@ -58,12 +59,52 @@ def action(refund_no):
     return "commerce.refund.reconciled." + refund_no
 
 
+class _RecordedResolution(MembershipResolution):
+    refund_no: str
+
+
 def receipt(db, refund_no):
-    row = db.scalar(select(Audit).where(Audit.action == action(refund_no)))
-    if row is None:
+    # A matching action alone cannot prove which refund was reviewed. Read
+    # the audit and its settlement together, both for GET and for retries.
+    rows = db.execute(
+        select(Audit, CommerceRefund, CommerceOrder)
+        .select_from(Audit)
+        .outerjoin(CommerceRefund, CommerceRefund.refund_no == refund_no)
+        .outerjoin(CommerceOrder, CommerceOrder.id == CommerceRefund.order_id)
+        .where(Audit.action == action(refund_no))
+        .limit(2)
+    ).all()
+    if not rows:
         raise ApiError(404, 40401, "尚无核销回执")
+    message = "会员核销回执与原退款无法核实，请人工对账，勿再次转账"
+    row, refund, order = rows[0]
+    if (
+        len(rows) != 1
+        or refund is None
+        or order is None
+        or row.actor_id is None
+        or row.user_id != order.user_id
+        or refund.user_id != order.user_id
+        or refund.status != "success"
+        or refund.membership_review_required
+        or not refund.completed_at
+        or not refund.completed_at <= row.created_at <= utcnow()
+        or not isinstance(order.product_snapshot, dict)
+        or order.product_snapshot.get("kind") != "membership"
+    ):
+        raise ApiError(409, 40901, message)
+    try:
+        record = _RecordedResolution.model_validate_json(row.detail)
+    except ValueError as exc:
+        raise ApiError(409, 40901, message) from exc
+    if (
+        record.refund_no != refund.refund_no
+        or record.order_no != order.order_no
+        or record.amount_cents != refund.amount_cents
+    ):
+        raise ApiError(409, 40901, message)
     return dict(
-        json.loads(row.detail),
+        record.model_dump(),
         status="resolved",
         actor_id=row.actor_id,
         reviewed_at=iso(row.created_at),
@@ -78,6 +119,7 @@ def resolve(db, admin, refund_no, body):
         or order.order_no != body.order_no
         or refund.user_id != order.user_id
         or refund.amount_cents != body.amount_cents
+        or not isinstance(order.product_snapshot, dict)
         or order.product_snapshot.get("kind") != "membership"
     ):
         raise ApiError(409, 40901, "退款与原订单不符，请刷新核对")
