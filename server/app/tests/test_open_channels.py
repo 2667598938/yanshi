@@ -119,7 +119,12 @@ def test_phone_binding_requires_scoped_code_and_prevents_account_takeover(client
     )
     client.app.state.settings.auth_channels = "email,phone"
     store = client.app.state.transient
-    store.set("phone-code:" + digest("13800138000"), digest("123456"), 300)
+    monkeypatch.setattr("app.routers.oauth.secrets.randbelow", lambda n: 123456)
+    monkeypatch.setattr("app.routers.oauth._send_sms", lambda *args: None)
+    assert (
+        client.post("/api/v1/auth/phone/send-code", json={"phone": "13800138000"}).status_code
+        == 200
+    )
     assert (
         client.put(
             "/api/v1/users/me/phone",

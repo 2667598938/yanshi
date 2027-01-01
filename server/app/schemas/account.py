@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 EMAIL_RE = re.compile(r"^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$")
-PHONE_RE = re.compile(r"^1[3-9]\d{9}$")
+PHONE_RE = re.compile(r"^1[3-9][0-9]{9}$")
 
 
 def phone_value(v: str) -> str:
@@ -128,7 +128,7 @@ class PhoneCodeInput(Strict):
 class PhoneVerifyInput(Strict):
     accepted_terms: bool = False
     phone: str = Field(max_length=20)
-    code: str = Field(pattern=r"^\d{6}$")
+    code: str = Field(pattern=r"^[0-9]{6}$")
 
     _phone = field_validator("phone")(phone_value)
 

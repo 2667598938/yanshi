@@ -6,12 +6,13 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
+from ..database import begin_development_transaction
 from ..deps import audit, get_current_user, get_db
 from ..errors import ApiError, ok
-from ..models import User, UserAuth
+from ..models import TransientState, User, UserAuth
 from ..schemas.account import PhoneCodeInput, PhoneVerifyInput
 from ..services.security import user_payload
-from ..services.sms import send_sms
+from ..services.sms import login_code_key, send_sms
 from ..services.transient import digest
 
 router = APIRouter(prefix="/api/v1/users/me/phone", tags=["phone"])
@@ -44,7 +45,11 @@ def bind_phone(
         f"bind-phone:{user.id}:" + digest(body.phone), digest(body.code), 5
     ):
         raise ApiError(400, 40001, "验证码错误或过期")
+    version = user.token_version
+    begin_development_transaction(db)
     db.refresh(user, with_for_update=True)
+    if user.status != "active" or user.token_version != version:
+        raise ApiError(401, 40101, "请重新登录")
     existing = db.scalar(
         select(UserAuth).where(UserAuth.provider == "phone", UserAuth.provider_uid == body.phone)
     )
@@ -53,6 +58,9 @@ def bind_phone(
     other = db.scalar(select(User.id).where(User.phone == body.phone, User.id != user.id))
     if other:
         raise ApiError(409, 40901, "该手机号已被其他账号绑定")
+    # Invalidate both numbers' outstanding login challenges in the binding transaction.
+    keys = [login_code_key(number) for number in (user.phone, body.phone) if number]
+    db.execute(delete(TransientState).where(TransientState.state_key.in_(keys)))
     db.execute(delete(UserAuth).where(UserAuth.user_id == user.id, UserAuth.provider == "phone"))
     db.flush()
     user.phone = body.phone
