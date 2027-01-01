@@ -44,7 +44,7 @@ function detail(item) {
 }
 const manualTotal = computed(() => {
   const m = data.value?.queues?.manual
-  return m ? m.awaiting_contact + m.awaiting_payment + m.awaiting_review : 0
+  return m ? m.awaiting_contact + m.awaiting_payment + m.awaiting_review + (m.confirmed ?? 0) : 0
 })
 const supportTotal = computed(() => {
   const s = data.value?.queues?.support
@@ -116,15 +116,25 @@ onMounted(load)
       <div v-if="loading" class="empty">读取中…</div>
       <template v-else-if="data">
         <section class="queues">
-          <button class="queue urgent" @click="router.push('/admin/manual-orders')">
-            <Wallet :size="20" />
-            <div>
-              <strong>{{ manualTotal }}</strong><span
-                >人工订单待处理 · {{ wait(data.queues.manual.oldest_minutes) }}</span
-              >
-            </div>
-            <ChevronRight :size="18" />
-          </button>
+          <div class="manual-queue">
+            <button class="queue urgent" @click="router.push('/admin/manual-orders')">
+              <Wallet :size="20" />
+              <div>
+                <strong>{{ manualTotal }}</strong><span
+                  >人工订单待处理 · {{ wait(data.queues.manual.oldest_minutes) }}</span
+                >
+              </div>
+              <ChevronRight :size="18" />
+            </button>
+            <button
+              v-if="data.queues.manual.confirmed > 0"
+              class="queue confirmed-orders"
+              @click="router.push({ path: '/admin/manual-orders', query: { status: 'confirmed' } })"
+            >
+              其中 {{ data.queues.manual.confirmed }} 单已收款待履约
+              <ChevronRight :size="18" />
+            </button>
+          </div>
           <button class="queue" @click="router.push('/admin/support')">
             <LifeBuoy :size="20" />
             <div>
@@ -252,6 +262,15 @@ onMounted(load)
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 10px;
   margin-bottom: 18px;
+}
+.manual-queue {
+  display: grid;
+  gap: 4px;
+}
+.queue.confirmed-orders {
+  justify-content: space-between;
+  padding-block: 10px;
+  font-size: 13px;
 }
 .queue {
   display: flex;
