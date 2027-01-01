@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Gift, RefreshCw, UserPlus } from 'lucide-vue-next'
 import { adminApi, adminCommerceApi } from '../api'
+import ManualCashEvidence from '../components/ManualCashEvidence.vue'
 import BlobImage from '../components/BlobImage.vue'
 import { useToast } from '../composables/useToast'
 
@@ -16,6 +17,10 @@ const orders = ref([])
 const members = ref([])
 const products = ref([])
 const selected = ref(null)
+const verifiedOrder = ref(null)
+const needsReceipt = computed(
+  () => selected.value?.source === 'manual' && selected.value.amount_cents > 0,
+)
 const note = ref('')
 const busy = ref(false)
 const gift = ref({ user_id: '', sku: '', note: '管理员赠送' })
@@ -86,6 +91,7 @@ async function loadDetail() {
   const request = ++detailRequest
   const orderNo = route.params.orderNo
   selected.value = null
+  verifiedOrder.value = null
   note.value = ''
   if (!orderNo) return
   try {
@@ -110,13 +116,31 @@ function select(item) {
   })
 }
 
-async function act(action) {
+async function act(action, evidence, target) {
   const orderNo = route.params.orderNo
   if (busy.value || !selected.value || selected.value.order_no !== orderNo) return
+  if (target && target !== orderNo) return
+  if (
+    ['reject', 'close'].includes(action) &&
+    (selected.value.confirmed_at || selected.value.status === 'confirmed')
+  )
+    return toast('已确认收款，请先核对实收和退款记录')
+  if (action === 'confirm' && !evidence && selected.value.amount_cents !== 0) return
+  if (action === 'fulfill' && selected.value.amount_cents !== 0 && verifiedOrder.value !== orderNo)
+    return
   const request = detailRequest
   busy.value = true
   try {
-    const updated = await adminCommerceApi.transitionManual(orderNo, action, note.value.trim())
+    if (action === 'reconcile' || action === 'recordRefund') {
+      if (!evidence || !needsReceipt.value || selected.value.status !== 'confirmed') return
+      if (action === 'reconcile') await adminCommerceApi.reconcileReceipt(orderNo, evidence)
+      else await adminCommerceApi.recordRefund(orderNo, evidence)
+      if (request === detailRequest) await Promise.all([loadDetail(), load()])
+      return
+    }
+    const updated = evidence
+      ? await adminCommerceApi.transitionManual(orderNo, action, note.value.trim(), evidence)
+      : await adminCommerceApi.transitionManual(orderNo, action, note.value.trim())
     if (updated?.order_no !== orderNo) throw new Error('订单不匹配')
     if (request === detailRequest) {
       selected.value = updated
@@ -125,6 +149,15 @@ async function act(action) {
     toast('操作成功')
     await load()
   } catch (e) {
+    if ((evidence || action === 'fulfill') && request === detailRequest) {
+      toast(
+        e.status >= 400 && e.status < 500
+          ? e.message
+          : '结果未确认，请核对原订单和流水，勿重复提交',
+      )
+      await Promise.all([loadDetail(), load()])
+      return
+    }
     toast(e.message)
     // 其他管理员可能已确认收款，冲突后只重读当前订单，不重放操作。
     if (e.status === 409 && request === detailRequest && route.params.orderNo === orderNo) {
@@ -247,6 +280,22 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             class="proof"
           />
         </div>
+        <ManualCashEvidence
+          v-if="
+            needsReceipt &&
+            (['confirmed', 'refunded', 'fulfilled'].includes(selected.status) ||
+              (!selected.coupon_expired &&
+                !selected.confirmed_at &&
+                ['awaiting_contact', 'awaiting_payment', 'awaiting_review'].includes(
+                  selected.status,
+                )))
+          "
+          :key="selected.order_no"
+          :order="selected"
+          :busy="busy"
+          @verified="verifiedOrder = $event"
+          @submit="act"
+        />
         <textarea
           v-model="note"
           rows="2"
@@ -263,7 +312,8 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           <button
             v-if="!selected.coupon_expired && awaitingReceipt"
             class="primary"
-            :disabled="busy"
+            :disabled="busy || selected.amount_cents !== 0"
+            v-show="!needsReceipt"
             @click="act('confirm')"
           >
             确认已收款
@@ -271,7 +321,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           <button
             v-if="selected.status === 'confirmed'"
             class="primary"
-            :disabled="busy"
+            :disabled="busy || (selected.amount_cents !== 0 && verifiedOrder !== selected.order_no)"
             @click="act('fulfill')"
           >
             开通/发放
@@ -279,7 +329,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           <button
             v-if="awaitingReceipt && selected.status === 'awaiting_review'"
             class="ghost"
-            :disabled="busy"
+            :disabled="busy || selected.status === 'confirmed' || !!selected.confirmed_at"
             @click="act('reject')"
           >
             驳回
