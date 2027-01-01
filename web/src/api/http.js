@@ -45,7 +45,11 @@ function buildOptions(method, body, headers) {
   return options
 }
 
-async function request(method, path, { body, query, auth = true, raw = false, timeoutMs } = {}) {
+async function request(
+  method,
+  path,
+  { body, query, auth = true, raw = false, timeoutMs, retryOn401 = true } = {},
+) {
   const sync = path.startsWith('/sync/') ? syncSession() : null
   sync?.assertCurrent()
   const authStore = useAuthStore()
@@ -75,6 +79,7 @@ async function request(method, path, { body, query, auth = true, raw = false, ti
 
   // access 过期：用 refresh 换一次，重试原请求（只重试一次）
   if (
+    retryOn401 &&
     res.status === 401 &&
     auth &&
     authStore.canRefresh &&
@@ -107,6 +112,7 @@ async function request(method, path, { body, query, auth = true, raw = false, ti
     const err = new Error(data?.message || `请求失败（${res.status}）`)
     err.code = data?.code
     err.status = res.status
+    err.detail = data?.detail
     err.data = data?.data
     throw err
   }

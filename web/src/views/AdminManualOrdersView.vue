@@ -179,8 +179,11 @@ function giftSession() {
   return () =>
     mounted && auth.isAdmin && generation === auth.sessionGeneration && slot === giftSlot.value
 }
-function missingReceipt(e) {
-  return e?.status === 404 && e.code === 40401 && e.message === '赠送回执不存在'
+// 仅用于首次提交前的新 UUID。回查时任何 404 都不能证明没有发放。
+function supportsGiftReceipt(e) {
+  if (e?.status !== 404 || e.code !== 40401) return false
+  if (e.detail === 'gift_receipt_unverified') return true
+  return (e.detail === undefined || e.detail === '') && e.message === '赠送回执不存在'
 }
 function clearGift() {
   // 迟到的回查不能清除另一标签页的新授权。兼容原标签页尚未结清的记录。
@@ -203,8 +206,9 @@ async function inspectGift() {
       row?.request_id !== request_id ||
       row.user_id !== user_id ||
       row.sku !== sku ||
-      !row.order_no ||
-      !Object.hasOwn(STATUS, row.status)
+      typeof row.order_no !== 'string' ||
+      !row.order_no.trim() ||
+      row.status !== 'fulfilled'
     )
       throw new Error()
     clearGift()
@@ -266,7 +270,7 @@ async function sendGift() {
         }
         const supported = await adminCommerceApi
           .giftReceipt(key.request_id, key.user_id)
-          .then(() => false, missingReceipt)
+          .then(() => false, supportsGiftReceipt)
         if (!current()) return
         if (!supported) {
           toast('无法确认赠送接口版本，请刷新页面后再试')
@@ -287,7 +291,8 @@ async function sendGift() {
       order?.source !== 'gift' ||
       order.user?.id !== key.user_id ||
       order.product?.sku !== key.sku ||
-      !order.order_no ||
+      typeof order.order_no !== 'string' ||
+      !order.order_no.trim() ||
       order.status !== 'fulfilled'
     )
       throw new Error()
