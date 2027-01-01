@@ -15,7 +15,10 @@ CLOSED_REVIEW_PREFIX = "commerce.manual.membership_closed."
 
 
 def manual_source(order):
-    # Online grants store the YS order number. Never reuse their namespace.
+    # The 32-character source must hold "manual:" and the entire MO number.
+    # Never truncate a restored number or accept an online order as manual.
+    if not re.fullmatch(r"MO\S{1,23}", order.order_no or ""):
+        _reject()
     return "manual:" + order.order_no
 
 
@@ -96,6 +99,9 @@ def _check_conflicting_history(db, order, receipt):
     same_order = Audit.detail == number
     conflict = same_order & Audit.action.in_(
         (
+            "commerce.manual.cancel",
+            "admin.commerce.manual.reject",
+            "admin.commerce.manual.close",
             "admin.commerce.manual.gift",
             "admin.commerce.manual.refund",
             "admin.commerce.manual.unfulfilled_refund",

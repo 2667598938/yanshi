@@ -11,6 +11,12 @@ from app.models.system import Audit
 from app.services.commerce_manual_refund import record_unresolved, require_original_grant
 from app.time import utcnow
 
+INVALID_NUMBERS = {
+    "online_number": "YS7",
+    "missing_number": "",
+    "bare_prefix": "MO",
+    "oversized_source": "MO" + "1" * 24,
+}
 SALE_MISMATCHES = (
     "wrong_product_id",
     "missing_product_id",
@@ -23,6 +29,7 @@ SALE_MISMATCHES = (
     "wrong_discount",
     "created_after_confirmation",
     "excessive_days",
+    *INVALID_NUMBERS,
 )
 
 
@@ -66,6 +73,9 @@ SALE_MISMATCHES = (
         "missing",
         "wrong_days",
         "previous_refund",
+        "cancel_audit",
+        "reject_audit",
+        "close_audit",
         "gift_audit",
         "gift_receipt",
         "refund_audit",
@@ -119,6 +129,11 @@ def test_manual_grant_requires_exact_original_proof(client, case):
         refund_reference="return-7",
         note="已线下完成",
     )
+    # Agreement between two restored fields does not turn an online number
+    # or a truncated key into the original manual grant.
+    if case in INVALID_NUMBERS:
+        order.order_no = INVALID_NUMBERS[case]
+        buyer.vip_source_order_no = "manual:" + order.order_no
     if case != "missing_original_reference":
         evidence.payment_reference = (
             "another" if case == "wrong_original_reference" else "offline-7"
@@ -196,6 +211,9 @@ def test_manual_grant_requires_exact_original_proof(client, case):
             number = "MO7" if case == "gift_receipt" else "MO70"
             db.add(GiftReceipt(request_id="gift", fingerprint="fixture", order_no=number))
         history = {
+            "cancel_audit": ("commerce.manual.cancel", "MO7"),
+            "reject_audit": ("admin.commerce.manual.reject", "MO7"),
+            "close_audit": ("admin.commerce.manual.close", "MO7"),
             "gift_audit": ("admin.commerce.manual.gift", "MO7"),
             "refund_audit": ("admin.commerce.manual.refund", "MO7"),
             "unfulfilled_audit": ("admin.commerce.manual.unfulfilled_refund", "MO7"),
@@ -206,6 +224,9 @@ def test_manual_grant_requires_exact_original_proof(client, case):
             action, detail = history[case]
             db.add(Audit(action=action, detail=detail, actor_id=4, user_id=1))
         elif case == "valid":
+            db.add(Audit(action="commerce.manual.cancel", detail="MO70"))
+            db.add(Audit(action="admin.commerce.manual.reject", detail="MO70"))
+            db.add(Audit(action="admin.commerce.manual.close", detail="MO70"))
             db.add(Audit(action="admin.commerce.manual.gift", detail="MO70"))
             db.add(Audit(action="admin.commerce.manual.fulfill", detail="MO7"))
             db.add(Audit(action="admin.commerce.manual.refund", detail="MO70"))
@@ -247,6 +268,7 @@ def test_manual_grant_requires_exact_original_proof(client, case):
             with pytest.raises(ApiError) as exc:
                 require_original_grant(*args)
             assert exc.value.status == 409
+            assert "人工对账" in exc.value.message and "勿再次转账" in exc.value.message
 
         # An unproven sale must not become eligible for registration just
         # because a later purchase has replaced the original grant.
