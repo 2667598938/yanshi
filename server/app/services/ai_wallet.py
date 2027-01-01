@@ -33,6 +33,7 @@ from . import (
     ai_supplier_budget,
     ai_traffic,
     ai_usage,
+    ai_wallet_source,
 )
 from .ai import SCENES
 from .ai_output_limits import DEFAULT_OUTPUT_TOKENS, model_output_limit
@@ -79,11 +80,14 @@ def _event(db, bucket, actor, kind, available, reserved, run_id=None):
             kind=kind,
             available_delta=available,
             reserved_delta=reserved,
+            created_at=utcnow(),
         )
     )
 
 
 def grant(db, user_id, admin_id, key, units, expires_at, *, scope="general"):
+    if key.lower().startswith(ai_wallet_source.RESERVED):
+        raise ApiError(400, 40022, "请使用独立的管理员发放标识")
     lock_wallet(db, user_id)
     bucket = db.scalar(
         select(AIWalletBucket).where(
@@ -92,19 +96,11 @@ def grant(db, user_id, admin_id, key, units, expires_at, *, scope="general"):
         )
     )
     if bucket is not None:
-        entry = db.scalar(
-            select(AIWalletEvent).where(
-                AIWalletEvent.bucket_id == bucket.id,
-                AIWalletEvent.kind == "grant",
-            )
-        )
-        if (
-            entry.available_delta != units
-            or bucket.expires_at != expires_at
-            or bucket.scope != scope
-        ):
+        result = ai_wallet_source.receipt(db, bucket, admin_id)
+        if result["units"] != units or bucket.expires_at != expires_at or bucket.scope != scope:
             raise ApiError(409, 40922, "额度发放键已用于另一笔操作")
     else:
+        ai_wallet_source.check_orphan(db, user_id, key)
         if expires_at <= utcnow():
             raise ApiError(400, 40022, "额度桶必须在未来到期")
         bucket = AIWalletBucket(
@@ -118,8 +114,23 @@ def grant(db, user_id, admin_id, key, units, expires_at, *, scope="general"):
         db.add(bucket)
         db.flush()
         _event(db, bucket, admin_id, "grant", units, 0)
+        ai_model_governance.record_change(
+            db, admin_id, "wallet.grant", str(bucket.id), ai_wallet_source.details(bucket, units)
+        )
     db.commit()
     return bucket.id
+
+
+def grant_receipt(db, user_id, admin_id, key):
+    ai_wallet_source.lock_for_lookup(db, user_id)
+    bucket = db.scalar(
+        select(AIWalletBucket).where(
+            AIWalletBucket.user_id == user_id, AIWalletBucket.grant_key == key
+        )
+    )
+    if bucket is None:
+        ai_wallet_source.check_orphan(db, user_id, key)
+    return ai_wallet_source.receipt(db, bucket, admin_id)
 
 
 def balance(db, user_id):
@@ -178,7 +189,7 @@ def _reserve(db, user_id, run_id, maximum, at):
     return allocation
 
 
-def reconcile_buckets(db, user_id, after_id, limit):
+def reconcile_buckets(db, user_id, after_id, limit, *, sources=False):
     # Read snapshots and event totals in one statement so concurrent settlement cannot cause false drift.
     page = (
         select(
@@ -236,6 +247,9 @@ def reconcile_buckets(db, user_id, after_id, limit):
         }
         for row in rows[:limit]
     ]
+    if sources:
+        for item in items:
+            ai_wallet_source.reconcile(db, item)
     return {"items": items, "next_after_id": items[-1]["bucket_id"] if len(rows) > limit else None}
 
 

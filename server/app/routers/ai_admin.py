@@ -46,6 +46,7 @@ from ..services import (
     ai_supplier_budget,
     ai_usage,
     ai_wallet,
+    ai_wallet_source,
     ai_wallet_stream,
     commerce,
 )
@@ -75,9 +76,9 @@ def get_isolated_wallet_user(request: Request, user=Depends(get_current_user)):
 
 class WalletGrant(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    user_id: int = Field(gt=0)
+    user_id: int = Field(strict=True, gt=0, le=2147483647)
     grant_key: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9._:-]+$")
-    units: int = Field(ge=1, le=1_000_000)
+    units: int = Field(strict=True, ge=1, le=1_000_000)
     scope: Literal["general", "local_only"] = "general"
     expires_at: datetime
 
@@ -181,11 +182,40 @@ def grant_wallet(body: WalletGrant, request: Request, actor=Depends(get_admin), 
     require_isolated_wallet(request)
     if body.expires_at.tzinfo is None:
         raise ApiError(400, 40022, "到期时间须带时区")
-    expiry = body.expires_at.astimezone(UTC).replace(tzinfo=None)
+    try:
+        expiry = body.expires_at.astimezone(UTC).replace(tzinfo=None)
+    except OverflowError:
+        raise ApiError(400, 40022, "到期时间超出 UTC 日期范围") from None
     bucket_id = ai_wallet.grant(
         db, body.user_id, actor.id, body.grant_key, body.units, expiry, scope=body.scope
     )
     return ok({"bucket_id": bucket_id})
+
+
+@router.get("/wallet/grants")
+def recent_grants(
+    request: Request,
+    user_id: Annotated[int, Query(gt=0)],
+    before_id: BeforeID = None,
+    limit: PageSize = 20,
+    actor=Depends(get_admin),
+    db=Depends(get_db),
+):
+    require_isolated_wallet(request)
+    ai_wallet_source.lock_for_lookup(db, user_id)
+    return ok(ai_wallet_source.recent(db, user_id, actor.id, before_id, limit))
+
+
+@router.get("/wallet/grants/{grant_key}")
+def grant_receipt(
+    grant_key: str,
+    request: Request,
+    user_id: Annotated[int, Query(gt=0)],
+    actor=Depends(get_admin),
+    db=Depends(get_db),
+):
+    require_isolated_wallet(request)
+    return ok(ai_wallet.grant_receipt(db, user_id, actor.id, grant_key))
 
 
 @router.get("/wallet/reconciliation")
@@ -193,11 +223,12 @@ def wallet_reconciliation(
     request: Request,
     user_id: Annotated[int, Query(gt=0)],
     after_id: Annotated[int, Query(ge=0)] = 0,
+    sources: bool = False,
     limit: PageSize = 50,
     db=Depends(get_db),
 ):
     require_isolated_wallet(request)
-    return ok(ai_wallet.reconcile_buckets(db, user_id, after_id, limit))
+    return ok(ai_wallet.reconcile_buckets(db, user_id, after_id, limit, sources=sources))
 
 
 @router.get("/wallet/reconciliation/runs/{run_id}")

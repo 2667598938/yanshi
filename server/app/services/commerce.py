@@ -31,7 +31,7 @@ from ..models.commerce import CommerceCheck
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..serializers import iso
 from ..time import utcnow
-from . import ai_billing_gate, coupon, payment_adapters
+from . import ai_billing_gate, ai_wallet_source, coupon, payment_adapters
 from .billing import VIP_PLANS_DEFAULT, is_legacy_permanent
 
 MODES = {"disabled", "manual", "sandbox", "wechat", "alipay"}
@@ -533,38 +533,26 @@ def grant_order_tokens(db, order, *, manual=False):
     expires = None if days is None else utcnow() + timedelta(days=int(days or 365))
     prefix = "manual" if manual else "commerce"
     grant_key = f"{prefix}:{order.order_no}"[:80]
-    bucket = db.scalar(
-        select(AIWalletBucket).where(
-            AIWalletBucket.user_id == user_id, AIWalletBucket.grant_key == grant_key
+    ai_wallet_source.require_unused(db, grant_key)
+    bucket = AIWalletBucket(
+        user_id=user_id,
+        grant_key=grant_key,
+        scope="general",
+        available=units,
+        reserved=0,
+        expires_at=expires,
+    )
+    db.add(bucket)
+    db.flush()
+    db.add(
+        AIWalletEvent(
+            bucket_id=bucket.id,
+            actor_id=user_id,
+            kind="grant",
+            available_delta=units,
+            reserved_delta=0,
         )
     )
-    if bucket is None:
-        bucket = AIWalletBucket(
-            user_id=user_id,
-            grant_key=grant_key,
-            scope="general",
-            available=units,
-            reserved=0,
-            expires_at=expires,
-        )
-        db.add(bucket)
-        db.flush()
-        db.add(
-            AIWalletEvent(
-                bucket_id=bucket.id,
-                actor_id=user_id,
-                kind="grant",
-                available_delta=units,
-                reserved_delta=0,
-            )
-        )
-    elif (
-        bucket.available != units
-        or bucket.reserved
-        or (bucket.expires_at is None) != (expires is None)
-        or bucket.scope != "general"
-    ):
-        raise ApiError(409, 40901, "订单额度已发生变化，需人工核对")
 
 
 def _fulfill(db, order):
@@ -1160,6 +1148,7 @@ def _move_refund_tokens(db, order, refund, units, action):
     held = refund.held_units
     if not bucket or held not in (0, units) or bucket.reserved < held:
         raise ApiError(409, 40901, "原订单冻结记录异常，请人工核对")
+    ai_wallet_source.verify(db, bucket)
     if action == "refund_hold":
         if not bucket.valid_at(utcnow()):
             raise ApiError(409, 40901, "原订单额度已过期，无法冻结，请人工核对退款")
