@@ -329,6 +329,87 @@ def test_refund_reference_is_unique_and_fulfillment_cannot_be_reversed_twice(cli
         assert db.get(ManualCashReceipt, cash.order_id).refund_reference is None
 
 
+@pytest.mark.parametrize("action", ["fulfill", "record", "reconcile", "read", "zero"])
+def test_fulfillment_audit_survives_partial_restore(client, action):
+    _, buyer, _, _, _ = prepare(client)
+    admin = admin_headers(client)
+    row = client.post(
+        BASE, headers=buyer, json={"sku": "vip_monthly", "idempotency_key": "restored-fulfillment"}
+    ).json()["data"]
+    number = row["order_no"]
+    path = f"{ADMIN}/{number}"
+    for step in ("confirm", "fulfill"):
+        response = client.post(path + "/transition", headers=admin, json=manual_action(row, step))
+        assert response.is_success
+
+    # Restore the order and postings from before fulfillment, leaving the
+    # issued membership and committed audit intact. Never grant it again.
+    with client.app.state.session_factory.begin() as db:
+        order = db.query(CommerceManualOrder).filter_by(order_no=number).one()
+        assert (
+            db.query(Audit).filter_by(action="admin.commerce.manual.fulfill", detail=number).count()
+            == 1
+        )
+        order.status = "confirmed"
+        order.fulfilled_at = None
+        removed = db.query(CommerceManualLedger).filter_by(order_id=order.id).delete()
+        assert removed == 2
+        if action in {"reconcile", "zero"}:
+            db.delete(db.get(ManualCashReceipt, order.id))
+        if action == "zero":
+            order.amount_cents = 0
+
+    before = settlement_state(client)
+    if action == "record":
+        response = client.post(
+            path + "/record-unfulfilled-refund", headers=admin, json=refund_record(row)
+        )
+    elif action == "reconcile":
+        response = client.post(
+            path + "/reconcile-receipt", headers=admin, json=manual_action(row)["evidence"]
+        )
+    elif action == "read":
+        response = client.get(path + "/cash-receipt", headers=admin)
+    else:
+        response = client.post(path + "/transition", headers=admin, json={"action": "fulfill"})
+    assert response.status_code == 409
+    assert "人工对账" in response.text and "勿再次转账" in response.text
+    assert settlement_state(client) == before
+
+
+@pytest.mark.parametrize("action", ["cancel", "close", "reject", "confirm", "reconcile"])
+def test_missing_receipt_cannot_erase_collection_history(client, action):
+    transition, buyer, code, row, _ = prepare(client)
+    admin = admin_headers(client)
+    assert transition("confirm").is_success
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        db.delete(db.query(ManualCashReceipt).one())
+        if action != "reconcile":
+            order = db.query(CommerceManualOrder).one()
+            order.status = "awaiting_review"
+            order.confirmed_at = None
+
+    number = row["order_no"]
+    if action == "reconcile":
+        url = f"{ADMIN}/{number}/reconcile-receipt"
+        evidence = manual_action(row)["evidence"]
+        assert client.post(url, headers=admin, json=evidence).is_success
+        with sessions.begin() as db:
+            db.delete(db.query(ManualCashReceipt).one())
+    before = settlement_state(client)
+    if action == "cancel":
+        result = client.post(f"{BASE}/{number}/cancel", headers=buyer)
+    elif action == "reconcile":
+        result = client.post(url, headers=admin, json=evidence | {"reference": "replacement"})
+    else:
+        result = transition(action)
+    assert result.status_code == 409
+    assert "人工对账" in result.text and "勿再次转账" in result.text
+    assert settlement_state(client) == before
+    assert coupon_status(client, buyer, code)["status"] == "locked"
+
+
 def test_receipt_downgrade_keeps_evidence(tmp_path, monkeypatch):
     from pathlib import Path
 
@@ -415,7 +496,7 @@ def test_confirm_requires_independent_evidence_and_reconciles_legacy(client):
 
 
 @pytest.mark.parametrize("action", ["fulfill", "record_refund"])
-@pytest.mark.parametrize("invalid", ["reference", "channel", "future_receipt"])
+@pytest.mark.parametrize("invalid", ["reference", "channel", "future_receipt", "cancelled"])
 def test_invalid_stored_receipt_blocks_settlement(client, action, invalid):
     transition, buyer, code, row, uid = prepare(client)
     admin = admin_headers(client)
@@ -427,8 +508,11 @@ def test_invalid_stored_receipt_blocks_settlement(client, action, invalid):
             cash.payment_reference = " "
         elif invalid == "channel":
             cash.payment_channel = "unknown"
+        elif invalid == "cancelled":
+            db.query(CommerceManualOrder).one().cancelled_at = cash.confirmed_at
         else:
             cash.confirmed_at += timedelta(days=1)
+        cancelled_at = cash.confirmed_at if invalid == "cancelled" else None
         before = db.query(Audit).filter_by(detail=row["order_no"]).count()
 
     if action == "fulfill":
@@ -444,7 +528,7 @@ def test_invalid_stored_receipt_blocks_settlement(client, action, invalid):
     with sessions() as db:
         order = db.query(CommerceManualOrder).one()
         assert order.status == "confirmed" and order.fulfilled_at is None
-        assert order.cancelled_at is None and db.get(User, uid).vip_until is None
+        assert order.cancelled_at == cancelled_at and db.get(User, uid).vip_until is None
         assert db.query(ManualCashReceipt).one().refund_reference is None
         assert db.query(CommerceManualLedger).count() == 0
         assert db.query(Audit).filter_by(detail=row["order_no"]).count() == before

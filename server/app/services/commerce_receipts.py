@@ -14,6 +14,9 @@ from ..time import utcnow
 from . import coupon
 
 UNFULFILLED_REFUND = "admin.commerce.manual.unfulfilled_refund"
+CONFIRM = "admin.commerce.manual.confirm"
+RECONCILE = "admin.commerce.manual.reconcile"
+FULFILL = "admin.commerce.manual.fulfill"
 
 
 def _review():
@@ -31,7 +34,9 @@ def _refund_audits(db, order):
     ).all()
 
 
-def _has_entries(db, order):
+def _has_fulfillment_or_audit(db, order, *other_actions):
+    # A partial restore may leave an audit even when postings and receipts
+    # are gone. This is evidence to stop, never authority to reconstruct them.
     return (
         db.scalar(
             select(CommerceManualLedger.id)
@@ -45,6 +50,12 @@ def _has_entries(db, order):
             .limit(1)
         )
         is not None
+        or db.scalar(
+            select(Audit.id)
+            .where(Audit.action.in_((FULFILL, *other_actions)), Audit.detail == order.order_no)
+            .limit(1)
+        )
+        is not None
     )
 
 
@@ -53,7 +64,7 @@ def require_unpaid(db, order):
         order.confirmed_at is not None
         or order.fulfilled_at is not None
         or db.get(ManualCashReceipt, order.id) is not None
-        or _has_entries(db, order)
+        or _has_fulfillment_or_audit(db, order, CONFIRM, RECONCILE)
         or _refund_audits(db, order)
     ):
         _review()
@@ -93,7 +104,7 @@ def reconcile(db, order, actor_id, evidence):
         or order.confirmed_at is None
         or order.fulfilled_at is not None
         or order.cancelled_at is not None
-        or _has_entries(db, order)
+        or _has_fulfillment_or_audit(db, order, RECONCILE)
         or db.get(ManualCashReceipt, order.id) is not None
         or _refund_audits(db, order)
     ):
@@ -121,6 +132,13 @@ def require_fulfillable(db, order):
         ManualCashReceipt, order.id
     ) is not None:
         pending(db, order)
+    elif order.source == "manual" and (
+        order.cancelled_at is not None
+        or _has_fulfillment_or_audit(db, order, RECONCILE)
+        or _refund_audits(db, order)
+    ):
+        # Zero payable orders do not require a receipt, but cannot bypass history.
+        _review()
 
 
 def pending(db, order):
@@ -134,7 +152,7 @@ def pending(db, order):
         or row.refunded_at is not None
         or row.refunded_by is not None
         or row.refund_note is not None
-        or _has_entries(db, order)
+        or _has_fulfillment_or_audit(db, order)
         or _refund_audits(db, order)
     ):
         _review()
@@ -157,7 +175,7 @@ def _require_unfulfilled_refund(db, order, row):
         or audits[0].actor_id != row.refunded_by
         or audits[0].user_id != order.user_id
         or not row.confirmed_at <= row.refunded_at <= audits[0].created_at <= utcnow()
-        or _has_entries(db, order)
+        or _has_fulfillment_or_audit(db, order)
     ):
         _review()
 
