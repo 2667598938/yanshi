@@ -1,6 +1,7 @@
 """Synthetic refunds whose cash already settled before membership ownership changed."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 
 import pytest
@@ -175,3 +176,63 @@ def test_no_receipt_for_ambiguous_cash(client):
         )
     assert client.post(QUEUE + "/RF-early", headers=admin, json=body).status_code == 409
     assert client.get(QUEUE, headers=admin).json()["data"]["total"] == 1
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "missing_audit",
+        "duplicate_audit",
+        "wrong_owner",
+        "future_refund",
+        "missing_reference",
+        "cash_units",
+        "unrecorded_amount",
+    ],
+)
+def test_unproven_refund_stays_pending(client, fault):
+    admin, _, body = prepare(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        order = db.query(CommerceOrder).one()
+        refund = db.query(CommerceRefund).one()
+        cash = db.query(CommerceLedger).filter_by(refund_id=refund.id).one()
+        audit = db.query(Audit).filter_by(action="commerce.refund.membership_review").one()
+        if fault == "missing_audit":
+            db.delete(audit)
+        elif fault == "duplicate_audit":
+            db.add(Audit(user_id=order.user_id, action=audit.action, detail=refund.refund_no))
+        elif fault == "wrong_owner":
+            audit.user_id = db.query(User).filter(User.id != order.user_id).first().id
+        elif fault == "future_refund":
+            refund.completed_at = utcnow() + timedelta(days=1)
+        elif fault == "missing_reference":
+            refund.provider_refund_no = " "
+        elif fault == "cash_units":
+            cash.units = 1
+        else:
+            order.refunded_cents = 0
+        original = (
+            order.refunded_cents,
+            cash.amount_cents,
+            cash.units,
+            db.get(User, order.user_id).vip_until,
+        )
+
+    url = QUEUE + "/RF-early"
+    response = client.post(url, headers=admin, json=body)
+    assert response.status_code == 409, response.text
+    assert "人工对账" in response.text and "勿再次转账" in response.text
+    assert client.get(url, headers=admin).status_code == 404
+    assert client.get(QUEUE, headers=admin).json()["data"]["total"] == 1
+    with sessions() as db:
+        order = db.query(CommerceOrder).one()
+        refund = db.query(CommerceRefund).one()
+        cash = db.query(CommerceLedger).filter_by(refund_id=refund.id).one()
+        assert refund.status == "success" and refund.membership_review_required
+        assert (
+            order.refunded_cents,
+            cash.amount_cents,
+            cash.units,
+            db.get(User, order.user_id).vip_until,
+        ) == original

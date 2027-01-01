@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from ..errors import ApiError
 from ..models import Audit, CommerceLedger, CommerceOrder, CommerceRefund
 from ..serializers import iso
+from ..time import utcnow
 from . import commerce
 
 
@@ -94,17 +95,37 @@ def resolve(db, admin, refund_no, body):
     if not refund.membership_review_required:
         raise ApiError(409, 40901, "该退款不属于会员待核")
 
+    # After the flag is cleared, the original audit still prevents another
+    # refund from reclaiming this term. Never infer or recreate that evidence.
+    owners = db.scalars(
+        select(Audit.user_id)
+        .where(
+            Audit.action == "commerce.refund.membership_review",
+            Audit.detail == refund.refund_no,
+        )
+        .limit(2)
+    ).all()
+    if owners != [order.user_id]:
+        raise ApiError(409, 40901, "原会员待核记录无法核实，请人工对账，勿再次转账")
+
     entries = db.execute(
         select(
             CommerceLedger.order_id,
             CommerceLedger.account,
             CommerceLedger.direction,
             CommerceLedger.amount_cents,
+            CommerceLedger.units,
         )
         .where(CommerceLedger.refund_id == refund.id)
         .limit(2)
     ).all()
-    if entries != [(order.id, "cash", "debit", refund.amount_cents)] or not refund.completed_at:
-        raise ApiError(409, 40901, "退款流水不唯一或不完整，请人工核对")
+    if (
+        entries != [(order.id, "cash", "debit", refund.amount_cents, 0)]
+        or not 0 < refund.amount_cents <= order.refunded_cents <= order.amount_cents
+        or not (refund.provider_refund_no or "").strip()
+        or not refund.completed_at
+        or refund.completed_at > utcnow()
+    ):
+        raise ApiError(409, 40901, "原退款凭证或现金流水无法核实，请人工对账，勿再次转账")
     refund.membership_review_required = False
     return refund.user_id, json.dumps(details, ensure_ascii=False)
