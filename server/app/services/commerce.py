@@ -1238,6 +1238,9 @@ def _lock_refund(db, refund_no, *, rejecting=False):
         row.user_id != order.user_id
         or order.payment_status != "paid"
         or payment.verified_at is None
+        # _confirm_payment copies this one verification timestamp to the order.
+        or order.paid_at != payment.verified_at
+        or not order.created_at <= payment.verified_at <= utcnow()
         or not payment.provider_trade_no.strip()
         or payment.amount_cents != order.amount_cents
         or payment.currency != order.currency

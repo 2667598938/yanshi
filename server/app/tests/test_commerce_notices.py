@@ -1,6 +1,7 @@
 import base64
 import json
 import time
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -212,7 +213,19 @@ def test_timeout_does_not_resend(paid, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "problem", ["amount", "currency", "unverified", "ambiguous", "owner", "unpaid"]
+    "problem",
+    [
+        "amount",
+        "currency",
+        "unverified",
+        "missing_paid_at",
+        "timestamp_mismatch",
+        "before_order",
+        "future_payment",
+        "ambiguous",
+        "owner",
+        "unpaid",
+    ],
 )
 def test_refund_requires_one_verified_original_payment(paid, monkeypatch, problem):
     db, order, payment = paid
@@ -226,6 +239,15 @@ def test_refund_requires_one_verified_original_payment(paid, monkeypatch, proble
         payment.currency = "USD"
     elif problem == "unverified":
         payment.verified_at = None
+    elif problem == "missing_paid_at":
+        order.paid_at = None
+    elif problem == "timestamp_mismatch":
+        payment.verified_at = order.paid_at - timedelta(seconds=1)
+        order.created_at = payment.verified_at - timedelta(seconds=1)
+    elif problem == "before_order":
+        order.paid_at = payment.verified_at = order.created_at - timedelta(seconds=1)
+    elif problem == "future_payment":
+        order.paid_at = payment.verified_at = commerce.utcnow() + timedelta(days=1)
     elif problem == "owner":
         row.user_id = 1
         assert row.user_id != order.user_id
