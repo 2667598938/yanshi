@@ -87,6 +87,10 @@ if [[ "$mode" != migration ]]; then
             app/tests/test_13456_features.py::test_notice_html_sanitized_and_message_plain_text \
             app/tests/test_13456_features.py::test_published_help_search_with_or_without_fts \
             app/tests/test_help.py::test_search_filters_before_limiting_and_ranks_matches \
+            app/tests/test_current_workflows.py::test_resource_review_snapshot_note_and_cas \
+            app/tests/test_global_audit.py::test_resource_search_filters_before_limit_and_uses_approved_version \
+            app/tests/test_global_audit.py::test_resource_search_quarantines_invalid_snapshots \
+            app/tests/test_global_audit.py::test_resource_search_excludes_ambiguous_snapshot_from_favorites \
             app/tests/test_mistake_pending.py \
             app/tests/test_room_transfer_readback.py \
             app/tests/test_attachment_loopback.py \
