@@ -4,7 +4,7 @@
 - 用户上传的付款截图只作为待审材料，管理员必须主动确认实际收款；
 - 管理员赠送订单金额为 0，不计入营业收入；
 - 会员/Token 履约只认订单快照，重复履约幂等；
-- 退款只在未消费 Token 或可回收会员天数时自动完成，否则转人工。
+- 旧退款入口只支持未使用的 Token，会员订单须人工对账。
 """
 
 import hashlib
@@ -479,62 +479,58 @@ def _refund_manual(db, admin, order, note):
         raise ApiError(409, 40901, "只有已履约人工订单可退款")
     if order.source != "manual":
         raise ApiError(409, 40901, "赠送订单不能按营业收入退款")
+    # #501: the legacy transition cannot prove which grant is still active
+    # or reconcile the original payment. A token snapshot must not mask a membership grant.
+    snapshot = order.product_snapshot
+    if (
+        not isinstance(snapshot, dict)
+        or snapshot.get("kind") != "token"
+        or db.scalar(
+            select(CommerceManualLedger.id)
+            .where(
+                CommerceManualLedger.order_id == order.id,
+                CommerceManualLedger.account == "membership",
+            )
+            .limit(1)
+        )
+        is not None
+    ):
+        raise ApiError(409, 40901, "人工会员退款已暂停，请保留原凭证并人工对账，勿再次转账")
     user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
-    snapshot = order.product_snapshot or {}
-    kind = snapshot.get("kind")
-    if kind == "membership":
-        days = int(snapshot.get("days") or 0)
-        if days <= 0:
-            raise ApiError(500, 50001, "会员商品天数配置错误")
-        if user.vip_until:
-            user.vip_until = max(utcnow(), user.vip_until - timedelta(days=days))
-        db.add(
-            CommerceManualLedger(
-                order_id=order.id,
-                account="membership",
-                direction="debit",
-                amount_cents=order.amount_cents,
-                units=days,
-                memo=f"人工退款收回会员 {days} 天",
-            )
+    grant_key = f"manual:{order.order_no}"[:80]
+    bucket = db.scalar(
+        select(AIWalletBucket).where(
+            AIWalletBucket.user_id == order.user_id,
+            AIWalletBucket.grant_key == grant_key,
         )
-    elif kind == "token":
-        grant_key = f"manual:{order.order_no}"[:80]
-        bucket = db.scalar(
-            select(AIWalletBucket).where(
-                AIWalletBucket.user_id == order.user_id,
-                AIWalletBucket.grant_key == grant_key,
-            )
+    )
+    if bucket is None:
+        raise ApiError(409, 40901, "找不到发放的 Token 批次，需人工核对")
+    if bucket.reserved or bucket.available != int(snapshot.get("token_units") or 0):
+        raise ApiError(409, 40901, "Token 已使用或存在预占，需人工处理退款")
+    units = bucket.available
+    bucket.available = 0
+    db.add(
+        AIWalletEvent(
+            bucket_id=bucket.id,
+            actor_id=admin.id,
+            kind="refund",
+            available_delta=-units,
+            reserved_delta=0,
         )
-        if bucket is None:
-            raise ApiError(409, 40901, "找不到发放的 Token 批次，需人工核对")
-        if bucket.reserved or bucket.available != int(snapshot.get("token_units") or 0):
-            raise ApiError(409, 40901, "Token 已使用或存在预占，需人工处理退款")
-        units = bucket.available
-        bucket.available = 0
-        db.add(
-            AIWalletEvent(
-                bucket_id=bucket.id,
-                actor_id=admin.id,
-                kind="refund",
-                available_delta=-units,
-                reserved_delta=0,
-            )
+    )
+    db.add(
+        CommerceManualLedger(
+            order_id=order.id,
+            account="token",
+            direction="debit",
+            amount_cents=order.amount_cents,
+            units=units,
+            memo="人工退款收回未使用 Token",
         )
-        db.add(
-            CommerceManualLedger(
-                order_id=order.id,
-                account="token",
-                direction="debit",
-                amount_cents=order.amount_cents,
-                units=units,
-                memo="人工退款收回未使用 Token",
-            )
-        )
-    else:
-        raise ApiError(500, 50001, "商品类型配置错误")
+    )
     db.add(
         CommerceManualLedger(
             order_id=order.id,
