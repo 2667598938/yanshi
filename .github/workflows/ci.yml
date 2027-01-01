@@ -19,7 +19,8 @@ jobs:
   backend:
     name: 后端测试
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # #511: the full job took 34m45s on 7bccb68e, including process exit.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: server
@@ -49,8 +50,16 @@ jobs:
           python -m alembic upgrade head
           python -m alembic check
 
+      - name: 验证测试退出记录和失败退出码
+        run: python ../tools/test_pytest_exit_timing.py
+
       - name: 运行测试
-        run: python -m pytest -q
+        run: |
+          rc=0
+          PYTHONPATH="$GITHUB_WORKSPACE${PYTHONPATH:+:$PYTHONPATH}" \
+            python -m pytest -q -p tools.pytest_exit_timing || rc=$?
+          echo "pytest-timing phase=process_exit elapsed_s=$SECONDS rc=$rc"
+          exit "$rc"
 
   backend-audit:
     name: 后端依赖安全审计
