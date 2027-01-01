@@ -54,12 +54,19 @@ def details(bucket, units):
 
 
 def _verify_admin(db, bucket, event):
+    # A lost or moved bucket can leave a second authorization for the same
+    # recipient and key. Check both identities, including on a POST retry.
+    changes = AIPlatformAudit.changes
     audits = db.execute(
         select(AIPlatformAudit, User.created_at)
         .outerjoin(User, User.id == AIPlatformAudit.actor_id)
         .where(
             AIPlatformAudit.action == "wallet.grant",
-            AIPlatformAudit.resource_id == str(bucket.id),
+            or_(
+                AIPlatformAudit.resource_id == str(bucket.id),
+                (changes["grant_key"].as_string() == bucket.grant_key)
+                & (cast(changes["user_id"].as_string(), String) == str(bucket.user_id)),
+            ),
         )
         .limit(2)
     ).all()
@@ -68,6 +75,7 @@ def _verify_admin(db, bucket, event):
     audit, actor_created = audits[0]
     if (
         actor_created is None
+        or audit.resource_id != str(bucket.id)
         or bucket.expires_at is None
         or event.created_at < actor_created
         or audit.actor_id != event.actor_id

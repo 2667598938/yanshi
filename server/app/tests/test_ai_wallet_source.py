@@ -6,13 +6,16 @@ import pytest
 from test_ai_isolated_wallet import wallet, wallet_database
 from test_ai_platform_gateway import ADMIN, data, upstream
 
+from app.models import User
 from app.models.ai import AIPlatformAudit, AIWalletBucket, AIWalletEvent
 from app.serializers import iso
 from app.services import ai_model_governance, ai_wallet, ai_wallet_source
 from app.time import utcnow
 
 
-@pytest.mark.parametrize("fault", ["missing", "duplicate", "actor", "amount"])
+@pytest.mark.parametrize(
+    "fault", ["missing", "duplicate", "actor", "amount", "competing_audit", "moved_audit"]
+)
 def test_lost_grant_receipt_and_corrupt_source(wallet, fault, monkeypatch):
     client, admin, member, _, uid, _, sessions = wallet
     route = ADMIN + "/wallet/grants"
@@ -67,6 +70,19 @@ def test_lost_grant_receipt_and_corrupt_source(wallet, fault, monkeypatch):
             )
         elif fault == "actor":
             event.actor_id = uid
+        elif fault in ("competing_audit", "moved_audit"):
+            audit = db.query(AIPlatformAudit).filter_by(action="wallet.grant").one()
+            if fault == "moved_audit":
+                audit.resource_id = str(a + 100)
+            else:
+                db.add(
+                    AIPlatformAudit(
+                        actor_id=audit.actor_id,
+                        action=audit.action,
+                        resource_id=str(a + 100),
+                        changes=audit.changes,
+                    )
+                )
         else:
             event.available_delta = 300
             db.get(AIWalletBucket, a).available = 300
@@ -79,6 +95,11 @@ def test_lost_grant_receipt_and_corrupt_source(wallet, fault, monkeypatch):
     )["items"][0]
     assert report["consistent"] == (fault != "missing")
     assert not report["source_complete"]
+    with sessions() as db:
+        assert db.get(AIWalletBucket, a).available == (300 if fault == "amount" else 200)
+        assert db.query(AIPlatformAudit).filter_by(action="wallet.grant").count() == (
+            2 if fault == "competing_audit" else 1
+        )
     assert data(post(grant_key="another"))["bucket_id"] != a
 
 
@@ -112,6 +133,26 @@ def test_grant_lookup_distinguishes_busy_expired_and_orphan(wallet, monkeypatch)
     assert send_grant().status_code == 409
     with sessions() as db:
         assert db.query(AIWalletBucket).count() == 0
+
+
+def test_grant_key_reused_by_different_recipients(wallet):
+    client, admin, _, _, uid, _, sessions = wallet
+    route = ADMIN + "/wallet/grants"
+    with sessions() as db:
+        other = db.query(User).filter_by(email="wallet-other@example.com").one().id
+    body = dict(grant_key="shared-475", units=12, expires_at=iso(utcnow() + timedelta(hours=1)))
+    granted = {}
+    for recipient in (uid, other):
+        result = data(client.post(route, headers=admin, json=body | {"user_id": recipient}))
+        granted[recipient] = result["bucket_id"]
+    assert granted[uid] != granted[other]
+    for recipient, bid in granted.items():
+        params = {"user_id": recipient}
+        result = data(client.get(route + "/shared-475", headers=admin, params=params))
+        assert result["user_id"] == recipient and result["bucket_id"] == bid
+        assert data(client.post(route, headers=admin, json=body | params))["bucket_id"] == bid
+    with sessions() as db:
+        assert db.query(AIWalletEvent).filter_by(kind="grant").count() == 2
 
 
 @pytest.mark.parametrize(
