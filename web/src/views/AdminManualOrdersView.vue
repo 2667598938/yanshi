@@ -38,13 +38,6 @@ const awaitingReceipt = computed(
     !selected.value?.confirmed_at &&
     ['awaiting_contact', 'awaiting_payment', 'awaiting_review'].includes(selected.value?.status),
 )
-// 旧接口无法核实当前会员权益是否来自原订单，只保留明确的人工额度单退款。
-const allowLegacyRefund = computed(
-  () =>
-    selected.value?.status === 'fulfilled' &&
-    selected.value.source === 'manual' &&
-    selected.value.product?.kind === 'token',
-)
 const status = computed({
   get() {
     const value = route.query.status
@@ -120,7 +113,8 @@ function select(item) {
 async function act(action) {
   const orderNo = route.params.orderNo
   if (busy.value || !selected.value || selected.value.order_no !== orderNo) return
-  if (action === 'refund' && !allowLegacyRefund.value) return
+  // #501、#525 旧入口不能核验原收款与权益发放，禁止提交退款。
+  if (!['confirm', 'fulfill', 'reject', 'close'].includes(action)) return
   const request = detailRequest
   busy.value = true
   try {
@@ -263,7 +257,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             class="proof"
           />
         </div>
-        <p v-if="selected.status === 'fulfilled' && !allowLegacyRefund" class="hint" role="status">
+        <p v-if="selected.status === 'fulfilled'" class="hint" role="status">
           <template v-if="selected.source === 'gift'">赠送订单不能退款。</template>
           <template v-else>
             此订单的退款和权益收回已暂停。请保留原订单和收付款凭证，交由人工对账。若已线下退款，请勿再次转账。
@@ -309,9 +303,6 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           </button>
           <button v-if="awaitingReceipt" class="ghost" :disabled="busy" @click="act('close')">
             关闭
-          </button>
-          <button v-if="allowLegacyRefund" class="danger" :disabled="busy" @click="act('refund')">
-            退款并收回
           </button>
         </div>
         <p class="hint">确认收款是财务事实，不是凭截图自动判定；赠送订单金额为 0，不计收入。</p>
@@ -516,8 +507,7 @@ textarea {
   margin-top: 10px;
 }
 .primary,
-.ghost,
-.danger {
+.ghost {
   border-radius: 9px;
   padding: 8px 14px;
   cursor: pointer;
@@ -533,11 +523,6 @@ textarea {
 .ghost {
   background: transparent;
   border-color: var(--line, #ddd);
-}
-.danger {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-color: #fecaca;
 }
 .hint {
   font-size: 12px;
@@ -570,7 +555,7 @@ textarea {
   outline: 2px solid var(--primary, #2866d2);
   outline-offset: 3px;
 }
-.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+.ub-studio :is(.primary, .ghost, .btn-primary, .btn-outline) {
   min-height: 38px;
   transition:
     background-color 0.18s,
@@ -629,8 +614,5 @@ textarea {
 }
 .ub-studio .gift-form {
   min-width: 0;
-}
-.ub-studio .actions .danger {
-  border-color: #d15c67;
 }
 </style>
