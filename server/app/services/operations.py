@@ -18,7 +18,7 @@ from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
 from ..serializers import iso
 from ..time import utcnow
-from . import coupon
+from . import commerce_manual_token_refund, coupon
 from .attachments import invalid_image_keys, require_images
 from .billing import is_vip
 from .commerce import (
@@ -471,11 +471,13 @@ def _refund_manual(db, admin, order, note):
     if order.status != "fulfilled":
         raise ApiError(409, 40901, "只有已履约人工订单可退款")
     if order.source != "manual":
-        raise ApiError(409, 40901, "赠送订单不能按营业收入退款")
+        raise ApiError(409, 40901, "赠送订单不能按营业收入退款，请人工对账，勿再次转账")
     user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
-    snapshot = order.product_snapshot or {}
+    snapshot = order.product_snapshot
+    if not isinstance(snapshot, dict):
+        commerce_manual_token_refund.conflict()
     kind = snapshot.get("kind")
     if kind == "membership":
         days = int(snapshot.get("days") or 0)
@@ -494,17 +496,7 @@ def _refund_manual(db, admin, order, note):
             )
         )
     elif kind == "token":
-        grant_key = f"manual:{order.order_no}"[:80]
-        bucket = db.scalar(
-            select(AIWalletBucket).where(
-                AIWalletBucket.user_id == order.user_id,
-                AIWalletBucket.grant_key == grant_key,
-            )
-        )
-        if bucket is None:
-            raise ApiError(409, 40901, "找不到发放的 Token 批次，需人工核对")
-        if bucket.reserved or bucket.available != int(snapshot.get("token_units") or 0):
-            raise ApiError(409, 40901, "Token 已使用或存在预占，需人工处理退款")
+        bucket = commerce_manual_token_refund.unused_bucket(db, order)
         units = bucket.available
         bucket.available = 0
         db.add(
@@ -527,7 +519,7 @@ def _refund_manual(db, admin, order, note):
             )
         )
     else:
-        raise ApiError(500, 50001, "商品类型配置错误")
+        commerce_manual_token_refund.conflict()
     db.add(
         CommerceManualLedger(
             order_id=order.id,
