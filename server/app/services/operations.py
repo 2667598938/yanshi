@@ -7,15 +7,22 @@
 - 旧退款入口只支持未使用的 Token，会员订单须人工对账。
 """
 
+import hashlib
+import json
 import secrets
 from datetime import timedelta
 
 from sqlalchemy import func, select
 
 from ..errors import ApiError
-from ..models import CommerceProduct, User
+from ..models import Audit, CommerceProduct, User
 from ..models.ai import AIWalletBucket, AIWalletEvent
-from ..models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
+from ..models.operations import (
+    CommerceManualLedger,
+    CommerceManualOrder,
+    GiftReceipt,
+    OperationContact,
+)
 from ..serializers import iso
 from ..time import utcnow
 from . import coupon
@@ -539,12 +546,71 @@ def _refund_manual(db, admin, order, note):
     order.cancelled_at = utcnow()
 
 
-def admin_gift(db, admin, user, sku, note="管理员赠送", *, expected_version=None):
-    # Match prepare_order's buyer-before-product lock order.
+def _gift_fingerprint(admin_id, user_id, sku, note, version):
+    payload = json.dumps([admin_id, user_id, sku, note, version])
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def gift_receipt(db, admin_id, user_id, request_id, *, replay=False):
+    # Count all gift audits before checking ownership. A refund may change the
+    # reviewer, but must never change the original authorization.
+    rows = db.execute(
+        select(CommerceManualOrder, GiftReceipt.fingerprint, Audit.actor_id, Audit.user_id)
+        .select_from(CommerceManualOrder)
+        .join(GiftReceipt, GiftReceipt.order_no == CommerceManualOrder.order_no)
+        .join(Audit, Audit.detail == CommerceManualOrder.order_no)
+        .where(
+            GiftReceipt.request_id == str(request_id),
+            CommerceManualOrder.source == "gift",
+            CommerceManualOrder.user_id == user_id,
+            Audit.action == "admin.commerce.manual.gift",
+        )
+        .limit(2)
+    ).all()
+    if len(rows) == 1:
+        order, fingerprint, actor, recipient = rows[0]
+        snapshot = order.product_snapshot
+        if (
+            (actor, recipient) == (admin_id, user_id)
+            and isinstance(snapshot, dict)
+            and fingerprint
+            == _gift_fingerprint(
+                admin_id, user_id, snapshot.get("sku"), order.buyer_note, snapshot.get("version")
+            )
+        ):
+            return order
+    if replay:
+        raise ApiError(409, 40901, "原赠送回执与审计不一致，请人工核对")
+    raise ApiError(404, 40401, "赠送回执不存在")
+
+
+def admin_gift(db, admin, user, sku, note, *, request_id, expected_version):
+    # Reserve before checking mutable product state. PostgreSQL waits for the
+    # winning transaction, SQLite serializes writers at BEGIN IMMEDIATE.
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
     _write(db)
+    key = str(request_id)
+    fingerprint = _gift_fingerprint(admin.id, user.id, sku, note, expected_version)
+    number = manual_order_no()
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    reserved = db.scalar(
+        insert(GiftReceipt)
+        .values(request_id=key, fingerprint=fingerprint, order_no=number)
+        .on_conflict_do_nothing(index_elements=["request_id"])
+        .returning(GiftReceipt.request_id)
+    )
+    if reserved is None:
+        receipt = db.get(GiftReceipt, key)
+        if receipt.fingerprint != fingerprint:
+            raise ApiError(409, 40901, "赠送请求标识已用于其他操作")
+        order = gift_receipt(db, admin.id, user.id, key, replay=True)
+        return order, False
+
     user = lock_buyer(db, user.id)
     product = _product_for_order(db, sku)
-    if expected_version is not None and expected_version != product.version:
+    if expected_version != product.version:
         raise ApiError(409, 40901, "商品已更新，请重新核对赠送权益和期限")
     if product.kind == "membership":
         require_term_eligible(user)
@@ -552,7 +618,7 @@ def admin_gift(db, admin, user, sku, note="管理员赠送", *, expected_version
     if product.kind == "token":
         snapshot["token_valid_days"] = product.token_valid_days
     order = CommerceManualOrder(
-        order_no=manual_order_no(),
+        order_no=number,
         user_id=user.id,
         product_id=product.id,
         product_snapshot=snapshot,
@@ -570,7 +636,7 @@ def admin_gift(db, admin, user, sku, note="管理员赠送", *, expected_version
     db.add(order)
     db.flush()
     _fulfill_manual(db, order)
-    return order
+    return order, True
 
 
 def admin_list_manual_orders(db, status=None):

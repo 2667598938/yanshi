@@ -1,5 +1,7 @@
 """运营联系方式与人工购买接口。"""
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 
@@ -215,9 +217,32 @@ def admin_manual_gift(
     user = db.get(User, body.user_id)
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
-    row = operations.admin_gift(
-        db, admin, user, body.sku, body.note, expected_version=body.expected_version
+    row, created = operations.admin_gift(
+        db,
+        admin,
+        user,
+        body.sku,
+        body.note,
+        request_id=body.request_id,
+        expected_version=body.expected_version,
     )
-    audit(db, request, "admin.commerce.manual.gift", admin.id, detail=row.order_no)
+    if created:
+        audit(db, request, "admin.commerce.manual.gift", user.id, detail=row.order_no)
     db.commit()
     return ok(operations.manual_order_payload(row, db, include_admin=True))
+
+
+@router.get("/admin/commerce/manual-orders/gift/{request_id}")
+def read_gift(
+    request_id: UUID, user_id: int = Query(gt=0), db=Depends(get_db), admin=Depends(get_admin)
+):
+    row = operations.gift_receipt(db, admin.id, user_id, request_id)
+    return ok(
+        {
+            "request_id": str(request_id),
+            "user_id": user_id,
+            "order_no": row.order_no,
+            "status": row.status,
+            "sku": row.product_snapshot.get("sku"),
+        }
+    )
