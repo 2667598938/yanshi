@@ -145,3 +145,29 @@ class CommerceManualLedger(Base):
     units = Column(BigInteger(), nullable=False, default=0, server_default="0")
     memo = Column(String(300), nullable=False, default="", server_default="")
     created_at = Column(DateTime, default=now, nullable=False, index=True)
+
+
+class ManualCashReceipt(Base):
+    """Confirmed funds are held separately from revenue until fulfillment."""
+
+    __tablename__ = "commerce_manual_cash_receipts"
+    __table_args__ = (
+        CheckConstraint("amount_cents > 0", name="ck_manual_receipt_positive"),
+        UniqueConstraint("payment_reference", name="uq_manual_receipt_payment"),
+        UniqueConstraint("refund_reference", name="uq_manual_receipt_refund"),
+    )
+
+    order_id = Column(
+        ForeignKey("commerce_manual_orders.id"), primary_key=True, autoincrement=False
+    )
+    user_id = Column(ForeignKey("users.id"), nullable=False)
+    confirmed_by = Column(ForeignKey("users.id"), nullable=False)
+    confirmed_at = Column(DateTime, nullable=False)
+    amount_cents = Column(Integer, nullable=False)
+    currency = Column(String(3), nullable=False)
+    payment_channel = Column(String(16), nullable=False)
+    payment_reference = Column(String(80), nullable=False)
+    refund_reference = Column(String(80))
+    refunded_at = Column(DateTime)
+    refunded_by = Column(ForeignKey("users.id"))
+    refund_note = Column(String(500))

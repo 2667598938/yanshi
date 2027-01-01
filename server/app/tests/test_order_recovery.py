@@ -11,6 +11,7 @@ from sqlalchemy import select
 from app.models import CommerceOrder, CommercePayment, MarketingCoupon
 from app.services import payment_adapters
 from app.tests.test_checkout import ADMIN, BASE, SKU, accounts
+from app.tests.test_operations import manual_action
 from app.tests.test_order_coupons import coupon_status, discount_coupon
 from app.time import utcnow
 
@@ -78,13 +79,14 @@ def test_processing_keeps_legacy_coupon_and_payment(client):
 def test_manual_confirmation_and_cancel_serialize(client):
     admin, user, code, url = setup(client, "manual")
     transition = url.replace(BASE, ADMIN) + "/transition"
+    evidence = manual_action(client.get(url, headers=user).json()["data"])
     barrier = Barrier(2)
 
     def compete(cancel):
         barrier.wait(timeout=10)
         if cancel:
             return client.post(url + "/cancel", headers=user)
-        return client.post(transition, headers=admin, json={"action": "confirm"})
+        return client.post(transition, headers=admin, json=evidence)
 
     with ThreadPoolExecutor(2) as pool:
         results = list(pool.map(compete, [True, False]))
@@ -103,7 +105,9 @@ def test_manual_timeout_before_or_after_confirmation(client):
     assert client.post(url + "/contacted", headers=user).status_code == 409
     assert (
         client.post(
-            url.replace(BASE, ADMIN) + "/transition", headers=admin, json={"action": "confirm"}
+            url.replace(BASE, ADMIN) + "/transition",
+            headers=admin,
+            json=manual_action(client.get(url, headers=user).json()["data"]),
         ).status_code
         == 409
     )
@@ -114,7 +118,7 @@ def test_manual_timeout_before_or_after_confirmation(client):
         json=dict(sku=SKU, coupon_code=code, idempotency_key="another-manual"),
     ).json()["data"]
     transition = ADMIN + "manual-orders/" + new["order_no"] + "/transition"
-    assert client.post(transition, headers=admin, json={"action": "confirm"}).is_success
+    assert client.post(transition, headers=admin, json=manual_action(new)).is_success
     age_lock(client, code)
     assert coupon_status(client, user, code)["status"] == "locked"
     assert client.post(transition, headers=admin, json={"action": "fulfill"}).is_success
@@ -174,7 +178,8 @@ def test_concurrent_manual_delivery_grants_once_and_saves_audit(client):
 
     admin, user, code, url = setup(client, "manual")
     transition = url.replace(BASE, ADMIN) + "/transition"
-    assert client.post(transition, headers=admin, json={"action": "confirm"}).is_success
+    evidence = manual_action(client.get(url, headers=user).json()["data"])
+    assert client.post(transition, headers=admin, json=evidence).is_success
     barrier = Barrier(2)
 
     def complete(_):

@@ -18,7 +18,7 @@ from ..models.ai import AIWalletBucket, AIWalletEvent
 from ..models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
 from ..serializers import iso
 from ..time import utcnow
-from . import coupon
+from . import commerce_receipts, coupon
 from .attachments import invalid_image_keys, require_images
 from .billing import is_vip
 from .commerce import (
@@ -361,6 +361,7 @@ def cancel_manual_order(db, user, order_no):
         raise ApiError(404, 40401, "人工订单不存在")
     if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
         raise ApiError(409, 40901, "当前状态不能取消")
+    commerce_receipts.require_unpaid(db, order)
     order.status = "cancelled"
     order.cancelled_at = utcnow()
     coupon.release(db, order.order_no)
@@ -373,6 +374,7 @@ def _fulfill_manual(db, order):
         return
     if order.status != "confirmed":
         raise ApiError(409, 40901, "人工订单未确认收款，不能履约")
+    commerce_receipts.require_fulfillable(db, order)
     user = lock_buyer(db, order.user_id)
     snapshot = order.product_snapshot or {}
     kind = snapshot.get("kind")
@@ -424,19 +426,24 @@ def _fulfill_manual(db, order):
     db.flush()
 
 
-def admin_transition(db, admin, order_no, action, note=""):
+def admin_transition(db, admin, order_no, action, note="", *, evidence=None):
+    if evidence is not None and action != "confirm":
+        raise ApiError(400, 40001, "仅收款确认允许提交实收凭证")
     order = _get_manual_order(db, order_no, lock=True)
     # The router commits the transition and its audit entry together.
     if action in {"reject", "close"} and (
         order.status == "confirmed" or order.confirmed_at is not None
     ):
         raise ApiError(409, 40901, "已确认收款，不能直接驳回或关闭，请核对履约和退款记录")
+    if action in {"confirm", "reject", "close"}:
+        commerce_receipts.require_unpaid(db, order)
     if action == "confirm":
         if order.status not in {"awaiting_contact", "awaiting_payment", "awaiting_review"}:
             raise ApiError(409, 40901, "当前状态不能确认收款")
         coupon.retain(db, order)
         order.status = "confirmed"
         order.confirmed_at = utcnow()
+        commerce_receipts.confirm(db, order, admin.id, evidence)
         order.reviewer_id = admin.id
         order.review_note = note
     elif action == "fulfill":

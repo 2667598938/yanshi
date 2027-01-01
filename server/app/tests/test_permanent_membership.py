@@ -7,7 +7,7 @@ import pytest
 from app.models import CommerceLedger, CommerceOrder, CommercePayment, User
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.tests.test_help import admin_headers
-from app.tests.test_operations import h, member
+from app.tests.test_operations import h, manual_action, member
 from app.time import utcnow
 
 STORE = "/api/v1/commerce"
@@ -66,10 +66,11 @@ def test_legacy_order_rechecks_account_before_payment_or_fulfillment(client, mod
     admin, buyer, uid = setup_buyer(client, mode)
     path = "/orders" if mode == "sandbox" else "/manual-orders"
     payload = {"sku": "vip_monthly", "idempotency_key": "before-permanent"}
-    number = client.post(STORE + path, headers=buyer, json=payload).json()["data"]["order_no"]
+    created = client.post(STORE + path, headers=buyer, json=payload).json()["data"]
+    number = created["order_no"]
     transition = f"{ADMIN}/manual-orders/{number}/transition"
     if mode == "manual":
-        assert client.post(transition, headers=admin, json={"action": "confirm"}).is_success
+        assert client.post(transition, headers=admin, json=manual_action(created)).is_success
     set_permanent(client, uid)
     replay = client.post(STORE + path, headers=buyer, json=payload)
     assert replay.json()["data"]["order_no"] == number
@@ -110,7 +111,7 @@ def test_limited_manual_renewal_and_refund(client, sku, days, remaining):
     transition = f"{ADMIN}/manual-orders/{row['order_no']}/transition"
     start = utcnow()
     for action in ("confirm", "fulfill", "fulfill"):
-        assert client.post(transition, headers=admin, json={"action": action}).is_success
+        assert client.post(transition, headers=admin, json=manual_action(row, action)).is_success
     with client.app.state.session_factory() as db:
         user = db.get(User, uid)
         assert not user.vip_permanent

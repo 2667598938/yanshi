@@ -8,7 +8,7 @@ from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.models.system import Audit
 from app.routers import operations
 from app.tests.test_help import admin_headers
-from app.tests.test_operations import h, member
+from app.tests.test_operations import h, manual_action, member
 from app.tests.test_order_coupons import coupon_status, discount_coupon
 
 BASE = "/api/v1/commerce/manual-orders"
@@ -33,7 +33,7 @@ def prepare(client):
         return client.post(
             f"{ADMIN}/{number}/transition",
             headers=admin,
-            json={"action": action, "note": "核对合成订单"},
+            json=manual_action(row, action, "核对合成订单"),
         )
 
     return transition, buyer, code, row, person["user"]["id"]
