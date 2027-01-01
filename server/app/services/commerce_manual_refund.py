@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from ..errors import ApiError
 from ..models.ai import AIWalletBucket
-from ..models.operations import CommerceManualLedger
+from ..models.operations import CommerceManualLedger, GiftReceipt
 from ..models.system import Audit
 from .billing import is_legacy_permanent
 
@@ -87,11 +87,19 @@ def _check_conflicting_history(db, order, receipt):
         _reject()
 
     number = order.order_no
+    # A gift and a paid grant cannot both own this number. A partial
+    # restore can leave either the receipt or the gift audit on its own.
+    if db.scalar(select(GiftReceipt.request_id).where(GiftReceipt.order_no == number)) is not None:
+        _reject()
     # An incomplete restore can leave an audit without the corresponding
     # receipt fields. Never turn that discrepancy into a second reversal.
     same_order = Audit.detail == number
     conflict = same_order & Audit.action.in_(
-        ("admin.commerce.manual.refund", "admin.commerce.manual.unfulfilled_refund")
+        (
+            "admin.commerce.manual.gift",
+            "admin.commerce.manual.refund",
+            "admin.commerce.manual.unfulfilled_refund",
+        )
     )
     if not _has_refund(receipt):
         conflict |= (same_order & (Audit.action == PENDING_REVIEW)) | (

@@ -6,7 +6,7 @@ import pytest
 from app.errors import ApiError
 from app.models import CommerceProduct, User
 from app.models.ai import AIWalletBucket
-from app.models.operations import CommerceManualLedger, CommerceManualOrder
+from app.models.operations import CommerceManualLedger, CommerceManualOrder, GiftReceipt
 from app.models.system import Audit
 from app.services.commerce_manual_refund import record_unresolved, require_original_grant
 from app.time import utcnow
@@ -66,6 +66,8 @@ SALE_MISMATCHES = (
         "missing",
         "wrong_days",
         "previous_refund",
+        "gift_audit",
+        "gift_receipt",
         "refund_audit",
         "unfulfilled_audit",
         "pending_audit",
@@ -190,7 +192,11 @@ def test_manual_grant_requires_exact_original_proof(client, case):
                     available=1,
                 )
             )
+        if case in {"gift_receipt", "valid", "expired"}:
+            number = "MO7" if case == "gift_receipt" else "MO70"
+            db.add(GiftReceipt(request_id="gift", fingerprint="fixture", order_no=number))
         history = {
+            "gift_audit": ("admin.commerce.manual.gift", "MO7"),
             "refund_audit": ("admin.commerce.manual.refund", "MO7"),
             "unfulfilled_audit": ("admin.commerce.manual.unfulfilled_refund", "MO7"),
             "pending_audit": ("commerce.manual.membership_pending", "MO7"),
@@ -200,6 +206,7 @@ def test_manual_grant_requires_exact_original_proof(client, case):
             action, detail = history[case]
             db.add(Audit(action=action, detail=detail, actor_id=4, user_id=1))
         elif case == "valid":
+            db.add(Audit(action="admin.commerce.manual.gift", detail="MO70"))
             db.add(Audit(action="admin.commerce.manual.fulfill", detail="MO7"))
             db.add(Audit(action="admin.commerce.manual.refund", detail="MO70"))
             db.add(Audit(action="commerce.manual.membership_closed.MO70", detail="{}"))
@@ -250,6 +257,7 @@ def test_manual_grant_requires_exact_original_proof(client, case):
             in {
                 "token_bucket",
                 "foreign_token_bucket",
+                "gift_receipt",
                 "invalid_refund_reference",
             }
         ):

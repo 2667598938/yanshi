@@ -4,18 +4,25 @@
 - 用户上传的付款截图只作为待审材料，管理员必须主动确认实际收款；
 - 管理员赠送订单金额为 0，不计入营业收入；
 - 会员/Token 履约只认订单快照，重复履约幂等；
-- 退款只在未消费 Token 或可回收会员天数时自动完成，否则转人工。
+- 旧退款入口只支持未使用的 Token，会员订单须人工对账。
 """
 
+import hashlib
+import json
 import secrets
 from datetime import timedelta
 
 from sqlalchemy import func, select
 
 from ..errors import ApiError
-from ..models import CommerceProduct, User
+from ..models import Audit, CommerceProduct, User
 from ..models.ai import AIWalletBucket, AIWalletEvent
-from ..models.operations import CommerceManualLedger, CommerceManualOrder, OperationContact
+from ..models.operations import (
+    CommerceManualLedger,
+    CommerceManualOrder,
+    GiftReceipt,
+    OperationContact,
+)
 from ..serializers import iso
 from ..time import utcnow
 from . import coupon
@@ -472,62 +479,58 @@ def _refund_manual(db, admin, order, note):
         raise ApiError(409, 40901, "只有已履约人工订单可退款")
     if order.source != "manual":
         raise ApiError(409, 40901, "赠送订单不能按营业收入退款")
+    # #501: the legacy transition cannot prove which grant is still active
+    # or reconcile the original payment. A token snapshot must not mask a membership grant.
+    snapshot = order.product_snapshot
+    if (
+        not isinstance(snapshot, dict)
+        or snapshot.get("kind") != "token"
+        or db.scalar(
+            select(CommerceManualLedger.id)
+            .where(
+                CommerceManualLedger.order_id == order.id,
+                CommerceManualLedger.account == "membership",
+            )
+            .limit(1)
+        )
+        is not None
+    ):
+        raise ApiError(409, 40901, "人工会员退款已暂停，请保留原凭证并人工对账，勿再次转账")
     user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
     if user is None:
         raise ApiError(404, 40401, "用户不存在")
-    snapshot = order.product_snapshot or {}
-    kind = snapshot.get("kind")
-    if kind == "membership":
-        days = int(snapshot.get("days") or 0)
-        if days <= 0:
-            raise ApiError(500, 50001, "会员商品天数配置错误")
-        if user.vip_until:
-            user.vip_until = max(utcnow(), user.vip_until - timedelta(days=days))
-        db.add(
-            CommerceManualLedger(
-                order_id=order.id,
-                account="membership",
-                direction="debit",
-                amount_cents=order.amount_cents,
-                units=days,
-                memo=f"人工退款收回会员 {days} 天",
-            )
+    grant_key = f"manual:{order.order_no}"[:80]
+    bucket = db.scalar(
+        select(AIWalletBucket).where(
+            AIWalletBucket.user_id == order.user_id,
+            AIWalletBucket.grant_key == grant_key,
         )
-    elif kind == "token":
-        grant_key = f"manual:{order.order_no}"[:80]
-        bucket = db.scalar(
-            select(AIWalletBucket).where(
-                AIWalletBucket.user_id == order.user_id,
-                AIWalletBucket.grant_key == grant_key,
-            )
+    )
+    if bucket is None:
+        raise ApiError(409, 40901, "找不到发放的 Token 批次，需人工核对")
+    if bucket.reserved or bucket.available != int(snapshot.get("token_units") or 0):
+        raise ApiError(409, 40901, "Token 已使用或存在预占，需人工处理退款")
+    units = bucket.available
+    bucket.available = 0
+    db.add(
+        AIWalletEvent(
+            bucket_id=bucket.id,
+            actor_id=admin.id,
+            kind="refund",
+            available_delta=-units,
+            reserved_delta=0,
         )
-        if bucket is None:
-            raise ApiError(409, 40901, "找不到发放的 Token 批次，需人工核对")
-        if bucket.reserved or bucket.available != int(snapshot.get("token_units") or 0):
-            raise ApiError(409, 40901, "Token 已使用或存在预占，需人工处理退款")
-        units = bucket.available
-        bucket.available = 0
-        db.add(
-            AIWalletEvent(
-                bucket_id=bucket.id,
-                actor_id=admin.id,
-                kind="refund",
-                available_delta=-units,
-                reserved_delta=0,
-            )
+    )
+    db.add(
+        CommerceManualLedger(
+            order_id=order.id,
+            account="token",
+            direction="debit",
+            amount_cents=order.amount_cents,
+            units=units,
+            memo="人工退款收回未使用 Token",
         )
-        db.add(
-            CommerceManualLedger(
-                order_id=order.id,
-                account="token",
-                direction="debit",
-                amount_cents=order.amount_cents,
-                units=units,
-                memo="人工退款收回未使用 Token",
-            )
-        )
-    else:
-        raise ApiError(500, 50001, "商品类型配置错误")
+    )
     db.add(
         CommerceManualLedger(
             order_id=order.id,
@@ -543,12 +546,71 @@ def _refund_manual(db, admin, order, note):
     order.cancelled_at = utcnow()
 
 
-def admin_gift(db, admin, user, sku, note="管理员赠送", *, expected_version=None):
-    # Match prepare_order's buyer-before-product lock order.
+def _gift_fingerprint(admin_id, user_id, sku, note, version):
+    payload = json.dumps([admin_id, user_id, sku, note, version])
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def gift_receipt(db, admin_id, user_id, request_id, *, replay=False):
+    # Count all gift audits before checking ownership. A refund may change the
+    # reviewer, but must never change the original authorization.
+    rows = db.execute(
+        select(CommerceManualOrder, GiftReceipt.fingerprint, Audit.actor_id, Audit.user_id)
+        .select_from(CommerceManualOrder)
+        .join(GiftReceipt, GiftReceipt.order_no == CommerceManualOrder.order_no)
+        .join(Audit, Audit.detail == CommerceManualOrder.order_no)
+        .where(
+            GiftReceipt.request_id == str(request_id),
+            CommerceManualOrder.source == "gift",
+            CommerceManualOrder.user_id == user_id,
+            Audit.action == "admin.commerce.manual.gift",
+        )
+        .limit(2)
+    ).all()
+    if len(rows) == 1:
+        order, fingerprint, actor, recipient = rows[0]
+        snapshot = order.product_snapshot
+        if (
+            (actor, recipient) == (admin_id, user_id)
+            and isinstance(snapshot, dict)
+            and fingerprint
+            == _gift_fingerprint(
+                admin_id, user_id, snapshot.get("sku"), order.buyer_note, snapshot.get("version")
+            )
+        ):
+            return order
+    if replay:
+        raise ApiError(409, 40901, "原赠送回执与审计不一致，请人工核对")
+    raise ApiError(404, 40401, "赠送回执不存在")
+
+
+def admin_gift(db, admin, user, sku, note, *, request_id, expected_version):
+    # Reserve before checking mutable product state. PostgreSQL waits for the
+    # winning transaction, SQLite serializes writers at BEGIN IMMEDIATE.
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
     _write(db)
+    key = str(request_id)
+    fingerprint = _gift_fingerprint(admin.id, user.id, sku, note, expected_version)
+    number = manual_order_no()
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    reserved = db.scalar(
+        insert(GiftReceipt)
+        .values(request_id=key, fingerprint=fingerprint, order_no=number)
+        .on_conflict_do_nothing(index_elements=["request_id"])
+        .returning(GiftReceipt.request_id)
+    )
+    if reserved is None:
+        receipt = db.get(GiftReceipt, key)
+        if receipt.fingerprint != fingerprint:
+            raise ApiError(409, 40901, "赠送请求标识已用于其他操作")
+        order = gift_receipt(db, admin.id, user.id, key, replay=True)
+        return order, False
+
     user = lock_buyer(db, user.id)
     product = _product_for_order(db, sku)
-    if expected_version is not None and expected_version != product.version:
+    if expected_version != product.version:
         raise ApiError(409, 40901, "商品已更新，请重新核对赠送权益和期限")
     if product.kind == "membership":
         require_term_eligible(user)
@@ -556,7 +618,7 @@ def admin_gift(db, admin, user, sku, note="管理员赠送", *, expected_version
     if product.kind == "token":
         snapshot["token_valid_days"] = product.token_valid_days
     order = CommerceManualOrder(
-        order_no=manual_order_no(),
+        order_no=number,
         user_id=user.id,
         product_id=product.id,
         product_snapshot=snapshot,
@@ -574,7 +636,7 @@ def admin_gift(db, admin, user, sku, note="管理员赠送", *, expected_version
     db.add(order)
     db.flush()
     _fulfill_manual(db, order)
-    return order
+    return order, True
 
 
 def admin_list_manual_orders(db, status=None):

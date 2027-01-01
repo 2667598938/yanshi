@@ -145,3 +145,11 @@ class CommerceManualLedger(Base):
     units = Column(BigInteger(), nullable=False, default=0, server_default="0")
     memo = Column(String(300), nullable=False, default="", server_default="")
     created_at = Column(DateTime, default=now, nullable=False, index=True)
+
+
+class GiftReceipt(Base):
+    __tablename__ = "commerce_gift_receipts"
+
+    request_id = Column(String(36), primary_key=True)
+    fingerprint = Column(String(64), nullable=False)
+    order_no = Column(String(32), nullable=False, unique=True)
