@@ -398,6 +398,7 @@ def prepare_order(db, settings, user, sku, key, code, confirmation, *, manual):
             continue
         if (
             manual != (model is CommerceManualOrder)
+            or (model is CommerceManualOrder and old.source != "manual")
             or old.product_snapshot.get("sku") != sku
             or (old.coupon_code or "") != code.strip().upper()
         ):

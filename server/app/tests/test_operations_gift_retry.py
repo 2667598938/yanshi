@@ -91,12 +91,21 @@ def test_gift_retry(client, monkeypatch, sku, account):
     with session() as db:
         order = db.query(CommerceManualOrder).filter_by(user_id=uid).one()
         assert order.order_no == a
+        binding = order.idempotency_key
         assert (
             db.query(CommerceManualLedger).filter_by(order_id=order.id, account=account).count()
             == 1
         )
         audit = db.query(Audit).filter_by(action="admin.commerce.manual.gift", user_id=uid).one()
         assert audit.actor_id == actor and audit.detail == a
+    assert (
+        client.post(
+            "/api/v1/commerce/manual-orders",
+            headers=recipient,
+            json={"idempotency_key": binding, "sku": sku},
+        ).status_code
+        == 409
+    )
     assert post(request_id=str(uuid4())).json()["data"]["order_no"] != a
     other = h(member(client, headers, "other-admin@test.com")["access_token"])
     with session.begin() as db:
@@ -117,8 +126,10 @@ def test_gift_retry(client, monkeypatch, sku, account):
         if removed_actor is not None:
             with session.begin() as db:
                 db.query(Audit).filter_by(action=action, detail=a, actor_id=removed_actor).delete()
-        for auth in (headers, other):
-            assert client.get(path, headers=auth, params={"user_id": uid}).status_code == 404
+        conflict = client.get(path, headers=headers, params={"user_id": uid})
+        assert conflict.status_code == 409
+        assert conflict.json()["detail"] == "gift_receipt_inconsistent"
+        assert client.get(path, headers=other, params={"user_id": uid}).status_code == 404
         assert post().status_code == 409
 
 
@@ -153,3 +164,84 @@ def test_receipt_downgrade_guard(tmp_path, monkeypatch):
             == "ba873ad1cd25"
         )
     engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "damage", ["audit", "duplicate", "receipt", "recipient", "fingerprint", "legacy", "amount"]
+)
+def test_gift_lost_response_remains_pending(client, damage):
+    admin = h(login(client, "admin@test.com", "Admin2028")["access_token"])
+    member(client, admin)
+    other = h(member(client, admin, "observer@example.com")["access_token"])
+    session = client.app.state.session_factory
+    with session.begin() as db:
+        uid = db.query(User).filter_by(email="manual@test.com").one().id
+        second = db.query(User).filter_by(email="observer@example.com").one()
+        second.role = "admin"
+        other_id = second.id
+    key = str(uuid4())
+    data = dict(user_id=uid, request_id=key, sku="vip_monthly", expected_version=1)
+
+    def read(headers, request_id=key, target=uid):
+        return client.get(f"{URL}/{request_id}", headers=headers, params={"user_id": target})
+
+    unknown = read(other, str(uuid4()))
+    assert unknown.status_code == 404
+    assert unknown.json()["detail"] == "gift_receipt_unverified"
+    assert "不存在" not in unknown.json()["message"]
+    assert read(admin).json() == unknown.json()
+    sent = client.post(URL, headers=admin, json=data)
+    assert sent.is_success
+    assert key not in sent.text
+    with session.begin() as db:
+        receipt = db.get(GiftReceipt, key)
+        number = receipt.order_no
+        audit = db.query(Audit).filter_by(action="admin.commerce.manual.gift", detail=number).one()
+        order = db.query(CommerceManualOrder).filter_by(order_no=number).one()
+        binding = order.idempotency_key
+        assert binding and key not in binding and binding not in sent.text
+        if damage == "legacy":
+            order.idempotency_key = None
+        elif damage == "amount":
+            order.amount_cents = 1
+        elif damage == "audit":
+            db.delete(audit)
+        elif damage == "duplicate":
+            db.add(Audit(action=audit.action, actor_id=other_id, user_id=uid, detail=number))
+        elif damage == "receipt":
+            db.delete(receipt)
+        elif damage == "recipient":
+            audit.user_id = other_id
+        else:
+            receipt.fingerprint = "0" * 64
+
+    if damage == "legacy":
+        assert read(admin).json()["data"]["order_no"] == number
+        assert client.post(URL, headers=admin, json=data).json()["data"]["order_no"] == number
+        with session.begin() as db:
+            db.query(Audit).filter_by(action="admin.commerce.manual.gift", detail=number).delete()
+
+    def state():
+        with session() as db:
+            return (
+                db.get(User, uid).vip_until,
+                db.query(CommerceManualOrder).count(),
+                db.query(CommerceManualLedger).count(),
+                db.query(GiftReceipt).count(),
+                db.query(Audit).filter_by(action="admin.commerce.manual.gift").count(),
+            )
+
+    before = state()
+    denied = read(other)
+    assert denied.status_code == 404 and denied.json() == unknown.json()
+    wrong_recipient = read(admin, target=other_id)
+    assert wrong_recipient.status_code == 404 and wrong_recipient.json() == unknown.json()
+    lost = read(admin)
+    retry = client.post(URL, headers=admin, json=data)
+    assert (lost.status_code, retry.status_code, state() == before) == (409, 409, True)
+    assert lost.json()["detail"] == "gift_receipt_inconsistent"
+    assert number not in lost.text
+    if damage == "receipt":
+        assert client.post(URL, headers=other, json=data).status_code == 409
+        assert client.post(URL, headers=admin, json=data | {"user_id": other_id}).status_code == 409
+        assert state() == before
