@@ -146,9 +146,16 @@ onBeforeUnmount(() => {
 })
 const giftSlot = computed(() => `yanshi:pending-gift:${auth.user?.id}`)
 const pendingGift = ref(null)
+const denialReason = ref(null)
+const denialLabels = {
+  version_changed: '商品版本已变更',
+  permanent_member: '永久会员不适用',
+  unavailable: '商品不可用',
+}
 const storageBlocked = ref(false)
 const giftNotice = ref('')
 function restoreGift() {
+  denialReason.value = null
   pendingGift.value = null
   storageBlocked.value = false
   giftNotice.value = ''
@@ -157,7 +164,7 @@ function restoreGift() {
   try {
     const saved = localStorage.getItem(giftSlot.value) ?? sessionStorage.getItem(giftSlot.value)
     if (!saved) return
-    const { request_id, user_id, sku } = JSON.parse(saved)
+    const { request_id, user_id, sku, expected_version } = JSON.parse(saved)
     if (
       !Number.isSafeInteger(user_id) ||
       user_id < 1 ||
@@ -166,7 +173,8 @@ function restoreGift() {
       !/^[a-f0-9-]{36}$/i.test(request_id)
     )
       throw new Error()
-    pendingGift.value = { request_id, user_id, sku }
+    // 旧记录仍可核对已履约订单，不能用当前目录补填原版本。
+    pendingGift.value = { request_id, user_id, sku, expected_version }
   } catch {
     storageBlocked.value = true
   }
@@ -196,22 +204,39 @@ function clearGift() {
   }
   restoreGift()
 }
-async function inspectGift() {
+async function inspectGift(confirmReason = null) {
   if (busy.value || !pendingGift.value) return
   const current = giftSession()
-  const { request_id, user_id, sku } = pendingGift.value
+  const { request_id, user_id, sku, expected_version } = pendingGift.value
+  denialReason.value = null
+  giftNotice.value = ''
   busy.value = true
   try {
     const row = await adminCommerceApi.giftReceipt(request_id, user_id)
     if (!current()) return
-    if (
-      row?.request_id !== request_id ||
-      row.user_id !== user_id ||
-      row.sku !== sku ||
-      typeof row.order_no !== 'string' ||
-      !row.order_no.trim() ||
-      row.status !== 'fulfilled'
-    )
+    if (row?.request_id !== request_id || row.user_id !== user_id || row.sku !== sku)
+      throw new Error()
+    if (row.status === 'not_issued') {
+      if (
+        row.order_no !== null ||
+        !Number.isSafeInteger(expected_version) ||
+        expected_version < 1 ||
+        row.expected_version !== expected_version ||
+        typeof row.reason !== 'string' ||
+        !Object.hasOwn(denialLabels, row.reason)
+      )
+        throw new Error()
+      // 结案时重新读取同一回执。原因变化需再次核对，失败则继续待核。
+      if (confirmReason !== row.reason) {
+        denialReason.value = row.reason
+        return
+      }
+      clearGift()
+      giftNotice.value = '已核对未发放回执并结案。如需赠送，请重新选择用户和商品。'
+      await load()
+      return
+    }
+    if (typeof row.order_no !== 'string' || !row.order_no.trim() || row.status !== 'fulfilled')
       throw new Error()
     clearGift()
     giftNotice.value = `原赠送订单 ${row.order_no} · ${STATUS[row.status]}`
@@ -247,10 +272,10 @@ async function sendGift() {
       request_id: crypto.randomUUID(),
       user_id: Number(gift.value.user_id),
       sku: gift.value.sku,
+      expected_version: giftProduct.value.version,
     }
     const payload = {
       ...key,
-      expected_version: giftProduct.value.version,
       note: gift.value.note || '管理员赠送',
     }
     // 从能力确认到请求结束只允许一个标签页经办。失联时保留原键，禁止换键补发。
@@ -475,10 +500,27 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         </p>
         <div v-else-if="pendingGift" class="gift-form">
           <p class="hint">
-            用户 {{ pendingGift.user_id }} 的 {{ pendingGift.sku }} 赠送尚未确认，请勿重复发放。
+            用户 {{ pendingGift.user_id }} · {{ pendingGift.sku }}
+            <template v-if="Number.isSafeInteger(pendingGift.expected_version)">
+              · 版本 {{ pendingGift.expected_version }}</template
+            >
             <br />授权编号 {{ pendingGift.request_id }}
+            <br />
+            <span v-if="denialReason" role="status"
+              >未发放（{{ denialLabels[denialReason] }}）。请核对用户、商品和授权编号后结案。</span
+            >
+            <template v-else>赠送尚未确认，请勿重复发放。</template>
           </p>
-          <button class="primary" :disabled="busy" @click="inspectGift">查询原赠送回执</button>
+          <button class="primary" :disabled="busy" @click="inspectGift()">查询原赠送回执</button>
+          <button
+            v-if="denialReason"
+            class="ghost"
+            data-testid="close-unissued-gift"
+            :disabled="busy"
+            @click="inspectGift(denialReason)"
+          >
+            已核对未发放，确认结案
+          </button>
         </div>
         <div v-else class="gift-form">
           <select :disabled="busy" v-model="gift.user_id">

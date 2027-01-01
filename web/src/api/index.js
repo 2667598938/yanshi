@@ -420,6 +420,7 @@ export const adminCommerceApi = {
   giftReceipt: (requestId, user_id) =>
     http.get(`/admin/commerce/manual-orders/gift/${encodeURIComponent(requestId)}`, {
       query: { user_id },
+      expectedStatus: 200,
     }),
   // 失联后只能查原授权，刷新登录状态也不能自动重放发放。
   giftManual: (body) =>

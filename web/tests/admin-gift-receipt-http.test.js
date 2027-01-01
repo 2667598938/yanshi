@@ -120,3 +120,105 @@ it('POST 返回 401 不自动重发赠送', async () => {
   expect(lookups).toHaveLength(2)
   expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(posts[0].request_id)
 })
+
+function denial(body, changes = {}) {
+  const { request_id, sku, expected_version, user_id } = body
+  return {
+    request_id,
+    sku,
+    expected_version,
+    user_id,
+    status: 'not_issued',
+    reason: 'version_changed',
+    order_no: null,
+    ...changes,
+  }
+}
+
+const closeButton = () => view.find('[data-testid="close-unissued-gift"]')
+
+it.each(['version_changed', 'permanent_member', 'unavailable'])(
+  '只有核对后再次查到相同拒绝回执才结案 %s',
+  async (reason) => {
+    const { posts, lookups, query } = await submit(response(404, unknown))
+    const original = posts[0]
+    const receipt = denial(original, { reason })
+    expect(JSON.parse(localStorage.getItem(slot))).toEqual({
+      request_id: original.request_id,
+      user_id: 42,
+      sku: 'month',
+      expected_version: 3,
+    })
+    expect(closeButton().exists()).toBe(false)
+    await query(() => ok(receipt))
+    expect(view.text()).toContain('未发放')
+    expect(localStorage.getItem(slot)).not.toBeNull()
+    await closeButton().trigger('click')
+    await flushPromises()
+    expect(localStorage.getItem(slot)).toBeNull()
+    expect(lookups).toHaveLength(4)
+    expect(lookups.every((u) => u.endsWith(original.request_id + '?user_id=42'))).toBe(true)
+    expect(posts).toHaveLength(1)
+    expect(view.findAll('.gift-form select').map((s) => s.element.value)).toEqual(['', ''])
+  },
+)
+
+it('拒绝回执证据不足、非 200、业务失败或核对时回执失效，都不能解除原授权', async () => {
+  const { posts, query } = await submit(response(404, unknown))
+  const receipt = denial(posts[0])
+  await query(() => ok(receipt))
+  expect(closeButton().exists()).toBe(true)
+  for (const change of [
+    { request_id: crypto.randomUUID() },
+    { user_id: 43 },
+    { sku: 'other' },
+    { expected_version: 4 },
+    { expected_version: '3' },
+    { expected_version: undefined },
+    { reason: 'other' },
+    { reason: 'toString' },
+    { order_no: undefined },
+    { order_no: 'G' },
+    { status: 'failed' },
+  ]) {
+    await query(() => ok({ ...receipt, ...change }))
+    expect(closeButton().exists()).toBe(false)
+  }
+  for (const reply of [
+    () => response(202, { code: 0, data: receipt }),
+    () => response(200, { code: 40901, data: receipt }),
+    () => response(404, unknown),
+    () => response(409, conflict),
+  ]) {
+    await query(reply)
+    expect(closeButton().exists()).toBe(false)
+  }
+  const getReceipt = vi
+    .fn()
+    .mockResolvedValueOnce(ok(receipt))
+    .mockResolvedValueOnce(response(404, unknown))
+  await query(getReceipt)
+  await closeButton().trigger('click')
+  await flushPromises()
+  expect(closeButton().exists()).toBe(false)
+  expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(posts[0].request_id)
+  expect(posts).toHaveLength(1)
+})
+
+it('老记录不能从当前目录补版本，管理员切换后不得沿用此前的结案依据', async () => {
+  const { posts, query } = await submit(response(404, unknown))
+  const auth = useAuthStore()
+  await query(() => ok(denial(posts[0])))
+  expect(closeButton().exists()).toBe(true)
+  auth.user = { id: 8, role: 'admin' }
+  await flushPromises()
+  expect(closeButton().exists()).toBe(false)
+  const { request_id, sku, user_id } = posts[0]
+  localStorage.setItem(slot, JSON.stringify({ request_id, sku, user_id }))
+  auth.user = { id: 7, role: 'admin' }
+  await flushPromises()
+  await query(() => ok(denial(posts[0])))
+  expect(closeButton().exists()).toBe(false)
+  expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(request_id)
+  expect(posts).toHaveLength(1)
+})

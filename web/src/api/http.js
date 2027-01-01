@@ -48,7 +48,7 @@ function buildOptions(method, body, headers) {
 async function request(
   method,
   path,
-  { body, query, auth = true, raw = false, timeoutMs, retryOn401 = true } = {},
+  { body, query, auth = true, raw = false, timeoutMs, retryOn401 = true, expectedStatus } = {},
 ) {
   const sync = path.startsWith('/sync/') ? syncSession() : null
   sync?.assertCurrent()
@@ -108,7 +108,12 @@ async function request(
     return { res, data }
   }
 
-  if (!res.ok || !data || data.code !== 0) {
+  if (
+    !res.ok ||
+    (expectedStatus !== undefined && res.status !== expectedStatus) ||
+    !data ||
+    data.code !== 0
+  ) {
     const err = new Error(data?.message || `请求失败（${res.status}）`)
     err.code = data?.code
     err.status = res.status
