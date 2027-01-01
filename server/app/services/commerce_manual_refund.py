@@ -5,6 +5,7 @@ import re
 from sqlalchemy import select
 
 from ..errors import ApiError
+from ..models.ai import AIWalletBucket
 from ..models.operations import CommerceManualLedger
 from ..models.system import Audit
 from .billing import is_legacy_permanent
@@ -72,7 +73,20 @@ def _has_refund(receipt):
     )
 
 
-def _check_refund_history(db, number, receipt):
+def _check_conflicting_history(db, order, receipt):
+    # A manual order grants either membership or tokens. A matching token
+    # bucket contradicts the sale even if restored under another buyer.
+    if (
+        db.scalar(
+            select(AIWalletBucket.id)
+            .where(AIWalletBucket.grant_key == manual_source(order))
+            .limit(1)
+        )
+        is not None
+    ):
+        _reject()
+
+    number = order.order_no
     # An incomplete restore can leave an audit without the corresponding
     # receipt fields. Never turn that discrepancy into a second reversal.
     same_order = Audit.detail == number
@@ -122,7 +136,7 @@ def _verify_original(db, order, buyer, receipt, evidence, now):
         or getattr(evidence, "payment_reference", None) != receipt.payment_reference
         or evidence.amount_cents != order.amount_cents
         or evidence.currency != order.currency
-        or not evidence.refund_reference.strip()
+        or not re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", evidence.refund_reference or "")
         or not evidence.note.strip()
     ):
         _reject()
@@ -149,7 +163,7 @@ def _verify_original(db, order, buyer, receipt, evidence, now):
         for row in entries
     ):
         _reject()
-    _check_refund_history(db, order.order_no, receipt)
+    _check_conflicting_history(db, order, receipt)
     return days
 
 

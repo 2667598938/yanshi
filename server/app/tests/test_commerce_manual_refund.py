@@ -4,7 +4,9 @@ from types import SimpleNamespace
 import pytest
 
 from app.errors import ApiError
-from app.models.operations import CommerceManualLedger
+from app.models import CommerceProduct, User
+from app.models.ai import AIWalletBucket
+from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.models.system import Audit
 from app.services.commerce_manual_refund import record_unresolved, require_original_grant
 from app.time import utcnow
@@ -30,6 +32,9 @@ from app.time import utcnow
         "invalid_days",
         "blank_reference",
         "invalid_reference",
+        "invalid_refund_reference",
+        "token_bucket",
+        "foreign_token_bucket",
         "unknown_channel",
         "receipt_before_confirmation",
         "credit_after_fulfillment",
@@ -52,10 +57,7 @@ from app.time import utcnow
         "closed_audit",
     ],
 )
-def test_manual_grant_requires_exact_original_proof(case):
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import Session
-
+def test_manual_grant_requires_exact_original_proof(client, case):
     now = utcnow()
     order = SimpleNamespace(
         id=7,
@@ -110,6 +112,8 @@ def test_manual_grant_requires_exact_original_proof(case):
         receipt.payment_reference = " "
     if case == "invalid_reference":
         receipt.payment_reference = evidence.payment_reference = "offline 7"
+    if case == "invalid_refund_reference":
+        evidence.refund_reference = "refund 7"
     if case == "receipt_before_confirmation":
         receipt.confirmed_at = order.confirmed_at - timedelta(seconds=1)
     if case == "credit_after_fulfillment":
@@ -127,10 +131,24 @@ def test_manual_grant_requires_exact_original_proof(case):
         receipt.refund_reference = evidence.refund_reference
         receipt.refund_note = evidence.note
         now += timedelta(seconds=1)
-    engine = create_engine("sqlite://")
-    CommerceManualLedger.__table__.create(engine)
-    Audit.__table__.create(engine)
-    with Session(engine) as db:
+    # Use the configured test database, including its foreign keys, on both engines.
+    with client.app.state.session_factory() as db:
+        db.add(User(id=4, email="actor@example.invalid", nickname="actor", password_hash="fixture"))
+        product = CommerceProduct(
+            sku="fixture-membership", kind="membership", title="合成会员", price_cents=1900, days=30
+        )
+        db.add(product)
+        db.flush()
+        db.add(CommerceManualOrder(product_id=product.id, **vars(order)))
+        db.flush()
+        if case in {"token_bucket", "foreign_token_bucket", "valid"}:
+            db.add(
+                AIWalletBucket(
+                    user_id=4 if case == "foreign_token_bucket" else 1,
+                    grant_key="manual:MO70" if case == "valid" else "manual:MO7",
+                    available=1,
+                )
+            )
         history = {
             "refund_audit": ("admin.commerce.manual.refund", "MO7"),
             "unfulfilled_audit": ("admin.commerce.manual.unfulfilled_refund", "MO7"),
@@ -183,7 +201,11 @@ def test_manual_grant_requires_exact_original_proof(case):
 
         # The same residual audit also forbids filling in a missing refund
         # after a new grant has replaced the original one.
-        if case in history:
+        if case in history or case in {
+            "token_bucket",
+            "foreign_token_bucket",
+            "invalid_refund_reference",
+        }:
             buyer.vip_source_order_no = "YS8"
         original_order = vars(order).copy()
         original_buyer = vars(buyer).copy()
