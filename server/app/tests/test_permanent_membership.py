@@ -6,6 +6,8 @@ import pytest
 
 from app.models import CommerceLedger, CommerceOrder, CommercePayment, User
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
+from app.models.system import Audit
+from app.services import operations
 from app.tests.test_help import admin_headers
 from app.tests.test_operations import h, member
 from app.time import utcnow
@@ -97,7 +99,7 @@ def test_legacy_order_rechecks_account_before_payment_or_fulfillment(client, mod
     "sku,days", [("vip_monthly", 30), ("vip_quarterly", 90), ("vip_yearly", 365)]
 )
 @pytest.mark.parametrize("remaining", [10, -10])
-def test_limited_manual_renewal_and_refund(client, sku, days, remaining):
+def test_limited_manual_renewal_blocks_legacy_refund(client, sku, days, remaining):
     admin, buyer, uid = setup_buyer(client, "manual")
     previous = utcnow() + timedelta(days=remaining)
     with client.app.state.session_factory.begin() as db:
@@ -120,22 +122,93 @@ def test_limited_manual_renewal_and_refund(client, sku, days, remaining):
         else:
             assert start <= base <= utcnow()
         assert db.query(CommerceManualLedger).filter_by(account="membership").one().units == days
-    assert client.post(
-        transition, headers=admin, json={"action": "refund", "note": "测试退款"}
-    ).is_success
+        expiry = user.vip_until
+    response = client.post(transition, headers=admin, json={"action": "refund", "note": "测试退款"})
+    assert response.status_code == 409
+    assert "人工对账" in response.json()["message"] and "勿再次转账" in response.json()["message"]
     with client.app.state.session_factory() as db:
         user = db.get(User, uid)
-        assert not user.vip_permanent
-        if remaining > 0:
-            assert user.vip_until == previous
-        else:
-            assert user.vip_until <= utcnow()
-        assert db.query(CommerceManualOrder).one().status == "refunded"
-        entries = db.query(CommerceManualLedger).filter_by(account="membership").all()
-        assert sorted((e.direction, e.units) for e in entries) == [
-            ("credit", days),
-            ("debit", days),
+        assert not user.vip_permanent and user.vip_until == expiry
+        order = db.query(CommerceManualOrder).one()
+        assert order.status == "fulfilled" and order.cancelled_at is None
+        entries = db.query(CommerceManualLedger).all()
+        assert sorted((e.account, e.direction, e.units, e.amount_cents) for e in entries) == [
+            ("cash", "credit", 0, row["amount_cents"]),
+            ("membership", "credit", days, row["amount_cents"]),
         ]
+
+
+@pytest.mark.parametrize("replacement", ["manual", "sandbox", "permanent"])
+def test_expired_manual_refund_preserves_later_membership(client, monkeypatch, replacement):
+    admin, buyer, uid = setup_buyer(client, "manual")
+
+    def purchase(key):
+        response = client.post(
+            STORE + "/manual-orders",
+            headers=buyer,
+            json={"sku": "vip_monthly", "idempotency_key": key},
+        )
+        assert response.is_success
+        url = ADMIN + "/manual-orders/" + response.json()["data"]["order_no"]
+        for action in ("confirm", "fulfill"):
+            assert client.post(
+                url + "/transition", headers=admin, json={"action": action}
+            ).is_success
+        return url
+
+    with monkeypatch.context() as patch:
+        patch.setattr(operations, "utcnow", lambda: utcnow() - timedelta(days=35))
+        original = purchase("expired-manual-A")
+    with client.app.state.session_factory() as db:
+        age = utcnow() - db.get(User, uid).vip_until
+        assert timedelta(days=4) < age < timedelta(days=6)
+
+    if replacement == "manual":
+        assert purchase("later-manual-B") != original
+    elif replacement == "sandbox":
+        assert client.put(
+            ADMIN + "/config", headers=admin, json={"payment_mode": "sandbox"}
+        ).is_success
+        order = client.post(
+            STORE + "/orders",
+            headers=buyer,
+            json={"sku": "vip_monthly", "idempotency_key": "later-sandbox-B"},
+        ).json()["data"]
+        assert client.post(
+            f"{STORE}/orders/{order['order_no']}/sandbox-pay", headers=buyer
+        ).is_success
+    else:
+        set_permanent(client, uid)
+
+    def snapshot():
+        with client.app.state.session_factory() as db:
+            user = db.get(User, uid)
+            assert user.vip_permanent == (replacement == "permanent")
+            if not user.vip_permanent:
+                assert user.vip_until > utcnow() + timedelta(days=29)
+            assert db.query(Audit).filter_by(action="admin.commerce.manual.refund").count() == 0
+            assert db.query(CommerceManualLedger).filter_by(direction="debit").count() == 0
+            return (
+                user.vip_until,
+                user.vip_expiry_notified_until,
+                db.query(CommerceManualOrder.__table__).order_by(CommerceManualOrder.id).all(),
+                db.query(CommerceManualLedger.__table__).order_by(CommerceManualLedger.id).all(),
+                db.query(CommerceLedger.__table__).order_by(CommerceLedger.id).all(),
+            )
+
+    detail = client.get(original, headers=admin).json()["data"]
+    assert detail["status"] == "fulfilled"
+    before = snapshot()
+    for _ in range(2):
+        result = client.post(
+            original + "/transition",
+            headers=admin,
+            json={"action": "refund", "note": "已线下退款，请核对"},
+        )
+        assert result.status_code == 409
+        assert "勿再次转账" in result.json()["message"]
+        assert snapshot() == before
+        assert client.get(original, headers=admin).json()["data"] == detail
 
 
 def test_confirmed_sandbox_receipt_does_not_convert_permanent_account(client):
