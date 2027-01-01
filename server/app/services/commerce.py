@@ -38,6 +38,8 @@ from .billing import VIP_PLANS_DEFAULT, is_legacy_permanent
 MODES = {"disabled", "manual", "sandbox", "wechat", "alipay"}
 REAL_PROVIDERS = {"wechat", "alipay"}
 PAYMENT_EXCEPTIONS = {"duplicate_paid", "paid_after_close"}
+MEMBERSHIP_REVIEW = "commerce.refund.membership_review"
+MEMBERSHIP_RECONCILED = "commerce.refund.reconciled."
 
 
 def _write(db):
@@ -1131,15 +1133,15 @@ def _owns_membership_term(db, order, user, now):
         or db.scalar(
             select(CommerceRefund.id).where(
                 CommerceRefund.order_id == order.id,
-                # A keep-membership receipt closes the queue item only. The
-                # original ownership ambiguity still rules out later debits.
+                # A resolution never authorizes another debit. Either audit
+                # alone must still protect the term after an incomplete restore.
                 CommerceRefund.membership_review_required.is_(True)
                 | CommerceRefund.refund_no.in_(
-                    select(Audit.detail).where(
-                        Audit.action == "commerce.refund.membership_review",
-                        Audit.user_id == order.user_id,
-                    )
-                ),
+                    select(Audit.detail).where(Audit.action == MEMBERSHIP_REVIEW)
+                )
+                | select(Audit.id)
+                .where(Audit.action == MEMBERSHIP_RECONCILED + CommerceRefund.refund_no)
+                .exists(),
             )
         )
     ):
@@ -1175,7 +1177,7 @@ def _reverse_membership(db, order, refund, user):
         db.add(
             Audit(
                 user_id=order.user_id,
-                action="commerce.refund.membership_review",
+                action=MEMBERSHIP_REVIEW,
                 detail=refund.refund_no,
             )
         )
