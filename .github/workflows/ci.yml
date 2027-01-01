@@ -19,7 +19,8 @@ jobs:
   backend:
     name: 后端测试
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # #511: the full job took 34m45s on 7bccb68e, including process exit.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: server
@@ -49,8 +50,16 @@ jobs:
           python -m alembic upgrade head
           python -m alembic check
 
+      - name: 验证测试退出记录和失败退出码
+        run: python ../tools/test_pytest_exit_timing.py
+
       - name: 运行测试
-        run: python -m pytest -q
+        run: |
+          rc=0
+          PYTHONPATH="$GITHUB_WORKSPACE${PYTHONPATH:+:$PYTHONPATH}" \
+            python -m pytest -q -p tools.pytest_exit_timing || rc=$?
+          echo "pytest-timing phase=process_exit elapsed_s=$SECONDS rc=$rc"
+          exit "$rc"
 
   backend-audit:
     name: 后端依赖安全审计
@@ -184,6 +193,15 @@ jobs:
         env:
           AI_ADMIN_BROWSER: '1'
         run: npx --no-install vitest run tests/ai-admin-browser.test.js
+      - name: 跨设备恢复、房间入口、运营待办与退款和营销分页组合验收
+        env:
+          DRAFT_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+        run: |
+          if [[ "$DRAFT_PR" == "true" ]]; then
+            python tools/check_candidate_browsers.py --current-tree
+          else
+            python tools/check_candidate_browsers.py
+          fi
       - name: 检出游客计时升级前的固定版本
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
