@@ -69,6 +69,10 @@ async function load() {
   }
 }
 
+function sfuUnavailable(room) {
+  return room.room_type === 'av_room' && room.media_mode === 'sfu' && room.sfu_available !== true
+}
+
 function openRoom(row) {
   router.push(`/rooms/${row.id}`)
 }
@@ -179,7 +183,13 @@ function openJoinSheet() {
           </h2>
           <p v-if="!section.rooms.length" class="room-empty">{{ section.empty }}</p>
           <div class="room-list">
-            <button v-for="r in section.rooms" :key="r.id" class="room-card" @click="openRoom(r)">
+            <button
+              v-for="r in section.rooms"
+              :key="r.id"
+              class="room-card"
+              :disabled="sfuUnavailable(r)"
+              @click="openRoom(r)"
+            >
               <div class="rc-top">
                 <div class="rc-icon"><Users :size="19" /></div>
                 <div class="rc-main">
@@ -195,16 +205,21 @@ function openJoinSheet() {
                     <span> · {{ r.online_count || 0 }} 连接</span>
                   </div>
                 </div>
-                <ChevronRight :size="17" class="rc-arrow" />
+                <ChevronRight v-if="!sfuUnavailable(r)" :size="17" class="rc-arrow" />
               </div>
               <div v-if="r.intro" class="rc-intro">{{ r.intro }}</div>
               <div class="rc-foot">
-                <span class="rc-vis">
+                <span v-if="sfuUnavailable(r)" class="rc-vis">SFU 未部署，暂不可进入</span>
+                <span v-else class="rc-vis">
                   <Lock v-if="r.visibility === 'private'" :size="12" />
                   <Globe2 v-else :size="12" />
                   {{ r.visibility === 'private' ? '凭码加入' : '公开' }}
                 </span>
-                <span v-if="r.joined && r.code" class="rc-code" @click.stop="copyCode(r.code)">
+                <span
+                  v-if="!sfuUnavailable(r) && r.joined && r.code"
+                  class="rc-code"
+                  @click.stop="copyCode(r.code)"
+                >
                   房间码 {{ r.code }}<Copy :size="12" />
                 </span>
                 <span class="rc-owner">{{ r.owner?.nickname || '官方' }} 创建</span>
@@ -584,11 +599,14 @@ function openJoinSheet() {
     transform 0.24s ease,
     box-shadow 0.24s ease;
 }
-.room-card:active {
+.room-card:disabled {
+  cursor: not-allowed;
+}
+.room-card:active:not(:disabled) {
   transform: scale(0.995);
 }
 @media (hover: hover) and (pointer: fine) {
-  .room-card:hover {
+  .room-card:hover:not(:disabled) {
     transform: translateY(-2px);
     box-shadow: 0 12px 28px rgba(79, 70, 229, 0.14);
   }
@@ -844,10 +862,10 @@ function openJoinSheet() {
   transition: transform 0.2s;
 }
 @media (hover: hover) {
-  .ub-r2 .room-card:hover {
+  .ub-r2 .room-card:hover:not(:disabled) {
     border-color: var(--primary);
   }
-  .ub-r2 .room-card:hover .rc-arrow {
+  .ub-r2 .room-card:hover:not(:disabled) .rc-arrow {
     transform: translateX(3px);
   }
 }

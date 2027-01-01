@@ -14,6 +14,7 @@ from ..schemas.marketing import (
     EventInput,
 )
 from ..services import coupon, marketing
+from ..services.review_pages import review_page
 from ..services.scheduled_inbox import locked
 
 router = APIRouter(prefix="/api/v1", tags=["marketing"])
@@ -40,10 +41,18 @@ def claim(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    row = marketing.claim_campaign(
+    row, created = marketing.claim_campaign(
         db, user, campaign_id, body.idempotency_key, body.expected_version
     )
-    audit(db, request, "marketing.claim", user.id, detail=str(campaign_id))
+    if created:
+        audit(
+            db,
+            request,
+            "marketing.claim",
+            user.id,
+            detail=f"{campaign_id}:{row['claim_no']}:{row['status']}",
+        )
+    db.commit()
     return ok(row)
 
 
@@ -77,7 +86,8 @@ def redeem(
     db=Depends(get_db),
 ):
     row = marketing.redeem_coupon(db, user, code)
-    audit(db, request, "marketing.coupon.redeem", user.id, detail=str(row["id"]))
+    audit(db, request, "marketing.coupon.redeem", user.id, detail=f"{row['id']}:{row['status']}")
+    db.commit()
     return ok(row)
 
 
@@ -147,9 +157,15 @@ def admin_campaign_status(
 @router.get("/admin/marketing/claims")
 def admin_claims(
     status: str = Query(default=""),
+    paged: bool = False,
+    after: int = Query(0, ge=0, le=2147483647),
+    through: int = Query(0, ge=0, le=2147483647),
+    limit: int = Query(25, ge=1, le=100),
     db=Depends(get_db),
     admin=Depends(get_admin),
 ):
+    if paged:
+        return ok(review_page(db, MarketingClaim, status, after, through, limit))
     return ok(marketing.admin_list_claims(db, status))
 
 
@@ -166,8 +182,13 @@ def admin_review_claim(
         raise ApiError(404, 40401, "领取记录不存在")
     row = marketing.review_claim(db, claim, body.decision, body.note, admin.id)
     audit(
-        db, request, "admin.marketing.claim_review", admin.id, detail=f"{claim_no}:{body.decision}"
+        db,
+        request,
+        "admin.marketing.claim_review",
+        admin.id,
+        detail=f"{claim_no}:{body.decision}:{row['status']}",
     )
+    db.commit()
     return ok(row)
 
 

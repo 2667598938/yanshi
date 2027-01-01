@@ -6,38 +6,22 @@ from pathlib import Path
 from sqlalchemy import select
 from starlette.responses import FileResponse
 
-from app.models import (
-    CommerceLedger,
-    CommerceManualLedger,
-    CommerceManualOrder,
-    CommerceOrder,
-    CommercePayment,
-    MarketingCoupon,
-)
+from app.models import MarketingCoupon
 from app.services.coupon import INVALID_DISCOUNT_MESSAGE
 from app.tests.conftest import login
 from app.tests.postgres_room_browser_check import local_site
-from app.tests.test_order_coupons import LEGACY_TERMS, coupon_status, discount_coupon, h, member
+from app.tests.test_order_coupons import (
+    LEGACY_TERMS,
+    billing_rows,
+    coupon_status,
+    discount_coupon,
+    h,
+    member,
+)
 
 EMAIL = "historical@test.com"
 BASE = "/api/v1/commerce/"
 CHANNELS = (("manual", "manual-orders"), ("sandbox", "orders"))
-
-
-def _billing_rows(client):
-    # Check changes to existing rows as well as accidental inserts.
-    with client.app.state.session_factory() as db:
-        return {
-            model.__tablename__: db.execute(select(model.__table__).order_by(model.id)).all()
-            for model in (
-                CommerceManualOrder,
-                CommerceOrder,
-                CommercePayment,
-                CommerceManualLedger,
-                CommerceLedger,
-                MarketingCoupon,
-            )
-        }
 
 
 def _channel(client, admin, mode):
@@ -77,7 +61,7 @@ def _checkout(page, origin, client, user, endpoint, bad, good):
     expect(page.locator(".coupon-chips")).to_contain_text(good)
     product = page.locator(".plan-card .benefit-row").filter(has_text="¥19.00")
     preview = product.get_by_role("button", name="看实付")
-    before = _billing_rows(client)
+    before = billing_rows(client)
     field.fill(bad)
     for _ in range(2):
         with page.expect_response("**/api/v1/commerce/quotes") as quote:
@@ -92,7 +76,7 @@ def _checkout(page, origin, client, user, endpoint, bad, good):
             json={"sku": "vip_monthly", "idempotency_key": "bad-" + endpoint, "coupon_code": bad},
         )
         assert direct.status_code == 409 and direct.json()["code"] == 40908
-        assert _billing_rows(client) == before
+        assert billing_rows(client) == before
 
     # Correct the same input without reloading, confirm the displayed total and
     # cancel before any payment is initiated.

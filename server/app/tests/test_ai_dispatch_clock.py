@@ -67,6 +67,7 @@ def test_dispatch_uses_lock_time_for_day_and_expiry(wallet, upstream, monkeypatc
     listener = advance_on_config_lock(engine, monkeypatch, before, after)
     try:
         with sessions() as db:
+            db.info["settings"] = client.app.state.settings
             assert ai_wallet.claim_dispatch(db, uid, run_id) is None
             run = ai_wallet.finish(db, uid, run_id, reason="interrupted")
             assert run.dispatched_at is None and run.debited == 0
@@ -120,6 +121,7 @@ def test_postgres_worker_waiting_on_configuration_cannot_dispatch_yesterdays_hol
 
     def dispatch():
         with sessions() as db:
+            db.info["settings"] = client.app.state.settings
             return ai_wallet.claim_dispatch(db, uid, run_id)
 
     with ThreadPoolExecutor(1) as pool:
@@ -174,6 +176,7 @@ def test_worker_cannot_overwrite_a_full_new_minute_with_old_time(wallet, upstrea
     listener = advance_on_config_lock(engine, monkeypatch, before, after)
     try:
         with sessions() as db, pytest.raises(ApiError) as error:
+            db.info["settings"] = client.app.state.settings
             ai_wallet.claim_dispatch(db, uid, run_id)
         assert error.value.code == 42927
     finally:

@@ -1,5 +1,20 @@
 # 好友房间共享规则与升级说明
 
+## 当前权限与容量
+
+2026-12-31 对照 [main 886d6b99](https://github.com/2667598938/yanshi/tree/886d6b99f78febec3e506903e828681b19d96a34) 复核。进入“一起学”前，先区分房间关系、共享字段和学习记录访问权。
+
+1. **确认关系。** 双方须直接同处一个未解散的房间并已确认共享。A 与 B、B 与 C 分别同房，不能让 A 获得 C 的权限。隐私模式优先。旧全站小组成员表不授予权限，已登录访问[退役的准入接口](../server/app/routers/group_admission.py)返回 410。
+2. **逐房选择。** 在[共享设置](../web/src/components/RoomSharing.vue)中按需选择字段和期限。基本在场状态之外，科目、当前任务标题、精确计时、学习统计、历史日期范围内的汇总和排行按授权展示。历史汇总不含逐条学习记录。入房不会开放错题、题图或解析图，见[隐私核验](specification-baseline/evidence/20261229-mistake-privacy/README.md)。
+3. **修改与撤回。** [更新接口](../server/app/routers/rooms.py#L342)为 `PUT /api/v1/rooms/{room_id}/sharing`。授权绑定当前成员和所在房间，到期停止展示可选字段。提交旧 `revision` 遇到 409 时先刷新再重新选择。退出或移出后不得沿该房间继续读取，其他房间独立判定。见[授权实现](../server/app/services/room_sharing.py)及[候选核验](specification-baseline/evidence/20261231-document-recheck/README.md#房间候选)。
+
+即使通过同房可见性检查，其他成员调用[明细接口](../server/app/services/group.py#L136)也只收到空列表、空下一页和固定游标 0。[增量接口](../server/app/services/group.py#L164)返回空列表、游标 0、`has_more=false` 和 `reset=true`，客户端应清空旧明细。本人读取走独立分支。
+
+[房型设置](../server/app/services/room.py#L275)中，文字房容量可选 20、50、100，默认 50。音视频 mesh 为 6 人。25 人 SFU 在[独立验收](specification-baseline/management/SFU-ACCEPTANCE.md)前保持关闭。登录默认值另查[账号配置](../server/app/config.py)。
+
+<details>
+<summary>2026-10-29 历史步骤及后续批注（仅供追溯，勿按旧步骤迁移、授权或验收）</summary>
+
 用户于2026-10-29确认：**房间就是自己创建、邀请朋友加入的共享小组**。四人只是使用示例，没有固定四人限制。本说明取代旧“全站小组1”“小组/房间独立准入”规则；账号资格和VIP仍独立。
 
 > 2026-12-29 更新。第 5、6 项记录历史行为。当前入口已并入“一起学”。按 [SOC-D05 字段级授权原则](specification-baseline/spec/44-r0-11-community-privacy.md)，入房同意不授予错题、题图或解析图的访问权。即使学习者关闭隐私模式，其他成员也不能通过原图片地址读取。见[当前验证范围](specification-baseline/evidence/20261229-mistake-privacy/README.md)。其余历史和字段授权仍须分别核验。
@@ -43,3 +58,5 @@
 - 平台管理员不能审核自己进入别人的私密房间、修改房间、换码或解散他人的房间。
 - 宿舍同一网络十个其他账号密码错误后，正常账号仍能登录；单账号暴力尝试和短时间大量请求仍被拦截。
 - 桌面与手机分别操作创建、凭码加入、公开申请、审批、共享筛选、隐私、退出和旧房间确认；确认取消不产生写入。
+
+</details>

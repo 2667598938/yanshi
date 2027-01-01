@@ -11,7 +11,7 @@ import { useAppStore } from '../stores/app'
 import BlobImage from '../components/BlobImage.vue'
 import { uid, localAccountScope } from '../db'
 import { useAiDraftTransfer } from '../composables/useAiDraftTransfer'
-import { SCHOOL_MAP } from '../data/schools'
+import { SCHOOL_MAP, schoolWithAlbum } from '../data/schools'
 import {
   ArrowLeft,
   Plus,
@@ -72,7 +72,7 @@ const blankForm = () => ({
 const form = ref(blankForm())
 const builtin = computed(() => SCHOOL_MAP[form.value.key] || {})
 const previewLogo = computed(() => form.value.logo_key || builtin.value.logo || '')
-const previewImage = computed(() => form.value.album_keys?.[0] || builtin.value.view || '')
+const previewImage = computed(() => schoolWithAlbum(form.value).view)
 const previewInitial = computed(() =>
   (form.value.short || form.value.name || '梦').trim().slice(0, 1),
 )

@@ -31,8 +31,8 @@ from ..models.commerce import CommerceCheck
 from ..models.operations import CommerceManualLedger, CommerceManualOrder
 from ..serializers import iso
 from ..time import utcnow
-from . import coupon, payment_adapters
-from .billing import VIP_PLANS_DEFAULT
+from . import ai_billing_gate, coupon, payment_adapters
+from .billing import VIP_PLANS_DEFAULT, is_legacy_permanent
 
 MODES = {"disabled", "manual", "sandbox", "wechat", "alipay"}
 REAL_PROVIDERS = {"wechat", "alipay"}
@@ -318,7 +318,32 @@ def manual_purchasable(db, settings):
     return payment_mode(db, settings) == "manual"
 
 
+def require_term_eligible(user):
+    if is_legacy_permanent(user):
+        raise ApiError(409, 40901, "当前账号为历史永久会员，不能开通限期会员，请联系管理员核对")
+
+
+def lock_buyer(db, uid):
+    # Authentication or a gift lookup may already have cached an older account.
+    buyer = db.scalar(
+        select(User)
+        .where(User.id == uid)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if buyer is None:
+        raise ApiError(404, 40401, "用户不存在")
+    return buyer
+
+
+def _check_pending_membership(db, order):
+    if order.product_snapshot.get("kind") == "membership" and order.payment_status != "paid":
+        require_term_eligible(lock_buyer(db, order.user_id))
+
+
 def _check_purchase(db, product, user):
+    if product.kind == "membership":
+        require_term_eligible(user)
     if not _eligible_audience(product, user):
         raise ApiError(403, 40301, "这个商品暂不对你的账号开放")
     if product.purchase_limit_per_user:
@@ -339,6 +364,8 @@ def _checkout(db, settings, user, sku, coupon_code, *, manual=None):
         raise ApiError(404, 40401, "商品不存在或已下架")
     if (product.days if product.kind == "membership" else product.token_units) <= 0:
         raise ApiError(409, 40901, "商品权益暂不可用，请联系客服")
+    if product.kind == "token":
+        ai_billing_gate.require_purchase(db, settings, user.id)
     _check_purchase(db, product, user)
     ticket, discount = coupon.quote(db, user, coupon_code, product.price_cents)
     amount = product.price_cents - discount
@@ -364,7 +391,7 @@ def checkout_quote(db, settings, user, sku, coupon_code):
 def prepare_order(db, settings, user, sku, key, code, confirmation, *, manual):
     # 同一购买者的两种订单共用限购与重试检查。锁内重算，客户端金额只用于比对。
     _write(db)
-    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    user = lock_buyer(db, user.id)
     for model in (CommerceManualOrder, CommerceOrder):
         old = db.scalar(select(model).where(model.user_id == user.id, model.idempotency_key == key))
         if old is None:
@@ -426,6 +453,9 @@ def start_payment(db, settings, user, order_no, provider):
         raise ApiError(404, 40401, "订单不存在")
     if order.status in {"closed", "refunded"} or order.payment_status == "paid":
         raise ApiError(409, 40901, "订单当前状态不可支付")
+    if order.product_snapshot.get("kind") == "token":
+        ai_billing_gate.require_purchase(db, settings, user.id)
+    _check_pending_membership(db, order)
     if provider in REAL_PROVIDERS and order.amount_cents <= 0:
         raise ApiError(400, 40001, "零元订单不能发起在线支付，请使用免费权益或人工开通")
     if order.payment_status == "processing":
@@ -551,23 +581,16 @@ def _fulfill(db, order):
         )
     ):
         raise ApiError(409, 40901, "该订单正在退款或已退款，不能重复履约")
-    user = db.scalar(
-        select(User)
-        .where(User.id == order.user_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if user is None:
-        raise ApiError(404, 40401, "用户不存在")
+    user = lock_buyer(db, order.user_id)
     snapshot = order.product_snapshot or {}
     kind = snapshot.get("kind")
     if kind == "membership":
         days = int(snapshot.get("days") or 0)
         if days <= 0:
             raise ApiError(500, 50001, "会员商品天数配置错误")
+        require_term_eligible(user)
         base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
         user.vip_until = base + timedelta(days=days)
-        user.vip_permanent = False
         user.vip_expiry_notified_until = None
         db.add(
             CommerceLedger(
@@ -843,6 +866,11 @@ def pay_sandbox(db, settings, user, order_no):
     order = _get_order(db, order_no, lock=True)
     if order.user_id != user.id:
         raise ApiError(404, 40401, "订单不存在")
+    # Sandbox confirmation simulates a new payment. Keep settled receipts
+    # replayable when the credit channel has subsequently closed.
+    if order.status == "pending" and order.product_snapshot.get("kind") == "token":
+        ai_billing_gate.require_purchase(db, settings, user.id)
+    _check_pending_membership(db, order)
     trade_no = "SBX" + order.order_no
     return mark_paid(
         db,
