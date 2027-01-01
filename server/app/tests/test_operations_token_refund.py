@@ -1,6 +1,7 @@
 """A restored balance alone cannot prove a refundable manual purchase."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 
 import pytest
@@ -17,7 +18,7 @@ from app.models.ai import (
     AIWalletEvent,
     AIWalletRun,
 )
-from app.models.operations import CommerceManualLedger, CommerceManualOrder
+from app.models.operations import CommerceManualLedger, CommerceManualOrder, GiftReceipt
 from app.routers import operations
 from app.services import commerce_manual_token_refund
 from app.tests.test_help import admin_headers
@@ -68,7 +69,7 @@ def snapshot(sessions):
                 CommerceManualLedger,
                 Audit,
             )
-        ]
+        ] + [db.execute(select(GiftReceipt.__table__).order_by(GiftReceipt.request_id)).all()]
 
 
 @pytest.mark.parametrize(
@@ -86,6 +87,14 @@ def snapshot(sessions):
         "wrong_currency",
         "wrong_price",
         "lost_confirmation",
+        "cash_before_confirmation",
+        "token_in_future",
+        "grant_before_confirmation",
+        "grant_in_future",
+        "unfulfilled_refund",
+        "unexpected_expiry",
+        "missing_expiry",
+        "mismatched_expiry",
         "no_cash",
         "duplicate_cash",
         "cash_amount",
@@ -101,6 +110,8 @@ def snapshot(sessions):
         "event_amount",
         "other_buyer",
         "prior_refund",
+        "gift_audit",
+        "gift_receipt",
         "refund_audit",
         *[
             "spent_zero_" + name
@@ -158,6 +169,23 @@ def test_unproven_token_refund_preserves_all_evidence(client, fault):
             order.discount_cents += 1
         elif fault == "lost_confirmation":
             order.confirmed_at = None
+        elif fault == "cash_before_confirmation":
+            cash.created_at = order.confirmed_at - timedelta(seconds=1)
+        elif fault == "token_in_future":
+            token.created_at = utcnow() + timedelta(days=1)
+        elif fault == "grant_before_confirmation":
+            grant.created_at = order.confirmed_at - timedelta(seconds=1)
+        elif fault == "grant_in_future":
+            grant.created_at = utcnow() + timedelta(days=1)
+        elif fault == "unfulfilled_refund":
+            db.add(Audit(action="admin.commerce.manual.unfulfilled_refund", detail=order.order_no))
+        elif fault == "unexpected_expiry":
+            assert order.product_snapshot["token_valid_days"] is None
+            bucket.expires_at = order.fulfilled_at + timedelta(days=365)
+        elif fault in {"missing_expiry", "mismatched_expiry"}:
+            order.product_snapshot = {**order.product_snapshot, "token_valid_days": 30}
+            if fault == "mismatched_expiry":
+                bucket.expires_at = order.fulfilled_at + timedelta(days=31)
         elif fault in {"no_cash", "no_token", "no_event"}:
             db.delete({"no_cash": cash, "no_token": token, "no_event": grant}[fault])
         elif fault in {"duplicate_cash", "duplicate_token", "cash_debit", "token_debit"}:
@@ -193,10 +221,14 @@ def test_unproven_token_refund_preserves_all_evidence(client, fault):
             db.add(
                 AIWalletBucket(user_id=order.reviewer_id, grant_key=bucket.grant_key, available=500)
             )
-        elif fault == "refund_audit":
+        elif fault == "gift_receipt":
+            db.add(GiftReceipt(request_id="gift", fingerprint="fixture", order_no=order.order_no))
+        elif fault in {"gift_audit", "refund_audit"}:
             db.add(
                 Audit(
-                    action="admin.commerce.manual.refund",
+                    action="admin.commerce.manual.gift"
+                    if fault == "gift_audit"
+                    else "admin.commerce.manual.refund",
                     detail=order.order_no,
                     user_id=order.reviewer_id,
                 )
@@ -320,7 +352,7 @@ def test_token_refund_rejects_replayed_history(client, monkeypatch, history):
             return iter([grant, reserve, release, reserve, release])
         extra = reserve
         if history == "different":
-            extra = (*reserve[:3], -40, 40)
+            extra = (*reserve[:3], -40, 40, reserve[5])
         return iter([grant, extra, reserve, release])
 
     with monkeypatch.context() as patch:
@@ -408,6 +440,10 @@ def test_token_refund_matches_run_allocation(client, fault):
 def test_unused_token_refund_audit_failure_and_concurrent_retry(client, monkeypatch):
     refund = purchase(client)
     sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        other = db.query(CommerceManualOrder).one().order_no + "0"
+        db.add(GiftReceipt(request_id="other", fingerprint="fixture", order_no=other))
+        db.add(Audit(action="admin.commerce.manual.gift", detail=other))
     before = snapshot(sessions)
 
     def fail(db, *args, **kwargs):
@@ -464,3 +500,21 @@ def test_token_refund_checks_spent_allocation_even_without_events(client, same_b
         run.debited = 50
         # A restore lost the reserve and settle rows, leaving a full order bucket.
     check_refund(sessions, refund, 409 if same_bucket else 200)
+
+
+@pytest.mark.parametrize("days", [None, 30])
+def test_unused_legacy_token_grant_with_matching_expiry(client, days):
+    refund = purchase(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        order = db.query(CommerceManualOrder).one()
+        bucket = db.query(AIWalletBucket).filter_by(grant_key=f"manual:{order.order_no}").one()
+        snapshot = dict(order.product_snapshot)
+        if days is None:
+            # Missing on old orders meant 365 days. Explicit null is perpetual.
+            snapshot.pop("token_valid_days")
+        else:
+            snapshot["token_valid_days"] = days
+        order.product_snapshot = snapshot
+        bucket.expires_at = order.fulfilled_at + timedelta(days=days or 365)
+    check_refund(sessions, refund, 200)

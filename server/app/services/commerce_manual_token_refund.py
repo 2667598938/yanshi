@@ -1,11 +1,13 @@
 """Validate the original manual credit before recording an unused Token reversal."""
 
+from datetime import timedelta
+
 from sqlalchemy import select
 
 from ..errors import ApiError
 from ..models import Audit
 from ..models.ai import AIWalletBucket, AIWalletEvent, AIWalletRun
-from ..models.operations import CommerceManualLedger
+from ..models.operations import CommerceManualLedger, GiftReceipt
 from ..time import utcnow
 
 
@@ -22,6 +24,7 @@ def _event_rows(db, bucket):
             event.run_id,
             event.available_delta,
             event.reserved_delta,
+            event.created_at,
         )
         .where(event.bucket_id == bucket.id)
         .order_by(event.id)
@@ -93,14 +96,21 @@ def _verify_runs(db, bucket, holds):
         conflict()
 
 
-def _verify_events(db, bucket, units):
+def _verify_events(db, bucket, units, confirmed_at, now):
     rows = _event_rows(db, bucket)
-    if next(rows, None) != ("grant", bucket.user_id, None, units, 0):
+    grant = next(rows, None)
+    if (
+        grant is None
+        or grant[:5] != ("grant", bucket.user_id, None, units, 0)
+        or not confirmed_at <= grant[5] <= now
+    ):
         conflict()
     available, reserved = units, 0
     holds = {}
     released = set()
-    for kind, actor, run, delta, held in rows:
+    for kind, actor, run, delta, held, created_at in rows:
+        if not grant[5] <= created_at <= now:
+            conflict()
         if actor != bucket.user_id or not run or type(delta) is not int or type(held) is not int:
             conflict()
         available += delta
@@ -118,8 +128,28 @@ def _verify_events(db, bucket, units):
     _verify_runs(db, bucket, holds)
 
 
+def _verify_expiry(order, bucket):
+    # Mirror grant_order_tokens. Only an explicit null authorizes a perpetual
+    # purchase. A legacy duration must date the grant to this fulfillment.
+    days = order.product_snapshot.get("token_valid_days", 365)
+    if days is None:
+        if bucket.expires_at is not None:
+            conflict()
+        return
+    if type(days) is not int or not 1 <= days <= 3650 or bucket.expires_at is None:
+        conflict()
+    duration = timedelta(days=days)
+    if (
+        not bucket.expires_at - order.fulfilled_at
+        <= duration
+        <= bucket.expires_at - order.confirmed_at
+    ):
+        conflict()
+
+
 def unused_bucket(db, order):
     """Caller holds the order and buyer locks through the transition and audit."""
+    now = utcnow()
     snapshot = order.product_snapshot
     units = snapshot.get("token_units")
     price = snapshot.get("price_cents")
@@ -135,28 +165,47 @@ def unused_bucket(db, order):
         or snapshot["id"] != order.product_id
         or order.confirmed_at is None
         or order.fulfilled_at is None
-        or not order.created_at <= order.confirmed_at <= order.fulfilled_at <= utcnow()
+        or not order.created_at <= order.confirmed_at <= order.fulfilled_at <= now
         or order.cancelled_at is not None
     ):
         conflict()
 
     ledger = CommerceManualLedger
     postings = db.execute(
-        select(ledger.account, ledger.direction, ledger.amount_cents, ledger.units)
+        select(
+            ledger.account, ledger.direction, ledger.amount_cents, ledger.units, ledger.created_at
+        )
         .where(ledger.order_id == order.id)
         .order_by(ledger.account)
         .limit(3)
         .with_for_update()
     ).all()
-    if postings != [
+    if [row[:4] for row in postings] != [
         ("cash", "credit", order.amount_cents, 0),
         ("token", "credit", order.amount_cents, units),
     ]:
         conflict()
+    if any(not order.confirmed_at <= row.created_at <= now for row in postings):
+        conflict()
+    # Either surviving gift record contradicts a paid manual order.
+    if (
+        db.scalar(select(GiftReceipt.request_id).where(GiftReceipt.order_no == order.order_no))
+        is not None
+    ):
+        conflict()
     if (
         db.scalar(
             select(Audit.id)
-            .where(Audit.action == "admin.commerce.manual.refund", Audit.detail == order.order_no)
+            .where(
+                Audit.action.in_(
+                    (
+                        "admin.commerce.manual.refund",
+                        "admin.commerce.manual.unfulfilled_refund",
+                        "admin.commerce.manual.gift",
+                    )
+                ),
+                Audit.detail == order.order_no,
+            )
             .limit(1)
         )
         is not None
@@ -183,5 +232,6 @@ def unused_bucket(db, order):
         or bucket.available != units
     ):
         conflict()
-    _verify_events(db, bucket, units)
+    _verify_expiry(order, bucket)
+    _verify_events(db, bucket, units, order.confirmed_at, now)
     return bucket
