@@ -66,13 +66,21 @@ def test_purchase_outlives_membership_and_gift_on_same_sku(wallet, monkeypatch, 
         assert item["token_valid_days"] is None and "gift_valid_days" not in item
     order = order_pack(wallet, manual)
     assert order["product"]["token_valid_days"] is None
-    data(client.patch(ADMIN + "products/study-pack", headers=admin, json={"token_valid_days": 3}))
+    updated = data(
+        client.patch(ADMIN + "products/study-pack", headers=admin, json={"token_valid_days": 3})
+    )
     fulfill(wallet, order, manual)
     gift = data(
         client.post(
             ADMIN + "manual-orders/gift",
             headers=admin,
-            json={"user_id": uid, "sku": PACK["sku"], "note": "赠送"},
+            json={
+                "request_id": "00000000-0000-4000-8000-000000000001",
+                "expected_version": updated["version"],
+                "user_id": uid,
+                "sku": PACK["sku"],
+                "note": "赠送",
+            },
         )
     )
     assert gift["source"] == "gift" and gift["product"]["token_valid_days"] == 3

@@ -81,6 +81,7 @@ def snapshot(sessions):
         "invalid_units",
         "float_units",
         "bool_units",
+        "membership_snapshot",
         "wrong_source",
         "wrong_currency",
         "wrong_price",
@@ -145,6 +146,10 @@ def test_unproven_token_refund_preserves_all_evidence(client, fault):
                 "bool_units": True,
             }
             order.product_snapshot = {**order.product_snapshot, "token_units": units[fault]}
+        elif fault == "membership_snapshot":
+            # A restored membership snapshot must not authorize either reversal,
+            # even when all the original token postings are still present.
+            order.product_snapshot = {**order.product_snapshot, "kind": "membership", "days": 30}
         elif fault == "wrong_source":
             order.source = "gift"
         elif fault == "wrong_currency":
