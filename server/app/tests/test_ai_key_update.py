@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from starlette.requests import Request
 
-from app.models import AIConversation, User, UserAIKey
+from app.models import AIConversation, AIModelCache, Audit, User, UserAIKey
 from app.routers.ai import ChatRequest, chat_stream
 from app.services.ai_stream import StreamInterrupted
 from app.tests.test_ai import authorize_test_model, friend
@@ -22,15 +22,22 @@ def test_legacy_credential_cannot_be_read_or_updated_but_owner_can_delete(client
                 key_mask="historical-mask",
             )
         )
+        db.add(AIModelCache(user_id=uid, cache_key="historical-cache"))
         db.commit()
     for payload in ({"model": "other-model"}, {"api_key": "replacement"}, {"provider": "openai"}):
         assert client.put("/api/v1/ai/key", headers=friend, json=payload).status_code == 403
     key = client.get("/api/v1/ai/key", headers=friend)
     assert key.json()["data"]["configured"] is False
     assert "historical-" not in key.text
+    assert key.json()["data"]["legacy_status"] == "retired"
+    assert (
+        client.delete("/api/v1/ai/key", headers=friend).json()["data"]["legacy_status"] == "absent"
+    )
     assert client.delete("/api/v1/ai/key", headers=friend).status_code == 200
     with client.app.state.session_factory() as db:
         assert db.get(UserAIKey, uid) is None
+        assert db.get(AIModelCache, "historical-cache") is None
+        assert db.query(Audit).filter_by(user_id=uid, action="ai.delete_key").count() == 1
 
 
 def test_partial_stream_survives_reopening_history_but_cannot_import_tasks(
@@ -106,3 +113,43 @@ def test_disconnected_stream_preserves_partial_and_releases_conversation(
     assert messages[-1]["aborted"] is False
     with client.app.state.session_factory() as db:
         assert db.get(AIConversation, cid).busy_until is None
+
+
+def test_retired_personal_key_never_reaches_weekly_catalog(client, friend, monkeypatch, caplog):
+    from unittest.mock import AsyncMock, Mock
+
+    from sqlalchemy import event
+
+    from app.models import Config
+    from app.services import ai, ai_key, maintenance
+    from app.tests.ai_history_fixtures import historical_key
+
+    uid = client.get("/api/v1/auth/me", headers=friend).json()["data"]["id"]
+    historical_key(client, uid, "fixture-only-legacy-451")
+    state = client.app.state
+    with state.session_factory() as db:
+        assert db.get(UserAIKey, uid).key_cipher == "[retired-personal-credential]"
+
+    decrypt = Mock(side_effect=AssertionError("unexpected personal credential access"))
+    fetch = AsyncMock(return_value=[])
+    monkeypatch.setattr(ai_key, "decrypt", decrypt)
+    monkeypatch.setattr(ai, "fetch_models", fetch)
+    personal_queries = []
+
+    def track(conn, cursor, statement, parameters, context, executemany):
+        if any(table in statement.lower() for table in ("user_ai_keys", "ai_model_cache")):
+            personal_queries.append(1)
+
+    event.listen(state.engine, "before_cursor_execute", track)
+    try:
+        maintenance.run_maintenance(state.session_factory, state.settings, state.secret)
+    finally:
+        event.remove(state.engine, "before_cursor_execute", track)
+
+    assert not personal_queries
+    decrypt.assert_not_called()
+    fetch.assert_not_called()
+    with state.session_factory() as db:
+        assert db.get(Config, "ai:model-catalog-weekly") is None
+        assert db.get(UserAIKey, uid) is not None
+    assert "fixture-only-legacy-451" not in caplog.text

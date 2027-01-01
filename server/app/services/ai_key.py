@@ -19,6 +19,8 @@ def encrypt(secret: str, plaintext: str, aad: str) -> str:
 
 
 def decrypt(secret: str, cipher_text: str, aad: str) -> str:
+    if cipher_text == "[retired-personal-credential]":
+        raise ValueError("个人凭据已退役")
     raw = base64.b64decode(cipher_text.encode("ascii"))
     nonce, data = raw[:12], raw[12:]
     return AESGCM(_key(secret)).decrypt(nonce, data, aad.encode("utf-8")).decode("utf-8")

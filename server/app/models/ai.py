@@ -13,8 +13,10 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    literal,
 )
 from sqlalchemy.ext.hybrid import hybrid_method
+from sqlalchemy.types import TypeDecorator
 
 from ..database import Base
 from ..time import utcnow
@@ -76,8 +78,22 @@ class AIInheritedMessage(Base):
     )
 
 
+class RetiredPersonalCipher(TypeDecorator):
+    """Keep legacy storage intact but never project its secret into ORM reads.
+
+    A restored backup must be just as inert as an existing installation.
+    Platform connection ciphertext uses a separate, ordinary Text column.
+    """
+
+    impl = Text
+    cache_ok = True
+
+    def column_expression(self, column):
+        return literal("[retired-personal-credential]", type_=Text())
+
+
 class UserAIKey(Base):
-    """VIP 用户自填的 AI Key：仅存 AES-GCM 密文，不落明文。"""
+    """退役个人凭据仅允许本人查询存在状态或删除，不迁入平台渠道。"""
 
     __tablename__ = "user_ai_keys"
 
@@ -87,7 +103,7 @@ class UserAIKey(Base):
     provider = Column(String(24), nullable=False, default="deepseek")
     base_url = Column(String(200), nullable=False, default="")
     model = Column(String(120), default="", server_default="")
-    key_cipher = Column(Text, nullable=False)
+    key_cipher = Column(RetiredPersonalCipher(), nullable=False)
     key_mask = Column(String(40), nullable=False, default="", server_default="")
     updated_at = Column(DateTime, default=now, nullable=False)
 
