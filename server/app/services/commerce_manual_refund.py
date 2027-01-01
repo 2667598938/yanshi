@@ -91,7 +91,9 @@ def _verify_original(db, order, buyer, receipt, evidence, now):
         or receipt.user_id != buyer.id
         or not getattr(receipt, "confirmed_at", None)
         or not order.confirmed_at <= receipt.confirmed_at <= order.fulfilled_at
-        or (receipt.refunded_at is not None and receipt.refunded_at < order.fulfilled_at)
+        or (
+            receipt.refunded_at is not None and not order.fulfilled_at <= receipt.refunded_at <= now
+        )
         or getattr(receipt, "payment_channel", None) not in {"wechat", "alipay", "bank", "cash"}
         or not re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", receipt.payment_reference or "")
         or receipt.amount_cents != order.amount_cents

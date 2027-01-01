@@ -163,6 +163,11 @@ def test_manual_grant_requires_exact_original_proof(case):
                 record_unresolved(*args, actor_id=4)
             assert premature.value.status == 409
             assert receipt.refunded_at == order.fulfilled_at - timedelta(seconds=1)
+            receipt.refunded_at = now + timedelta(seconds=1)
+            with pytest.raises(ApiError) as future:
+                record_unresolved(*args, actor_id=4)
+            assert future.value.status == 409
+            assert receipt.refunded_at == now + timedelta(seconds=1)
             receipt.refunded_at = now
             evidence.refund_reference = "another"
             with pytest.raises(ApiError) as changed:
