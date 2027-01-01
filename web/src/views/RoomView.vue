@@ -123,6 +123,7 @@ const router = useRouter()
 const roomId = computed(() => (route.params.id ? Number(route.params.id) : null))
 
 const room = ref(null)
+const sfuAvailable = computed(() => room.value?.sfu_available === true)
 const joined = ref(false)
 const joining = ref(false)
 const leaving = ref(false)
@@ -680,6 +681,7 @@ async function saveManage() {
     ) {
       body.capacity = manageForm.value.capacity
     }
+    if (body.media_mode === 'sfu' && !sfuAvailable.value) return toast('SFU 未部署，请选择 Mesh')
     const updated = await roomApi.update(roomId.value, body)
     if (!current()) return
     room.value = { ...room.value, ...updated, sharing: room.value.sharing }
@@ -1217,11 +1219,10 @@ function retryLoad() {
           :key="room.id"
           :room-id="room.id"
         />
-        <RoomSfuMedia
-          v-else-if="joined && room?.room_type === 'av_room' && room?.media_mode === 'sfu'"
-          :key="`sfu-${room.id}`"
-          :room-id="room.id"
-        />
+        <template v-else-if="joined && room?.room_type === 'av_room' && room?.media_mode === 'sfu'">
+          <RoomSfuMedia v-if="sfuAvailable" :key="`sfu-${room.id}`" :room-id="room.id" />
+          <p v-else class="card" role="status">SFU 未部署，音视频暂不可用。</p>
+        </template>
         <nav v-if="joined" class="room-secondary-tabs" aria-label="房间动态">
           <button
             v-for="tab in [
@@ -1463,8 +1464,8 @@ function retryLoad() {
                 @change="changeMediaMode"
               >
                 <option value="mesh">6 人 · Mesh（点对点）</option>
-                <option value="sfu" :disabled="!room?.sfu_available && room?.media_mode !== 'sfu'">
-                  25 人 · SFU（LiveKit{{ room?.sfu_available ? '' : '，未部署' }}）
+                <option value="sfu" :disabled="!sfuAvailable">
+                  25 人 · SFU（LiveKit{{ sfuAvailable ? '' : '，未部署' }}）
                 </option>
               </select>
             </label>
