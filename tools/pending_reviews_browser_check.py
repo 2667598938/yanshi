@@ -6,6 +6,7 @@ import re
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urljoin, urlsplit
+from uuid import UUID
 
 import pytest
 from app.models import CommerceOrder, CommerceProduct, CommerceRefund, MarketingClaim
@@ -152,6 +153,28 @@ def next_page(page, endpoint, status):
     return query
 
 
+def marketing_details(reviews):
+    # Both replies must use the same contract. A missing ID in only one is not legacy.
+    tracked = any("request_id" in reply for _, reply in reviews)
+    seen = set()
+    details = []
+    for number, reply in reviews:
+        assert reply["code"] == 0
+        assert reply["data"]["claim_no"] == number
+        assert reply["data"]["status"] == "rejected"
+        prefix = ""
+        if tracked:
+            request_id = reply["request_id"]
+            assert isinstance(request_id, str)
+            parsed = UUID(request_id)
+            assert parsed.version == 4 and str(parsed) == request_id
+            assert request_id not in seen
+            seen.add(request_id)
+            prefix = f"request_id={request_id} "
+        details.append(f"{prefix}{number}:reject:rejected")
+    return details
+
+
 @pytest.mark.parametrize(
     "refund,width", [(True, 390), (False, 1280)], ids=["refund", "marketing"]
 )
@@ -217,7 +240,19 @@ def test_pending_reviews(client, refund, width):
             assert retried == interrupted
             check_page(page, rows, QUEUE)
             rows.first.get_by_role("button", name="驳回", exact=True).click()
-            page.get_by_role("button", name="确认驳回", exact=True).click()
+            confirm = page.get_by_role("button", name="确认驳回", exact=True)
+            if refund:
+                confirm.click()
+            else:
+                with page.expect_response(
+                    lambda r: (
+                        r.request.method == "POST"
+                        and r.url == f"{origin}{endpoint}/{OLDEST}/review"
+                    )
+                ) as first_review:
+                    confirm.click()
+                assert first_review.value.ok
+                first_reply = first_review.value.json()
             expect(counter).to_contain_text("待审 26")
             check_page(page, rows, QUEUE[1:26])
 
@@ -254,15 +289,19 @@ def test_pending_reviews(client, refund, width):
 
     with client.app.state.session_factory() as db:
         if refund:
-            action, suffix = "commerce.refund.review", ":reject"
+            action = "commerce.refund.review"
+            details = [f"{number}:reject" for number in (OLDEST, cursor)]
             row = db.query(CommerceRefund).filter_by(refund_no=OLDEST).one()
             assert row.reviewer_id == actor["id"]
         else:
-            action, suffix = "admin.marketing.claim_review", ":reject:rejected"
+            action = "admin.marketing.claim_review"
+            details = marketing_details(
+                [(OLDEST, first_reply), (cursor, changed.json())]
+            )
             row = db.query(MarketingClaim).filter_by(claim_no=OLDEST).one()
             assert row.reviewed_by == actor["id"]
         assert row.status == "rejected"
         audits = db.query(Audit).filter_by(action=action).order_by(Audit.id).all()
         assert [(a.actor_id, a.detail) for a in audits] == [
-            (actor["id"], number + suffix) for number in (OLDEST, cursor)
+            (actor["id"], detail) for detail in details
         ]
