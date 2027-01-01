@@ -13,45 +13,109 @@ def conflict():
     raise ApiError(409, 40901, "原额度、收款或冲销记录待核，请保留原凭证并人工对账，勿再次转账")
 
 
-def _verify_events(db, bucket, units):
-    # An untouched balance or matched reserve/release pairs are safe. Never
-    # trust a restored balance that masks consumption or an earlier reversal.
+def _event_rows(db, bucket):
     event = AIWalletEvent
-    rows = db.execute(
+    return db.execute(
         select(
             event.kind,
             event.actor_id,
             event.run_id,
             event.available_delta,
             event.reserved_delta,
-            AIWalletRun.user_id,
-            AIWalletRun.state,
-            AIWalletRun.finished_at,
         )
-        .outerjoin(AIWalletRun, AIWalletRun.id == event.run_id)
         .where(event.bucket_id == bucket.id)
         .order_by(event.id)
     )
-    if next(rows, None) != ("grant", bucket.user_id, None, units, 0, None, None, None):
+
+
+def _verify_allocation(row, bucket_id, reserved):
+    # ai_wallet.finish debits allocations in order. A charge against earlier
+    # buckets is compatible with a full release of this one.
+    if (
+        row.state not in {"failed", "canceled", "interrupted", "succeeded"}
+        or row.finished_at is None
+        or not isinstance(row.allocation, list)
+        or type(row.quoted_max) is not int
+        or type(row.debited) is not int
+        or row.debited < 0
+        or (row.state != "succeeded" and row.debited != 0)
+    ):
         conflict()
-    held = {}
-    for kind, actor, run, available, reserved, owner, state, finished in rows:
+    total = 0
+    seen = set()
+    for entry in row.allocation:
+        if not isinstance(entry, dict):
+            conflict()
+        source = entry.get("bucket_id")
+        amount = entry.get("units")
         if (
-            actor != bucket.user_id
-            or owner != bucket.user_id
-            or state not in {"failed", "canceled", "interrupted", "succeeded"}
-            or finished is None
-            or available != -reserved
+            type(source) is not int
+            or source <= 0
+            or source in seen
+            or type(amount) is not int
+            or amount <= 0
         ):
             conflict()
-        if kind == "reserve" and 0 < reserved <= units:
-            held[run] = reserved
-        elif kind == "release" and available > 0 and held.get(run) == available:
-            del held[run]
+        if source == bucket_id and (amount != reserved or row.debited > total):
+            conflict()
+        seen.add(source)
+        total += amount
+    if bucket_id not in seen or total != row.quoted_max:
+        conflict()
+
+
+def _verify_runs(db, bucket, holds):
+    # Start from the buyer's runs as well. Joining only the bucket events
+    # would miss a consumed allocation if the entire event pair was lost.
+    runs = (
+        select(
+            AIWalletRun.id,
+            AIWalletRun.state,
+            AIWalletRun.finished_at,
+            AIWalletRun.allocation,
+            AIWalletRun.quoted_max,
+            AIWalletRun.debited,
+        )
+        .where(AIWalletRun.user_id == bucket.user_id)
+        .execution_options(yield_per=256)
+    )
+    with db.execute(runs) as rows:
+        for row in rows:
+            reserved = holds.pop(row.id, None)
+            if reserved is not None:
+                _verify_allocation(row, bucket.id, reserved)
+            elif isinstance(row.allocation, list) and any(
+                isinstance(entry, dict) and entry.get("bucket_id") == bucket.id
+                for entry in row.allocation
+            ):
+                conflict()
+    if holds:  # Missing run or a run owned by someone else.
+        conflict()
+
+
+def _verify_events(db, bucket, units):
+    rows = _event_rows(db, bucket)
+    if next(rows, None) != ("grant", bucket.user_id, None, units, 0):
+        conflict()
+    available, reserved = units, 0
+    holds = {}
+    released = set()
+    for kind, actor, run, delta, held in rows:
+        if actor != bucket.user_id or not run or type(delta) is not int or type(held) is not int:
+            conflict()
+        available += delta
+        reserved += held
+        if min(available, reserved) < 0 or available + reserved != units:
+            conflict()
+        if kind == "reserve" and held > 0 and run not in holds:
+            holds[run] = held
+        elif kind == "release" and run not in released and holds.get(run) == delta:
+            released.add(run)
         else:
             conflict()
-    if held:
+    if holds.keys() != released or (available, reserved) != (bucket.available, bucket.reserved):
         conflict()
+    _verify_runs(db, bucket, holds)
 
 
 def unused_bucket(db, order):

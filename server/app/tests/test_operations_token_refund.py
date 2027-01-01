@@ -5,6 +5,8 @@ from threading import Barrier
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.errors import ApiError
 from app.models import Audit
@@ -17,6 +19,7 @@ from app.models.ai import (
 )
 from app.models.operations import CommerceManualLedger, CommerceManualOrder
 from app.routers import operations
+from app.services import commerce_manual_token_refund
 from app.tests.test_help import admin_headers
 from app.tests.test_operations import h, member
 from app.tests.test_order_coupons import discount_coupon
@@ -61,6 +64,7 @@ def snapshot(sessions):
                 CommerceManualOrder,
                 AIWalletBucket,
                 AIWalletEvent,
+                AIWalletRun,
                 CommerceManualLedger,
                 Audit,
             )
@@ -199,6 +203,72 @@ def test_unproven_token_refund_preserves_all_evidence(client, fault):
     assert snapshot(sessions) == before
 
 
+def synthetic_model(db):
+    db.add(
+        AIPlatformConnection(
+            id="synthetic",
+            name="fixture",
+            protocol="mock",
+            base_url="https://fixture.invalid",
+            key_cipher="unusable",
+            enabled=False,
+        )
+    )
+    db.flush()
+    db.add(
+        AIPlatformModel(
+            id="synthetic-model",
+            connection_id="synthetic",
+            provider_model_id="fake",
+            name="test",
+        )
+    )
+    db.flush()
+
+
+def wallet_run(db, bucket, name, units, state="canceled"):
+    run = AIWalletRun(
+        id=name,
+        user_id=bucket.user_id,
+        model_id="synthetic-model",
+        request_key=name,
+        request_hash="fixture",
+        policy={},
+        allocation=[{"bucket_id": bucket.id, "units": units}],
+        quoted_max=units,
+        debited=0,
+        state=state,
+        expires_at=utcnow(),
+        finished_at=utcnow() if state in {"canceled", "succeeded"} else None,
+    )
+    db.add(run)
+    db.flush()
+    return run
+
+
+def wallet_event(db, bucket, run, delta):
+    db.add(
+        AIWalletEvent(
+            bucket_id=bucket.id,
+            run_id=run.id,
+            actor_id=bucket.user_id,
+            kind="reserve" if delta < 0 else "release",
+            available_delta=delta,
+            reserved_delta=-delta,
+        )
+    )
+    db.flush()
+
+
+def check_refund(sessions, refund, expected=409):
+    before = snapshot(sessions)
+    result = refund()
+    assert result.status_code == expected, result.text
+    if expected == 409:
+        assert "人工对账" in result.text and "勿再次转账" in result.text
+        assert snapshot(sessions) == before
+
+
 @pytest.mark.parametrize(
     "state,release,expected",
     [
@@ -214,58 +284,120 @@ def test_token_refund_checks_released_holds(client, state, release, expected):
     with sessions.begin() as db:
         order = db.query(CommerceManualOrder).one()
         bucket = db.query(AIWalletBucket).filter_by(grant_key=f"manual:{order.order_no}").one()
-        db.add(
-            AIPlatformConnection(
-                id="synthetic",
-                name="fixture",
-                protocol="mock",
-                base_url="https://fixture.invalid",
-                key_cipher="unusable",
-                enabled=False,
-            )
-        )
-        db.flush()
-        db.add(
-            AIPlatformModel(
-                id="synthetic-model",
-                connection_id="synthetic",
-                provider_model_id="fake",
-                name="test",
-            )
-        )
-        db.flush()
-        db.add(
-            AIWalletRun(
-                id="synthetic-run",
-                user_id=order.user_id,
-                model_id="synthetic-model",
-                request_key="fixture",
-                request_hash="fixture",
-                policy={},
-                allocation=[{"bucket_id": bucket.id, "units": 50}],
-                quoted_max=50,
-                debited=0,
-                state=state,
-                expires_at=utcnow(),
-                finished_at=utcnow() if state == "canceled" else None,
-            )
-        )
-        db.flush()
-        for kind, delta in (("reserve", -50), ("release", release)):
-            db.add(
-                AIWalletEvent(
-                    bucket_id=bucket.id,
-                    run_id="synthetic-run",
-                    actor_id=order.user_id,
-                    kind=kind,
-                    available_delta=delta,
-                    reserved_delta=-delta,
-                )
-            )
-    before = snapshot(sessions)
-    assert refund().status_code == expected
-    if expected == 409:
-        assert snapshot(sessions) == before
+        synthetic_model(db)
+        run = wallet_run(db, bucket, "hold", 50, state)
+        wallet_event(db, bucket, run, -50)
+        wallet_event(db, bucket, run, release)
+    check_refund(sessions, refund, expected)
+
+
+@pytest.mark.parametrize("history", ["duplicate", "different", "pair"])
+def test_token_refund_rejects_replayed_history(client, monkeypatch, history):
+    refund = purchase(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        bucket = db.query(AIWalletBucket).filter(AIWalletBucket.grant_key.like("manual:%")).one()
+        synthetic_model(db)
+        run = wallet_run(db, bucket, "hold", 50)
+        wallet_event(db, bucket, run, -50)
+        wallet_event(db, bucket, run, 50)
+        # The migrated schema forbids a second event of the same kind.
+        for delta in (-50, -40, 50):
+            with pytest.raises(IntegrityError), db.begin_nested():
+                wallet_event(db, bucket, run, delta)
+
+    # Simulate a damaged restore at the read boundary without removing the constraint.
+    original = commerce_manual_token_refund._event_rows
+
+    def replayed(db, bucket):
+        grant, reserve, release = original(db, bucket)
+        if history == "pair":
+            return iter([grant, reserve, release, reserve, release])
+        extra = reserve
+        if history == "different":
+            extra = (*reserve[:3], -40, 40)
+        return iter([grant, extra, reserve, release])
+
+    with monkeypatch.context() as patch:
+        patch.setattr(commerce_manual_token_refund, "_event_rows", replayed)
+        check_refund(sessions, refund)
+    check_refund(sessions, refund, 200)
+
+
+@pytest.mark.parametrize(
+    "second,overlap,expected",
+    [(200, True, 200), (201, True, 409), (300, True, 409), (300, False, 200)],
+)
+def test_token_refund_checks_each_interleaved_balance(client, second, overlap, expected):
+    refund = purchase(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        bucket = db.query(AIWalletBucket).filter(AIWalletBucket.grant_key.like("manual:%")).one()
+        synthetic_model(db)
+        a = wallet_run(db, bucket, "a", 300)
+        b = wallet_run(db, bucket, "b", second)
+        wallet_event(db, bucket, a, -300)
+        if overlap:
+            wallet_event(db, bucket, b, -second)
+        wallet_event(db, bucket, a, 300)
+        if not overlap:
+            wallet_event(db, bucket, b, -second)
+        wallet_event(db, bucket, b, second)
+    check_refund(sessions, refund, expected)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "missing",
+        "duplicate",
+        "units",
+        "boolean",
+        "malformed",
+        "quote",
+        "debited",
+        "split",
+        "split_debit",
+    ],
+)
+def test_token_refund_matches_run_allocation(client, fault):
+    refund = purchase(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        bucket = db.query(AIWalletBucket).filter(AIWalletBucket.grant_key.like("manual:%")).one()
+        synthetic_model(db)
+        run = wallet_run(db, bucket, "hold", 50, "succeeded")
+        if fault == "missing":
+            run.allocation = []
+        elif fault == "duplicate":
+            run.allocation = [{"bucket_id": bucket.id, "units": 25}] * 2
+        elif fault == "units":
+            run.allocation = [{"bucket_id": bucket.id, "units": 49}]
+            run.quoted_max = 49
+        elif fault == "boolean":
+            run.allocation = [{"bucket_id": True, "units": 50}]
+            # True == 1, so dirty tracking can miss the restored JSON type.
+            flag_modified(run, "allocation")
+            db.flush()
+            db.refresh(run)
+            assert run.allocation[0]["bucket_id"] is True
+        elif fault == "malformed":
+            run.allocation = [None]
+        elif fault == "quote":
+            run.quoted_max = 51
+        elif fault == "debited":
+            run.debited = 1
+        elif fault in {"split", "split_debit"}:
+            # Settlement consumes earlier allocations first.
+            first = AIWalletBucket(user_id=bucket.user_id, grant_key="manual:fixture", available=0)
+            db.add(first)
+            db.flush()
+            run.allocation = [{"bucket_id": first.id, "units": 20}, *run.allocation]
+            run.quoted_max = 70
+            run.debited = 20 if fault == "split" else 21
+        wallet_event(db, bucket, run, -50)
+        wallet_event(db, bucket, run, 50)
+    check_refund(sessions, refund, 200 if fault == "split" else 409)
 
 
 def test_unused_token_refund_audit_failure_and_concurrent_retry(client, monkeypatch):
@@ -310,3 +442,20 @@ def test_unused_token_refund_audit_failure_and_concurrent_retry(client, monkeypa
             .count()
             == 1
         )
+
+
+@pytest.mark.parametrize("same_bucket", [True, False])
+def test_token_refund_checks_spent_allocation_even_without_events(client, same_bucket):
+    refund = purchase(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        bucket = db.query(AIWalletBucket).filter(AIWalletBucket.grant_key.like("manual:%")).one()
+        synthetic_model(db)
+        if not same_bucket:
+            bucket = AIWalletBucket(user_id=bucket.user_id, grant_key="manual:other", available=0)
+            db.add(bucket)
+            db.flush()
+        run = wallet_run(db, bucket, "spent", 50, "succeeded")
+        run.debited = 50
+        # A restore lost the reserve and settle rows, leaving a full order bucket.
+    check_refund(sessions, refund, 409 if same_bucket else 200)
