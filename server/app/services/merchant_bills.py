@@ -170,7 +170,9 @@ def _local(db, day, provider):
                 local_time=iso(refund.completed_at if refund else order.paid_at),
                 consistent=order.currency == payment.currency == "CNY"
                 and order.amount_cents == payment.amount_cents
-                and order.payment_status == "paid",
+                and order.payment_status == "paid"
+                and payment.verified_at is not None
+                and (refund is None or refund.user_id == order.user_id),
                 fulfillment=order.fulfillment_status,
             )
     return result

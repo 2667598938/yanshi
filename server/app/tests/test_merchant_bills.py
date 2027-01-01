@@ -30,13 +30,19 @@ def upload(client, admin, rows, url=URL):
     return client.post(url, headers=admin, content=(FIELDS + "\n" + rows).encode())
 
 
-def test_native_statement_refund_replay_and_separation(client, paid, admin):
-    db, order, payment = paid
+def completed_refund(paid):
+    _, order, payment = paid
     refund = setup_refund(paid)
     refund.status = "success"
     refund.completed_at = order.paid_at = datetime(2026, 12, 27, 16, 1, 2)
     order.status = payment.status = "refunded"
     order.refunded_cents = 1900
+    return refund
+
+
+def test_native_statement_refund_replay_and_separation(client, paid, admin):
+    db, order, _ = paid
+    completed_refund(paid)
     db.commit()
     header = FIELDS
     for k, v in WX.items():
@@ -160,3 +166,46 @@ def test_native_fee_footer_has_unambiguous_columns(client, admin):
         assert db.query(CommerceBill).count() == db.query(CommerceCheck).count() == 0
     valid = prefix + "总交易单数, 总手续费 \n1,0.11001\n"
     assert client.post(URL, headers=admin, content=valid.encode()).is_success
+
+
+@pytest.mark.parametrize("fault", ["unverified_payment", "wrong_refund_owner"])
+def test_statement_cannot_establish_missing_local_proof(client, paid, admin, fault):
+    from app.models import User
+
+    db, order, payment = paid
+    refund = completed_refund(paid)
+    if fault == "unverified_payment":
+        payment.verified_at = None
+    else:
+        refund.user_id = db.query(User).filter_by(email="admin@test.com").one().id
+        assert refund.user_id != order.user_id
+    db.commit()
+
+    def original_records():
+        return (
+            payment.verified_at,
+            payment.status,
+            refund.user_id,
+            refund.status,
+            refund.amount_cents,
+            order.refunded_cents,
+            order.status,
+        )
+
+    before = original_records()
+    rows = statement(order.order_no) + (
+        f"{STAMP},app,123,REFUND,{order.order_no},trade,RF1,ref1,CNY,19,19,-0.11\n"
+    )
+    result = upload(client, admin, rows)
+    assert result.is_success, result.text
+    path = f"{ROOT}/{result.json()['data']['id']}"
+    report = client.get(path, headers=admin).json()["data"]
+    items = {item["refund_no"]: item for item in report["items"]}
+    assert items["RF1"]["status"] == "mismatch"
+    assert items[""]["status"] == ("mismatch" if fault == "unverified_payment" else "matched")
+    review = "/api/v1/admin/commerce/checks/" + items["RF1"]["subject"] + "/review"
+    assert client.post(review, headers=admin, json={"note": "合成异常待核"}).is_success
+    db.refresh(payment)
+    db.refresh(refund)
+    db.refresh(order)
+    assert original_records() == before
