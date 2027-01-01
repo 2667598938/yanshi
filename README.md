@@ -172,7 +172,9 @@ git push -u origin web/room-invite
 
 ## 部署
 
-阿里云 ECS Ubuntu 24.04 + 宿主 Nginx/Certbot 的正式入口见 [阿里云 Compose 部署手册](deploy/aliyun/README.md)。宿主 Nginx 管理 80/443，转发至仅回环监听的 18080；应用、持久卷、备份和镜像 digest 由 Compose 管理。发布脚本带确认闸门，未明确确认前不会执行部署；Azure 资产仅保留为历史方案。
+当前发布目标为[阿里云 ECS Compose](deploy/aliyun/README.md)。宿主 Nginx 管理 80/443，转发到回环端口 18080。发布前按[上线清单与发布记录](docs/specification-baseline/management/RELEASE-CHECKLIST.md)核实实际主机、完整 SHA、两个镜像摘要、异地恢复、回滚和真机验收。生产操作须另获授权。
+
+[Azure](deploy/azure/README.md) 是备选路径。[镜像工作流](.github/workflows/release-azure.yml)仍可晋级 GHCR 标签并有条件部署 Azure。无生产授权时合并标题保留 `[images only]`，回读 images 结果和 deploy 跳过状态。阿里云的人工确认变量仅约束阿里云脚本。
 
 不使用容器时，可另选 `server/deploy/` 的 systemd 方案。两套方案不要同时写同一数据库。通用要点：
 
@@ -197,7 +199,7 @@ git push -u origin web/room-invite
 - 当前架构基线（v4.0，2026-10-25）：[server/docs/ARCHITECTURE.md](server/docs/ARCHITECTURE.md)
 - 产品 / 数据 / 同步设计原文：[docs/design-2026-10-25/](docs/design-2026-10-25/)
 - 历史四人版架构（仅存档）：`server/docs/ARCHITECTURE-v3-4person-HISTORICAL.md`
-- 当前阿里云部署：[deploy/aliyun/README.md](deploy/aliyun/README.md)；历史 Azure 资产：[deploy/azure/README.md](deploy/azure/README.md)；systemd 备选：`server/deploy/部署步骤.md`
+- 阿里云目标：[deploy/aliyun/README.md](deploy/aliyun/README.md)；Azure 备选：[deploy/azure/README.md](deploy/azure/README.md)；systemd 备选：`server/deploy/部署步骤.md`
 - 发布就绪与未完成清单：[release-readiness-2026-12-09.md](docs/release-readiness-2026-12-09.md)
 - 前端说明：[web/README.md](web/README.md)
 
