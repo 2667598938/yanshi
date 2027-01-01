@@ -1,6 +1,5 @@
 <script setup>
 import { useAuthStore } from '../stores/auth'
-import { askConfirm } from '../composables/useConfirm'
 import { onBeforeUnmount } from 'vue'
 import { manualGiftTerms } from '../utils/creditTerms'
 import { productBenefit } from '../utils/productBenefit'
@@ -145,13 +144,11 @@ onBeforeUnmount(() => {
 })
 const giftSlot = computed(() => `yanshi:pending-gift:${auth.user?.id}`)
 const pendingGift = ref(null)
-const giftMissing = ref(false)
 const storageBlocked = ref(false)
 const giftNotice = ref('')
 function restoreGift() {
   pendingGift.value = null
   storageBlocked.value = false
-  giftMissing.value = false
   giftNotice.value = ''
   gift.value = { user_id: '', sku: '', note: '管理员赠送' }
   if (!auth.isAdmin) return
@@ -199,7 +196,6 @@ async function inspectGift() {
   const current = giftSession()
   const { request_id, user_id, sku } = pendingGift.value
   busy.value = true
-  giftMissing.value = false
   try {
     const row = await adminCommerceApi.giftReceipt(request_id, user_id)
     if (!current()) return
@@ -214,26 +210,10 @@ async function inspectGift() {
     clearGift()
     giftNotice.value = `原赠送订单 ${row.order_no} · ${STATUS[row.status]}`
     await load()
-  } catch (e) {
+  } catch {
     if (!current()) return
-    giftMissing.value = missingReceipt(e)
-    giftNotice.value = giftMissing.value
-      ? '暂未查到回执，请稍后再查。'
-      : '无法核实原赠送，请人工核对，勿重复发放。'
-  } finally {
-    busy.value = false
-  }
-}
-async function dismissGift() {
-  if (busy.value || !giftMissing.value || !pendingGift.value) return
-  const current = giftSession()
-  busy.value = true
-  try {
-    if (
-      (await askConfirm('回执可能仍在生成。已人工核实未发放，结束跟踪？这不会撤销请求。')) &&
-      current()
-    )
-      clearGift()
+    // 同一 404 也可能代表回执与审计不符，不能据此认定未发放。
+    giftNotice.value = '无法核实原赠送，请按授权编号人工核对，勿重复发放。'
   } finally {
     busy.value = false
   }
@@ -317,14 +297,14 @@ async function sendGift() {
     await load()
   } catch (e) {
     if (!current()) return
-    if (pendingGift.value && ![400, 403, 404, 409, 422].includes(e.status)) {
+    if (pendingGift.value) {
+      if (e?.status === 409) await load()
+      if (!current()) return
       busy.value = false
       await inspectGift()
       return
     }
-    if (pendingGift.value) clearGift()
     toast(e.message || '无法确认赠送状态，请核对后刷新')
-    if (e.status === 409) await load()
   } finally {
     busy.value = false
   }
@@ -482,9 +462,9 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         <div v-else-if="pendingGift" class="gift-form">
           <p class="hint">
             用户 {{ pendingGift.user_id }} 的 {{ pendingGift.sku }} 赠送尚未确认，请勿重复发放。
+            <br />授权编号 {{ pendingGift.request_id }}
           </p>
           <button class="primary" :disabled="busy" @click="inspectGift">查询原赠送回执</button>
-          <button v-if="giftMissing" :disabled="busy" @click="dismissGift">已人工核实未发放</button>
         </div>
         <div v-else class="gift-form">
           <select :disabled="busy" v-model="gift.user_id">
@@ -702,6 +682,7 @@ textarea {
   line-height: 1.6;
 }
 .gift-form {
+  overflow-wrap: anywhere;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 8px;

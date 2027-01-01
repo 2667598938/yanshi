@@ -138,6 +138,18 @@ it('赠送时绑定所见商品版本，期限变更后先刷新供重新确认'
   expect(adminCommerceApi.giftManual).toHaveBeenCalledWith(
     expect.objectContaining({ user_id: 42, sku: 'gift', expected_version: 2 }),
   )
+  const body = adminCommerceApi.giftManual.mock.calls[0][0]
+  expect(view.find('.gift-form select').exists()).toBe(false)
+  expect(adminCommerceApi.products).toHaveBeenCalledTimes(2)
+  adminCommerceApi.products.mockResolvedValue([{ ...product, version: 3, gift_valid_days: 3 }])
+  adminCommerceApi.giftReceipt.mockResolvedValueOnce({
+    ...body,
+    order_no: 'S-1',
+    status: 'fulfilled',
+  })
+  await view.get('.gift-form button').trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.giftReceipt).toHaveBeenLastCalledWith(body.request_id, 42)
   expect(view.get('.gift-card').text()).toContain('赠送有效期 3 天')
   expect(view.findAll('.gift-form select')[1].element.value).toBe('')
 })
@@ -198,6 +210,33 @@ it('重复点击、回执失联、刷新与换号均不重新发放', async () =
   expect(adminCommerceApi.giftManual).toHaveBeenCalledTimes(1)
   expect(localStorage.getItem('yanshi:pending-gift:7')).toBeNull()
 })
+
+it.each([400, 403, 404, 409, 422, 503])(
+  '赠送返回 %i 且回执不明时只允许按原授权核对',
+  async (status) => {
+    const button = await chooseGift()
+    adminCommerceApi.giftManual.mockRejectedValueOnce({ status })
+    await button.trigger('click')
+    await flushPromises()
+    const { request_id } = adminCommerceApi.giftManual.mock.calls[0][0]
+    const slot = 'yanshi:pending-gift:7'
+    expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(request_id)
+    expect(view.get('.gift-card').text()).toContain('无法核实')
+    expect(view.text()).not.toContain('已人工核实未发放')
+    view.unmount()
+    await open(base)
+    for (const error of [{ status: 403 }, { status: 409 }, new Error('离线')]) {
+      adminCommerceApi.giftReceipt.mockRejectedValueOnce(error)
+      await view.get('.gift-form button').trigger('click')
+      await flushPromises()
+      expect(view.findAll('.gift-form button')).toHaveLength(1)
+      expect(view.find('.gift-form select').exists()).toBe(false)
+      expect(adminCommerceApi.giftReceipt).toHaveBeenLastCalledWith(request_id, 42)
+      expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(request_id)
+    }
+    expect(adminCommerceApi.giftManual).toHaveBeenCalledTimes(1)
+  },
+)
 
 it('核对赠送能力期间切换管理员时中止原授权', async () => {
   const btn = await chooseGift()
