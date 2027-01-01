@@ -5,25 +5,185 @@ from datetime import timedelta
 from threading import Barrier
 
 import pytest
+from sqlalchemy import select
 
 from app.errors import ApiError
 from app.models import Audit, User
+from app.models.ai import AIWalletBucket
+from app.models.marketing import MarketingCoupon
 from app.models.operations import CommerceManualLedger, CommerceManualOrder, ManualCashReceipt
 from app.routers import operations
 from app.services.commerce import finance_summary
 from app.tests.test_confirmed_safety import ADMIN, BASE, coupon_status, prepare
 from app.tests.test_help import admin_headers
 from app.tests.test_operations import manual_action
+from app.tests.test_order_coupons import discount_coupon
 
 
 def refund_record(row):
     return {
         "amount_cents": row["amount_cents"],
         "currency": row["currency"],
+        "payment_reference": manual_action(row)["evidence"]["reference"],
         "refund_completed": True,
         "refund_reference": "fixture-refund-449",
         "note": "合成全额退款已核实",
     }
+
+
+def settlement_state(client):
+    with client.app.state.session_factory() as db:
+        tables = (
+            CommerceManualOrder,
+            ManualCashReceipt,
+            CommerceManualLedger,
+            MarketingCoupon,
+            AIWalletBucket,
+            Audit,
+        )
+        rows = [
+            db.execute(select(m.__table__).order_by(*m.__table__.primary_key)).all() for m in tables
+        ]
+        return rows, db.execute(
+            select(User.id, User.vip_permanent, User.vip_until).order_by(User.id)
+        ).all()
+
+
+def test_same_price_refund_requires_original_payment(client):
+    transition, buyer, first_code, first, _ = prepare(client)
+    admin = admin_headers(client)
+    assert transition("confirm").is_success
+    second_code = discount_coupon(client, admin, buyer, "manual_sameprice_b")
+    second = client.post(
+        BASE,
+        headers=buyer,
+        json={"sku": "vip_monthly", "coupon_code": second_code, "idempotency_key": "same-price-b"},
+    ).json()["data"]
+    path = f"{ADMIN}/{second['order_no']}"
+    assert client.post(path + "/transition", headers=admin, json=manual_action(second)).is_success
+    assert first["amount_cents"] == second["amount_cents"] > 0
+    assert first["currency"] == second["currency"]
+
+    def record(body):
+        return client.post(path + "/record-unfulfilled-refund", headers=admin, json=body)
+
+    before = settlement_state(client)
+    legacy = refund_record(first)
+    del legacy["payment_reference"]
+    assert record(legacy).status_code == 400
+    assert record(refund_record(first)).status_code == 409
+    assert settlement_state(client) == before
+    for code in (first_code, second_code):
+        assert coupon_status(client, buyer, code)["status"] == "locked"
+    body = refund_record(second) | {"refund_reference": "fixture-refund-b"}
+    result = record(body)
+    assert result.is_success
+    assert (
+        result.json()
+        == record(body).json()
+        == client.get(path + "/cash-receipt", headers=admin).json()
+    )
+    assert (
+        record(body | {"payment_reference": refund_record(first)["payment_reference"]}).status_code
+        == 409
+    )
+    assert coupon_status(client, buyer, first_code)["status"] == "locked"
+    assert coupon_status(client, buyer, second_code)["status"] == "active"
+    with client.app.state.session_factory() as db:
+        assert (
+            db.query(CommerceManualOrder).filter_by(order_no=first["order_no"]).one().status
+            == "confirmed"
+        )
+        assert (
+            db.query(ManualCashReceipt).filter_by(refund_reference=body["refund_reference"]).count()
+            == 1
+        )
+        assert (
+            db.query(Audit)
+            .filter_by(action="admin.commerce.manual.unfulfilled_refund")
+            .one()
+            .detail
+            == second["order_no"]
+        )
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "reference",
+        "channel",
+        "before_confirmation",
+        "future_refund",
+        "missing_refund_reference",
+        "stale_confirmed",
+        "ledger",
+        "missing_audit",
+        "duplicate_audit",
+        "wrong_actor",
+        "wrong_buyer",
+        "stale_audit",
+        "grant",
+        "reviewer",
+    ],
+)
+def test_restored_refund_requires_complete_evidence(client, damage):
+    transition, _, _, row, uid = prepare(client)
+    admin = admin_headers(client)
+    assert transition("confirm").is_success
+    path = f"{ADMIN}/{row['order_no']}"
+
+    def record():
+        return client.post(
+            path + "/record-unfulfilled-refund", headers=admin, json=refund_record(row)
+        )
+
+    assert record().is_success
+    with client.app.state.session_factory.begin() as db:
+        order = db.query(CommerceManualOrder).one()
+        cash = db.query(ManualCashReceipt).one()
+        audit = db.query(Audit).filter_by(action="admin.commerce.manual.unfulfilled_refund").one()
+        if damage == "reference":
+            cash.payment_reference = ""
+        elif damage == "channel":
+            cash.payment_channel = "other"
+        elif damage == "before_confirmation":
+            cash.confirmed_at = order.confirmed_at - timedelta(days=1)
+        elif damage == "future_refund":
+            order.cancelled_at = cash.refunded_at = cash.refunded_at + timedelta(days=1)
+        elif damage == "missing_refund_reference":
+            cash.refund_reference = None
+        elif damage == "stale_confirmed":
+            order.status = "confirmed"
+            order.cancelled_at = None
+            cash.refund_reference = cash.refund_note = cash.refunded_by = cash.refunded_at = None
+        elif damage == "ledger":
+            db.add(
+                CommerceManualLedger(order_id=order.id, account="membership", direction="credit")
+            )
+        elif damage == "missing_audit":
+            db.delete(audit)
+        elif damage == "duplicate_audit":
+            db.add(
+                Audit(
+                    action=audit.action, actor_id=audit.actor_id, user_id=uid, detail=order.order_no
+                )
+            )
+        elif damage == "wrong_actor":
+            audit.actor_id = uid
+        elif damage == "wrong_buyer":
+            audit.user_id = audit.actor_id
+        elif damage == "stale_audit":
+            audit.created_at = cash.refunded_at - timedelta(days=1)
+        elif damage == "grant":
+            db.add(AIWalletBucket(user_id=uid, grant_key="manual:" + order.order_no, available=1))
+        elif damage == "reviewer":
+            order.reviewer_id = uid
+    before = settlement_state(client)
+    read, replay = client.get(path + "/cash-receipt", headers=admin), record()
+    assert (read.status_code, replay.status_code) == (409, 409)
+    for result in (read, replay):
+        assert "人工对账" in result.text and "勿再次转账" in result.text
+    assert settlement_state(client) == before
 
 
 def test_pending_cash_and_permanent_refund(client, monkeypatch):

@@ -8,13 +8,27 @@ from sqlalchemy.exc import IntegrityError
 from ..errors import ApiError
 from ..models.ai import AIWalletBucket
 from ..models.operations import CommerceManualLedger, ManualCashReceipt
+from ..models.system import Audit
 from ..serializers import iso
 from ..time import utcnow
 from . import coupon
 
+UNFULFILLED_REFUND = "admin.commerce.manual.unfulfilled_refund"
+
 
 def _review():
-    raise ApiError(409, 40901, "人工收款凭证或权益状态异常，请人工核对")
+    raise ApiError(409, 40901, "人工收退款凭证或权益状态待核，请人工对账，勿再次转账")
+
+
+def _refund_audits(db, order):
+    return db.scalars(
+        select(Audit)
+        .where(
+            Audit.detail == order.order_no,
+            Audit.action.in_((UNFULFILLED_REFUND, "admin.commerce.manual.refund")),
+        )
+        .limit(2)
+    ).all()
 
 
 def _has_entries(db, order):
@@ -22,6 +36,12 @@ def _has_entries(db, order):
         db.scalar(
             select(CommerceManualLedger.id)
             .where(CommerceManualLedger.order_id == order.id)
+            .limit(1)
+        )
+        is not None
+        or db.scalar(
+            select(AIWalletBucket.id)
+            .where(AIWalletBucket.grant_key == "manual:" + order.order_no)
             .limit(1)
         )
         is not None
@@ -34,6 +54,7 @@ def require_unpaid(db, order):
         or order.fulfilled_at is not None
         or db.get(ManualCashReceipt, order.id) is not None
         or _has_entries(db, order)
+        or _refund_audits(db, order)
     ):
         _review()
 
@@ -74,12 +95,7 @@ def reconcile(db, order, actor_id, evidence):
         or order.cancelled_at is not None
         or _has_entries(db, order)
         or db.get(ManualCashReceipt, order.id) is not None
-        or db.scalar(
-            select(AIWalletBucket.id)
-            .where(AIWalletBucket.grant_key == "manual:" + order.order_no)
-            .limit(1)
-        )
-        is not None
+        or _refund_audits(db, order)
     ):
         _review()
     confirm(db, order, actor_id, evidence)
@@ -90,6 +106,10 @@ def _matches(row, order):
         row is not None
         and order.source == "manual"
         and order.confirmed_at is not None
+        and row.confirmed_at is not None
+        and order.confirmed_at <= row.confirmed_at <= utcnow()
+        and row.payment_channel in {"wechat", "alipay", "bank", "cash"}
+        and re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", row.payment_reference or "")
         and row.user_id == order.user_id
         and row.amount_cents == order.amount_cents
         and row.currency == order.currency
@@ -105,14 +125,8 @@ def require_fulfillable(db, order):
 
 def pending(db, order):
     row = db.get(ManualCashReceipt, order.id)
-    # Reject invalid evidence before fulfillment or a new refund. Keep
-    # historical receipts readable and completed refunds replayable.
     if (
         not _matches(row, order)
-        or row.payment_channel not in {"wechat", "alipay", "bank", "cash"}
-        or not re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", row.payment_reference or "")
-        or row.confirmed_at is None
-        or not order.confirmed_at <= row.confirmed_at <= utcnow()
         or order.status != "confirmed"
         or order.fulfilled_at is not None
         or order.cancelled_at is not None
@@ -121,14 +135,45 @@ def pending(db, order):
         or row.refunded_by is not None
         or row.refund_note is not None
         or _has_entries(db, order)
+        or _refund_audits(db, order)
     ):
         _review()
     return row
 
 
+def _require_unfulfilled_refund(db, order, row):
+    # Never reconstruct a missing refund from the order status or a single audit.
+    audits = _refund_audits(db, order)
+    if (
+        order.fulfilled_at is not None
+        or row.refunded_at is None
+        or row.refunded_at != order.cancelled_at
+        or row.refunded_by is None
+        or row.refunded_by != order.reviewer_id
+        or not re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", row.refund_reference or "")
+        or not (row.refund_note or "").strip()
+        or len(audits) != 1
+        or audits[0].action != UNFULFILLED_REFUND
+        or audits[0].actor_id != row.refunded_by
+        or audits[0].user_id != order.user_id
+        or not row.confirmed_at <= row.refunded_at <= audits[0].created_at <= utcnow()
+        or _has_entries(db, order)
+    ):
+        _review()
+
+
 def view(db, order):
     row = db.get(ManualCashReceipt, order.id)
     if not _matches(row, order):
+        _review()
+    if order.fulfilled_at is None:
+        if order.status == "refunded":
+            _require_unfulfilled_refund(db, order, row)
+        else:
+            pending(db, order)
+    elif order.status not in {"fulfilled", "refunded"} or any(
+        entry.action == UNFULFILLED_REFUND for entry in _refund_audits(db, order)
+    ):
         _review()
     return dict(
         order_no=order.order_no,
@@ -149,35 +194,25 @@ def record_refund(db, order, actor_id, body):
     """Caller holds the order lock. Only record evidence of an already completed refund."""
     if not body.refund_completed:
         raise ApiError(400, 40001, "只能登记已完成的线下退款")
-    row = db.get(ManualCashReceipt, order.id)
+    row = db.get(ManualCashReceipt, order.id, with_for_update=True, populate_existing=True)
     if (
         not _matches(row, order)
+        or row.payment_reference != body.payment_reference
         or row.amount_cents != body.amount_cents
         or row.currency != body.currency
         or order.fulfilled_at is not None
     ):
         _review()
     if order.status == "refunded":
+        _require_unfulfilled_refund(db, order, row)
         if (
-            row.refunded_at
-            and order.cancelled_at == row.refunded_at
-            and not _has_entries(db, order)
-            and row.refunded_by == actor_id
+            row.refunded_by == actor_id
             and row.refund_reference == body.refund_reference
             and row.refund_note == body.note
         ):
             return False
         _review()
     pending(db, order)
-    if (
-        db.scalar(
-            select(AIWalletBucket.id)
-            .where(AIWalletBucket.grant_key == "manual:" + order.order_no)
-            .limit(1)
-        )
-        is not None
-    ):
-        _review()
     coupon.retain(db, order)
     coupon.release(db, order.order_no)
     row.refunded_at = utcnow()

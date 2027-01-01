@@ -261,6 +261,7 @@ def record_unfulfilled_refund(
         audit(
             db, request, "admin.commerce.manual.unfulfilled_refund", order.user_id, detail=order_no
         )
+        db.flush()
     result = commerce_receipts.view(db, order)
     db.commit()
     return ok(result)

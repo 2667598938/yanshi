@@ -109,6 +109,7 @@ class ManualGiftInput(Strict):
 class ManualRefundRecord(Strict):
     amount_cents: int = Field(strict=True, gt=0, le=2147483647)
     currency: str = Field(pattern=r"^[A-Z]{3}$")
+    payment_reference: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9._:-]+$")
     refund_reference: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9._:-]+$")
     note: str = Field(min_length=1, max_length=500, pattern=r"\S")
     refund_completed: bool = Field(strict=True)
