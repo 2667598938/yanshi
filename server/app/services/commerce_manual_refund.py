@@ -6,7 +6,11 @@ from sqlalchemy import select
 
 from ..errors import ApiError
 from ..models.operations import CommerceManualLedger
+from ..models.system import Audit
 from .billing import is_legacy_permanent
+
+PENDING_REVIEW = "commerce.manual.membership_pending"
+CLOSED_REVIEW_PREFIX = "commerce.manual.membership_closed."
 
 
 def manual_source(order):
@@ -66,6 +70,21 @@ def _has_refund(receipt):
             receipt.refund_note,
         )
     )
+
+
+def _check_refund_history(db, number, receipt):
+    # An incomplete restore can leave an audit without the corresponding
+    # receipt fields. Never turn that discrepancy into a second reversal.
+    same_order = Audit.detail == number
+    conflict = same_order & Audit.action.in_(
+        ("admin.commerce.manual.refund", "admin.commerce.manual.unfulfilled_refund")
+    )
+    if not _has_refund(receipt):
+        conflict |= (same_order & (Audit.action == PENDING_REVIEW)) | (
+            Audit.action == CLOSED_REVIEW_PREFIX + number
+        )
+    if db.scalar(select(Audit.id).where(conflict).limit(1)) is not None:
+        _reject()
 
 
 def _verify_original(db, order, buyer, receipt, evidence, now):
@@ -130,6 +149,7 @@ def _verify_original(db, order, buyer, receipt, evidence, now):
         for row in entries
     ):
         _reject()
+    _check_refund_history(db, order.order_no, receipt)
     return days
 
 

@@ -5,6 +5,7 @@ import pytest
 
 from app.errors import ApiError
 from app.models.operations import CommerceManualLedger
+from app.models.system import Audit
 from app.services.commerce_manual_refund import record_unresolved, require_original_grant
 from app.time import utcnow
 
@@ -45,6 +46,10 @@ from app.time import utcnow
         "missing",
         "wrong_days",
         "previous_refund",
+        "refund_audit",
+        "unfulfilled_audit",
+        "pending_audit",
+        "closed_audit",
     ],
 )
 def test_manual_grant_requires_exact_original_proof(case):
@@ -124,7 +129,21 @@ def test_manual_grant_requires_exact_original_proof(case):
         now += timedelta(seconds=1)
     engine = create_engine("sqlite://")
     CommerceManualLedger.__table__.create(engine)
+    Audit.__table__.create(engine)
     with Session(engine) as db:
+        history = {
+            "refund_audit": ("admin.commerce.manual.refund", "MO7"),
+            "unfulfilled_audit": ("admin.commerce.manual.unfulfilled_refund", "MO7"),
+            "pending_audit": ("commerce.manual.membership_pending", "MO7"),
+            "closed_audit": ("commerce.manual.membership_closed.MO7", "{}"),
+        }
+        if case in history:
+            action, detail = history[case]
+            db.add(Audit(action=action, detail=detail, actor_id=4, user_id=1))
+        elif case == "valid":
+            db.add(Audit(action="admin.commerce.manual.fulfill", detail="MO7"))
+            db.add(Audit(action="admin.commerce.manual.refund", detail="MO70"))
+            db.add(Audit(action="commerce.manual.membership_closed.MO70", detail="{}"))
         accounts = ["membership"]
         if case != "missing":
             accounts.append("cash")
@@ -162,6 +181,10 @@ def test_manual_grant_requires_exact_original_proof(case):
                 require_original_grant(*args)
             assert exc.value.status == 409
 
+        # The same residual audit also forbids filling in a missing refund
+        # after a new grant has replaced the original one.
+        if case in history:
+            buyer.vip_source_order_no = "YS8"
         original_order = vars(order).copy()
         original_buyer = vars(buyer).copy()
         original_receipt = vars(receipt).copy()
