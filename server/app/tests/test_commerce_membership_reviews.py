@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import event, select
 
 from app.errors import ApiError
-from app.models import Audit, CommerceLedger, CommerceOrder, CommerceRefund, User
+from app.models import Audit, CommerceLedger, CommerceOrder, CommercePayment, CommerceRefund, User
 from app.routers import commerce as router
 from app.services import commerce_membership_reviews
 from app.tests.test_commerce import h, login, member
@@ -284,6 +284,7 @@ def test_receipt_and_replay_reject_inconsistent_resolution(client, fault):
         "missing_reference",
         "cash_units",
         "unrecorded_amount",
+        "unverified_payment",
     ],
 )
 def test_unproven_refund_stays_pending(client, fault):
@@ -306,6 +307,8 @@ def test_unproven_refund_stays_pending(client, fault):
             refund.provider_refund_no = " "
         elif fault == "cash_units":
             cash.units = 1
+        elif fault == "unverified_payment":
+            db.query(CommercePayment).one().verified_at = None
         else:
             order.refunded_cents = 0
         original = (
@@ -348,6 +351,14 @@ def test_unproven_refund_stays_pending(client, fault):
         "missing_provider_reference",
         "lost_refund_total",
         "inflated_partial_total",
+        "missing_payment",
+        "duplicate_payment",
+        "payment_amount",
+        "payment_currency",
+        "payment_reference",
+        "payment_clock",
+        "payment_state",
+        "payment_after_refund",
     ],
 )
 def test_resolution_rechecks_settlement_after_restore(client, fault):
@@ -364,6 +375,7 @@ def test_resolution_rechecks_settlement_after_restore(client, fault):
         user = db.get(User, order.user_id)
         user.vip_until = utcnow() + timedelta(days=90)
         user.vip_source_order_no = "YS-new"
+        payment = db.query(CommercePayment).one()
         if fault == "missing_review":
             db.delete(review)
         elif fault == "duplicate_review":
@@ -392,6 +404,31 @@ def test_resolution_rechecks_settlement_after_restore(client, fault):
             refund.provider_refund_no = " "
         elif fault == "lost_refund_total":
             order.refunded_cents = 0
+        elif fault == "missing_payment":
+            db.delete(payment)
+        elif fault == "duplicate_payment":
+            db.add(
+                CommercePayment(
+                    order_id=order.id,
+                    provider=payment.provider,
+                    provider_trade_no="synthetic-second",
+                    amount_cents=payment.amount_cents + 1,
+                    status="refunded",
+                    verified_at=payment.verified_at,
+                )
+            )
+        elif fault == "payment_amount":
+            payment.amount_cents += 1
+        elif fault == "payment_currency":
+            payment.currency = "USD"
+        elif fault == "payment_reference":
+            payment.provider_trade_no = " \t"
+        elif fault == "payment_clock":
+            order.paid_at = payment.verified_at - timedelta(seconds=1)
+        elif fault == "payment_state":
+            order.payment_status = "pending"
+        elif fault == "payment_after_refund":
+            refund.completed_at = payment.verified_at - timedelta(seconds=1)
         else:
             order.refunded_cents += 1
 
@@ -404,7 +441,13 @@ def test_resolution_rechecks_settlement_after_restore(client, fault):
                 user.vip_source_order_no,
                 *(
                     db.execute(select(model.__table__).order_by(model.id)).all()
-                    for model in (CommerceOrder, CommerceRefund, CommerceLedger, Audit)
+                    for model in (
+                        CommerceOrder,
+                        CommercePayment,
+                        CommerceRefund,
+                        CommerceLedger,
+                        Audit,
+                    )
                 ),
             )
 
@@ -438,6 +481,17 @@ def test_receipt_accepts_a_later_distinct_cash_debit(client):
         amount = order.amount_cents - order.refunded_cents
         order.refunded_cents += amount
         order.status = "refunded"
+        payment = db.query(CommercePayment).one()
+        payment.status = "refunded"
+        db.add(
+            CommercePayment(
+                order_id=order.id,
+                provider=payment.provider,
+                provider_trade_no="synthetic-failed",
+                amount_cents=payment.amount_cents,
+                status="failed",
+            )
+        )
         other = CommerceRefund(
             refund_no="RF-second",
             order_id=order.id,

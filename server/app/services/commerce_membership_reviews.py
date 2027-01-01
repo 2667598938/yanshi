@@ -5,7 +5,7 @@ import json
 from sqlalchemy import func, literal, select
 
 from ..errors import ApiError
-from ..models import Audit, CommerceLedger, CommerceOrder, CommerceRefund
+from ..models import Audit, CommerceLedger, CommerceOrder, CommercePayment, CommerceRefund
 from ..schemas.commerce import MembershipResolution
 from ..serializers import iso
 from ..time import utcnow
@@ -46,6 +46,16 @@ def _cases(refund_no):
     closed = closed.group_by(Audit.action).subquery()
 
     refund, order, entry = CommerceRefund, CommerceOrder, CommerceLedger
+    # Count every apparent original before checking its fields. A second
+    # paid row with a different amount still makes the settlement ambiguous.
+    payment = CommercePayment
+    original = (
+        select(func.min(payment.id))
+        .where(payment.order_id == order.id, payment.status.in_(("paid", "refunded")))
+        .having(func.count() == 1)
+        .correlate(order)
+        .scalar_subquery()
+    )
     postings = select(func.count(entry.id)).where(entry.refund_id == refund.id)
     cash = select(entry.id).where(
         entry.refund_id == refund.id,
@@ -75,6 +85,14 @@ def _cases(refund_no):
             order.product_snapshot,
             order.amount_cents.label("order_cents"),
             order.refunded_cents,
+            order.created_at.label("ordered_at"),
+            order.payment_status,
+            order.paid_at,
+            order.currency,
+            payment.verified_at,
+            payment.amount_cents.label("paid_cents"),
+            payment.currency.label("paid_currency"),
+            payment.provider_trade_no,
             Audit.id.label("receipt_id"),
             Audit.actor_id,
             Audit.user_id.label("receipt_user_id"),
@@ -90,6 +108,7 @@ def _cases(refund_no):
         )
         .select_from(refund)
         .join(order, order.id == refund.order_id)
+        .outerjoin(payment, payment.id == original)
         .outerjoin(review, review.c.number == refund.refund_no)
         .outerjoin(closed, closed.c.action == literal(CLOSED) + refund.refund_no)
         .outerjoin(Audit, Audit.id == closed.c.receipt_id)
@@ -113,13 +132,19 @@ def _proven(case, now):
         and case.reviews == 1
         and case.owner == case.buyer_id
         and case.registered_at <= now
+        and case.payment_status == "paid"
+        and case.verified_at is not None
+        and case.ordered_at <= case.verified_at == case.paid_at
+        and case.paid_currency == case.currency == "CNY"
+        and case.paid_cents == case.order_cents
+        and bool((case.provider_trade_no or "").strip())
         and case.postings == 1
         and case.cash_matches
         and 0 < case.amount_cents <= case.refunded_cents <= case.order_cents
         and case.debited == case.refunded_cents
         and bool((case.provider_refund_no or "").strip())
         and case.completed_at is not None
-        and case.completed_at <= now
+        and case.verified_at <= case.completed_at <= now
     )
 
 
@@ -222,7 +247,14 @@ def receipt(db, refund_no):
 
 
 def resolve(db, admin, refund_no, body):
-    refund, order, _ = commerce._lock_refund(db, refund_no)
+    try:
+        refund, order, _ = commerce._lock_refund(db, refund_no)
+    except ApiError as exc:
+        # The refund lock can reject a broken original payment before the
+        # case is read. Keep the same reconciliation warning as receipt().
+        if exc.status == 409 and db.execute(_cases(refund_no)).first() is not None:
+            _conflict()
+        raise
     case = db.execute(_cases(refund_no)).one_or_none()
     if case is None:
         raise ApiError(409, 40901, "该退款不属于会员待核")
