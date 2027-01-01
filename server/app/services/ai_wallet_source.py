@@ -251,7 +251,9 @@ def check_orphan(db, user_id, key):
             AIPlatformAudit.changes["grant_key"].as_string() == key,
         )
     )
-    if any(row.get("user_id") == user_id for row in rows):
+    # The text form can identify conflicting history after a restore. It
+    # never suffices to verify a receipt, which still requires an integer.
+    if any(row.get("user_id") in (user_id, str(user_id)) for row in rows):
         conflict()
 
 

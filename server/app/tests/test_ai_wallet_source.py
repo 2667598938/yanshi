@@ -131,8 +131,20 @@ def test_grant_lookup_distinguishes_busy_expired_and_orphan(wallet, monkeypatch)
         db.delete(db.get(AIWalletBucket, bid))
     assert read().json()["detail"] == "source_conflict"
     assert send_grant().status_code == 409
+    # A restored JSON identifier may have become text. The original key
+    # still cannot be declared unused, or authorize a replacement grant.
+    with sessions.begin() as db:
+        audit = db.query(AIPlatformAudit).filter_by(action="wallet.grant").one()
+        audit.changes = audit.changes | {"user_id": str(uid)}
+        original = audit.changes.copy()
+    lookup = read()
+    retry = send_grant()
+    assert (lookup.status_code, retry.status_code) == (409, 409)
+    assert lookup.json()["detail"] == retry.json()["detail"] == "source_conflict"
     with sessions() as db:
         assert db.query(AIWalletBucket).count() == 0
+        assert db.query(AIWalletEvent).count() == 0
+        assert db.query(AIPlatformAudit).filter_by(action="wallet.grant").one().changes == original
 
 
 def test_grant_key_reused_by_different_recipients(wallet):
