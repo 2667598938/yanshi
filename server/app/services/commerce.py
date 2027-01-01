@@ -1004,7 +1004,13 @@ def _remaining_units(db, order):
         return 0
     snapshot = order.product_snapshot
     kind = snapshot["kind"]
-    issued = int(snapshot["days" if kind == "membership" else "token_units"])
+    if kind == "membership":
+        # A damaged grant must not be interpreted as zero outstanding days.
+        issued = snapshot.get("days")
+        if type(issued) is not int or issued <= 0:
+            raise ApiError(409, 40901, "原订单会员天数无法核实，请人工核对")
+    else:
+        issued = int(snapshot["token_units"])
     reversed_units = db.scalar(
         select(func.coalesce(func.sum(CommerceLedger.units), 0)).where(
             CommerceLedger.order_id == order.id,

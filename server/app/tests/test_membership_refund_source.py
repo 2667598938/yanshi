@@ -59,7 +59,18 @@ def test_expired_order_cannot_take_a_later_purchase(client, monkeypatch, partial
 
 
 @pytest.mark.parametrize(
-    "change", ["expired", "permanent", "renewed", "replaced", "legacy", "missing"]
+    "change",
+    [
+        "expired",
+        "permanent",
+        "renewed",
+        "replaced",
+        "legacy",
+        "missing",
+        "missing_days",
+        "invalid_days",
+        "zero_days",
+    ],
 )
 def test_unproven_term_blocks_before_online_dispatch(client, monkeypatch, change):
     admin, buyer, number = buy(client)
@@ -80,6 +91,14 @@ def test_unproven_term_blocks_before_online_dispatch(client, monkeypatch, change
             user.vip_until = None
             db.flush()
             user.vip_until = deadline
+        elif change in {"missing_days", "invalid_days", "zero_days"}:
+            order = db.query(CommerceOrder).one()
+            snapshot = dict(order.product_snapshot)
+            snapshot.pop("days")
+            if change != "missing_days":
+                snapshot["days"] = 0 if change == "zero_days" else "unknown"
+            order.product_snapshot = snapshot
+            db.query(CommerceRefund).one().benefit_units = None
         elif change == "legacy":
             db.query(CommerceOrder).one().membership_granted_until = None
         else:
@@ -94,12 +113,13 @@ def test_unproven_term_blocks_before_online_dispatch(client, monkeypatch, change
     with sessions() as db:
         user = db.get(User, uid)
         assert (user.vip_until, user.vip_permanent) == expected
-        assert db.query(CommerceRefund).one().status == "requested"
+        saved = db.query(CommerceRefund).one()
+        assert saved.status == "requested" and saved.reviewer_id is None
         assert db.query(CommerceLedger).filter_by(direction="debit").count() == 0
 
 
-@pytest.mark.parametrize("extension", [0, 90])
-def test_late_success_records_money_once_and_keeps_new_term(client, monkeypatch, extension):
+@pytest.mark.parametrize("change", ["same_deadline", "renewed", "missing_days"])
+def test_late_success_records_money_once_and_keeps_new_term(client, monkeypatch, change):
     admin, buyer, number = buy(client)
     sessions = client.app.state.session_factory
     uid = _online(sessions, number)
@@ -116,7 +136,14 @@ def test_late_success_records_money_once_and_keeps_new_term(client, monkeypatch,
     assert approve(client, admin, refund).json()["data"]["status"] == "processing"
     with sessions.begin() as db:
         user = db.get(User, uid)
-        user.vip_until += timedelta(days=extension)
+        if change == "missing_days":
+            order = db.query(CommerceOrder).one()
+            order.product_snapshot = {
+                k: v for k, v in order.product_snapshot.items() if k != "days"
+            }
+            assert user.vip_source_order_no == number
+        else:
+            user.vip_until += timedelta(days=90 if change == "renewed" else 0)
         extended = user.vip_until
 
     event = pa.RefundNotice(
