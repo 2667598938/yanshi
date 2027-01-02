@@ -4,18 +4,21 @@ import json
 import os
 import re
 from datetime import timedelta
+from inspect import signature
 from pathlib import Path
 from urllib.parse import parse_qs, urljoin, urlsplit
-from uuid import UUID
 
 import pytest
 from app.models import CommerceOrder, CommerceProduct, CommerceRefund, MarketingClaim
 from app.models.system import Audit
+from app.routers import admin as admin_routes
+from app.services import marketing
 from app.tests.postgres_room_browser_check import local_site
 from app.tests.test_help import admin_headers
 from app.tests.test_marketing import create_campaign
 from app.tests.test_operations import h, member
 from app.time import utcnow
+from marketing_audit import marketing_details
 from playwright.sync_api import expect, sync_playwright
 from sqlalchemy import select
 from starlette.responses import FileResponse
@@ -153,28 +156,6 @@ def next_page(page, endpoint, status):
     return query
 
 
-def marketing_details(reviews):
-    # Both replies must use the same contract. A missing ID in only one is not legacy.
-    tracked = any("request_id" in reply for _, reply in reviews)
-    seen = set()
-    details = []
-    for number, reply in reviews:
-        assert reply["code"] == 0
-        assert reply["data"]["claim_no"] == number
-        assert reply["data"]["status"] == "rejected"
-        prefix = ""
-        if tracked:
-            request_id = reply["request_id"]
-            assert isinstance(request_id, str)
-            parsed = UUID(request_id)
-            assert parsed.version == 4 and str(parsed) == request_id
-            assert request_id not in seen
-            seen.add(request_id)
-            prefix = f"request_id={request_id} "
-        details.append(f"{prefix}{number}:reject:rejected")
-    return details
-
-
 @pytest.mark.parametrize(
     "refund,width", [(True, 390), (False, 1280)], ids=["refund", "marketing"]
 )
@@ -183,6 +164,14 @@ def test_pending_reviews(client, refund, width):
     assert cfg.environment == "test" and not cfg.commerce_online_enabled
     dialect = client.app.state.engine.dialect.name
     assert dialect == os.getenv("REVIEW_TEST_DATABASE", "sqlite")
+    if not refund:
+        # #494 adds the audit filter and writer together. A partial upgrade
+        # must fail instead of falling back to legacy based on missing IDs.
+        tracked = "request_id" in signature(admin_routes.audit_logs).parameters
+        assert tracked == hasattr(marketing, "audit_write")
+        expected = os.getenv("MARKETING_AUDIT_CONTRACT")
+        if expected is not None:
+            assert expected == ("tracked" if tracked else "legacy")
     admin = admin_headers(client)
     user = member(client, admin)
     late = seed_queue(client, admin, user["user"]["id"], refund)
@@ -296,7 +285,7 @@ def test_pending_reviews(client, refund, width):
         else:
             action = "admin.marketing.claim_review"
             details = marketing_details(
-                [(OLDEST, first_reply), (cursor, changed.json())]
+                [(OLDEST, first_reply), (cursor, changed.json())], tracked=tracked
             )
             row = db.query(MarketingClaim).filter_by(claim_no=OLDEST).one()
             assert row.reviewed_by == actor["id"]
