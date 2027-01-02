@@ -2,8 +2,10 @@
 
 import re
 from datetime import timedelta
+from time import monotonic
 
-from sqlalchemy import select
+from sqlalchemy import case, cast, func, select
+from sqlalchemy.dialects.postgresql import JSONB
 
 from ..errors import ApiError
 from ..models import Audit, CommerceOrder
@@ -68,6 +70,50 @@ def _verify_allocation(row, bucket_id, reserved):
         conflict()
 
 
+# Restored allocations have no bucket FK or reverse index. Bound the input
+# of each check (not just the number of hits) and time spent under buyer lock.
+_RUN_PAGE_SIZE = 2048
+_RUN_CHECK_SECONDS = 1.0
+
+
+def _references_bucket(db, allocation, bucket_id):
+    # A restored ID encoded as a decimal string is conflicting evidence too.
+    if db.get_bind().dialect.name == "postgresql":
+        entries = cast(allocation, JSONB)
+        return entries.contains([{"bucket_id": bucket_id}]) | entries.contains(
+            [{"bucket_id": str(bucket_id)}]
+        )
+    entries = func.json_each(allocation).table_valued("type", "value")
+    source = case((entries.c.type == "object", func.json_extract(entries.c.value, "$.bucket_id")))
+    return select(1).select_from(entries).where(source.in_([bucket_id, str(bucket_id)])).exists()
+
+
+def _verify_other_owners(db, bucket):
+    run = AIWalletRun
+    deadline = monotonic() + _RUN_CHECK_SECONDS
+    cursor = None
+    while True:
+        query = select(run.id, run.user_id, run.allocation).order_by(run.id).limit(_RUN_PAGE_SIZE)
+        if cursor is not None:
+            query = query.where(run.id > cursor)
+        page = query.subquery()
+
+        # Keep other owners' allocations in the database. Check every position,
+        # including split debits with no surviving events for this bucket.
+        refers = _references_bucket(db, page.c.allocation, bucket.id)
+        count, cursor, conflicts = db.execute(
+            select(
+                func.count(),
+                func.max(page.c.id),
+                func.count().filter(page.c.user_id != bucket.user_id, refers),
+            ).select_from(page)
+        ).one()
+        if conflicts or monotonic() >= deadline:
+            conflict()
+        if count < _RUN_PAGE_SIZE:
+            return
+
+
 def _verify_runs(db, bucket, holds):
     # Start from the buyer's runs as well. Joining only the bucket events
     # would miss a consumed allocation if the entire event pair was lost.
@@ -89,7 +135,7 @@ def _verify_runs(db, bucket, holds):
             if reserved is not None:
                 _verify_allocation(row, bucket.id, reserved)
             elif isinstance(row.allocation, list) and any(
-                isinstance(entry, dict) and entry.get("bucket_id") == bucket.id
+                isinstance(entry, dict) and entry.get("bucket_id") in (bucket.id, str(bucket.id))
                 for entry in row.allocation
             ):
                 conflict()
@@ -127,6 +173,7 @@ def _verify_events(db, bucket, units, confirmed_at, now):
     if holds.keys() != released or (available, reserved) != (bucket.available, bucket.reserved):
         conflict()
     _verify_runs(db, bucket, holds)
+    _verify_other_owners(db, bucket)
 
 
 def _verify_expiry(order, bucket):

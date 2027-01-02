@@ -578,3 +578,50 @@ def test_unused_legacy_token_grant_with_matching_expiry(client, days):
         order.product_snapshot = snapshot
         bucket.expires_at = order.fulfilled_at + timedelta(days=days or 365)
     check_refund(sessions, refund, 200)
+
+
+@pytest.mark.parametrize("reference", ["original", "split", "text_id", "own"])
+def test_token_refund_checks_other_owners_allocations_without_events(
+    client, reference, monkeypatch
+):
+    monkeypatch.setattr(commerce_manual_token_refund, "_RUN_PAGE_SIZE", 1)
+    refund = purchase(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        order = db.query(CommerceManualOrder).one()
+        original = db.query(AIWalletBucket).filter_by(grant_key=f"manual:{order.order_no}").one()
+        assert original.available == 500 and order.reviewer_id != original.user_id
+        synthetic_model(db)
+        other = AIWalletBucket(user_id=order.reviewer_id, grant_key="manual:other", available=0)
+        db.add(other)
+        db.flush()
+        wallet_run(db, other, "earlier", 10, "canceled")
+        run = wallet_run(db, other, "other-spent", 50, "succeeded")
+        run.debited = 50
+        if reference == "original":
+            run.allocation = [{"bucket_id": original.id, "units": 50}]
+        elif reference == "text_id":
+            run.allocation = [{"bucket_id": str(original.id), "units": 50}]
+        elif reference == "split":
+            run.allocation = [
+                {"bucket_id": other.id, "units": 20},
+                {"bucket_id": original.id, "units": 30},
+            ]
+        # Neither reserve nor settle survived the restore.
+    check_refund(sessions, refund, 200 if reference == "own" else 409)
+
+
+def test_token_refund_rejects_incomplete_run_check(client, monkeypatch):
+    refund = purchase(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        order = db.query(CommerceManualOrder).one()
+        synthetic_model(db)
+        other = AIWalletBucket(user_id=order.reviewer_id, grant_key="manual:other", available=0)
+        db.add(other)
+        db.flush()
+        wallet_run(db, other, "unrelated", 50)
+    monkeypatch.setattr(commerce_manual_token_refund, "_RUN_PAGE_SIZE", 1)
+    ticks = iter([0, commerce_manual_token_refund._RUN_CHECK_SECONDS + 1])
+    monkeypatch.setattr(commerce_manual_token_refund, "monotonic", lambda: next(ticks))
+    check_refund(sessions, refund)
