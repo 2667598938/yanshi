@@ -1,11 +1,12 @@
 """资料区：VIP 发布、后端脱敏、点赞、收藏、编辑删除。"""
 
 import json
-from types import SimpleNamespace
+from itertools import islice
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import JSON, case, func, or_, select, type_coerce, update
+from sqlalchemy import case, cast, func, or_, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 
 from ..deps import audit, get_current_user, get_db, require_enabled_feature
@@ -16,6 +17,7 @@ from ..serializers import iso
 from ..services import features as feature_service
 from ..services.messages import create_message
 from ..time import utcnow
+from .resource_review import FIELDS
 
 router = APIRouter(
     prefix="/api/v1/resources",
@@ -40,22 +42,46 @@ def is_vip(user):
     return feature_service.is_vip(user)
 
 
-def _resource_dict(row, owner, user, like_count, liked, favorited, full_link=None):
-    own = row.user_id == user.id
-    source = row
-    if not own:
-        if not row.approved_snapshot:
-            raise ApiError(404, 40401, "资料尚未公开")
-        row = SimpleNamespace(
-            **{
-                **{c.name: getattr(row, c.name) for c in row.__table__.columns},
-                **json.loads(row.approved_snapshot),
-            }
-        )
+def _unique_object(pairs):
+    # SQLite and PostgreSQL disagree on which duplicate key wins.
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate snapshot key")
+    return obj
+
+
+def _visible_version(row, user):
+    if row.user_id == user.id:
+        return row
+    if not row.approved_snapshot:
+        return None
+    # Never fill a damaged or incomplete snapshot from an unreviewed replacement.
+    try:
+        data = json.loads(row.approved_snapshot, object_pairs_hook=_unique_object)
+        approved = ResourceInput.model_validate(data)
+        # The writer stores exactly these fields, normalized. Search and display
+        # must use identical strings, including on SQLite where NUL truncates text.
+        if data != approved.model_dump(include=set(FIELDS)) or any(
+            "\x00" in value for value in data.values()
+        ):
+            return None
+        parsed = urlparse(approved.url)
+        if not parsed.hostname or parsed.username is not None:
+            return None
+    except (ValueError, RecursionError):
+        return None
+    return approved
+
+
+def _resource_dict(source, owner, user, like_count, liked, favorited, full_link=None, version=None):
+    own = source.user_id == user.id
+    row = source if own else version
+    if row is None:
+        raise ApiError(404, 40401, "资料尚未公开")
     vip = own or (is_vip(user) if full_link is None else full_link)
     premium = bool(source.is_premium)
     return {
-        "id": row.id,
+        "id": source.id,
         "review_status": source.review_status if own else "approved",
         "review_note": source.review_note if own else "",
         "revision": source.revision,
@@ -87,19 +113,20 @@ def _resource_dict(row, owner, user, like_count, liked, favorited, full_link=Non
         "favorited": favorited,
         "can_edit": bool(owner and owner.id == user.id),
         "can_delete": bool(owner and (owner.id == user.id or user.role == "admin")),
-        "created_at": iso(row.created_at),
-        "updated_at": iso(row.updated_at),
+        "created_at": iso(source.created_at),
+        "updated_at": iso(source.updated_at),
     }
 
 
-def _lists(db, user, rows):
-    rows = [r for r in rows if r.user_id == user.id or r.approved_snapshot]
-    ids = [r.id for r in rows]
+def _lists(db, user, rows, limit=None):
+    visible = ((r, version) for r in rows if (version := _visible_version(r, user)) is not None)
+    versions = list(islice(visible, limit))
+    ids = [r.id for r, _ in versions]
     if not ids:
-        return [], {}, set(), set()
+        return []
     owners = {
         u.id: u
-        for u in db.scalars(select(User).where(User.id.in_([r.user_id for r in rows]))).all()
+        for u in db.scalars(select(User).where(User.id.in_([r.user_id for r, _ in versions]))).all()
     }
     counts = dict(
         db.execute(
@@ -115,15 +142,13 @@ def _lists(db, user, rows):
             )
         ).all()
     )
-    favorited = set(
-        db.scalars(
-            select(ResourceFavorite.resource_id).where(
-                ResourceFavorite.user_id == user.id,
-                ResourceFavorite.active.is_(True),
-                ResourceFavorite.resource_id.in_(ids),
-            )
-        ).all()
-    )
+    favorites = db.execute(
+        select(
+            ResourceFavorite.resource_id, ResourceFavorite.active, ResourceFavorite.revision
+        ).where(ResourceFavorite.user_id == user.id, ResourceFavorite.resource_id.in_(ids))
+    ).all()
+    favorited = {rid for rid, active, _ in favorites if active}
+    revisions = {rid: revision for rid, _, revision in favorites}
     full_link = feature_service.has_feature(db, user, "materials")
     payload = [
         _resource_dict(
@@ -134,20 +159,24 @@ def _lists(db, user, rows):
             r.id in liked,
             r.id in favorited,
             full_link,
+            version,
         )
-        for r in rows
+        for r, version in versions
     ]
-    revisions = dict(
-        db.execute(
-            select(ResourceFavorite.resource_id, ResourceFavorite.revision).where(
-                ResourceFavorite.user_id == user.id,
-                ResourceFavorite.resource_id.in_(ids),
-            )
-        ).all()
-    )
     for item in payload:
         item["favorite_revision"] = revisions.get(item["id"], 0)
-    return payload, owners, liked, favorited
+    return payload
+
+
+def _search_batches(db, query, size):
+    # Keep the SQL limit, but refill a page if invalid historical rows were skipped.
+    query = query.order_by(Resource.id.desc()).limit(size)
+    page = query
+    while batch := db.scalars(page).all():
+        yield from batch
+        if len(batch) < size:
+            return
+        page = query.where(Resource.id < batch[-1].id)
 
 
 @router.get("")
@@ -160,24 +189,39 @@ def list_resources(
 
     # Search the same version exposed by _resource_dict, before the response cap.
     # Other members must never match an owner's unapproved replacement text.
+    raw = Resource.approved_snapshot
+    postgres = db.get_bind().dialect.name == "postgresql"
+    if postgres:
+        # Guard the cast itself. SQL may evaluate predicates in any order.
+        snapshot = cast(case((func.pg_input_is_valid(raw, "jsonb"), raw)), JSONB)
+    else:
+        snapshot = case((func.json_valid(raw), raw))
+
     def visible(field):
+        approved = (
+            snapshot[field].as_string() if postgres else func.json_extract(snapshot, f"$.{field}")
+        )
         return case(
             (Resource.user_id == user.id, getattr(Resource, field)),
-            else_=type_coerce(Resource.approved_snapshot, JSON)[field].as_string(),
+            else_=approved,
         )
 
-    if q.strip():
-        term = q.strip().lower()
+    term = q.strip().lower()
+    category = category.strip()
+    # PostgreSQL text cannot bind a NUL and SQLite LIKE stops at it.
+    if "\x00" in term or "\x00" in category:
+        return ok([])
+    if term:
         query = query.where(
             or_(
                 func.lower(visible("title")).contains(term, autoescape=True),
                 func.lower(visible("intro")).contains(term, autoescape=True),
             )
         )
-    if category.strip():
-        query = query.where(visible("category") == category.strip())
-    rows = db.scalars(query.order_by(Resource.id.desc()).limit(100)).all()
-    payload, _, _, _ = _lists(db, user, rows)
+    if category:
+        query = query.where(visible("category") == category)
+    limit = 100
+    payload = _lists(db, user, _search_batches(db, query, limit), limit)
     return ok(payload)
 
 
@@ -196,7 +240,7 @@ def my_favorites(user=Depends(get_current_user), db=Depends(get_db)):
     ).all()
     order = {rid: i for i, rid in enumerate(ids)}
     rows = sorted(rows, key=lambda r: order.get(r.id, 999))
-    payload, _, _, _ = _lists(db, user, rows)
+    payload = _lists(db, user, rows)
     return ok(payload)
 
 
@@ -212,7 +256,7 @@ def favorite_mirror(after_id: int = 0, user=Depends(get_current_user), db=Depend
     resources = db.scalars(
         select(Resource).where(Resource.id.in_(ids), Resource.deleted_at.is_(None))
     ).all()
-    payload, _, _, _ = _lists(db, user, resources)
+    payload = _lists(db, user, resources)
     by_id = {r["id"]: r for r in payload}
     return ok(
         {
@@ -237,7 +281,7 @@ def my_resources(user=Depends(get_current_user), db=Depends(get_db)):
         .where(Resource.user_id == user.id, Resource.deleted_at.is_(None))
         .order_by(Resource.id.desc())
     ).all()
-    payload, _, _, _ = _lists(db, user, rows)
+    payload = _lists(db, user, rows)
     return ok(payload)
 
 
@@ -246,9 +290,9 @@ def get_resource(rid: int, user=Depends(get_current_user), db=Depends(get_db)):
     row = db.get(Resource, rid)
     if not row or row.deleted_at:
         raise ApiError(404, 40401, "资料不存在")
-    if row.user_id != user.id and not row.approved_snapshot:
+    payload = _lists(db, user, [row])
+    if not payload:
         raise ApiError(404, 40401, "资料不存在")
-    payload, _, _, _ = _lists(db, user, [row])
     return ok(payload[0])
 
 
@@ -402,7 +446,7 @@ def toggle_like(rid: int, request: Request, user=Depends(get_current_user), db=D
     row = db.get(Resource, rid)
     if not row or row.deleted_at:
         raise ApiError(404, 40401, "资料不存在")
-    if row.user_id != user.id and not row.approved_snapshot:
+    if _visible_version(row, user) is None:
         raise ApiError(404, 40401, "资料不存在")
     existing = db.scalar(
         select(ResourceLike).where(ResourceLike.resource_id == rid, ResourceLike.user_id == user.id)
@@ -431,7 +475,7 @@ def _set_favorite(rid, favorited, expected, user, db):
     row = db.get(Resource, rid)
     if not row or row.deleted_at:
         raise ApiError(404, 40401, "资料不存在")
-    if row.user_id != user.id and not row.approved_snapshot:
+    if _visible_version(row, user) is None:
         raise ApiError(404, 40401, "资料不存在")
     existing = db.scalar(
         select(ResourceFavorite).where(
