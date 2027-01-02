@@ -23,6 +23,7 @@ from ..errors import ApiError, ok
 from ..models import LoginLog, User, UserAuth
 from ..schemas.account import OAuthTicketInput, PhoneCodeInput, PhoneVerifyInput
 from ..services.security import hash_password, issue_session
+from ..services.sms import login_code_digest, login_code_key
 from ..services.transient import digest
 from .auth import verify_login_password
 from .public import config_get
@@ -45,6 +46,9 @@ def _callback_url(request: Request, provider: str) -> str:
 
 
 def _oauth_email(provider: str, uid: str) -> str:
+    # Phone numbers can change owners. Never reserve the old number as a permanent email.
+    if provider == "phone":
+        return f"phone_{secrets.token_hex(16)}@oauth.local"
     safe = "".join(ch for ch in uid if ch.isalnum())[:32] or secrets.token_hex(8)
     return f"{provider}_{safe}@oauth.local"
 
@@ -66,7 +70,7 @@ def _get_or_create_user(
     )
     if row:
         user = db.get(User, row.user_id)
-        if confirmed_id is not None:
+        if confirmed_id is not None or provider == "phone":
             raise ApiError(409, 40901, "绑定已变化，请重新登录")
         if not user or user.status in ("banned", "deleted"):
             raise ApiError(403, 40302, "账号不可用", "请联系管理员")
@@ -395,16 +399,21 @@ def exchange_ticket(
 
 
 # ---------------------------------------------------------------- 手机号
+def _phone_owner(db, phone):
+    return db.execute(select(User.id, User.token_version).where(User.phone == phone)).one_or_none()
+
+
 @router.post("/phone/send-code")
-def phone_send_code(body: PhoneCodeInput, request: Request):
+def phone_send_code(body: PhoneCodeInput, request: Request, db=Depends(get_db)):
     _require_channel(request, "phone")
     store = request.app.state.transient
     store.limit("phone-minute:" + digest(body.phone), 1, 60)
     store.limit("phone-day:" + digest(body.phone), 10, 86400)
     store.limit("phone-ip:" + request.client.host, 20, 3600)
+    owner = _phone_owner(db, body.phone)
     code = f"{secrets.randbelow(1000000):06}"
     _send_sms(request.app.state.settings, body.phone, code)
-    store.set("phone-code:" + digest(body.phone), digest(code), 300)
+    store.set(login_code_key(body.phone), login_code_digest(code, owner), 300)
     return ok({"sent": True})
 
 
@@ -414,30 +423,33 @@ def phone_verify_code(
 ):
     _require_channel(request, "phone")
     store = request.app.state.transient
-    if not store.verify("phone-code:" + digest(body.phone), digest(body.code), 5):
+    owner = _phone_owner(db, body.phone)
+    if not store.verify(login_code_key(body.phone), login_code_digest(body.code, owner), 5):
         raise ApiError(400, 40001, "验证码错误或过期")
 
+    begin_development_transaction(db)
+    user = db.scalar(select(User).where(User.phone == body.phone).with_for_update())
+    if owner != ((user.id, user.token_version) if user else None):
+        raise ApiError(409, 40901, "手机号绑定已变化，请重新获取验证码")
     row = db.scalar(
         select(UserAuth).where(UserAuth.provider == "phone", UserAuth.provider_uid == body.phone)
     )
-    if row:
-        user = db.get(User, row.user_id)
-        if not user or user.status in ("banned", "deleted"):
-            raise ApiError(403, 40302, "账号不可用", "请联系管理员")
-    else:
-        user = db.scalar(select(User).where(User.phone == body.phone, User.status != "deleted"))
-        if user is None:
-            user, _ = _get_or_create_user(
-                db,
-                request,
-                "phone",
-                body.phone,
-                f"研友{body.phone[-4:]}",
-                phone=body.phone,
-                accepted_terms=body.accepted_terms,
-            )
-        else:
-            db.add(UserAuth(user_id=user.id, provider="phone", provider_uid=body.phone))
+    if row and (user is None or row.user_id != user.id):
+        raise ApiError(409, 40901, "手机号绑定不一致，请联系管理员")
+    if user is None:
+        user, _ = _get_or_create_user(
+            db,
+            request,
+            "phone",
+            body.phone,
+            f"研友{body.phone[-4:]}",
+            phone=body.phone,
+            accepted_terms=body.accepted_terms,
+        )
+    elif user.status != "active":
+        raise ApiError(403, 40302, "账号不可用", "请联系管理员")
+    elif not row:
+        db.add(UserAuth(user_id=user.id, provider="phone", provider_uid=body.phone))
     return ok(_finish_login(db, request, user, "phone", response))
 
 

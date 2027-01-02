@@ -181,10 +181,11 @@ def test_phone_login_when_channel_enabled(client, monkeypatch):
     assert data["access_token"]
 
     # 同一手机号已绑定：再次验证码登录应复用账号
-    # （发送验证码有 60 秒限流，这里直接复用内存中的票据键做校验）
+    # 仅重置合成号码的分钟限流，通过真实发码入口重新取得绑定后的登录码。
     from app.services.transient import digest
 
-    client.app.state.transient.set("phone-code:" + digest(phone), digest("123456"), 300)
+    client.app.state.transient.consume("phone-minute:" + digest(phone))
+    assert client.post("/api/v1/auth/phone/send-code", json={"phone": phone}).status_code == 200
     again = client.post(
         "/api/v1/auth/phone/verify-code",
         json={"phone": phone, "code": "123456", "accepted_terms": True},

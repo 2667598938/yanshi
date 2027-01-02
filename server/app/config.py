@@ -169,18 +169,21 @@ class Settings(BaseSettings):
     @property
     def sms_usable(self) -> bool:
         """短信验证码能否实际发出：判定与 services.sms.send_sms 完全一致。
-        腾讯云须六项齐全；未接提供商时仅非生产环境有控制台兜底，
-        生产环境无提供商发不出码。"""
+        腾讯云须六项齐全；仅开发和测试环境允许控制台兜底。"""
         if self.sms_provider == "tencent":
-            return bool(
-                self.sms_secret_id
-                and self.sms_secret_key
-                and self.sms_sdk_app_id
-                and self.sms_sign_name
-                and self.sms_template_id
+            return all(
+                field.strip()
+                for field in (
+                    self.sms_secret_id,
+                    self.sms_secret_key,
+                    self.sms_sdk_app_id,
+                    self.sms_sign_name,
+                    self.sms_template_id,
+                    self.sms_region,
+                )
             )
         if self.sms_provider in ("", "console"):
-            return self.environment != "production"
+            return self.environment in ("development", "test")
         return False
 
     @property

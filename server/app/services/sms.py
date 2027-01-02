@@ -9,6 +9,17 @@ from datetime import UTC, datetime
 import httpx
 
 from ..errors import ApiError
+from .transient import digest
+
+
+def login_code_key(phone):
+    return "phone-code:" + digest(phone)
+
+
+def login_code_digest(code, owner):
+    # A number may be unbound, reassigned or revoked while the SMS is in flight.
+    scope = f"{owner.id}:{owner.token_version}" if owner else "unbound"
+    return digest(f"{scope}:{code}")
 
 
 def tencent_headers(settings, payload, timestamp):
@@ -48,21 +59,13 @@ def tencent_headers(settings, payload, timestamp):
 
 def send_sms(settings, phone, code):
     if not settings.sms_provider or settings.sms_provider == "console":
-        if settings.environment == "production":
+        if not settings.sms_usable:
             raise ApiError(503, 50301, "短信服务尚未配置")
         print(f"[SMS] {phone}: 登录验证码 {code}，5分钟内有效")
         return
     if settings.sms_provider != "tencent":
         raise ApiError(503, 50301, "不支持的短信服务商配置")
-    if not all(
-        (
-            settings.sms_secret_id,
-            settings.sms_secret_key,
-            settings.sms_sdk_app_id,
-            settings.sms_sign_name,
-            settings.sms_template_id,
-        )
-    ):
+    if not settings.sms_usable:
         raise ApiError(503, 50301, "腾讯云短信配置不完整")
     number = phone if phone.startswith("+") else "+86" + phone
     payload = json.dumps(
@@ -89,8 +92,10 @@ def send_sms(settings, phone, code):
         if (
             response.status_code != 200
             or data.get("Error")
+            or not isinstance(statuses, list)
             or len(statuses) != 1
             or statuses[0].get("Code") != "Ok"
+            or statuses[0].get("PhoneNumber") != number
         ):
             raise ApiError(502, 50201, "短信发送失败，请稍后重试或使用邮箱登录")
     except (httpx.HTTPError, ValueError, AttributeError, TypeError):
