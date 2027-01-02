@@ -33,7 +33,15 @@ def test_gift_quote_version_and_actual_deadline_on_both_sides(wallet):
     with sessions() as db:
         assert db.scalar(select(CommerceManualOrder)) is None
         assert db.scalar(select(AIWalletBucket)) is None
+    denied = data(
+        client.get(endpoint + "/" + request["request_id"], headers=admin, params={"user_id": uid})
+    )
+    assert denied["status"] == "not_issued" and denied["reason"] == "version_changed"
+    assert denied["order_no"] is None and denied["expected_version"] == item["version"]
     request["expected_version"] = updated["version"]
+    assert client.post(endpoint, headers=admin, json=request).status_code == 409
+    # A changed product requires a separate authorization, never reuse the rejected UUID.
+    request["request_id"] = "00000000-0000-4000-8000-000000000002"
     gift = data(client.post(endpoint, headers=admin, json=request))
     no = gift["order_no"]
     assert gift["created_at"].endswith("Z") and gift["fulfilled_at"].endswith("Z")
