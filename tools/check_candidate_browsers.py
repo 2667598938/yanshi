@@ -88,7 +88,7 @@ def verify_report(path, selected):
         print(f"{name}: {len(cases)} passed")
 
 
-def run_reviews_postgres(env, report):
+def run_queue_postgres(env, report, checks):
     # An additional, targeted run of the repository's disposable 17.12 fixture.
     # The normal wallet and browser jobs still run their entire suites in CI.
     subprocess.run(
@@ -97,9 +97,9 @@ def run_reviews_postgres(env, report):
             "server/scripts/check_postgres_room_migration.sh",
             "--runtime",
             "--rootdir=..",
-            "../" + REVIEWS,
+            *("../" + path for path in checks),
             "-k",
-            Path(REVIEWS).stem,
+            " or ".join(Path(path).stem for path in checks),
             "-vv",
             "--tb=short",
             f"--junitxml={report}",
@@ -108,7 +108,7 @@ def run_reviews_postgres(env, report):
         env=dict(env, REVIEW_TEST_DATABASE="postgresql"),
         check=True,
     )
-    verify_report(report, [REVIEWS])
+    verify_report(report, checks)
 
 
 def main():
@@ -156,8 +156,9 @@ def main():
             env=env,
         )
         verify_report(xml, selected)
-        if REVIEWS in selected:
-            run_reviews_postgres(env, Path(tmp) / "reviews-postgres.xml")
+        queues = [path for path in (REVIEWS, ORDERS) if path in selected]
+        if queues:
+            run_queue_postgres(env, Path(tmp) / "reviews-postgres.xml", queues)
     if not args.current_tree:
         print("Strict candidate browser checks passed (SQLite + PostgreSQL).")
 

@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 from app.models.operations import CommerceManualOrder
+from app.models.system import Audit
+from app.schemas.operations import ManualTransitionInput
 from app.tests.postgres_room_browser_check import local_site
 from app.tests.test_help import admin_headers
 from app.tests.test_operations import _proof_attachment, h, member, setup_contact
@@ -20,7 +22,14 @@ pytest_plugins = ["app.tests.conftest"]
 @pytest.mark.parametrize("width", [390, 1280])
 def test_confirmed(client, width, monkeypatch):
     cfg = client.app.state.settings
-    assert cfg.environment == "test" and cfg.database_url.startswith("sqlite:///")
+    assert cfg.environment == "test" and not cfg.commerce_online_enabled
+    dialect = client.app.state.engine.dialect.name
+    assert dialect == os.getenv("REVIEW_TEST_DATABASE", "sqlite")
+    if dialect == "sqlite":
+        assert cfg.database_url.startswith("sqlite:///")
+    else:
+        assert dialect == "postgresql" and os.environ["YANSHI_TEST_ROOM_SOCKET"]
+    requires_receipt = "evidence" in ManualTransitionInput.model_fields
     ah = admin_headers(client)
     user = member(client, ah)
     uh = h(user["access_token"])
@@ -41,6 +50,11 @@ def test_confirmed(client, width, monkeypatch):
     now = utcnow()
     monkeypatch.setattr("app.routers.admin.utcnow", lambda: now)
     monkeypatch.setattr("app.services.operations.utcnow", lambda: now)
+    if requires_receipt:
+        from app.models.operations import ManualCashReceipt
+        from app.tests.test_operations_cash_receipts import settlement_state
+
+        monkeypatch.setattr("app.services.commerce_receipts.utcnow", lambda: now)
     with client.app.state.session_factory.begin() as db:
         for key, minutes in [(num, 120), (other, 17)]:
             record = db.query(CommerceManualOrder).filter_by(order_no=key).one()
@@ -88,7 +102,42 @@ def test_confirmed(client, width, monkeypatch):
             page.locator(".table .row").filter(has_text=num).click()
             state = page.locator(".detail-head em")
             expect(state).to_have_text("待审核")
-            page.get_by_role("button", name="确认已收款", exact=True).click()
+            confirm = page.get_by_role("button", name="确认已收款", exact=True)
+            if requires_receipt:
+                # #492 with the pre-#499 UI: a buyer screenshot is not a receipt.
+                transition = f"/api/v1/admin/commerce/manual-orders/{num}/transition"
+                before = settlement_state(client)
+                with page.expect_response(
+                    lambda r: (
+                        r.request.method == "POST" and r.url == origin + transition
+                    )
+                ) as rejected:
+                    confirm.click()
+                reply = rejected.value
+                assert reply.status == 400 and reply.json()["code"] == 40001
+                assert "独立到账凭证" in reply.json()["message"]
+                expect(state).to_have_text("待审核")
+                assert settlement_state(client) == before
+                # Fixed synthetic bank evidence, independent of the order and proof.
+                evidence = {
+                    "reference": f"fixture-receipt-517-{width}",
+                    "amount_cents": 1900,
+                    "currency": "CNY",
+                    "channel": "wechat",
+                    "received": True,
+                }
+                recorded = client.post(
+                    transition,
+                    headers=ah,
+                    json={"action": "confirm", "evidence": evidence},
+                )
+                assert recorded.status_code == 200, recorded.text
+                assert recorded.json()["data"]["status"] == "confirmed"
+                page.goto(url)
+                page.locator(".queue").first.click()
+                page.locator(".table .row").filter(has_text=num).click()
+            else:
+                confirm.click()
             expect(state).to_have_text("已确认收款")
             page.goto(url)
             expect(total).to_have_text("2")
@@ -109,10 +158,34 @@ def test_confirmed(client, width, monkeypatch):
             expect(total).to_have_text("1")
             expect(due).to_have_count(0)
             with client.app.state.session_factory() as db:
-                assert (
-                    db.query(CommerceManualOrder).filter_by(order_no=num).one().status
-                    == "fulfilled"
+                order = db.query(CommerceManualOrder).filter_by(order_no=num).one()
+                assert order.status == "fulfilled"
+                actor = login.json()["data"]["user"]["id"]
+                actions = [
+                    "admin.commerce.manual.confirm",
+                    "admin.commerce.manual.fulfill",
+                ]
+                audits = (
+                    db.query(Audit)
+                    .filter(Audit.detail == num, Audit.action.in_(actions))
+                    .order_by(Audit.id)
+                    .all()
                 )
+                assert [(a.actor_id, a.action) for a in audits] == [
+                    (actor, action) for action in actions
+                ]
+                if requires_receipt:
+                    receipt = db.query(ManualCashReceipt).one()
+                    assert receipt.order_id == order.id
+                    assert receipt.user_id == order.user_id
+                    assert receipt.confirmed_by == actor
+                    assert receipt.payment_reference == evidence["reference"]
+                    assert receipt.payment_channel == evidence["channel"]
+                    assert receipt.amount_cents == evidence["amount_cents"]
+                    assert receipt.currency == evidence["currency"]
+                    assert (
+                        order.confirmed_at <= receipt.confirmed_at <= order.fulfilled_at
+                    )
                 assert (
                     db.query(CommerceManualOrder).filter_by(order_no=other).one().status
                     == "awaiting_contact"

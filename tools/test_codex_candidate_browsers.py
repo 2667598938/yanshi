@@ -146,6 +146,25 @@ class CandidateChecks(unittest.TestCase):
             runner.main()
         self.assertEqual(databases, ["sqlite", "postgresql"])
 
+    def test_postgres_requires_both_order_widths_even_with_complete_reviews(self):
+        xml = self.root / "queues.xml"
+        report = ET.Element("testsuite")
+        for name in EXPECTED[REVIEWS]:
+            ET.SubElement(report, "testcase", name=name, classname=Path(REVIEWS).stem)
+        ET.SubElement(
+            report, "testcase", name="test_confirmed[390]", classname=Path(ORDERS).stem
+        )
+        ET.ElementTree(report).write(xml)
+        with (
+            patch.object(runner.subprocess, "run") as run,
+            self.assertRaisesRegex(SystemExit, "1280"),
+        ):
+            runner.run_queue_postgres({}, xml, [REVIEWS, ORDERS])
+        command = run.call_args.args[0]
+        for path in (REVIEWS, ORDERS):
+            self.assertIn("../" + path, command)
+            self.assertIn(Path(path).stem, command[command.index("-k") + 1])
+
     def test_missing_test_for_integrated_view_fails(self):
         self.put("web/src/views/RoomsView.vue", "sfuUnavailable")
         self.put("web/src/sync/attachments.js", "function releaseUploads(")
