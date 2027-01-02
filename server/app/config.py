@@ -196,8 +196,8 @@ class Settings(BaseSettings):
             return ["email"]
         gates = {
             "github": bool(self.github_client_id and self.github_client_secret),
-            "wechat": bool(self.wechat_app_id and self.wechat_app_secret),
-            "qq": bool(self.qq_app_id and self.qq_app_secret),
+            "wechat": bool(self.wechat_app_id.strip() and self.wechat_app_secret.strip()),
+            "qq": bool(self.qq_app_id.strip() and self.qq_app_secret.strip()),
             "phone": self.sms_usable,
         }
         return [

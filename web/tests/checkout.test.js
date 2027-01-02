@@ -1,6 +1,14 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { aiPlatform } from '../src/api/aiPlatform'
+vi.mock('../src/api/aiPlatform', () => ({ aiPlatform: { creditAvailability: vi.fn() } }))
+const available = {
+  balance: { available: 42, reserved: 0 },
+  can_spend: true,
+  can_buy_credits: true,
+  models: [{ model_id: 'test', credit_quotable: true }],
+}
 import VipView from '../src/views/VipView.vue'
 import { commerceApi, marketingApi, vipApi } from '../src/api'
 
@@ -48,6 +56,7 @@ async function open() {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  aiPlatform.creditAvailability.mockResolvedValue(available)
   window.history.replaceState({ selectedCouponId: 5 }, '')
   commerceApi.products.mockResolvedValue({ items: [product], purchasable: true })
   commerceApi.quote.mockResolvedValue({ product, confirmation })
@@ -168,4 +177,29 @@ it('券列表中断时不能将原单改成无券新单', async () => {
   expect(w.get('.review').text()).toContain('重试原订单')
   expect(commerceApi.createOrder).not.toHaveBeenCalled()
   w.unmount()
+})
+it('额度购买关闭时仅停用额度包，保留会员下单入口', async () => {
+  commerceApi.products.mockResolvedValue({
+    items: [product, { ...product, kind: 'vip', days: 30, sku: 'vip' }],
+    purchasable: true,
+  })
+  aiPlatform.creditAvailability.mockResolvedValue({
+    ...available,
+    can_buy_credits: false,
+    purchase_reason: 'budget_paused',
+  })
+  const w = await open()
+  expect(w.text()).toContain('服务预算已暂停')
+  expect(w.findAll('.buy-btn')).toHaveLength(1)
+  expect(commerceApi.quote).not.toHaveBeenCalled()
+})
+it('确认下单前重检额度购买条件，失联不创建订单', async () => {
+  const w = await open()
+  await w.get('.buy-btn').trigger('click')
+  await flushPromises()
+  aiPlatform.creditAvailability.mockRejectedValueOnce(new Error())
+  await w.get('.review-actions .btn-primary').trigger('click')
+  await flushPromises()
+  expect(w.text()).toContain('无法核实额度购买条件')
+  expect(commerceApi.createOrder).not.toHaveBeenCalled()
 })
