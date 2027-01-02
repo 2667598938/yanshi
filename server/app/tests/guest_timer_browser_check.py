@@ -138,6 +138,20 @@ def test_older_tab_cannot_replace_the_next_round(tab, version, action):
     assert reopened.evaluate("api.db.sessions.toCollection().primaryKeys()") == [first]
     assert reopened.evaluate("api.db.outbox.count()") == 0
 
+    # Restoring a mirror is insufficient if the new tab cannot settle the round.
+    reopened.evaluate("timer.finish(false, '', 'abandoned')")
+    reopened.close()
+    final = tab()
+    final.evaluate("timer.resumeOnLoad()")
+    assert final.evaluate("timer.current == null")
+    assert sorted(final.evaluate("api.db.sessions.toCollection().primaryKeys()")) == sorted(
+        [first, second]
+    )
+    assert final.evaluate(
+        "api.db.sessions.toArray().then(rs => rs.every(r => r.source === 'guest_local'))"
+    )
+    assert final.evaluate("api.db.outbox.count()") == 0
+
 
 def _snapshot(page):
     return page.evaluate(
