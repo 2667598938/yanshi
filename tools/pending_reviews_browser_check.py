@@ -4,17 +4,21 @@ import json
 import os
 import re
 from datetime import timedelta
+from inspect import signature
 from pathlib import Path
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 import pytest
 from app.models import CommerceOrder, CommerceProduct, CommerceRefund, MarketingClaim
 from app.models.system import Audit
+from app.routers import admin as admin_routes
+from app.services import marketing
 from app.tests.postgres_room_browser_check import local_site
 from app.tests.test_help import admin_headers
 from app.tests.test_marketing import create_campaign
 from app.tests.test_operations import h, member
 from app.time import utcnow
+from marketing_audit import marketing_details
 from playwright.sync_api import expect, sync_playwright
 from sqlalchemy import select
 from starlette.responses import FileResponse
@@ -160,6 +164,14 @@ def test_pending_reviews(client, refund, width):
     assert cfg.environment == "test" and not cfg.commerce_online_enabled
     dialect = client.app.state.engine.dialect.name
     assert dialect == os.getenv("REVIEW_TEST_DATABASE", "sqlite")
+    if not refund:
+        # #494 adds the audit filter and writer together. A partial upgrade
+        # must fail instead of falling back to legacy based on missing IDs.
+        tracked = "request_id" in signature(admin_routes.audit_logs).parameters
+        assert tracked == hasattr(marketing, "audit_write")
+        expected = os.getenv("MARKETING_AUDIT_CONTRACT")
+        if expected is not None:
+            assert expected == ("tracked" if tracked else "legacy")
     admin = admin_headers(client)
     user = member(client, admin)
     late = seed_queue(client, admin, user["user"]["id"], refund)
@@ -217,7 +229,19 @@ def test_pending_reviews(client, refund, width):
             assert retried == interrupted
             check_page(page, rows, QUEUE)
             rows.first.get_by_role("button", name="驳回", exact=True).click()
-            page.get_by_role("button", name="确认驳回", exact=True).click()
+            confirm = page.get_by_role("button", name="确认驳回", exact=True)
+            if refund:
+                confirm.click()
+            else:
+                with page.expect_response(
+                    lambda r: (
+                        r.request.method == "POST"
+                        and r.url == f"{origin}{endpoint}/{OLDEST}/review"
+                    )
+                ) as first_review:
+                    confirm.click()
+                assert first_review.value.ok
+                first_reply = first_review.value.json()
             expect(counter).to_contain_text("待审 26")
             check_page(page, rows, QUEUE[1:26])
 
@@ -254,15 +278,19 @@ def test_pending_reviews(client, refund, width):
 
     with client.app.state.session_factory() as db:
         if refund:
-            action, suffix = "commerce.refund.review", ":reject"
+            action = "commerce.refund.review"
+            details = [f"{number}:reject" for number in (OLDEST, cursor)]
             row = db.query(CommerceRefund).filter_by(refund_no=OLDEST).one()
             assert row.reviewer_id == actor["id"]
         else:
-            action, suffix = "admin.marketing.claim_review", ":reject:rejected"
+            action = "admin.marketing.claim_review"
+            details = marketing_details(
+                [(OLDEST, first_reply), (cursor, changed.json())], tracked=tracked
+            )
             row = db.query(MarketingClaim).filter_by(claim_no=OLDEST).one()
             assert row.reviewed_by == actor["id"]
         assert row.status == "rejected"
         audits = db.query(Audit).filter_by(action=action).order_by(Audit.id).all()
         assert [(a.actor_id, a.detail) for a in audits] == [
-            (actor["id"], number + suffix) for number in (OLDEST, cursor)
+            (actor["id"], detail) for detail in details
         ]
