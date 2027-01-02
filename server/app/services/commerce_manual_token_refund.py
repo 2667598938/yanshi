@@ -1,11 +1,12 @@
 """Validate the original manual credit before recording an unused Token reversal."""
 
+import re
 from datetime import timedelta
 
 from sqlalchemy import select
 
 from ..errors import ApiError
-from ..models import Audit
+from ..models import Audit, CommerceOrder
 from ..models.ai import AIWalletBucket, AIWalletEvent, AIWalletRun
 from ..models.operations import CommerceManualLedger, GiftReceipt
 from ..time import utcnow
@@ -149,6 +150,15 @@ def _verify_expiry(order, bucket):
 
 def unused_bucket(db, order):
     """Caller holds the order and buyer locks through the transition and audit."""
+    # The manual grant key must fit "manual:" plus the entire MO number.
+    # A restored bucket can agree with a damaged order, even across sources.
+    if (
+        not re.fullmatch(r"MO\S{1,23}", order.order_no or "")
+        or db.scalar(select(CommerceOrder.id).where(CommerceOrder.order_no == order.order_no))
+        is not None
+    ):
+        conflict()
+
     now = utcnow()
     snapshot = order.product_snapshot
     units = snapshot.get("token_units")

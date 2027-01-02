@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.errors import ApiError
-from app.models import Audit
+from app.models import Audit, CommerceOrder
 from app.models.ai import (
     AIPlatformConnection,
     AIPlatformModel,
@@ -63,6 +63,7 @@ def snapshot(sessions):
             db.execute(select(model.__table__).order_by(model.id)).all()
             for model in (
                 CommerceManualOrder,
+                CommerceOrder,
                 AIWalletBucket,
                 AIWalletEvent,
                 AIWalletRun,
@@ -304,6 +305,62 @@ def check_refund(sessions, refund, expected=409):
     if expected == 409:
         assert "人工对账" in result.text and "勿再次转账" in result.text
         assert snapshot(sessions) == before
+
+
+@pytest.mark.parametrize(
+    "restore,expected",
+    [
+        ("online_number", 409),
+        ("online_number_with_history", 409),
+        ("online_collision", 409),
+        ("bare_prefix", 409),
+        ("oversized", 409),
+        ("stale_bucket", 409),
+        ("unrelated_online_order", 200),
+        ("intact", 200),
+    ],
+)
+def test_token_refund_requires_distinct_manual_number(client, restore, expected):
+    purchase(client)
+    admin = admin_headers(client)
+    sessions = client.app.state.session_factory
+    with sessions.begin() as db:
+        order = db.query(CommerceManualOrder).one()
+        original = order.order_no
+        bucket = db.query(AIWalletBucket).filter_by(grant_key="manual:" + original).one()
+        assert order.status == "fulfilled" and bucket.available == 500
+        number = {
+            "online_number": "YS7",
+            "online_number_with_history": "YS7",
+            "bare_prefix": "MO",
+            "oversized": "MO" + "1" * 30,
+            "stale_bucket": "MO7",
+        }.get(restore, original)
+        order.order_no = number
+        if restore != "stale_bucket":
+            bucket.grant_key = "manual:" + number
+        if restore == "online_number_with_history":
+            assert db.query(Audit).filter_by(detail=original).update({"detail": number}) > 0
+        if restore in {"online_number_with_history", "online_collision", "unrelated_online_order"}:
+            db.add(
+                CommerceOrder(
+                    order_no="YS7" if restore == "unrelated_online_order" else number,
+                    user_id=order.user_id,
+                    product_id=order.product_id,
+                    product_snapshot=order.product_snapshot,
+                    amount_cents=order.amount_cents,
+                    discount_cents=order.discount_cents,
+                )
+            )
+
+    def refund():
+        return client.post(
+            f"/api/v1/admin/commerce/manual-orders/{number}/transition",
+            headers=admin,
+            json={"action": "refund", "note": "合成对账"},
+        )
+
+    check_refund(sessions, refund, expected)
 
 
 @pytest.mark.parametrize(
