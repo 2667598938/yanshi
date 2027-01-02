@@ -42,6 +42,7 @@ async function submit(probe, postStatus = 409) {
     }
     if (url === base + '/gift' && options.method === 'POST') {
       posts.push(JSON.parse(options.body))
+      if (typeof postStatus === 'object') return ok(postStatus)
       return response(postStatus, postStatus === 409 ? conflict : {})
     }
     throw new Error('意外请求 ' + url)
@@ -221,4 +222,82 @@ it('老记录不能从当前目录补版本，管理员切换后不得沿用此�
   expect(closeButton().exists()).toBe(false)
   expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(request_id)
   expect(posts).toHaveLength(1)
+})
+
+it.each(['fulfilled', 'not_issued'])(
+  '等待清理 %s 期间新授权已落盘，旧标签必须在锁内重读并保留新授权',
+  async (status) => {
+    const { posts, query } = await submit(response(404, unknown))
+    const [a] = posts
+    const b = { ...JSON.parse(localStorage.getItem(slot)), request_id: crypto.randomUUID() }
+    const receipt = status === 'fulfilled' ? { ...a, order_no: 'G-1', status } : denial(a)
+    let resume
+    const request = vi.fn(
+      (name, options, run) =>
+        new Promise((resolve) => {
+          resume = () => resolve(run({ name }))
+        }),
+    )
+    vi.stubGlobal('navigator', { locks: { request } })
+    await query(() => ok(receipt))
+    if (status === 'not_issued') {
+      expect(request).not.toHaveBeenCalled()
+      await closeButton().trigger('click')
+      await flushPromises()
+    }
+    expect(request).toHaveBeenCalledWith(slot, expect.any(Object), expect.any(Function))
+    expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(a.request_id)
+    localStorage.setItem(slot, JSON.stringify(b))
+    resume()
+    await flushPromises()
+    expect(JSON.parse(localStorage.getItem(slot))).toEqual(b)
+    expect(view.text()).toContain(b.request_id)
+    expect(view.text()).not.toContain('已核对未发放回执并结案')
+    expect(closeButton().exists()).toBe(false)
+    expect(posts).toHaveLength(1)
+  },
+)
+
+it.each(['none', 'switch', 'legacy'])('核对旧会话记录时保持同槽互斥 %s', async (mode) => {
+  const { posts, query } = await submit(response(404, unknown))
+  const [a] = posts
+  sessionStorage.setItem(slot, localStorage.getItem(slot))
+  localStorage.removeItem(slot)
+  let acquired = false
+  const request = async (name, options, run) => {
+    if (mode === 'switch') useAuthStore().user = { id: 8, role: 'admin' }
+    acquired = name === slot
+    return run({ name })
+  }
+  vi.stubGlobal('navigator', mode === 'none' ? {} : { locks: { request } })
+  await query(() => ok({ ...a, order_no: 'G-1', status: 'fulfilled' }))
+  if (mode === 'legacy') {
+    expect(acquired).toBe(true)
+    expect(sessionStorage.getItem(slot)).toBeNull()
+  } else {
+    expect(JSON.parse(sessionStorage.getItem(slot)).request_id).toBe(a.request_id)
+    expect(view.text()).not.toContain('原赠送订单 G-1')
+  }
+  expect(posts).toHaveLength(1)
+})
+
+it('直接履约在首次授权持锁期间完成清理，不嵌套申请锁', async () => {
+  let atUnlock
+  const request = vi.fn(async (name, options, run) => {
+    const result = await run({ name })
+    atUnlock = localStorage.getItem(slot)
+    return result
+  })
+  vi.stubGlobal('navigator', { locks: { request } })
+  const { posts } = await submit(response(404, unknown), {
+    source: 'gift',
+    user: { id: 42 },
+    product: { sku: 'month' },
+    order_no: 'G-1',
+    status: 'fulfilled',
+  })
+  expect(posts).toHaveLength(1)
+  expect(view.text()).toContain('赠送订单 G-1')
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(atUnlock).toBeNull()
 })
