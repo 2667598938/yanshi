@@ -22,7 +22,12 @@ def test_gift_quote_version_and_actual_deadline_on_both_sides(wallet):
     updated = data(
         client.patch(STORE + "products/study-pack", headers=admin, json={"token_valid_days": 3})
     )
-    request = {"sku": PACK["sku"], "user_id": uid, "expected_version": item["version"]}
+    request = {
+        "request_id": "00000000-0000-4000-8000-000000000001",
+        "sku": PACK["sku"],
+        "user_id": uid,
+        "expected_version": item["version"],
+    }
     endpoint = STORE + "manual-orders/gift"
     assert client.post(endpoint, headers=admin, json=request).status_code == 409
     with sessions() as db:
@@ -91,3 +96,61 @@ def test_expiry_summary_matches_usable_scope_and_ignores_expired_unswept_credits
     assert balance(wallet)["available"] == 500
     with sessions() as db:
         assert len(db.scalars(select(AIWalletBucket)).all()) == 5
+
+
+def test_gift_receipt_concurrency_and_rollback(wallet, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from uuid import uuid4
+
+    import pytest
+
+    from app.models.operations import CommerceManualLedger, GiftReceipt
+    from app.models.system import Audit
+    from app.routers import operations
+
+    client, admin, _, _, uid, _, sessions = wallet
+    from app.models import User
+
+    with sessions() as db:
+        other_id = db.scalar(select(User.id).where(User.email == "wallet-other@example.com"))
+    product = create_pack(wallet)
+    path = STORE + "manual-orders/gift"
+    body = dict(
+        user_id=uid, sku=PACK["sku"], request_id=str(uuid4()), expected_version=product["version"]
+    )
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("audit unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(operations, "audit", fail)
+        with pytest.raises(RuntimeError, match="audit unavailable"):
+            client.post(path, headers=admin, json=body)
+    with sessions() as db:
+        for model in (GiftReceipt, CommerceManualOrder, CommerceManualLedger, AIWalletBucket):
+            assert db.scalar(select(model)) is None
+
+    barrier = Barrier(2)
+
+    def submit(_):
+        barrier.wait(timeout=10)
+        return data(client.post(path, headers=admin, json=body))["order_no"]
+
+    with ThreadPoolExecutor(2) as pool:
+        first, second = pool.map(submit, range(2))
+    assert first == second
+    assert data(client.post(path, headers=admin, json=body))["order_no"] == first
+    for change in (
+        dict(note="不同"),
+        dict(user_id=other_id),
+        dict(expected_version=product["version"] + 1),
+    ):
+        assert client.post(path, headers=admin, json=body | change).status_code == 409
+    with sessions() as db:
+        for model in (GiftReceipt, CommerceManualOrder, CommerceManualLedger, AIWalletBucket):
+            db.scalars(select(model)).one()
+        audit = db.scalars(select(Audit).where(Audit.action == "admin.commerce.manual.gift")).one()
+        assert audit.actor_id and audit.user_id == uid and audit.detail == first
+    body["request_id"] = str(uuid4())
+    assert data(client.post(path, headers=admin, json=body))["order_no"] != first

@@ -145,86 +145,6 @@ def deliver_email_jobs(session_factory, settings, limit=None):
             db.commit()
 
 
-def refresh_model_catalogs(session_factory, settings, secret):
-    """每周领取一次目录刷新任务；失败保留旧目录，用户仍可24小时后按需拉取。"""
-    import asyncio
-    import hashlib
-    import json
-
-    from sqlalchemy.exc import IntegrityError
-
-    from ..models import AIModelCache, Config, UserAIKey
-    from . import ai, ai_key
-    from .features import has_feature
-
-    now = utcnow()
-    with session_factory() as db:
-        state = db.get(Config, "ai:model-catalog-weekly")
-        if state and state.updated_at > now - timedelta(days=7):
-            return
-        if state:
-            previous = state.config_value
-            claimed = db.execute(
-                update(Config)
-                .where(Config.config_key == state.config_key, Config.config_value == previous)
-                .values(config_value=now.isoformat(), updated_at=now)
-            ).rowcount
-            if not claimed:
-                return
-        else:
-            db.add(
-                Config(
-                    config_key="ai:model-catalog-weekly",
-                    config_value=now.isoformat(),
-                    updated_at=now,
-                )
-            )
-        try:
-            db.commit()
-        except IntegrityError:
-            db.rollback()
-            return
-        ids = db.scalars(select(UserAIKey.user_id).order_by(UserAIKey.user_id)).all()
-    for user_id in ids:
-        with session_factory() as db:
-            user, key = db.get(User, user_id), db.get(UserAIKey, user_id)
-            if not user or user.status != "active" or not key or not has_feature(db, user, "ai"):
-                continue
-            try:
-                plaintext = ai_key.decrypt(
-                    settings.ai_key_enc_secret or secret, key.key_cipher, str(user_id)
-                )
-                base = key.base_url or ai.resolve_base_url(key.provider)
-                from .outbound import validate_ai_base
-
-                validate_ai_base(settings, base)
-                cache_key = hashlib.sha256(
-                    f"{user_id}|{key.provider}|{base}|{plaintext}".encode()
-                ).hexdigest()
-                cached = db.get(AIModelCache, cache_key)
-                if cached and cached.fetched_at > now - timedelta(days=7):
-                    continue
-                items = asyncio.run(ai.fetch_models(base, plaintext, key.provider))
-                if not items:
-                    continue
-                if cached:
-                    cached.models_json, cached.fetched_at = json.dumps(items), now
-                    cached.details_json = json.dumps(getattr(items, "details", []))
-                else:
-                    db.add(
-                        AIModelCache(
-                            cache_key=cache_key,
-                            user_id=user_id,
-                            models_json=json.dumps(items),
-                            details_json=json.dumps(getattr(items, "details", [])),
-                            fetched_at=now,
-                        )
-                    )
-                db.commit()
-            except Exception:
-                db.rollback()  # Key或上游故障不能阻断邮件与其他用户的目录刷新。
-
-
 def run_maintenance(session_factory, settings, secret=None):
     import time
 
@@ -249,5 +169,3 @@ def run_maintenance(session_factory, settings, secret=None):
     deliver_due(session_factory)
 
     daily(session_factory, settings)
-    if secret:
-        refresh_model_catalogs(session_factory, settings, secret)

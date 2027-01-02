@@ -33,6 +33,11 @@ const STATUS = {
   refunded: '已退款',
 }
 const statusOptions = Object.entries(STATUS)
+const awaitingReceipt = computed(
+  () =>
+    !selected.value?.confirmed_at &&
+    ['awaiting_contact', 'awaiting_payment', 'awaiting_review'].includes(selected.value?.status),
+)
 const status = computed({
   get() {
     const value = route.query.status
@@ -108,6 +113,8 @@ function select(item) {
 async function act(action) {
   const orderNo = route.params.orderNo
   if (busy.value || !selected.value || selected.value.order_no !== orderNo) return
+  // #501、#525 旧入口不能核验原收款与权益发放，禁止提交退款。
+  if (!['confirm', 'fulfill', 'reject', 'close'].includes(action)) return
   const request = detailRequest
   busy.value = true
   try {
@@ -121,6 +128,10 @@ async function act(action) {
     await load()
   } catch (e) {
     toast(e.message)
+    // 其他管理员可能已确认收款，冲突后只重读当前订单，不重放操作。
+    if (e.status === 409 && request === detailRequest && route.params.orderNo === orderNo) {
+      await Promise.all([loadDetail(), load()])
+    }
   } finally {
     busy.value = false
   }
@@ -197,9 +208,11 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           </div>
           <div class="r2">
             <span>{{ item.user?.nickname || item.user?.email || '用户' }}</span>
-            <span>{{ item.product.title }}</span>
+            <span>{{ item.product?.title || '商品信息待核对' }}</span>
             <strong>{{ fmt(item.amount_cents) }}</strong>
-            <span class="muted">{{ item.source === 'gift' ? '赠送' : '人工' }}</span>
+            <span class="muted">{{
+              item.source === 'gift' ? '赠送' : item.source === 'manual' ? '人工' : '来源待核对'
+            }}</span>
           </div>
         </button>
       </div>
@@ -213,10 +226,16 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
           <span>用户</span><b>{{ selected.user?.nickname }}（{{ selected.user?.email }}）</b>
         </div>
         <div class="kv">
-          <span>商品</span><b>{{ selected.product.title }}</b>
+          <span>商品</span><b>{{ selected.product?.title || '商品信息待核对' }}</b>
         </div>
-        <div v-if="selected.product.kind === 'token'" class="kv">
-          <span>{{ selected.source === 'gift' ? '赠送额度' : '购买额度' }}</span>
+        <div v-if="selected.product?.kind === 'token'" class="kv">
+          <span>{{
+            selected.source === 'gift'
+              ? '赠送额度'
+              : selected.source === 'manual'
+                ? '购买额度'
+                : '额度'
+          }}</span>
           <b>{{ manualGiftTerms(selected) || productBenefit(selected.product) }}</b>
         </div>
         <div class="kv">
@@ -238,7 +257,14 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             class="proof"
           />
         </div>
+        <p v-if="selected.status === 'fulfilled'" class="hint" role="status">
+          <template v-if="selected.source === 'gift'">赠送订单不能退款。</template>
+          <template v-else>
+            此订单的退款和权益收回已暂停。请保留原订单和收付款凭证，交由人工对账。若已线下退款，请勿再次转账。
+          </template>
+        </p>
         <textarea
+          v-else
           v-model="note"
           rows="2"
           maxlength="500"
@@ -247,12 +273,12 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
         <p v-if="selected.coupon_expired" role="alert">
           原订单优惠已失效，请先核对实际收款，提醒用户不要转账。
         </p>
+        <p v-if="selected.status === 'confirmed'" class="hint" role="status">
+          已确认收款，不能直接驳回或关闭。如无法履约，请保留订单并核对收款及退款记录。
+        </p>
         <div class="actions">
           <button
-            v-if="
-              !selected.coupon_expired &&
-              ['awaiting_contact', 'awaiting_payment', 'awaiting_review'].includes(selected.status)
-            "
+            v-if="!selected.coupon_expired && awaitingReceipt"
             class="primary"
             :disabled="busy"
             @click="act('confirm')"
@@ -268,28 +294,15 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
             开通/发放
           </button>
           <button
-            v-if="['awaiting_review', 'confirmed'].includes(selected.status)"
+            v-if="awaitingReceipt && selected.status === 'awaiting_review'"
             class="ghost"
             :disabled="busy"
             @click="act('reject')"
           >
             驳回
           </button>
-          <button
-            v-if="!['fulfilled', 'refunded', 'closed'].includes(selected.status)"
-            class="ghost"
-            :disabled="busy"
-            @click="act('close')"
-          >
+          <button v-if="awaitingReceipt" class="ghost" :disabled="busy" @click="act('close')">
             关闭
-          </button>
-          <button
-            v-if="selected.status === 'fulfilled'"
-            class="danger"
-            :disabled="busy"
-            @click="act('refund')"
-          >
-            退款并收回
           </button>
         </div>
         <p class="hint">确认收款是财务事实，不是凭截图自动判定；赠送订单金额为 0，不计收入。</p>
@@ -494,8 +507,7 @@ textarea {
   margin-top: 10px;
 }
 .primary,
-.ghost,
-.danger {
+.ghost {
   border-radius: 9px;
   padding: 8px 14px;
   cursor: pointer;
@@ -511,11 +523,6 @@ textarea {
 .ghost {
   background: transparent;
   border-color: var(--line, #ddd);
-}
-.danger {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-color: #fecaca;
 }
 .hint {
   font-size: 12px;
@@ -548,7 +555,7 @@ textarea {
   outline: 2px solid var(--primary, #2866d2);
   outline-offset: 3px;
 }
-.ub-studio :is(.primary, .ghost, .danger, .btn-primary, .btn-outline) {
+.ub-studio :is(.primary, .ghost, .btn-primary, .btn-outline) {
   min-height: 38px;
   transition:
     background-color 0.18s,
@@ -607,8 +614,5 @@ textarea {
 }
 .ub-studio .gift-form {
   min-width: 0;
-}
-.ub-studio .actions .danger {
-  border-color: #d15c67;
 }
 </style>

@@ -2,6 +2,7 @@ import json
 import os
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import closing
 from datetime import UTC, datetime, timedelta, timezone
 from threading import Barrier
 from uuid import uuid4
@@ -29,6 +30,7 @@ from app.models.ai import (
 from app.schemas.ai import AIPlatformChatInput
 from app.seed import seed
 from app.services import ai_providers, ai_wallet, ai_wallet_stream
+from app.services.ai_litellm import adapters
 from app.services.ai_providers import Provider, ProviderError
 from app.services.security import hash_password
 from app.time import utcnow
@@ -91,7 +93,11 @@ def wallet(wallet_database, tmp_path, upstream):
         db.add_all([member, other])
         db.commit()
         uid = member.id
-    with TestClient(app) as client:
+    # Warm the offline adapters before timed requests. As in the shared client
+    # fixture, avoid starting the periodic maintenance writer during login.
+    # Wallet race tests drive the sweeper explicitly at their synchronization points.
+    adapters()
+    with closing(TestClient(app)) as client:
         admin = {
             "Authorization": "Bearer "
             + login(client, settings.admin_email, "Admin2028")["access_token"]

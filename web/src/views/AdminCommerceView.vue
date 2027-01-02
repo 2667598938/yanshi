@@ -1,4 +1,5 @@
 <script setup>
+import { useReviewQueue } from '../composables/useReviewQueue'
 import RefundCreditTerms from '../components/RefundCreditTerms.vue'
 import { fmtDate } from '../utils/time'
 import { REFUND_STATUS, needsManualReview } from '../utils/refund'
@@ -17,7 +18,20 @@ const loading = ref(true)
 const config = ref(null)
 const products = ref([])
 const orders = ref([])
-const refunds = ref([])
+const {
+  rows: refunds,
+  total,
+  cursor,
+  more,
+  loadingMore,
+  refresh,
+} = useReviewQueue({
+  read: adminCommerceApi.refunds,
+  history: adminCommerceApi.refunds,
+  status: 'requested',
+  key: 'refund_no',
+  toast,
+})
 const finance = ref(null)
 const mode = ref('manual')
 const saving = ref(false)
@@ -47,14 +61,15 @@ async function load() {
     ['收款设置', config, adminCommerceApi.config],
     ['商品', products, adminCommerceApi.products],
     ['订单与退款', orders, adminCommerceApi.orders],
-    ['订单与退款', refunds, adminCommerceApi.refunds],
+    ['订单与退款', null, refresh],
     ['对账', finance, adminCommerceApi.finance],
   ]
   try {
     await Promise.all(
       sections.map(async ([area, target, read]) => {
         try {
-          target.value = await read()
+          const result = await read()
+          if (target) target.value = result
         } catch {
           if (!failed.value.includes(area)) failed.value.push(area)
         }
@@ -72,10 +87,8 @@ let refreshingRefunds = false
 async function refreshRefunds() {
   if (loading.value || reviewing.value || refreshingRefunds) return
   refreshingRefunds = true
-  const previous = refunds.value
   try {
-    const rows = await adminCommerceApi.refunds()
-    if (refunds.value === previous) refunds.value = rows
+    await refresh()
   } catch {
     toast('未能更新退款期限，请刷新后核对')
   } finally {
@@ -197,8 +210,12 @@ onMounted(load)
             @click="tab = name"
           >
             {{ name
-            }}<small v-if="name === '订单与退款' && refunds.some((r) => r.status === 'requested')">
-              · 待办</small
+            }}<small
+              v-if="
+                name === '订单与退款' && (total || refunds.some((r) => r.status === 'requested'))
+              "
+            >
+              · 待办 {{ total ?? '' }}</small
             >
           </button>
         </nav>
@@ -227,7 +244,13 @@ onMounted(load)
           </div>
 
           <div class="card">
-            <div class="section-title"><RotateCcw :size="18" />退款</div>
+            <div class="section-title">
+              <RotateCcw :size="18" />退款 ·
+              {{ total === null ? '仅显示近期记录' : '待审 ' + total }}
+            </div>
+            <button v-if="cursor" class="ghost small" :disabled="loadingMore" @click="more">
+              加载更多待审
+            </button>
             <div v-if="!refunds.length" class="empty small">暂无退款申请</div>
             <div v-for="r in refunds" :key="r.refund_no" class="row">
               <div>

@@ -100,7 +100,7 @@ def diagnostics(request: Request):
             "qq_configured": bool(settings.qq_app_id and settings.qq_app_secret),
             "github_configured": bool(settings.github_client_id and settings.github_client_secret),
             "server_ai_configured": False,
-            "ai_key_policy": "byok_required",
+            "ai_key_policy": "platform_only",
         }
     )
 
