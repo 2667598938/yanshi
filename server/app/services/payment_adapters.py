@@ -78,6 +78,16 @@ def _cents(value):
     return value
 
 
+def _validate_refund(amount_cents, total_cents):
+    if _cents(amount_cents) > _cents(total_cents):
+        raise PaymentError("退款金额超过原订单金额")
+
+
+def _transport(client):
+    # A supplied offline transport may be falsey. Never switch it to live HTTP.
+    return httpx if client is None else client
+
+
 def _yuan(value):
     if not re.fullmatch(r"[0-9]{1,14}(?:[.][0-9]{1,2})?", str(value)):
         raise PaymentError("支付宝金额无效")
@@ -161,6 +171,7 @@ class WechatPayAdapter:
     def create_native(self, order_no, amount_cents, description, client=None):
         if not self.configured():
             raise PaymentError("微信支付商户凭证未配置")
+        _cents(amount_cents)
         path = "/v3/pay/transactions/native"
         notify_url = getattr(self.settings, "wechat_pay_notify_url", "") or (
             self.settings.public_origin.rstrip("/") + "/api/v1/commerce/webhooks/wechat"
@@ -183,7 +194,7 @@ class WechatPayAdapter:
             "Content-Type": "application/json",
         }
         try:
-            response = (client or httpx).post(
+            response = _transport(client).post(
                 self.api_base + path, content=body, headers=headers, timeout=10
             )
             if response.status_code >= 400:
@@ -307,6 +318,7 @@ class WechatPayAdapter:
     def create_refund(self, order_no, refund_no, amount_cents, total_cents, reason="", client=None):
         if not self.configured():
             raise PaymentError("微信支付商户凭证未配置")
+        _validate_refund(amount_cents, total_cents)
         path = "/v3/refund/domestic/refunds"
         body = json.dumps(
             {
@@ -316,8 +328,8 @@ class WechatPayAdapter:
                 or self.settings.public_origin.rstrip("/") + "/api/v1/commerce/webhooks/wechat",
                 "reason": (reason or "研时退款")[:80],
                 "amount": {
-                    "refund": int(amount_cents),
-                    "total": int(total_cents),
+                    "refund": amount_cents,
+                    "total": total_cents,
                     "currency": "CNY",
                 },
             },
@@ -330,7 +342,7 @@ class WechatPayAdapter:
             "Content-Type": "application/json",
         }
         try:
-            response = (client or httpx).post(
+            response = _transport(client).post(
                 self.api_base + path, content=body, headers=headers, timeout=10
             )
             if response.status_code >= 400:
@@ -364,7 +376,7 @@ class WechatPayAdapter:
             raise PaymentError("微信支付商户凭证未配置")
         path = f"/v3/refund/domestic/refunds/{refund_no}"
         try:
-            response = (client or httpx).get(
+            response = _transport(client).get(
                 self.api_base + path,
                 headers={"Authorization": self._auth_header("GET", path, "")},
                 timeout=10,
@@ -402,7 +414,7 @@ class WechatPayAdapter:
             f"/v3/pay/transactions/out-trade-no/{order_no}?mchid={self.settings.wechat_pay_mch_id}"
         )
         try:
-            response = (client or httpx).get(
+            response = _transport(client).get(
                 self.api_base + path,
                 headers={"Authorization": self._auth_header("GET", path, "")},
                 timeout=10,
@@ -468,6 +480,7 @@ class AlipayAdapter:
     def create_page(self, order_no, amount_cents, subject):
         if not self.configured():
             raise PaymentError("支付宝商户凭证未配置")
+        _cents(amount_cents)
         amount = f"{Decimal(amount_cents) / 100:.2f}"
         notify_url = getattr(self.settings, "alipay_notify_url", "") or (
             self.settings.public_origin.rstrip("/") + "/api/v1/commerce/webhooks/alipay"
@@ -583,6 +596,7 @@ class AlipayAdapter:
     def create_refund(self, order_no, refund_no, amount_cents, total_cents, reason="", client=None):
         if not self.configured():
             raise PaymentError("支付宝商户凭证未配置")
+        _validate_refund(amount_cents, total_cents)
         params = {
             "app_id": self.settings.alipay_app_id,
             "method": "alipay.trade.refund",
@@ -594,7 +608,7 @@ class AlipayAdapter:
             "biz_content": json.dumps(
                 {
                     "out_trade_no": order_no,
-                    "refund_amount": f"{Decimal(int(amount_cents)) / 100:.2f}",
+                    "refund_amount": f"{Decimal(amount_cents) / 100:.2f}",
                     "out_request_no": refund_no,
                     "refund_reason": (reason or "研时退款")[:256],
                 },
@@ -604,7 +618,7 @@ class AlipayAdapter:
         }
         params["sign"] = self._sign(params)
         try:
-            response = (client or httpx).post(self.gateway, data=params, timeout=10)
+            response = _transport(client).post(self.gateway, data=params, timeout=10)
             if response.status_code >= 400:
                 raise PaymentError(f"支付宝退款申请失败：HTTP {response.status_code}")
             text = response.text
@@ -645,7 +659,7 @@ class AlipayAdapter:
         }
         params["sign"] = self._sign(params)
         try:
-            response = (client or httpx).post(self.gateway, data=params, timeout=10)
+            response = _transport(client).post(self.gateway, data=params, timeout=10)
             if response.status_code >= 400:
                 raise PaymentError(f"支付宝退款查询失败：HTTP {response.status_code}")
             text = response.text
@@ -683,7 +697,7 @@ class AlipayAdapter:
         }
         params["sign"] = self._sign(params)
         try:
-            response = (client or httpx).post(self.gateway, data=params, timeout=10)
+            response = _transport(client).post(self.gateway, data=params, timeout=10)
             if response.status_code >= 400:
                 raise PaymentError(f"支付宝查单失败：HTTP {response.status_code}")
             text = response.text
