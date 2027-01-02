@@ -30,6 +30,7 @@ class Attachment(Base):
 
     __tablename__ = "attachments"
     __table_args__ = (
+        Index("ix_attachments_location", "storage_backend", "location_tag"),
         Index("uq_attachment_mistake_upload", "uploader_id", "mistake_fingerprint", unique=True),
     )
 
@@ -41,6 +42,8 @@ class Attachment(Base):
     id = Column(Integer, primary_key=True)
     object_key = Column(String(255), unique=True, nullable=False, index=True)
     storage_backend = Column(String(12), default="local", server_default="local", nullable=False)
+    # NULL on legacy objects. A backend name alone cannot identify the original store.
+    location_tag = Column(String(64))
     uploader_id = Column(ForeignKey("users.id"), nullable=False, index=True)
     biz_type = Column(String(16), nullable=False)  # avatar | mistake | school | inspiration
     content_type = Column(String(32), default="image/jpeg", server_default="image/jpeg")
@@ -55,6 +58,7 @@ class AttachmentWrite(Base):
     """Durable, never user-visible intent for one random storage key."""
 
     __tablename__ = "attachment_writes"
+    __table_args__ = (Index("ix_attachment_writes_location", "storage_backend", "location_tag"),)
 
     object_key = Column(String(255), primary_key=True)
     storage_backend = Column(String(12), nullable=False)

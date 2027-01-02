@@ -15,6 +15,8 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from .image_storage import LOCAL_ORIGIN, local_location
+
 
 def sha256(path):
     digest = hashlib.sha256()
@@ -35,6 +37,26 @@ def write_backup_file(archive, name, path):
     return {"sha256": digest.hexdigest(), "bytes": size}
 
 
+def _local_origin(db):
+    # A tombstone or interrupted upload can be the only evidence remaining.
+    # Its file may already have been removed, but retries still need its origin.
+    origins = set()
+    for table in ("attachments", "attachment_writes"):
+        columns = {row.name for row in db.execute(text(f"PRAGMA table_info({table})"))}
+        if {"location_tag", "storage_backend"} <= columns:
+            origins.update(
+                db.scalars(
+                    text(
+                        f"SELECT DISTINCT location_tag FROM {table} "
+                        "WHERE storage_backend='local' AND location_tag IS NOT NULL LIMIT 2"
+                    )
+                )
+            )
+    if len(origins) > 1:
+        raise ValueError("备份含多处本地附件存储位置")
+    return next(iter(origins), None)
+
+
 def _required_objects(snapshot):
     """Use only the frozen DB, including old tombstones still protecting business data."""
     engine = create_engine(
@@ -47,7 +69,7 @@ def _required_objects(snapshot):
             if not db.scalar(
                 text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='attachments'")
             ):
-                return {}, False
+                return {}, False, None
             # Read legacy schemas without loading new ORM columns. When a very
             # old schema lacks ownership metadata we cannot prove safe deletion.
             columns = {row.name for row in db.execute(text("PRAGMA table_info(attachments)"))}
@@ -55,6 +77,9 @@ def _required_objects(snapshot):
             fields = (
                 "uploader_id, biz_type" if has_owner else "NULL AS uploader_id, 'ops' AS biz_type"
             )
+            # Before this migration only interrupted writes had a tag. Old ZIPs
+            # had no verified root, so keep those writes pending after restore.
+            origin = _local_origin(db) if "location_tag" in columns else None
             rows = db.execute(
                 text(
                     f"SELECT object_key, storage_backend, size_bytes, deleted_at, {fields} "
@@ -90,7 +115,7 @@ def _required_objects(snapshot):
                     has_cloud = True
     finally:
         engine.dispose()
-    return local_sizes, has_cloud
+    return local_sizes, has_cloud, origin
 
 
 def _check_local_objects(expected, files):
@@ -119,13 +144,21 @@ def create_backup(settings, output, *, verify_restore=False):
             closing(sqlite3.connect(snapshot)) as dst,
         ):
             src.backup(dst)
-        expected_local_sizes, has_cloud_objects = _required_objects(snapshot)
+        expected_local_sizes, has_cloud_objects, origin = _required_objects(snapshot)
         files = {"database.sqlite": snapshot}
         uploads = Path(settings.image_directory).resolve()
+        if origin is not None:
+            if local_location(uploads) != origin:
+                raise ValueError("备份的本地附件存储位置与数据库记录不一致")
+            # Include the verified origin in the checksummed file list, without
+            # modifying the live uploads directory or the database.
+            marker = staging / LOCAL_ORIGIN
+            marker.write_text(origin, encoding="ascii")
+            files["uploads/" + LOCAL_ORIGIN] = marker
         # Legacy local attachments can coexist with new Qiniu uploads after migration.
         if uploads.exists():
             for path in uploads.rglob("*"):
-                if path.is_file() and not path.is_symlink():
+                if path != uploads / LOCAL_ORIGIN and path.is_file() and not path.is_symlink():
                     files["uploads/" + path.relative_to(uploads).as_posix()] = path
         if not expected_local_sizes.keys() <= files.keys():
             raise ValueError("备份缺少数据库中仍有效的本地附件")
@@ -211,7 +244,12 @@ def verify_and_restore(archive_path, target=None):
                 if db.execute("PRAGMA foreign_key_check").fetchone():
                     raise ValueError("数据库外键校验失败")
             # A matching ZIP and manifest alone cannot detect an omission at backup time.
-            sizes, has_cloud = _required_objects(staging / "database.sqlite")
+            sizes, has_cloud, origin = _required_objects(staging / "database.sqlite")
+            marker = staging / "uploads" / LOCAL_ORIGIN
+            if marker.exists() != (origin is not None) or (
+                origin is not None and local_location(marker.parent) != origin
+            ):
+                raise ValueError("恢复的本地附件存储位置与数据库记录不一致")
             _check_local_objects(sizes, manifest["files"])
             if has_cloud or manifest.get("storage") != "local":
                 manifest["objects_included"] = False

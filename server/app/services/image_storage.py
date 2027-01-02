@@ -5,6 +5,7 @@ view 接口，七牛私有 bucket 由服务端生成短期 S3 签名 URL 后 302
 """
 
 import contextlib
+import hashlib
 import re
 import shutil
 
@@ -13,14 +14,55 @@ from ..errors import ApiError
 KEY_RE = re.compile(r"(avatar|mistake|school|inspiration|ai|ops|proof)/[0-9]+/[a-f0-9]{32}\.jpg")
 
 
+LOCAL_ORIGIN = ".yanshi-attachment-origin"
+
+
+def local_location(root):
+    # A verified backup can move as a unit without rewriting its SQLite snapshot.
+    root = root.resolve()
+    marker = root / LOCAL_ORIGIN
+    if marker.is_symlink():
+        raise ApiError(503, 50301, "附件存储位置标记无效")
+    try:
+        with marker.open("rb") as stream:
+            origin = stream.read(65)
+    except FileNotFoundError:
+        return hashlib.sha256(str(root).encode()).hexdigest()
+    except OSError:
+        raise ApiError(503, 50301, "附件存储位置不可用") from None
+    if not re.fullmatch(rb"[a-f0-9]{64}", origin):
+        raise ApiError(503, 50301, "附件存储位置标记无效")
+    return origin.decode("ascii")
+
+
+def storage_location(settings, backend):
+    if backend == "qiniu":
+        # Region selects the S3 endpoint. Older bucket-only write intents lack
+        # this evidence and stay pending instead of targeting the current region.
+        source = f"qiniu\0{settings.qiniu_s3_region}\0{settings.qiniu_bucket}"
+        return hashlib.sha256(source.encode()).hexdigest()
+    return local_location(settings.image_directory)
+
+
 class ImageStorage:
     def __init__(self, settings):
         self.s = settings
 
     @classmethod
-    def for_attachment(cls, settings, row):
+    def for_attachment(cls, settings, row, *, require_location=False):
         if row.storage_backend not in {"local", "qiniu"}:
             raise ApiError(503, 50301, "附件存储类型不可用")
+        # Reads of legacy rows retain their historical behavior. Never infer a
+        # location for deletion from whichever backend happens to be configured.
+        if row.location_tag is not None and row.location_tag != storage_location(
+            settings, row.storage_backend
+        ):
+            raise ApiError(503, 50301, "原附件存储位置不可用")
+        if require_location and (
+            not row.location_tag
+            or (row.storage_backend == "qiniu" and not settings.qiniu_access_key)
+        ):
+            raise ApiError(503, 50301, "原附件存储位置待核对")
         return cls(settings.model_copy(update={"image_storage": row.storage_backend}))
 
     def path(self, key):
