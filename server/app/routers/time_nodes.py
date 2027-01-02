@@ -55,13 +55,11 @@ def nodes(user=Depends(get_current_user), db=Depends(get_db)):
             if not user.time_nodes_initialized:
                 _init_nodes(db, user)
             db.commit()
-    records = db.scalars(
-        select(LearningRecord).where(LearningRecord.user_id == user.id, LearningRecord.deleted == 0)
-    ).all()
-    return ok(
-        [
-            {"id": r.id, "_rev": r.revision, **json.loads(r.body)["value"]}
-            for r in records
-            if json.loads(r.body).get("type") == "timeNode"
-        ]
+    records = db.execute(
+        select(LearningRecord.id, LearningRecord.revision, LearningRecord.body).where(
+            LearningRecord.user_id == user.id,
+            LearningRecord.deleted == 0,
+            LearningRecord.kind_expression(db) == "timeNode",
+        )
     )
+    return ok([{"id": r.id, "_rev": r.revision, **json.loads(r.body)["value"]} for r in records])
