@@ -1,10 +1,35 @@
+<script>
+// 仅记住上次显示的内置短句编号，不保存账号或寄语。
+const messages = [
+  '先选一件今天能做完的小事。',
+  '把最容易忘的一点再写一遍。',
+  '给难题留点时间，也给自己留点休息。',
+  '合上书，试着讲一遍刚学的内容。',
+  '翻翻上次的错题，看看哪里有了进步。',
+  '今天的计划里，也可以留一点空白。',
+]
+let previous = -1
+function pickStart() {
+  const count = messages.length
+  previous =
+    previous < 0
+      ? Math.floor(Math.random() * count)
+      : (previous + 1 + Math.floor(Math.random() * (count - 1))) % count
+  return previous
+}
+</script>
+
 <script setup>
 import { onMounted, computed } from 'vue'
+import { useAuthStore } from '../stores/auth'
 import { useTimeNodesStore } from '../stores/timeNodes'
 import { useClockStore } from '../stores/clock'
 import { diffDayKeys } from '../utils/date'
 
 const props = defineProps({ primaryExamDate: { type: String, default: '' } })
+const auth = useAuthStore()
+const motto = computed(() => auth.user?.custom_motto?.trim())
+const start = pickStart()
 const nodes = useTimeNodesStore()
 const clock = useClockStore()
 onMounted(() => nodes.load().catch(() => {}))
@@ -40,19 +65,20 @@ const shown = computed(() =>
 )
 </script>
 <template>
-  <section v-if="shown.length" class="time-nodes" aria-label="时间节点">
+  <section v-if="shown.length || motto" class="time-nodes" aria-label="时间节点">
     <header>
       <h2>时间节点</h2>
       <router-link to="/settings/time-nodes">管理</router-link>
     </header>
-    <div class="node-list">
-      <article v-for="row in shown" :key="row.id" class="time-node">
+    <div v-if="shown.length" class="node-list">
+      <article v-for="(row, index) in shown" :key="row.id" class="time-node">
         <h3>{{ row.value.node_name }}{{ estimatedScore(row) ? '（预计）' : '' }}</h3>
         <time :datetime="row.value.target_date">{{ row.value.target_date }}</time>
         <strong>{{ row.days < 0 ? '已过去' : '还有' }} {{ Math.abs(row.days) }} 天</strong>
-        <p v-if="row.value.custom_msg">{{ row.value.custom_msg }}</p>
+        <p>{{ row.value.custom_msg?.trim() || messages[(start + index) % messages.length] }}</p>
       </article>
     </div>
+    <p v-if="motto" class="personal-motto">{{ motto }}</p>
   </section>
 </template>
 <style scoped>
@@ -108,5 +134,12 @@ p {
 p {
   margin: 2px 0 0;
   white-space: pre-wrap;
+}
+.personal-motto {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: inherit;
+  overflow-wrap: anywhere;
 }
 </style>
