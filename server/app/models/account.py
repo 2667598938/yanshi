@@ -8,7 +8,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from sqlalchemy.orm import synonym
+from sqlalchemy.orm import synonym, validates
 
 from ..database import Base
 from ..time import utcnow
@@ -48,6 +48,7 @@ class User(Base):
     time_nodes_initialized = Column(Boolean, nullable=False, default=False, server_default="0")
 
     vip_until = Column(DateTime)
+    vip_source_order_no = Column(String(32))
     vip_permanent = Column(Boolean, nullable=False, default=False, server_default="0")
     vip_expiry_notified_until = Column(DateTime)
     ai_context_turns = Column(Integer, nullable=False, default=10, server_default="10")
@@ -58,6 +59,13 @@ class User(Base):
     delete_requested_at = Column(DateTime)
     created_at = Column(DateTime, default=now, nullable=False)
     deleted_at = Column(DateTime)
+
+    @validates("vip_until", "vip_permanent")
+    def _clear_term_source(self, key, value):
+        # A term replaced by a grant, invitation or manual adjustment is a
+        # different authorization even when the new deadline is identical.
+        self.vip_source_order_no = None
+        return value
 
 
 class RefreshToken(Base):

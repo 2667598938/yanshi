@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from ..database import begin_development_transaction
 from ..errors import ApiError
 from ..models import (
+    Audit,
     CommerceLedger,
     CommerceOrder,
     CommercePayment,
@@ -37,6 +38,8 @@ from .billing import VIP_PLANS_DEFAULT, is_legacy_permanent
 MODES = {"disabled", "manual", "sandbox", "wechat", "alipay"}
 REAL_PROVIDERS = {"wechat", "alipay"}
 PAYMENT_EXCEPTIONS = {"duplicate_paid", "paid_after_close"}
+MEMBERSHIP_REVIEW = "commerce.refund.membership_review"
+MEMBERSHIP_RECONCILED = "commerce.refund.reconciled."
 
 
 def _write(db):
@@ -248,6 +251,7 @@ def order_payload(row, *, include_payments=False, db=None):
                 "refund_no": r.refund_no,
                 "credit": _credit_terms(bucket, now),
                 "benefit_units": r.benefit_units,
+                "membership_review_required": r.membership_review_required,
                 "held_units": r.held_units,
                 "amount_cents": r.amount_cents,
                 "status": r.status,
@@ -591,6 +595,8 @@ def _fulfill(db, order):
         require_term_eligible(user)
         base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
         user.vip_until = base + timedelta(days=days)
+        user.vip_source_order_no = order.order_no
+        order.membership_granted_until = user.vip_until
         user.vip_expiry_notified_until = None
         db.add(
             CommerceLedger(
@@ -1000,7 +1006,13 @@ def _remaining_units(db, order):
         return 0
     snapshot = order.product_snapshot
     kind = snapshot["kind"]
-    issued = int(snapshot["days" if kind == "membership" else "token_units"])
+    if kind == "membership":
+        # A damaged grant must not be interpreted as zero outstanding days.
+        issued = snapshot.get("days")
+        if type(issued) is not int or issued <= 0:
+            raise ApiError(409, 40901, "原订单会员天数无法核实，请人工核对")
+    else:
+        issued = int(snapshot["token_units"])
     reversed_units = db.scalar(
         select(func.coalesce(func.sum(CommerceLedger.units), 0)).where(
             CommerceLedger.order_id == order.id,
@@ -1108,28 +1120,94 @@ def request_refund(db, user, order_no, reason, amount_cents=None, benefit_units=
     return row
 
 
+def _owns_membership_term(db, order, user, now):
+    """Only the original grant, less proven reversals, may end at the current deadline."""
+    deadline = order.membership_granted_until
+    if (
+        not deadline
+        or not order.fulfilled_at
+        or user.vip_source_order_no != order.order_no
+        or is_legacy_permanent(user)
+        or not user.vip_until
+        or user.vip_until <= now
+        or db.scalar(
+            select(CommerceRefund.id).where(
+                CommerceRefund.order_id == order.id,
+                # A resolution never authorizes another debit. Either audit
+                # alone must still protect the term after an incomplete restore.
+                CommerceRefund.membership_review_required.is_(True)
+                | CommerceRefund.refund_no.in_(
+                    select(Audit.detail).where(Audit.action == MEMBERSHIP_REVIEW)
+                )
+                | select(Audit.id)
+                .where(Audit.action == MEMBERSHIP_RECONCILED + CommerceRefund.refund_no)
+                .exists(),
+            )
+        )
+    ):
+        return False
+    credits = db.execute(
+        select(CommerceLedger.units, CommerceLedger.amount_cents)
+        .where(
+            CommerceLedger.order_id == order.id,
+            CommerceLedger.account == "membership",
+            CommerceLedger.direction == "credit",
+        )
+        .limit(2)
+    ).all()
+    days = order.product_snapshot["days"]
+    if credits != [(days, order.amount_cents)]:
+        return False
+    reversed_days = days - _remaining_units(db, order)
+    return deadline - timedelta(days=reversed_days) == user.vip_until
+
+
+def _reverse_membership(db, order, refund, user):
+    now = utcnow()
+    try:
+        units = _confirm_units(db, order, refund.amount_cents, refund.benefit_units)
+    except ApiError:
+        # Another refund may have succeeded late and changed the remaining
+        # units since dispatch. The channel's verified cash result still stands.
+        units = None
+    if units == 0:
+        return
+    if units is None or not _owns_membership_term(db, order, user, now):
+        refund.membership_review_required = True
+        db.add(
+            Audit(
+                user_id=order.user_id,
+                action=MEMBERSHIP_REVIEW,
+                detail=refund.refund_no,
+            )
+        )
+        return
+    remaining = _remaining_units(db, order) - units
+    user.vip_until = max(now, user.vip_until - timedelta(days=units))
+    if remaining and user.vip_until > now:
+        user.vip_source_order_no = order.order_no
+    db.add(
+        CommerceLedger(
+            order_id=order.id,
+            refund_id=refund.id,
+            account="membership",
+            direction="debit",
+            amount_cents=refund.amount_cents,
+            units=units,
+            memo="退款收回会员天数",
+        )
+    )
+
+
 def _reverse_fulfillment(db, refund):
     order = db.scalar(select(CommerceOrder).where(CommerceOrder.id == refund.order_id))
     snapshot = order.product_snapshot or {}
-    user = db.scalar(select(User).where(User.id == order.user_id).with_for_update())
-    units = _confirm_units(db, order, refund.amount_cents, refund.benefit_units)
-    if snapshot.get("kind") == "membership" and units:
-        days = units
-        if user.vip_until:
-            base = max(utcnow(), user.vip_until - timedelta(days=days))
-            user.vip_until = base
-        db.add(
-            CommerceLedger(
-                order_id=order.id,
-                refund_id=refund.id,
-                account="membership",
-                direction="debit",
-                amount_cents=refund.amount_cents,
-                units=days,
-                memo="退款收回会员天数",
-            )
-        )
-    elif snapshot.get("kind") == "token" and units:
+    user = lock_buyer(db, order.user_id)
+    if snapshot.get("kind") == "membership":
+        _reverse_membership(db, order, refund, user)
+    elif snapshot.get("kind") == "token" and (
+        units := _confirm_units(db, order, refund.amount_cents, refund.benefit_units)
+    ):
         _move_refund_tokens(db, order, refund, units, "refund")
         db.add(
             CommerceLedger(
@@ -1397,6 +1475,10 @@ def review_refund(db, settings, admin, refund_no, decision, note="", benefit_uni
     ) and benefit_units != units:
         raise ApiError(409, 40901, "审核权益与用户申请不一致，请重新核对")
     refund.benefit_units = units
+    if order.product_snapshot["kind"] == "membership" and units:
+        buyer = lock_buyer(db, order.user_id)
+        if not _owns_membership_term(db, order, buyer, utcnow()):
+            raise ApiError(409, 40901, "无法确认原订单会员期限，请人工核对后处理退款")
     refund.reviewer_id = admin.id
     refund.review_note = note
     refund.reviewed_at = utcnow()
@@ -1441,6 +1523,7 @@ def _refund_payload(row, order, credit):
         "refund_no": row.refund_no,
         "credit": credit,
         "benefit_units": row.benefit_units,
+        "membership_review_required": row.membership_review_required,
         "held_units": row.held_units,
         "benefit_kind": order.product_snapshot["kind"] if order else None,
         "order_no": order.order_no if order else None,

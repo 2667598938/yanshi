@@ -175,8 +175,12 @@ def test_migration_keeps_existing_grants_and_protects_pending_orders(wallet, mon
     order = order_pack(wallet, manual)
     with pytest.raises(RuntimeError, match="购买订单"):
         command.downgrade(cfg, "260d67ce1f81")
+    # SQLite may already have committed newer downgrade steps before the
+    # purchase guard fired. Restore the current order schema before using it.
+    command.upgrade(cfg, "head")
     fulfill(wallet, order, manual)
     with pytest.raises(RuntimeError, match="购买额度"):
         command.downgrade(cfg, "260d67ce1f81")
+    command.upgrade(cfg, "head")
     with sessions() as db:
         assert ai_wallet.balance(db, uid)["available"] == 525
