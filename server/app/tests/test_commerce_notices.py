@@ -1,6 +1,7 @@
 import base64
 import json
 import time
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -209,3 +210,126 @@ def test_timeout_does_not_resend(paid, monkeypatch):
             commerce.review_refund(db, None, SimpleNamespace(id=order.user_id), "RF1", "approve")
         assert exc.value.status == status
     assert len(calls) == 1 and row.status == "processing" and not order.refunded_cents
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "amount",
+        "currency",
+        "unverified",
+        "missing_paid_at",
+        "timestamp_mismatch",
+        "before_order",
+        "future_payment",
+        "ambiguous",
+        "owner",
+        "unpaid",
+    ],
+)
+def test_refund_requires_one_verified_original_payment(paid, monkeypatch, problem):
+    db, order, payment = paid
+    row = setup_refund(paid)
+    row.status = "requested"
+    row.reviewer_id = None
+    row.provider_refund_no = ""
+    if problem == "amount":
+        payment.amount_cents -= 1
+    elif problem == "currency":
+        payment.currency = "USD"
+    elif problem == "unverified":
+        payment.verified_at = None
+    elif problem == "missing_paid_at":
+        order.paid_at = None
+    elif problem == "timestamp_mismatch":
+        payment.verified_at = order.paid_at - timedelta(seconds=1)
+        order.created_at = payment.verified_at - timedelta(seconds=1)
+    elif problem == "before_order":
+        order.paid_at = payment.verified_at = order.created_at - timedelta(seconds=1)
+    elif problem == "future_payment":
+        order.paid_at = payment.verified_at = commerce.utcnow() + timedelta(days=1)
+    elif problem == "owner":
+        row.user_id = 1
+        assert row.user_id != order.user_id
+    elif problem == "unpaid":
+        order.payment_status = "pending"
+    else:
+        db.add(
+            CommercePayment(
+                order_id=order.id,
+                provider="wechat",
+                provider_trade_no="other",
+                amount_cents=order.amount_cents,
+                currency=order.currency,
+                status="paid",
+                verified_at=payment.verified_at,
+            )
+        )
+    db.commit()
+
+    def forbidden(*args):
+        pytest.fail("inconsistent local payment reached provider")
+
+    monkeypatch.setattr(pa, "adapter_for", forbidden)
+    reviewer = SimpleNamespace(id=1)
+    with pytest.raises(ApiError) as caught:
+        commerce.review_refund(db, None, reviewer, "RF1", "approve")
+    assert caught.value.status == 409
+    db.rollback()
+    assert row.status == "requested" and row.reviewer_id is None
+    assert not order.refunded_cents
+    row.status = "processing"
+    row.reviewer_id = reviewer.id
+    db.commit()
+    with pytest.raises(ApiError) as caught:
+        commerce.sync_refund(db, None, reviewer, "RF1")
+    assert caught.value.status == 409
+    db.rollback()
+    event = pa.RefundNotice(
+        "fixture",
+        order.order_no,
+        "trade",
+        order.amount_cents,
+        "RF1",
+        "remote",
+        row.amount_cents,
+        "success",
+    )
+    with pytest.raises(ApiError) as caught:
+        commerce._receive_refund(db, None, "wechat", event)
+    assert caught.value.status == 409
+    db.rollback()
+    assert row.status == "processing" and not order.refunded_cents
+
+
+def test_refund_rechecks_payment_after_transport(client, paid, monkeypatch):
+    db, order, payment = paid
+    row = setup_refund(paid)
+    row.status = "requested"
+    row.provider_refund_no = ""
+    db.commit()
+    payment_id = payment.id
+    db.commit()
+
+    def send(_order_no, refund_no, amount, *_args):
+        with client.app.state.session_factory.begin() as other:
+            other.get(CommercePayment, payment_id).verified_at = None
+        return pa.RefundResult("wechat", refund_no, "remote", "success", amount, {})
+
+    monkeypatch.setattr(pa, "adapter_for", lambda *a: SimpleNamespace(create_refund=send))
+    with pytest.raises(ApiError) as caught:
+        commerce.review_refund(db, None, SimpleNamespace(id=1), "RF1", "approve")
+    assert caught.value.status == 409
+    db.rollback()
+    assert row.status == "processing" and not order.refunded_cents
+
+
+def test_rejection_needs_no_channel_or_verified_payment(paid, monkeypatch):
+    db, order, payment = paid
+    row = setup_refund(paid)
+    row.status = "requested"
+    payment.verified_at = None
+    db.commit()
+    monkeypatch.setattr(pa, "adapter_for", lambda *a: pytest.fail("unexpected channel"))
+    commerce.review_refund(db, None, SimpleNamespace(id=1), "RF1", "reject")
+    assert row.status == "rejected" and not order.refunded_cents

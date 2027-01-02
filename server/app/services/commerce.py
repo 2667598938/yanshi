@@ -1202,7 +1202,7 @@ def _fail_refund(db, order, refund):
     refund.status = "failed"
 
 
-def _lock_refund(db, refund_no):
+def _lock_refund(db, refund_no, *, rejecting=False):
     _write(db)
     row = db.scalar(
         select(CommerceRefund)
@@ -1218,13 +1218,36 @@ def _lock_refund(db, refund_no):
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    payment = db.scalar(
+    if rejecting:
+        return row, order, None
+    # Never pick the latest of two apparent originals. A second receipt requires review.
+    payments = db.scalars(
         select(CommercePayment)
         .where(
             CommercePayment.order_id == order.id, CommercePayment.status.in_(["paid", "refunded"])
         )
-        .order_by(CommercePayment.id.desc())
-    )
+        .order_by(CommercePayment.id)
+        .limit(2)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    if len(payments) != 1:
+        raise ApiError(409, 40901, "缺少唯一原支付流水，请人工核对")
+    payment = payments[0]
+    if (
+        row.user_id != order.user_id
+        or order.payment_status != "paid"
+        or payment.verified_at is None
+        # _confirm_payment copies this one verification timestamp to the order.
+        or order.paid_at != payment.verified_at
+        or not order.created_at <= payment.verified_at <= utcnow()
+        or not payment.provider_trade_no.strip()
+        or payment.amount_cents != order.amount_cents
+        or payment.currency != order.currency
+        or order.currency != "CNY"
+        or (payment.status == "refunded" and row.status != "success")
+    ):
+        raise ApiError(409, 40901, "退款申请与已核实的原支付流水不一致，请人工核对")
     return row, order, payment
 
 
@@ -1368,7 +1391,7 @@ def _request_online_refund(db, settings, refund, payment, order):
 
 
 def review_refund(db, settings, admin, refund_no, decision, note="", benefit_units=None):
-    refund, order, payment = _lock_refund(db, refund_no)
+    refund, order, payment = _lock_refund(db, refund_no, rejecting=decision == "reject")
     if refund.status not in {"requested", "failed"}:
         raise ApiError(409, 40901, "退款单已处理")
     if decision == "reject":
