@@ -28,6 +28,7 @@ from . import coupon as coupon_service
 from . import scheduled_inbox
 from . import segments as segment_service
 from .attachments import require_images
+from .commerce import lock_buyer
 
 STATUSES = {"draft", "published", "paused", "ended", "archived"}
 AUDIENCES = {"all", "user", "vip", "new_user", "segment"}
@@ -695,10 +696,14 @@ def list_coupons(db, user):
 
 def redeem_coupon(db, user, code):
     _write(db)
+    # Match checkout's buyer-before-coupon order. Authentication may predate
+    # a refund, renewal or redemption committed by another request.
+    user = lock_buyer(db, user.id)
     row = db.scalar(
         select(MarketingCoupon)
         .where(MarketingCoupon.user_id == user.id, MarketingCoupon.code == code.strip().upper())
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if not row:
         raise ApiError(404, 40401, "优惠券不存在")
@@ -716,7 +721,7 @@ def redeem_coupon(db, user, code):
         days = int((row.value or {}).get("days") or 0)
         if days <= 0:
             raise ApiError(500, 50001, "优惠券权益无效")
-        base = user.vip_until if user.vip_until and user.vip_until > utcnow() else utcnow()
+        base = max(redeemed_at, user.vip_until or redeemed_at)
         user.vip_until = base + timedelta(days=days)
     elif row.kind == "token_units":
         units = int((row.value or {}).get("units") or 0)
