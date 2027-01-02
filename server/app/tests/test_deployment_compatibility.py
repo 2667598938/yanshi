@@ -12,6 +12,7 @@ from app.services import ai_images, ai_key
 from app.services.image_storage import ImageStorage
 from app.tests.conftest import login
 from app.tests.test_attachment import ADMIN, ah, upload
+from app.tests.test_attachment_recovery import FakeBucket
 from app.time import utcnow
 
 
@@ -76,20 +77,34 @@ def test_legacy_local_image_survives_qiniu_switch_and_reclaim_uses_actual_backen
 def test_qiniu_attachment_remains_cloud_backed_if_default_changes(client, monkeypatch, tmp_path):
     token = login(client, **ADMIN)
     headers = ah(token["access_token"])
-    key = upload(client, "/api/v1/attachments/image", headers, biz="mistake").json()["data"]["key"]
+    settings = client.app.state.settings
+    monkeypatch.setattr(settings, "image_storage", "qiniu")
+    monkeypatch.setattr(settings, "qiniu_bucket", "synthetic")
+    monkeypatch.setattr(settings, "qiniu_access_key", "fixture")
+    bucket = tmp_path / "bucket"
+    calls = []
+
+    def connect(storage):
+        calls.append((storage.s.image_storage, storage.s.qiniu_bucket))
+        return FakeBucket(bucket)
+
+    # Let the upload record its own backend and origin before changing the default.
+    monkeypatch.setattr(ImageStorage, "_s3_client", connect)
+    saved = upload(client, "/api/v1/attachments/image", headers, biz="mistake")
+    assert saved.status_code == 200
+    key = saved.json()["data"]["key"]
+    original = (bucket / key).read_bytes()
+    assert original and not (settings.image_directory / key).exists()
     with client.app.state.session_factory() as db:
         row = db.scalar(select(Attachment).where(Attachment.object_key == key))
-        row.storage_backend = "qiniu"
-        db.commit()
-    calls = []
-    monkeypatch.setattr(
-        ImageStorage,
-        "read_private",
-        lambda storage, k: calls.append((storage.s.image_storage, k)) or b"cloud-fixture",
-    )
+        assert row.storage_backend == "qiniu"
+
+    calls.clear()
+    monkeypatch.setattr(settings, "image_storage", "local")
     response = client.get("/api/v1/attachments/view", headers=headers, params={"key": key})
-    assert response.content == b"cloud-fixture"
-    assert calls == [("qiniu", key)]
+    assert response.status_code == 200 and response.content == original
+    assert calls == [("qiniu", "synthetic")]
+
     from app.services.backup import create_backup, verify_and_restore
 
     manifest = verify_and_restore(create_backup(client.app.state.settings, tmp_path / "backup"))
