@@ -82,7 +82,9 @@ def _parse(raw, provider, day, settings):
                     len(totals) == len(values)
                     and totals[0].strip().removeprefix("`") == str(len(rows))
                 )
-                footer = dict(zip(values, totals, strict=True))
+                columns = [name.strip() for name in values]
+                _require(len(set(columns)) == len(columns))
+                footer = dict(zip(columns, totals, strict=True))
                 if "总手续费" in footer and all(r["fee_yuan"] for r in rows):
                     total_fee = footer["总手续费"].strip().removeprefix("`")
                     _require(re.fullmatch(r"-?[0-9]{1,14}(?:\.[0-9]{1,8})?", total_fee))
@@ -100,6 +102,10 @@ def _parse(raw, provider, day, settings):
                 _require(row.get("退款状态", "SUCCESS") == "SUCCESS")
             else:
                 _require(not row["商户退款单号"] and not row["渠道退款号"])
+                _require(
+                    not row["申请退款金额"]
+                    or re.fullmatch(r"0{1,9}(?:[.]0{1,2})?", row["申请退款金额"])
+                )
             fee = row["手续费"]
             _require(not fee or re.fullmatch(r"-?[0-9]{1,9}(?:\.[0-9]{1,8})?", fee))
             total = _cents(row["订单金额"])
@@ -131,6 +137,7 @@ def _local(db, day, provider):
     # Compare against local finalisation time, never creation time or a later duplicate webhook.
     start = datetime.combine(day, time.min) - OFFSET
     end = start + timedelta(days=1)
+    now = utcnow()
     base = (
         select(CommerceOrder, CommercePayment)
         .join(CommercePayment, CommercePayment.order_id == CommerceOrder.id)
@@ -164,7 +171,18 @@ def _local(db, day, provider):
                 local_time=iso(refund.completed_at if refund else order.paid_at),
                 consistent=order.currency == payment.currency == "CNY"
                 and order.amount_cents == payment.amount_cents
-                and order.payment_status == "paid",
+                and order.payment_status == "paid"
+                and payment.verified_at is not None
+                and order.paid_at == payment.verified_at
+                and order.created_at <= payment.verified_at <= now
+                and (
+                    refund is None
+                    or (
+                        refund.user_id == order.user_id
+                        and order.paid_at <= refund.completed_at <= now
+                        and 0 < refund.amount_cents <= order.refunded_cents <= order.amount_cents
+                    )
+                ),
                 fulfillment=order.fulfillment_status,
             )
     return result
