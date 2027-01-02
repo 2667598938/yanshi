@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from ..errors import ApiError
 from ..models.ai import AIWalletBucket
+from ..models.commerce import CommerceOrder
 from ..models.operations import CommerceManualLedger, GiftReceipt
 from ..models.system import Audit
 from .billing import is_legacy_permanent
@@ -90,6 +91,10 @@ def _check_conflicting_history(db, order, receipt):
         _reject()
 
     number = order.order_no
+    # A restored online order may itself carry an MO number. Neither source
+    # can be inferred from the prefix when both claim the same identifier.
+    if db.scalar(select(CommerceOrder.id).where(CommerceOrder.order_no == number)) is not None:
+        _reject()
     # A gift and a paid grant cannot both own this number. A partial
     # restore can leave either the receipt or the gift audit on its own.
     if db.scalar(select(GiftReceipt.request_id).where(GiftReceipt.order_no == number)) is not None:

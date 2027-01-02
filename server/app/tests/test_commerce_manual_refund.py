@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.errors import ApiError
-from app.models import CommerceProduct, User
+from app.models import CommerceOrder, CommerceProduct, User
 from app.models.ai import AIWalletBucket
 from app.models.operations import CommerceManualLedger, CommerceManualOrder, GiftReceipt
 from app.models.system import Audit
@@ -18,6 +18,7 @@ INVALID_NUMBERS = {
     "oversized_source": "MO" + "1" * 24,
 }
 SALE_MISMATCHES = (
+    "online_collision",
     "wrong_product_id",
     "missing_product_id",
     "non_integer_product_id",
@@ -199,6 +200,17 @@ def test_manual_grant_requires_exact_original_proof(client, case):
             snapshot["days"] = 1_000_000_000
         db.add(CommerceManualOrder(**vars(order)))
         db.flush()
+        if case in {"online_collision", "valid", "expired"}:
+            db.add(
+                CommerceOrder(
+                    order_no="MO7" if case == "online_collision" else "YS7",
+                    user_id=order.user_id,
+                    product_id=order.product_id,
+                    product_snapshot=snapshot,
+                    amount_cents=order.amount_cents,
+                    discount_cents=order.discount_cents,
+                )
+            )
         if case in {"token_bucket", "foreign_token_bucket", "valid"}:
             db.add(
                 AIWalletBucket(
@@ -262,6 +274,7 @@ def test_manual_grant_requires_exact_original_proof(client, case):
             None if case == "no_proof" else evidence,
             now,
         )
+        before = (vars(order).copy(), vars(buyer).copy(), vars(receipt).copy())
         if case == "valid":
             assert require_original_grant(*args) == 30
         else:
@@ -269,6 +282,9 @@ def test_manual_grant_requires_exact_original_proof(client, case):
                 require_original_grant(*args)
             assert exc.value.status == 409
             assert "人工对账" in exc.value.message and "勿再次转账" in exc.value.message
+
+        assert (vars(order), vars(buyer), vars(receipt)) == before
+        assert not db.new and not db.dirty and not db.deleted
 
         # An unproven sale must not become eligible for registration just
         # because a later purchase has replaced the original grant.
@@ -317,5 +333,6 @@ def test_manual_grant_requires_exact_original_proof(client, case):
             with pytest.raises(ApiError) as rejected:
                 record_unresolved(*args, actor_id=4)
             assert rejected.value.status == 409 and vars(receipt) == original_receipt
+            assert "人工对账" in rejected.value.message and "勿再次转账" in rejected.value.message
         assert vars(order) == original_order and vars(buyer) == original_buyer
         assert not db.new and not db.dirty and not db.deleted

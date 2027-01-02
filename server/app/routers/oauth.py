@@ -212,7 +212,7 @@ def authorize(provider: str, request: Request, response: Response, accepted_term
             raise ApiError(503, 50301, "微信登录未配置 AppID")
         url = (
             "https://open.weixin.qq.com/connect/qrconnect"
-            f"?appid={settings.wechat_app_id}&redirect_uri={quote(redirect_uri, safe='')}"
+            f"?appid={quote(settings.wechat_app_id, safe='')}&redirect_uri={quote(redirect_uri, safe='')}"
             f"&response_type=code&scope=snsapi_login&state={state}#wechat_redirect"
         )
     elif provider == "qq":
@@ -220,7 +220,7 @@ def authorize(provider: str, request: Request, response: Response, accepted_term
             raise ApiError(503, 50301, "QQ 登录未配置 AppID")
         url = (
             "https://graph.qq.com/oauth2.0/authorize"
-            f"?response_type=code&client_id={settings.qq_app_id}"
+            f"?response_type=code&client_id={quote(settings.qq_app_id, safe='')}&scope=get_user_info"
             f"&redirect_uri={quote(redirect_uri, safe='')}&state={state}"
         )
     else:
@@ -442,6 +442,16 @@ def phone_verify_code(
 
 
 # ---------------------------------------------------------------- 提供商适配
+def _provider_value(value, *, limit=128):
+    """Reject malformed identifiers and credentials before using another provider endpoint."""
+    return (
+        isinstance(value, str)
+        and 0 < len(value) <= limit
+        and value.isprintable()
+        and not any(ch.isspace() for ch in value)
+    )
+
+
 async def _wechat_profile(settings, code):
     if not (settings.wechat_app_id and settings.wechat_app_secret):
         raise ApiError(503, 50301, "微信登录未配置 AppID / Secret")
@@ -458,7 +468,12 @@ async def _wechat_profile(settings, code):
             )
             token.raise_for_status()
             data = token.json()
-            if data.get("errcode") or not data.get("access_token"):
+            if (
+                data.get("errcode")
+                or not _provider_value(data.get("access_token"), limit=4096)
+                or not _provider_value(data.get("openid"))
+                or ("unionid" in data and not _provider_value(data["unionid"]))
+            ):
                 raise ApiError(502, 50201, "微信授权失败，请重试")
             info = await client.get(
                 "https://api.weixin.qq.com/sns/userinfo",
@@ -472,8 +487,10 @@ async def _wechat_profile(settings, code):
             profile = info.json()
             if (
                 profile.get("errcode")
-                or not data.get("openid")
                 or profile.get("openid") != data["openid"]
+                or (
+                    "unionid" in data and profile.get("unionid", data["unionid"]) != data["unionid"]
+                )
             ):
                 raise ApiError(502, 50201, "微信用户信息获取失败")
             return (
@@ -503,7 +520,7 @@ async def _qq_profile(settings, code, redirect_uri):
             )
             token.raise_for_status()
             data = token.json()
-            if not data.get("access_token"):
+            if data.get("error") or not _provider_value(data.get("access_token"), limit=4096):
                 raise ApiError(502, 50201, "QQ 授权失败，请重试")
             me = await client.get(
                 "https://graph.qq.com/oauth2.0/me",
@@ -512,7 +529,11 @@ async def _qq_profile(settings, code, redirect_uri):
             me.raise_for_status()
             identity = me.json()
             openid = identity.get("openid")
-            if not openid or str(identity.get("client_id")) != settings.qq_app_id:
+            if (
+                identity.get("error")
+                or not _provider_value(openid)
+                or str(identity.get("client_id")) != settings.qq_app_id
+            ):
                 raise ApiError(502, 50201, "QQ 用户标识获取失败")
             info = await client.get(
                 "https://graph.qq.com/user/get_user_info",
@@ -524,7 +545,11 @@ async def _qq_profile(settings, code, redirect_uri):
             )
             info.raise_for_status()
             profile = info.json()
-            if profile.get("ret") not in (0, None):
+            if (
+                profile.get("error")
+                or profile.get("ret") != 0
+                or profile.get("openid", openid) != openid
+            ):
                 raise ApiError(502, 50201, "QQ 用户信息获取失败")
             return (
                 openid,
