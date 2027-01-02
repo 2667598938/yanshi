@@ -34,6 +34,7 @@ vi.mock('../src/components/BlobImage.vue', () => ({
 import { schoolApi } from '../src/api'
 import { db } from '../src/db'
 import { useAuthStore } from '../src/stores/auth'
+import { useSchoolsStore } from '../src/stores/schools'
 import SchoolHero from '../src/components/SchoolHero.vue'
 
 let wrapper
@@ -202,4 +203,50 @@ it('内置学校仅回退到本校原有照片，断网时不生成缺失图片'
   await flushPromises()
   expect(wrapper.find('.hero-bg').exists()).toBe(false)
   expect(wrapper.find('.seal').exists()).toBe(false)
+})
+
+it('同校撤图即移除可见层，即使正在加载的下一张没有变化且最终失败', async () => {
+  setUser({ id: 1, target_school: 'fudan' })
+  await render()
+  const old = wrapper.get('.hero-bg')
+  await old.trigger('load')
+  await wrapper.findAll('.album-dot')[1].trigger('click')
+  expect(wrapper.get('.is-shown img').attributes('src')).toBe('fu-1')
+  useSchoolsStore().setRows([{ ...ROWS[0], album_keys: ['fu-3', 'fu-2'] }])
+  await flushPromises()
+  await wrapper.get('img[src="fu-2"]').trigger('error')
+  await old.trigger('load')
+  expect(wrapper.find('.hero-bg').exists()).toBe(false)
+  await wrapper.get('.retry-photo').trigger('click')
+  expect(wrapper.get('.hero-bg').attributes('src')).toBe('fu-2')
+})
+
+it('撤下正在加载的照片后忽略迟到事件，仍在相册的可见图保留', async () => {
+  setUser({ id: 1, target_school: 'fudan' })
+  await render()
+  await wrapper.get('.hero-bg').trigger('load')
+  await wrapper.findAll('.album-dot')[1].trigger('click')
+  const pending = wrapper.get('img[src="fu-2"]')
+  useSchoolsStore().setRows([{ ...ROWS[0], album_keys: ['fu-1'] }])
+  await flushPromises()
+  await pending.trigger('load')
+  await pending.trigger('error')
+  expect(wrapper.get('.is-shown img').attributes('src')).toBe('fu-1')
+  expect(wrapper.find('.retry-photo').exists()).toBe(false)
+})
+
+it('同校相册从两张缩至一张时，撤图后加载失败也不复活旧图', async () => {
+  setUser({ id: 1, target_school: 'fudan' })
+  await render()
+  await wrapper.get('.hero-bg').trigger('load')
+  await wrapper.findAll('.album-dot')[1].trigger('click')
+  useSchoolsStore().setRows([{ ...ROWS[0], album_keys: ['fu-2'] }])
+  await flushPromises()
+  expect(wrapper.find('img[src="fu-1"]').exists()).toBe(false)
+  await wrapper.get('img[src="fu-2"]').trigger('error')
+  expect(wrapper.find('.hero-bg').exists()).toBe(false)
+  await wrapper.get('.retry-photo').trigger('click')
+  await wrapper.get('img[src="fu-2"]').trigger('load')
+  expect(wrapper.get('.is-shown img').attributes('src')).toBe('fu-2')
+  expect(wrapper.find('.album-dots').exists()).toBe(false)
 })
