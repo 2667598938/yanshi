@@ -7,6 +7,7 @@ import AiFeedback from './AiFeedback.vue'
 import AiPager from './AiPager.vue'
 import AuditPanel from './AuditPanel.vue'
 import WalletPanel from './WalletPanel.vue'
+import { useAuthStore } from '../../stores/auth'
 import StatementPanel from './StatementPanel.vue'
 import {
   capabilityLabels,
@@ -19,6 +20,7 @@ import {
   useRequest,
 } from './state'
 
+const auth = useAuthStore()
 const props = defineProps({ initialStatementConnection: String })
 const view = ref(props.initialStatementConnection ? 'statements' : 'usage')
 const page = ref(1)
@@ -171,7 +173,10 @@ onMounted(() => {
       :initial-connection-id="initialStatementConnection"
     />
     <AuditPanel v-else-if="view === 'audit'" />
-    <WalletPanel v-else-if="view === 'wallet'" />
+    <WalletPanel
+      v-else-if="view === 'wallet'"
+      :key="`${auth.user?.id}:${auth.sessionGeneration}:${auth.isAdmin}`"
+    />
     <template v-else>
       <AiFeedback :busy="busy" :error="error" />
       <p v-if="modelError" class="ai-note">模型目录加载失败，记录仍显示原始模型 ID。</p>
