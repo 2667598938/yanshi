@@ -33,6 +33,7 @@ function chatPayload({
 
 export const aiPlatform = {
   catalog: () => http.get('/ai/catalog'),
+  creditAvailability: () => http.get('/ai/credit-availability'),
   wallet: () => http.get('/ai/wallet'),
   async quote({ modelId, scene, content, conversationId }) {
     let quote
