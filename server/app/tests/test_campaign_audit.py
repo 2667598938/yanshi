@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -20,11 +21,19 @@ SEGMENTS = "/api/v1/admin/segments"
 SEGMENT = {"code": "audit_test", "name": "测试分群", "rules": {"has_support": True}}
 
 
-def read_audit(client, admin, action, actor):
+def read_audit(client, admin, action, actor, request_id):
+    assert UUID(request_id).version == 4
     with client.app.state.session_factory() as db:
         entry = db.query(Audit).filter_by(action=action).one()
         assert entry.actor_id == entry.user_id == actor
         expected = entry.detail
+        assert expected.startswith(f"request_id={request_id} ")
+        audit_id = entry.id
+    by_request = client.get(
+        "/api/v1/admin/audit-logs", headers=admin, params={"request_id": request_id}
+    )
+    assert by_request.is_success
+    assert [row["id"] for row in by_request.json()["data"]] == [audit_id]
     result = client.get(
         "/api/v1/admin/audit-logs", headers=admin, params={"action": action, "actor_id": actor}
     )
@@ -66,30 +75,39 @@ def test_claim_replay_and_redemption_visible_after_response(client):
 
     def run(_):
         gate.wait(timeout=10)
-        return claim().json()["data"]
+        return claim().json()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        first, second = pool.map(run, range(2))
+        results = list(pool.map(run, range(2)))
+    # Either writer may win, but the replay must not get a second audit ID.
+    assert sum(row["request_id"] is None for row in results) == 1
+    request_id = next(row["request_id"] for row in results if row["request_id"] is not None)
+    first, second = (row["data"] for row in results)
     assert first["claim_no"] == second["claim_no"]
     ticket = first["coupon"]
     url = f"{BASE}/coupons/{ticket['code']}/redeem"
-    assert client.post(url, headers=buyer).is_success
+    redemption = client.post(url, headers=buyer)
+    assert redemption.is_success
     assert client.post(url, headers=buyer).status_code == 409
     with client.app.state.session_factory() as db:
         assert db.query(MarketingClaim).count() == 1
         assert db.query(MarketingCoupon).one().status == "used"
         assert db.get(User, uid).vip_until is not None
-    detail = read_audit(client, admin, "marketing.claim", uid)
-    assert str(cid) in detail and first["claim_no"] in detail and "granted" in detail
+    detail = read_audit(client, admin, "marketing.claim", uid, request_id)
+    assert detail.endswith(f" {cid}:{first['claim_no']}:granted")
     assert "claim-audit-retry" not in detail
-    redeemed = read_audit(client, admin, "marketing.coupon.redeem", uid)
-    assert str(ticket["id"]) in redeemed and "used" in redeemed and ticket["code"] not in redeemed
+    redeemed = read_audit(
+        client, admin, "marketing.coupon.redeem", uid, redemption.json()["request_id"]
+    )
+    assert redeemed.endswith(f" {ticket['id']}:used")
+    assert ticket["code"] not in redeemed
 
 
 @pytest.mark.parametrize("decision,end", [("approve", "granted"), ("reject", "rejected")])
 def test_review_result_is_audited_once(client, decision, end):
     admin, _, uid, _, claim = setup_claim(client, False)
-    number = claim().json()["data"]["claim_no"]
+    submitted = claim().json()
+    number = submitted["data"]["claim_no"]
     url = f"{ADMIN}/claims/{number}/review"
     result = client.post(url, headers=admin, json={"decision": decision})
     assert result.json()["data"]["status"] == end
@@ -97,22 +115,26 @@ def test_review_result_is_audited_once(client, decision, end):
     with client.app.state.session_factory() as db:
         assert db.query(MarketingCoupon).count() == int(decision == "approve")
     actor = client.get("/api/v1/auth/me", headers=admin).json()["data"]["id"]
-    detail = read_audit(client, admin, "admin.marketing.claim_review", actor)
-    assert all(x in detail for x in [number, decision, end])
-    assert "pending" in read_audit(client, admin, "marketing.claim", uid)
+    detail = read_audit(
+        client, admin, "admin.marketing.claim_review", actor, result.json()["request_id"]
+    )
+    assert detail.endswith(f" {number}:{decision}:{end}")
+    pending = read_audit(client, admin, "marketing.claim", uid, submitted["request_id"])
+    assert pending.endswith(f":{number}:pending")
 
 
 def test_segment_audits_survive_request(client):
     admin = admin_headers(client)
     actor = client.get("/api/v1/auth/me", headers=admin).json()["data"]["id"]
-    created = client.post(SEGMENTS, headers=admin, json=SEGMENT).json()["data"]
-    path = f"{SEGMENTS}/{created['id']}"
-    updated = client.patch(path, headers=admin, json={"name": "修改分群"}).json()["data"]
-    disabled = client.delete(path, headers=admin).json()["data"]
-    assert not disabled["enabled"]
-    for action, row in [("create", created), ("update", updated), ("disable", disabled)]:
-        detail = read_audit(client, admin, "admin.segment." + action, actor)
-        assert str(row["id"]) in detail and f"v{row['version']}" in detail
+    created = client.post(SEGMENTS, headers=admin, json=SEGMENT).json()
+    path = f"{SEGMENTS}/{created['data']['id']}"
+    updated = client.patch(path, headers=admin, json={"name": "修改分群"}).json()
+    disabled = client.delete(path, headers=admin).json()
+    assert not disabled["data"]["enabled"]
+    for action, result in [("create", created), ("update", updated), ("disable", disabled)]:
+        row = result["data"]
+        detail = read_audit(client, admin, "admin.segment." + action, actor, result["request_id"])
+        assert detail.endswith(f" {row['id']}:v{row['version']}:enabled={int(row['enabled'])}")
 
 
 def fail_audit(db, *args, **kwargs):
@@ -155,7 +177,16 @@ def test_segment_and_campaign_rollback(client, monkeypatch):
         assert client.post(SEGMENTS, headers=admin, json=SEGMENT).status_code == 503
     with client.app.state.session_factory() as db:
         assert db.query(UserSegment).count() == 0
-    row = create_campaign(client, admin)
+    created = client.post(
+        f"{ADMIN}/campaigns", headers=admin, json={"code": "audit_create", "title": "合成活动"}
+    )
+    assert created.is_success, created.text
+    row = created.json()["data"]
+    actor = client.get("/api/v1/auth/me", headers=admin).json()["data"]["id"]
+    detail = read_audit(
+        client, admin, "admin.marketing.create", actor, created.json()["request_id"]
+    )
+    assert detail.endswith(f" {row['id']}")
     with monkeypatch.context() as patch:
         patch.setattr(marketing, "audit", fail_audit)
         result = client.patch(
@@ -193,3 +224,41 @@ def test_rejected_write_does_not_create_ghost_audit(client):
     with client.app.state.session_factory() as db:
         assert db.query(UserSegment).count() == 1
         assert db.query(Audit).filter_by(action="admin.segment.create").count() == 1
+
+
+def test_server_request_id_survives_retry_and_filters_audit(client, monkeypatch):
+    admin, _, _, cid, claim = setup_claim(client, False)
+    with monkeypatch.context() as patch:
+        patch.setattr(marketing, "audit", fail_audit)
+        assert claim().status_code == 503
+    accepted = claim().json()
+    replay = claim().json()
+    assert replay["request_id"] is None
+    number = accepted["data"]["claim_no"]
+    assert number == replay["data"]["claim_no"]
+    supplied = str(uuid4())
+    review = client.post(
+        f"{ADMIN}/claims/{number}/review",
+        headers={**admin, "X-Request-Id": supplied},
+        json={"decision": "approve"},
+    ).json()
+    segment = client.post(SEGMENTS, headers=admin, json=SEGMENT).json()
+    expected = [
+        (accepted, "marketing.claim", f"{cid}:{number}"),
+        (review, "admin.marketing.claim_review", number),
+        (segment, "admin.segment.create", str(segment["data"]["id"])),
+    ]
+    assert len({item["request_id"] for item, _, _ in expected}) == 3
+    url = "/api/v1/admin/audit-logs"
+    assert client.get(url, headers=admin, params={"request_id": supplied}).json()["data"] == []
+    for result, action, target in expected:
+        rid = result["request_id"]
+        assert UUID(rid).version == 4
+        with client.app.state.session_factory() as db:
+            entry = db.query(Audit).filter_by(action=action).one()
+            assert entry.detail.startswith(f"request_id={rid} {target}:")
+            assert "claim-audit-retry" not in entry.detail
+            audit_id = entry.id
+        rows = client.get(url, headers=admin, params={"request_id": rid}).json()["data"]
+        assert [row["id"] for row in rows] == [audit_id]
+        assert rows[0]["action"] == action

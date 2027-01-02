@@ -3,6 +3,7 @@
 import secrets
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -10,6 +11,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 
 from ..database import begin_development_transaction
+from ..deps import audit
 from ..errors import ApiError
 from ..models import (
     Attachment,
@@ -1021,3 +1023,10 @@ def admin_stats(db, campaign):
         if campaign.budget_cents
         else 0,
     }
+
+
+def audit_write(db, request, action, user_id, *, detail):
+    """Correlate the committed write without saving client keys or coupon codes."""
+    request_id = str(uuid4())
+    audit(db, request, action, user_id, detail=f"request_id={request_id} {detail}")
+    return request_id
