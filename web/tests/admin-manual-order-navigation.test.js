@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { useAuthStore } from '../src/stores/auth'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -14,6 +15,7 @@ vi.mock('../src/api', () => ({
     products: vi.fn(async () => []),
     transitionManual: vi.fn(),
     giftManual: vi.fn(),
+    giftReceipt: vi.fn(),
   },
 }))
 const base = '/admin/manual-orders'
@@ -32,6 +34,15 @@ async function open(path) {
   return router
 }
 beforeEach(() => {
+  sessionStorage.clear()
+  localStorage.clear()
+  vi.stubGlobal('navigator', { locks: { request: async (name, options, run) => run({ name }) } })
+  useAuthStore().user = { id: 7, role: 'admin' }
+  adminCommerceApi.giftReceipt.mockRejectedValue({
+    status: 404,
+    code: 40401,
+    message: '赠送回执不存在',
+  })
   adminCommerceApi.manualOrders.mockResolvedValue(orders)
   adminCommerceApi.manualOrder.mockImplementation(async (id) =>
     orders.find((row) => row.order_no === id),
@@ -128,8 +139,149 @@ it('赠送时绑定所见商品版本，期限变更后先刷新供重新确认'
   expect(adminCommerceApi.giftManual).toHaveBeenCalledWith(
     expect.objectContaining({ user_id: 42, sku: 'gift', expected_version: 2 }),
   )
+  const body = adminCommerceApi.giftManual.mock.calls[0][0]
+  expect(view.find('.gift-form select').exists()).toBe(false)
+  expect(adminCommerceApi.products).toHaveBeenCalledTimes(2)
+  adminCommerceApi.products.mockResolvedValue([{ ...product, version: 3, gift_valid_days: 3 }])
+  adminCommerceApi.giftReceipt.mockResolvedValueOnce({
+    ...body,
+    order_no: 'S-1',
+    status: 'fulfilled',
+  })
+  await view.get('.gift-form button').trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.giftReceipt).toHaveBeenLastCalledWith(body.request_id, 42)
   expect(view.get('.gift-card').text()).toContain('赠送有效期 3 天')
-  expect(selects[1].element.value).toBe('')
+  expect(view.findAll('.gift-form select')[1].element.value).toBe('')
+})
+
+async function chooseGift() {
+  adminCommerceApi.products.mockResolvedValue([
+    { sku: 'month', version: 3, kind: 'vip', active: true, title: '月卡' },
+  ])
+  await open(base)
+  const selects = view.findAll('.gift-form select')
+  await selects[0].setValue('42')
+  await selects[1].setValue('month')
+  return view.get('.gift-form button')
+}
+it.each([{ status: 404, code: 40401, message: '资源不存在' }, new Error('离线'), { status: 403 }])(
+  '无法确认赠送回读能力时禁止写入 %j',
+  async (e) => {
+    const button = await chooseGift()
+    adminCommerceApi.giftReceipt.mockRejectedValueOnce(e)
+    await button.trigger('click')
+    await flushPromises()
+    expect(adminCommerceApi.giftManual).not.toHaveBeenCalled()
+  },
+)
+it('重复点击、回执失联、刷新与换号均不重新发放', async () => {
+  const button = await chooseGift()
+  adminCommerceApi.giftManual.mockRejectedValueOnce(new Error('断线'))
+  await Promise.all([button.trigger('click'), button.trigger('click')])
+  await flushPromises()
+  const body = adminCommerceApi.giftManual.mock.calls[0][0]
+  expect(body).toMatchObject({
+    user_id: 42,
+    sku: 'month',
+    expected_version: 3,
+    request_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
+  })
+  expect(localStorage.getItem('yanshi:pending-gift:7')).not.toContain('管理员赠送')
+  view.unmount()
+  await open(base)
+  expect(view.get('.gift-card').text()).toContain('查询原赠送回执')
+  const auth = useAuthStore()
+  auth.user = { id: 8, role: 'admin' }
+  await flushPromises()
+  expect(view.get('.gift-card').text()).not.toContain('查询原赠送回执')
+  auth.user = { id: 7, role: 'admin' }
+  await flushPromises()
+  const row = { ...body, order_no: 'S-1', status: 'fulfilled' }
+  adminCommerceApi.giftReceipt
+    .mockResolvedValueOnce({ ...row, user_id: 99 })
+    .mockResolvedValueOnce(row)
+  await view.get('.gift-form button').trigger('click')
+  await flushPromises()
+  expect(view.text()).toContain('无法核实')
+  await view.get('.gift-form button').trigger('click')
+  await flushPromises()
+  expect(view.text()).toContain('原赠送订单 S-1')
+  expect(adminCommerceApi.giftReceipt).toHaveBeenLastCalledWith(body.request_id, 42)
+  expect(adminCommerceApi.giftManual).toHaveBeenCalledTimes(1)
+  expect(localStorage.getItem('yanshi:pending-gift:7')).toBeNull()
+})
+
+it.each([400, 403, 404, 409, 422, 503])(
+  '赠送返回 %i 且回执不明时只允许按原授权核对',
+  async (status) => {
+    const button = await chooseGift()
+    adminCommerceApi.giftManual.mockRejectedValueOnce({ status })
+    await button.trigger('click')
+    await flushPromises()
+    const { request_id } = adminCommerceApi.giftManual.mock.calls[0][0]
+    const slot = 'yanshi:pending-gift:7'
+    expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(request_id)
+    expect(view.get('.gift-card').text()).toContain('无法核实')
+    expect(view.text()).not.toContain('已人工核实未发放')
+    view.unmount()
+    await open(base)
+    for (const error of [{ status: 403 }, { status: 409 }, new Error('离线')]) {
+      adminCommerceApi.giftReceipt.mockRejectedValueOnce(error)
+      await view.get('.gift-form button').trigger('click')
+      await flushPromises()
+      expect(view.findAll('.gift-form button')).toHaveLength(1)
+      expect(view.find('.gift-form select').exists()).toBe(false)
+      expect(adminCommerceApi.giftReceipt).toHaveBeenLastCalledWith(request_id, 42)
+      expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(request_id)
+    }
+    expect(adminCommerceApi.giftManual).toHaveBeenCalledTimes(1)
+  },
+)
+
+it('核对赠送能力期间切换管理员时中止原授权', async () => {
+  const btn = await chooseGift()
+  let finish
+  adminCommerceApi.giftReceipt.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        finish = reject
+      }),
+  )
+  await btn.trigger('click')
+  useAuthStore().user = { id: 8, role: 'admin' }
+  finish({ status: 404, code: 40401, message: '赠送回执不存在' })
+  await flushPromises()
+  expect(adminCommerceApi.giftManual).not.toHaveBeenCalled()
+  expect(localStorage.getItem('yanshi:pending-gift:8')).toBeNull()
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('旧表单遇到其他标签页的待核赠送，只回查原键', async () => {
+  const button = await chooseGift()
+  const key = crypto.randomUUID()
+  const slot = 'yanshi:pending-gift:7'
+  localStorage.setItem(slot, JSON.stringify({ user_id: 42, sku: 'month', request_id: key }))
+  await button.trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.giftManual).not.toHaveBeenCalled()
+  expect(view.text()).toContain('查询原赠送回执')
+  await view.get('.gift-form button').trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.giftReceipt).toHaveBeenLastCalledWith(key, 42)
+  expect(JSON.parse(localStorage.getItem(slot)).request_id).toBe(key)
+})
+it.each(['unsupported', 'busy'])('无法独占赠送授权时不发送 %s', async (mode) => {
+  const button = await chooseGift()
+  vi.stubGlobal(
+    'navigator',
+    mode === 'busy' ? { locks: { request: async (name, options, run) => run(null) } } : {},
+  )
+  await button.trigger('click')
+  await flushPromises()
+  expect(adminCommerceApi.giftManual).not.toHaveBeenCalled()
+  expect(localStorage.getItem('yanshi:pending-gift:7')).toBeNull()
 })
 
 function cockpit(extra = {}) {

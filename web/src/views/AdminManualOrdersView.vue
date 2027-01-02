@@ -1,4 +1,6 @@
 <script setup>
+import { useAuthStore } from '../stores/auth'
+import { onBeforeUnmount } from 'vue'
 import { manualGiftTerms } from '../utils/creditTerms'
 import { productBenefit } from '../utils/productBenefit'
 import { computed, ref, watch } from 'vue'
@@ -137,33 +139,217 @@ async function act(action) {
   }
 }
 
+const auth = useAuthStore()
+let mounted = true
+onBeforeUnmount(() => {
+  mounted = false
+})
+const giftSlot = computed(() => `yanshi:pending-gift:${auth.user?.id}`)
+const pendingGift = ref(null)
+const denialReason = ref(null)
+const denialLabels = {
+  version_changed: '商品版本已变更',
+  permanent_member: '永久会员不适用',
+  unavailable: '商品不可用',
+}
+const storageBlocked = ref(false)
+const giftNotice = ref('')
+function restoreGift() {
+  denialReason.value = null
+  pendingGift.value = null
+  storageBlocked.value = false
+  giftNotice.value = ''
+  gift.value = { user_id: '', sku: '', note: '管理员赠送' }
+  if (!auth.isAdmin) return
+  try {
+    const saved = localStorage.getItem(giftSlot.value) ?? sessionStorage.getItem(giftSlot.value)
+    if (!saved) return
+    const { request_id, user_id, sku, expected_version } = JSON.parse(saved)
+    if (
+      !Number.isSafeInteger(user_id) ||
+      user_id < 1 ||
+      typeof sku !== 'string' ||
+      !sku ||
+      !/^[a-f0-9-]{36}$/i.test(request_id)
+    )
+      throw new Error()
+    // 旧记录仍可核对已履约订单，不能用当前目录补填原版本。
+    pendingGift.value = { request_id, user_id, sku, expected_version }
+  } catch {
+    storageBlocked.value = true
+  }
+}
+watch([giftSlot, () => auth.sessionGeneration, () => auth.isAdmin], restoreGift, {
+  immediate: true,
+  flush: 'sync',
+})
+function giftSession() {
+  const slot = giftSlot.value
+  const generation = auth.sessionGeneration
+  return () =>
+    mounted && auth.isAdmin && generation === auth.sessionGeneration && slot === giftSlot.value
+}
+// 仅用于首次提交前的新 UUID。回查时任何 404 都不能证明没有发放。
+function supportsGiftReceipt(e) {
+  if (e?.status !== 404 || e.code !== 40401) return false
+  if (e.detail === 'gift_receipt_unverified') return true
+  return (e.detail === undefined || e.detail === '') && e.message === '赠送回执不存在'
+}
+// 核对与删除必须和新授权写入使用同一把锁。回查可能比另一标签页的新授权更晚返回。
+function clearGiftLocked(lock, current, requestId) {
+  if (
+    !lock ||
+    !current() ||
+    lock.name !== giftSlot.value ||
+    pendingGift.value?.request_id !== requestId
+  )
+    return false
+  for (const storage of [localStorage, sessionStorage]) {
+    const saved = storage.getItem(lock.name)
+    if (saved && JSON.parse(saved).request_id === requestId) storage.removeItem(lock.name)
+  }
+  restoreGift()
+  return !pendingGift.value && !storageBlocked.value
+}
+async function inspectGift(confirmReason = null) {
+  if (busy.value || !pendingGift.value) return
+  const current = giftSession()
+  const { request_id, user_id, sku, expected_version } = pendingGift.value
+  denialReason.value = null
+  giftNotice.value = ''
+  busy.value = true
+  try {
+    const row = await adminCommerceApi.giftReceipt(request_id, user_id)
+    if (!current()) return
+    if (row?.request_id !== request_id || row.user_id !== user_id || row.sku !== sku)
+      throw new Error()
+    let notice
+    if (row.status === 'not_issued') {
+      if (
+        row.order_no !== null ||
+        !Number.isSafeInteger(expected_version) ||
+        expected_version < 1 ||
+        row.expected_version !== expected_version ||
+        typeof row.reason !== 'string' ||
+        !Object.hasOwn(denialLabels, row.reason)
+      )
+        throw new Error()
+      // 结案时重新读取同一回执。原因变化需再次核对，失败则继续待核。
+      if (confirmReason !== row.reason) {
+        denialReason.value = row.reason
+        return
+      }
+      notice = '已核对未发放回执并结案。如需赠送，请重新选择用户和商品。'
+    } else {
+      if (typeof row.order_no !== 'string' || !row.order_no.trim() || row.status !== 'fulfilled')
+        throw new Error()
+      notice = `原赠送订单 ${row.order_no} · ${STATUS[row.status]}`
+    }
+    if (!navigator.locks?.request) {
+      giftNotice.value = '无法跨标签页核对赠送，请使用支持 Web Locks 的安全浏览器，勿重复发放。'
+      return
+    }
+    const cleared = await navigator.locks.request(giftSlot.value, { mode: 'exclusive' }, (lock) =>
+      clearGiftLocked(lock, current, request_id),
+    )
+    if (!cleared || !current()) return
+    giftNotice.value = notice
+    await load()
+  } catch {
+    if (!current()) return
+    // 同一 404 也可能代表回执与审计不符，不能据此认定未发放。
+    giftNotice.value = '无法核实原赠送，请按授权编号人工核对，勿重复发放。'
+  } finally {
+    busy.value = false
+  }
+}
 async function sendGift() {
-  if (busy.value) return
-  if (!gift.value.user_id || !giftProduct.value) {
-    toast('请选择用户和商品')
+  if (busy.value || pendingGift.value || storageBlocked.value || !auth.isAdmin) return
+  if (
+    !gift.value.user_id ||
+    !giftProduct.value ||
+    !Number.isSafeInteger(giftProduct.value.version) ||
+    giftProduct.value.version < 1
+  ) {
+    toast('请选择用户并核对商品版本')
     return
   }
   if (giftProduct.value.kind === 'token' && !(giftDays.value > 0)) {
     toast('请先核对商品的赠送期限')
     return
   }
+  const current = giftSession()
   busy.value = true
+  giftNotice.value = ''
   try {
-    const row = await adminCommerceApi.giftManual({
-      expected_version: giftProduct.value.version,
+    const key = {
+      request_id: crypto.randomUUID(),
       user_id: Number(gift.value.user_id),
       sku: gift.value.sku,
+      expected_version: giftProduct.value.version,
+    }
+    const payload = {
+      ...key,
       note: gift.value.note || '管理员赠送',
-    })
-    toast(manualGiftTerms(row) || '已赠送并履约，金额为 0，不计入营业收入')
-    gift.value = { user_id: '', sku: '', note: '管理员赠送' }
+    }
+    // 从能力确认到请求结束只允许一个标签页经办。失联时保留原键，禁止换键补发。
+    if (!navigator.locks?.request)
+      return toast('无法跨标签页核对赠送，请使用支持 Web Locks 的安全浏览器')
+    const order = await navigator.locks.request(
+      giftSlot.value,
+      { ifAvailable: true },
+      async (lock) => {
+        if (!current()) return
+        if (!lock) {
+          toast('其他标签页正在赠送，请稍后核对原订单')
+          return
+        }
+        const slot = giftSlot.value
+        if (localStorage.getItem(slot) !== null || sessionStorage.getItem(slot) !== null) {
+          restoreGift()
+          return
+        }
+        const supported = await adminCommerceApi
+          .giftReceipt(key.request_id, key.user_id)
+          .then(() => false, supportsGiftReceipt)
+        if (!current()) return
+        if (!supported) {
+          toast('无法确认赠送接口版本，请刷新页面后再试')
+          return
+        }
+        const saved = JSON.stringify(key)
+        localStorage.setItem(slot, saved)
+        if (localStorage.getItem(slot) !== saved)
+          throw new Error('无法保存赠送回查标识，已暂停赠送')
+        pendingGift.value = key
+        const order = await adminCommerceApi.giftManual(payload)
+        if (!current()) return
+        if (
+          order?.source !== 'gift' ||
+          order.user?.id !== key.user_id ||
+          order.product?.sku !== key.sku ||
+          typeof order.order_no !== 'string' ||
+          !order.order_no.trim() ||
+          order.status !== 'fulfilled'
+        )
+          throw new Error()
+        if (clearGiftLocked(lock, current, key.request_id)) return order
+      },
+    )
+    if (!order || !current()) return
+    giftNotice.value = `赠送订单 ${order.order_no} · 已履约`
+    toast(manualGiftTerms(order) || '已赠送并履约，金额为 0，不计入营业收入')
     await load()
   } catch (e) {
-    toast(e.message)
-    if (e.status === 409) {
-      gift.value.sku = ''
-      await load()
+    if (!current()) return
+    if (pendingGift.value) {
+      if (e?.status === 409) await load()
+      if (!current()) return
+      busy.value = false
+      await inspectGift()
+      return
     }
+    toast(e.message || '无法确认赠送状态，请核对后刷新')
   } finally {
     busy.value = false
   }
@@ -321,14 +507,42 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
               : '赠送期限待核对'
           }}
         </p>
-        <div class="gift-form">
-          <select v-model="gift.user_id">
+        <p v-if="giftNotice" role="status" class="hint">{{ giftNotice }}</p>
+        <p v-if="storageBlocked" class="hint">
+          无法读取此浏览器的赠送记录，请核对订单和浏览器存储权限。
+        </p>
+        <div v-else-if="pendingGift" class="gift-form">
+          <p class="hint">
+            用户 {{ pendingGift.user_id }} · {{ pendingGift.sku }}
+            <template v-if="Number.isSafeInteger(pendingGift.expected_version)">
+              · 版本 {{ pendingGift.expected_version }}</template
+            >
+            <br />授权编号 {{ pendingGift.request_id }}
+            <br />
+            <span v-if="denialReason" role="status"
+              >未发放（{{ denialLabels[denialReason] }}）。请核对用户、商品和授权编号后结案。</span
+            >
+            <template v-else>赠送尚未确认，请勿重复发放。</template>
+          </p>
+          <button class="primary" :disabled="busy" @click="inspectGift()">查询原赠送回执</button>
+          <button
+            v-if="denialReason"
+            class="ghost"
+            data-testid="close-unissued-gift"
+            :disabled="busy"
+            @click="inspectGift(denialReason)"
+          >
+            已核对未发放，确认结案
+          </button>
+        </div>
+        <div v-else class="gift-form">
+          <select :disabled="busy" v-model="gift.user_id">
             <option value="">选择用户</option>
             <option v-for="m in members" :key="m.id" :value="m.id">
               {{ m.nickname }}（{{ m.email }}）
             </option>
           </select>
-          <select v-model="gift.sku">
+          <select :disabled="busy" v-model="gift.sku">
             <option value="">选择商品</option>
             <option v-for="p in membershipProducts" :key="p.sku" :value="p.sku">
               {{ p.title }} ·
@@ -341,7 +555,7 @@ watch(() => route.params.orderNo, loadDetail, { immediate: true })
               }}
             </option>
           </select>
-          <input v-model="gift.note" maxlength="500" placeholder="赠送原因" />
+          <input :disabled="busy" v-model="gift.note" maxlength="500" placeholder="赠送原因" />
           <button class="primary" :disabled="busy" @click="sendGift">
             <UserPlus :size="15" />赠送并履约
           </button>
@@ -531,6 +745,7 @@ textarea {
   line-height: 1.6;
 }
 .gift-form {
+  overflow-wrap: anywhere;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 8px;

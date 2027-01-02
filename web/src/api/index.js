@@ -417,7 +417,14 @@ export const adminCommerceApi = {
       action,
       note,
     }),
-  giftManual: (body) => http.post('/admin/commerce/manual-orders/gift', body),
+  giftReceipt: (requestId, user_id) =>
+    http.get(`/admin/commerce/manual-orders/gift/${encodeURIComponent(requestId)}`, {
+      query: { user_id },
+      expectedStatus: 200,
+    }),
+  // 失联后只能查原授权，刷新登录状态也不能自动重放发放。
+  giftManual: (body) =>
+    http.post('/admin/commerce/manual-orders/gift', body, { retryOn401: false }),
   config: () => http.get('/admin/commerce/config'),
   setConfig: (paymentMode) => http.put('/admin/commerce/config', { payment_mode: paymentMode }),
   products: () => http.get('/admin/commerce/products'),
