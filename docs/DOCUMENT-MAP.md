@@ -2,7 +2,7 @@
 
 入口复核于 2026-12-31，依据 main [886d6b99](https://github.com/2667598938/yanshi/tree/886d6b99f78febec3e506903e828681b19d96a34)。当前进度只查[项目状态](specification-baseline/management/STATUS.md)及其中链接的 PR 和 issue。**仍无全量验收或生产放行结论。**
 
-[逐文件清单](DOCUMENT-INVENTORY.csv)固定在 [df91dd29](https://github.com/2667598938/yanshi/tree/df91dd29a82f6e9a693cf354da4b42d29ebd9526)，可按路径、主题、时效和归档去向筛选。[审计与清理建议](DOCUMENT-AUDIT.md)列出相同内容、口径差异、引用阻塞及复核方法。三类按主要用途划分，原件是否搬迁另看清单。
+[逐文件清单](DOCUMENT-INVENTORY.csv)的统计基线固定在 [df91dd29](https://github.com/2667598938/yanshi/tree/df91dd29a82f6e9a693cf354da4b42d29ebd9526)，可按路径、主题、时效和归档去向筛选。[审计与清理建议](DOCUMENT-AUDIT.md)列出相同内容、口径差异、引用阻塞及复核方法。三类按主要用途划分，原件是否搬迁另看清单。
 
 ## 当前有效
 
@@ -10,7 +10,7 @@
 
 1. **确认权限与版本。** 读 [AGENTS](../AGENTS.md)、[当前协作模式](specification-baseline/COLLABORATION-PROTOCOL.md#当前协作模式)及[任务流程](specification-baseline/management/NEXT-TASK.md)，再查[项目状态](specification-baseline/management/STATUS.md)与[授权记录](specification-baseline/management/AUTHORIZATION-LEDGER.json)。平台、后端、前端、文档按路径并行，目标为 main。[旧队列](specification-baseline/management/FOUR-CODEX-QUEUE.json)和[交接](specification-baseline/management/HANDOFF-REGISTER.json)用于追溯。
 2. **确定需求与决策。** 读[工程索引](specification-baseline/ENGINEERING-INDEX.md)、[开发入口](specification-baseline/DOUBAO-START-HERE.md)和[规范基线](specification-baseline/README.md)，再定位[决策 16](specification-baseline/spec/16-decision-log.md)的条款及后续批准增量。区分已批准方向、拟议细节和实现授权。
-3. **识别实际系统。** 先看[实现记录](implementation-status.md)与[架构](design-2026-10-25/02-ARCH-系统架构设计.md)、[数据](design-2026-10-25/03-DB-数据库设计.md)、[同步](design-2026-10-25/04-SYNC-离线同步引擎设计.md)。按下表回查对应主线实现、配置和专项说明。身份隔离服务另读 [R1 集成边界](../rebuild/r1-01a/INTEGRATION.md)。
+3. **识别实际系统。** 先看[实现记录](implementation-status.md)与[架构](design-2026-10-25/02-ARCH-系统架构设计.md)、[数据](design-2026-10-25/03-DB-数据库设计.md)、[同步](design-2026-10-25/04-SYNC-离线同步引擎设计.md)。按下表回查对应主线实现、配置和专项说明。身份隔离服务另读 [R1 集成边界](../rebuild/r1-01a/INTEGRATION.md)和 [39 份文件去向及依赖](archive/rebuild/r1-01a/README.md)。
 4. **核对合同。** 从 [F0 身份证据](specification-baseline/spec/62-f0-auth-evidence-contract.md)、[F1 架构](specification-baseline/spec/63-f1-architecture-adr.md)、[F2 数据模型](specification-baseline/spec/69-f2-erd-overview.md)到 [F3 接口总纲](specification-baseline/spec/79-f3-api-contract-overview.md)与[补卷](specification-baseline/spec/89-f3-supplement-operations.md)。按操作 ID 查[机器合同](specification-baseline/contracts/)和[字段跟踪](specification-baseline/contracts/trace/)，再用 [F4 联动原型](specification-baseline/prototype/f4-04-linked-preview.html)核对交互。
 5. **核对验收和发布。** 从[人工用例](acceptance-checklist.md)到 [F5 矩阵](specification-baseline/spec/187-f5-unified-acceptance-matrix.md)、[不变量](specification-baseline/spec/188-f5-engineering-invariant-specs.md)、[切片准入](specification-baseline/spec/189-f5-slice-admission.md)与[发布门禁](specification-baseline/spec/192-f5-release-gates-and-review.md)。按[合并检查](specification-baseline/management/MERGE-GATES.md)核对同一候选的 CI 七项、迁移和 R1 两个专项。状态快照仅供参考。另查独审与实际环境验收。[交付矩阵](specification-baseline/management/DELIVERY-CROSSWALK.tsv)和[12 月 9 日发布清单](release-readiness-2026-12-09.md)保存历史口径。
 
@@ -54,7 +54,7 @@
 
 - [本次迁入的原件](archive/)包括 10 月[内测登录策略](archive/functional-qa-2026-10-29.md)、[旧登录布局](archive/login-layout-2026-10-28.md)、[房型变更](archive/room-type-edit-2026-10-30.md)、[旧图集](archive/screenshots/)、[AI 视觉复核](archive/ai-sprint/20261207/GEMINI-VISUAL-AUDIT.md)及[本地冒烟](archive/specification-baseline/evidence/20261209-deploy-readiness/README.md)。旧目录保留同名 `.ARCHIVED.md`，按清单末两列可以双向定位。
 - [旧设计包](design-2026-10-25/)、[阶段验收](phase0-acceptance.md)、[旧派工](four-codex/)、[AI 冲刺](ai-sprint/20261207/)仍有外部入口或局部有效内容。历史标题中的“当前”“最新”只适用于对应日期。
-- [评审归档](specification-baseline/review-archives/)保存原件、路径映射、版本清单和核验记录。旧 `.review.md`、[R-HIST 报告](specification-baseline/review-archives/R-HIST-round2/README.md)及 [002 提案](../rebuild/r1-01a/review-pending/README.md)不能作为新任务、迁移或发布指令。
+- [评审归档](specification-baseline/review-archives/)保存原件、路径映射、版本清单和核验记录。旧 `.review.md`、[R-HIST 报告](specification-baseline/review-archives/R-HIST-round2/README.md)及 [已归档的 002 提案](archive/rebuild/r1-01a/review-pending/README.md)不能作为新任务、迁移或发布指令。
 
 ## 证据留存
 

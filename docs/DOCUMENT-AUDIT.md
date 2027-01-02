@@ -2,11 +2,15 @@
 
 [文档地图](DOCUMENT-MAP.md) · [逐文件清单](DOCUMENT-INVENTORY.csv) · [基线 df91dd29a82f6e9a693cf354da4b42d29ebd9526](https://github.com/2667598938/yanshi/tree/df91dd29a82f6e9a693cf354da4b42d29ebd9526)
 
-**本次归档 64 个文件，原件合计 6,845,790 字节，仓库实际释放 0 字节。** 22 组相同内容中有固定摘要、测试、原始交接和审计依赖，未删除任何副本。当前最容易误读的三处是身份准入 18/18、旧候选 CI 和发布清单的覆盖数。
+**首批归档 64 个文件，原件合计 6,845,790 字节，仓库实际释放 0 字节。** 22 组相同内容中有固定摘要、测试、原始交接和审计依赖，未删除任何副本。当前最容易误读的三处是身份准入 18/18、旧候选 CI 和发布清单的覆盖数。
+
+## R1-01A 归档增补
+
+以 [ea479633](https://github.com/2667598938/yanshi/tree/ea47963322f49e3c3cf307558d047ae731fc024e) 为准，[39 份原件](archive/rebuild/r1-01a/README.md)中 37 份仍有使用者。K8 的两份提案共 1,444 字节，原样迁入归档，原目录各留一份指引。清单累计标出 66 份归档原件和 66 份指引，基线仍为 1,196 份。下文保留首批审计统计。
 
 ## 2026-12-31 复核增补
 
-主线 [886d6b99](https://github.com/2667598938/yanshi/tree/886d6b99f78febec3e506903e828681b19d96a34) 的文档核对详见[核验记录](specification-baseline/evidence/20261231-document-recheck/README.md)。以下各表、字节、重复组和阻塞引用行号仍以 df91dd29 为准，按原版本定位。未新增搬移。
+主线 [886d6b99](https://github.com/2667598938/yanshi/tree/886d6b99f78febec3e506903e828681b19d96a34) 的文档核对详见[核验记录](specification-baseline/evidence/20261231-document-recheck/README.md)。除 R1-01A 增补及相应链接外，以下各表、字节、重复组和阻塞引用行号仍以 df91dd29 为准，按原版本定位。未新增搬移。
 
 - K1 已切换为四通道并行。[项目状态](specification-baseline/management/STATUS.md)取代旧进度页。K3、K5 的人工用例差异见[旧预期对照](DOCUMENT-MAP.md#人工用例中的旧预期)。原清单仍受候选摘要约束。
 - K9 已从固定提交重新读取全部 54 份原件，包括隔离分支 8 份。历史 ZIP 清单另有 4 行未核实。[原件核验](specification-baseline/evidence/20261231-document-recheck/README.md#原件核验)列出范围与缺口。
@@ -57,7 +61,7 @@
 | [validation](specification-baseline/validation/) | 6 | 41,256 | 5 个原型验证脚本和 1 个 F5 结构验证器，部分脚本会写回截图 |
 | [evidence](specification-baseline/evidence/) | 487 | 21,638,858 | 日期包 405、串行交接 69、F5 固定来源 13。旧 SHA 只约束原版本 |
 | [review-archives](specification-baseline/review-archives/) | 129 | 15,413,570 | 历史原件 41，A 准入、交接及 B 共 49，R-HIST 6，统一盘点 4，F4/F5 与版本评审及映射 29 |
-| [rebuild/r1-01a](../rebuild/r1-01a/) | 39 | 291,063 | 根说明与依赖 3、后端 6、双向迁移 4、待审提案 2、测试及夹具 21、工具 3。全数原位保留 |
+| [rebuild/r1-01a](../rebuild/r1-01a/) | 39 | 291,063 | 根说明与依赖 3、后端 6、双向迁移 4、待审提案 2、测试及夹具 21、工具 3。首批全数原位保留，后续去向见[增补](#r1-01a-归档增补) |
 
 ### 架构与契约
 
@@ -96,7 +100,7 @@
 | K5 | [四人记录](archive/student-workflow-repair-2026-10-29.md)、[席位](room-seats-rules.md)、[旧房型](archive/room-type-edit-2026-10-30.md)、[共享](room-sharing-2026-10-29.md)及 [SFU](sfu-room-operation.md) | 四席展示不决定硬上限。共享按 SOC-D05，mesh 6 人与 SFU 25 人分开记录，发出订阅请求不能证明收到首帧 |
 | K6 | [旧个人 Key 说明](ai-capabilities.md)、[网关合同](ai-sprint/20261207/API-CONTRACT.md)与[同名提案](ai-sprint/20261207/codex4/API-CONTRACT.md) | [主路由](../server/app/routers/ai.py#L194)中 GET 返回未配置、PUT 返回 403、DELETE 可清历史。提案仍需核对采纳情况。建议改为一份路由表加提案差异 |
 | K7 | [79 总纲](specification-baseline/spec/79-f3-api-contract-overview.md)的六卷 212、Owner 38 与当前七卷 258 | 当前前六卷 213，Owner 39，[补卷](specification-baseline/contracts/openapi-f3-supplement.json) 45。保留旧版本分母。按 B08 复核原件和引用，不能用数量相等替代验证 |
-| K8 | [002 待裁定](../rebuild/r1-01a/review-pending/README.md)与[已采用说明](../rebuild/r1-01a/BLOCKERS.md) | [迁移器](../rebuild/r1-01a/tools/migrate.py)已读 001、[002](../rebuild/r1-01a/migrations/002.up.sql)。旧 SQL 不执行，保留审议轨迹，避免把同一列添加两次 |
+| K8 | [002 待裁定原件（已归档）](archive/rebuild/r1-01a/review-pending/README.md)与[已采用说明](../rebuild/r1-01a/BLOCKERS.md) | [迁移器](../rebuild/r1-01a/tools/migrate.py)已读 001、[002](../rebuild/r1-01a/migrations/002.up.sql)。旧 SQL 不执行，保留审议轨迹，避免把同一列添加两次 |
 | K9 | 历史准入 18/18、[A5 后补](specification-baseline/review-archives/R1-01A-admission/evidence/a5-formal-entry-admission.md)与[身份集成](../rebuild/r1-01a/INTEGRATION.md) | 18 为原件数。48 项运行合同的原始 result 均为 not_run。后续覆盖另计，[#27](https://github.com/2667598938/yanshi/issues/27) 逐片独审仍开放 |
 | K10 | [F4 主链 18/18](specification-baseline/spec/186-f4-04-f5-handoff.md)、HTTP 的 18 项通过、[F5 结构 pass](specification-baseline/contracts/f5-independent-validation.results.json) | 分开标明合成原型、开发环境和结构验证。555 项生产验收均未跑，114 项不变量包含在 555 内，不重复计数 |
 | K11 | [发布清单](release-readiness-2026-12-09.md)写 1,702 未对账且 Azure 仅保留，[矩阵](specification-baseline/management/DELIVERY-CROSSWALK.tsv)和[工作流](../.github/workflows/release-azure.yml)另有记录 | 本基线未对账 1,668，差 34 行。阿里云目标与 main CI 后仍可触发的 Azure 镜像流程并存。按版本生成统计，分开标注构建、推广和生产操作 |
@@ -124,19 +128,19 @@
 
 移动前按完整路径、相对路径、文件名、词干、目录名及编码形式执行全仓 `git grep -n -I -i -F -f - -- .`，再核对相对链接、目录通配、脚本读写及清单。历史 ZIP 成员表中的路径仅描述压缩包内部。页面 CSS 类 `me-page` 与截图文件名同词，已确认未引用图片。
 
-- 迁入 [archive](archive/) 的 64 份包括 8 份顶层报告、1 份 AI 视觉复核、51 份旧图集文件、4 份部署冒烟记录。原目录各留一个 `文件主名.ARCHIVED.md`，合计 15,285 字节。按原件减指引，原目录少 6,830,505 字节，仓库仍保存全部内容。
+- 首批迁入 [archive](archive/) 的 64 份包括 8 份顶层报告、1 份 AI 视觉复核、51 份旧图集文件、4 份部署冒烟记录。原目录各留一个 `文件主名.ARCHIVED.md`，合计 15,285 字节。按原件减指引，原目录少 6,830,505 字节，仓库仍保存全部内容。
 - 62 份字节不变。[旧布局](archive/login-layout-2026-10-28.md)和[旧图集入口](archive/screenshots/neural-ai-20261027/index.html)只改 3 处相对链接，共增加 24 字节。基线摘要保留在 CSV。[实现记录](implementation-status.md)同步改正 5 处链接并标明内测时点。
 - 回查原件时按 CSV 的基线路径查看固定提交。原路径的同名指引供人查找，不能替代代码所需的 JSON、图片或 SQL 文件。以下路径未迁移。
 
 | 阻塞路径或目录 | 可复查的引用 | 保留原因 |
 | --- | --- | --- |
-| R1-01A-admission/contracts | [工厂](../rebuild/r1-01a/backend/api.py#L18)、[容量脚本](../rebuild/r1-01a/tests/run_identity_capacity.sh#L41)、[身份工作流](../.github/workflows/r1-identity.yml#L7)、[检查工具](../tools/codex_pr_status.py#L23) | 直接读取十操作 JSON，工作流覆盖整目录 |
+| R1-01A-admission/contracts | [工厂](../rebuild/r1-01a/backend/api.py#L18)、[容量脚本](../rebuild/r1-01a/tests/run_identity_capacity.sh#L41)、[身份工作流](../.github/workflows/r1-identity.yml#L47)、[检查工具](../tools/codex_pr_status.py#L151) | 工厂和容量脚本读取十操作 JSON，工作流按测试目录收集用例，检查工具要求身份工作流 |
 | sources、F5 合同、F4 原型 | [verify_f5](specification-baseline/validation/verify_f5.py)、[联动测试](specification-baseline/validation/test_linked.py)、[Owner 预览](specification-baseline/validation/test_owner_preview.py) | 源锁绑定 13 份原件，测试读取 HTML 并按场景生成截图 |
 | room-seats-rules、ai-mobile.png | [房间服务](../server/app/services/room.py#L892)、[席位测试](../server/app/tests/test_room_seats.py#L7)、[人工交易冒烟](specification-baseline/evidence/20261208-manual-commerce-browser/smoke.py#L17) | 代码、测试或上传样例仍依赖 |
 | phase0、品牌登录、设计包、共享规则、发布清单 | [根 README](../README.md#L157)、[架构入口](../server/docs/ARCHITECTURE.md)、[服务器说明](../server/README.md#L93) | 根及服务端有导航，另有网关合同与路由安全证据链接 |
 | 首轮派工、12 月 8 日环境核查、Pillow 与 #345、#352、SFU | [队列](specification-baseline/management/FOUR-CODEX-QUEUE.json#L4814)、[对账](specification-baseline/management/RECONCILIATION-2026-12-08.md#L84)、[交接台账](specification-baseline/management/HANDOFF-REGISTER.json#L1309)、[项目状态](specification-baseline/management/PROJECT-STATUS.md#L5) | 目录白名单、证据路径与审核链仍在使用 |
 | R-HIST、R1 原件与统一入库记录 | [工程索引](specification-baseline/ENGINEERING-INDEX.md)、[开发入口](specification-baseline/DOUBAO-START-HERE.md)、[领取合同](specification-baseline/management/NEXT-TASK.md) | 旧凭证仍是审计来源，保留原始路径及摘要 |
-| 浏览器包、rebuild | [帮助冒烟](specification-baseline/evidence/20261209-help-browser/smoke.py#L59)、[专项触发范围](../.github/workflows/r1-identity.yml)、[迁移工具](../rebuild/r1-01a/tools/migrate.py) | 浏览器脚本按自身目录读写，身份目录受专项工作流覆盖。旧提案连同 SQL 原位标历史 |
+| 浏览器包、rebuild | [帮助冒烟](specification-baseline/evidence/20261209-help-browser/smoke.py#L59)、[专项触发范围](../.github/workflows/r1-identity.yml)、[迁移工具](../rebuild/r1-01a/tools/migrate.py) | 浏览器脚本按自身目录读写，身份工作流按目录收集测试。旧提案与 SQL 已[归档](archive/rebuild/r1-01a/README.md)，原位只留指引 |
 
 ## 后续清理优先级
 
