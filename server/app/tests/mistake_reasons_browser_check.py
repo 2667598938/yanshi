@@ -1,6 +1,7 @@
 """Same-origin tabs share an account and IndexedDB, including reordered HTTP responses."""
 
 import os
+import re
 import time
 from pathlib import Path
 
@@ -26,10 +27,9 @@ def test_same_account_tabs_keep_offline_labels(client):
     with local_site(client.app) as origin, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("MISTAKE_CHROMIUM"))
         ctx = browser.new_context(locale="zh-CN", service_workers="block")
-        ctx.route(
-            "**/*",
-            lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort(),
-        )
+        # Keep local requests out of the context handler, including requests
+        # still in flight when the observer closes or an ACK is released.
+        ctx.route(re.compile(rf"^(?!{re.escape(origin)}/)"), lambda route: route.abort())
         assert ctx.request.post(
             origin + "/api/v1/auth/login",
             data={"email": "circle-1@test.com", "password": "Circle2026!"},
@@ -59,15 +59,26 @@ def test_same_account_tabs_keep_offline_labels(client):
         try:
             left, right, book = tab("/error-types"), tab("/error-types"), tab("/mistakes")
             held = []
+            pending_name = None
 
             def delay(route):
+                nonlocal pending_name
+                request = route.request
+                if pending_name is None or request.method != "POST":
+                    return route.fallback()
+                assert request.post_data_json == {"name": pending_name}
+                pending_name = None
                 # The server commits the first addition but this tab receives it last.
-                response = route.fetch()
+                response = route.fetch(max_redirects=0)
                 assert response.ok
                 held.append((route, response))
 
+            # Register once. A background GET must not consume a one-shot route.
+            left.route(origin + base, delay)
+
             def hold_add(name):
-                left.route(origin + base, delay, times=1)
+                nonlocal pending_name
+                pending_name = name
                 add(left, name)
                 expect(left.locator(".add-row button")).to_be_disabled()
                 deadline = time.monotonic() + 10
